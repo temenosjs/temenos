@@ -128,3 +128,35 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
   `src/elysia/`, with a regression test that a POST response never leaks fields not in the schema.
 - Consequences: DESIGN unchanged; Phase 1 "Response defaults" task shrinks to the `mapResponse`
   plus `t.Date()`-based schemas.
+
+## ADR-006: Request context with AsyncLocalStorage (Spike 5, DESIGN §26.5)
+- Date: 2026-12-09
+- Status: accepted (internal; no public API change). The < 3 % target is **not proven**, see below.
+- Context: DESIGN §4/conventions want one AsyncLocalStorage store (`requestId, user, tenantId, tx,
+  outbox`) readable anywhere (`currentUser()`, logger, transactions). Spike: `spikes/als/`
+  (`context.ts`, `context.test.ts`, `micro.ts`, `server.ts`/`load.ts`/`bench.sh`), Bun 1.4.5,
+  Elysia 1.4.32, 8-core Linux box shared with other work.
+- Findings (behavior, tested):
+  1. `storage.enterWith(ctx)` in `onRequest` makes the context visible in the handler, across
+     `await`s, in `afterHandle`, `onError` and `onAfterResponse`. 50 concurrent requests with
+     different delays never see each other's context. Wrapping the handler chain is not needed.
+  2. A nested `storage.run({ ...ctx, tx }, fn)` overrides `tx` for the callback only; the outer
+     context is unchanged afterwards (this is how `transaction()` will work).
+  3. Outside a request `getStore()` is `undefined`; `currentContext()` throws a clear error.
+     Jobs/scripts create their own context with `storage.run`.
+- Findings (performance, **noisy**):
+  1. End-to-end over a socket (fetch load generator, server on one core) varies ±30 % within a
+     single mode (e.g. 36k–69k rps), so it cannot resolve a 3 % difference; its medians
+     (–14 % to –24 % GET, –8 % to –14 % POST) are not trustworthy.
+  2. In-process `app.handle()` loops, paired per round (median of per-round ratios, 15 rounds,
+     one pinned core), still have about ±5 % noise but are consistent on these points:
+     the cost of `enterWith` with a fresh context object is within noise (+2.6 % GET, –1.5 %
+     validated POST vs plain Elysia); a bare empty `onRequest` hook is also within noise;
+     `crypto.randomUUID()` per request is the one measurable cost (–6 % GET, –3.6 % POST).
+  3. Reading the store in the handler adds about 1–3 %.
+- Decision: use `enterWith` in `onRequest` (adapter in `src/elysia/`), a small fixed-shape
+  context object, and a cheap request id (use the incoming `x-request-id` when present, else a
+  short non-UUID id). Do not wrap handlers.
+- Open: the 3 % target is only demonstrated for the validated POST with a cheap id, within noise;
+  hello-world GET may show 3–6 %. Re-measure on a quiet machine with a proper tool (wrk/oha) in
+  Phase 1 exit and Phase 5 (`design/BENCHMARKS.md`), and treat >5 % as a bug to investigate.
