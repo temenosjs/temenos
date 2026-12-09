@@ -2,3 +2,17 @@
 
 | Package | Version | Checked on | Notes |
 |---|---|---|---|
+| bun | 1.4.5 | 2026-12-09 | engines `>=1.2` |
+| typescript | 7.0.2 | 2026-12-09 | native compiler; `tsc` works for typecheck and `.d.ts` emit |
+| @types/bun | 1.4.5 | 2026-12-09 | |
+| @biomejs/biome | 2.6.10 | 2026-12-09 | markdown files excluded from lint |
+| @changesets/cli | 3.1.0 | 2026-12-09 | `changeset init` hangs non-interactively; config written by hand |
+| elysia | 1.4.32 | 2026-12-09 | installed; peer range `^1.4`; depends on `@sinclair/typebox >=0.34 <1` |
+| @elysiajs/eden | 1.4.9 | 2026-12-09 | installed |
+| @elysiajs/openapi | 1.4.17 | 2026-12-09 | installed |
+| @sinclair/typebox | 0.34.52 | 2026-12-09 | latest in 0.34 line; a separate `typebox` 1.4.8 package also exists. Elysia uses `@sinclair/typebox`. Relevant to Spike 6 |
+| drizzle-orm | 0.45.4 | 2026-12-09 | not installed yet (Phase 2) |
+| drizzle-typebox | 0.3.3 | 2026-12-09 | not installed yet; check for a built-in successor in Phase 2 |
+| better-auth | 1.7.30 | 2026-12-09 | not installed yet (Phase 3) |
+| zod | 4.6.7 | 2026-12-09 | not installed yet; Spike 7 |
+| pg-boss | 12.41.0 | 2026-12-09 | not installed yet (Phase 4) |

@@ -11,7 +11,7 @@ No example or reference apps: features are proven with test fixtures.
 Goal: answer DESIGN §26 before building on assumptions. Code in `spikes/` may be thrown away.
 
 - [x] Repo setup done (`repo-setup.md`)
-- [ ] Record current versions of Bun, Elysia, `@elysiajs/eden`, `@elysiajs/openapi`, TypeBox,
+- [x] Record current versions of Bun, Elysia, `@elysiajs/eden`, `@elysiajs/openapi`, TypeBox,
       Drizzle, drizzle-typebox, Better Auth, Zod, pg-boss in `design/VERSIONS.md`
 - [ ] Spike 1 — macros: `role`, `public`, `errors`, `rateLimit` as Elysia macros with full typing;
       check they compose across `.use()` and in plugins
@@ -177,3 +177,4 @@ without the user writing code; findings fed back into the skills.
 ## Notes
 - 2026-12-09: Starter pack created. Next task: repo setup (`.claude/skills/temenos-build/references/repo-setup.md`).
 - 2026-12-09: Repo setup done: Bun workspaces, tsc 7 + Biome 2, Changesets (config written by hand, `changeset init` hangs non-interactively), docker-compose, CI, AI kit seeded. Next: record versions in VERSIONS.md.
+- 2026-12-09: Versions recorded. Next: Spike 1 (macros).
