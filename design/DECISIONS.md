@@ -263,3 +263,29 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
 - Consequences: clients and proxies can correlate logs by sending their own id; unsafe values are
   silently replaced, never echoed. Ids are unique within a process and practically unique across
   processes; they are not secrets and not sequential across restarts.
+
+## ADR-011: `defineEnv` behaviour and the `t` export (Phase 1)
+- Date: 2026-12-09
+- Status: accepted (small additions to DESIGN §6; the owner can veto)
+- Decisions:
+  1. The export is `defineEnv`. DESIGN §3 lists "`env` (`defineEnv`)"; `env` is the constant the
+     app creates (`export const env = defineEnv(...)`), so there is no separate `env` export.
+  2. Second parameter `{ source }` (default `process.env`). With the real environment a problem
+     prints the full list and exits with code 1 (DESIGN §6). With an explicit `source` it throws a
+     `TemenosConfigError`, so tests and tools can check errors without killing the process.
+  3. An empty variable (`PORT=`) counts as not set; a schema `default` is applied by Temenos
+     (TypeBox does not apply defaults when validating); `t.Optional` gives `undefined`.
+  4. `secret: true` (a plain schema option, as in ADR-007): never printed in errors, and the
+     property is non-enumerable on the frozen env object (hidden from `Object.keys`, spread,
+     `JSON.stringify`, `console.log`) but readable directly. Names of declared variables and their
+     `secret` flag are kept in a `WeakMap` (`getEnvMeta`, internal) for log redaction and
+     `tmn doctor`.
+  5. `t` is `Object.create(elysia.t)` plus `CommaList`, so Elysia's own `t` is not mutated and
+     two apps never share changes. `CommaList` trims, drops empty items and validates and decodes
+     every item with its own schema. Validation uses `TypeCompiler` from `elysia/type-system`,
+     which already registers the `uri`, `email`, `uuid` and date formats.
+- Consequences: the "Plugins declare their own env" rule in DESIGN §6 reuses `defineEnv`'s
+  validation when plugins land. The production CORS check stays in Phase 3.
+  6. New peer dependency `@sinclair/typebox` (`>=0.34 <1`, the range Elysia itself uses): the emitted
+     `.d.ts` of `t.CommaList` names TypeBox types, and under strict package managers (pnpm) they must
+     resolve from Temenos's own package. Not imported at runtime.
