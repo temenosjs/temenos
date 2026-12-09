@@ -236,7 +236,7 @@ export const loanService = {
 - `mail`, `sms`, `storage`, `cache`, `queue`, `logger`, `http` are **proxies** resolved from the
   app's registered plugins at call time, so tests and plugins can swap them.
 - Request context (user, requestId, tenant, active transaction) flows through
-  `AsyncLocalStorage`. Services never take a request parameter. [VERIFY overhead in Phase 0]
+  `AsyncLocalStorage`. Services never take a request parameter. (overhead measured in Phase 0, ADR-006; re-measure with `wrk`/`oha` in Phase 1)
 - Tests mock services with Bun's `spyOn` (they are plain objects).
 
 ## 9. Errors
@@ -430,7 +430,7 @@ confirm route. `files` table records metadata; scheduled orphan cleanup. 413/415
 
 ## 18. OpenAPI and Eden
 
-- Built on Elysia's official OpenAPI plugin (`@elysiajs/openapi`) [VERIFY name/options].
+- Built on Elysia's official OpenAPI plugin (`@elysiajs/openapi`) (name and options verified in Phase 0, ADR-008).
 - Automatic: module tags, auth security scheme + 401/403, error responses (§9), named component
   schemas, `pii` fields marked, hidden routes (`detail: { hide: true }`).
 - `tmn openapi` writes the spec to a file.
