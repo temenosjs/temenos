@@ -13,23 +13,23 @@ const errBody = <const C extends string>(code: C) =>
 const errSchema = (codes: readonly [string, ...string[]]) =>
   codes.length === 1 ? errBody(codes[0]) : t.Union(codes.map((c) => errBody(c)) as any)
 
-export const BookingError = {
-  SLOT_TAKEN: [409, 'This slot was just booked'],
-  TOO_LATE: [409, 'Cancel at least 24 hours before'],
-  NO_SLOT: [404, 'No such slot'],
+export const LoanError = {
+  ALREADY_BORROWED: [409, 'This book is already on loan'],
+  OVERDUE_LOANS: [409, 'Return overdue loans first'],
+  BOOK_NOT_FOUND: [404, 'No such book'],
 } as const
 
 // Approach A: errors injected into `response` per status (what routes()/macro would generate)
-export const app = new Elysia({ prefix: '/bookings' })
+export const app = new Elysia({ prefix: '/loans' })
   .post(
     '/',
     ({ status }) =>
-      status(409, { statusCode: 409, error: 'Conflict', message: 'x', code: 'SLOT_TAKEN' }),
+      status(409, { statusCode: 409, error: 'Conflict', message: 'x', code: 'ALREADY_BORROWED' }),
     {
       response: {
         200: t.Object({ id: t.Number() }),
-        409: t.Union([errBody('SLOT_TAKEN'), errBody('TOO_LATE')]),
-        404: errBody('NO_SLOT'),
+        409: t.Union([errBody('ALREADY_BORROWED'), errBody('OVERDUE_LOANS')]),
+        404: errBody('BOOK_NOT_FOUND'),
       },
     },
   )

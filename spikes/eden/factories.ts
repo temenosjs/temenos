@@ -4,18 +4,18 @@ type TObject = ReturnType<typeof t.Object>
 type Static<S extends TObject> = S['static']
 
 export const routes = <const Prefix extends string>(prefix: Prefix) =>
-  new Elysia({ prefix }).macro({ role: (_r: 'admin' | 'student') => ({}) })
+  new Elysia({ prefix }).macro({ role: (_r: 'admin' | 'member') => ({}) })
 
-export const Booking = t.Object({ id: t.Number(), slot: t.String() })
-export const BookingInput = t.Object({ slot: t.String() })
+export const Loan = t.Object({ id: t.Number(), bookId: t.String() })
+export const LoanInput = t.Object({ bookId: t.String() })
 
-export const bookingRoutes = routes('/bookings')
-  .get('/', () => [{ id: 1, slot: 'a' }], { response: t.Array(Booking) })
-  .get('/:id', ({ params }) => ({ id: Number(params.id), slot: 'a' }), { response: Booking })
-  .post('/', ({ body }) => ({ id: 2, slot: body.slot }), {
-    role: 'student',
-    body: BookingInput,
-    response: Booking,
+export const loanRoutes = routes('/loans')
+  .get('/', () => [{ id: 1, bookId: 'a' }], { response: t.Array(Loan) })
+  .get('/:id', ({ params }) => ({ id: Number(params.id), bookId: 'a' }), { response: Loan })
+  .post('/', ({ body }) => ({ id: 2, bookId: body.bookId }), {
+    role: 'member',
+    body: LoanInput,
+    response: Loan,
   })
 
 type Validation = {
@@ -87,15 +87,15 @@ export function resource<
   return app as unknown as Resource<Prefix, Row, Create> // reason: hand-written public type
 }
 
-export const Instructor = t.Object({ id: t.Number(), name: t.String() })
-export const InstructorCreate = t.Object({ name: t.String() })
+export const Book = t.Object({ id: t.Number(), name: t.String() })
+export const BookCreate = t.Object({ name: t.String() })
 
-export const instructorRoutes = resource('/instructors', {
-  row: Instructor,
-  create: InstructorCreate,
-}).post('/:id/deactivate', ({ params }) => ({ ok: true, id: params.id }), {
+export const bookRoutes = resource('/books', {
+  row: Book,
+  create: BookCreate,
+}).post('/:id/retire', ({ params }) => ({ ok: true, id: params.id }), {
   response: t.Object({ ok: t.Boolean(), id: t.String() }),
 })
 
-export const app = new Elysia().use(bookingRoutes).use(instructorRoutes)
+export const app = new Elysia().use(loanRoutes).use(bookRoutes)
 export type App = typeof app

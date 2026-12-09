@@ -22,7 +22,7 @@ docs/
   (verify syntax), optionally with region markers:
   ```ts
   // #region usage
-  throw BookingError.TOO_LATE()
+  throw LoanError.OVERDUE_LOANS()
   // #endregion usage
   ```
 - When a page shows a response body, the snippet's test asserts exactly that body (normalize

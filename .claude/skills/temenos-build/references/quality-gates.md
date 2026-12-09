@@ -15,7 +15,7 @@ bun run pack:check    # npm pack --dry-run per package: only dist/ + README + LI
 
 **Behavior tests** (`bun:test`): every public function and every default in DESIGN.md has a test
 that would fail if the behavior changed. Name tests after behavior:
-`it('returns 409 SLOT_TAKEN when the unique constraint is violated')`.
+`it('returns 409 ALREADY_BORROWED when the unique constraint is violated')`.
 
 **Type tests** (`test/types/*.test.ts`): what users see in their editor. Use `expectTypeOf` from
 `bun:test` if available in the installed Bun version, otherwise `tsd`-style `// @ts-expect-error`

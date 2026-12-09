@@ -84,7 +84,7 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
   OpenAPI? Spike: `spikes/errors/` (Elysia 1.4.32, Eden 1.4.9, openapi 1.4.17).
 - Findings:
   1. A `response` map with a `t.Union` of `{ code: t.Literal(...) , … }` per status gives Eden
-     `error.status === 409` → `error.value.code: 'SLOT_TAKEN' | 'TOO_LATE'` (exact; type test also
+     `error.status === 409` → `error.value.code: 'ALREADY_BORROWED' | 'OVERDUE_LOANS'` (exact; type test also
      proves a wrong literal is rejected and `data` stays the success type).
   2. A **macro can inject those error statuses** (`macro({ x: { response: { 409: … } } })`); they
      merge with the route's own single `response` schema (treated as 200) in Eden types and appear

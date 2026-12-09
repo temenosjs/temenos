@@ -63,7 +63,7 @@ Coming from NestJS           concept mapping, side-by-side code for a full modul
                              different and why, step-by-step migration of a Nest module
 
 Recipes                      short, complete solutions: pagination with search, soft delete +
-                             restore, file upload to S3, payment webhook, multi-step booking with
+                             restore, file upload to S3, payment webhook, multi-step checkout with
                              transaction, sending a daily digest, idempotent order API
 FAQ                          performance, Node support, Elysia upgrades, why no DI, Zod vs TypeBox
 Changelog                    generated from Changesets

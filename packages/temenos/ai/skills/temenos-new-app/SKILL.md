@@ -12,7 +12,7 @@ built the Temenos way. Work in small verified steps; show the user progress afte
 
 Collect, in one message, only what you can't reasonably assume:
 - What the app does and who uses it (roles: e.g. admin, staff, customer)
-- Main things it stores (entities) and the key rules ("max 3 loans", "cancel 24h before")
+- Main things it stores (entities) and the key rules ("max 3 loans", "14-day loan period")
 - Notifications (email/SMS/WhatsApp), payments, file uploads, scheduled tasks
 - Preferences: database (default Postgres + Drizzle), auth (default Better Auth),
   queue (default pg-boss), mail provider, validation (default TypeBox), timezone/currency

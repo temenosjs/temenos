@@ -32,4 +32,4 @@ r1('/o')
   .get('/x', () => 1, { role: 'nope' })
   // @ts-expect-error rateLimit needs max/per
   .get('/y', () => 1, { rateLimit: { max: 1 } })
-  .get('/z', () => 1, { role: ['admin', 'student'], rateLimit: { max: 5, per: 60, by: 'user' } })
+  .get('/z', () => 1, { role: ['admin', 'member'], rateLimit: { max: 5, per: 60, by: 'user' } })

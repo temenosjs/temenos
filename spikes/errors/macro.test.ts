@@ -12,7 +12,7 @@ const E = <const C extends string>(code: C) =>
   })
 
 class Conflict extends Error {
-  code = 'SLOT_TAKEN'
+  code = 'ALREADY_BORROWED'
 }
 
 const root = new Elysia()
@@ -25,7 +25,7 @@ const root = new Elysia()
       return { statusCode: 409, error: 'Conflict', message: 'm', code: error.code }
     }
   })
-  .macro({ fail: { response: { 409: E('SLOT_TAKEN') } } })
+  .macro({ fail: { response: { 409: E('ALREADY_BORROWED') } } })
   .post(
     '/throws',
     () => {
@@ -34,19 +34,20 @@ const root = new Elysia()
     { fail: true, response: t.Object({ id: t.Number() }) },
   )
 
-const get = (p: string, init?: RequestInit) => root.handle(new Request(`http://localhost${p}`, init))
+const get = (p: string, init?: RequestInit) =>
+  root.handle(new Request(`http://localhost${p}`, init))
 
 it('macro-injected error statuses appear in OpenAPI next to the 200', async () => {
   const doc = (await (await get('/openapi/json')).json()) as any
   const op = doc.paths['/b']?.post ?? doc.paths['/b/']?.post
   expect(Object.keys(op.responses).sort()).toEqual(expect.arrayContaining(['200', '404', '409']))
   const codes = JSON.stringify(op.responses['409'])
-  expect(codes).toContain('SLOT_TAKEN')
-  expect(codes).toContain('TOO_LATE')
+  expect(codes).toContain('ALREADY_BORROWED')
+  expect(codes).toContain('OVERDUE_LOANS')
 })
 
 it('throwing a declared error keeps its status with macro-injected response schemas', async () => {
   const r = await get('/throws', { method: 'POST' })
   expect(r.status).toBe(409)
-  expect(((await r.json()) as any).code).toBe('SLOT_TAKEN')
+  expect(((await r.json()) as any).code).toBe('ALREADY_BORROWED')
 })

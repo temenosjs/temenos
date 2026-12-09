@@ -40,3 +40,4 @@ docker compose up -d   # Postgres + Redis for e2e fixtures
 - No DI containers, decorators or inject lists.
 - Verify third-party APIs against installed types or current docs, never memory.
 - Keep packages/temenos/ai/ (the user-facing AI kit) in sync with any API change.
+- Never use a booking app, driving school, students, instructors, slots or lessons in any example, test fixture, doc or skill; use books, members, loans, fines.

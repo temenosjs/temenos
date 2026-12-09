@@ -16,7 +16,7 @@ it('auth macro: user typed and returned', async () =>
 it('public route works anonymously', async () =>
   expect(await (await call('/open')).json()).toEqual({ anon: true }))
 it('role: 403 wrong role, 200 right role', async () => {
-  expect((await call('/admin', 'u:student')).status).toBe(403)
+  expect((await call('/admin', 'u:member')).status).toBe(403)
   expect((await call('/admin', 'u:admin')).status).toBe(200)
 })
 it('rateLimit: 429 after max', async () => {

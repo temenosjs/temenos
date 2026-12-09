@@ -1,6 +1,6 @@
 import { Elysia, t } from 'elysia'
 
-export type User = { id: string; role: 'admin' | 'student' }
+export type User = { id: string; role: 'admin' | 'member' }
 
 /** Stub auth: reads `x-user: id:role` */
 function readUser(h: Record<string, string | undefined>): User | null {

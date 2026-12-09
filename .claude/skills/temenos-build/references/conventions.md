@@ -69,10 +69,10 @@ dependency or peer (peer when users configure the SDK themselves, e.g. better-au
  * with a stable `code`, documented in OpenAPI and typed in Eden clients.
  *
  * @example
- * export const BookingError = errors({
- *   SLOT_TAKEN: [409, 'This slot was just booked'],
+ * export const LoanError = errors({
+ *   ALREADY_BORROWED: [409, 'This book is already on loan'],
  * })
- * throw BookingError.SLOT_TAKEN()
+ * throw LoanError.ALREADY_BORROWED()
  */
 ```
 

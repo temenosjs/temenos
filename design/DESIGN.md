@@ -116,8 +116,8 @@ export const app = createApp({ timezone: 'Asia/Kolkata', docs: { title: 'My API'
   .use(pgBoss())
   .use(resend())
   .use(redis({ optional: true }))
-  .use(studentRoutes)
-  .use(bookingRoutes)
+  .use(memberRoutes)
+  .use(loanRoutes)
 
 export type App = typeof app          // imported by the frontend for Eden
 ```
@@ -154,19 +154,19 @@ export const env = defineEnv({
 Returns a prefixed Elysia instance with Temenos macros enabled.
 
 ```ts
-export const bookingRoutes = routes('/bookings', { errors: BookingError, tag: 'Bookings' })
-  .get('/slots', ({ query }) => bookingService.slots(query), { query: SlotQuery, response: t.Array(Slot) })
-  .post('/', ({ user, body }) => bookingService.book(user, body), {
-    role: 'student',
-    body: BookingInput,
-    response: Booking,
+export const loanRoutes = routes('/loans', { errors: LoanError, tag: 'Loans' })
+  .get('/overdue', ({ query }) => loanService.overdue(query), { query: OverdueQuery, response: t.Array(Loan) })
+  .post('/', ({ user, body }) => loanService.borrow(user, body), {
+    role: 'member',
+    body: LoanInput,
+    response: Loan,
   })
 ```
 
 Module options: `errors` (one `errors()` object or a list — documented on every route of the
 module), `tag` (OpenAPI tag, default derived from prefix), `public` (whole module public),
 `jobs`, `listeners` (registers the module's jobs/listeners; may also come from the service file
-via `.use(bookingJobs)` — [DECIDE in Phase 1, record ADR]).
+via `.use(loanJobs)` — [DECIDE in Phase 1, record ADR]).
 
 ### Route options (Elysia macros) — [VERIFY macro typing in Phase 0]
 
@@ -195,14 +195,14 @@ Plus every normal Elysia option (`body`, `query`, `params`, `response`, `detail`
 CRUD in one call. Lives in `*.routes.ts`.
 
 ```ts
-export const instructorRoutes = resource(instructors, {
+export const bookRoutes = resource(books, {
   access: { list: 'auth', view: 'auth', create: 'admin', update: 'admin', delete: 'admin' },
   hide: ['userId'],
-  filter: ['active'],
-  sort: ['name', 'createdAt'],
-  search: ['name'],
-  input: { create: InstructorCreate, update: InstructorUpdate },   // optional; default from table
-}).post('/:id/deactivate', ...)                                    // extend like any Elysia instance
+  filter: ['available'],
+  sort: ['title', 'createdAt'],
+  search: ['title', 'author'],
+  input: { create: BookCreate, update: BookUpdate },         // optional; default from table
+}).post('/:id/retire', ...)                                        // extend like any Elysia instance
 ```
 
 - Generates `GET /`, `GET /:id`, `POST /`, `PATCH /:id`, `DELETE /:id` with pagination, filters,
@@ -218,15 +218,15 @@ export const instructorRoutes = resource(instructors, {
 Plain objects. Other services, `db`, `mail`, `queue`… are imported.
 
 ```ts
-export const bookingService = {
-  async book(user: User, input: BookingInput) {
-    const student = await studentService.getByUser(user.id)
+export const loanService = {
+  async borrow(user: User, input: LoanInput) {
+    const member = await memberService.getByUser(user.id)
     return transaction(async () => {
-      await studentService.useClass(student.id)
-      const [booking] = await db.insert(bookings).values({ ...input, studentId: student.id }).returning()
-      emit(BookingCreated, { bookingId: booking.id })
-      await queue.add(sendReminder, { bookingId: booking.id }, { at: hoursBefore(booking.startsAt, 2) })
-      return booking
+      await memberService.assertCanBorrow(member.id)   // throws LoanError.LIMIT_REACHED
+      const [loan] = await db.insert(loans).values({ ...input, memberId: member.id }).returning()
+      emit(LoanCreated, { loanId: loan.id })
+      await queue.add(sendReminder, { loanId: loan.id }, { at: daysBefore(loan.dueAt, 2) })
+      return loan
     })
   },
 }
@@ -255,19 +255,20 @@ Plus `HttpException(message, status, options?)` and the `HttpStatus` enum.
 
 ```ts
 throw new NotFoundException()                       // message "Not Found"
-throw new NotFoundException('Student not found')
+throw new NotFoundException('Member not found')
 throw new ConflictException('Duplicate', { cause: err, description: 'Phone exists' })
 ```
 
 ### Module errors
 
 ```ts
-export const BookingError = errors({
-  SLOT_TAKEN: [409, 'This slot was just booked', { constraint: 'one_booking_per_slot' }],
-  TOO_LATE:   [409, 'Cancel at least 24 hours before the class'],
+export const LoanError = errors({
+  ALREADY_BORROWED: [409, 'This book is already on loan', { constraint: 'one_active_loan_per_book' }],
+  LIMIT_REACHED:    [409, 'You can borrow at most 3 books'],
+  OVERDUE_LOANS:    [409, 'Return your overdue books first'],
 })
-throw BookingError.TOO_LATE()
-throw BookingError.TOO_LATE('Custom message', { details: { hoursLeft: 3 } })
+throw LoanError.LIMIT_REACHED()
+throw LoanError.LIMIT_REACHED('Custom message', { details: { max: 3 } })
 ```
 
 - Each entry becomes a subclass of the matching Nest exception (409 → `ConflictException`).
@@ -277,8 +278,8 @@ throw BookingError.TOO_LATE('Custom message', { details: { hoursLeft: 3 } })
 ### Response shape (Nest-compatible + extras)
 
 ```json
-{ "statusCode": 409, "error": "Conflict", "message": "This slot was just booked",
-  "code": "SLOT_TAKEN", "requestId": "a1b2c3", "details": {} }
+{ "statusCode": 409, "error": "Conflict", "message": "This book is already on loan",
+  "code": "ALREADY_BORROWED", "requestId": "a1b2c3", "details": {} }
 ```
 
 - Built-in exceptions get codes from their name: `NOT_FOUND`, `BAD_REQUEST`, …
@@ -350,7 +351,7 @@ Providers: **Better Auth** (`@temenos/better-auth`, mounts its handler at `/api/
 **JWT** (`@temenos/jwt`). [VERIFY Better Auth's current Elysia integration.]
 
 - `user` is available and typed in every non-public handler; apps extend the type:
-  `declare module 'temenos' { interface AuthUser { role: 'admin' | 'student' } }`.
+  `declare module 'temenos' { interface AuthUser { role: 'admin' | 'member' } }`.
 - `role` route option; `access` in `resource()`.
 - Ownership checks in services: plain `if` + `throw new ForbiddenException()`. A `policy()`
   helper may be added later for big apps (ADR required).
@@ -358,11 +359,11 @@ Providers: **Better Auth** (`@temenos/better-auth`, mounts its handler at `/api/
 ## 13. Background work
 
 ```ts
-export const BookingCreated = event('booking.created', t.Object({ bookingId: t.String() }))
-emit(BookingCreated, { bookingId })                          // after commit if inside transaction()
-on(BookingCreated, async ({ bookingId }) => { ... })         // listener
+export const LoanCreated = event('loan.created', t.Object({ loanId: t.String() }))
+emit(LoanCreated, { loanId })                                // after commit if inside transaction()
+on(LoanCreated, async ({ loanId }) => { ... })               // listener
 
-export const sendReminder = job('send-reminder', async (p: { bookingId: string }) => { ... },
+export const sendReminder = job('send-reminder', async (p: { loanId: string }) => { ... },
   { retry: { attempts: 3, backoff: 'exponential', delay: '1m' } })
 await queue.add(sendReminder, payload, { at, key })          // key → queue.cancel(key)
 
@@ -396,7 +397,7 @@ Redis failure defaults: cache → skip; rate limit → allow (configurable); loc
 
 ```ts
 body: t.Object({ file: t.File({ type: ['application/pdf', 'image/jpeg'], maxSize: '5m' }) })
-const stored = await storage.put(body.file, { folder: 'licences', private: true, owner: { type: 'student', id } })
+const stored = await storage.put(body.file, { folder: 'covers', private: true, owner: { type: 'member', id } })
 ```
 
 Defaults: real type check from file bytes [VERIFY whether Elysia does this], random keys, size
@@ -473,8 +474,8 @@ app.use(razorpay({ currency: 'INR' }))
 
 ```ts
 const t = testApp(app, { database: 'rollback', overrides: [[Razorpay, fake]] })
-const res = await t.as(student.userId).bookings.post({ instructorId, startsAt })
-expect(res.error?.value.code).toBe('SLOT_TAKEN')
+const res = await t.as(member.userId).loans.post({ bookId })
+expect(res.error?.value.code).toBe('ALREADY_BORROWED')
 expect(t.sms.sent).toHaveLength(1); await t.events.flush(); t.queue.scheduled(sendReminder)
 ```
 
@@ -585,4 +586,4 @@ custom names for Temenos (project brand + company distributions — deferred, se
 5. AsyncLocalStorage overhead per request on Bun (target: < 3% throughput loss).
 6. TypeBox custom keywords (`pii`, `encrypt`) retained through Elysia and OpenAPI?
 7. Zod: Standard Schema validation + OpenAPI conversion quality.
-8. Where jobs/listeners register: module options vs. service-file plugin (`.use(bookingJobs)`).
+8. Where jobs/listeners register: module options vs. service-file plugin (`.use(loanJobs)`).
