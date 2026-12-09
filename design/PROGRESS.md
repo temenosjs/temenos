@@ -24,7 +24,7 @@ Goal: answer DESIGN §26 before building on assumptions. Code in `spikes/` may b
 - [x] Spike 5 — AsyncLocalStorage request + transaction context; benchmark vs plain Elysia;
       target < 3% throughput loss
 - [x] Spike 6 — TypeBox custom keywords (`pii`, `encrypt`) survive validation and OpenAPI
-- [ ] Spike 7 — Zod via Standard Schema: validation + OpenAPI output quality, `.meta()`
+- [x] Spike 7 — Zod via Standard Schema: validation + OpenAPI output quality, `.meta()`
 - [ ] Spike 8 — jobs/listeners registration style (module option vs service-file plugin)
 - [ ] ADR for each spike; DESIGN.md updated where the design changes (user approval for API changes)
 
@@ -184,3 +184,4 @@ without the user writing code; findings fed back into the skills.
 - 2026-12-09: Spike 4 done (ADR-005). Next: Spike 5 (AsyncLocalStorage benchmark).
 - 2026-12-09: Spike 5 done (ADR-006): behavior proven; <3% overhead within noise but not proven end to end, re-measure with wrk/oha in Phase 1/5. Next: Spike 6 (TypeBox custom keywords).
 - 2026-12-09: Spike 6 done (ADR-007). Next: Spike 7 (Zod via Standard Schema).
+- 2026-12-09: Spike 7 done (ADR-008). Next: Spike 8 (jobs/listeners registration).

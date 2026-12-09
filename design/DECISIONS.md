@@ -184,3 +184,36 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
      as options.
 - Decision: no custom keyword machinery. Implement redaction by walking route schemas at startup.
 - Consequences: DESIGN unchanged. Phase 1 logger task uses a schema walker like the spike's.
+
+## ADR-008: Zod through Standard Schema (Spike 7, DESIGN §10 / §26.7)
+- Date: 2026-12-09
+- Status: accepted (internal; no public API change). Zod stays an opt-in alternative to TypeBox.
+- Context: DESIGN §10 offers `validation: 'zod'`. Spike: `spikes/zod/` (Elysia 1.4.32,
+  `@elysiajs/openapi` 1.4.17, zod 4.6.7).
+- Findings (tested):
+  1. Validation via Standard Schema works for body, query and params, including `z.coerce`
+     (query/params strings become numbers) and `.default()`; TypeBox and Zod can be mixed in one
+     app and even in one route (TypeBox body, Zod response). Zod object responses strip extra
+     fields like TypeBox ones do.
+  2. Validation errors keep Elysia's `ValidationError` but with Zod issues (`path` is an array,
+     TypeBox's is `/a/b`). A small normalizer maps both to the same
+     `fields: [{ path: 'a.b', message }]` (spike `errors.test.ts`), so `VALIDATION_FAILED` is
+     identical for both libraries. Message texts differ.
+  3. OpenAPI needs `mapJsonSchema: { zod: … }`; the stock `z.toJSONSchema` is not enough:
+     `z.date()` is unrepresentable, logs a warning and **drops the whole `responses` object**.
+     A Temenos mapper (`spikes/zod/zod.ts`: `io: 'input'`, `unrepresentable: 'any'`, `date` →
+     `{ type: 'string', format: 'date-time' }`) fixes this and makes defaulted fields optional.
+     The plugin gives the mapper no input/output hint, so responses are documented with the
+     `input` view (defaulted fields shown optional). Accepted cosmetic imprecision.
+  4. `.meta()` survives into OpenAPI: `description`, `example`, `title`, and custom flags such as
+     `pii: true` (also readable by the redaction walker, see ADR-007, but Zod schemas need their own
+     walker; Zod's `_zod.def` tree, not JSON Schema, or the JSON Schema produced above).
+     `id` metadata becomes `$defs` repeated per content type, noisy but valid.
+  5. Eden types Zod bodies from the **output** type: a field with `.default()` is required in the
+     client's types although the server fills it in (tested with `@ts-expect-error`). Prefer
+     optional fields over defaults on request schemas, or accept it. Response and param types are
+     exact (`z.date()` → `Date`, enums stay unions, no `any`).
+- Decision: support Zod via Standard Schema as in the spike; ship the OpenAPI mapper and the
+  validation-error normalizer in `src/elysia/`; document the Eden default-field limitation and
+  the Zod-flag walker as part of the Zod option. TypeBox remains the default.
+- Consequences: DESIGN unchanged apart from replacing its "[VERIFY …]" note with this result.

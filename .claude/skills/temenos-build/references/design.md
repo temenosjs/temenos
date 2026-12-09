@@ -305,7 +305,7 @@ Thrown errors are **not** discovered by scanning code. Modules list them once.
 
 - Default schema library: **TypeBox via Elysia's `t`**. Alternative: **Zod** via a schema
   adapter (`validation: 'zod'` in `temenos.config.ts`) using Elysia's Standard Schema support.
-  [VERIFY Zod → OpenAPI conversion and `.meta()` survival in Phase 0.]
+  Verified in Phase 0 (ADR-008): needs Temenos's OpenAPI mapper; Eden types defaulted fields as required.
 - Defaults (configurable): strip unknown input fields; coerce query/params; trim strings;
   filter responses through the response schema (removes fields not in it).
 - Order: raw → coerce → clean/normalize → validate → handler.
