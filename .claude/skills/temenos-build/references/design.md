@@ -50,6 +50,7 @@ the code stays plain TypeScript and Elysia stays visible underneath.
 | Data | `database`, `transaction`, `paginate`, `listQuery` (from `temenos/schemas`) |
 | Background | `event`, `emit`, `on`, `job`, `cron`, `queue` |
 | Services | `mail`, `sms`, `storage`, `cache`, `logger`, `http` |
+| Request context | `currentUser` (the logged-in user or `null`, for public routes and background code) |
 | Plugins | `definePlugin`, contract objects (`Mail`, `Sms`, `Storage`, `Cache`, `Queue`, `Auth`, `Database`, `ErrorTracker`) |
 | Schemas | `temenos/schemas`: `Phone`, `Email`, `Url`, `IdParam`, `Pagination`, `DateRange`, `Money`, `rupees`, `formatMoney`, `paginated`, `fromTable`, `listQuery`, `StoredFile` |
 | Time | `temenos/time`: `localDay`, `localHour`, `formatLocal`, `addMinutes`, `hoursUntil`, `hoursBefore`, `isOnTheHour` |
@@ -164,9 +165,9 @@ export const loanRoutes = routes('/loans', { errors: LoanError, tag: 'Loans' })
 ```
 
 Module options: `errors` (one `errors()` object or a list — documented on every route of the
-module), `tag` (OpenAPI tag, default derived from prefix), `public` (whole module public),
-`jobs`, `listeners` (registers the module's jobs/listeners; may also come from the service file
-via `.use(loanJobs)` — [DECIDE in Phase 1, record ADR]).
+module), `tag` (OpenAPI tag, default derived from prefix), `public` (whole module public).
+Jobs, listeners and cron are registered with `.use()` in the module's service file or in
+`app.ts` (ADR-009).
 
 ### Route options (Elysia macros) — [VERIFY macro typing in Phase 0]
 
@@ -349,7 +350,8 @@ Auth contract (`Auth`): `getSession(request) → { user, session } | null`, `rol
 Providers: **Better Auth** (`@temenos/better-auth`, mounts its handler at `/api/auth/*`),
 **JWT** (`@temenos/jwt`). [VERIFY Better Auth's current Elysia integration.]
 
-- `user` is available and typed in every non-public handler; apps extend the type:
+- `user` is available and typed in every non-public handler (in public handlers it is `undefined`;
+  use `currentUser()` for the optional logged-in user, ADR-002); apps extend the type:
   `declare module 'temenos' { interface AuthUser { role: 'admin' | 'member' } }`.
 - `role` route option; `access` in `resource()`.
 - Ownership checks in services: plain `if` + `throw new ForbiddenException()`. A `policy()`
@@ -585,4 +587,4 @@ custom names for Temenos (project brand + company distributions — deferred, se
 5. AsyncLocalStorage overhead per request on Bun (target: < 3% throughput loss).
 6. TypeBox custom keywords (`pii`, `encrypt`) retained through Elysia and OpenAPI?
 7. Zod: Standard Schema validation + OpenAPI conversion quality.
-8. Where jobs/listeners register: module options vs. service-file plugin (`.use(loanJobs)`).
+8. Where jobs/listeners register: with `.use()` (ADR-009).

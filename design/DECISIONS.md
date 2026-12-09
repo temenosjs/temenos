@@ -25,7 +25,7 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
 
 ## ADR-002: Route options as Elysia macros (Spike 1, DESIGN §26.1)
 - Date: 2026-12-09
-- Status: proposed — one API detail needs the owner's approval (see "Needs approval")
+- Status: accepted (by owner, 2026-12-09), including `currentUser()`
 - Context: can `role`, `public`, `errors`, `rateLimit` be typed route options that compose through
   `.use()`? Spike code: `spikes/macros/` (runtime tests + `tsc` type tests, Elysia 1.4.32).
 - Findings (all verified by tests in the spike):
@@ -220,8 +220,7 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
 
 ## ADR-009: Jobs, listeners and cron register with `.use()` (Spike 8, DESIGN §7 / §13 / §26.8)
 - Date: 2026-12-09
-- Status: **proposed**: removes the `jobs` / `listeners` module options from DESIGN §7 (public API),
-  so it needs the owner's approval before DESIGN.md changes.
+- Status: accepted (by owner, 2026-12-09): removes the `jobs` / `listeners` module options from DESIGN §7.
 - Context: DESIGN §7 allowed both `routes('/loans', { jobs, listeners })` and
   `.use(loanJobs)` in the service file and left the choice open. `job()`, `on()` and `cron()` must
   not register anything at import time, and two apps in one process must not share state
@@ -245,9 +244,9 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
   4. Types: `Job<Payload>` carries the payload type (wrong payloads are compile errors); listener
      payloads are inferred from the event schema; `.use(job)` does not change the module's Eden
      types (type tests).
-- Decision (proposed): option C. `jobs` and `listeners` are removed from the module options; the
+- Decision: option C. `jobs` and `listeners` are removed from the module options; the
   docs and the AI kit say "`.use()` your jobs/listeners/cron in the module's service file or in
   `app.ts`". `tmn gen job` adds the file and the `.use()` line.
-- Consequences if accepted: DESIGN §7 module-options paragraph and §13 lose the open question;
+- Consequences: DESIGN §7 module-options paragraph and §13 lose the open question;
   Phase 4 implements the registry as in the spike. If rejected, option A can be added later on top
   of C (`routes()` calling `.use` internally) without redoing the registry.
