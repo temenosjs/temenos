@@ -217,3 +217,37 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
   validation-error normalizer in `src/elysia/`; document the Eden default-field limitation and
   the Zod-flag walker as part of the Zod option. TypeBox remains the default.
 - Consequences: DESIGN unchanged apart from replacing its "[VERIFY …]" note with this result.
+
+## ADR-009: Jobs, listeners and cron register with `.use()` (Spike 8, DESIGN §7 / §13 / §26.8)
+- Date: 2026-12-09
+- Status: **proposed**: removes the `jobs` / `listeners` module options from DESIGN §7 (public API),
+  so it needs the owner's approval before DESIGN.md changes.
+- Context: DESIGN §7 allowed both `routes('/loans', { jobs, listeners })` and
+  `.use(loanJobs)` in the service file and left the choice open. `job()`, `on()` and `cron()` must
+  not register anything at import time, and two apps in one process must not share state
+  (conventions). Spike: `spikes/registration/` (Elysia 1.4.32).
+- Options considered:
+  A. Module options `jobs: [...]`, `listeners: [...]`: a second way to do what `.use()` does;
+     registration then hides inside `routes()`.
+  B. A grouping helper (`background(...)`) returned from the service file: new public API for no gain.
+  C. `job()`, `on()`, `cron()` return Elysia plugins; register them with `.use()` anywhere
+     (service file, module, root app, a plugin). Same single mechanism as everything else
+     (ADR-000: "one way to add anything: `.use()`").
+- Findings for C (all tested):
+  1. A plugin's `onStart` runs once and receives the **root** app even when the plugin is `.use`d
+     inside a nested module, so definitions register into a per-app registry (`WeakMap` keyed by the
+     app) regardless of where they are mounted. Two apps in one process stay isolated.
+  2. The same job used from two modules registers once. A job that was never `.use`d fails with a
+     clear error when queued (`Job "x" is not registered. Add it with .use(x)`).
+  3. **Elysia dedupes plugins by `name`**, so two different jobs with the same name would silently
+     drop the second. Each definition gets a unique plugin name and the registry throws at startup
+     (`Job "x" is registered twice with different handlers`).
+  4. Types: `Job<Payload>` carries the payload type (wrong payloads are compile errors); listener
+     payloads are inferred from the event schema; `.use(job)` does not change the module's Eden
+     types (type tests).
+- Decision (proposed): option C. `jobs` and `listeners` are removed from the module options; the
+  docs and the AI kit say "`.use()` your jobs/listeners/cron in the module's service file or in
+  `app.ts`". `tmn gen job` adds the file and the `.use()` line.
+- Consequences if accepted: DESIGN §7 module-options paragraph and §13 lose the open question;
+  Phase 4 implements the registry as in the spike. If rejected, option A can be added later on top
+  of C (`routes()` calling `.use` internally) without redoing the registry.

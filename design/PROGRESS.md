@@ -25,7 +25,7 @@ Goal: answer DESIGN §26 before building on assumptions. Code in `spikes/` may b
       target < 3% throughput loss
 - [x] Spike 6 — TypeBox custom keywords (`pii`, `encrypt`) survive validation and OpenAPI
 - [x] Spike 7 — Zod via Standard Schema: validation + OpenAPI output quality, `.meta()`
-- [ ] Spike 8 — jobs/listeners registration style (module option vs service-file plugin)
+- [x] Spike 8 — jobs/listeners registration style (module option vs service-file plugin)
 - [ ] ADR for each spike; DESIGN.md updated where the design changes (user approval for API changes)
 
 **Exit:** every §26 question has an ADR; user approved any API change.
@@ -185,3 +185,4 @@ without the user writing code; findings fed back into the skills.
 - 2026-12-09: Spike 5 done (ADR-006): behavior proven; <3% overhead within noise but not proven end to end, re-measure with wrk/oha in Phase 1/5. Next: Spike 6 (TypeBox custom keywords).
 - 2026-12-09: Spike 6 done (ADR-007). Next: Spike 7 (Zod via Standard Schema).
 - 2026-12-09: Spike 7 done (ADR-008). Next: Spike 8 (jobs/listeners registration).
+- 2026-12-09: Spike 8 done (ADR-009, proposed). All spikes done. Open for the owner: approve ADR-002 (`currentUser()`) and ADR-009 (jobs/listeners via `.use()`), then update DESIGN. Next: close Phase 0 (ADR + DESIGN check, phase review).
