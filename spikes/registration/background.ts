@@ -8,7 +8,10 @@ export type Registry = { jobs: Map<string, JobDef>; listeners: ListenerDef[] }
 const registries = new WeakMap<object, Registry>()
 export const registryOf = (app: object): Registry => {
   let r = registries.get(app)
-  if (!r) registries.set(app, (r = { jobs: new Map(), listeners: [] }))
+  if (!r) {
+    r = { jobs: new Map(), listeners: [] }
+    registries.set(app, r)
+  }
   return r
 }
 
