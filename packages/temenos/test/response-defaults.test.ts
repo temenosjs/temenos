@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'bun:test'
+import { createApp } from '../src/app/create-app'
+import { t } from '../src/schemas/t'
+
+const Loan = t.Object({ id: t.Number(), bookId: t.String(), dueAt: t.Date() })
+const row = () => ({
+  id: 1,
+  bookId: 'b1',
+  dueAt: new Date('2026-01-02T03:04:05Z'),
+  memberPasswordHash: 'secret',
+})
+
+const app = createApp()
+  .post('/loans', row, { response: Loan })
+  .post('/loans/renew', ({ status }) => status(202, row() as never), { response: { 202: Loan } })
+  .post('/loans/bad', ({ status }) => status(409, { code: 'ALREADY_BORROWED' }))
+  .post('/loans/invalid', () => 'ok', { body: t.Object({ bookId: t.String() }) })
+  .get('/loans/:id', row, { response: Loan })
+  .get('/loans', () => [row(), row()], { response: t.Array(Loan) })
+  .delete('/loans/:id', () => undefined)
+  .delete('/fines/:id', row, { response: Loan })
+
+const call = (path: string, method: string, init: RequestInit = {}) =>
+  app.handle(new Request(`http://localhost${path}`, { method, ...init }))
+
+describe('response defaults', () => {
+  it('POST answers 201', async () => {
+    expect((await call('/loans', 'POST')).status).toBe(201)
+  })
+
+  it('POST never leaks fields that are not in the response schema', async () => {
+    const body = (await (await call('/loans', 'POST')).json()) as Record<string, unknown>
+    expect(body).toEqual({ id: 1, bookId: 'b1', dueAt: '2026-01-02T03:04:05.000Z' })
+    expect(body).not.toHaveProperty('memberPasswordHash')
+  })
+
+  it('serializes dates as ISO strings and filters fields on GET, lists included', async () => {
+    expect(await (await call('/loans/1', 'GET')).json()).toEqual({
+      id: 1,
+      bookId: 'b1',
+      dueAt: '2026-01-02T03:04:05.000Z',
+    })
+    const list = (await (await call('/loans', 'GET')).json()) as Record<string, unknown>[]
+    expect(list).toHaveLength(2)
+    expect(list.every((x) => !('memberPasswordHash' in x))).toBe(true)
+  })
+
+  it('keeps a status the handler chose', async () => {
+    const renewed = await call('/loans/renew', 'POST')
+    expect(renewed.status).toBe(202)
+    expect(await renewed.json()).not.toHaveProperty('memberPasswordHash')
+    expect((await call('/loans/bad', 'POST')).status).toBe(409)
+  })
+
+  it('does not turn a failed POST into 201', async () => {
+    const r = await call('/loans/invalid', 'POST', {
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+    })
+    expect(r.status).toBe(400)
+  })
+
+  it('DELETE returning nothing answers 204 with an empty body', async () => {
+    const r = await call('/loans/1', 'DELETE')
+    expect(r.status).toBe(204)
+    expect(await r.text()).toBe('')
+  })
+
+  it('DELETE returning a body keeps 200', async () => {
+    expect((await call('/fines/1', 'DELETE')).status).toBe(200)
+  })
+
+  it('GET is unchanged', async () => {
+    expect((await call('/loans/1', 'GET')).status).toBe(200)
+  })
+
+  it('a handler cannot force 200 on a POST (documented limit)', async () => {
+    const a = createApp().post('/x', ({ set }) => {
+      set.status = 200
+      return 'ok'
+    })
+    expect((await a.handle(new Request('http://localhost/x', { method: 'POST' }))).status).toBe(201)
+  })
+})

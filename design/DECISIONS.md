@@ -128,6 +128,8 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
   `src/elysia/`, with a regression test that a POST response never leaks fields not in the schema.
 - Consequences: DESIGN unchanged; Phase 1 "Response defaults" task shrinks to the `mapResponse`
   plus `t.Date()`-based schemas.
+- Shipped (Phase 1): `src/elysia/response.ts`, installed by `createApp()`; a POST that fails
+  validation stays 400; a POST leak regression test covers filtering.
 
 ## ADR-006: Request context with AsyncLocalStorage (Spike 5, DESIGN §26.5)
 - Date: 2026-12-09

@@ -264,7 +264,7 @@ describe('VALIDATION_FAILED', () => {
         count: '3',
       }),
     )
-    expect(r.status).toBe(200)
+    expect(r.status).toBe(201)
     expect(r.body).toMatchObject({ email: 'ann@x.com', phone: '+919876543210', count: 3 })
   })
 })
