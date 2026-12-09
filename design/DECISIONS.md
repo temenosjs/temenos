@@ -76,3 +76,29 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
 - Decision: `resource()` and any other generic factory use explicit hand-written return types
   (kept in `src/elysia/`) plus a runtime/type parity test. `routes()` needs no special typing.
 - Consequences: Phase 2 `resource()` carries a maintained `Resource<…>` type; DESIGN unchanged.
+
+## ADR-004: Typed error codes in `response` (Spike 3, DESIGN §26.3)
+- Date: 2026-12-09
+- Status: accepted (internal; no public API change)
+- Context: can per-status error schemas make Eden's `error.value.code` a union and appear in
+  OpenAPI? Spike: `spikes/errors/` (Elysia 1.4.32, Eden 1.4.9, openapi 1.4.17).
+- Findings:
+  1. A `response` map with a `t.Union` of `{ code: t.Literal(...) , … }` per status gives Eden
+     `error.status === 409` → `error.value.code: 'SLOT_TAKEN' | 'TOO_LATE'` (exact; type test also
+     proves a wrong literal is rejected and `data` stays the success type).
+  2. A **macro can inject those error statuses** (`macro({ x: { response: { 409: … } } })`); they
+     merge with the route's own single `response` schema (treated as 200) in Eden types and appear
+     in OpenAPI next to the 200. So `errors` (module and route) can be a macro, no wrapper needed.
+  3. Runtime: **throwing** an exception handled by `onError` returns the right status with
+     macro-injected schemas. Returning `status(409, …)` from a handler is not reliable when the
+     error statuses come from a macro/guard together with a route-level `response`: observed 200
+     instead of 409 in one configuration, 409 in another. Do not use `status()` for errors in
+     framework code; errors are thrown (matches DESIGN §9), and tests cover it.
+  4. Error schema bodies are documentation/typing only; thrown errors are not validated against
+     them (expected).
+- Decision: the `errors` option is a macro that injects per-status union schemas
+  (`code` literal union per status, plus the standard fields) into `response`; the global error
+  handler produces the bodies. Automatic 400/401/403/404/429/500 documentation (DESIGN §9 table)
+  uses the same mechanism.
+- Consequences: DESIGN unchanged. Phase 1 implements `errors` per this ADR with a fixture type
+  test and an OpenAPI snapshot.

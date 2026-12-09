@@ -17,7 +17,7 @@ Goal: answer DESIGN §26 before building on assumptions. Code in `spikes/` may b
       check they compose across `.use()` and in plugins
 - [x] Spike 2 — Eden: a `routes()` factory and a `resource()`-style generic factory keep full
       Eden types (type test that fails on `any`)
-- [ ] Spike 3 — typed errors: per-status error schemas in `response` so Eden sees
+- [x] Spike 3 — typed errors: per-status error schemas in `response` so Eden sees
       `error.value.code` as a union; OpenAPI shows them
 - [ ] Spike 4 — responses: Date → ISO, response-schema field filtering, 201 for POST; which are
       native in Elysia and which need `mapResponse`
@@ -180,3 +180,4 @@ without the user writing code; findings fed back into the skills.
 - 2026-12-09: Versions recorded. Next: Spike 1 (macros).
 - 2026-12-09: Spike 1 done (ADR-002, proposed: `currentUser()` for public routes needs approval). Next: Spike 2 (Eden).
 - 2026-12-09: Spike 2 done (ADR-003). Next: Spike 3 (typed errors).
+- 2026-12-09: Spike 3 done (ADR-004). Next: Spike 4 (responses).
