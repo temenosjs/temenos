@@ -59,7 +59,7 @@ describe('createApp() options', () => {
   it('defaults: timezone UTC, no docs settings', () => {
     const config = getAppConfig(createApp())
     expect(config.timezone).toBe('UTC')
-    expect(config.docs).toEqual({ path: '/docs' })
+    expect(config.docs).toEqual({ path: '/docs', enabled: true })
   })
 
   it('stores the timezone and docs settings per app', () => {

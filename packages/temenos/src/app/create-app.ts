@@ -3,6 +3,7 @@ import { resolveUser } from '../elysia/auth'
 import { requestContext } from '../elysia/context'
 import { errorHandler } from '../elysia/errors'
 import { requestLogging } from '../elysia/logging'
+import { apiReference } from '../elysia/openapi'
 import { responseDefaults } from '../elysia/response'
 import { requestTimeout } from '../elysia/timeout'
 import { validationDefaults } from '../elysia/validation'
@@ -32,6 +33,7 @@ export function createApp(options: CreateAppOptions = {}) {
     flaggedKeys: flaggedKeysOf(app),
   })
   requestLogging(app, logger)
+  apiReference(app, config.docs)
   setAppConfig(app, config)
   return app
 }

@@ -155,7 +155,10 @@ describe('global error handler', () => {
     spy = spyOn(process.stdout, 'write').mockImplementation(() => true)
   })
   beforeEach(() => spy.mockClear())
-  afterAll(() => spy.mockRestore())
+  afterAll(async () => {
+    await Bun.sleep(50) // the request lines are written just after each response
+    spy.mockRestore()
+  })
   /** The 'request failed' lines the logger wrote so far. */
   const failedLines = () =>
     spy.mock.calls

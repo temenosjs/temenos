@@ -9,7 +9,7 @@ export interface DocsOptions {
   version?: string
   /** Where the API reference is served. Default `'/docs'`. */
   path?: string
-  /** Turn the API reference on or off. */
+  /** Turn the API reference on or off. Default: on, except when `NODE_ENV` is `production`. */
   enabled?: boolean
 }
 
@@ -43,7 +43,7 @@ export interface CreateAppOptions {
 /** The options after defaults and validation. */
 export interface AppConfig {
   readonly timezone: string
-  readonly docs: Readonly<DocsOptions & { path: string }>
+  readonly docs: Readonly<DocsOptions & { path: string; enabled: boolean }>
   readonly logger: Readonly<{
     level: NonNullable<LoggerOptions['level']>
     redact: readonly string[]
@@ -52,7 +52,7 @@ export interface AppConfig {
 
 const DEFAULT_CONFIG: AppConfig = {
   timezone: 'UTC',
-  docs: { path: '/docs' },
+  docs: { path: '/docs', enabled: true },
   logger: { level: 'info', redact: [] },
 }
 
@@ -80,7 +80,11 @@ function assertDocsPath(path: string): void {
 export function resolveConfig(options: CreateAppOptions = {}): AppConfig {
   const timezone = options.timezone ?? DEFAULT_CONFIG.timezone
   assertTimezone(timezone)
-  const docs = { ...options.docs, path: options.docs?.path ?? DEFAULT_CONFIG.docs.path }
+  const docs = {
+    ...options.docs,
+    path: options.docs?.path ?? DEFAULT_CONFIG.docs.path,
+    enabled: options.docs?.enabled ?? process.env.NODE_ENV !== 'production',
+  }
   assertDocsPath(docs.path)
   const level =
     options.logger?.level ??

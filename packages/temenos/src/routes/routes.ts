@@ -2,6 +2,7 @@ import { Elysia } from 'elysia'
 import type { AuthUser } from '../context'
 import { requireLogin } from '../elysia/auth'
 import { type ErrorResponses, type ErrorsInput, errorResponses, macros } from '../elysia/macros'
+import { SECURITY_SCHEME } from '../elysia/openapi'
 
 /** Options of `routes()`. */
 export interface RoutesOptions {
@@ -37,7 +38,7 @@ export function routes<
     // type only: `user` is set by createApp(); a no-op at runtime, so it never replaces the real value
     .resolve(() => ({}) as { user: Options['public'] extends true ? undefined : AuthUser })
   const guarded = base.guard({
-    detail: { tags: [options.tag ?? defaultTag(prefix)] },
+    detail: { tags: [options.tag ?? defaultTag(prefix)], security: [{ [SECURITY_SCHEME]: [] }] },
     response: errorResponses(options.errors) as ErrorResponses<Options['errors']>,
   })
   // the macro does the work at runtime; its type effect is declared by the resolve above

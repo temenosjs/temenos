@@ -449,3 +449,37 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
   6. `LoggerOptions` is exported as a type next to `CreateAppOptions`.
 - Not in this task: `ErrorTracker` contract (plugin task), log shipping/pretty-printing (dev), runtime
   level change (DESIGN §17 "later"), health route quieting.
+
+## ADR-017: OpenAPI and the API reference (Phase 1)
+
+- Status: accepted (internal; options follow DESIGN §5/§18). `docs.enabled` default decided by the owner.
+- Decisions:
+  1. **`docs.enabled` defaults to on, off when `NODE_ENV === 'production'`** (owner decision,
+     2026-12-09); `docs: { enabled: true }` publishes it in production. Read once at `createApp()`.
+  2. **Wraps `@elysiajs/openapi`**, now a runtime `dependency` of `temenos` (was dev): the plugin is
+     Elysia's official one and already walks routes and TypeBox/Standard Schema. Scalar UI at
+     `docs.path` (default `/docs`), document at `<path>/json`, OpenAPI 3.1. The plugin is installed
+     on the app but typed away (`as unknown as App`) so Eden's app type has no `/docs` routes.
+  3. **Security:** scheme `bearerAuth` (`http`/`bearer`) in `components.securitySchemes`; `routes()`
+     puts `security: [{ bearerAuth: [] }]` on every route in its guard `detail`, and `public` sets
+     `security: []` (the same marker login-by-default reads, ADR-015). Plain Elysia routes added
+     directly to the app are not marked secured. The Auth plugin may replace the scheme later.
+  4. **Automatic error responses (DESIGN §9 table)** are added through the plugin's `references`
+     option: 400 (`VALIDATION_FAILED` + `fields`) when a body/query/params schema exists, 401 for
+     secured routes, 403 plus `x-roles` (set by the `role` macro) for role routes, 404 when the path
+     has a `:param`, 500 on every route; statuses already declared (module/route `errors`) win.
+     429 comes with `rateLimit` (Phase 3).
+  5. **Gotcha:** the plugin writes the extra statuses into each route's `response` map **in place**,
+     and routes of one module can share one map (module `errors`), so one route's 400/401 leaked
+     into its siblings. `references()` therefore copies each route's `response` map first
+     (regression test: asked twice, siblings stay clean). As a side effect those statuses are part
+     of the runtime hook but only validate when a handler returns that exact status.
+  6. **Zod:** `mapJsonSchema.zod` ports ADR-008's mapper (dates as ISO strings, never throws); Zod is
+     loaded lazily with `createRequire` and declared an **optional peer dependency** (`^4`).
+  7. **Known limits:** (a) the schema formats `temenos-email`, `temenos-url`, `temenos-phone-*` appear
+     as-is in the document (unknown formats are treated as plain strings by generators); (b) `pii: true`
+     stays as `pii` (not renamed `x-pii`; ADR-007 follow-up decided: keep); (c) no named component
+     schemas yet: inline schemas, because Elysia only hoists `app.model()` definitions; named schemas
+     arrive with `resource()`/`fromTable` (Phase 2); (d) `info.description` is empty (the plugin's default
+     "Development documentation" is overridden).
+- Not in this task: `tmn openapi` (CLI, Phase 6), 429 documentation, plugin-contributed security schemes.

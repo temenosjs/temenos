@@ -108,6 +108,7 @@ export const macros = new Elysia({ name: 'temenos:macros' }).macro({
   },
   /** Only users with one of these roles; 403 otherwise. */
   role: (allowed: RoleOf | readonly RoleOf[]) => ({
+    detail: { 'x-roles': Array.isArray(allowed) ? allowed : [allowed] } as never,
     beforeHandle: () => {
       const wanted = Array.isArray(allowed) ? allowed : [allowed]
       const has = rolesOf(currentUser())
