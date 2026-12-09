@@ -1,8 +1,8 @@
 import type { Elysia } from 'elysia'
-import { getContext } from '../context'
 import { type ValidationIssue, ValidationIssuesError } from '../validation/issues'
 import { friendlyMessage } from '../validation/messages'
 import { isTypeBoxSchema, trimBySchema } from '../validation/trim'
+import { errorResponse } from './error-response'
 
 interface RawError {
   path: string
@@ -68,21 +68,10 @@ function failure(
   issues: readonly ValidationIssue[],
   set: { status?: number | string; headers: Record<string, unknown> },
 ) {
-  set.status = 400
-  set.headers['content-type'] = 'application/json'
-  return new Response(
-    JSON.stringify({
-      statusCode: 400,
-      error: 'Bad Request',
-      message: 'Validation failed',
-      code: 'VALIDATION_FAILED',
-      requestId: getContext()?.requestId,
-      fields: issues,
-    }),
-    {
-      status: 400,
-      headers: { 'content-type': 'application/json', ...(set.headers as Record<string, string>) },
-    },
+  return errorResponse(
+    400,
+    { message: 'Validation failed', code: 'VALIDATION_FAILED', fields: issues },
+    set,
   )
 }
 

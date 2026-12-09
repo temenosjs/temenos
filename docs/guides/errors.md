@@ -1,0 +1,73 @@
+# Errors
+
+Throw an exception from any handler or service. Temenos turns it into the same JSON body every
+time, with the request id, so clients and logs always agree.
+
+```json
+{
+  "statusCode": 409,
+  "error": "Conflict",
+  "message": "You can borrow at most 3 books",
+  "code": "LIMIT_REACHED",
+  "requestId": "k3j9x0a1",
+  "details": { "max": 3 }
+}
+```
+
+## Built-in exceptions
+
+`BadRequestException` 400, `UnauthorizedException` 401, `ForbiddenException` 403,
+`NotFoundException` 404, `MethodNotAllowedException` 405, `NotAcceptableException` 406,
+`RequestTimeoutException` 408, `ConflictException` 409, `GoneException` 410,
+`PreconditionFailedException` 412, `PayloadTooLargeException` 413,
+`UnsupportedMediaTypeException` 415, `ImATeapotException` 418, `MisdirectedException` 421,
+`UnprocessableEntityException` 422, `InternalServerErrorException` 500,
+`NotImplementedException` 501, `BadGatewayException` 502, `ServiceUnavailableException` 503,
+`GatewayTimeoutException` 504, `HttpVersionNotSupportedException` 505.
+
+All take `(message?, options?)`. The default message is the status text and the `code` is the class
+name in upper case (`NOT_FOUND`). Options: `cause` (logged, never sent), `description` and
+`details` (sent), `code` (replaces the default).
+
+For any other status use `new HttpException(message, status, options?)`; `HttpStatus` names the
+numbers (`HttpStatus.CONFLICT`). Only 400 to 599 are accepted.
+
+## Your module's errors
+
+List them once with `errors()`. Each entry is `[status, message]`, and becomes a function that
+builds the built-in exception for that status (409 gives a `ConflictException`).
+
+```ts include=snippets/errors/app.ts#errors
+```
+
+```ts include=snippets/errors/app.ts#routes
+```
+
+Codes are `UPPER_SNAKE_CASE`. A third item `{ constraint: 'name' }` ties an entry to a database
+constraint; the database plugin throws it when that constraint is violated.
+
+## What Temenos handles for you
+
+| Situation | Response |
+|---|---|
+| Invalid input | `400` `VALIDATION_FAILED` with `fields` (see Validate requests) |
+| Unknown route | `404` `NOT_FOUND` |
+| Body that is not valid JSON | `400` `BAD_REQUEST` |
+| Any other error | `500` `INTERNAL_SERVER_ERROR` with a generic message |
+
+An unexpected error is logged in full with the `requestId`, and the client only gets the generic
+message. With `NODE_ENV=development` the body also has a `stack` field. A 5xx you throw yourself is
+sent as written and logged too.
+
+## Common errors
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `HttpException status must be a whole number from 400 to 599` | A success or invalid status was passed | Return the value for success; use 400 to 599 for errors |
+| `Error code 'limitReached' must be UPPER_SNAKE_CASE` | Key written in camelCase | Rename it `LIMIT_REACHED` |
+| The client sees `Internal server error` | A plain `Error` was thrown | Throw an exception with the right status, or find the cause by `requestId` in the logs |
+
+## Related
+
+- Validate requests
+- Request context (`requestId`)

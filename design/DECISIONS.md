@@ -350,3 +350,35 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
      Eden's types still show Elysia's `422` validation shape while the runtime answers `400`.
   5. `zod` is a dev dependency of `temenos` for tests only.
 - Not in this task: `PARSE` errors (invalid JSON), `details`, non-validation errors (Errors task).
+
+## ADR-014: Errors (Phase 1)
+
+- Status: accepted (internal; names and shapes follow DESIGN §3/§9)
+- Decisions:
+  1. **Exceptions** are explicit classes (typed, `instanceof`-safe) extending `HttpException(message, status, options?)`.
+     Options: `cause` (logged only), `description`, `details`, `code`. Default message is the
+     reason phrase; default code is the class name in UPPER_SNAKE (`IM_A_TEAPOT`; unknown status
+     `HTTP_ERROR`). Status must be an integer 400-599, otherwise `TemenosConfigError`.
+  2. **Body:** `{ statusCode, error, message, code, requestId, description?, details? }`. DESIGN's
+     example shows `details: {}`; it is omitted unless given. `description` (undefined in DESIGN
+     beyond the constructor example) is sent as `description` when set. `cause` is never sent.
+  3. **`errors({...})`** entries are `[status, message, { constraint? }?]`; keys must be UPPER_SNAKE.
+     Each becomes a factory returning the built-in exception for that status (or `HttpException`
+     when there is none, e.g. 451) with `code` fixed. Factories also expose `code`, `status`,
+     `constraint` for the database classifier and the `errors` route option (next task). The
+     `code` option is rejected by types on declared errors.
+  4. **Handler order:** `createApp()` installs validation first, then the error handler; both are
+     global `onError` hooks and the first to return wins. Response-schema failures reach the error
+     handler as server bugs (500).
+  5. **Elysia mapping:** `NOT_FOUND` → 404; `PARSE`, `INVALID_COOKIE_SIGNATURE`,
+     `INVALID_FILE_TYPE` → 400 `BAD_REQUEST`; a thrown `status(n, body)` (code is the number) →
+     that status, string body as `message`, object body as `details`; a returned `status()` is not
+     an error and is untouched.
+  6. **Unknown errors:** generic 500 `INTERNAL_SERVER_ERROR`; `stack` added only when
+     `NODE_ENV === 'development'`. Reported through `reportError` (one JSON line on stderr for
+     now; the logger task swaps in the app logger and the `ErrorTracker` contract). Thrown 5xx
+     `HttpException`s are reported too; 4xx are not.
+  7. Public: `HttpException`, 21 exceptions, `HttpStatus` (const object, not a TS `enum`),
+     `errors`, plus types `HttpExceptionOptions`, `ErrorEntry`, `ErrorFactory`.
+- Not in this task: typed `code` unions for Eden and automatic error documentation (the `errors`
+  macro, next task); DB error classification (Phase 2).

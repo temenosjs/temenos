@@ -2,4 +2,5 @@
 export { type CreateAppOptions, createApp, type DocsOptions } from './app'
 export { type AuthUser, currentUser } from './context'
 export { type DefineEnvOptions, defineEnv, type Env } from './env'
+export * from './errors'
 export { t } from './schemas/t'
