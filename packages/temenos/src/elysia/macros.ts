@@ -1,0 +1,151 @@
+import type { TUnsafe } from '@sinclair/typebox'
+import { Elysia, t } from 'elysia'
+import { type AuthUser, currentUser } from '../context'
+import { type Duration, toMilliseconds } from '../duration'
+import { ForbiddenException } from '../errors'
+import { setRequestTimeout } from './timeout'
+
+/** The role values apps allow: the `role` of their `AuthUser` when they declared one, else any string. */
+export type RoleOf = AuthUser extends { role: infer R extends string } ? R : string
+
+/** The `cache` route option. */
+export interface CacheOptions {
+  /** How long clients may reuse the response. */
+  maxAge: Duration
+  /** Request headers the response depends on, sent as `Vary`, for example `['accept-language']`. */
+  vary?: string[]
+}
+
+/** What `errors` accepts: one `errors()` object or a list of them. */
+export type ErrorsInput =
+  | Record<string, { readonly status: number }>
+  | readonly Record<string, { readonly status: number }>[]
+
+function rolesOf(user: AuthUser | null | undefined): string[] {
+  if (!user) return []
+  const { role, roles } = user as { role?: unknown; roles?: unknown }
+  if (Array.isArray(roles)) return roles.filter((r): r is string => typeof r === 'string')
+  return typeof role === 'string' ? [role] : []
+}
+
+type Group = Record<string, { readonly status: number }>
+
+type Flatten<Input> = Input extends readonly (infer G)[] ? G : Input
+
+type Entries<G> = G extends Group
+  ? { [Code in keyof G & string]: { status: G[Code]['status']; code: Code } }[keyof G & string]
+  : never
+
+/** The body of a documented error: the standard fields with the exact `code` literal(s). */
+export interface ErrorBody<Code extends string = string> {
+  statusCode: number
+  error: string
+  message: string
+  code: Code
+  requestId: string
+  details?: unknown
+}
+
+/** `{ [status]: schema }` for the codes in an `errors()` object or list; the type Eden sees. */
+export type ErrorResponses<Input> = [Input] extends [undefined]
+  ? Record<never, never>
+  : {
+      [Status in Entries<Flatten<Input>>['status']]: TUnsafe<
+        ErrorBody<Extract<Entries<Flatten<Input>>, { status: Status }>['code']>
+      >
+    }
+
+/** Builds `{ status: schema }` for documented errors (typed responses and OpenAPI). */
+export function errorResponses<const Input extends ErrorsInput | undefined>(
+  input: Input,
+): ErrorResponses<Input> {
+  const result: Record<number, unknown> = {}
+  if (!input) return result as never
+  const byStatus = new Map<number, Set<string>>()
+  for (const group of Array.isArray(input) ? input : [input]) {
+    for (const [code, factory] of Object.entries(group as Record<string, { status: number }>)) {
+      const codes = byStatus.get(factory.status) ?? new Set<string>()
+      codes.add(code)
+      byStatus.set(factory.status, codes)
+    }
+  }
+  for (const [status, codes] of byStatus) {
+    const literals = [...codes].map((code) => t.Literal(code))
+    result[status] = t.Object({
+      statusCode: t.Literal(status),
+      error: t.String(),
+      message: t.String(),
+      code: literals.length === 1 ? (literals[0] as never) : t.Union(literals),
+      requestId: t.String(),
+      details: t.Optional(t.Unknown()),
+    }) as never
+  }
+  return result as never
+}
+
+function etagOf(value: unknown): string | undefined {
+  if (value === undefined || value === null) return undefined
+  if (typeof value === 'string') return `W/"${Bun.hash(value).toString(36)}"`
+  if (
+    typeof value === 'object' &&
+    (Array.isArray(value) || Object.getPrototypeOf(value) === Object.prototype)
+  ) {
+    return `W/"${Bun.hash(JSON.stringify(value)).toString(36)}"`
+  }
+  return undefined
+}
+
+/**
+ * The Temenos route options: `public`, `role`, `errors`, `timeout`, `cache`. Installed by `routes()`.
+ * Login-by-default is enforced separately (see `auth.ts`), because a guard-level macro cannot be
+ * cancelled by a route-level `public` (ADR-002).
+ */
+export const macros = new Elysia({ name: 'temenos:macros' }).macro({
+  /** No login required. `user` is `undefined` in the handler; use `currentUser()` for the optional user. */
+  public: {
+    resolve: () => ({ user: undefined as undefined }),
+    detail: { security: [] },
+  },
+  /** Only users with one of these roles; 403 otherwise. */
+  role: (allowed: RoleOf | readonly RoleOf[]) => ({
+    beforeHandle: () => {
+      const wanted = Array.isArray(allowed) ? allowed : [allowed]
+      const has = rolesOf(currentUser())
+      if (!wanted.some((role) => has.includes(role as string))) throw new ForbiddenException()
+    },
+  }),
+  /** Extra documented errors for this route: one `errors()` object or a list. */
+  errors: <const Input extends ErrorsInput>(input: Input) => ({ response: errorResponses(input) }),
+  /** 408 when the route runs longer than this. Default 30 seconds. */
+  timeout: (limit: Duration) => {
+    const ms = toMilliseconds(limit, 'route timeout')
+    return { beforeHandle: ({ request }) => void setRequestTimeout(request, ms) }
+  },
+  /** HTTP caching: `Cache-Control`, `Vary` and an `ETag` with `304` on a matching `If-None-Match`. */
+  cache: (options: CacheOptions) => {
+    const maxAge = Math.floor(toMilliseconds(options.maxAge, 'cache maxAge') / 1000)
+    const vary = options.vary?.join(', ')
+    return {
+      mapResponse: ({ request, set, responseValue }) => {
+        if (
+          (request.method !== 'GET' && request.method !== 'HEAD') ||
+          (set.status !== undefined && set.status !== 200)
+        )
+          return
+        set.headers['cache-control'] = `${currentUser() ? 'private' : 'public'}, max-age=${maxAge}`
+        if (vary) set.headers.vary = vary
+        const etag = etagOf(responseValue)
+        if (!etag) return
+        set.headers.etag = etag
+        if (
+          request.headers
+            .get('if-none-match')
+            ?.split(',')
+            .some((tag) => tag.trim() === etag)
+        ) {
+          return new Response(null, { status: 304, headers: set.headers as Record<string, string> })
+        }
+      },
+    }
+  },
+})

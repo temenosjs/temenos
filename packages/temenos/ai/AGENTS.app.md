@@ -37,6 +37,7 @@ src/modules/<name>/<name>.routes.ts | .service.ts | .schema.ts | .test.ts
 - Validation is on by default: unknown fields are stripped, query/params are coerced, text is trimmed (`trim: false` keeps spaces) and bad input gets a `400` `VALIDATION_FAILED` with a `fields` list. Do not hand-write these.
 - Responses: declare a `response` schema (use `t.Date()` for dates); extra fields are removed, POST answers 201, an empty DELETE answers 204. Do not filter fields or set those statuses by hand.
 - Errors: throw built-in exceptions (`NotFoundException`, `ConflictException`, …) or declare module errors once with `errors({ CODE: [status, 'message'] })` and throw `Err.CODE()`. Never build error response bodies by hand; a plain `Error` becomes a generic 500.
+- Routes: one `routes('/prefix', { errors, tag })` per module. Login is required unless `public: true`; use `role: 'admin'` for 403, `timeout: '10s'` and `cache: { maxAge: '1m' }` as route options. Do not write auth checks by hand; get the optional user with `currentUser()`.
 
 ## Commands
 tmn dev · tmn test · tmn routes · tmn doctor · tmn db generate · tmn db migrate · tmn build --binary

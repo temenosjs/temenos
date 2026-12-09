@@ -382,3 +382,41 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
      `errors`, plus types `HttpExceptionOptions`, `ErrorEntry`, `ErrorFactory`.
 - Not in this task: typed `code` unions for Eden and automatic error documentation (the `errors`
   macro, next task); DB error classification (Phase 2).
+
+## ADR-015: `routes()` and the route options (Phase 1)
+
+- Status: accepted (internal; names and options follow DESIGN §3/§7/§12). Refines ADR-002.
+- Decisions:
+  1. **Login by default** is one local `derive` per `routes()` module that looks up the route's
+     `public` marker (`detail.security: []`, cached per method and path) and throws 401. It is
+     `derive`, not `onBeforeHandle` as in ADR-002, so the check runs **before body validation**
+     (verified: an anonymous POST with an invalid body gets 401, not 400). It stays local so it
+     cannot leak into sibling modules. Only `routes()` modules require login; plain Elysia routes
+     added directly to `createApp()` are not guarded.
+  2. **User resolution:** `createApp()` installs a global `derive` that asks the app's auth
+     provider (`src/auth/provider.ts`, internal stand-in until the `Auth` contract in the plugin
+     task) for the session, stores the user in the request context (`currentUser()`), and exposes
+     `user`. Modules declare `user: AuthUser` type-only (an empty `resolve` cast); `public` types
+     it `undefined`. A public module (`routes(p, { public: true })`) types `user` as `undefined`.
+     Handlers added directly on `createApp()` get no typed `user` (use `currentUser()`).
+  3. **`role`** is a macro (`beforeHandle`) reading `role` (string) or `roles` (string array) from
+     the user; 403 `FORBIDDEN`. Typed from the app's `AuthUser['role']` when declared, else any string.
+  4. **`errors`** (module option and route option) accepts one `errors()` object or a list. At runtime
+     it injects `{ [status]: object schema }` into `response` (documentation); the module option is
+     applied with `guard`, which gives Eden the **exact** code literals per status (type test).
+     The route-level macro gives the status but a widened `code: string` (a macro function loses
+     its generic); use module `errors` for exact codes.
+  5. **`timeout`** uses Elysia's `wrap()` (private API: "do not use"), the only hook around the
+     whole request. A race answers 408 `REQUEST_TIMEOUT` after 30 s (default) or the route's
+     value; handlers that finish synchronously skip the timer. The handler is **not cancelled**.
+     A startup check fails loudly if `wrap` disappears; regression tests cover it. Re-measure the
+     overhead in Phase 5.
+  6. **`cache`** is a `mapResponse` macro: `Cache-Control: public|private, max-age=N` (`private`
+     when a user is logged in), `Vary`, weak `ETag` over the final JSON, `304` on a matching
+     `If-None-Match`. GET/HEAD with status 200 and plain object/array/string bodies only.
+  7. **Durations** (`timeout`, `cache.maxAge`): a number is seconds, or a string `'500ms'|'10s'|'5m'|'2h'|'1d'`.
+     Bad values throw `TemenosConfigError` when the route is defined.
+  8. **`tag`** defaults to the first non-param prefix segment, capitalized, put in `detail.tags`.
+  9. Public: `routes`, `RoutesOptions`. `setAuthProvider` is internal.
+- Not in this task: `rateLimit`, `idempotent`, `csrf` (Phases 3 and 5), automatic 400/401/403/404/429/500
+  documentation and the OpenAPI wiring (OpenAPI task), the real `Auth` contract (plugin task).

@@ -1,5 +1,6 @@
 import { Elysia } from 'elysia'
 import { enterContext, resolveRequestId } from '../context'
+import { noteRequestId } from './timeout'
 
 /**
  * Starts the request context for every request and echoes the request id in the `x-request-id`
@@ -11,5 +12,6 @@ export const requestContext = new Elysia({ name: 'temenos:request-context' }).on
       requestId: resolveRequestId(request.headers.get('x-request-id')),
     })
     set.headers['x-request-id'] = requestId
+    noteRequestId(request, requestId)
   },
 )
