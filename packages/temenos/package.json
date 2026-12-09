@@ -11,6 +11,10 @@
     "./schemas": {
       "types": "./dist/schemas/index.d.ts",
       "import": "./dist/schemas/index.js"
+    },
+    "./time": {
+      "types": "./dist/time/index.d.ts",
+      "import": "./dist/time/index.js"
     }
   },
   "files": [
@@ -32,7 +36,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
     "test:types": "tsc --noEmit -p . && tsc --noEmit -p test/types/augmentation",
-    "build": "rm -rf dist && bun build ./src/index.ts ./src/schemas/index.ts --outdir dist --target bun --splitting --packages external && tsc -p tsconfig.build.json",
+    "build": "rm -rf dist && bun build ./src/index.ts ./src/schemas/index.ts ./src/time/index.ts --outdir dist --target bun --splitting --packages external && tsc -p tsconfig.build.json",
     "pack:check": "npm pack --dry-run"
   },
   "devDependencies": {

@@ -43,6 +43,7 @@ src/modules/<name>/<name>.routes.ts | .service.ts | .schema.ts | .test.ts
 - Plugins: add with `app.use(plugin({ options }))`, in the order they depend on each other (a provider before its users). Never reach into a vendor SDK from a module; services depend on contracts (`mail`, `sms`, ...), providers register with `ctx.provide`.
 - Services: import `mail`, `sms`, `storage`, `cache` from `temenos` and call them (`await mail.send({ to, subject, html })`). Never import a vendor SDK in a service; if a call says no provider is installed, add the provider plugin with `app.use(...)`.
 - Shutdown is automatic (SIGTERM/SIGINT drain requests, then stop plugins in reverse). Do not add your own signal handlers; put cleanup in a plugin's `onStop`.
+- Dates: store UTC; show and group by day/hour with `temenos/time` (`localDay`, `formatLocal`, ...), which uses the `createApp({ timezone })`. Never slice `toISOString()` for a business day.
 
 ## Commands
 tmn dev · tmn test · tmn routes · tmn doctor · tmn db generate · tmn db migrate · tmn build --binary

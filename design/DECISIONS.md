@@ -570,3 +570,19 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
      finishes with 200, plugins stop in reverse, hooks run, exit code 0.
 - Not in this task: the `/ready` route (Phase 5), rejecting requests that arrive on kept-alive
   connections during the drain (Bun closes idle connections; revisit with `/ready`).
+
+## ADR-021: `temenos/time` signatures and timezone source (Phase 1)
+
+- Status: accepted (owner chose the shape; DESIGN §3 listed only the names)
+- Decisions:
+  1. Plain functions, no hidden state beyond the request context: `localDay(date, opts?)` → `'YYYY-MM-DD'`,
+     `localHour` → 0-23, `formatLocal(date, pattern='YYYY-MM-DD HH:mm', opts?)` (tokens `YYYY MM DD HH mm ss`),
+     `addMinutes(date, n)`, `hoursUntil(date, from=now)` (fractional, negative when past),
+     `hoursBefore(date, n)`, `isOnTheHour(date, opts?)` (local `HH:00:00.000`).
+     Inputs: `Date | number | string`; invalid input throws `TemenosConfigError` naming the fix.
+  2. Timezone order: `{ timezone }` option → timezone of the app bound to the current request/job
+     (via `currentRegistry()` + `getAppConfig`) → `UTC`. Apps stay isolated.
+  3. Implemented with `Intl.DateTimeFormat` (`hourCycle: 'h23'`, so midnight is 0), formatters cached
+     per timezone. No date library dependency. Separate entry `temenos/time` (package export + build entry).
+  4. `addMinutes`/`hoursBefore`/`hoursUntil` are pure instant arithmetic, so they ignore timezone and
+     daylight saving by design.

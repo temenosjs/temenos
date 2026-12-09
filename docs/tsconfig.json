@@ -3,7 +3,8 @@
   "compilerOptions": {
     "paths": {
       "temenos": ["../packages/temenos/src/index.ts"],
-      "temenos/schemas": ["../packages/temenos/src/schemas/index.ts"]
+      "temenos/schemas": ["../packages/temenos/src/schemas/index.ts"],
+      "temenos/time": ["../packages/temenos/src/time/index.ts"]
     }
   },
   "include": ["snippets"]
