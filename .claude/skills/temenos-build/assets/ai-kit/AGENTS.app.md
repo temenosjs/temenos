@@ -34,6 +34,7 @@ src/modules/<name>/<name>.routes.ts | .service.ts | .schema.ts | .test.ts
 - Login is required by default; mark public routes `public: true`; use `role` for roles.
 - Money is integer paise (`Money`, `rupees()`); times stored in UTC, use `temenos/time`.
 - Validate common fields with `Email()`, `Phone({ country })`, `Url()`, `Money()`, `IdParam`, `Pagination`, `DateRange` from `temenos/schemas`; use `refine()` for rules across fields.
+- Validation is on by default: unknown fields are stripped, query/params are coerced, text is trimmed (`trim: false` keeps spaces) and bad input gets a `400` `VALIDATION_FAILED` with a `fields` list. Do not hand-write these.
 
 ## Commands
 tmn dev · tmn test · tmn routes · tmn doctor · tmn db generate · tmn db migrate · tmn build --binary

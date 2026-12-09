@@ -16,7 +16,7 @@ it('normalizes the email and the phone number', async () => {
 })
 
 it('rejects an invalid phone number', async () => {
-  expect((await post({ name: 'Ann', email: 'a@b.co', phone: '123' })).status).toBe(422)
+  expect((await post({ name: 'Ann', email: 'a@b.co', phone: '123' })).status).toBe(400)
 })
 
 it('defaults the page and limit of a list', async () => {

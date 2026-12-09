@@ -324,3 +324,27 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
      modules (like `t`) are not duplicated between entries. A packed tarball was installed into a
      clean project to verify runtime and types for both entries.
 - Not in this task: `fromTable`, `listQuery`, `StoredFile` (database and storage phases).
+
+## ADR-013: Validation defaults and the `VALIDATION_FAILED` response (Phase 1)
+
+- Status: accepted (internal; follows DESIGN §9/§10)
+- Decisions:
+  1. **Strip unknown fields and coerce `query`/`params` are Elysia's own behaviour**, verified
+     (nested objects stripped; numbers, booleans and repeated params coerced). Guarded by
+     regression tests; no code of ours.
+  2. **Trimming** is an `onTransform` hook that looks up the route's schema and trims only values
+     the schema declares as strings (body, query, params). It runs before coercion. Opt out per
+     field with `trim: false`; `secret: true` also keeps whitespace. Zod schemas are not trimmed
+     (their own `.trim()` applies).
+  3. **Error format:** global `onError` turns Elysia `VALIDATION` errors and `ValidationIssuesError`
+     (from `refine`) into `400`, `code: VALIDATION_FAILED`, `fields: [{ path, message }]`, plus
+     the request id. Paths are dotted (`tags.0.id`); a missing body is `body` /
+     "Request body is required". TypeBox messages map to friendly text in
+     `validation/messages.ts`; Zod messages pass through. Response-validation failures are not
+     converted (a server bug is not a `400`).
+  4. **Known limits:** Elysia reports a failed constraint on a coerced number (`t.Numeric({ minimum })`
+     or `t.Number` in `query`/`params`) as one pathless error; the field is recovered by matching
+     the offending value against the request values, and only the first failure is reported.
+     Eden's types still show Elysia's `422` validation shape while the runtime answers `400`.
+  5. `zod` is a dev dependency of `temenos` for tests only.
+- Not in this task: `PARSE` errors (invalid JSON), `details`, non-validation errors (Errors task).

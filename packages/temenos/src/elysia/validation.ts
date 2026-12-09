@@ -1,0 +1,135 @@
+import type { Elysia } from 'elysia'
+import { getContext } from '../context'
+import { type ValidationIssue, ValidationIssuesError } from '../validation/issues'
+import { friendlyMessage } from '../validation/messages'
+import { isTypeBoxSchema, trimBySchema } from '../validation/trim'
+
+interface RawError {
+  path: string
+  message: string
+  schema?: unknown
+  value?: unknown
+}
+
+function toPath(raw: string, location: string): string {
+  const path = raw.replace(/^\//, '').replaceAll('/', '.')
+  return path === '' ? location : path
+}
+
+type Location = 'body' | 'query' | 'params' | 'headers' | 'cookie'
+
+/**
+ * Elysia reports a failed constraint on a coerced number (`t.Numeric({ minimum: 1 })`, or a
+ * `t.Number` in `query`/`params`) with type `property` and no path, and only the first failure.
+ * Finds the field by matching the offending value against the request's own values.
+ */
+function locatePropertyError(
+  error: { value?: unknown; valueError?: RawError },
+  inputs: Partial<Record<Location, unknown>>,
+): ValidationIssue | undefined {
+  const message = error.valueError ? friendlyMessage(error.valueError) : undefined
+  if (!message) return undefined
+  for (const location of ['query', 'params'] as const) {
+    const input = inputs[location]
+    if (typeof input !== 'object' || input === null) continue
+    for (const [key, raw] of Object.entries(input)) {
+      if (
+        raw === error.value ||
+        (typeof raw === 'string' && raw.trim() !== '' && Number(raw) === error.value)
+      ) {
+        return { path: key, message }
+      }
+    }
+  }
+  return { path: 'query', message }
+}
+
+function toIssues(error: { type?: string; all?: RawError[]; message?: string }): ValidationIssue[] {
+  const location = error.type ?? 'body'
+  const seen = new Set<string>()
+  const issues: ValidationIssue[] = []
+  for (const raw of error.all ?? []) {
+    const path = toPath(raw.path ?? '', location)
+    const message =
+      raw.value === undefined
+        ? path === location
+          ? `Request ${location} is required`
+          : 'Required'
+        : friendlyMessage({ message: raw.message, schema: raw.schema })
+    const key = `${path}\u0000${message}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    issues.push({ path, message })
+  }
+  return issues
+}
+
+function failure(
+  issues: readonly ValidationIssue[],
+  set: { status?: number | string; headers: Record<string, unknown> },
+) {
+  set.status = 400
+  set.headers['content-type'] = 'application/json'
+  return new Response(
+    JSON.stringify({
+      statusCode: 400,
+      error: 'Bad Request',
+      message: 'Validation failed',
+      code: 'VALIDATION_FAILED',
+      requestId: getContext()?.requestId,
+      fields: issues,
+    }),
+    {
+      status: 400,
+      headers: { 'content-type': 'application/json', ...(set.headers as Record<string, string>) },
+    },
+  )
+}
+
+/**
+ * Validation defaults of `createApp()`: trims strings before validation (opt out per field with
+ * `trim: false` or `secret: true`) and answers invalid requests with a `400 VALIDATION_FAILED`
+ * body that lists every failing field. Stripping unknown fields and coercing query/params come from Elysia.
+ */
+export function validationDefaults<const App extends Elysia>(app: App): App {
+  return app
+    .onTransform({ as: 'global' }, (ctx) => {
+      const c = ctx as unknown as {
+        route: string
+        request: Request
+        body: unknown
+        query: unknown
+        params: unknown
+      }
+      const route = (
+        app as unknown as {
+          routes: { method: string; path: string; hooks?: Record<string, unknown> }[]
+        }
+      ).routes.find((r) => r.method === c.request.method && r.path === c.route)
+      if (!route?.hooks) return
+      for (const part of ['body', 'query', 'params'] as const) {
+        const schema = route.hooks[part]
+        if (isTypeBoxSchema(schema) && c[part] !== undefined)
+          c[part] = trimBySchema(schema, c[part])
+      }
+    })
+    .onError({ as: 'global' }, ({ code, error, set, ...request }) => {
+      if (error instanceof ValidationIssuesError) return failure(error.issues, set as never)
+      if (code !== 'VALIDATION') return
+      const e = error as unknown as { type?: string; all?: RawError[] }
+      if (e.type === 'response') return // a bug in the handler, not the client's fault
+      if (e.type === 'property') {
+        const issue = locatePropertyError(
+          e as { value?: unknown; valueError?: RawError },
+          request as never,
+        )
+        if (issue) return failure([issue], set as never)
+      }
+      // a missing body fails every required property at once; say it once instead
+      const sent = (request as { request?: Request }).request?.headers.get('content-type')
+      if (e.type === 'body' && ((e as { value?: unknown }).value === undefined || !sent)) {
+        return failure([{ path: 'body', message: 'Request body is required' }], set as never)
+      }
+      return failure(toIssues(e), set as never)
+    }) as unknown as App
+}

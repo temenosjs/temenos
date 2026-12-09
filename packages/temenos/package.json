@@ -37,7 +37,8 @@
   "devDependencies": {
     "@elysiajs/eden": "^1.4.9",
     "@elysiajs/openapi": "^1.4.17",
-    "elysia": "^1.4.32"
+    "elysia": "^1.4.32",
+    "zod": "^4.6.7"
   },
   "dependencies": {
     "libphonenumber-js": "^1.13.18"

@@ -40,7 +40,7 @@ describe('createApp()', () => {
     expect(await (await get(app, '/loans/who')).text()).toBe('guest')
   })
 
-  it('validates request bodies like plain Elysia', async () => {
+  it('answers invalid bodies with 400 VALIDATION_FAILED', async () => {
     const app = createApp().post('/loans', ({ body }) => body, {
       body: t.Object({ bookId: t.String() }),
     })
@@ -51,7 +51,7 @@ describe('createApp()', () => {
         body: JSON.stringify({ bookId: 1 }),
       }),
     )
-    expect(bad.status).toBe(422)
+    expect(bad.status).toBe(400)
   })
 })
 
