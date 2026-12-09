@@ -38,6 +38,7 @@ it('exports exactly the public API (runtime values)', () => {
     'cache',
     'createApp',
     'currentUser',
+    'database',
     'defineEnv',
     'definePlugin',
     'errors',

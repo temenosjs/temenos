@@ -45,6 +45,7 @@ src/modules/<name>/<name>.routes.ts | .service.ts | .schema.ts | .test.ts
 - Shutdown is automatic (SIGTERM/SIGINT drain requests, then stop plugins in reverse). Do not add your own signal handlers; put cleanup in a plugin's `onStop`.
 - Dates: store UTC; show and group by day/hour with `temenos/time` (`localDay`, `formatLocal`, ...), which uses the `createApp({ timezone })`. Never slice `toISOString()` for a business day.
 - Tests: `testApp(app)` / `testModule(routes, { user })` from `temenos/testing`; `t.as('member-1').loans.post({...})` is a typed client, and `t.mail.sent` / `t.sms.sent` show what would be sent. Never call real services in tests.
+- Database: create the client once as `export const db = database(drizzle(...))` and import that `db` everywhere (never the raw client), so it joins the open transaction.
 
 ## Commands
 tmn dev · tmn test · tmn routes · tmn doctor · tmn db generate · tmn db migrate · tmn build --binary

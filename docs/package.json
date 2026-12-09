@@ -5,5 +5,8 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "drizzle-orm": "^0.45.4"
   }
 }

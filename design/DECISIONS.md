@@ -626,3 +626,24 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
 - Known wart: OpenAPI paths of `routes('/x').get('/')` are `/x/` (trailing slash); routes match both.
 - Still open for later phases: Eden types show Elysia's 422 shape while runtime returns 400
   (ADR-013), `temenos-email`-style formats raw in OpenAPI, no named component schemas until Phase 2.
+
+## ADR-024: `database()` wrapper (Phase 2)
+
+- Status: accepted. Deviation from the owner's package choice, matching DESIGN §3: `database` (and
+  later `transaction`) are exports of `temenos`, not of `@temenos/drizzle`, because the wrapper is
+  generic (duck-typed on `.transaction`) and DESIGN §3 lists them under `temenos`. `@temenos/drizzle`
+  (the `drizzle(db)` plugin, columns) is created when its first task needs it.
+- Decisions:
+  1. `database(client)` returns a `Proxy` typed as `Client`: property reads go to the open
+     transaction of that client when one exists, else to the client; functions are bound to
+     their source. Wrapping twice is a no-op. Drizzle's `tx.transaction` makes the savepoint.
+  2. The context's `tx` slot is a `Map<client, handle>` (per database, copy-on-write via
+     `withContextOverride`), so two databases never share a transaction and concurrent requests are
+     isolated (tests). Internal helpers `activeTransaction` / `withTransaction`; `transaction()` uses them.
+  3. Verified with Drizzle 0.45.4 + Bun's `SQL` (`drizzle-orm/bun-sql`) against Postgres 17: rollback
+     undoes writes, commit persists, inner failure rolls back to the savepoint only.
+  4. Test database: `docker-compose.yml` Postgres is published on **54329** (5432 and 5433 are taken on
+     the dev machine); `TEST_DATABASE_URL` overrides; DB tests skip with a warning when unreachable.
+     On this machine `docker compose` needs a `DOCKER_CONFIG` without the missing `docker-credential-desktop` helper.
+  5. `drizzle-orm` is a devDependency of `temenos` (tests) and of the docs package, not a dependency
+     or peer: core never imports it.
