@@ -1,0 +1,10 @@
+{
+  "name": "spike-keywords",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "elysia": "1.4.32",
+    "@elysiajs/eden": "1.4.9",
+    "@elysiajs/openapi": "1.4.17"
+  }
+}

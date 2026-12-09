@@ -160,3 +160,27 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
 - Open: the 3 % target is only demonstrated for the validated POST with a cheap id, within noise;
   hello-world GET may show 3–6 %. Re-measure on a quiet machine with a proper tool (wrk/oha) in
   Phase 1 exit and Phase 5 (`design/BENCHMARKS.md`), and treat >5 % as a bug to investigate.
+
+## ADR-007: Schema flags `pii` / `encrypt` as plain TypeBox options (Spike 6, DESIGN §26.6)
+- Date: 2026-12-09
+- Status: accepted (internal; no public API change)
+- Context: DESIGN §10 lets schemas carry `pii: true` / `encrypt: true` so the logger, data export
+  and the `encrypted()` column can find them. Spike: `spikes/keywords/` (Elysia 1.4.32, openapi 1.4.17).
+- Findings (all tested):
+  1. `t.String({ pii: true })` compiles: TypeBox options are open-ended, so no custom type
+     registration or Ajv keyword setup is needed. The flags stay on the schema object.
+  2. Validation ignores them: valid input passes, invalid input still returns 422; Static/Eden
+     types are unchanged.
+  3. They are present on the route's hook schema at runtime (`route.hooks.body`), so the logger and
+     error reporter can walk the schema once at startup and build a redaction path list
+     (spike helper `flaggedPaths`: objects, arrays as `[]`, optional, unions/`anyOf`).
+  4. OpenAPI output keeps them as `"pii": true` / `"encrypt": true` (extension keywords). Decide in
+     Phase 1 whether to rename to `x-pii` for strict OpenAPI tooling; behaviour is the same.
+  5. They survive `Pick`, `Omit`, `Partial` and `Composite`, so schemas derived by `resource()` and
+     `fromTable` keep their flags.
+  6. Weakness: the option bag is `any`-typed, so `{ piii: true }` is not a compile error. Exposing
+     flags through small helpers in `temenos/schemas` (e.g. `t.Pii(...)`) would catch typos, but
+     that is public API and needs an ADR and approval in Phase 1; for now the flags are written
+     as options.
+- Decision: no custom keyword machinery. Implement redaction by walking route schemas at startup.
+- Consequences: DESIGN unchanged. Phase 1 logger task uses a schema walker like the spike's.

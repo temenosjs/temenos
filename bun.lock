@@ -48,6 +48,14 @@
         "elysia": "1.4.32",
       },
     },
+    "spikes/keywords": {
+      "name": "spike-keywords",
+      "devDependencies": {
+        "@elysiajs/eden": "1.4.9",
+        "@elysiajs/openapi": "1.4.17",
+        "elysia": "1.4.32",
+      },
+    },
     "spikes/macros": {
       "name": "spike-macros",
       "devDependencies": {
@@ -243,6 +251,8 @@
     "spike-eden": ["spike-eden@workspace:spikes/eden"],
 
     "spike-errors": ["spike-errors@workspace:spikes/errors"],
+
+    "spike-keywords": ["spike-keywords@workspace:spikes/keywords"],
 
     "spike-macros": ["spike-macros@workspace:spikes/macros"],
 
