@@ -39,7 +39,7 @@ Public API changes stay `proposed` until the user accepts them.
 ```markdown
 # Temenos
 
-Opinionated backend framework for Bun + Elysia (NestJS structure, less code).
+Opinionated backend framework for Bun + Elysia (fixed module structure, less code).
 Clean framework repo: no example apps; features are proven with test fixtures.
 
 ## Read first
@@ -63,6 +63,7 @@ docker compose up -d   # Postgres + Redis for e2e fixtures
 - Verify third-party APIs against installed types or current docs, never memory.
 - Keep packages/temenos/ai/ (the user-facing AI kit) in sync with any API change.
 - Never use a booking app, driving school, students, instructors, slots or lessons in any example, test fixture, doc or skill; use books, members, loans, fines.
+- Never mention or compare with other frameworks anywhere.
 ```
 
 ## CLAUDE.md (repo root)

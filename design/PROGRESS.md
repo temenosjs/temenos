@@ -41,7 +41,7 @@ Goal: answer DESIGN §26 before building on assumptions. Code in `spikes/` may b
       DateRange, Money, rupees, formatMoney, paginated, transform, refine
 - [ ] Validation defaults (strip, coerce, trim) and the VALIDATION_FAILED format
 - [ ] Response defaults: ISO dates, field filtering, 201/204
-- [ ] Errors: `HttpException`, Nest exceptions, `HttpStatus`, `errors({...})`, codes, global
+- [ ] Errors: `HttpException`, the built-in exceptions, `HttpStatus`, `errors({...})`, codes, global
       handler, Elysia error mapping, safe 500s, dev stack traces
 - [ ] `routes(prefix, options)` + macros: `public`, `role` (against a stub auth contract),
       `errors`, `timeout`, `cache`

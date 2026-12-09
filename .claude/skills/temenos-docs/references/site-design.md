@@ -20,7 +20,7 @@ Architectural, calm, readable. No gradients, no emoji, no decorative illustratio
 | `muted` | `#4A5161` (`#3B4250` on home) | `#A9B0BF` | secondary text, nav |
 | `border` | `#E6E8EE` (inputs `#D5D9E2`) | `#262B36` | lines, cards |
 | `accent` | `#1B4DDB` (hover `#123A9E`) | `#6F96FF` / text `#9DB8FF` | links, primary button, active nav |
-| `accent-bg` | `#EDF2FF` | `#16224A` | active nav item, "Coming from NestJS" callout, eyebrow chips |
+| `accent-bg` | `#EDF2FF` | `#16224A` | active nav item, eyebrow chips |
 | `warn-bg` / `warn-border` | `#FFF8EA` / `#F0D9A8` | `#2A2110` / `#5C4515` | Warning callout |
 | `code-bg` | `#0E1116` (both themes) | | code blocks |
 | code syntax | keyword `#8DB4FF`, function `#9FE3B9`, string `#E8B96A`, number `#F2A2A2`, comment `#8A93A6`, text `#E6E8EE`, chrome `#A9B0BF`, divider `#262B36` | | |
@@ -43,14 +43,14 @@ columns — beside the lowercase wordmark "temenos" in Archivo 800. Mark works a
 
 ## Layout
 
-- Header: logo · Docs / Reference / Plugins / Coming from NestJS · search (⌘K) · version pill ·
+- Header: logo · Docs / Reference / Plugins · search (⌘K) · version pill ·
   theme toggle · GitHub. Height ~72px, bottom border.
 - Docs pages: three columns — left nav (max 280px, grouped, active item = accent text on
   accent-bg), content (max 880px), "On this page" (max 260px). Below ~1100px the right column
   hides; on phones the left nav becomes a menu button and "On this page" becomes a dropdown bar
   under the header.
 - Home: max content width 1240px; sections separated by generous space (88px) and occasional
-  full-width bands (panel color, or one dark band for "Coming from NestJS").
+  full-width bands (panel color, or one dark band for the "Get started" pitch).
 
 ## Components
 
@@ -58,7 +58,7 @@ columns — beside the lowercase wordmark "temenos" in Archivo 800. Mark works a
   (44px target, right); tabs when showing a module's 4 files.
 - **Response block** (unique to these docs): light panel header "Response · 409 Conflict" over
   the JSON. Every guide that shows a request shows its response.
-- **Callouts**: "Coming from NestJS" (accent-bg, accent title), "Note" (panel), "Warning"
+- **Callouts**: "Note" (panel), "Warning"
   (warn colors). Title line bold 14px, body 15px. No left-border stripe style.
 - **Page meta chips** under the lead: "Since x.y", "Copy page for AI" (copies the page as
   markdown), "Edit on GitHub".

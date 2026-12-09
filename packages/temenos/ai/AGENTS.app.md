@@ -28,7 +28,7 @@ src/modules/<name>/<name>.routes.ts | .service.ts | .schema.ts | .test.ts
 - App-wide code in `src/common/`; third-party setup in `src/auth`, `src/database`, `src/integrations`.
 
 ## Conventions
-- Throw module errors (`ModuleError.CODE()`) or Nest-style exceptions; never return error objects.
+- Throw module errors (`ModuleError.CODE()`) or the built-in exceptions (`NotFoundException`, …); never return error objects.
 - Wrap multi-step writes in `transaction()`; `emit()` events inside it (delivered after commit).
 - Use `mail`, `sms`, `storage`, `cache`, `queue`, `http` from `temenos` — not vendor SDKs directly.
 - Login is required by default; mark public routes `public: true`; use `role` for roles.

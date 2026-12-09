@@ -9,9 +9,9 @@
 
 ## 1. Identity
 
-**Temenos — Nest's structure with a fraction of the code, on Elysia.**
+**Temenos — a fixed structure and a fraction of the code, on Elysia.**
 
-An opinionated backend framework for **Bun + Elysia**. It gives apps a fixed, NestJS-like
+An opinionated backend framework for **Bun + Elysia**. It gives apps a fixed
 structure and production defaults (errors, validation, auth, docs, security, jobs, ops) while
 the code stays plain TypeScript and Elysia stays visible underneath.
 
@@ -46,7 +46,7 @@ the code stays plain TypeScript and Elysia stays visible underneath.
 |---|---|
 | App | `createApp`, `env` (`defineEnv`) |
 | HTTP | `routes`, `resource`, `t` (Elysia's `t` + extras) |
-| Errors | `errors`, `HttpException`, all Nest-named exceptions, `HttpStatus` |
+| Errors | `errors`, `HttpException`, all built-in exceptions, `HttpStatus` |
 | Data | `database`, `transaction`, `paginate`, `listQuery` (from `temenos/schemas`) |
 | Background | `event`, `emit`, `on`, `job`, `cron`, `queue` |
 | Services | `mail`, `sms`, `storage`, `cache`, `logger`, `http` |
@@ -62,9 +62,9 @@ Anything not in this table is internal. Adding a public export requires an ADR.
 
 ```
 src/
-├── main.ts                 starts the app                         (Nest: main.ts)
-├── app.ts                  createApp().use(...)                    (Nest: app.module.ts)
-├── config/env.ts           env schema, validated at startup        (Nest: ConfigModule)
+├── main.ts                 starts the app
+├── app.ts                  createApp().use(...)
+├── config/env.ts           env schema, validated at startup
 ├── database/
 │   ├── db.ts               Drizzle client wrapped with database()
 │   ├── schema.ts           re-exports every module's tables
@@ -73,17 +73,17 @@ src/
 ├── auth/auth.ts            Better Auth instance (if chosen)
 ├── common/
 │   ├── guards/             custom route guards
-│   ├── errors/             app-wide errors                         (Nest: filters/)
+│   ├── errors/             app-wide errors
 │   ├── interceptors/
-│   ├── schemas/            shared schemas                          (Nest: shared DTOs)
+│   ├── schemas/            shared schemas
 │   └── utils/
 ├── integrations/           custom plugins + SDK wrappers
 └── modules/
     └── <name>/
-        ├── <name>.routes.ts      (Nest: controller)
-        ├── <name>.service.ts     (Nest: service)
-        ├── <name>.schema.ts      (Nest: dto/ + entities/)
-        └── <name>.test.ts        (Nest: *.spec.ts)
+        ├── <name>.routes.ts
+        ├── <name>.service.ts
+        ├── <name>.schema.ts
+        └── <name>.test.ts
 test/
 ├── e2e/
 └── factories.ts
@@ -240,7 +240,7 @@ export const loanService = {
 
 ## 9. Errors
 
-### Built-in exceptions (Nest names, same constructor shape)
+### Built-in exceptions (same constructor shape)
 
 `BadRequestException` 400, `UnauthorizedException` 401, `ForbiddenException` 403,
 `NotFoundException` 404, `MethodNotAllowedException` 405, `NotAcceptableException` 406,
@@ -251,7 +251,6 @@ export const loanService = {
 `NotImplementedException` 501, `BadGatewayException` 502, `ServiceUnavailableException` 503,
 `GatewayTimeoutException` 504, `HttpVersionNotSupportedException` 505.
 Plus `HttpException(message, status, options?)` and the `HttpStatus` enum.
-[VERIFY the list against the current `@nestjs/common` exports before release.]
 
 ```ts
 throw new NotFoundException()                       // message "Not Found"
@@ -271,11 +270,11 @@ throw LoanError.LIMIT_REACHED()
 throw LoanError.LIMIT_REACHED('Custom message', { details: { max: 3 } })
 ```
 
-- Each entry becomes a subclass of the matching Nest exception (409 → `ConflictException`).
+- Each entry becomes a subclass of the matching built-in exception (409 → `ConflictException`).
 - `constraint`: when that DB constraint is violated, this error is thrown instead of the generic DB mapping.
 - Codes are typed end to end: Eden clients see `error.value.code` as a union of possible codes.
 
-### Response shape (Nest-compatible + extras)
+### Response shape
 
 ```json
 { "statusCode": 409, "error": "Conflict", "message": "This book is already on loan",
@@ -403,7 +402,7 @@ const stored = await storage.put(body.file, { folder: 'covers', private: true, o
 Defaults: real type check from file bytes [VERIFY whether Elysia does this], random keys, size
 limits (route + global), private + signed URLs, optional EXIF stripping, `pii` files encrypted,
 optional virus-scan hook. Large files: `storage.presignUpload` → client uploads directly →
-confirm route. `files` table records metadata; scheduled orphan cleanup. 413/415 via Nest exceptions.
+confirm route. `files` table records metadata; scheduled orphan cleanup. 413/415 via the built-in exceptions.
 
 ## 16. Security defaults
 

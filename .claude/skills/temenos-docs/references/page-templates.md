@@ -20,8 +20,6 @@
 ## Common errors
 <Table: error code / message · cause · fix.>
 
-> **Coming from NestJS:** <equivalent and the key difference, 1–3 lines.>
-
 ## Related
 <3–5 links: concept, reference, recipes.>
 ```

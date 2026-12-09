@@ -15,7 +15,7 @@
 |---|---|
 | module | feature module, domain |
 | service | provider, injectable |
-| routes file / `*.routes.ts` | controller (except in NestJS comparisons) |
+| routes file / `*.routes.ts` | controller |
 | plugin | extension, add-on |
 | contract | interface, port, adapter (for Mail, Sms, …) |
 | provider (of a contract) | driver, adapter |
@@ -31,7 +31,7 @@
 - Show file names above code blocks (`// src/modules/books/books.service.ts`).
 - Show the 4-file structure whenever a full module is shown.
 - Tables for options, defaults, errors. Bullets for 3+ parallel items; prose otherwise.
-- Callouts: **Note** (useful detail), **Warning** (data loss / security), **Coming from NestJS**.
+- Callouts: **Note** (useful detail), **Warning** (data loss / security).
 - Every page ends with "Related" links.
 
 ## Examples

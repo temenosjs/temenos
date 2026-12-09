@@ -5,13 +5,13 @@ Each page has one job. Don't mix a tutorial with reference tables.
 
 ```
 Home                         one-screen pitch: what Temenos is, 15-line code sample, 3 reasons,
-                             "Get started" button, link to "Coming from NestJS"
+                             "Get started" button
 
 Get started
   Installation               requirements (Bun version), `bunx temenos new`, what was created
   Your first API (tutorial)  build a small API in ~30 min: one resource, one module with a rule,
                              typed errors, auth, a test, docs at /docs, Eden client
-  Project structure          the folders and the 4-file module rule, with the Nest mapping table
+  Project structure          the folders and the 4-file module rule
   Build with AI              using the AI kit: AGENTS.md, skills, llms.txt, tmn mcp; prompts that
                              work; works with Claude, Codex, Cursor, others
 
@@ -58,9 +58,6 @@ Reference (complete, exact, generated where possible)
   Environment variables      core + per plugin
   Defaults                   every default from DESIGN with how to change it
   MCP tools                  every tmn mcp tool: input/output schema
-
-Coming from NestJS           concept mapping, side-by-side code for a full module, what's
-                             different and why, step-by-step migration of a Nest module
 
 Recipes                      short, complete solutions: pagination with search, soft delete +
                              restore, file upload to S3, payment webhook, multi-step checkout with

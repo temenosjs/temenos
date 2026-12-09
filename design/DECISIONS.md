@@ -7,7 +7,7 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
 - Status: accepted (by owner)
 - Decision: Temenos is an opinionated backend framework on Bun + Elysia, Bun only, MIT license.
   Plain-object services with imports (no DI container, decorators or inject lists). Fixed
-  NestJS-like structure: every module has routes, service, schema and test files. One way to
+  Fixed structure: every module has routes, service, schema and test files. One way to
   add anything: `.use()`; plugins via `definePlugin`. Ships an AI kit for any coding agent.
   Clean framework repo: no example or reference apps; test fixtures only.
 - Consequences: see design/DESIGN.md.

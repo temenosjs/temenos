@@ -1,11 +1,11 @@
 ---
 name: temenos-build
-description: Design, build and test the Temenos framework (an opinionated, NestJS-style backend framework on Bun + Elysia, published to npm as `temenos`) phase by phase in its monorepo. Use for any work on the Temenos source - setting up the repo, running a phase or task, spikes, official plugins, the CLI, or checking work against the design.
+description: Design, build and test the Temenos framework (an opinionated backend framework on Bun + Elysia, published to npm as `temenos`) phase by phase in its monorepo. Use for any work on the Temenos source - setting up the repo, running a phase or task, spikes, official plugins, the CLI, or checking work against the design.
 ---
 
 # Building Temenos
 
-Temenos is an opinionated backend framework for Bun + Elysia: NestJS's structure with a
+Temenos is an opinionated backend framework for Bun + Elysia: a fixed structure with a
 fraction of the code. This skill is how to build it, one phase at a time, without drifting
 from the agreed design. It is a clean framework build: no example or reference apps.
 

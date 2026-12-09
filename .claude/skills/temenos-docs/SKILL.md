@@ -1,11 +1,11 @@
 ---
 name: temenos-docs
-description: Write and maintain the Temenos framework documentation - the docs site, package READMEs, API reference from TSDoc, the NestJS migration guide, llms.txt for AI agents, and tested code examples. Use whenever a Temenos feature is added or changed, when setting up the docs site, or when asked to improve, review or restructure the Temenos docs.
+description: Write and maintain the Temenos framework documentation - the docs site, package READMEs, API reference from TSDoc, llms.txt for AI agents, and tested code examples. Use whenever a Temenos feature is added or changed, when setting up the docs site, or when asked to improve, review or restructure the Temenos docs.
 ---
 
 # Temenos documentation
 
-The bar: a developer who knows TypeScript (and maybe NestJS) builds a working, secure API in
+The bar: a developer who knows TypeScript builds a working, secure API in
 30 minutes, and an AI agent reading `llms.txt` writes correct Temenos code on the first try.
 
 Works with any coding agent; the repo's `AGENTS.md` points here.
@@ -27,9 +27,8 @@ with the user (it's either a bug or an undocumented decision needing an ADR).
 3. **Every code sample is real and tested** (`references/snippets.md`): it lives in
    `docs/snippets/`, is typechecked and, where it runs, executed in CI. No untested code in docs.
 4. Show results, not just code: the HTTP response JSON, the error body, the CLI output.
-5. Add a "Coming from NestJS" note when the feature has a Nest equivalent.
-6. Run the docs checks: build, link check, snippet typecheck/tests, `llms.txt` regeneration.
-7. Report which pages changed.
+5. Run the docs checks: build, link check, snippet typecheck/tests, `llms.txt` regeneration.
+6. Report which pages changed.
 
 ## First-time setup
 
