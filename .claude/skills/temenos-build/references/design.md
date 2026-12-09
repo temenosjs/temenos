@@ -169,7 +169,7 @@ module), `tag` (OpenAPI tag, default derived from prefix), `public` (whole modul
 Jobs, listeners and cron are registered with `.use()` in the module's service file or in
 `app.ts` (ADR-009).
 
-### Route options (Elysia macros) — [VERIFY macro typing in Phase 0]
+### Route options (Elysia macros) — verified in Phase 0 (ADR-002, ADR-004)
 
 | Option | Meaning | Default |
 |---|---|---|

@@ -26,7 +26,7 @@ Goal: answer DESIGN §26 before building on assumptions. Code in `spikes/` may b
 - [x] Spike 6 — TypeBox custom keywords (`pii`, `encrypt`) survive validation and OpenAPI
 - [x] Spike 7 — Zod via Standard Schema: validation + OpenAPI output quality, `.meta()`
 - [x] Spike 8 — jobs/listeners registration style (module option vs service-file plugin)
-- [ ] ADR for each spike; DESIGN.md updated where the design changes (user approval for API changes)
+- [x] ADR for each spike; DESIGN.md updated where the design changes (user approval for API changes)
 
 **Exit:** every §26 question has an ADR; user approved any API change.
 
@@ -186,3 +186,4 @@ without the user writing code; findings fed back into the skills.
 - 2026-12-09: Spike 6 done (ADR-007). Next: Spike 7 (Zod via Standard Schema).
 - 2026-12-09: Spike 7 done (ADR-008). Next: Spike 8 (jobs/listeners registration).
 - 2026-12-09: Spike 8 done (ADR-009, proposed). All spikes done. Open for the owner: approve ADR-002 (`currentUser()`) and ADR-009 (jobs/listeners via `.use()`), then update DESIGN. Next: close Phase 0 (ADR + DESIGN check, phase review).
+- 2026-12-09: ADR-002 and ADR-009 approved by owner; DESIGN updated. Phase 0 exit criteria met, waiting for the owner to confirm closing the phase (then Phase 1).
