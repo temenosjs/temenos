@@ -35,13 +35,17 @@ it('exports exactly the public API (runtime values)', () => {
     'UnauthorizedException',
     'UnprocessableEntityException',
     'UnsupportedMediaTypeException',
+    'cache',
     'createApp',
     'currentUser',
     'defineEnv',
     'definePlugin',
     'errors',
     'logger',
+    'mail',
     'routes',
+    'sms',
+    'storage',
     't',
   ])
 })

@@ -524,3 +524,24 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
      `PluginMeta`, `Contract`, `ImplementationOf` and the eight `*Provider` interfaces.
 - Not in this task: service proxies (`mail`, `sms`, … resolved from the registry: next task), the
   `/ready` route, `testPlugin()` and contract test suites (`temenos/testing`), `tmn add`.
+
+## ADR-019: Service proxies (Phase 1)
+
+- Status: accepted (internal; the exports `mail`, `sms`, `storage`, `cache` are in DESIGN §3)
+- Decisions:
+  1. `mail`, `sms`, `storage`, `cache` are plain objects whose methods look up the provider of the
+     matching contract **on every call** through the request-bound app registry (ADR-018), so providers
+     can be swapped and two apps never share one. Method lists come from the contracts.
+  2. All contract methods are async, so a missing provider **rejects** with a `TemenosConfigError`
+     (no synchronous throw before `await`/`.catch`). The message names the call, the contract, a
+     concrete plugin to install and the `.use()` order rule. Outside a request/job (no bound app) it
+     says so; a provider lacking a method names the plugin. Errors raised by the provider pass through.
+  3. **No built-in defaults yet:** DESIGN §14 lists memory `Cache` and local `Storage` as defaults;
+     they ship with the cache/storage tasks (Phase 4), so `cache`/`storage` currently fail with the
+     install hint.
+  4. **Not exported here:** `queue` (its API takes `job()` objects, Phase 4) and `http` (Phase 5).
+     `logger` is already exported (ADR-016).
+  5. Calls outside a request (scripts, startup, plugin hooks) have no app to resolve against; the
+     background runner and `temenos/testing` will bind one. Until then the error says to call from a
+     handler/job or wrap in `runWithContext`.
+- Not in this task: contract test suites, test fakes (`temenos/testing`), `mail.queue`/`sms.queue`.

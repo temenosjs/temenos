@@ -41,6 +41,7 @@ src/modules/<name>/<name>.routes.ts | .service.ts | .schema.ts | .test.ts
 - Logging: use `logger.info('message', { fields })` from `temenos`, never `console.log`. Mark sensitive schema fields `pii: true` or `secret: true` so logs hide them; extra names go in `createApp({ logger: { redact } })`.
 - API docs are generated: `/docs` (reference) and `/docs/json` (OpenAPI) from your routes, schemas and `errors`; hide a route with `detail: { hide: true }`. Do not write OpenAPI by hand. Off when `NODE_ENV=production` unless `docs: { enabled: true }`.
 - Plugins: add with `app.use(plugin({ options }))`, in the order they depend on each other (a provider before its users). Never reach into a vendor SDK from a module; services depend on contracts (`mail`, `sms`, ...), providers register with `ctx.provide`.
+- Services: import `mail`, `sms`, `storage`, `cache` from `temenos` and call them (`await mail.send({ to, subject, html })`). Never import a vendor SDK in a service; if a call says no provider is installed, add the provider plugin with `app.use(...)`.
 
 ## Commands
 tmn dev · tmn test · tmn routes · tmn doctor · tmn db generate · tmn db migrate · tmn build --binary
