@@ -1,0 +1,56 @@
+---
+name: temenos-plugin
+description: Create, test and prepare for publishing a Temenos plugin - either a feature plugin (routes, tables, events, jobs) or a provider for a Temenos contract (Mail, Sms, Storage, Cache, Queue, ErrorTracker). Use when a user wants to integrate a new service with Temenos, reuse a feature across apps, or publish a temenos-plugin package.
+---
+
+# Write a Temenos plugin
+
+## 1. Decide the kind
+
+- **Provider plugin**: implements a contract so the app's `mail`/`sms`/`storage`/… use this
+  service (e.g. an SMS gateway). Minimal: `provides` + `create` returning the contract methods.
+- **Feature plugin**: adds routes, tables, events, jobs, CLI commands (e.g. payments, audit log).
+- **Local only?** If it's for one app, put it in `src/integrations/<name>.ts` and skip packaging.
+
+## 2. Scaffold
+
+```bash
+tmn new plugin <name> --json      # creates temenos-plugin-<name>/ with the standard layout
+```
+
+Read the generated `src/index.ts` and `node_modules/temenos/llms.txt` (section "Plugins") for
+the current `definePlugin` fields.
+
+## 3. Implement
+
+- `definePlugin({ name, temenos: '^<major>', options, env, provides, tables, events, routes,
+  jobs, health, setup, onStart, onStop, commands })` — every field optional.
+- Namespacing: routes under the plugin prefix, tables prefixed `<name>_`, error codes and event
+  names prefixed with the plugin name.
+- Read config only from `options` and declared `env` (validated at startup). Mark secrets
+  `secret: true`.
+- Outbound calls through `http` from `temenos` (timeouts, retries, requestId forwarding).
+- Provide a `health` check if the plugin depends on an external service.
+- Optionally ship a `skills/<name>/SKILL.md` so AI agents in user projects know how to use it.
+
+## 4. Test
+
+- Feature plugins: `testPlugin(myPlugin(options))` — routes, events, jobs.
+- Provider plugins: run the shared contract suite, e.g.
+  `runContractSuite(Sms, () => myProvider(...))` from `temenos/testing/contracts`, with a
+  recorded/fake HTTP layer — never call real paid APIs in tests without the user's say-so.
+- `tmn plugin check` must pass (version range, peer deps, namespacing, build, tests).
+
+## 5. Package (when publishing)
+
+- `package.json`: name `temenos-plugin-<name>` (or `@scope/temenos-plugin-<name>`), keyword
+  `temenos-plugin`, `temenos` and `elysia` as **peerDependencies**, `files: ["dist", "skills"]`.
+- Build JS + `.d.ts`; `npm pack` and install the tarball into a scratch app to verify.
+- Publishing to npm happens only when the user explicitly asks; they run or approve
+  `npm publish` themselves.
+
+## Rules
+
+- Don't reach into Temenos internals; use only the public API.
+- Don't add global side effects at import time; do setup in `setup`/`onStart`.
+- Users must be able to change the prefix, disable routes and override them.

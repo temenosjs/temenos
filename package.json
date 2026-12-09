@@ -1,0 +1,26 @@
+{
+  "name": "temenos-monorepo",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "plugins/*",
+    "docs"
+  ],
+  "scripts": {
+    "typecheck": "bun run --filter '*' typecheck",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "bun test",
+    "test:types": "bun run --filter '*' test:types",
+    "build": "bun run --filter '*' build",
+    "pack:check": "bun run --filter '*' pack:check",
+    "changeset": "changeset"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.10",
+    "@changesets/cli": "^3.1.0",
+    "@types/bun": "^1.4.5",
+    "typescript": "^7.0.2"
+  }
+}

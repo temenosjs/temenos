@@ -1,0 +1,42 @@
+name: ci
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1" # weekly: elysia@latest / elysia@next canary
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_USER: temenos, POSTGRES_PASSWORD: temenos, POSTGRES_DB: temenos_test }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U temenos" --health-interval 2s --health-retries 20
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun run lint
+      - run: bun test
+      - run: bun run test:types
+      - run: bun run build
+      - run: bun run pack:check
+  elysia-canary:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix: { tag: [latest, next] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install
+      - run: bun add -d elysia@${{ matrix.tag }}
+        working-directory: packages/temenos
+      - run: bun run typecheck && bun test
