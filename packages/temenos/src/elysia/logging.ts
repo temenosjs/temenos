@@ -4,6 +4,18 @@ import { bindLogger } from '../logger'
 import type { Logger } from '../logger/logger'
 import { didTimeOut, onRequestTimeout } from './timeout'
 
+/** The path of a request url, without parsing it (`new URL` is slow on the hot path). */
+function pathOf(url: string): string {
+  const start = url.indexOf('/', url.indexOf('//') + 2)
+  if (start === -1) return '/'
+  let end = url.length
+  for (const mark of ['?', '#']) {
+    const at = url.indexOf(mark, start)
+    if (at !== -1 && at < end) end = at
+  }
+  return url.slice(start, end)
+}
+
 /**
  * Binds the app's logger to each request (so `logger` in services uses the app's settings) and
  * writes one line per response: method, path, route, status, duration. Part of `createApp()`.
@@ -22,7 +34,7 @@ export function requestLogging<const App extends AnyElysia>(app: App, logger: Lo
       onRequestTimeout(request, () =>
         logger.child(requestId ? { requestId } : {}).warn('request', {
           method: request.method,
-          path: new URL(request.url).pathname,
+          path: pathOf(request.url),
           status: 408,
           durationMs: Math.round((performance.now() - started) * 100) / 100,
         }),
@@ -39,7 +51,7 @@ export function requestLogging<const App extends AnyElysia>(app: App, logger: Lo
       const started = starts.get(request)
       logger[status >= 500 ? 'error' : 'info']('request', {
         method: request.method,
-        path: new URL(request.url).pathname,
+        path: pathOf(request.url),
         ...(route && { route }),
         status,
         ...(started !== undefined && {

@@ -607,3 +607,22 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
   6. Deferred: `database: 'rollback'`, `t.users`, `t.events`, `t.time`, `t.webhooks`, `testPlugin`,
      `defineFactory`, contract test suites (come with their phases; `defineFactory`/`testPlugin` are
      already listed in DESIGN §3 and add to this entry).
+
+## ADR-023: Phase 1 exit check (fixture app, role-before-validation, overhead numbers)
+
+- Status: accepted for the code changes; the performance finding needs the owner's call.
+- Evidence: `test/fixtures/library/` (members + loans modules, `sms-outbox` plugin with routes and an
+  `Sms` provider), `test/phase1-exit.test.ts` (validation, 400 field list, coercion, login/roles,
+  typed errors, safe 500, 408, 204, plugin routes + provider, OpenAPI paths/security/error
+  responses, request log line, `testApp`), `test/types/phase1-exit.types.test.ts` (Eden: exact error
+  codes, typed body, plugin routes in the client).
+- Bug found and fixed: the `role` macro ran in `beforeHandle`, after body validation, so a user
+  without the role got `400` with field details instead of `403`. It now runs as a macro `transform`
+  (before validation). Regression test in `routes.test.ts`.
+- Performance fixes: validation hook caches its per-route lookup (was a linear scan per request);
+  request logging slices the path instead of `new URL`.
+- Overhead (design/BENCHMARKS.md): about 23 µs per request on empty handlers (GET 75k to 27k rps, validated POST 39k to 20k
+  rps on one core). The ADR-006 target (< 3 %) holds only for handlers slower than about 0.8 ms.
+- Known wart: OpenAPI paths of `routes('/x').get('/')` are `/x/` (trailing slash); routes match both.
+- Still open for later phases: Eden types show Elysia's 422 shape while runtime returns 400
+  (ADR-013), `temenos-email`-style formats raw in OpenAPI, no named component schemas until Phase 2.

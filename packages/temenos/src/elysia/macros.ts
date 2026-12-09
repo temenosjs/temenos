@@ -109,7 +109,9 @@ export const macros = new Elysia({ name: 'temenos:macros' }).macro({
   /** Only users with one of these roles; 403 otherwise. */
   role: (allowed: RoleOf | readonly RoleOf[]) => ({
     detail: { 'x-roles': Array.isArray(allowed) ? allowed : [allowed] } as never,
-    beforeHandle: () => {
+    // transform, not beforeHandle: it runs before body validation, so a user without the role gets
+    // 403 and never learns what the route validates
+    transform: () => {
       const wanted = Array.isArray(allowed) ? allowed : [allowed]
       const has = rolesOf(currentUser())
       if (!wanted.some((role) => has.includes(role as string))) throw new ForbiddenException()

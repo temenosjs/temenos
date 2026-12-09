@@ -37,7 +37,7 @@ Goal: answer DESIGN §26 before building on assumptions. Code in `spikes/` may b
 - [x] Request context (AsyncLocalStorage): requestId, user, tenant, transaction, outbox
 - [x] `createApp()` shell: options (`timezone`, `docs`) validated at startup and kept per app,
       request context installed
-- [ ] Wire into `createApp()` as each lands: error handler, logger, validation defaults, response
+- [x] Wire into `createApp()` as each lands: error handler, logger, validation defaults, response
       defaults, macros, OpenAPI (each of those tasks below includes its wiring)
 - [x] `defineEnv` / `env`: startup validation, `secret`, `t.CommaList`, `t.Numeric`
 - [x] `t` re-export + extras; `temenos/schemas`: Phone, Email, Url, IdParam, Pagination,
@@ -191,4 +191,4 @@ without the user writing code; findings fed back into the skills.
 - 2026-12-09: Spike 8 done (ADR-009, proposed). All spikes done. Open for the owner: approve ADR-002 (`currentUser()`) and ADR-009 (jobs/listeners via `.use()`), then update DESIGN. Next: close Phase 0 (ADR + DESIGN check, phase review).
 - 2026-12-09: ADR-002 and ADR-009 approved by owner; DESIGN updated. Phase 0 exit criteria met, waiting for the owner to confirm closing the phase (then Phase 1).
 - 2026-12-09: Phase 0 closed (owner confirmed). Current phase: 1. Re-measure ALS overhead with wrk/oha at Phase 1 exit.
-- 2026-12-09: Phase 1: request context done (ADR-010, `currentUser` + `AuthUser` exported). createApp shell, `defineEnv` and `temenos/schemas` done (ADR-011, ADR-012; `fromTable`/`listQuery`/`StoredFile` come with Phase 2/4). Validation defaults and VALIDATION_FAILED done (ADR-013). Response defaults done (ADR-005 shipped as `elysia/response.ts`). Errors done (ADR-014). `routes()` + macros done (ADR-015). Logger done (ADR-016). OpenAPI done (ADR-017). Plugin API done (ADR-018). Service proxies done (ADR-019). Graceful shutdown done (ADR-020). `temenos/time` done (ADR-021). `temenos/testing` done (ADR-022). Next: Phase 1 exit check (fixture app, ALS re-measure).
+- 2026-12-09: Phase 1: request context done (ADR-010, `currentUser` + `AuthUser` exported). createApp shell, `defineEnv` and `temenos/schemas` done (ADR-011, ADR-012; `fromTable`/`listQuery`/`StoredFile` come with Phase 2/4). Validation defaults and VALIDATION_FAILED done (ADR-013). Response defaults done (ADR-005 shipped as `elysia/response.ts`). Errors done (ADR-014). `routes()` + macros done (ADR-015). Logger done (ADR-016). OpenAPI done (ADR-017). Plugin API done (ADR-018). Service proxies done (ADR-019). Graceful shutdown done (ADR-020). `temenos/time` done (ADR-021). `temenos/testing` done (ADR-022). Phase 1 exit check run (ADR-023): all behavior criteria met; performance target not met for empty handlers (design/BENCHMARKS.md). Waiting for the owner to confirm closing Phase 1.

@@ -1,5 +1,6 @@
 const KIND = Symbol.for('TypeBox.Kind')
 
+export type TypeBoxSchema = Schema
 type Schema = {
   type?: string
   trim?: boolean

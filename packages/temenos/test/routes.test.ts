@@ -231,3 +231,25 @@ describe('cache', () => {
     expect(post.headers.get('cache-control')).toBeNull()
   })
 })
+
+describe('role runs before validation', () => {
+  it('a user without the role gets 403 even for an invalid body', async () => {
+    const guarded = createApp().use(
+      routes('/staff').post('/', ({ body }) => body, {
+        role: 'admin',
+        body: t.Object({ n: t.Number() }),
+      }),
+    )
+    setAuthProvider(guarded, {
+      getSession: () => ({ user: { id: 'u', role: 'member' } as never }),
+    })
+    const r = await guarded.handle(
+      new Request('http://localhost/staff', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: '{}',
+      }),
+    )
+    expect(r.status).toBe(403)
+  })
+})

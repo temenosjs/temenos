@@ -1,7 +1,7 @@
 import type { Elysia } from 'elysia'
 import { type ValidationIssue, ValidationIssuesError } from '../validation/issues'
 import { friendlyMessage } from '../validation/messages'
-import { isTypeBoxSchema, trimBySchema } from '../validation/trim'
+import { isTypeBoxSchema, type TypeBoxSchema, trimBySchema } from '../validation/trim'
 import { errorResponse } from './error-response'
 
 interface RawError {
@@ -81,6 +81,7 @@ function failure(
  * body that lists every failing field. Stripping unknown fields and coercing query/params come from Elysia.
  */
 export function validationDefaults<const App extends Elysia>(app: App): App {
+  const trimTargets = new Map<string, ['body' | 'query' | 'params', TypeBoxSchema][]>()
   return app
     .onTransform({ as: 'global' }, (ctx) => {
       const c = ctx as unknown as {
@@ -90,16 +91,24 @@ export function validationDefaults<const App extends Elysia>(app: App): App {
         query: unknown
         params: unknown
       }
-      const route = (
-        app as unknown as {
-          routes: { method: string; path: string; hooks?: Record<string, unknown> }[]
+      const key = `${c.request.method} ${c.route}`
+      let schemas = trimTargets.get(key)
+      if (schemas === undefined) {
+        // looked up once per route, not per request
+        const route = (
+          app as unknown as {
+            routes: { method: string; path: string; hooks?: Record<string, unknown> }[]
+          }
+        ).routes.find((r) => r.method === c.request.method && r.path === c.route)
+        schemas = []
+        for (const part of ['body', 'query', 'params'] as const) {
+          const schema = route?.hooks?.[part]
+          if (isTypeBoxSchema(schema)) schemas.push([part, schema])
         }
-      ).routes.find((r) => r.method === c.request.method && r.path === c.route)
-      if (!route?.hooks) return
-      for (const part of ['body', 'query', 'params'] as const) {
-        const schema = route.hooks[part]
-        if (isTypeBoxSchema(schema) && c[part] !== undefined)
-          c[part] = trimBySchema(schema, c[part])
+        trimTargets.set(key, schemas)
+      }
+      for (const [part, schema] of schemas) {
+        if (c[part] !== undefined) c[part] = trimBySchema(schema, c[part])
       }
     })
     .onError({ as: 'global' }, ({ code, error, set, ...request }) => {
