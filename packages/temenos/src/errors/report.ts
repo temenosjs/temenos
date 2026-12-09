@@ -1,18 +1,12 @@
-import { getContext } from '../context'
+import { logger } from '../logger'
 
 /**
- * Records an unexpected error with the request id. The logger task replaces this with the app
- * logger and the error tracker contract; until then it writes one JSON line to stderr.
+ * Records an unexpected error through the app logger (which adds the request id and removes
+ * secrets). The `ErrorTracker` contract will also receive it once plugins land.
  */
 export function reportError(error: unknown, status: number): void {
-  const err = error instanceof Error ? error : new Error(String(error))
-  console.error(
-    JSON.stringify({
-      level: 'error',
-      msg: 'request failed',
-      status,
-      requestId: getContext()?.requestId,
-      err: { name: err.name, message: err.message, stack: err.stack, cause: err.cause },
-    }),
-  )
+  logger.error('request failed', {
+    status,
+    err: error instanceof Error ? error : new Error(String(error)),
+  })
 }

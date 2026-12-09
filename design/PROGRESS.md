@@ -48,7 +48,7 @@ Goal: answer DESIGN §26 before building on assumptions. Code in `spikes/` may b
       handler, Elysia error mapping, safe 500s, dev stack traces
 - [x] `routes(prefix, options)` + macros: `public`, `role` (against a stub auth contract),
       `errors`, `timeout`, `cache`
-- [ ] Logger: JSON, requestId, levels, redaction of `pii`/`secret`/configured paths
+- [x] Logger: JSON, requestId, levels, redaction of `pii`/`secret`/configured paths
 - [ ] OpenAPI: wrap `@elysiajs/openapi`; tags, error responses, security scheme, `hide`
 - [ ] Plugin API: `definePlugin` (all fields in DESIGN §19), version check, contract registry,
       namespacing, lifecycle ordering
@@ -191,4 +191,4 @@ without the user writing code; findings fed back into the skills.
 - 2026-12-09: Spike 8 done (ADR-009, proposed). All spikes done. Open for the owner: approve ADR-002 (`currentUser()`) and ADR-009 (jobs/listeners via `.use()`), then update DESIGN. Next: close Phase 0 (ADR + DESIGN check, phase review).
 - 2026-12-09: ADR-002 and ADR-009 approved by owner; DESIGN updated. Phase 0 exit criteria met, waiting for the owner to confirm closing the phase (then Phase 1).
 - 2026-12-09: Phase 0 closed (owner confirmed). Current phase: 1. Re-measure ALS overhead with wrk/oha at Phase 1 exit.
-- 2026-12-09: Phase 1: request context done (ADR-010, `currentUser` + `AuthUser` exported). createApp shell, `defineEnv` and `temenos/schemas` done (ADR-011, ADR-012; `fromTable`/`listQuery`/`StoredFile` come with Phase 2/4). Validation defaults and VALIDATION_FAILED done (ADR-013). Response defaults done (ADR-005 shipped as `elysia/response.ts`). Errors done (ADR-014). `routes()` + macros done (ADR-015). Next: logger.
+- 2026-12-09: Phase 1: request context done (ADR-010, `currentUser` + `AuthUser` exported). createApp shell, `defineEnv` and `temenos/schemas` done (ADR-011, ADR-012; `fromTable`/`listQuery`/`StoredFile` come with Phase 2/4). Validation defaults and VALIDATION_FAILED done (ADR-013). Response defaults done (ADR-005 shipped as `elysia/response.ts`). Errors done (ADR-014). `routes()` + macros done (ADR-015). Logger done (ADR-016). Next: OpenAPI.

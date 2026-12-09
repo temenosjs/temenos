@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 import { status as elysiaStatus } from 'elysia'
 import * as api from '../src'
 import {
@@ -119,7 +119,7 @@ describe('errors()', () => {
 
 describe('global error handler', () => {
   const LoanError = errors({ LIMIT_REACHED: [409, 'You can borrow at most 3 books'] })
-  const app = createApp()
+  const app = createApp({ logger: { level: 'info' } })
     .get('/nf', () => {
       throw new NotFoundException('Member not found')
     })
@@ -151,10 +151,16 @@ describe('global error handler', () => {
     })
 
   let spy: ReturnType<typeof spyOn>
-  beforeEach(() => {
-    spy = spyOn(console, 'error').mockImplementation(() => {})
+  beforeAll(() => {
+    spy = spyOn(process.stdout, 'write').mockImplementation(() => true)
   })
-  afterEach(() => spy.mockRestore())
+  beforeEach(() => spy.mockClear())
+  afterAll(() => spy.mockRestore())
+  /** The 'request failed' lines the logger wrote so far. */
+  const failedLines = () =>
+    spy.mock.calls
+      .map((c: unknown[]) => JSON.parse(String(c[0])))
+      .filter((line: { msg: string }) => line.msg === 'request failed')
 
   it('renders HttpException in the standard shape with the request id', async () => {
     const r = await call(app, '/nf', { headers: { 'x-request-id': 'req-1' } })
@@ -260,7 +266,7 @@ describe('global error handler', () => {
         requestId: 'req-9',
       })
       expect(JSON.stringify(r.body)).not.toContain('postgres')
-      const logged = JSON.parse(spy.mock.calls[0]?.[0] as string)
+      const logged = failedLines()[0]
       expect(logged).toMatchObject({
         level: 'error',
         requestId: 'req-9',
@@ -286,9 +292,9 @@ describe('global error handler', () => {
 
     it('logs a thrown 5xx HttpException but not a 4xx', async () => {
       await call(app, '/503')
-      expect(spy).toHaveBeenCalledTimes(1)
+      expect(failedLines()).toHaveLength(1)
       await call(app, '/nf')
-      expect(spy).toHaveBeenCalledTimes(1)
+      expect(failedLines()).toHaveLength(1)
     })
   })
 })

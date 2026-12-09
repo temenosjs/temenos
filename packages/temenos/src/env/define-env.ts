@@ -1,6 +1,7 @@
 import type { t } from 'elysia'
 import { TypeCompiler } from 'elysia/type-system'
 import { TemenosConfigError } from '../errors/config-error'
+import { registerSecretValue } from '../logger'
 
 type TProperties = Parameters<typeof t.Object>[0]
 
@@ -106,6 +107,7 @@ export function defineEnv<const Schema extends TProperties>(
     meta.push({ name, secret })
     if (!(name in values)) continue
     Object.defineProperty(env, name, { value: values[name], enumerable: !secret })
+    if (secret && typeof values[name] === 'string') registerSecretValue(values[name] as string)
   }
   metas.set(env, meta)
   return Object.freeze(env) as Env<Schema>

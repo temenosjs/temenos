@@ -1,4 +1,5 @@
 import { TemenosConfigError } from '../errors/config-error'
+import { LEVELS } from '../logger/logger'
 
 /** `docs` settings of `createApp()`. */
 export interface DocsOptions {
@@ -12,6 +13,18 @@ export interface DocsOptions {
   enabled?: boolean
 }
 
+/** `logger` settings of `createApp()`. */
+export interface LoggerOptions {
+  /** Lowest level written. Default `'info'` (`'silent'` when `NODE_ENV` is `test`). */
+  level?: 'debug' | 'info' | 'warn' | 'error' | 'silent'
+  /**
+   * Extra things to hide in logs. `'password'` hides that key at any depth; a dotted path such as
+   * `'payment.card.number'` (`*` for any key) hides exactly that path. Fields marked `pii` or
+   * `secret` in your schemas, and values of `secret` environment variables, are always hidden.
+   */
+  redact?: string[]
+}
+
 /** Options of `createApp()`. */
 export interface CreateAppOptions {
   /**
@@ -23,15 +36,25 @@ export interface CreateAppOptions {
   timezone?: string
   /** API reference settings. */
   docs?: DocsOptions
+  /** Log level and redaction. */
+  logger?: LoggerOptions
 }
 
 /** The options after defaults and validation. */
 export interface AppConfig {
   readonly timezone: string
   readonly docs: Readonly<DocsOptions & { path: string }>
+  readonly logger: Readonly<{
+    level: NonNullable<LoggerOptions['level']>
+    redact: readonly string[]
+  }>
 }
 
-const DEFAULT_CONFIG: AppConfig = { timezone: 'UTC', docs: { path: '/docs' } }
+const DEFAULT_CONFIG: AppConfig = {
+  timezone: 'UTC',
+  docs: { path: '/docs' },
+  logger: { level: 'info', redact: [] },
+}
 
 function assertTimezone(timezone: string): void {
   try {
@@ -59,7 +82,21 @@ export function resolveConfig(options: CreateAppOptions = {}): AppConfig {
   assertTimezone(timezone)
   const docs = { ...options.docs, path: options.docs?.path ?? DEFAULT_CONFIG.docs.path }
   assertDocsPath(docs.path)
-  return { timezone, docs }
+  const level =
+    options.logger?.level ??
+    (process.env.NODE_ENV === 'test' ? 'silent' : DEFAULT_CONFIG.logger.level)
+  if (!LEVELS.includes(level)) {
+    throw new TemenosConfigError(
+      `createApp({ logger: { level: '${level}' } }): '${level}' is not a log level. Use 'debug', 'info', 'warn', 'error' or 'silent'.`,
+    )
+  }
+  const redact = options.logger?.redact ?? []
+  if (redact.some((entry) => typeof entry !== 'string' || entry === '')) {
+    throw new TemenosConfigError(
+      "createApp({ logger: { redact } }): every entry must be a non-empty string such as 'password' or 'payment.card.number'.",
+    )
+  }
+  return { timezone, docs, logger: { level, redact } }
 }
 
 const configs = new WeakMap<object, AppConfig>()

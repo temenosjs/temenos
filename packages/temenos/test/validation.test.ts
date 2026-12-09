@@ -1,4 +1,4 @@
-import { describe, expect, it, spyOn } from 'bun:test'
+import { describe, expect, it } from 'bun:test'
 import { Elysia } from 'elysia'
 import * as z from 'zod'
 import { createApp } from '../src/app/create-app'
@@ -245,9 +245,7 @@ describe('VALIDATION_FAILED', () => {
   })
 
   it('does not turn a bug in a handler (bad response) into a 400 about the client', async () => {
-    const quiet = spyOn(console, 'error').mockImplementation(() => {})
     const r = await call(app, '/wrong-response', { method: 'POST' })
-    quiet.mockRestore()
     expect(r.status).not.toBe(400)
     expect(r.body?.code).not.toBe('VALIDATION_FAILED')
   })

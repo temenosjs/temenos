@@ -420,3 +420,32 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
   9. Public: `routes`, `RoutesOptions`. `setAuthProvider` is internal.
 - Not in this task: `rateLimit`, `idempotent`, `csrf` (Phases 3 and 5), automatic 400/401/403/404/429/500
   documentation and the OpenAPI wiring (OpenAPI task), the real `Auth` contract (plugin task).
+
+## ADR-016: Logger (Phase 1)
+
+- Status: accepted (internal except `logger` and the `createApp({ logger })` option, both in DESIGN §3/§5)
+- Decisions:
+  1. **API:** `logger.debug|info|warn|error(message, fields?)` and `logger.child(bindings)`; one JSON
+     line per call on stdout: `{ level, time (ISO), msg, requestId?, userId?, tenantId?, ...bindings, ...fields }`.
+     Method names beyond "logger" are not in DESIGN; they are the smallest useful set.
+  2. **Resolution:** the exported `logger` is a proxy. Each request is bound to its app's logger
+     (WeakMap keyed by the request context), so two apps in one process keep their own level and
+     rules; outside a request it falls back to `info` with default redaction. `child()` is lazy, so a
+     child made at module load still follows the app that is running. The built-in logger is not a
+     replaceable plugin contract in DESIGN §14 (the service-proxy task covers `mail`, `sms`, ...).
+  3. **Level** default `info`; `silent` when `NODE_ENV=test` (so fixtures stay quiet; apps under test
+     pass `logger: { level: 'info' }` to capture). `redact` is a list of names or dotted paths.
+  4. **Redaction** (copy, never mutate; cycle-, bigint-, Date- and Error-safe, depth 8):
+     (a) keys flagged `pii`/`secret` in TypeBox route schemas (body, query, params, headers,
+     response, nested, unions), collected lazily and recomputed when routes are added (ADR-007's
+     walker); matched by key name at any depth, case-insensitive. (b) always: password, passwd,
+     secret, token, accessToken, refreshToken, authorization, cookie, set-cookie, apiKey.
+     (c) values of `secret: true` env variables (registered by `defineEnv`, process-wide, length >= 6)
+     scrubbed from every string. (d) configured `redact`. Zod `pii` is not walked (ADR-008).
+  5. **Request line:** `onAfterResponse` writes `{ msg: 'request', method, path, route, status,
+     durationMs }`; no query string; 5xx at `error`, else `info`. A request cut short by
+     the timeout is logged once as 408 (`warn`); the handler's late completion is not logged again. Unexpected errors log
+     `request failed` with the full error through the same logger (`reportError`).
+  6. `LoggerOptions` is exported as a type next to `CreateAppOptions`.
+- Not in this task: `ErrorTracker` contract (plugin task), log shipping/pretty-printing (dev), runtime
+  level change (DESIGN §17 "later"), health route quieting.

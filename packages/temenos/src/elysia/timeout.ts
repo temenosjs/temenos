@@ -10,6 +10,8 @@ interface State {
   timer: ReturnType<typeof setTimeout> | undefined
   fire: (() => void) | undefined
   requestId?: string
+  timedOut?: boolean
+  onTimeout?: () => void
 }
 
 const states = new WeakMap<Request, State>()
@@ -18,6 +20,17 @@ const states = new WeakMap<Request, State>()
 export function noteRequestId(request: Request, requestId: string): void {
   const state = states.get(request)
   if (state) state.requestId = requestId
+}
+
+/** Calls `fn` if the request is cut short by the timeout (used to log the 408). */
+export function onRequestTimeout(request: Request, fn: () => void): void {
+  const state = states.get(request)
+  if (state) state.onTimeout = fn
+}
+
+/** True once the timeout answered this request (the handler may still be running). */
+export function didTimeOut(request: Request): boolean {
+  return states.get(request)?.timedOut === true
 }
 
 function arm(state: State): void {
@@ -75,7 +88,11 @@ requestTimeout.wrap((handle, request) => {
     const result = (handle as (...a: unknown[]) => unknown)(...args)
     if (!(result instanceof Promise)) return result // finished synchronously: no timer needed
     return new Promise((resolve, reject) => {
-      state.fire = () => resolve(timeoutResponse(state.requestId))
+      state.fire = () => {
+        state.timedOut = true
+        state.onTimeout?.()
+        resolve(timeoutResponse(state.requestId))
+      }
       arm(state)
       result.then(
         (response) => {

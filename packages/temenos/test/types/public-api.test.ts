@@ -31,6 +31,7 @@ it('exports exactly the public API (runtime values)', () => {
     'currentUser',
     'defineEnv',
     'errors',
+    'logger',
     'routes',
     't',
   ])

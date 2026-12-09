@@ -2,9 +2,12 @@ import { Elysia } from 'elysia'
 import { resolveUser } from '../elysia/auth'
 import { requestContext } from '../elysia/context'
 import { errorHandler } from '../elysia/errors'
+import { requestLogging } from '../elysia/logging'
 import { responseDefaults } from '../elysia/response'
 import { requestTimeout } from '../elysia/timeout'
 import { validationDefaults } from '../elysia/validation'
+import { flaggedKeysOf } from '../logger/flagged'
+import { createLogger } from '../logger/logger'
 import { type CreateAppOptions, resolveConfig, setAppConfig } from './config'
 
 /**
@@ -23,6 +26,12 @@ export function createApp(options: CreateAppOptions = {}) {
   const config = resolveConfig(options)
   const base = new Elysia().use(requestContext).use(requestTimeout).use(responseDefaults)
   const app = resolveUser(validationDefaults(base)).use(errorHandler)
+  const logger = createLogger({
+    level: config.logger.level,
+    redact: config.logger.redact,
+    flaggedKeys: flaggedKeysOf(app),
+  })
+  requestLogging(app, logger)
   setAppConfig(app, config)
   return app
 }

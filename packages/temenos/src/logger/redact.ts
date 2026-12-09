@@ -1,0 +1,84 @@
+const REDACTED = '[REDACTED]'
+const MAX_DEPTH = 8
+
+/** Key names that are never logged, whatever the schemas say. */
+const ALWAYS =
+  /^(password|passwd|secret|token|accesstoken|refreshtoken|authorization|cookie|set-cookie|apikey|api[-_]key)$/i
+
+/** Values of `secret: true` environment variables; shared because the environment is process-wide. */
+const secretValues = new Set<string>()
+
+/** Registers a secret so any log line containing it has it removed. Short values are ignored (too many false hits). */
+export function registerSecretValue(value: string): void {
+  if (value.length >= 6) secretValues.add(value)
+}
+
+export function scrubSecrets(text: string): string {
+  let result = text
+  for (const secret of secretValues) {
+    if (result.includes(secret)) result = result.split(secret).join(REDACTED)
+  }
+  return result
+}
+
+export interface RedactRules {
+  /** Lower-cased key names redacted at any depth (flagged `pii`/`secret` in route schemas). */
+  keys: ReadonlySet<string>
+  /** Configured entries: `'password'` matches that key at any depth; `'a.b.*'` matches that exact path. */
+  paths: readonly string[]
+}
+
+function pathMatches(entry: readonly string[], path: readonly string[]): boolean {
+  return entry.length === path.length && entry.every((part, i) => part === '*' || part === path[i])
+}
+
+/**
+ * Copies `value` for logging with sensitive data replaced by `[REDACTED]`: flagged keys, configured
+ * paths, the built-in key list and known secret values. Safe for cycles, errors, dates and bigint.
+ */
+export function redact(value: unknown, rules: RedactRules, seen = new WeakSet<object>()): unknown {
+  const entries = rules.paths.map((p) => p.split('.'))
+  const anyDepth = new Set(
+    entries
+      .filter((e) => e.length === 1 && e[0] !== '*')
+      .map((e) => (e[0] as string).toLowerCase()),
+  )
+  const exact = entries.filter((e) => e.length > 1)
+
+  const walk = (node: unknown, path: string[], depth: number): unknown => {
+    if (typeof node === 'string') return scrubSecrets(node)
+    if (typeof node === 'bigint') return node.toString()
+    if (node === null || typeof node !== 'object') return node
+    if (node instanceof Date) return Number.isNaN(node.getTime()) ? null : node.toISOString()
+    if (seen.has(node)) return '[Circular]'
+    if (depth >= MAX_DEPTH) return '[Truncated]'
+    seen.add(node)
+    try {
+      if (node instanceof Error) {
+        const out: Record<string, unknown> = {
+          name: node.name,
+          message: scrubSecrets(node.message),
+          stack: node.stack ? scrubSecrets(node.stack) : undefined,
+        }
+        if (node.cause !== undefined) out.cause = walk(node.cause, [...path, 'cause'], depth + 1)
+        return out
+      }
+      if (Array.isArray(node)) return node.map((item) => walk(item, path, depth + 1))
+      const out: Record<string, unknown> = {}
+      for (const [key, child] of Object.entries(node)) {
+        const lower = key.toLowerCase()
+        const childPath = [...path, key]
+        const hidden =
+          ALWAYS.test(key) ||
+          rules.keys.has(lower) ||
+          anyDepth.has(lower) ||
+          exact.some((entry) => pathMatches(entry, childPath))
+        out[key] = hidden ? REDACTED : walk(child, childPath, depth + 1)
+      }
+      return out
+    } finally {
+      seen.delete(node)
+    }
+  }
+  return walk(value, [], 0)
+}
