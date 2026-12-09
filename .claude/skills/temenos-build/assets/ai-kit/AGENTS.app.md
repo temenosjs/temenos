@@ -44,6 +44,7 @@ src/modules/<name>/<name>.routes.ts | .service.ts | .schema.ts | .test.ts
 - Services: import `mail`, `sms`, `storage`, `cache` from `temenos` and call them (`await mail.send({ to, subject, html })`). Never import a vendor SDK in a service; if a call says no provider is installed, add the provider plugin with `app.use(...)`.
 - Shutdown is automatic (SIGTERM/SIGINT drain requests, then stop plugins in reverse). Do not add your own signal handlers; put cleanup in a plugin's `onStop`.
 - Dates: store UTC; show and group by day/hour with `temenos/time` (`localDay`, `formatLocal`, ...), which uses the `createApp({ timezone })`. Never slice `toISOString()` for a business day.
+- Tests: `testApp(app)` / `testModule(routes, { user })` from `temenos/testing`; `t.as('member-1').loans.post({...})` is a typed client, and `t.mail.sent` / `t.sms.sent` show what would be sent. Never call real services in tests.
 
 ## Commands
 tmn dev · tmn test · tmn routes · tmn doctor · tmn db generate · tmn db migrate · tmn build --binary

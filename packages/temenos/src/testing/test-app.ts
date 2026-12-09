@@ -1,0 +1,172 @@
+import { treaty } from '@elysiajs/eden'
+import type { AnyElysia } from 'elysia'
+import { createApp } from '../app/create-app'
+import type { AuthUser } from '../context'
+import { shutdown } from '../elysia/shutdown'
+import {
+  Auth,
+  type AuthProvider,
+  Cache,
+  type Contract,
+  type Database,
+  type ErrorTracker,
+  type ImplementationOf,
+  Mail,
+  Queue,
+  Sms,
+  Storage,
+} from '../plugins/contracts'
+import { registryOf } from '../plugins/registry'
+import {
+  type FakeCache,
+  type FakeMail,
+  type FakeQueue,
+  type FakeSms,
+  type FakeStorage,
+  fakeCache,
+  fakeMail,
+  fakeQueue,
+  fakeSms,
+  fakeStorage,
+} from './fakes'
+
+const USER_HEADER = 'x-temenos-test-user'
+
+type OverrideOf<C> = C extends Contract ? readonly [C, ImplementationOf<C>] : never
+
+/** `[Contract, implementation]` pairs that replace a provider for one test app. */
+export type Override = OverrideOf<
+  | typeof Mail
+  | typeof Sms
+  | typeof Storage
+  | typeof Cache
+  | typeof Queue
+  | typeof Auth
+  | typeof ErrorTracker
+  | typeof Database
+>
+
+/** Who a test request is logged in as: a user object, or just an id. */
+export type TestUser = string | AuthUser
+
+export interface TestAppOptions {
+  /** Replace the provider of a contract, for example `[[Mail, myFakeMail]]`. */
+  overrides?: readonly Override[]
+}
+
+export interface TestModuleOptions extends TestAppOptions {
+  /** Log `t.client` in as this user. */
+  user?: TestUser
+}
+
+/** A typed in-process client of the app (Eden). */
+export type TestClient<App extends AnyElysia> = ReturnType<typeof treaty<App>>
+
+export interface RawRequestInit extends RequestInit {
+  /** Log the request in as this user. */
+  user?: TestUser
+}
+
+/** What `testApp()` and `testModule()` return. */
+export interface TestApp<App extends AnyElysia> {
+  /** Typed client with nobody logged in (or the `user` given to `testModule`). */
+  readonly client: TestClient<App>
+  /** Typed client logged in as this user. A string is the user id. */
+  as(user: TestUser): TestClient<App>
+  /** A raw request to the app, for things a typed client can not express. */
+  request(path: string, init?: RawRequestInit): Promise<Response>
+  readonly mail: FakeMail
+  readonly sms: FakeSms
+  readonly storage: FakeStorage
+  readonly cache: FakeCache
+  readonly queue: FakeQueue
+  /** Stops plugins started by the first request. Call it in `afterAll` when plugins hold resources. */
+  stop(): Promise<void>
+}
+
+function toUser(user: TestUser): AuthUser {
+  return typeof user === 'string' ? ({ id: user } as AuthUser) : user
+}
+
+function testAuth(): AuthProvider {
+  return {
+    getSession(request) {
+      const raw = request.headers.get(USER_HEADER)
+      return raw ? { user: JSON.parse(raw) as AuthUser } : null
+    },
+  }
+}
+
+/**
+ * Wraps an app for tests: in-memory mail, SMS, storage, cache and queue (read them from the
+ * returned object), a typed client, and `as(user)` to log in without a real login.
+ *
+ * @example
+ * const t = testApp(app)
+ * const res = await t.as('member-1').loans.post({ bookId })
+ * expect(t.sms.sent).toHaveLength(1)
+ */
+export function testApp<const App extends AnyElysia>(
+  app: App,
+  options: TestAppOptions & { user?: TestUser } = {},
+): TestApp<App> {
+  const registry = registryOf(app)
+  if (!registry) {
+    throw new Error(
+      'testApp(app) needs an app made by createApp(). Wrap your routes with createApp().use(routes) or use testModule(routes).',
+    )
+  }
+  const fakes = {
+    mail: fakeMail(),
+    sms: fakeSms(),
+    storage: fakeStorage(),
+    cache: fakeCache(),
+    queue: fakeQueue(),
+  }
+  registry.overrides.set(Mail.name, fakes.mail)
+  registry.overrides.set(Sms.name, fakes.sms)
+  registry.overrides.set(Storage.name, fakes.storage)
+  registry.overrides.set(Cache.name, fakes.cache)
+  registry.overrides.set(Queue.name, fakes.queue)
+  registry.overrides.set(Auth.name, testAuth())
+  for (const [contract, implementation] of options.overrides ?? []) {
+    registry.overrides.set(contract.name, implementation)
+  }
+
+  const clientFor = (user?: TestUser): TestClient<App> =>
+    treaty<App>(app, {
+      headers: user ? { [USER_HEADER]: JSON.stringify(toUser(user)) } : {},
+    }) as TestClient<App>
+
+  return {
+    client: clientFor(options.user),
+    as: (user) => clientFor(user),
+    request(path, { user, headers, ...init } = {}) {
+      const merged = new Headers(headers)
+      if (user) merged.set(USER_HEADER, JSON.stringify(toUser(user)))
+      return app.handle(new Request(`http://localhost${path}`, { ...init, headers: merged }))
+    },
+    ...fakes,
+    async stop() {
+      await shutdown(app as unknown as AnyElysia, registry)
+    },
+  }
+}
+
+/**
+ * Tests one `routes()` module without building the whole app. `user` is who `t.client` is logged
+ * in as.
+ *
+ * @example
+ * const t = testModule(loanRoutes, { user: { id: 'u1', role: 'member' } })
+ * expect((await t.client.loans.get()).status).toBe(200)
+ */
+export function testModule<const Module extends AnyElysia>(
+  module: Module,
+  options: TestModuleOptions = {},
+) {
+  return testApp(
+    createApp().use(module as never) as unknown as AnyElysia,
+    options,
+  ) as unknown as TestApp<Module>
+}

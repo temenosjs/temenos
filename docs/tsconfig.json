@@ -4,6 +4,7 @@
     "paths": {
       "temenos": ["../packages/temenos/src/index.ts"],
       "temenos/schemas": ["../packages/temenos/src/schemas/index.ts"],
+      "temenos/testing": ["../packages/temenos/src/testing/index.ts"],
       "temenos/time": ["../packages/temenos/src/time/index.ts"]
     }
   },

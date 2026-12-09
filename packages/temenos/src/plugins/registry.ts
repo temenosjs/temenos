@@ -17,6 +17,8 @@ export interface Registry {
   app: AnyElysia
   logger: Logger
   readonly providers: Map<string, { plugin: string; implementation: unknown }>
+  /** Implementations that win over plugin providers (`temenos/testing`). */
+  readonly overrides: Map<string, unknown>
   /** Started plugins in start order. */
   readonly started: PluginRecord[]
   readonly pluginNames: Map<string, object>
@@ -35,6 +37,7 @@ export function createRegistry(app: AnyElysia, logger: Logger): Registry {
     app,
     logger,
     providers: new Map(),
+    overrides: new Map(),
     started: [],
     pluginNames: new Map(),
     startQueue: Promise.resolve(),
@@ -83,6 +86,9 @@ export function getProvider<C extends Contract>(
   registry: Registry | undefined,
   contract: C,
 ): ImplementationOf<C> | undefined {
+  if (registry?.overrides.has(contract.name)) {
+    return registry.overrides.get(contract.name) as ImplementationOf<C>
+  }
   return registry?.providers.get(contract.name)?.implementation as ImplementationOf<C> | undefined
 }
 

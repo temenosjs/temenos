@@ -586,3 +586,24 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
      per timezone. No date library dependency. Separate entry `temenos/time` (package export + build entry).
   4. `addMinutes`/`hoursBefore`/`hoursUntil` are pure instant arithmetic, so they ignore timezone and
      daylight saving by design.
+
+## ADR-022: `temenos/testing` (Phase 1)
+
+- Status: accepted (owner chose the DESIGN §20 sketch as the shape)
+- Decisions:
+  1. `testApp(app, { overrides?, user? })` and `testModule(routes, { user?, overrides? })` return
+     `{ client, as(user), request(path, init?), mail, sms, storage, cache, queue, stop() }`.
+     `client`/`as()` are Eden `treaty(app)` clients (in-process, fully typed). `as()` takes an id or
+     `{ id, role... }`.
+  2. Fakes and overrides are installed in a new `Registry.overrides` map that `getProvider` reads
+     before plugin providers, so a fake wins over a real provider plugin (no real mail in tests) and
+     no "provided by both" conflict arises. `Override` is typed per contract (`[Mail, impl]`).
+  3. Login without a real auth plugin: a fake `Auth` override reads a header
+     (`x-temenos-test-user`, JSON user). It exists only in testing apps; unknown to production code.
+  4. Queue fake records jobs and runs a handler only on `t.queue.run(job)` (tests decide when work
+     happens); the `queue` proxy itself arrives with Phase 4.
+  5. `@elysiajs/eden` becomes an optional peer dependency (used only by `temenos/testing`).
+     `stop()` runs the internal `shutdown()`.
+  6. Deferred: `database: 'rollback'`, `t.users`, `t.events`, `t.time`, `t.webhooks`, `testPlugin`,
+     `defineFactory`, contract test suites (come with their phases; `defineFactory`/`testPlugin` are
+     already listed in DESIGN §3 and add to this entry).
