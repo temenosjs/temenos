@@ -1,0 +1,22 @@
+import { Elysia } from 'elysia'
+import { requestContext } from '../elysia/context'
+import { type CreateAppOptions, resolveConfig, setAppConfig } from './config'
+
+/**
+ * Creates the application: an Elysia instance with Temenos's defaults already installed.
+ * Mount modules and plugins with `.use()`, and export the type of the result for Eden clients.
+ *
+ * @example
+ * import { createApp } from 'temenos'
+ *
+ * export const app = createApp({ timezone: 'Asia/Kolkata' })
+ *   .get('/ping', () => 'pong')
+ *
+ * export type App = typeof app
+ */
+export function createApp(options: CreateAppOptions = {}) {
+  const config = resolveConfig(options)
+  const app = new Elysia().use(requestContext)
+  setAppConfig(app, config)
+  return app
+}

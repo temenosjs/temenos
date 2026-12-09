@@ -35,7 +35,10 @@ Goal: answer DESIGN §26 before building on assumptions. Code in `spikes/` may b
 ## Phase 1 — Core (`packages/temenos`)
 
 - [x] Request context (AsyncLocalStorage): requestId, user, tenant, transaction, outbox
-- [ ] `createApp()`: context, error handler, logger, validation/response defaults, macros
+- [x] `createApp()` shell: options (`timezone`, `docs`) validated at startup and kept per app,
+      request context installed
+- [ ] Wire into `createApp()` as each lands: error handler, logger, validation defaults, response
+      defaults, macros, OpenAPI (each of those tasks below includes its wiring)
 - [ ] `defineEnv` / `env`: startup validation, `secret`, `t.CommaList`, `t.Numeric`
 - [ ] `t` re-export + extras; `temenos/schemas`: Phone, Email, Url, IdParam, Pagination,
       DateRange, Money, rupees, formatMoney, paginated, transform, refine
@@ -188,4 +191,4 @@ without the user writing code; findings fed back into the skills.
 - 2026-12-09: Spike 8 done (ADR-009, proposed). All spikes done. Open for the owner: approve ADR-002 (`currentUser()`) and ADR-009 (jobs/listeners via `.use()`), then update DESIGN. Next: close Phase 0 (ADR + DESIGN check, phase review).
 - 2026-12-09: ADR-002 and ADR-009 approved by owner; DESIGN updated. Phase 0 exit criteria met, waiting for the owner to confirm closing the phase (then Phase 1).
 - 2026-12-09: Phase 0 closed (owner confirmed). Current phase: 1. Re-measure ALS overhead with wrk/oha at Phase 1 exit.
-- 2026-12-09: Phase 1: request context done (ADR-010, `currentUser` + `AuthUser` exported). Next: `createApp()`.
+- 2026-12-09: Phase 1: request context done (ADR-010, `currentUser` + `AuthUser` exported). createApp shell done. Next: `defineEnv` / `env`.
