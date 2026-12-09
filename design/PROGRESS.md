@@ -19,7 +19,7 @@ Goal: answer DESIGN §26 before building on assumptions. Code in `spikes/` may b
       Eden types (type test that fails on `any`)
 - [x] Spike 3 — typed errors: per-status error schemas in `response` so Eden sees
       `error.value.code` as a union; OpenAPI shows them
-- [ ] Spike 4 — responses: Date → ISO, response-schema field filtering, 201 for POST; which are
+- [x] Spike 4 — responses: Date → ISO, response-schema field filtering, 201 for POST; which are
       native in Elysia and which need `mapResponse`
 - [ ] Spike 5 — AsyncLocalStorage request + transaction context; benchmark vs plain Elysia;
       target < 3% throughput loss
@@ -181,3 +181,4 @@ without the user writing code; findings fed back into the skills.
 - 2026-12-09: Spike 1 done (ADR-002, proposed: `currentUser()` for public routes needs approval). Next: Spike 2 (Eden).
 - 2026-12-09: Spike 2 done (ADR-003). Next: Spike 3 (typed errors).
 - 2026-12-09: Spike 3 done (ADR-004). Next: Spike 4 (responses).
+- 2026-12-09: Spike 4 done (ADR-005). Next: Spike 5 (AsyncLocalStorage benchmark).

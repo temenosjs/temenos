@@ -102,3 +102,29 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
   uses the same mechanism.
 - Consequences: DESIGN unchanged. Phase 1 implements `errors` per this ADR with a fixture type
   test and an OpenAPI snapshot.
+
+## ADR-005: Response defaults — what is native, what needs `mapResponse` (Spike 4, DESIGN §26.4)
+- Date: 2026-12-09
+- Status: accepted (internal; no public API change)
+- Context: DESIGN §7/§10 promise ISO dates, response field filtering, 201 on POST, 204 on empty
+  DELETE. Spike: `spikes/responses/` (Elysia 1.4.32), tests assert every claim below.
+- Findings:
+  1. **Date → ISO is native.** Plain JSON output serializes `Date` as ISO-8601. With a response
+     schema use `t.Date()` (the handler returns a `Date`, the wire has an ISO string; Eden types
+     the field as `Date`). `t.String({ format: 'date-time' })` rejects a `Date` object (422), so
+     `temenos/schemas` must expose date fields as `t.Date()`-based.
+  2. **Field filtering is native.** With a response schema, extra fields (e.g. `passwordHash`)
+     are stripped, for objects and arrays, by default. Nothing for Temenos to build.
+  3. **201 on POST and 204 on empty DELETE are not native** (POST gives 200, `undefined` gives
+     200 with empty body). Implemented as a global `mapResponse` (`spikes/responses/defaults.ts`);
+     explicit `status(202, …)` is respected, a handler cannot force 200 on POST (known edge case,
+     documented).
+  4. **Do not set the status in `onAfterHandle`.** Changing it to 201 there makes Elysia look up
+     a `201` response schema, find none and skip validation and filtering, so secret fields leak.
+     `mapResponse` runs after validation and filtering, so it is safe.
+  5. Eden types still declare the success status as 200 while POST returns 201; Eden treats any
+     2xx as `data`, so clients are unaffected.
+- Decision: rely on Elysia for Date and filtering; ship the `mapResponse` defaults in
+  `src/elysia/`, with a regression test that a POST response never leaks fields not in the schema.
+- Consequences: DESIGN unchanged; Phase 1 "Response defaults" task shrinks to the `mapResponse`
+  plus `t.Date()`-based schemas.
