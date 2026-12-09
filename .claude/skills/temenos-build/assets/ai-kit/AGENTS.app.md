@@ -33,6 +33,7 @@ src/modules/<name>/<name>.routes.ts | .service.ts | .schema.ts | .test.ts
 - Use `mail`, `sms`, `storage`, `cache`, `queue`, `http` from `temenos` — not vendor SDKs directly.
 - Login is required by default; mark public routes `public: true`; use `role` for roles.
 - Money is integer paise (`Money`, `rupees()`); times stored in UTC, use `temenos/time`.
+- Validate common fields with `Email()`, `Phone({ country })`, `Url()`, `Money()`, `IdParam`, `Pagination`, `DateRange` from `temenos/schemas`; use `refine()` for rules across fields.
 
 ## Commands
 tmn dev · tmn test · tmn routes · tmn doctor · tmn db generate · tmn db migrate · tmn build --binary

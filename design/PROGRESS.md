@@ -40,7 +40,7 @@ Goal: answer DESIGN §26 before building on assumptions. Code in `spikes/` may b
 - [ ] Wire into `createApp()` as each lands: error handler, logger, validation defaults, response
       defaults, macros, OpenAPI (each of those tasks below includes its wiring)
 - [x] `defineEnv` / `env`: startup validation, `secret`, `t.CommaList`, `t.Numeric`
-- [ ] `t` re-export + extras; `temenos/schemas`: Phone, Email, Url, IdParam, Pagination,
+- [x] `t` re-export + extras; `temenos/schemas`: Phone, Email, Url, IdParam, Pagination,
       DateRange, Money, rupees, formatMoney, paginated, transform, refine
 - [ ] Validation defaults (strip, coerce, trim) and the VALIDATION_FAILED format
 - [ ] Response defaults: ISO dates, field filtering, 201/204
@@ -191,4 +191,4 @@ without the user writing code; findings fed back into the skills.
 - 2026-12-09: Spike 8 done (ADR-009, proposed). All spikes done. Open for the owner: approve ADR-002 (`currentUser()`) and ADR-009 (jobs/listeners via `.use()`), then update DESIGN. Next: close Phase 0 (ADR + DESIGN check, phase review).
 - 2026-12-09: ADR-002 and ADR-009 approved by owner; DESIGN updated. Phase 0 exit criteria met, waiting for the owner to confirm closing the phase (then Phase 1).
 - 2026-12-09: Phase 0 closed (owner confirmed). Current phase: 1. Re-measure ALS overhead with wrk/oha at Phase 1 exit.
-- 2026-12-09: Phase 1: request context done (ADR-010, `currentUser` + `AuthUser` exported). createApp shell and `defineEnv` done (ADR-011). Next: `t` extras + `temenos/schemas`.
+- 2026-12-09: Phase 1: request context done (ADR-010, `currentUser` + `AuthUser` exported). createApp shell, `defineEnv` and `temenos/schemas` done (ADR-011, ADR-012; `fromTable`/`listQuery`/`StoredFile` come with Phase 2/4). Next: validation defaults and the VALIDATION_FAILED format.

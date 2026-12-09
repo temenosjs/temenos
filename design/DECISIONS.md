@@ -289,3 +289,38 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
   6. New peer dependency `@sinclair/typebox` (`>=0.34 <1`, the range Elysia itself uses): the emitted
      `.d.ts` of `t.CommaList` names TypeBox types, and under strict package managers (pnpm) they must
      resolve from Temenos's own package. Not imported at runtime.
+
+## ADR-012: Common schemas and `temenos/schemas` (Phase 1)
+- Date: 2026-12-09
+- Status: accepted. The Phone dependency was approved by the owner (2026-12-09); the rest are
+  small API choices the design left open (the owner can veto).
+- Decisions:
+  1. **Phone** uses `libphonenumber-js/min` (v1.13.18, ~83 KB metadata) as a runtime dependency of
+     `temenos`: per-country rules cannot be hand-rolled safely. `Phone({ country })` validates for
+     that country and normalizes to E.164; without `country` only international numbers pass.
+     Rejected: an India-only built-in (silently under-validates other countries).
+  2. **Validation through TypeBox formats, normalization through `Decode`.** Checks are registered
+     string formats (`temenos-email`, `temenos-url`, `temenos-phone-<country>`), so a failure is a
+     normal path-aware validation error (`/email`). Throwing from `Decode` loses the field name,
+     and Elysia's `error:` option replaces the whole 422 body with plain text, so neither is used
+     for leaf schemas. Consequence: the default message is TypeBox's ("Expected string to match
+     'temenos-phone-IN' format"); the error-handler task maps the `temenos-*` format names to
+     friendly messages. Formats register lazily on first use (no import-time side effects).
+  3. Functions: `Email(options?)`, `Phone({ country?, ...options })`, `Url(options?)`,
+     `Money(options?)` (options pass straight to the schema). Constants: `IdParam`, `Pagination`,
+     `DateRange`. Helpers: `paginated(item)`, `transform(schema, fn)`, `refine(schema, rules)`.
+  4. `Email` and `Phone` are `pii: true` by default (ADR-007 flag; override with `pii: false`).
+     `Url` accepts only `http:`/`https:` so a stored link can never be `javascript:`.
+  5. `Money` is a strict whole number (`multipleOf: 1`, no strings; Elysia's `t.Integer` would
+     accept numeric strings), default `minimum: 0`. `rupees(x)` is decimal-safe
+     (`rupees(1.005) === 101`). `formatMoney(minorUnits, { locale = 'en-IN', currency = 'INR' })`
+     uses `Intl.NumberFormat` and the currency's own number of decimals.
+  6. `Pagination` is `{ page >= 1 (default 1), limit 1..100 (default 20) }` as in DESIGN §10;
+     `DateRange` is `{ from, to }` as `Date`s with `to >= from`.
+  7. `refine` rules are `{ path, message, check }` (`check` returns `true` when valid). The plain
+     schema runs first; all failing rules throw one `ValidationIssuesError` carrying every
+     `{ path, message }` for the error handler to list in `fields`.
+  8. The package gets a second entry point `temenos/schemas`; the build uses `--splitting` so shared
+     modules (like `t`) are not duplicated between entries. A packed tarball was installed into a
+     clean project to verify runtime and types for both entries.
+- Not in this task: `fromTable`, `listQuery`, `StoredFile` (database and storage phases).
