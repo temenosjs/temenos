@@ -250,3 +250,16 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
 - Consequences: DESIGN §7 module-options paragraph and §13 lose the open question;
   Phase 4 implements the registry as in the spike. If rejected, option A can be added later on top
   of C (`routes()` calling `.use` internally) without redoing the registry.
+
+## ADR-010: Request id handling (Phase 1, request context)
+- Date: 2026-12-09
+- Status: accepted (internal behaviour; no new public export)
+- Context: DESIGN §8/§9 put `requestId` in the context and in error bodies but did not say where
+  it comes from. ADR-006 found `crypto.randomUUID()` to be the one measurable per-request cost.
+- Decision: reuse an incoming `x-request-id` header when it matches `^[A-Za-z0-9._:-]{1,128}$`
+  (safe to log and echo), otherwise generate a short id (random process prefix + base-36 counter).
+  Always send the id back in the `x-request-id` response header, including on error responses.
+  The hook is `onRequest` + `enterWith` as in ADR-006.
+- Consequences: clients and proxies can correlate logs by sending their own id; unsafe values are
+  silently replaced, never echoed. Ids are unique within a process and practically unique across
+  processes; they are not secrets and not sequential across restarts.

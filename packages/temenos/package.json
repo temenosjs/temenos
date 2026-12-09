@@ -25,7 +25,7 @@
   "license": "MIT",
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
-    "test:types": "tsc --noEmit -p .",
+    "test:types": "tsc --noEmit -p . && tsc --noEmit -p test/types/augmentation",
     "build": "bun build ./src/index.ts --outdir dist --target bun --packages external && tsc -p tsconfig.build.json",
     "pack:check": "npm pack --dry-run"
   },

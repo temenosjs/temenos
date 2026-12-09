@@ -1,0 +1,5 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": { "paths": { "temenos": ["../packages/temenos/src/index.ts"] } },
+  "include": ["snippets"]
+}
