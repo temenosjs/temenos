@@ -5,6 +5,7 @@
   "workspaces": [
     "packages/*",
     "plugins/*",
+    "spikes/*",
     "docs"
   ],
   "scripts": {

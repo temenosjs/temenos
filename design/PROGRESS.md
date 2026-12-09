@@ -13,7 +13,7 @@ Goal: answer DESIGN §26 before building on assumptions. Code in `spikes/` may b
 - [x] Repo setup done (`repo-setup.md`)
 - [x] Record current versions of Bun, Elysia, `@elysiajs/eden`, `@elysiajs/openapi`, TypeBox,
       Drizzle, drizzle-typebox, Better Auth, Zod, pg-boss in `design/VERSIONS.md`
-- [ ] Spike 1 — macros: `role`, `public`, `errors`, `rateLimit` as Elysia macros with full typing;
+- [x] Spike 1 — macros: `role`, `public`, `errors`, `rateLimit` as Elysia macros with full typing;
       check they compose across `.use()` and in plugins
 - [ ] Spike 2 — Eden: a `routes()` factory and a `resource()`-style generic factory keep full
       Eden types (type test that fails on `any`)
@@ -178,3 +178,4 @@ without the user writing code; findings fed back into the skills.
 - 2026-12-09: Starter pack created. Next task: repo setup (`.claude/skills/temenos-build/references/repo-setup.md`).
 - 2026-12-09: Repo setup done: Bun workspaces, tsc 7 + Biome 2, Changesets (config written by hand, `changeset init` hangs non-interactively), docker-compose, CI, AI kit seeded. Next: record versions in VERSIONS.md.
 - 2026-12-09: Versions recorded. Next: Spike 1 (macros).
+- 2026-12-09: Spike 1 done (ADR-002, proposed: `currentUser()` for public routes needs approval). Next: Spike 2 (Eden).
