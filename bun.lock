@@ -27,6 +27,13 @@
         "elysia": "^1.4",
       },
     },
+    "spikes/eden": {
+      "name": "spike-eden",
+      "devDependencies": {
+        "@elysiajs/eden": "1.4.9",
+        "elysia": "1.4.32",
+      },
+    },
     "spikes/macros": {
       "name": "spike-macros",
       "devDependencies": {
@@ -209,6 +216,8 @@
     "shell-quote": ["shell-quote@1.12.0", "", {}, "sha512-PcByqNyT/38F2kDNi006HAMRJaULuBzq/FOsw3qdZvX/GA9W/jamDaRskgHjubHiftXK5sIFxLNkvrXUwcof6Q=="],
 
     "sisteransi": ["sisteransi@2.0.1", "", {}, "sha512-Xeg0ma58PRiVJnAZKotI4Re8LKcjRIvle3ynYviPguyb7NVYgMqnhCf0zQxxkKj26vxL0ZPsC9cicDyRDeZbwA=="],
+
+    "spike-eden": ["spike-eden@workspace:spikes/eden"],
 
     "spike-macros": ["spike-macros@workspace:spikes/macros"],
 

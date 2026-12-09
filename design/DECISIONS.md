@@ -53,3 +53,26 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
   handler, so this is consistent with it, but `currentUser()` is not in §3 yet.
 - Consequences: DESIGN §7/§12 to mention `currentUser()` once approved; `routes()` implementation
   in Phase 1 follows `spikes/macros/default-auth5.ts`.
+
+## ADR-003: Eden types through `routes()` and generic factories (Spike 2, DESIGN §26.2)
+- Date: 2026-12-09
+- Status: accepted (internal; no public API change)
+- Context: do Eden types survive `routes()`, a `resource()`-style generic factory, extension with
+  `.post(...)` after the factory, and `.use()` into a root app? Spike: `spikes/eden/`.
+- Findings:
+  1. `routes()` (a prefixed `Elysia` with a macro) and chaining keep exact Eden types: params,
+     body, response unions, wrong bodies and unknown routes are compile errors. Type tests assert
+     `Eq<…, exact type>` plus `IsAny<…> = false`, so they fail on `any`.
+  2. A generic factory taking TypeBox schemas and building the chain inline **fails declaration
+     emit** (`TS7056: inferred type exceeds the maximum length`), which would break the published
+     `.d.ts`. Fix: give the factory a hand-written return type,
+     `Elysia<Prefix, …, CreateEden<`${Prefix}/…`, {get:{…}}> & …>` (`CreateEden` is exported by
+     elysia), with the handlers cast internally (`as any`, with a reason comment). Eden types stay
+     exact and the chain can still be extended after the call (`resource(...).post('/:id/deactivate')`).
+  3. Cost: the hand-written type must match the runtime routes. Every generic factory ships a
+     runtime test that calls each declared route through Eden (spike: `factories.test.ts`).
+  4. Use the object-schema type from Elysia's own `t` (`ReturnType<typeof t.Object>`), not an
+     import from `@sinclair/typebox`, which can resolve a different copy (symbol mismatch).
+- Decision: `resource()` and any other generic factory use explicit hand-written return types
+  (kept in `src/elysia/`) plus a runtime/type parity test. `routes()` needs no special typing.
+- Consequences: Phase 2 `resource()` carries a maintained `Resource<…>` type; DESIGN unchanged.

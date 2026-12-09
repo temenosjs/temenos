@@ -15,7 +15,7 @@ Goal: answer DESIGN §26 before building on assumptions. Code in `spikes/` may b
       Drizzle, drizzle-typebox, Better Auth, Zod, pg-boss in `design/VERSIONS.md`
 - [x] Spike 1 — macros: `role`, `public`, `errors`, `rateLimit` as Elysia macros with full typing;
       check they compose across `.use()` and in plugins
-- [ ] Spike 2 — Eden: a `routes()` factory and a `resource()`-style generic factory keep full
+- [x] Spike 2 — Eden: a `routes()` factory and a `resource()`-style generic factory keep full
       Eden types (type test that fails on `any`)
 - [ ] Spike 3 — typed errors: per-status error schemas in `response` so Eden sees
       `error.value.code` as a union; OpenAPI shows them
@@ -179,3 +179,4 @@ without the user writing code; findings fed back into the skills.
 - 2026-12-09: Repo setup done: Bun workspaces, tsc 7 + Biome 2, Changesets (config written by hand, `changeset init` hangs non-interactively), docker-compose, CI, AI kit seeded. Next: record versions in VERSIONS.md.
 - 2026-12-09: Versions recorded. Next: Spike 1 (macros).
 - 2026-12-09: Spike 1 done (ADR-002, proposed: `currentUser()` for public routes needs approval). Next: Spike 2 (Eden).
+- 2026-12-09: Spike 2 done (ADR-003). Next: Spike 3 (typed errors).
