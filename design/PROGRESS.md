@@ -1,0 +1,178 @@
+# Progress
+
+Current phase: 0 — Spike
+Last updated: 2026-12-09
+
+Task lists and exit criteria come from `.claude/skills/temenos-build/references/phases.md`.
+No example or reference apps: features are proven with test fixtures.
+
+## Phase 0 — Spike
+
+Goal: answer DESIGN §26 before building on assumptions. Code in `spikes/` may be thrown away.
+
+- [ ] Repo setup done (`repo-setup.md`)
+- [ ] Record current versions of Bun, Elysia, `@elysiajs/eden`, `@elysiajs/openapi`, TypeBox,
+      Drizzle, drizzle-typebox, Better Auth, Zod, pg-boss in `design/VERSIONS.md`
+- [ ] Spike 1 — macros: `role`, `public`, `errors`, `rateLimit` as Elysia macros with full typing;
+      check they compose across `.use()` and in plugins
+- [ ] Spike 2 — Eden: a `routes()` factory and a `resource()`-style generic factory keep full
+      Eden types (type test that fails on `any`)
+- [ ] Spike 3 — typed errors: per-status error schemas in `response` so Eden sees
+      `error.value.code` as a union; OpenAPI shows them
+- [ ] Spike 4 — responses: Date → ISO, response-schema field filtering, 201 for POST; which are
+      native in Elysia and which need `mapResponse`
+- [ ] Spike 5 — AsyncLocalStorage request + transaction context; benchmark vs plain Elysia;
+      target < 3% throughput loss
+- [ ] Spike 6 — TypeBox custom keywords (`pii`, `encrypt`) survive validation and OpenAPI
+- [ ] Spike 7 — Zod via Standard Schema: validation + OpenAPI output quality, `.meta()`
+- [ ] Spike 8 — jobs/listeners registration style (module option vs service-file plugin)
+- [ ] ADR for each spike; DESIGN.md updated where the design changes (user approval for API changes)
+
+**Exit:** every §26 question has an ADR; user approved any API change.
+
+---
+
+## Phase 1 — Core (`packages/temenos`)
+
+- [ ] Request context (AsyncLocalStorage): requestId, user, tenant, transaction, outbox
+- [ ] `createApp()`: context, error handler, logger, validation/response defaults, macros
+- [ ] `defineEnv` / `env`: startup validation, `secret`, `t.CommaList`, `t.Numeric`
+- [ ] `t` re-export + extras; `temenos/schemas`: Phone, Email, Url, IdParam, Pagination,
+      DateRange, Money, rupees, formatMoney, paginated, transform, refine
+- [ ] Validation defaults (strip, coerce, trim) and the VALIDATION_FAILED format
+- [ ] Response defaults: ISO dates, field filtering, 201/204
+- [ ] Errors: `HttpException`, Nest exceptions, `HttpStatus`, `errors({...})`, codes, global
+      handler, Elysia error mapping, safe 500s, dev stack traces
+- [ ] `routes(prefix, options)` + macros: `public`, `role` (against a stub auth contract),
+      `errors`, `timeout`, `cache`
+- [ ] Logger: JSON, requestId, levels, redaction of `pii`/`secret`/configured paths
+- [ ] OpenAPI: wrap `@elysiajs/openapi`; tags, error responses, security scheme, `hide`
+- [ ] Plugin API: `definePlugin` (all fields in DESIGN §19), version check, contract registry,
+      namespacing, lifecycle ordering
+- [ ] Service proxies (`mail`, `sms`, …) with helpful errors when no provider is installed
+- [ ] Graceful shutdown
+- [ ] `temenos/time` with app timezone
+- [ ] `temenos/testing`: `testApp` (no DB yet), `testModule`, in-memory fakes for contracts
+
+**Exit (fixtures):** a fixture app with two modules shows validation, typed errors, OpenAPI at
+`/docs`, a fully typed Eden client (type tests), a fixture plugin adding routes + a contract
+provider, and passing behavior tests for every Phase 1 default.
+
+---
+
+## Phase 2 — Data (`@temenos/drizzle` + core)
+
+- [ ] `database()` wrapper: transaction-aware `db` via context
+- [ ] `transaction()` with nesting (savepoints)
+- [ ] DB error classifier: unique → DUPLICATE (+field), FK → REFERENCE_ERROR, not-null/check →
+      400; `constraint` mapping from `errors({...})`
+- [ ] Columns: `timestamps`, `softDelete` (auto-filter), `version` + `updateVersioned`, `money`,
+      `encrypted` (key handling finished in Phase 3), `audited`
+- [ ] `fromTable` (drizzle-typebox or successor), `listQuery`, `paginate`
+- [ ] `resource()`: `access`, `hide`, `filter`, `sort`, `search`, `input`, `operations`, overrides
+- [ ] `defineSeed`, `defineFactory`, `testApp({ database: 'rollback' })`
+- [ ] DB health check into `/ready`
+
+**Exit (fixtures, real Postgres):** CRUD via `resource()` and custom service logic; duplicate →
+409 DUPLICATE; mapped constraint → custom code; concurrent update → 409 STALE_VERSION; soft-deleted
+rows hidden; rollback isolation between tests.
+
+---
+
+## Phase 3 — Auth & security
+
+- [ ] Auth contract finalized; `AuthUser` interface augmentation
+- [ ] `@temenos/better-auth`: mount handler, session → `user`, roles, `cookieBased`
+- [ ] `@temenos/jwt`
+- [ ] `role` macro; `resource()` `access` incl. `owner` and functions
+- [ ] Security headers, CORS (+ production safety check), CSRF for cookie sessions
+- [ ] Rate limiting (memory store; Redis store in Phase 4), `trustProxy`
+- [ ] `crypto`: hash/verify, encrypt/decrypt with key rotation; finish `encrypted()`
+- [ ] `verifyWebhook` guard (raw body signature + replay window) with provider presets
+- [ ] Body size limit, request timeout
+
+**Exit (fixtures):** 401 without login, 403 wrong role, 403 non-owner, CSRF blocks cross-origin
+cookie POST, 429 on rate limit, 401 on forged/replayed webhook, encrypted column round-trips.
+
+---
+
+## Phase 4 — Background & services
+
+- [ ] `event`, `emit`, `on`; outbox + delivery after commit
+- [ ] Queue contract; `@temenos/pg-boss`; `job`, `queue.add/cancel`, retries, `key`
+- [ ] `cron` with distributed lock (Postgres advisory lock)
+- [ ] Mail contract; `@temenos/resend`; React Email templates; `mail.queue`; dev preview/print
+- [ ] SMS contract; `@temenos/msg91`; `sms.queue`
+- [ ] Storage contract; local provider; `@temenos/s3` (Bun S3); upload checks; `files` table;
+      `presignUpload`; orphan cleanup
+- [ ] Cache contract; memory provider; `@temenos/redis` (cache, rate-limit store, locks, pub/sub)
+- [ ] Contract test suites (`temenos/testing/contracts`) run by every provider
+- [ ] `@temenos/bullmq`, `@temenos/sentry` providers
+
+**Exit (fixtures):** event not delivered when the transaction rolls back; job retried; cron runs
+once with two app instances; mail/SMS/storage pass contract suites; Redis on/off with no app code
+changes.
+
+---
+
+## Phase 5 — Operations
+
+- [ ] `/health`, `/ready`, `/metrics` (Prometheus), protect/disable via config
+- [ ] Redaction finalized (pii, secrets, Authorization/Cookie headers)
+- [ ] Idempotency keys (via cache contract)
+- [ ] `http` client (timeouts, retries, requestId forwarding) + `circuitBreaker`
+- [ ] Graceful shutdown verified under load
+- [ ] Benchmarks vs plain Elysia in `design/BENCHMARKS.md`
+
+**Exit:** production checklist (`quality-gates.md`) passes on a fixture app.
+
+---
+
+## Phase 6 — CLI (`tmn`, `temenos`)
+
+- [ ] CLI skeleton (Bun), reads `temenos.config.ts`, `--json` and non-interactive flags everywhere
+- [ ] `tmn new` (prompts + flags), templates, first-run output
+- [ ] `tmn gen module|resource|job|event|error|guard` with AST-safe `app.ts` edits
+- [ ] `tmn add/remove <plugin>` with preview
+- [ ] `tmn dev|build [--binary]|start|test`
+- [ ] `tmn routes`, `tmn doctor`, `tmn graph`, `tmn openapi`
+- [ ] `tmn db generate|migrate|seed|studio` via the database plugin
+- [ ] `tmn eject <module>`, `tmn eject templates`
+- [ ] `tmn new plugin`, `tmn plugin check`; plugin-contributed commands
+- [ ] `tmn upgrade [--codemods]` (codemod runner; codemods ship with releases from 0.x on)
+
+**Exit (CLI e2e tests in temp folders):** `bunx temenos new demo --yes …` → gen module, gen
+resource, add plugin, migrate, test, build binary, run — all without hand-editing files.
+
+---
+
+## Phase 7 — AI kit (DESIGN §22)
+
+- [ ] `packages/temenos/ai/`: `AGENTS.md` template, skills (`temenos-new-app`, `temenos-feature`,
+      `temenos-plugin`, `temenos-upgrade`, `temenos-debug`) — start from `assets/ai-kit/` in
+      this skill and update them to the real, current API
+- [ ] `llms.txt` / `llms-full.txt` generated from the docs at build time, shipped in the package
+- [ ] `tmn ai install|update`; `tmn new` installs the kit (`--no-ai` to skip); `.claude/skills`
+      link/mirror of `.agents/skills`; `CLAUDE.md` = `@AGENTS.md`
+- [ ] `tmn mcp`: MCP server exposing CLI operations as JSON tools (verify the current MCP SDK)
+- [ ] Plugins can ship a `skills/` folder; `tmn add` installs it
+- [ ] Agent evaluation (see `quality-gates.md` §AI kit): at least two different agents (e.g.
+      Claude Code and Codex) build the standard eval app from a description using only the kit
+
+**Exit:** both agents produce an app that passes `tmn doctor` and the eval's acceptance tests
+without the user writing code; findings fed back into the skills.
+
+---
+
+## Phase 8 — Docs & release
+
+- [ ] Docs site complete per the `temenos-docs` skill
+- [ ] `0.1.0` on the `next` tag via `temenos-release` — only with the user's approval
+- [ ] Fix-up `0.x` releases from real usage
+- [ ] API review against DESIGN.md; freeze the plugin API
+- [ ] `1.0.0` with the user's approval
+
+**Exit:** `temenos@1.0.0` on npm, docs live, AI kit matches the released API.
+
+## Notes
+- 2026-12-09: Starter pack created. Next task: repo setup (`.claude/skills/temenos-build/references/repo-setup.md`).

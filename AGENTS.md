@@ -1,0 +1,42 @@
+# Temenos
+
+Opinionated backend framework for Bun + Elysia (NestJS structure, less code).
+Clean framework repo: no example apps; features are proven with test fixtures.
+
+## Read first
+- Design (source of truth): design/DESIGN.md
+- Progress and next task: design/PROGRESS.md
+- Decisions: design/DECISIONS.md · Versions checked: design/VERSIONS.md
+
+## Workflows (plain markdown; open and follow them)
+- Building the framework: .claude/skills/temenos-build/SKILL.md
+- Documentation: .claude/skills/temenos-docs/SKILL.md
+- Releasing to npm: .claude/skills/temenos-release/SKILL.md (never publish without explicit approval)
+
+## Shortcuts
+Claude Code users type these as slash commands. Any other agent: when the user says "next",
+"status", "check" etc., open the matching file in .claude/commands/ and follow it.
+
+| Command | Does |
+|---|---|
+| /next | Do the next unchecked task in design/PROGRESS.md, end to end |
+| /status | Where the build stands |
+| /check | Run every quality gate |
+| /phase-review | Check the current phase's exit criteria |
+| /spike <topic> | Investigate a risky question, propose an ADR |
+| /adr <topic> | Draft a decision record |
+| /versions | Check latest package versions |
+| /docs [scope] | Write/update docs |
+| /sync-kit | Align the AI kit with the current API |
+| /release [next\|latest] | Prepare a release (never publishes without approval) |
+
+## Commands
+bun install · bun run typecheck · bun run lint · bun test · bun run test:types · bun run build
+docker compose up -d   # Postgres + Redis for e2e fixtures
+
+## Hard rules
+- Public API only as in design/DESIGN.md §3; changes need an ADR + the owner's approval.
+- Only packages/temenos/src/elysia/ touches Elysia internals.
+- No DI containers, decorators or inject lists.
+- Verify third-party APIs against installed types or current docs, never memory.
+- Keep packages/temenos/ai/ (the user-facing AI kit) in sync with any API change.

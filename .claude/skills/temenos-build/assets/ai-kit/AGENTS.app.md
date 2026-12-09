@@ -1,0 +1,43 @@
+# {{appName}}
+
+Backend built with **Temenos** (Bun + Elysia). Temenos {{temenosVersion}}.
+Stack: {{database}} · {{auth}} · {{queue}} · {{mail}} · validation: {{validation}}
+
+## Before writing code
+- The installed Temenos is the source of truth, not memory: read `node_modules/temenos/llms.txt`
+  and the types in `node_modules/temenos/dist/*.d.ts`.
+- See current routes: `tmn routes --json`. Check health of the project: `tmn doctor --json`.
+- Skills for common work (open and follow them):
+  - New app from a description: `.agents/skills/temenos-new-app/SKILL.md`
+  - Add or change a feature: `.agents/skills/temenos-feature/SKILL.md`
+  - Write a plugin: `.agents/skills/temenos-plugin/SKILL.md`
+  - Upgrade Temenos: `.agents/skills/temenos-upgrade/SKILL.md`
+  - Debug a failure: `.agents/skills/temenos-debug/SKILL.md`
+
+## Structure (fixed)
+```
+src/main.ts · src/app.ts · src/config/env.ts · src/database/ · src/auth/ · src/common/ · src/integrations/
+src/modules/<name>/<name>.routes.ts | .service.ts | .schema.ts | .test.ts
+```
+- Every module has exactly those 4 files. Create modules with `tmn gen module <name>` or
+  `tmn gen resource <name>`; never wire `app.ts` by hand when a command exists.
+- `*.schema.ts`: Drizzle tables, API schemas, `errors({...})`, `event(...)`.
+- `*.service.ts`: plain object with the logic; `job`/`cron`/`on` definitions.
+- `*.routes.ts`: `routes()` or `resource()` only; handlers call the service.
+- Routes never query the database. Other modules import only `*.service.ts` / `*.schema.ts`.
+- App-wide code in `src/common/`; third-party setup in `src/auth`, `src/database`, `src/integrations`.
+
+## Conventions
+- Throw module errors (`ModuleError.CODE()`) or Nest-style exceptions; never return error objects.
+- Wrap multi-step writes in `transaction()`; `emit()` events inside it (delivered after commit).
+- Use `mail`, `sms`, `storage`, `cache`, `queue`, `http` from `temenos` — not vendor SDKs directly.
+- Login is required by default; mark public routes `public: true`; use `role` for roles.
+- Money is integer paise (`Money`, `rupees()`); times stored in UTC, use `temenos/time`.
+
+## Commands
+tmn dev · tmn test · tmn routes · tmn doctor · tmn db generate · tmn db migrate · tmn build --binary
+Every command accepts `--json` and non-interactive flags.
+
+## Always ask the user before
+Publishing, deploying, `tmn db migrate` against a non-local database, deleting data or files,
+adding paid third-party services, or changing auth/security settings.
