@@ -1,21 +1,18 @@
-import type { AuthUser } from '../context'
+import { Auth, type AuthProvider } from '../plugins/contracts'
+import { getProvider, registryOf } from '../plugins/registry'
+
+export type { AuthProvider }
 
 /**
- * What the app needs from an auth plugin. Internal until the plugin API (`Auth` contract) lands;
- * tests and fixtures install a stand-in with `setAuthProvider`.
+ * Installs an auth provider on an app without a plugin. For tests and fixtures; real apps add an
+ * auth plugin that provides the `Auth` contract.
  */
-export interface AuthProvider {
-  /** The session for this request, or `null` when nobody is logged in. */
-  getSession(request: Request): Promise<{ user: AuthUser } | null> | { user: AuthUser } | null
-}
-
-const providers = new WeakMap<object, AuthProvider>()
-
-/** Installs the auth provider of one app. */
 export function setAuthProvider(app: object, provider: AuthProvider): void {
-  providers.set(app, provider)
+  const registry = registryOf(app)
+  if (!registry) throw new Error('setAuthProvider needs an app made by createApp()')
+  registry.providers.set(Auth.name, { plugin: 'test', implementation: provider })
 }
 
 export function getAuthProvider(app: object): AuthProvider | undefined {
-  return providers.get(app)
+  return getProvider(registryOf(app), Auth)
 }

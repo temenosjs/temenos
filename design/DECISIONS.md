@@ -483,3 +483,44 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
      arrive with `resource()`/`fromTable` (Phase 2); (d) `info.description` is empty (the plugin's default
      "Development documentation" is overridden).
 - Not in this task: `tmn openapi` (CLI, Phase 6), 429 documentation, plugin-contributed security schemes.
+
+## ADR-018: Plugin API and contracts (Phase 1)
+
+- Status: accepted. Owner decisions (2026-12-09): providers register with `ctx.provide`; later fields
+  are accepted and stored; only the `prefix` option for route control. Public names follow DESIGN §3/§19.
+- Decisions:
+  1. **`definePlugin(definition)`** returns a factory `(options?) => plugin`; the plugin is an Elysia
+     plugin (routes keep exact Eden types, type test) plus `pluginMeta` (name, temenos range,
+     provides, env variables, tables, events, commands) for `tmn add`. Fields as in DESIGN §19; only
+     `name` is required. The name must be lower-case kebab.
+  2. **Checks at the factory call (app startup):** `temenos` range via `Bun.semver.satisfies` against
+     the installed version (read from package.json; a prerelease is checked as its release);
+     options (defaults via TypeBox `Value.Default`, validation, unknown keys rejected with the known
+     list); env via `defineEnv` (all problems at once, `secret`). Errors are `TemenosConfigError`s
+     with the fix. Options are typed `Partial<Static<schema>>` at the call (TypeBox does not track
+     defaults in types); `ctx.options` is the full resolved type.
+  3. **Contracts:** `Contract<Name, Implementation>` objects `Mail`, `Sms`, `Storage`, `Cache`,
+     `Queue`, `ErrorTracker`, `Database`, `Auth`, version 1, with minimal method shapes from DESIGN
+     §14/§11/§12. These shapes are **provisional**: each service task (Phase 3/4) may add optional
+     methods. `Auth` has `getSession` required and `roles`, `mount`, `cookieBased` optional until
+     Phase 3's contract suite.
+  4. **Registry per app** (`WeakMap` keyed by the `createApp()` app, no shared state): providers
+     (one per contract; two providers or an undeclared `provide` is an error), started plugins, plugin
+     names (a name used twice is an error). Each request is bound to its app's registry through the
+     request context (like the logger).
+  5. **Lifecycle:** each plugin starts once per app on `listen` (Elysia `onStart`, root app) or on the
+     first request (an `onRequest` hook), whichever comes first. Starts are **serialized** in
+     `.use()` order (Elysia runs `onStart` hooks concurrently, so a queue enforces order): `setup`,
+     the `provides` check, then `onStart`. `createApp()` owns `onStop` and runs plugin `onStop`s in
+     reverse start order; a throwing hook is logged and the rest still run (`stopPlugins`, also the
+     base of graceful shutdown). A setup failure fails requests with a generic 500 and logs the cause.
+  6. **Wired now:** `Auth` provider replaces the internal stand-in (`setAuthProvider` is now a test
+     helper over the registry); `ErrorTracker` receives unexpected errors with `status`, `requestId`,
+     `userId` (a throwing tracker is logged, never breaks the response); `health()` results are kept
+     (`checkHealth`) for `/ready`; `jobs` (Elysia plugins) are mounted with the plugin.
+  7. **Stored only:** `tables`, `events`, `commands`; per-route disable/override is not designed yet.
+  8. **Dependencies:** none added (`Bun.semver`, TypeBox `Value` from the existing peer).
+  9. Public: `definePlugin`, the eight contract objects, types `PluginContext`, `PluginDefinition`,
+     `PluginMeta`, `Contract`, `ImplementationOf` and the eight `*Provider` interfaces.
+- Not in this task: service proxies (`mail`, `sms`, … resolved from the registry: next task), the
+  `/ready` route, `testPlugin()` and contract test suites (`temenos/testing`), `tmn add`.

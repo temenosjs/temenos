@@ -40,6 +40,7 @@ src/modules/<name>/<name>.routes.ts | .service.ts | .schema.ts | .test.ts
 - Routes: one `routes('/prefix', { errors, tag })` per module. Login is required unless `public: true`; use `role: 'admin'` for 403, `timeout: '10s'` and `cache: { maxAge: '1m' }` as route options. Do not write auth checks by hand; get the optional user with `currentUser()`.
 - Logging: use `logger.info('message', { fields })` from `temenos`, never `console.log`. Mark sensitive schema fields `pii: true` or `secret: true` so logs hide them; extra names go in `createApp({ logger: { redact } })`.
 - API docs are generated: `/docs` (reference) and `/docs/json` (OpenAPI) from your routes, schemas and `errors`; hide a route with `detail: { hide: true }`. Do not write OpenAPI by hand. Off when `NODE_ENV=production` unless `docs: { enabled: true }`.
+- Plugins: add with `app.use(plugin({ options }))`, in the order they depend on each other (a provider before its users). Never reach into a vendor SDK from a module; services depend on contracts (`mail`, `sms`, ...), providers register with `ctx.provide`.
 
 ## Commands
 tmn dev · tmn test · tmn routes · tmn doctor · tmn db generate · tmn db migrate · tmn build --binary

@@ -1,0 +1,71 @@
+# Plugins
+
+A plugin adds a feature to your app: a payment provider, an SMS service, a login system. You add one
+with `.use()`, like everything else:
+
+```ts include=snippets/plugins/plugin.ts#app
+```
+
+A plugin is a normal Elysia plugin plus information Temenos reads: its options, the environment
+variables it needs, the contract it implements, and when it starts and stops.
+
+## Write a plugin
+
+```ts include=snippets/plugins/plugin.ts#plugin
+```
+
+Every field except `name` is optional.
+
+| Field | Meaning |
+|---|---|
+| `name` | Lower-case letters, digits and dashes (`'text-local'`) |
+| `temenos` | Semver range of Temenos versions the plugin works with. A mismatch stops startup and says which version to install |
+| `options` | A `t.Object` schema. Defaults apply, a missing required option or a misspelled one stops startup with the option's name. Users pass them as `textLocal({ sender: 'READ' })` |
+| `env` | Environment variables, validated like `defineEnv` (all problems listed at once; `secret: true` is never printed). Read them as `ctx.env` |
+| `provides` | The contract(s) the plugin implements: `Mail`, `Sms`, `Storage`, `Cache`, `Queue`, `Auth`, `Database`, `ErrorTracker` |
+| `routes` | A function from the options to your routes. Use the `prefix` option so users can move them |
+| `jobs` | Jobs and cron definitions, mounted with the plugin |
+| `health` | Return `false` or throw when the plugin's dependency is down |
+| `setup`, `onStart`, `onStop` | Lifecycle (below) |
+| `tables`, `events`, `commands` | Kept with the plugin; the database, event system and CLI connect to them in later releases |
+
+## Providing a contract
+
+An app talks to a small contract (`Sms`, `Mail`, …), never to a vendor. A provider plugin lists the
+contract in `provides` and registers its implementation in `setup`:
+
+```ts
+setup: ({ provide }) => provide(Sms, { send: async ({ to, template }) => { /* ... */ } })
+```
+
+Only one plugin may provide a contract; a second one stops startup naming both. Declaring
+`provides: Sms` without calling `provide(Sms, …)` is an error, as is providing a contract you did not
+declare. The `Auth` provider supplies the logged-in user; an `ErrorTracker` provider receives every
+unexpected error with the request id.
+
+## Lifecycle
+
+- Plugins start in the order of `.use()`. For each one `setup` runs, then `onStart`. List a plugin that
+  provides a contract before a plugin that needs it.
+- Start happens once per app, when the server starts listening or on the first request, whichever
+  comes first.
+- When the app stops, `onStop` runs in reverse order. A hook that throws is logged and the rest still run.
+- The context passed to the hooks has `name`, `options`, `env`, `logger` (with the plugin name on every
+  line), `app` and `provide`.
+
+## Common errors
+
+| Message | Cause | Fix |
+|---|---|---|
+| `Plugin 'x' needs temenos ^2.0 but 1.4.0 is installed` | Version mismatch | Upgrade Temenos or the plugin |
+| `Plugin 'x': invalid options. apiKey: is required` | A required option is missing | Pass it: `x({ apiKey })` |
+| `Plugin 'x': unknown option 'prefx'` | A typo | Use one of the listed options |
+| `Mail is provided by both 'resend' and 'ses'` | Two providers of one contract | Install only one |
+| `Plugin 'x' declares provides: Mail but setup did not call provide(...)` | Missing `provide` call | Call `ctx.provide(Mail, …)` in `setup` |
+| `Plugin 'x' is added twice` | Two `.use(x())` | Use it once |
+
+## Related
+
+- Environment variables
+- Routes
+- Errors

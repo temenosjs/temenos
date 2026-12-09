@@ -1,0 +1,115 @@
+import type { AnyElysia } from 'elysia'
+import { getContext, type RequestContext } from '../context'
+import { TemenosConfigError } from '../errors/config-error'
+import type { Logger } from '../logger/logger'
+import type { Contract, ImplementationOf } from './contracts'
+
+/** What the registry keeps about one plugin. */
+export interface PluginRecord {
+  readonly name: string
+  readonly health?: () => unknown
+  readonly onStop?: (ctx: never) => unknown
+  readonly stopContext?: unknown
+}
+
+/** Per-app state of the plugin system. One per `createApp()`; apps never share one. */
+export interface Registry {
+  app: AnyElysia
+  logger: Logger
+  readonly providers: Map<string, { plugin: string; implementation: unknown }>
+  /** Started plugins in start order. */
+  readonly started: PluginRecord[]
+  readonly pluginNames: Map<string, object>
+  /** Plugin starts run one after another, in the order they were asked to start. */
+  startQueue: Promise<unknown>
+}
+
+const registries = new WeakMap<object, Registry>()
+
+export function createRegistry(app: AnyElysia, logger: Logger): Registry {
+  const registry: Registry = {
+    app,
+    logger,
+    providers: new Map(),
+    started: [],
+    pluginNames: new Map(),
+    startQueue: Promise.resolve(),
+  }
+  registries.set(app, registry)
+  return registry
+}
+
+/** The registry of an app made by `createApp()`. */
+export function registryOf(app: object): Registry | undefined {
+  return registries.get(app)
+}
+
+const bound = new WeakMap<RequestContext, Registry>()
+
+/** Ties the current request to its app's registry (like the logger), so services find providers. */
+export function bindRegistry(context: RequestContext, registry: Registry): void {
+  bound.set(context, registry)
+}
+
+/** The registry of the app that is handling the current request or job. */
+export function currentRegistry(): Registry | undefined {
+  const context = getContext()
+  return context ? bound.get(context) : undefined
+}
+
+/** Registers the implementation of a contract. Only one provider per contract. */
+export function provide<C extends Contract>(
+  registry: Registry,
+  plugin: string,
+  contract: C,
+  implementation: ImplementationOf<C>,
+): void {
+  const existing = registry.providers.get(contract.name)
+  if (existing && existing.plugin !== plugin) {
+    throw new TemenosConfigError(
+      `${contract.name} is provided by both '${existing.plugin}' and '${plugin}'. Install only one provider of ${contract.name}.`,
+    )
+  }
+  registry.providers.set(contract.name, { plugin, implementation })
+}
+
+/** The provider of a contract for an app, or `undefined` when none is installed. */
+export function getProvider<C extends Contract>(
+  registry: Registry | undefined,
+  contract: C,
+): ImplementationOf<C> | undefined {
+  return registry?.providers.get(contract.name)?.implementation as ImplementationOf<C> | undefined
+}
+
+/** Runs the stop hooks of started plugins, last started first. A failing hook does not stop the rest. */
+export async function stopPlugins(registry: Registry): Promise<void> {
+  while (registry.started.length > 0) {
+    const record = registry.started.pop() as PluginRecord
+    try {
+      await record.onStop?.(record.stopContext as never)
+    } catch (error) {
+      registry.logger.error(`plugin '${record.name}' failed to stop`, { err: error })
+    }
+  }
+}
+
+/** Runs every plugin health check. A check that throws or returns `false` is unhealthy. */
+export async function checkHealth(
+  registry: Registry,
+): Promise<{ plugin: string; ok: boolean; error?: string }[]> {
+  const results: { plugin: string; ok: boolean; error?: string }[] = []
+  for (const record of registry.started) {
+    if (!record.health) continue
+    try {
+      const outcome = await record.health()
+      results.push({ plugin: record.name, ok: outcome !== false })
+    } catch (error) {
+      results.push({
+        plugin: record.name,
+        ok: false,
+        error: error instanceof Error ? error.message : String(error),
+      })
+    }
+  }
+  return results
+}

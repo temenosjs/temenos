@@ -1,4 +1,5 @@
 import { Elysia } from 'elysia'
+import { getContext } from '../context'
 import { resolveUser } from '../elysia/auth'
 import { requestContext } from '../elysia/context'
 import { errorHandler } from '../elysia/errors'
@@ -9,6 +10,7 @@ import { requestTimeout } from '../elysia/timeout'
 import { validationDefaults } from '../elysia/validation'
 import { flaggedKeysOf } from '../logger/flagged'
 import { createLogger } from '../logger/logger'
+import { bindRegistry, createRegistry, stopPlugins } from '../plugins/registry'
 import { type CreateAppOptions, resolveConfig, setAppConfig } from './config'
 
 /**
@@ -33,6 +35,13 @@ export function createApp(options: CreateAppOptions = {}) {
     flaggedKeys: flaggedKeysOf(app),
   })
   requestLogging(app, logger)
+  const registry = createRegistry(app, logger)
+  app
+    .onRequest(() => {
+      const context = getContext()
+      if (context) bindRegistry(context, registry)
+    })
+    .onStop(() => stopPlugins(registry))
   apiReference(app, config.docs)
   setAppConfig(app, config)
   return app
