@@ -6,6 +6,7 @@ import { errorHandler } from '../elysia/errors'
 import { requestLogging } from '../elysia/logging'
 import { apiReference } from '../elysia/openapi'
 import { responseDefaults } from '../elysia/response'
+import { installSignalHandlers } from '../elysia/shutdown'
 import { requestTimeout } from '../elysia/timeout'
 import { validationDefaults } from '../elysia/validation'
 import { flaggedKeysOf } from '../logger/flagged'
@@ -41,7 +42,11 @@ export function createApp(options: CreateAppOptions = {}) {
       const context = getContext()
       if (context) bindRegistry(context, registry)
     })
-    .onStop(() => stopPlugins(registry))
+    .onStart(() => installSignalHandlers(app, registry))
+    .onStop(() => {
+      registry.removeSignals?.()
+      return stopPlugins(registry)
+    })
   apiReference(app, config.docs)
   setAppConfig(app, config)
   return app

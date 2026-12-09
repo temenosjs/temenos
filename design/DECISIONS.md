@@ -545,3 +545,28 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
      background runner and `temenos/testing` will bind one. Until then the error says to call from a
      handler/job or wrap in `runWithContext`.
 - Not in this task: contract test suites, test fakes (`temenos/testing`), `mail.queue`/`sms.queue`.
+
+## ADR-020: Graceful shutdown (Phase 1)
+
+- Status: accepted (internal; no new public API, no new `createApp` option)
+- Decisions:
+  1. **Bun does the draining.** Verified: `server.stop()` refuses new connections at once and
+     resolves when in-flight requests are done. No request counter (an aborted request could leave one
+     stuck and stall every shutdown). `shutdown()` (internal, `src/elysia/shutdown.ts`): mark
+     `registry.stopping` (for the future `/ready`), `server.stop()` raced against a limit, then
+     `stopPlugins` (reverse start order, ADR-018), then the app's own `onStop` hooks via `app.stop()`.
+     An app that never listened (tests) runs its `onStop` hooks directly. Idempotent.
+  2. **Limit 30 s, fixed** (same as the default request timeout, so a request can not outlive it by
+     design). Past it: `server.stop(true)` cuts the rest, the result is `clean: false` and the exit
+     code 1. Plugin stops share the same budget. Not configurable: a `createApp` option would be a
+     public API addition; revisit if needed.
+  3. **Signals:** SIGTERM and SIGINT handlers are installed when the server starts (Elysia `onStart`,
+     so never for `handle`-only apps) and removed on stop (no leaks across apps or tests). First
+     signal: shutdown then `process.exit(0|1)`; second signal: exit 1 at once. `app.stop()` called
+     by the user also removes them and runs `stopPlugins` (not awaited by Elysia).
+  4. **Jobs:** background workers stop through their provider plugin's `onStop` (Phase 4), so the
+     sequence needs no job-specific step.
+  5. A real child process test (fixture app, SIGTERM during a slow request) asserts: the request
+     finishes with 200, plugins stop in reverse, hooks run, exit code 0.
+- Not in this task: the `/ready` route (Phase 5), rejecting requests that arrive on kept-alive
+  connections during the drain (Bun closes idle connections; revisit with `/ready`).

@@ -1,0 +1,42 @@
+# Graceful shutdown
+
+When your server gets `SIGTERM` (a deploy, a scale-down) or `SIGINT` (Ctrl+C), Temenos stops it
+without dropping requests. You write nothing; it is installed when the server starts listening.
+
+```ts include=snippets/shutdown/main.ts#app
+```
+
+In order:
+
+1. The server stops accepting new connections.
+2. Requests already running finish.
+3. Plugins stop in the reverse order they started (`onStop`), so the database closes after the
+   things that use it.
+4. Your own `.onStop()` hooks run, then the process exits with code `0`.
+
+If this takes longer than 30 seconds, requests still running are cut, the rest of the shutdown
+continues and the process exits with code `1`. A second signal exits immediately with `1`. Each step is
+logged (`shutting down`, `shutdown complete` with `clean: true | false`).
+
+A hook that throws while stopping is logged and does not stop the others.
+
+## Good to know
+
+- Apps served through `app.handle()` (tests) never touch process signals.
+- Give your platform at least 30 seconds to wait: in Kubernetes keep `terminationGracePeriodSeconds`
+  at 30 or more.
+- Calling `app.stop()` yourself stops the server and plugins the same way, without the time limit.
+- Once shutdown has begun, readiness checks should answer `503` so the load balancer stops sending
+  traffic (the `/ready` route ships with the operations release).
+
+## Common errors
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| Exit code `1` after a deploy | A request or plugin took longer than 30 s to finish | Find the slow request in the logs (`requestId`); shorten it with a route `timeout` |
+| Process ignores Ctrl+C | A second handler of your own replaced the signal behaviour | Remove your own `process.on('SIGINT')` or call `app.stop()` from it |
+
+## Related
+
+- Plugins (lifecycle)
+- Logging

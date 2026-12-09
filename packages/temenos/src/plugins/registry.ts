@@ -22,6 +22,10 @@ export interface Registry {
   readonly pluginNames: Map<string, object>
   /** Plugin starts run one after another, in the order they were asked to start. */
   startQueue: Promise<unknown>
+  /** True once shutdown began (a readiness check should answer 503). */
+  stopping: boolean
+  shutdown?: Promise<boolean>
+  removeSignals?: (() => void) | undefined
 }
 
 const registries = new WeakMap<object, Registry>()
@@ -34,6 +38,7 @@ export function createRegistry(app: AnyElysia, logger: Logger): Registry {
     started: [],
     pluginNames: new Map(),
     startQueue: Promise.resolve(),
+    stopping: false,
   }
   registries.set(app, registry)
   return registry
