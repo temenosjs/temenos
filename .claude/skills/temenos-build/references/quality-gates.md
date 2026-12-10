@@ -41,9 +41,13 @@ not the goal: every DESIGN.md default must have a test regardless of the percent
 
 ## Performance (from Phase 1 on, recorded in design/BENCHMARKS.md)
 
-- Hello-world and a validated POST route: Temenos vs plain Elysia, same machine.
-- Target: < 10% overhead on a validated route with all defaults on.
-- Re-run on every phase exit; investigate regressions > 5%.
+- Hello-world and a validated POST route: Temenos vs plain Elysia, same machine, with
+  `bench/wrk.sh` (an external load generator; a Bun-based one becomes the bottleneck and makes
+  Temenos look slower than it is — see design/BENCHMARKS.md).
+- Budget: **< 10 µs per request over plain Elysia** with all defaults on, on an empty handler
+  (DESIGN §26.5, ADR-029). Not a percentage: the cost is fixed, so a percentage only says how slow
+  the handler is.
+- Re-run on every phase exit; investigate a regression of more than 1 µs.
 
 ## Production checklist (Phase 5 exit, on a fixture app)
 

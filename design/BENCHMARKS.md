@@ -6,6 +6,9 @@ for **empty handlers**, the worst case for relative overhead.
 
 ## 2026-12-09, Phase 1 exit (all `createApp()` defaults on, docs off, logger silent)
 
+> **Superseded — do not quote these numbers.** The load generator was the bottleneck; see the wrk
+> section below. The real cost is about 5 µs per request, not 23 µs.
+
 Over a socket (`bench/socket.sh`, 64 connections, 5 rounds, requests per second, range of 5):
 
 | Route | Plain Elysia | Temenos | Cost per request |

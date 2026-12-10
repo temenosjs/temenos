@@ -159,6 +159,9 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
 - Decision: use `enterWith` in `onRequest` (adapter in `src/elysia/`), a small fixed-shape
   context object, and a cheap request id (use the incoming `x-request-id` when present, else a
   short non-UUID id). Do not wrap handlers.
+- **Superseded in part by ADR-029 (2026-12-10):** the "< 3 %" target is replaced by a budget of
+  < 10 µs per request, and the numbers below came from a load generator that was itself the
+  bottleneck. See `design/BENCHMARKS.md`.
 - Open: the 3 % target is only demonstrated for the validated POST with a cheap id, within noise;
   hello-world GET may show 3–6 %. Re-measure on a quiet machine with a proper tool (wrk/oha) in
   Phase 1 exit and Phase 5 (`design/BENCHMARKS.md`), and treat >5 % as a bug to investigate.
@@ -623,6 +626,8 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
   request logging slices the path instead of `new URL`.
 - Overhead (design/BENCHMARKS.md): about 23 µs per request on empty handlers (GET 75k to 27k rps, validated POST 39k to 20k
   rps on one core). The ADR-006 target (< 3 %) holds only for handlers slower than about 0.8 ms.
+  **Corrected by ADR-029 (2026-12-10):** those numbers came from a load generator that was the
+  bottleneck; the real cost is about 5 µs per request, and the target is now a µs budget.
 - Known wart: OpenAPI paths of `routes('/x').get('/')` are `/x/` (trailing slash); routes match both.
 - Still open for later phases: Eden types show Elysia's 422 shape while runtime returns 400
   (ADR-013), `temenos-email`-style formats raw in OpenAPI, no named component schemas until Phase 2.
@@ -839,10 +844,12 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
 - Not in this task: `resource()` (its own task) wiring these together, cursor pagination (DESIGN §25),
   full-text search ranking, and `fromTable` on views or enums (drizzle-typebox supports both).
 
-## ADR-029: Route-level compilation instead of global hooks (Phase 5, proposed)
+## ADR-029: Route-level compilation instead of global hooks (Phase 5)
 
 - Date: 2026-12-10
-- Status: **proposed** — needs the owner's decision. Nothing implemented.
+- Status: **accepted (by the owner): option D.** Route-level compilation is **not** adopted; the
+  corrected measurements stand, DESIGN §26.5 is restated as a microsecond budget, and option C
+  (optimizing the three hot hook bodies) stays available for Phase 5 if a profile justifies it.
 - Context: `createApp()` installs eight global hooks on every app: `onRequest` (request context),
   `wrap` (timeout), `mapResponse` (response defaults), `onTransform` + `onError` (validation),
   an **async** `derive` (user resolution), `onError` (error handler) and `onRequest` +
@@ -900,16 +907,19 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
     change, no Elysia internals.
   - **D. Do nothing** — 4.7 µs is already inside the proposed target and is roughly 0.5 % of a
     1 ms handler. Record the corrected numbers and move on.
-- Recommendation (mine, not a decision): **D now, C in Phase 5 if a profile still justifies it.**
-  Reject A and B: they target 0.46 µs of a 5 µs budget, and A relies on Elysia internals to do it.
+- **Decision: D.** A and B are rejected: they target 0.46 µs of a 5 µs budget, and A relies on
+  Elysia internals to do it. C stays on the table for Phase 5, to be opened only by a profile.
   The honest outcome of this ADR is that the problem it was written to solve was a measurement
   artifact, now corrected in `design/BENCHMARKS.md`.
-- Consequences:
-  - If **D** (recommended): no DESIGN change. `design/BENCHMARKS.md` is already corrected and
-    `bench/wrk.sh` becomes the script any quoted figure comes from. **DESIGN §26.5**'s "< 3 %
-    throughput loss" is still the wrong shape for a fixed cost and is worth restating as an absolute
-    budget (for example "< 10 µs per request over plain Elysia on an empty handler"), which the
-    build now meets.
+- Consequences (D, done in this change):
+  - **DESIGN §26.5** now reads **"< 10 µs per request over plain Elysia on an empty handler"**,
+    measured with `bench/wrk.sh`, instead of "< 3 % throughput loss". A percentage is the wrong
+    shape for a fixed cost: the same 5 µs is 50 % of a 10 µs handler and 0.5 % of a 1 ms one. The
+    build meets the budget with about 2× headroom (4.7 µs GET, 5.4 µs validated POST).
+  - `quality-gates.md` carries the same budget, says to measure with an external load generator,
+    and flags a regression of more than 1 µs instead of a percentage.
+  - `design/BENCHMARKS.md` is corrected, and `bench/wrk.sh` is the script any quoted figure comes
+    from. No code, public API or user-visible behavior changes.
   - If **A** or **B** were accepted anyway: **DESIGN §5** ("`createApp()` returns an Elysia instance
     pre-loaded with …") becomes "attaches to each route only what it uses, with the global set as a
     fallback"; **DESIGN §7** gains the responsibility for option B; **DESIGN §2.8** is worth

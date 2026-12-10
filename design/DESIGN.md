@@ -597,7 +597,10 @@ custom names for Temenos (project brand + company distributions — deferred, se
 3. Can error schemas per status be injected into routes' `response` so Eden types error codes?
 4. Does Elysia apply response transforms/encoding as needed (Date, field filtering), or must
    Temenos do it in `mapResponse`?
-5. AsyncLocalStorage overhead per request on Bun (target: < 3% throughput loss).
+5. AsyncLocalStorage overhead per request on Bun. **Budget: < 10 µs per request over plain Elysia
+   on an empty handler**, measured with `bench/wrk.sh` (ADR-029 restated this from "< 3 % throughput
+   loss": a percentage is the wrong shape for a fixed cost — the same 5 µs is 50 % of a 10 µs handler
+   and 0.5 % of a 1 ms one). Measured 2026-12-10: 4.7 µs GET, 5.4 µs validated POST.
 6. TypeBox custom keywords (`pii`, `encrypt`) retained through Elysia and OpenAPI?
 7. Zod: Standard Schema validation + OpenAPI conversion quality.
 8. Where jobs/listeners register: with `.use()` (ADR-009).

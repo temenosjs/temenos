@@ -225,3 +225,11 @@ without the user writing code; findings fed back into the skills.
   drizzle-typebox needs Elysia's TypeBox instance or dates do not validate, and it maps every
   `customType` to `t.Any()`. The `softDelete()` auto-filter ADR-027 deferred now lands in
   `paginate()`. Next: `resource()`.
+- 2026-12-10: Re-measured with `wrk` (built from source; `bench/wrk.sh` + `bench/layer-server.ts`).
+  The Phase 1 "23 µs" was a measurement artifact: `bench/load.ts` capped plain Elysia at 72-78k rps
+  where wrk sustains 215k, so it measured the generator, not the server. Real cost over plain Elysia
+  is 4.7 µs (GET) and 5.4 µs (validated POST); validation (1.75), logging (1.27) and the request
+  context (1.18) are 80 % of it, while the four features an app may not use cost 0.46 µs combined.
+  ADR-029 accepted as option D (no route-level compilation). DESIGN §26.5 and `quality-gates.md` now
+  carry a budget of < 10 µs per request instead of "< 3 % throughput loss". Phase 2 is unaffected;
+  next task is still `resource()`.
