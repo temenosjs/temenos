@@ -86,9 +86,8 @@ rows hidden; rollback isolation between tests.
 
 - [x] Packaging smoke test: pack both tarballs, install them outside the workspace, and check every
       subpath import and that Eden types survive the package boundary (`bun run pack:smoke`)
-- [ ] Fix the `errors` macro's declared return so our `.d.ts` files satisfy Elysia's `MetadataBase`
-      (ADR-034): `bun run pack:smoke --lib-check` reports 3 files; harmless under the default
-      `skipLibCheck: true`, an error inside our package without it
+- [x] Fix the `errors` macro's declared return so our `.d.ts` files satisfy Elysia's `MetadataBase`
+      (ADR-034, ADR-035)
 - [ ] Auth contract finalized; `AuthUser` interface augmentation
 - [ ] `@temenos/better-auth`: mount handler, session → `user`, roles, `cookieBased`
 - [ ] `@temenos/jwt`
@@ -304,3 +303,11 @@ without the user writing code; findings fed back into the skills.
   Elysia's `MetadataBase` constraint (macros, routes, resource), from one line — the `errors`
   macro's declared return. Harmless at run time and under the default `skipLibCheck: true`, but a
   defect in shipped types; it is now the next task. Next: that fix, then the auth contract.
+- 2026-12-10: Phase 3: `.d.ts` defect fixed (ADR-035). The `errors` macro declares
+  `{ response, seed?: undefined }` — `seed` is Elysia's own dedup hint, never set at run time, and
+  exists only to give the type one member in common with `MacroProperty`, whose members are all
+  optional. The obvious fix (intersecting with the whole `MacroProperty`) was rejected: it widens
+  the route options enough that an unknown one stops being a type error, which the existing
+  `routes.types.test.ts` caught. `pack:smoke --lib-check` now exits non-zero on our own `.d.ts`
+  errors; a type test in the repo cannot catch this, because the weak-type rule only fires on the
+  written-out type. Next: the auth contract and `AuthUser` augmentation.

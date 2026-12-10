@@ -140,8 +140,20 @@ export const macros = new Elysia({ name: 'temenos:macros' }).macro({
       if (!wanted.some((role) => has.includes(role as string))) throw new ForbiddenException()
     },
   }),
-  /** Extra documented errors for this route: one `errors()` object or a list. */
-  errors: <const Input extends ErrorsInput>(input: Input) => ({ response: errorResponses(input) }),
+  /**
+   * Extra documented errors for this route: one `errors()` object or a list.
+   *
+   * The `seed?: undefined` is load-bearing and never set at run time. Elysia accepts `response`
+   * from a macro at run time (ADR-004) but does not declare it on `MacroProperty`, whose members
+   * are all optional — so a bare `{ response }` shares no property with it and TypeScript's
+   * weak-type rule rejects it, which breaks the emitted `.d.ts` for anyone with
+   * `skipLibCheck: false` (ADR-034). `seed` is the one harmless member to overlap on: it is
+   * Elysia's own deduplication hint. Intersecting with the whole `MacroProperty` would work too,
+   * but it widens the route options enough that an unknown one stops being a type error.
+   */
+  errors: <const Input extends ErrorsInput>(
+    input: Input,
+  ): { response: ErrorResponses<Input>; seed?: undefined } => ({ response: errorResponses(input) }),
   /** 408 when the route runs longer than this. Default 30 seconds. */
   timeout: (limit: Duration) => {
     const ms = toMilliseconds(limit, 'route timeout')

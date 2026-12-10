@@ -1208,3 +1208,31 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
   is a defect in shipped public types and it is now a Phase 3 task.
 - Note: `pack:check` stays as it is. `pack:smoke` is the stronger check and does not need npm;
   installing npm to run `npm pack --dry-run` would add nothing this does not already cover.
+
+## ADR-035: The `errors` macro's declared return (Phase 3)
+
+- Date: 2026-12-10
+- Status: accepted. No public API change — the macro's behaviour and the route options are
+  unchanged; only the declared return type moved.
+- Context: ADR-034's smoke test found that `temenos/dist/elysia/macros.d.ts`,
+  `routes/routes.d.ts` and `@temenos/drizzle/dist/resource.d.ts` fail to compile for a consumer
+  with `skipLibCheck: false` — an error **inside** our package, which a user cannot work around.
+- Cause: Elysia accepts `response` from a macro at run time (ADR-004 built the typed error codes on
+  that) but does not declare it on `MacroProperty`, whose members are **all optional**. A bare
+  `{ response }` therefore shares no property with `MacroProperty` and trips TypeScript's weak-type
+  rule. It never showed up in the repo because the rule only bites where the type is written out —
+  in an emitted `.d.ts`, with lib checking on.
+- Decisions:
+  1. The macro declares its return as `{ response: ErrorResponses<Input>; seed?: undefined }`.
+     `seed` is Elysia's own deduplication hint and is never set at run time; it exists purely to
+     give the type one member in common with `MacroProperty`.
+  2. **Rejected: intersecting with the whole `MacroProperty`.** It fixes the `.d.ts` too, but it
+     widens the route options enough that an **unknown route option stops being a type error** —
+     `routes.types.test.ts`'s `@ts-expect-error` for `{ ratelimit: 1 }` went unused. Caught by the
+     existing type tests, which is the reason they exist.
+  3. **Regression guard:** `bun run pack:smoke --lib-check` now **exits non-zero** when our own
+     `.d.ts` files have errors, instead of printing them. A type-level test inside the repo cannot
+     catch this (the weak-type rule only fires on the written-out type), so the gate has to run
+     against the built packages.
+- Verified: all three files compile under `skipLibCheck: false`; the consumer still type-checks and
+  runs; `test:types` passes, so ADR-004's typed error codes are intact.

@@ -28,8 +28,14 @@ cp -r "$ROOT/scripts/pack-smoke" "$OUT/app"
 
 if [ "$LIB_CHECK" = "--lib-check" ]; then
   echo "→ type-checking WITH lib check (our .d.ts files themselves)"
-  (cd "$OUT/app" && sed -i 's/"skipLibCheck": true/"skipLibCheck": false/' tsconfig.json)
-  (cd "$OUT/app" && bunx tsc --noEmit -p . 2>&1 | grep -E 'node_modules/(temenos|@temenos)' || echo "  no errors in our packages")
+  errors=$(cd "$OUT/app" && bunx tsc --noEmit -p . 2>&1 | grep -E 'node_modules/(temenos|@temenos)' || true)
+  if [ -n "$errors" ]; then
+    echo "$errors"
+    echo "  FAIL: the .d.ts files Temenos ships do not compile under skipLibCheck: false."
+    echo "  A user cannot work around an error inside our own package. See ADR-034."
+    exit 1
+  fi
+  echo "  ok: our .d.ts files compile on their own terms"
 else
   echo "→ type-checking the consumer"
   (cd "$OUT/app" && bunx tsc --noEmit -p .)
