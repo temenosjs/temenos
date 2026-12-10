@@ -16,7 +16,8 @@
     "test:types": "bun run --filter '*' test:types",
     "build": "bun run --filter '*' build",
     "pack:check": "bun run --filter '*' pack:check",
-    "changeset": "changeset"
+    "changeset": "changeset",
+    "pack:smoke": "bash scripts/pack-smoke.sh"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",

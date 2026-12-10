@@ -1,6 +1,6 @@
 # Progress
 
-Current phase: 2 — Data
+Current phase: 3 — Auth & security
 Last updated: 2026-12-10
 
 Task lists and exit criteria come from `.claude/skills/temenos-build/references/phases.md`.
@@ -63,7 +63,7 @@ provider, and passing behavior tests for every Phase 1 default.
 
 ---
 
-## Phase 2 — Data (`@temenos/drizzle` + core)
+## Phase 2 — Data (`@temenos/drizzle` + core) (closed 2026-12-10)
 
 - [x] `database()` wrapper: transaction-aware `db` via context
 - [x] `transaction()` with nesting (savepoints)
@@ -84,6 +84,11 @@ rows hidden; rollback isolation between tests.
 
 ## Phase 3 — Auth & security
 
+- [x] Packaging smoke test: pack both tarballs, install them outside the workspace, and check every
+      subpath import and that Eden types survive the package boundary (`bun run pack:smoke`)
+- [ ] Fix the `errors` macro's declared return so our `.d.ts` files satisfy Elysia's `MetadataBase`
+      (ADR-034): `bun run pack:smoke --lib-check` reports 3 files; harmless under the default
+      `skipLibCheck: true`, an error inside our package without it
 - [ ] Auth contract finalized; `AuthUser` interface augmentation
 - [ ] `@temenos/better-auth`: mount handler, session → `user`, roles, `cookieBased`
 - [ ] `@temenos/jwt`
@@ -279,3 +284,23 @@ without the user writing code; findings fed back into the skills.
   `select 1`), which `checkHealth()` already collects from every started plugin. The `/ready`
   route itself is a Phase 5 task; this supplies what it will read. **Every Phase 2 task is now
   checked**: next is the phase exit review against the exit criteria (real Postgres).
+- 2026-12-10: Phase 2 exit review: all six criteria met, each proven by running its own test on real
+  Postgres — CRUD via `resource()` (14 tests) and custom service logic (`transaction.test.ts`),
+  duplicate → 409 DUPLICATE, mapped constraint → ALREADY_BORROWED, two concurrent renames → one 409
+  STALE_VERSION, soft-deleted rows hidden, rollback isolation between tests. Gates: typecheck 3/3,
+  556 pass / 0 fail / 0 skip, test:types, lint 0 errors, build 2/2. **Phase 2 closed (owner
+  confirmed). Current phase: 3.** First task is a packaging smoke test, before any auth work:
+  `pack:check` has never run (no npm on this machine), so the exports map, the subpath imports and
+  whether Eden types survive a real install are all unverified under three phases of code.
+  Left open deliberately, recorded in the ADRs: `resource()` bodies type as `unknown` and `filter`
+  is untyped per column (ADR-031); `encrypted()` key handling finishes in this phase (ADR-027);
+  `updateVersioned` answers 409 for a row deleted meanwhile; and the vetoable choices in ADR-027 and
+  ADR-031 (`audited(users)`'s shape, server-filled owner columns, prefix from the table name) stand.
+- 2026-12-10: Phase 3: packaging smoke test done (ADR-034, `bun run pack:smoke`). Packaging is
+  sound: the tarballs install outside the workspace, every subpath imports, the app serves
+  requests, and the `@ts-expect-error` guards fire — so Eden types survive the package boundary,
+  which the 31 KB `resource.d.ts` was most at risk of losing. Found what three phases of
+  `bun pm pack --dry-run` could not: under `skipLibCheck: false` our own `.d.ts` files fail
+  Elysia's `MetadataBase` constraint (macros, routes, resource), from one line — the `errors`
+  macro's declared return. Harmless at run time and under the default `skipLibCheck: true`, but a
+  defect in shipped types; it is now the next task. Next: that fix, then the auth contract.

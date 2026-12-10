@@ -1178,3 +1178,33 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
 - Tested against real Postgres both ways: reachable → `ok: true`; a client pointed at a dead port →
   `ok: false` with the reason. Only *started* plugins are checked, so the test makes one request
   first — plugins start on the first request or `listen`, whichever comes first (DESIGN §19).
+
+## ADR-034: Packaging smoke test (Phase 3)
+
+- Date: 2026-12-10
+- Status: accepted. No API change; adds `bun run pack:smoke`.
+- Context: `pack:check` (`npm pack --dry-run`) has never run — `npm` is not installed on this
+  machine — so after three phases nothing had verified what a user actually gets. And
+  `npm pack --dry-run` only lists files: it cannot catch a broken exports map, a missing `.d.ts`,
+  or an Eden type that degrades to `any` once it crosses the package boundary.
+- Decision: `scripts/pack-smoke.sh` packs both packages with Bun, installs the **tarballs** into a
+  project **outside the workspace** (so no path mapping can hide a problem), then type-checks and
+  runs a consumer that imports from every subpath — `temenos`, `temenos/schemas`, `temenos/time`,
+  `temenos/testing`, `@temenos/drizzle`, `@temenos/drizzle/columns` — builds a table with every
+  column helper, mounts `routes()` and `resource()`, and calls a `treaty` client.
+  `--lib-check` additionally type-checks our own `.d.ts` files.
+- **Result: packaging is sound.** Zero errors for a normal consumer, every subpath resolves at run
+  time, `resource()` generated its five routes alongside a hand-written one, login-by-default
+  answered 401, and the `@ts-expect-error` guards fired — so **Eden types survive the package
+  boundary**, which is what the 31 KB `resource.d.ts` was most at risk of losing.
+- **Found: our `.d.ts` files do not satisfy Elysia's `MetadataBase` under `skipLibCheck: false`**
+  (`temenos/dist/elysia/macros.d.ts`, `routes/routes.d.ts`, `@temenos/drizzle/dist/resource.d.ts`).
+  Root cause is one line: the `errors` macro's declared return,
+  `(input: Input) => { readonly response: ErrorResponses<Input> }`, is not assignable to Elysia's
+  `MacroProperty`. Run time is unaffected (ADR-004's typed error codes work, and the behaviour and
+  type tests prove it); only a consumer who turns `skipLibCheck` off sees it, and then it is an
+  error inside **our** package, which is the worst place for one.
+  `skipLibCheck: true` is the common default and what this repo uses, so it is not urgent — but it
+  is a defect in shipped public types and it is now a Phase 3 task.
+- Note: `pack:check` stays as it is. `pack:smoke` is the stronger check and does not need npm;
+  installing npm to run `npm pack --dry-run` would add nothing this does not already cover.
