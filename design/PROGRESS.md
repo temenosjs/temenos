@@ -89,7 +89,7 @@ rows hidden; rollback isolation between tests.
 - [x] Fix the `errors` macro's declared return so our `.d.ts` files satisfy Elysia's `MetadataBase`
       (ADR-034, ADR-035)
 - [x] Auth contract finalized; `AuthUser` interface augmentation
-- [ ] `@temenos/better-auth`: mount handler, session → `user`, roles, `cookieBased`
+- [x] `@temenos/better-auth`: mount handler, session → `user`, roles, `cookieBased`
 - [ ] `@temenos/jwt`
 - [ ] `role` macro; `resource()` `access` incl. `owner` and functions
 - [ ] Security headers, CORS (+ production safety check), CSRF for cookie sessions
@@ -319,3 +319,13 @@ without the user writing code; findings fed back into the skills.
   and `definePlugin`'s `routes` field already does it properly at `.use()` time. `cookieBased`
   stays for the CSRF task. Augmentation already worked; the type test now covers the contract too.
   Next: `@temenos/better-auth` (its routes go in the plugin's `routes` field).
+- 2026-12-10: Phase 3: `@temenos/better-auth` done (ADR-037). Verified against the real package
+  (1.7.30) as DESIGN §12's [VERIFY] asked: `auth.handler`, `auth.api.getSession({ headers })`,
+  `auth.$context.runMigrations()`, running on `bun:sqlite`, so the tests use a real Better Auth
+  rather than a fake (`better-auth/test` needs vitest, which this repo does not use). Its routes
+  are mounted by the plugin's `routes` field as a plain Elysia instance — they are the login, so
+  `routes()`' login-by-default would be circular. No `roles()`: Better Auth's admin plugin puts
+  `role` on the user and the contract already reads it. **Core bug found and fixed:** response
+  defaults rewrote any POST answering 200 into 201, including a mounted third-party handler's, so
+  Better Auth's sign-up returned 201 and its own SDK would have broken; a handler that returns a
+  `Response` is now left alone. Next: `@temenos/jwt`.

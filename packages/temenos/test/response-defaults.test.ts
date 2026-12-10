@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { createApp } from '../src/app/create-app'
+import { routes } from '../src/routes/routes'
 import { t } from '../src/schemas/t'
 
 const Loan = t.Object({ id: t.Number(), bookId: t.String(), dueAt: t.Date() })
@@ -80,5 +81,32 @@ describe('response defaults', () => {
       return 'ok'
     })
     expect((await a.handle(new Request('http://localhost/x', { method: 'POST' }))).status).toBe(201)
+  })
+})
+
+describe('a handler that returns a Response chose its own status', () => {
+  // a mounted third-party handler (Better Auth, a webhook) must not have its status rewritten
+  const app = createApp({ logger: { level: 'silent' } }).use(
+    routes('/mounted', { public: true })
+      .post('/ok', () => new Response('{"ok":true}', { status: 200 }))
+      .post('/made', () => new Response(null, { status: 202 }))
+      .delete('/gone', () => new Response('bye', { status: 200 })),
+  )
+
+  it('leaves a 200 from a POST alone instead of making it 201', async () => {
+    const res = await app.handle(new Request('http://localhost/mounted/ok', { method: 'POST' }))
+    expect(res.status).toBe(200)
+    expect(await res.text()).toBe('{"ok":true}')
+  })
+
+  it('leaves any other status alone too', async () => {
+    const res = await app.handle(new Request('http://localhost/mounted/made', { method: 'POST' }))
+    expect(res.status).toBe(202)
+  })
+
+  it('does not turn a DELETE into 204 when it answered with a body', async () => {
+    const res = await app.handle(new Request('http://localhost/mounted/gone', { method: 'DELETE' }))
+    expect(res.status).toBe(200)
+    expect(await res.text()).toBe('bye')
   })
 })

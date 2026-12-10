@@ -1262,3 +1262,34 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
   outside the app's union is a type error there too.
 - Note for `@temenos/better-auth` (next task): its routes go in the plugin's `routes` field, and
   `cookieBased: true` is what will turn on CSRF.
+
+## ADR-037: `@temenos/better-auth` (Phase 3)
+
+- Date: 2026-12-10
+- Status: accepted. One core bug fix (below); no public API change beyond the new package.
+- Verified against better-auth **1.7.30** (latest, not deprecated) rather than from memory, which
+  DESIGN §12's `[VERIFY]` asked for: `auth.handler(request) => Promise<Response>` is the whole
+  surface a host needs, `auth.api.getSession({ headers })` returns `{ user, session } | null`, and
+  `auth.$context` exposes `runMigrations()`. It runs on `bun:sqlite`, so the tests use a real
+  instance, not a fake.
+- Decisions:
+  1. **`betterAuth(auth, { prefix })`** takes the instance the user built. `better-auth` is a
+     **peer** dependency: users configure it themselves, as with `drizzle-orm`.
+  2. **Routes go in the plugin's `routes` field** (ADR-036), mounted as a plain
+     `new Elysia({ prefix }).all('/*', …)` — **not** `routes()`. These are the login routes, so
+     requiring a login would be circular, and Better Auth owns the paths and their shapes.
+     Default prefix `/api/auth`, which must match Better Auth's own `baseURL` path.
+  3. **No `roles()`.** Better Auth's admin plugin puts `role` on the user and the contract already
+     falls back to that (ADR-036), so implementing `roles()` would only get in the way.
+  4. **`cookieBased: true`** — Better Auth keeps the session in a cookie. That is what will turn on
+     the CSRF checks later in this phase.
+- **Core bug found and fixed:** Temenos's response defaults rewrote **any** POST answering `200`
+  into `201`, including one from a mounted third-party handler — so Better Auth's sign-up returned
+  `201` and its own SDK and OAuth callbacks would have broken. `responseDefaults` now leaves a
+  handler that returned a `Response` alone: it chose its own status, headers and body. The same
+  applies to a `DELETE` that answers with a body. Regression tests are in
+  `response-defaults.test.ts`, where they belong, not only in the plugin's.
+  Worth noting the shape of this: the bug was invisible until a real third-party handler was
+  mounted, which is the argument for testing a plugin against the real package.
+- Not in this task: `@temenos/jwt`, CSRF (reads `cookieBased`), and Better Auth's own Drizzle
+  adapter — users wire that in their own `src/auth/auth.ts`, as its docs describe.

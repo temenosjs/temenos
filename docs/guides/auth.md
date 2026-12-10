@@ -54,6 +54,29 @@ compiled.
 Ownership is a plain check in the service — `if (loan.memberId !== user.id) throw new
 ForbiddenException()` — or `access: { update: { owner: 'memberId' } }` on a `resource()`.
 
+## Better Auth
+
+```bash
+bun add @temenos/better-auth better-auth
+```
+
+```ts
+// src/auth/auth.ts — configure Better Auth the way its own docs describe
+import { betterAuth as createAuth } from 'better-auth'
+export const auth = createAuth({ database: pool, emailAndPassword: { enabled: true } })
+
+// src/app.ts
+import { betterAuth } from '@temenos/better-auth'
+export const app = createApp().use(betterAuth(auth)).use(memberRoutes)
+```
+
+Both packages export something called `betterAuth`, so import one of them under another name —
+the usual choice is to keep `betterAuth` for the plugin and alias Better Auth's own.
+
+It serves Better Auth's routes under `/api/auth` (pass `{ prefix }` to move them; it must match
+Better Auth's `baseURL` path), and its session becomes the logged-in `user`. Roles come from the
+user object, so Better Auth's admin plugin works with no extra wiring.
+
 ## Common errors
 
 | Symptom | Cause | Fix |
@@ -62,6 +85,7 @@ ForbiddenException()` — or `access: { update: { owner: 'memberId' } }` on a `r
 | `403` for a user who has the role | The role is not on the user object | Implement `roles(user)` on the provider |
 | A role string is a type error | It is not in your `AuthUser` | Add it to the augmentation |
 | `user` is `undefined` in a handler | The route is `public` | Use `currentUser()` |
+| Better Auth's routes 404 | Its `baseURL` path and the plugin's `prefix` differ | Make them match |
 
 ## Related
 
