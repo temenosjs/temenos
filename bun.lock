@@ -104,6 +104,12 @@
         "elysia": "1.4.32",
       },
     },
+    "spikes/profile": {
+      "name": "spike-profile",
+      "devDependencies": {
+        "elysia": "1.4.32",
+      },
+    },
     "spikes/registration": {
       "name": "spike-registration",
       "devDependencies": {
@@ -328,6 +334,8 @@
     "spike-listquery": ["spike-listquery@workspace:spikes/listquery"],
 
     "spike-macros": ["spike-macros@workspace:spikes/macros"],
+
+    "spike-profile": ["spike-profile@workspace:spikes/profile"],
 
     "spike-registration": ["spike-registration@workspace:spikes/registration"],
 

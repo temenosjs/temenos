@@ -928,3 +928,78 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
   - **§17** unchanged in every option: request logging stays app-wide policy.
 - Not in this ADR: a separate compiler or codegen step (out of scope by the request), and changing
   what the request context stores (that is option C's third item, and needs its own profile).
+
+## ADR-030: Where the per-request cost actually is (profiling spike, Phase 5)
+
+- Date: 2026-12-10
+- Status: **proposed** — findings and recommended fixes. No framework code changed.
+- Spike: `spikes/profile/` (`variant.ts` one variant per process, `run.sh`, `alloc.ts`), Bun 1.4.5,
+  Elysia 1.4.32, `taskset -c 0`, best of 5 × 50k requests, CPU profiles with
+  `bun --cpu-prof --cpu-prof-md`.
+- **Route-level compilation stays rejected** — ADR-029, accepted as option D, already records this:
+  global hooks cost the same as route-level ones under Elysia's AOT, and the features a route could
+  skip are worth 0.46 µs of a ~5 µs budget.
+- **Three premises of the request were stale** (all from the superseded Phase 1 benchmark):
+  there is no ~12 µs in-process/socket gap, logging is not 6.3 µs and validation is not 2.6 µs.
+  Measured today: in-process full stack **3.79 µs** over plain (`bench/layers.ts`), socket with wrk
+  **4.69 µs** (`bench/wrk.sh`). The gap is **~0.9 µs**, not 12 — the socket path does real HTTP
+  parsing and syscalls, which amplifies the same fixed work slightly. The old 11 µs came from a
+  loaded machine and the old 23 µs from a saturated Bun load generator (ADR-029).
+
+### Top 5 costs, with evidence
+
+Each measured in its own process against the same plain-Elysia baseline (≈0.51 µs/request).
+
+| # | Cost | Measured | Evidence |
+|---|---|---|---|
+| 1 | **An empty `onAfterResponse` hook** | **+0.62 µs** | `ctl:onAfterResponse` is an empty global hook and costs +0.617; `ctl:onRequest` costs +0.007. Registering the hook, not its body, is the cost. |
+| 2 | **`validationDefaults` makes Elysia parse cookies** | **+0.69 µs of its +0.95** | The CPU profile of `real:validation` has `parseCookie` at 16.9 % and `createCookieJar` at 4.8 %, called from Elysia's compiled `handle`; the `plain` profile has **no cookie functions at all**. `infer:touch-cookie` (a hook that only reads `ctx.cookie`) costs +0.691 on its own. |
+| 3 | **Log fields built before the level is checked** | **+0.39 µs, ~660 B/request** | `log:eager` (+1.23) vs `log:guarded` (+0.37) in one run, +0.65 vs +0.37 in another. `alloc.ts`: logging allocates **659–686 B/request** where plain, context and validation allocate **1–2 B**. All of it is discarded: the benchmark runs at `level: 'silent'`, so `emit()` returns before writing. |
+| 4 | **Request context** | **+0.61 µs** | `ctx:enterWith` +0.26, `ctx:enterWith+header` +0.61, `real:context` +0.55. Roughly half is `AsyncLocalStorage.enterWith`, half the `x-request-id` header write. |
+| 5 | **A second `WeakMap` keyed by `Request`, plus a closure per request** | **+0.18 and +0.08 µs** | `log:weakmap` +0.10/+0.18, `log:closure` +0.26/+0.29. The closure is registered for the timeout logger on every request, whether or not a timeout is set. |
+
+### A leak that is not one
+
+`heapUsed` after one `Bun.gc(true)` suggested 38–186 MB retained, scaling linearly with request
+count. With five GC passes and settling it goes to **−0.5 to −1 MB**: no retention. Temenos's
+per-request maps (`bound`, `roots`, `states`, `starts`) are all `WeakMap`s, and WeakMap entries need
+more than one cycle to go. **Recorded so nobody re-finds it as a leak.** The real finding is churn,
+not retention: ~660 B/request from logging, ~1.1–1.45 KB/request for the full stack.
+
+### A fix for each
+
+1. **Do not register the response hook when nothing could be written.** The logger knows its level at
+   `createApp()` time; at `level: 'silent'` the `onAfterResponse` need not exist. Removes +0.62 µs
+   when logging is off, nothing when it is on.
+2. **Keep the validation hook's context access narrow.** Elysia's AOT decides what to build per
+   request by scanning hook source — the profile even shows it regex-matching for `ctx.url`. Something
+   in `validationDefaults`'s shape makes it provide the full context, cookie jar included.
+   **The exact trigger was not isolated**: aliasing `ctx`, computed reads and writes, a rest-spread
+   `onError` and touching `body`/`query`/`params` are each free in isolation (+0.00 to +0.03).
+   Whoever implements this should bisect the real hook rather than trust these reproductions.
+   Worth **~0.69 µs**, the single biggest win.
+3. **Check the level before building the fields object** (`logger.enabled('info')`, or pass a thunk).
+   Worth ~0.39 µs and ~660 B/request when logging is off; when it is on, the object is needed anyway,
+   so the win is only the allocation on dropped lines.
+4. **Context:** nothing to remove — `currentUser()`, `transaction()`, `logger` and the `requestId` in
+   every error body all need it. The header write could move into an existing hook rather than its own.
+5. **Keep the start time on the request context** (already allocated) instead of a second `WeakMap`,
+   and register the timeout closure only when a timeout is configured. Worth ~0.2 µs.
+
+### Achievable floor
+
+| Scenario | Today | Floor with 1-3, 5 |
+|---|---|---|
+| Logging on (production) | ~4.7 µs (socket) | **~3.8 µs** — cookies 0.69 + timeout/WeakMap 0.2 |
+| Logging off | ~4.7 µs | **~2.8 µs** — the above plus the response hook |
+
+Against the budget adopted in ADR-029 (**< 10 µs**), none of this is urgent: the build has about 2×
+headroom today. Fix 2 is the one worth doing on its own merits — a framework parsing cookies on every
+request of an app that never uses them is wrong regardless of the microseconds.
+
+- **Recommendation:** take **fix 2** (the cookie parsing) as a Phase 5 task with its own bisect, and
+  **fix 3** opportunistically, since checking the level first is better code either way. Leave 1, 4
+  and 5: 1 adds a config-dependent code path for a case (logging off) that production does not run,
+  and 4 and 5 are worth 0.2 µs together. Do not reopen route-level compilation.
+- Not in this spike: changing framework code (out of scope by the request), the socket-vs-in-process
+  difference beyond confirming it is ~0.9 µs, and Elysia's own cookie-inference rules upstream.

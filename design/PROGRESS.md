@@ -233,3 +233,9 @@ without the user writing code; findings fed back into the skills.
   ADR-029 accepted as option D (no route-level compilation). DESIGN §26.5 and `quality-gates.md` now
   carry a budget of < 10 µs per request instead of "< 3 % throughput loss". Phase 2 is unaffected;
   next task is still `resource()`.
+- 2026-12-10: Profiling spike (`spikes/profile/`, ADR-030 proposed). Top cost found: `validationDefaults`
+  makes Elysia parse cookies on every request (~0.69 µs; `parseCookie` is 16.9 % of its CPU profile and
+  absent from plain Elysia's). Also: an empty `onAfterResponse` costs 0.62 µs, and the log fields object
+  is built before the level check (~660 B/request thrown away at `level: 'silent'`). No leak — apparent
+  heap retention was GC lag, gone after five GC passes. Floor estimate ~3.8 µs with logging on, against
+  the <10 µs budget. No framework code changed; next task is still `resource()`.
