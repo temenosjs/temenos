@@ -29,3 +29,48 @@ Findings:
 - Ideas if it matters later: merge the logging and context hooks into one `onRequest`/`wrap`; skip
   the validation hook for routes without string schemas (needs route-time registration, not a global hook);
   measure with wrk/oha on a quiet machine (not installed here).
+
+## 2026-12-10, re-measured with wrk (ADR-029)
+
+`wrk` 4.2.0, built from source into a scratch directory (nothing installed system-wide). Server
+pinned to core 0, `wrk -t4 -c64` on cores 2-7, best of 2 rounds × 3 s. Same box as above, **not
+quiet** (load average about 2 on 12 cores). `bench/wrk.sh` + `bench/layer-server.ts`; each layer is
+served over a real socket, one Temenos layer added at a time, ending at the full `createApp()`.
+
+**Empty handlers, GET `/hello/:id`:**
+
+| Layer | rps | µs/request | Added by this layer |
+|---|---|---|---|
+| plain Elysia | 214.9k | 4.65 | — |
+| + request context | 171.4k | 5.83 | **+1.18** |
+| + timeout | 164.4k | 6.08 | +0.25 |
+| + response defaults | 162.6k | 6.15 | +0.07 |
+| + validation defaults | 126.6k | 7.90 | **+1.75** |
+| + user resolution | 124.8k | 8.01 | +0.11 |
+| + error handler | 124.4k | 8.04 | +0.03 |
+| + request logging | 107.4k | 9.31 | **+1.27** |
+| full `createApp()` + `routes()` | 102.2k | 9.78 | +0.47 |
+
+**POST `/v` (validated body and response):** plain 150.0k (6.67 µs) → full 83.2k (12.03 µs),
+**+5.36 µs**. Same shape: validation +1.51, logging +1.71, context +0.86.
+
+Repeat of the headline GET figure (best of 3 rounds × 5 s): plain 215.7k, full 107.2k, **+4.69 µs**.
+
+### The 23 µs figure above was wrong
+
+The Phase 1 number came from `bench/load.ts`, a Bun load generator that **was itself the
+bottleneck**: it capped plain Elysia at 72–78k rps, where `wrk` sustains 215k from the same server.
+Plain was therefore measuring the generator, not the server, while Temenos at 26k was genuinely
+server-bound — so the difference folded the generator's own cost into Temenos's. Real cost over
+plain Elysia on an empty handler is about **5 µs per request**, not 23 µs.
+
+Use `bench/wrk.sh` for any figure that gets quoted. `bench/load.ts` and `bench/socket.sh` are kept
+for quick relative checks only.
+
+### Where the 5 µs is
+
+Three layers are 80 % of it: **validation defaults** (1.75), **request logging** (1.27) and the
+**request context** (1.18). The four features an app may not use at all — timeout, response
+defaults, user resolution, error handler — cost **0.46 µs combined**. That is the measurement
+ADR-029 turns on: there is little to win by not installing a hook, and the remaining cost is work
+the bodies do for features that are nearly always on.

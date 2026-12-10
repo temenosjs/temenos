@@ -118,6 +118,12 @@
         "elysia": "1.4.32",
       },
     },
+    "spikes/routecomp": {
+      "name": "spike-routecomp",
+      "devDependencies": {
+        "elysia": "1.4.32",
+      },
+    },
     "spikes/zod": {
       "name": "spike-zod",
       "devDependencies": {
@@ -326,6 +332,8 @@
     "spike-registration": ["spike-registration@workspace:spikes/registration"],
 
     "spike-responses": ["spike-responses@workspace:spikes/responses"],
+
+    "spike-routecomp": ["spike-routecomp@workspace:spikes/routecomp"],
 
     "spike-zod": ["spike-zod@workspace:spikes/zod"],
 

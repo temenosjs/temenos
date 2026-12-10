@@ -838,3 +838,83 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
      query, and returns the `paginated()` body. Search is `ilike '%term%'` across the listed columns.
 - Not in this task: `resource()` (its own task) wiring these together, cursor pagination (DESIGN §25),
   full-text search ranking, and `fromTable` on views or enums (drizzle-typebox supports both).
+
+## ADR-029: Route-level compilation instead of global hooks (Phase 5, proposed)
+
+- Date: 2026-12-10
+- Status: **proposed** — needs the owner's decision. Nothing implemented.
+- Context: `createApp()` installs eight global hooks on every app: `onRequest` (request context),
+  `wrap` (timeout), `mapResponse` (response defaults), `onTransform` + `onError` (validation),
+  an **async** `derive` (user resolution), `onError` (error handler) and `onRequest` +
+  `onAfterResponse` (request logging). They run for every request whether or not a route uses the
+  feature. The proposal: inspect each route at startup and attach only the hooks that route needs,
+  as route-level hooks/macros, so Elysia's AOT compiles them into the route's own handler; features
+  that are off add nothing. Target < 5–10 µs over plain Elysia, no separate compiler.
+- **The 23 µs this proposal was aimed at does not exist.** Re-measured with `wrk` 4.2.0 before
+  deciding (`bench/wrk.sh`, `bench/layer-server.ts`, server on core 0, `wrk -t4 -c64` on cores 2-7;
+  full numbers in `design/BENCHMARKS.md`). The Phase 1 figure came from `bench/load.ts`, a Bun load
+  generator that was **itself the bottleneck**: it capped plain Elysia at 72–78k rps where `wrk`
+  sustains 215k from the same server, so "plain" measured the generator while Temenos measured the
+  server, and the difference folded the generator's cost into Temenos's.
+
+  | | Phase 1 (`bench/load.ts`) | Re-measured (`wrk`) |
+  |---|---|---|
+  | plain Elysia, GET | 72–78k rps | **215k rps** |
+  | full Temenos, GET | 24–28k rps | **102–107k rps** |
+  | cost per request | ~23 µs | **4.7–5.1 µs** |
+  | POST (validated) | ~23 µs | **5.4 µs** |
+
+  **The target is already met**: 4.7–5.4 µs is at or below the bottom of the proposed 5–10 µs band,
+  with no change to the architecture.
+- Where the remaining ~5 µs is (GET, µs added by each layer over a socket):
+
+  | Layer | Added | Can a route skip it? |
+  |---|---|---|
+  | Validation defaults | **1.75** | Only when the route has no string schema |
+  | Request logging | **1.27** | No — app-wide policy |
+  | Request context | **1.18** | No — `currentUser()`, `transaction()`, `logger`, `requestId` |
+  | Timeout `wrap` | 0.25 | Yes, when no timeout is set |
+  | User resolution (async `derive`) | 0.11 | Yes, on `public` routes / no `Auth` provider |
+  | Response defaults `mapResponse` | 0.07 | Rarely — needs a static answer about `Date`s |
+  | Error handler | 0.03 | No |
+  | `routes()` + `createApp()` extras | 0.47 | — |
+
+  The four features an app may genuinely not use cost **0.46 µs combined**. Everything expensive is
+  on for essentially every app. This matches the micro-measurements in `spikes/routecomp/`: under
+  Elysia's AOT an empty hook costs nothing measurable, and a *global* hook costs no more than a
+  *route-level* one (the only structural cost is a hook being `async`, +0.10 µs).
+- Options considered:
+  - **A. Route-level compilation as proposed** — `createApp()` inspects `app.routes` at startup and
+    attaches per-route hooks. Ceiling is **0.46 µs** (9 % of the overhead), and it would be spent on
+    the one thing measurement says is nearly free. Elysia also compiles a route when it is
+    **defined**, and `createApp()` runs *before* `.use(routes)`, so it means mutating
+    already-registered routes after compilation — unsupported, and fragile across Elysia upgrades.
+  - **B. Attach at definition time in `routes()`** — same idea where it is supported: `routes()`
+    already installs the macro set and knows each route's options. Same 0.46 µs ceiling, but no
+    internals. Routes added with a bare `.get()` on `createApp()` (legal per DESIGN §2.3) still need
+    the global fallback, so two paths to maintain.
+  - **C. Optimize the three hot bodies, keep them global** — the only option aimed at the 4.2 µs
+    that actually dominates: skip the validation hook for routes without string schemas (−1.75 on
+    those routes), merge the two logging hooks into one and build the JSON line more cheaply
+    (−1.27 share), and revisit what the context stores per request (−1.18 share). No public API
+    change, no Elysia internals.
+  - **D. Do nothing** — 4.7 µs is already inside the proposed target and is roughly 0.5 % of a
+    1 ms handler. Record the corrected numbers and move on.
+- Recommendation (mine, not a decision): **D now, C in Phase 5 if a profile still justifies it.**
+  Reject A and B: they target 0.46 µs of a 5 µs budget, and A relies on Elysia internals to do it.
+  The honest outcome of this ADR is that the problem it was written to solve was a measurement
+  artifact, now corrected in `design/BENCHMARKS.md`.
+- Consequences:
+  - If **D** (recommended): no DESIGN change. `design/BENCHMARKS.md` is already corrected and
+    `bench/wrk.sh` becomes the script any quoted figure comes from. **DESIGN §26.5**'s "< 3 %
+    throughput loss" is still the wrong shape for a fixed cost and is worth restating as an absolute
+    budget (for example "< 10 µs per request over plain Elysia on an empty handler"), which the
+    build now meets.
+  - If **A** or **B** were accepted anyway: **DESIGN §5** ("`createApp()` returns an Elysia instance
+    pre-loaded with …") becomes "attaches to each route only what it uses, with the global set as a
+    fallback"; **DESIGN §7** gains the responsibility for option B; **DESIGN §2.8** is worth
+    re-reading, since A leans on Elysia internals far harder than anything Temenos does today.
+    No public API or user-visible behavior changes either way, so no changeset.
+  - **§17** unchanged in every option: request logging stays app-wide policy.
+- Not in this ADR: a separate compiler or codegen step (out of scope by the request), and changing
+  what the request context stores (that is option C's third item, and needs its own profile).

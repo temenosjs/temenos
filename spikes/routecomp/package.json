@@ -1,0 +1,8 @@
+{
+  "name": "spike-routecomp",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "elysia": "1.4.32"
+  }
+}
