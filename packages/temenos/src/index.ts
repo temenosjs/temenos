@@ -1,5 +1,13 @@
 // Public API: exactly DESIGN §3. Everything else is internal.
-export { type CreateAppOptions, createApp, type DocsOptions, type LoggerOptions } from './app'
+export {
+  type CorsOptions,
+  type CreateAppOptions,
+  type CsrfOptions,
+  createApp,
+  type DocsOptions,
+  type LoggerOptions,
+  type SecurityOptions,
+} from './app'
 export { type AuthUser, currentUser } from './context'
 export { database, transaction } from './database'
 // Types a plugin's own declarations have to name when it builds routes with `routes()` (ADR-031).

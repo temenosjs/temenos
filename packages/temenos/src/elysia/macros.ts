@@ -166,6 +166,13 @@ export const macros = new Elysia({ name: 'temenos:macros' }).macro({
   errors: <const Input extends ErrorsInput>(
     input: Input,
   ): { response: ErrorResponses<Input>; seed?: undefined } => ({ response: errorResponses(input) }),
+  /**
+   * `csrf: false` skips the CSRF origin check on this route, for server-to-server callers such as
+   * a webhook that carries a cookie. Marked in the route's `detail`, read by `security.ts`.
+   */
+  csrf: (enabled: false) => ({
+    detail: { 'x-csrf': enabled } as never,
+  }),
   /** 408 when the route runs longer than this. Default 30 seconds. */
   timeout: (limit: Duration) => {
     const ms = toMilliseconds(limit, 'route timeout')

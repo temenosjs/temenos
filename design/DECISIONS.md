@@ -1343,3 +1343,39 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
      every operation, not just `list`.
   3. **Unchanged, deliberately:** a non-owner gets 403 rather than 404, as DESIGN §12 says. That
      tells a stranger the row exists; an app that minds writes the route with `routes()`.
+
+## ADR-040: Security headers, CORS and CSRF (Phase 3)
+
+- Date: 2026-12-10
+- Status: accepted. DESIGN §5 named `security: { cors, csrf, headers }` without shapes; the owner
+  chose the minimal, env-driven shape below. New exported types: `SecurityOptions`, `CorsOptions`,
+  `CsrfOptions`.
+- Decisions:
+  1. **Shapes.** `cors: { origins, credentials? }` (no `cors`, no CORS headers), `csrf: false |
+     { origins? }` (default: the `cors` origins), `headers: false | { name: string | false }`.
+     DESIGN §5 and §16 updated. Hand-written, no `@elysiajs/cors` dependency: the whole thing is
+     ~100 lines and its option surface would have become ours.
+  2. **Validated when the app is created**, per app, in `resolveConfig`: an origin must be an
+     origin (a trailing `/` is normalised away, since env URLs have one); `'*'` + `credentials` in
+     production is a `TemenosConfigError` naming the fix; `'*'` as a CSRF origin is an error that
+     points to `csrf: false`.
+  3. **Headers and CORS live in `onRequest`, on `set.headers`.** Every response path merges it,
+     including errors, 404s and a handler's own `Response` (a test per path). A preflight is also
+     answered there, before routing, so it needs neither a login nor a route. A disallowed origin's
+     preflight gets 204 with no allow headers, which is how browsers read "no".
+  4. **CSP is `default-src 'none'; frame-ancestors 'none'`, skipped on the docs path** (the API
+     reference is a page with scripts). A user-set CSP follows the same rule.
+  5. **`'*'` with credentials outside production echoes the caller's origin**, because browsers
+     reject a literal `*` with cookies; production refuses to start instead.
+  6. **CSRF is an `onTransform` global hook**, so it runs before body validation (a cross-site
+     caller learns nothing about the schema). It applies only when all hold: unsafe method, a
+     `cookie` header, and the auth provider says `cookieBased`. Origin → Referer → if neither, pass
+     unless `Sec-Fetch-Site` is `cross-site`/`same-site`. Same origin is compared on host
+     (`Host` header, else the URL), so it works behind a TLS-terminating proxy.
+  7. **`csrf: false` is a route macro** that records `detail['x-csrf'] = false`; the hook finds it
+     by method + route, cached, the way `requireLogin` finds `public`. It appears in the OpenAPI
+     operation as a vendor extension, like `x-roles`. There is no `csrf: true`.
+  8. **`SameSite` is the provider's.** DESIGN §16 said "`SameSite=Lax`", but the cookie is set by
+     Better Auth, not by us; recorded as the provider's job.
+- Known limit: the opt-out lookup uses method + route pattern, so two routes with the same pattern
+  in different guards share one answer (same limit as `public`).

@@ -93,3 +93,9 @@ it('gives Eden the module errors as typed codes per status', () => {
   }
   expect(typeof check).toBe('function')
 })
+
+// `csrf` only accepts false: there is no way to ask for the check, it is the default
+routes('/hooks')
+  .post('/a', () => 'ok', { csrf: false })
+  // @ts-expect-error csrf: true is not an option; the check is on by default
+  .post('/b', () => 'ok', { csrf: true })

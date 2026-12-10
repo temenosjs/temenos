@@ -6,6 +6,7 @@ import { errorHandler } from '../elysia/errors'
 import { requestLogging } from '../elysia/logging'
 import { apiReference } from '../elysia/openapi'
 import { responseDefaults } from '../elysia/response'
+import { securityDefaults } from '../elysia/security'
 import { installSignalHandlers } from '../elysia/shutdown'
 import { requestTimeout } from '../elysia/timeout'
 import { validationDefaults } from '../elysia/validation'
@@ -36,6 +37,7 @@ export function createApp(options: CreateAppOptions = {}) {
     flaggedKeys: flaggedKeysOf(app),
   })
   requestLogging(app, logger)
+  securityDefaults(app, config)
   const registry = createRegistry(app, logger)
   app
     .onRequest(() => {

@@ -128,7 +128,8 @@ validation defaults, security defaults, logger, health/ready/metrics routes, Ope
 enabled), graceful shutdown and the macro set (§7).
 
 `createApp` options: `timezone`, `docs` (`{ title, version, path='/docs', enabled }`),
-`security` (`cors`, `trustProxy`, `rateLimit`, `csrf`, `headers`, `encryptionKey`),
+`security` (`cors: { origins, credentials? }`, `csrf: false | { origins? }`,
+`headers: false | { [name]: string | false }`, plus `trustProxy`, `rateLimit`, `encryptionKey`),
 `logger` (`level`, `redact`), `bodyLimit`.
 
 ## 6. Environment
@@ -424,9 +425,11 @@ confirm route. `files` table records metadata; scheduled orphan cleanup. 413/415
 
 - Headers: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
   `Referrer-Policy: no-referrer`, HSTS in production, strict CSP on API responses.
-- CORS from env; refuses `*` + credentials in production.
-- CSRF: automatic for cookie-based auth (Origin check against allowed origins on state-changing
-  methods, `SameSite=Lax`); off for bearer tokens; `csrf: false` per route.
+- CORS from env (`security.cors.origins`, origins only); refuses `*` + credentials in production.
+- CSRF: automatic for cookie-based auth (Origin, else Referer, check against the API's own origin
+  and the allowed origins on state-changing requests that carry a cookie → `403 CSRF_REJECTED`);
+  off for bearer tokens; `csrf: false` per route or `security: { csrf: false }`. The provider sets
+  `SameSite` on its own cookie.
 - Rate limiting: per IP/user/route; memory or Redis; `trustProxy` for real client IP.
 - `crypto` helper: `hash/verify` (Bun.password), `encrypt/decrypt` (AES-GCM, key from env, rotation).
 - Webhooks: `verifyWebhook(provider, secret)` guard checks signature on the raw body + replay window.

@@ -62,6 +62,7 @@ src/modules/<name>/<name>.routes.ts | .service.ts | .schema.ts | .test.ts
 - `access`: `'public' | 'auth' | role | role[] | { owner: 'column' } | (user, row) => boolean`. `{ owner }` filters the list AND fills that column from the logged-in user, so never make it an input. A function is rejected at startup on `list`/`create`.
 - List routes: never hand-write paging. `fromTable(table)` for the row schema (`{ mode: 'insert', omit: [...] }` for a create input), `listQuery(Row, opts)` as the route's `query`, `paginated(Row)` as its `response`, and `paginate(table, query, opts)` as the handler — `fromTable`/`paginate` from `@temenos/drizzle`, `listQuery`/`paginated` from `temenos/schemas`.
 - Keep the `filter`/`sort`/`search`/`range` lists in ONE `as const` object passed to both `listQuery` and `paginate`. Nothing is filterable or sortable unless listed, and a field left off is silently ignored, never an error.
+- Security: headers are on by default. For a browser frontend pass `createApp({ security: { cors: { origins: env.CORS_ORIGINS, credentials: true } } })` (origins only, no path; `'*'` with credentials refuses to start in production). With a cookie-session auth plugin, cross-origin POST/PUT/PATCH/DELETE are refused `403 CSRF_REJECTED`; give a server-to-server route `{ csrf: false }`. Never add `'*'` to silence a CORS error: add the real origin.
 
 ## Commands
 tmn dev · tmn test · tmn routes · tmn doctor · tmn db generate · tmn db migrate · tmn build --binary

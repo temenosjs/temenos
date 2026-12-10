@@ -92,7 +92,7 @@ rows hidden; rollback isolation between tests.
 - [x] `@temenos/better-auth`: mount handler, session → `user`, roles, `cookieBased`
 - [x] `@temenos/jwt`
 - [x] `role` macro; `resource()` `access` incl. `owner` and functions
-- [ ] Security headers, CORS (+ production safety check), CSRF for cookie sessions
+- [x] Security headers, CORS (+ production safety check), CSRF for cookie sessions
 - [ ] Rate limiting (memory store; Redis store in Phase 4), `trustProxy`
 - [ ] `crypto`: hash/verify, encrypt/decrypt with key rotation; finish `encrypted()`
 - [ ] `verifyWebhook` guard (raw body signature + replay window) with provider presets
@@ -342,3 +342,10 @@ without the user writing code; findings fed back into the skills.
   `{ owner }` on list/view/create, function rules, role lists and the provider's `roles()`. One defect
   fixed: an unknown `{ owner }` column was a 500 on the first request, now a startup error. A
   non-owner still gets 403, not 404 (DESIGN). Next: security headers, CORS, CSRF.
+- 2026-12-10: Phase 3: security headers, CORS and CSRF done (ADR-040). The owner chose the minimal
+  option shapes (DESIGN §5 named `security.cors/csrf/headers` without any): `cors: { origins,
+  credentials? }`, `csrf: false | { origins? }`, `headers: false | {...}`; hand-written, no new
+  dependency. Headers/CORS/preflight in `onRequest` (covers errors, 404s and passthrough
+  responses); CSRF in a global `onTransform` for cookie-based providers, with a `csrf: false` route
+  macro. CSP skips the docs path. Deviation: `SameSite=Lax` (DESIGN §16) is the provider's to set.
+  Next: rate limiting (memory store) and `trustProxy`.
