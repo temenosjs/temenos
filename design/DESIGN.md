@@ -357,8 +357,10 @@ export const db = database(drizzle({ client: new SQL(env.DATABASE_URL), schema }
 
 ## 12. Auth and authorization
 
-Auth contract (`Auth`): `getSession(request) → { user, session } | null`, `roles(user)`,
-`mount` (auth routes), `cookieBased: boolean`.
+Auth contract (`Auth`): `getSession(request) → { user, session? } | null`, `roles(user)` (only
+when roles do not live on the user), `cookieBased: boolean`. A provider serves its own routes
+(a login handler, `/api/auth/*`) through its plugin's `routes` field (§19), which runs at `.use()`
+time — a contract method could not, because a provider registers on the first request (ADR-036).
 Providers: **Better Auth** (`@temenos/better-auth`, mounts its handler at `/api/auth/*`),
 **JWT** (`@temenos/jwt`). [VERIFY Better Auth's current Elysia integration.]
 

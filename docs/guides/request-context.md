@@ -34,5 +34,7 @@ instead: it is typed as non-null there.
 
 ## Related
 
+- Authentication (the `Auth` contract, roles)
+
 - Errors and the `requestId` field in error bodies
 - Logging (every log line carries the request id)

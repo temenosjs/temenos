@@ -1,4 +1,3 @@
-import type { Elysia } from 'elysia'
 import type { AuthUser } from '../context'
 
 /**
@@ -109,14 +108,25 @@ export interface DatabaseViolation {
   readonly referenced?: boolean
 }
 
+/** What an auth provider knows about the current request (DESIGN §12). */
+export interface AuthSession {
+  readonly user: AuthUser
+  /**
+   * The provider's own session object, when it has one (Better Auth returns one). Temenos does not
+   * read it — it is here so a provider can return its natural shape without casting.
+   */
+  readonly session?: unknown
+}
+
 export interface AuthProvider {
   /** The session of this request, or `null` when nobody is logged in. */
-  getSession(request: Request): Promise<{ user: AuthUser } | null> | { user: AuthUser } | null
-  /** The roles of a user. Default: the user's `role` or `roles` field. */
+  getSession(request: Request): Promise<AuthSession | null> | AuthSession | null
+  /**
+   * The roles of a user, when they do not live on the user object. Without this, `role` and
+   * `access` read the user's own `role` or `roles` field.
+   */
   roles?(user: AuthUser): readonly string[]
-  /** The provider's own routes (for example a login handler). */
-  mount?(): Elysia
-  /** `true` when the session lives in a cookie (turns on CSRF checks in Phase 3). */
+  /** `true` when the session lives in a cookie, which turns on the CSRF checks. */
   cookieBased?: boolean
 }
 

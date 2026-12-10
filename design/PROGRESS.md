@@ -88,7 +88,7 @@ rows hidden; rollback isolation between tests.
       subpath import and that Eden types survive the package boundary (`bun run pack:smoke`)
 - [x] Fix the `errors` macro's declared return so our `.d.ts` files satisfy Elysia's `MetadataBase`
       (ADR-034, ADR-035)
-- [ ] Auth contract finalized; `AuthUser` interface augmentation
+- [x] Auth contract finalized; `AuthUser` interface augmentation
 - [ ] `@temenos/better-auth`: mount handler, session → `user`, roles, `cookieBased`
 - [ ] `@temenos/jwt`
 - [ ] `role` macro; `resource()` `access` incl. `owner` and functions
@@ -311,3 +311,11 @@ without the user writing code; findings fed back into the skills.
   `routes.types.test.ts` caught. `pack:smoke --lib-check` now exits non-zero on our own `.d.ts`
   errors; a type test in the repo cannot catch this, because the weak-type rule only fires on the
   written-out type. Next: the auth contract and `AuthUser` augmentation.
+- 2026-12-10: Phase 3: Auth contract finalized (ADR-036). `getSession` returns
+  `{ user, session? }` (new `AuthSession` type) as DESIGN §12 always said; `roles(user)` is now
+  actually consulted by the `role` option and `resource()`'s `access` — it was declared and never
+  called, so a provider keeping roles in a join table had no way in. `mount()` removed with the
+  owner's approval: a provider registers on the first request, by which time routes are compiled,
+  and `definePlugin`'s `routes` field already does it properly at `.use()` time. `cookieBased`
+  stays for the CSRF task. Augmentation already worked; the type test now covers the contract too.
+  Next: `@temenos/better-auth` (its routes go in the plugin's `routes` field).

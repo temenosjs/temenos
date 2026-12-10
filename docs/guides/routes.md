@@ -64,5 +64,7 @@ After that `role: 'cashier'` is a compile error.
 
 ## Related
 
+- Authentication (the `Auth` contract, `AuthUser`)
+
 - Errors
 - Validate requests

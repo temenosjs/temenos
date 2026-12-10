@@ -1,6 +1,7 @@
 export {
   Auth,
   type AuthProvider,
+  type AuthSession,
   Cache,
   type CacheProvider,
   type Contract,

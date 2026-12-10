@@ -1236,3 +1236,29 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
      against the built packages.
 - Verified: all three files compile under `skipLibCheck: false`; the consumer still type-checks and
   runs; `test:types` passes, so ADR-004's typed error codes are intact.
+
+## ADR-036: The `Auth` contract, finalized (Phase 3)
+
+- Date: 2026-12-10
+- Status: accepted. One removal from DESIGN §12 approved by the owner; the rest implements §12 as
+  written.
+- Decisions:
+  1. **`getSession(request) → AuthSession | null`**, where `AuthSession` is `{ user, session? }`.
+     DESIGN §12 always said `{ user, session }`; the implementation had only `user`. Temenos does
+     not read `session` — it is there so a provider can return its natural shape (Better Auth
+     returns a session alongside the user) without casting.
+  2. **`roles(user)` is now wired.** It was declared and never called: `rolesOf()` read the user's
+     own `role`/`roles` field and nothing else, so a provider that keeps roles in a join table or a
+     token claim had no way in. The `role` option and `resource()`'s `access` now ask the provider
+     first and fall back to the user's fields.
+  3. **`mount()` removed.** It cannot work: a provider registers during plugin `setup`, which runs
+     on the **first request**, by which time the app's routes are compiled. `definePlugin`'s
+     `routes` field already does this correctly at `.use()` time and is tested. Keeping a member
+     core never calls would be decoration a provider author could wire up wrongly with no error.
+     DESIGN §12 updated.
+  4. **`cookieBased` stays** unused for now; the CSRF task later in this phase is what reads it.
+- Augmentation: already worked and was tested; the type test now also covers the contract, so an
+  app's own `AuthUser` flows into `getSession`, `roles()` and a provider's own object, and a role
+  outside the app's union is a type error there too.
+- Note for `@temenos/better-auth` (next task): its routes go in the plugin's `routes` field, and
+  `cookieBased: true` is what will turn on CSRF.

@@ -3,6 +3,8 @@ import { Elysia, t } from 'elysia'
 import { type AuthUser, currentUser } from '../context'
 import { type Duration, toMilliseconds } from '../duration'
 import { ForbiddenException } from '../errors'
+import { Auth } from '../plugins/contracts'
+import { currentRegistry, getProvider } from '../plugins/registry'
 import { setRequestTimeout } from './timeout'
 
 /** The role values apps allow: the `role` of their `AuthUser` when they declared one, else any string. */
@@ -21,8 +23,18 @@ export type ErrorsInput =
   | Record<string, { readonly status: number }>
   | readonly Record<string, { readonly status: number }>[]
 
+/**
+ * The roles of the logged-in user: the auth provider's `roles()` when it has one, else the user's
+ * own `role` or `roles` field. A provider that keeps roles elsewhere (a join table, a claim) only
+ * has to implement `roles()`.
+ */
 function rolesOf(user: AuthUser | null | undefined): string[] {
   if (!user) return []
+  const registry = currentRegistry()
+  const provider = registry ? getProvider(registry, Auth) : undefined
+  if (provider?.roles) {
+    return provider.roles(user).filter((role): role is string => typeof role === 'string')
+  }
   const { role, roles } = user as { role?: unknown; roles?: unknown }
   if (Array.isArray(roles)) return roles.filter((r): r is string => typeof r === 'string')
   return typeof role === 'string' ? [role] : []
