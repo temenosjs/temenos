@@ -8,6 +8,8 @@
   },
   "devDependencies": {
     "@temenos/drizzle": "workspace:*",
-    "drizzle-orm": "^0.45.4"
+    "drizzle-orm": "^0.45.4",
+    "@temenos/jwt": "workspace:*",
+    "@temenos/better-auth": "workspace:*"
   }
 }

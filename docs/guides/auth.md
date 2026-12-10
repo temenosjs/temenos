@@ -77,6 +77,31 @@ It serves Better Auth's routes under `/api/auth` (pass `{ prefix }` to move them
 Better Auth's `baseURL` path), and its session becomes the logged-in `user`. Roles come from the
 user object, so Better Auth's admin plugin works with no extra wiring.
 
+## JWT
+
+```bash
+bun add @temenos/jwt
+```
+
+```ts include=snippets/jwt/jwt.ts#app
+```
+
+A bearer token is verified and its claims become the user: `sub` is the id, and every other claim
+rides along — so a `role` claim is the role Temenos checks, with no extra wiring. A token that is
+forged, expired or unreadable is simply **nobody**: the request is `401`, never a `500`.
+
+Use `secret` for tokens the app signs itself, or `jwks` for an identity provider that signs with a
+key pair — then key rotation is handled for you. `issuer` and `audience` are checked when given.
+
+The plugin mounts nothing: a JWT provider has no routes of its own. An app that runs its own login
+writes the route and calls `sign()`:
+
+```ts include=snippets/jwt/jwt.ts#login
+```
+
+Bearer tokens are not sent by a browser on its own, so this provider reports `cookieBased: false`
+and the CSRF checks stay off.
+
 ## Common errors
 
 | Symptom | Cause | Fix |
@@ -86,6 +111,8 @@ user object, so Better Auth's admin plugin works with no extra wiring.
 | A role string is a type error | It is not in your `AuthUser` | Add it to the augmentation |
 | `user` is `undefined` in a handler | The route is `public` | Use `currentUser()` |
 | Better Auth's routes 404 | Its `baseURL` path and the plugin's `prefix` differ | Make them match |
+| Every JWT request is `401` | The token is expired, forged, or signed with another secret | A rejected token is nobody by design; check `secret`/`jwks`, `issuer` and `audience` |
+| `jwt() needs a secret or a jwks url` | Neither was given | `secret` for your own tokens, `jwks` for an identity provider |
 
 ## Related
 

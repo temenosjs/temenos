@@ -1293,3 +1293,33 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
   mounted, which is the argument for testing a plugin against the real package.
 - Not in this task: `@temenos/jwt`, CSRF (reads `cookieBased`), and Better Auth's own Drizzle
   adapter — users wire that in their own `src/auth/auth.ts`, as its docs describe.
+
+## ADR-038: `@temenos/jwt` (Phase 3)
+
+- Date: 2026-12-10
+- Status: accepted. DESIGN §12 names the package and nothing else, so its shape was the owner's
+  call; `sign()` is the addition they approved.
+- Versions checked: `jose` **6.3.1** — latest, not deprecated, **zero dependencies**, typed.
+- Decisions:
+  1. **`jose`, not hand-rolled.** Bun's `crypto.subtle` can do HS256, but JWKS, RS256/ES256 and key
+     rotation would mean writing security-critical verification ourselves — algorithm confusion,
+     expiry, claim checks — which is how JWT usually goes wrong. `jose` is a real dependency of the
+     plugin (not a peer): users do not configure it, unlike `drizzle-orm` or `better-auth`.
+  2. **`jwt({ secret })` or `jwt({ jwks })`**, with optional `issuer`, `audience`, `user()` and
+     `token()`. Neither given is a startup error naming both.
+  3. **Claims become the user.** `sub` is the id; the registered claims (`iss`, `aud`, `exp`, …)
+     are dropped and everything else rides along, so a `role` claim is the role Temenos checks —
+     the fallback ADR-036 already built, with no `roles()` needed.
+  4. **A rejected token is nobody, not an error.** Forged, expired, `alg: none`, unparseable: all
+     return `null` from `getSession`, so the request is a plain `401`. Tested, including the
+     `alg: none` forgery.
+  5. **Nothing is mounted.** A JWT provider has no routes of its own; an app that runs its own
+     login writes the route and calls **`sign()`** (addition, approved). It signs HS256 with `sub`
+     and whatever claims the app passes.
+  6. **`cookieBased: false`** — a browser does not send a bearer token on its own, so the CSRF
+     checks stay off.
+- **The contract generalized.** This is the second provider and it needed **no change to the `Auth`
+  contract**: `getSession` + `cookieBased` covered it, `roles()` stayed unnecessary because the
+  claim fallback did the job, and removing `mount()` (ADR-036) was vindicated — a JWT provider has
+  nothing to mount. That is the evidence ADR-036's shape was right, from a provider it was not
+  designed around.

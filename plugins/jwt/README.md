@@ -1,0 +1,25 @@
+# @temenos/jwt
+
+Bearer-token authentication for Temenos. A verified token's claims become the logged-in user.
+
+```bash
+bun add @temenos/jwt
+```
+
+```ts
+import { jwt } from '@temenos/jwt'
+
+// tokens this app signs itself
+export const app = createApp().use(jwt({ secret: env.JWT_SECRET })).use(memberRoutes)
+
+// …or an identity provider that signs with a key pair
+app.use(jwt({ jwks: 'https://issuer.example.com/.well-known/jwks.json', issuer, audience }))
+```
+
+- `sub` is the user's id; every other claim rides along, so a `role` claim is the role.
+- A forged, expired or unreadable token is **nobody** — `401`, never a `500`.
+- `issuer` and `audience` are checked when given; `user()` maps claims your own way.
+- Nothing is mounted: an app that runs its own login calls `sign()` in its route.
+- Reports `cookieBased: false`, so the CSRF checks stay off for bearer tokens.
+
+See the [authentication guide](../../docs/guides/auth.md).

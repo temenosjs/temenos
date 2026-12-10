@@ -90,7 +90,7 @@ rows hidden; rollback isolation between tests.
       (ADR-034, ADR-035)
 - [x] Auth contract finalized; `AuthUser` interface augmentation
 - [x] `@temenos/better-auth`: mount handler, session → `user`, roles, `cookieBased`
-- [ ] `@temenos/jwt`
+- [x] `@temenos/jwt`
 - [ ] `role` macro; `resource()` `access` incl. `owner` and functions
 - [ ] Security headers, CORS (+ production safety check), CSRF for cookie sessions
 - [ ] Rate limiting (memory store; Redis store in Phase 4), `trustProxy`
@@ -329,3 +329,11 @@ without the user writing code; findings fed back into the skills.
   defaults rewrote any POST answering 200 into 201, including a mounted third-party handler's, so
   Better Auth's sign-up returned 201 and its own SDK would have broken; a handler that returns a
   `Response` is now left alone. Next: `@temenos/jwt`.
+- 2026-12-10: Phase 3: `@temenos/jwt` done (ADR-038). `jose` 6.3.1 (zero deps) rather than
+  hand-rolled: JWKS and key rotation mean security-critical verification we should not write
+  ourselves. Claims become the user (`sub` is the id, other claims ride along, so a `role` claim is
+  the role); a forged, expired or `alg: none` token is nobody, never a 500. `sign()` added with the
+  owner's approval for apps that run their own login. **The Auth contract generalized**: the second
+  provider needed no change to it, `roles()` stayed unnecessary, and having removed `mount()`
+  (ADR-036) was vindicated — a JWT provider has nothing to mount.
+  Next: the `role` macro and `resource()`'s `access` including `owner` and functions.

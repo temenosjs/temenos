@@ -9,6 +9,7 @@
       "temenos/testing": ["../packages/temenos/src/testing/index.ts"],
       "temenos/time": ["../packages/temenos/src/time/index.ts"],
       "@temenos/drizzle": ["../plugins/drizzle/src/index.ts"],
+      "@temenos/jwt": ["../plugins/jwt/src/index.ts"],
       "@temenos/drizzle/columns": ["../plugins/drizzle/src/columns/index.ts"]
     }
   },
