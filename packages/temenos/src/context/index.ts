@@ -6,6 +6,7 @@ export {
   getContext,
   type RequestContext,
   requireContext,
+  rootContext,
   runWithContext,
   setTenant,
   setUser,

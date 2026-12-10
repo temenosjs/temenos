@@ -1,7 +1,7 @@
 # Progress
 
 Current phase: 2 — Data
-Last updated: 2026-12-09
+Last updated: 2026-12-10
 
 Task lists and exit criteria come from `.claude/skills/temenos-build/references/phases.md`.
 No example or reference apps: features are proven with test fixtures.
@@ -66,7 +66,7 @@ provider, and passing behavior tests for every Phase 1 default.
 ## Phase 2 — Data (`@temenos/drizzle` + core)
 
 - [x] `database()` wrapper: transaction-aware `db` via context
-- [ ] `transaction()` with nesting (savepoints)
+- [x] `transaction()` with nesting (savepoints)
 - [ ] DB error classifier: unique → DUPLICATE (+field), FK → REFERENCE_ERROR, not-null/check →
       400; `constraint` mapping from `errors({...})`
 - [ ] Columns: `timestamps`, `softDelete` (auto-filter), `version` + `updateVersioned`, `money`,
@@ -194,3 +194,17 @@ without the user writing code; findings fed back into the skills.
 - 2026-12-09: Phase 1: request context done (ADR-010, `currentUser` + `AuthUser` exported). createApp shell, `defineEnv` and `temenos/schemas` done (ADR-011, ADR-012; `fromTable`/`listQuery`/`StoredFile` come with Phase 2/4). Validation defaults and VALIDATION_FAILED done (ADR-013). Response defaults done (ADR-005 shipped as `elysia/response.ts`). Errors done (ADR-014). `routes()` + macros done (ADR-015). Logger done (ADR-016). OpenAPI done (ADR-017). Plugin API done (ADR-018). Service proxies done (ADR-019). Graceful shutdown done (ADR-020). `temenos/time` done (ADR-021). `temenos/testing` done (ADR-022). Phase 1 exit check run (ADR-023): all behavior criteria met; performance target not met for empty handlers (design/BENCHMARKS.md). Waiting for the owner to confirm closing Phase 1.
 - 2026-12-09: Phase 1 closed (owner confirmed; overhead of ~23 µs/request on empty handlers accepted as known, re-measure in Phase 5). Current phase: 2. Next: `database()` wrapper (needs Postgres: `docker compose up -d`).
 - 2026-12-09: Phase 2: `database()` wrapper done (ADR-024). Next: `transaction()` with nesting.
+- 2026-12-10: Handoff (switched accounts, no chat history). Phase 2, task in progress: `transaction()`
+  with nesting (savepoints). Working tree clean at `2a716a0`, nothing uncommitted. Already in place
+  from ADR-024: internal `activeTransaction` / `withTransaction` in `src/database/database.ts`, the
+  context `tx` slot as `Map<client, handle>`, and a test showing Drizzle's `tx.transaction` makes the
+  savepoint. Still to do: the public `transaction()` export (DESIGN §3, under `temenos`); which
+  database it opens when several are wrapped; nesting through savepoints; behavior outside a
+  request/job; tests on real Postgres; ADR; docs and AI kit. Gates on 2026-12-10 after
+  `bun install --frozen-lockfile` (the checkout had no `node_modules`): typecheck, lint (0 errors,
+  77 warnings, all in `spikes/`), `bun test` (408 pass, 12 skip, 0 fail), test:types and build pass.
+  `pack:check` fails because `npm` is not installed on this machine (an environment problem, not a code
+  problem). Docker: `systemctl --user start docker-desktop`, then `docker compose up -d` with a
+  `DOCKER_CONFIG` that has no `credsStore` and `currentContext: desktop-linux`. With Postgres up,
+  `bun test` gives 418 pass, 0 skip, 0 fail (DB tests included).
+- 2026-12-10: Phase 2: `transaction()` done (ADR-025): uses the app's `Database` provider, savepoints that take turns (parallel savepoints lost data on Postgres), `@temenos/drizzle` created with `drizzle(db)`. Fixed in core: inside a transaction the app logger/registry were lost. `pack:check` still needs `npm` on this machine (checked with `bun pm pack --dry-run` instead). Next: DB error classifier.

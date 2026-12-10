@@ -11,7 +11,7 @@
 | @elysiajs/eden | 1.4.9 | 2026-12-09 | installed |
 | @elysiajs/openapi | 1.4.17 | 2026-12-09 | installed |
 | @sinclair/typebox | 0.34.52 | 2026-12-09 | latest in 0.34 line; a separate `typebox` 1.4.8 package also exists. Elysia uses `@sinclair/typebox`. Relevant to Spike 6 |
-| drizzle-orm | 0.45.4 | 2026-12-09 | not installed yet (Phase 2) |
+| drizzle-orm | 0.45.4 | 2026-12-09 | dev dep of temenos + docs; peer `^0.45` of @temenos/drizzle |
 | drizzle-typebox | 0.3.3 | 2026-12-09 | not installed yet; check for a built-in successor in Phase 2 |
 | better-auth | 1.7.30 | 2026-12-09 | not installed yet (Phase 3) |
 | zod | 4.6.7 | 2026-12-09 | not installed yet; Spike 7 |

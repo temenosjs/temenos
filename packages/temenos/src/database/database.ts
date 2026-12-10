@@ -6,7 +6,13 @@ import { getContext, withContextOverride } from '../context'
  */
 export type OpenTransactions = ReadonlyMap<object, unknown>
 
-const wrapped = new WeakSet<object>()
+/** Wrapper → the client it wraps. Open transactions are keyed by the client, never the wrapper. */
+const wrapped = new WeakMap<object, object>()
+
+/** The client behind a `database()` wrapper, or `client` itself when it is not wrapped. */
+export function rawClient(client: object): object {
+  return wrapped.get(client) ?? client
+}
 
 /** The transaction handle for `client` in the current request or job, if one is open. */
 export function activeTransaction(client: object): unknown {
@@ -27,7 +33,8 @@ export function withTransaction<T>(client: object, handle: unknown, fn: () => T)
  * automatically. Outside `transaction()` it behaves exactly like the client you passed.
  *
  * The result has the same type as the client, so queries, relations and `db.transaction` keep
- * working. Inside a transaction, `db.transaction(...)` makes a savepoint.
+ * working. To nest, call `transaction()` again (a savepoint): `db` inside follows it, while inside
+ * Drizzle's own `db.transaction(async (tx) => ...)` only `tx` is in the savepoint.
  *
  * @example
  * export const db = database(drizzle({ client: new SQL(env.DATABASE_URL), schema }))
@@ -48,6 +55,6 @@ export function database<const Client extends object>(client: Client): Client {
       return property in ((activeTransaction(target) ?? target) as object)
     },
   })
-  wrapped.add(proxy)
+  wrapped.set(proxy, client)
   return proxy
 }

@@ -77,21 +77,36 @@ export function requireContext(feature: string): RequestContext {
   return ctx
 }
 
+/** Context made by `withContextOverride` → the request's (or job's) own context. */
+const roots = new WeakMap<RequestContext, RequestContext>()
+
 /**
- * Runs `fn` with some context fields replaced (for example `tx`). The user, tenant and outbox are
- * shared with the outer context; the outer values are untouched afterwards.
+ * The context the request or job started with, also when called inside `withContextOverride`
+ * (a transaction). Things bound to a request (its app, its logger) are keyed by this object.
+ */
+export function rootContext(ctx: RequestContext): RequestContext {
+  return roots.get(ctx) ?? ctx
+}
+
+/**
+ * Runs `fn` with some context fields replaced (for example `tx`). Everything else (request id,
+ * user, tenant, outbox, the app the request belongs to) stays shared with the outer context, so a
+ * change to the user inside is seen outside too; the replaced fields are untouched afterwards.
  */
 export function withContextOverride<T>(patch: Partial<Pick<RequestContext, 'tx'>>, fn: () => T): T {
   const ctx = requireContext('withContextOverride()')
-  return storage.run({ ...ctx, ...patch }, fn)
+  // inherits the outer fields (live), overrides only the patch
+  const derived = Object.assign(Object.create(ctx) as RequestContext, patch)
+  roots.set(derived, rootContext(ctx))
+  return storage.run(derived, fn)
 }
 
 export function setUser(user: AuthUser | null): void {
-  requireContext('setUser()').user = user
+  rootContext(requireContext('setUser()')).user = user
 }
 
 export function setTenant(tenantId: string | null): void {
-  requireContext('setTenant()').tenantId = tenantId
+  rootContext(requireContext('setTenant()')).tenantId = tenantId
 }
 
 /**

@@ -1,11 +1,14 @@
 {
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
+    // typecheck only; snippets are never emitted
+    "declaration": false,
     "paths": {
       "temenos": ["../packages/temenos/src/index.ts"],
       "temenos/schemas": ["../packages/temenos/src/schemas/index.ts"],
       "temenos/testing": ["../packages/temenos/src/testing/index.ts"],
-      "temenos/time": ["../packages/temenos/src/time/index.ts"]
+      "temenos/time": ["../packages/temenos/src/time/index.ts"],
+      "@temenos/drizzle": ["../plugins/drizzle/src/index.ts"]
     }
   },
   "include": ["snippets"]

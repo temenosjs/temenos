@@ -1,0 +1,59 @@
+# @temenos/drizzle
+
+Connects a [Drizzle ORM](https://orm.drizzle.team) database to a Temenos app. It implements the
+`Database` contract, so `transaction()` knows which database to use.
+
+## Install
+
+```bash
+bun add @temenos/drizzle drizzle-orm
+```
+
+## What it adds
+
+| | |
+|---|---|
+| Contract | `Database` (client, transactions with savepoints, `ping`) |
+| Routes, tables, env, events | none |
+
+## Options
+
+`drizzle(db)` takes your `db`, the Drizzle client wrapped with `database()` from `temenos`. No other
+options.
+
+## Usage
+
+```ts
+// src/database/db.ts
+import { SQL } from 'bun'
+import { drizzle as drizzleClient } from 'drizzle-orm/bun-sql'
+import { database } from 'temenos'
+import { env } from '../config/env'
+import * as schema from './schema'
+
+export const db = database(drizzleClient({ client: new SQL(env.DATABASE_URL), schema }))
+
+// src/app.ts
+import { drizzle } from '@temenos/drizzle'
+import { createApp } from 'temenos'
+import { db } from './database/db'
+
+export const app = createApp().use(drizzle(db)).use(loanRoutes)
+
+// any service
+await transaction(async () => {
+  await db.update(books).set({ available: false }).where(eq(books.id, bookId))
+  await db.insert(loans).values({ memberId, bookId })
+})
+```
+
+A `transaction()` inside another one is a savepoint. See the Database guide for the full behavior.
+
+## Testing
+
+Tests run against a real Postgres (`docker compose up -d postgres`).
+
+## Failure behavior
+
+When the database is down, queries and `transaction()` reject with the driver's error. `ping()` rejects
+too (the readiness check, coming with `/ready`, will use it).

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'bun:test'
+import { describe, expect, it, spyOn } from 'bun:test'
+import { createApp, logger } from '../src'
 import {
   currentUser,
   generateRequestId,
@@ -11,6 +12,7 @@ import {
   withContextOverride,
 } from '../src/context'
 import { TemenosConfigError } from '../src/errors/config-error'
+import { currentRegistry } from '../src/plugins/registry'
 
 describe('runWithContext', () => {
   it('exposes requestId, a null user and tenant, no transaction and an empty outbox', () => {
@@ -134,6 +136,42 @@ describe('withContextOverride', () => {
       })
       expect(requireContext('test').outbox).toEqual(['event'])
     })
+  })
+
+  it('a user or tenant set inside is seen outside (and in nested scopes)', () => {
+    runWithContext({ requestId: 'u' }, () => {
+      withContextOverride({ tx: 'a' }, () =>
+        withContextOverride({ tx: 'b' }, () => {
+          setUser({ id: 'late-login' })
+          setTenant('branch-2')
+        }),
+      )
+      expect(currentUser()?.id).toBe('late-login')
+      expect(requireContext('test').tenantId).toBe('branch-2')
+    })
+  })
+
+  it('keeps the app and logger the request is bound to (regression: lost inside transactions)', async () => {
+    const lines: string[] = []
+    const app = createApp({ logger: { level: 'info', redact: ['libraryCard'] } }).get('/', () =>
+      withContextOverride({ tx: 't' }, () => {
+        logger.info('inside', { libraryCard: 'LC-1234' })
+        return { bound: currentRegistry() !== undefined }
+      }),
+    )
+    const write = spyOn(process.stdout, 'write').mockImplementation((chunk) => {
+      lines.push(String(chunk))
+      return true
+    })
+    try {
+      const res = await app.handle(new Request('http://localhost/'))
+      expect(await res.json()).toEqual({ bound: true })
+    } finally {
+      write.mockRestore()
+    }
+    // the app logger (with its redact rule) wrote it, not the fallback logger
+    const line = lines.map((l) => JSON.parse(l)).find((l) => l.msg === 'inside')
+    expect(line?.libraryCard).toBe('[REDACTED]')
   })
 
   it('throws the helpful error outside a request', () => {

@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // typecheck only (tsconfig.build.json emits the .d.ts)
+    "declaration": false,
+    // tests and typecheck use core's source, so app and plugin share one copy of temenos
+    "paths": {
+      "temenos": ["../../packages/temenos/src/index.ts"],
+      "temenos/testing": ["../../packages/temenos/src/testing/index.ts"]
+    }
+  },
+  "include": ["src", "test"]
+}

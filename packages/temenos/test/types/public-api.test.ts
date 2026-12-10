@@ -48,5 +48,6 @@ it('exports exactly the public API (runtime values)', () => {
     'sms',
     'storage',
     't',
+    'transaction',
   ])
 })

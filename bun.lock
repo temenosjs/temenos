@@ -15,6 +15,7 @@
       "name": "temenos-docs",
       "version": "0.0.0",
       "devDependencies": {
+        "@temenos/drizzle": "workspace:*",
         "drizzle-orm": "^0.45.4",
       },
     },
@@ -41,6 +42,20 @@
         "@elysiajs/eden",
         "zod",
       ],
+    },
+    "plugins/drizzle": {
+      "name": "@temenos/drizzle",
+      "version": "0.0.0",
+      "devDependencies": {
+        "drizzle-orm": "^0.45.4",
+        "elysia": "^1.4.32",
+        "temenos": "workspace:*",
+      },
+      "peerDependencies": {
+        "drizzle-orm": "^0.45",
+        "elysia": "^1.4",
+        "temenos": "^0",
+      },
     },
     "spikes/als": {
       "name": "spike-als",
@@ -174,6 +189,8 @@
     "@pnpm/deps.graph-sequencer": ["@pnpm/deps.graph-sequencer@1100.0.1", "", {}, "sha512-pOr5+q1fLYKwFN3LAJuGZEnfXDcQ73zqgDHMtGy+K+uIoUqyY+6MeDCWFwfu+4EFuq76I5EPFofoNAI+Bmmq4A=="],
 
     "@sinclair/typebox": ["@sinclair/typebox@0.34.52", "", {}, "sha512-XiMQh7qqVlxZzcVD+kkGMNGMzcTrDMLWI7S4x7z1MkCkbDPrekpZXEUK0eZqZFMuHQg2a2DZOcDIh9o5v3Gonw=="],
+
+    "@temenos/drizzle": ["@temenos/drizzle@workspace:plugins/drizzle"],
 
     "@tokenizer/inflate": ["@tokenizer/inflate@0.6.1", "", { "dependencies": { "debug": "^4.4.3", "strtok3": "^10.8.0", "token-types": "^6.2.0" } }, "sha512-EuqSyHdOXN61cc5/rsW6uUn1TJZJGZr56jlkUbsLwVJ6uHgvwQyFkYfOCf+zzPFAYjftPk1WeJnEhpLVvzbm1A=="],
 

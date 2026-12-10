@@ -647,3 +647,51 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
      On this machine `docker compose` needs a `DOCKER_CONFIG` without the missing `docker-credential-desktop` helper.
   5. `drizzle-orm` is a devDependency of `temenos` (tests) and of the docs package, not a dependency
      or peer: core never imports it.
+
+## ADR-025: `transaction()` and `@temenos/drizzle` (Phase 2)
+
+- Date: 2026-12-10
+- Status: accepted. `transaction` is in DESIGN §3 and `.use(drizzle(db))` in DESIGN §5; the contract
+  change uses ADR-018's "shapes are provisional". The owner can veto the small additions marked below.
+- Decisions:
+  1. **Which database:** `transaction(fn)` uses the `Database` provider of the app handling the current
+     request or job (DESIGN §5 `app.use(drizzle(db))`, §11 contract). No process-wide default, so two
+     apps in one process keep their own database (test). Outside a request/job, or in a context of no
+     app, it throws a `TemenosConfigError` saying where to call it (as the service proxies do, ADR-019);
+     no context is created on the fly.
+  2. **Contract change:** `DatabaseProvider.transaction(fn: (tx) => Promise<T>, outer?)` opens a
+     transaction on `client`, or a savepoint inside the open handle `outer`, and calls `fn` with the
+     handle. It was `transaction(fn: () => Promise<T>)`, which left every provider to manage the request
+     context. `client` is now `object` (it keys the open transactions). Core owns the context binding
+     and the nesting, so all providers nest the same way.
+  3. **Nesting = savepoints, taking turns.** Verified on Postgres 17 + Bun `SQL` (Drizzle's
+     `tx.transaction` calls Bun's `savepoint`): three nested transactions started together with
+     `Promise.allSettled`, the second failing, **silently lost the writes of the other two** (both
+     reported success). Nested transactions under one open transaction therefore run one after another
+     (a promise chain per handle, `WeakMap`). Plain queries run in parallel inside one transaction
+     still share its connection; the docs and the AI kit say to `await` them one by one.
+  4. **Bug fixed in core (found by this task):** `withContextOverride` copied the context, but the app
+     registry and the app logger are bound to the context object (WeakMaps), so inside any transaction
+     the service proxies, `temenos/time` and `logger` lost their app (the fallback logger was used).
+     Derived contexts now inherit from the outer one (`Object.create`, only `tx` overridden), bindings
+     are keyed by `rootContext(ctx)`, and `setUser`/`setTenant` write to the root, so a login inside a
+     transaction is visible after it. Regression tests in `context.test.ts`.
+  5. **`@temenos/drizzle`** (new package, `plugins/drizzle`, created as ADR-024 planned): `drizzle(db)`
+     is a `definePlugin` plugin (`name: 'drizzle'`, `temenos: '^0'`, `provides: Database`) giving
+     `client`, `transaction` (`(outer ?? db).transaction(fn)`) and `ping` (`select 1`). It accepts the
+     `database()` wrapper or the raw client (`rawClient()` unwraps). Peer dependencies: `temenos ^0`,
+     `elysia ^1.4`, `drizzle-orm ^0.45` (users configure Drizzle themselves). Addition to DESIGN: the
+     exported type `DrizzleClient` (what the plugin needs from a client). No `health` yet: it comes
+     with the `/ready` task.
+  6. **Build gotcha:** the plugin's tsconfig maps `temenos` to core's source (so tests share one copy,
+     like `docs/`), and `bun build` then **bundled core into the plugin** (13 KB, a second registry in a
+     user's app). The build uses `--tsconfig-override tsconfig.build.json` (no paths; 466 bytes, imports
+     `temenos`); `test/build.test.ts` guards it. Typecheck-only tsconfigs (`plugins/drizzle`, `docs`)
+     set `declaration: false`, because through the workspace symlink TypeScript reports core's internal
+     types as "not portable" (TS2883) although nothing is emitted.
+- Not in this task: outbox delivery after the outermost commit (Phase 4; derived contexts already share
+  the outbox array, and `transaction()` is the hook point), `testApp({ database: 'rollback' })`,
+  isolation-level options (not in DESIGN; Drizzle's `db.transaction(fn, config)` remains available),
+  the DB health check.
+- Known limit: inside Drizzle's own `db.transaction(async (tx) => ...)`, `db` still follows the outer
+  `transaction()`; only `tx` is in the savepoint. Documented: nest with `transaction()`.

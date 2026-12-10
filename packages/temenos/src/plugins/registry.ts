@@ -1,5 +1,5 @@
 import type { AnyElysia } from 'elysia'
-import { getContext, type RequestContext } from '../context'
+import { getContext, type RequestContext, rootContext } from '../context'
 import { TemenosConfigError } from '../errors/config-error'
 import type { Logger } from '../logger/logger'
 import type { Contract, ImplementationOf } from './contracts'
@@ -56,13 +56,13 @@ const bound = new WeakMap<RequestContext, Registry>()
 
 /** Ties the current request to its app's registry (like the logger), so services find providers. */
 export function bindRegistry(context: RequestContext, registry: Registry): void {
-  bound.set(context, registry)
+  bound.set(rootContext(context), registry)
 }
 
 /** The registry of the app that is handling the current request or job. */
 export function currentRegistry(): Registry | undefined {
   const context = getContext()
-  return context ? bound.get(context) : undefined
+  return context ? bound.get(rootContext(context)) : undefined
 }
 
 /** Registers the implementation of a contract. Only one provider per contract. */

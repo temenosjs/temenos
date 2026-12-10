@@ -79,9 +79,15 @@ export interface ErrorTrackerProvider {
 }
 
 export interface DatabaseProvider {
-  /** The underlying client (for example a Drizzle instance). */
-  readonly client: unknown
-  transaction<T>(fn: () => Promise<T>): Promise<T>
+  /** The client the app uses (for example a Drizzle instance, wrapped with `database()` or not). */
+  readonly client: object
+  /**
+   * Opens a transaction on `client` and calls `fn` with its handle; when `outer` (an open
+   * transaction handle) is given, opens a savepoint inside it instead. Commits when `fn` resolves,
+   * rolls back (to the savepoint) when it throws, and returns or rethrows `fn`'s result.
+   * `transaction()` puts the handle into the request context, so providers do not.
+   */
+  transaction<T>(fn: (tx: unknown) => Promise<T>, outer?: unknown): Promise<T>
   ping(): Promise<void>
   migrate?(): Promise<void>
 }

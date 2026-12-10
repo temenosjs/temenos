@@ -1,8 +1,8 @@
 # Use your database
 
 `database()` wraps your Drizzle client once. After that you import `db` anywhere and write normal
-Drizzle. When your code runs inside a transaction (the next feature, `transaction()`), `db` uses it
-automatically, so services never pass a transaction around.
+Drizzle. When your code runs inside `transaction()`, `db` uses that transaction automatically, so
+services never pass a transaction around.
 
 ## Quick start
 
@@ -12,17 +12,54 @@ automatically, so services never pass a transaction around.
 `db` has exactly the type of the Drizzle client: `db.select()`, `db.insert()`, relations, raw `sql`,
 and `db.transaction()` all work and are fully typed.
 
+Then connect it to the app in `app.ts` with the Drizzle plugin, before the modules that use it:
+
+```bash
+bun add @temenos/drizzle
+```
+
+```ts include=snippets/transactions/loans.ts#app
+```
+
+## Transactions
+
+Wrap writes that belong together in `transaction()`. Every query through `db` inside it, in any
+service it calls, joins the transaction. It commits when the callback finishes and rolls back when it
+throws; the error is rethrown, so a thrown `LoanError.NOT_AVAILABLE()` still becomes a `409`.
+
+```ts include=snippets/transactions/loans.ts#service
+```
+
+A `transaction()` inside another one opens a **savepoint**. If the inner one throws, only its writes
+are undone; the outer one can catch the error and commit the rest. Above, a fine that cannot be
+charged does not stop the book from being returned:
+
+```http
+POST /loans/1/return   { "lateDays": 20 }
+
+200 { "returned": true, "fined": false }   // book returned, no fine row stored
+```
+
+If the outer transaction fails later, the inner one's writes are undone too.
+
+`transaction()` returns what the callback returns, with its type.
+
 ## How it behaves
 
 | Where the code runs | `db` uses |
 |---|---|
-| Outside a transaction | your client |
-| Inside a transaction | that transaction (same connection, same snapshot) |
-| `db.transaction(...)` inside a transaction | a savepoint, so an inner failure can roll back alone |
+| Outside a transaction | your client (each query commits on its own) |
+| Inside `transaction()` | that transaction (same connection, same snapshot) |
+| Inside a nested `transaction()` | its savepoint |
 
 Each request or job has its own transaction scope: two requests running at once never share one.
 If your app has two databases, wrap each; a transaction of one is never used by the other.
 Wrapping an already wrapped client returns it unchanged.
+
+Nested transactions started at the same time (`Promise.all([transaction(a), transaction(b)])`) run one
+after the other: savepoints share one connection, and run together one's rollback would undo the
+others. Plain queries inside one transaction also share that connection, so don't run them in
+parallel there; `await` them one by one.
 
 ## Test it against Postgres
 
@@ -38,9 +75,13 @@ skip, with a message, when it is not reachable.
 | Symptom | Cause | Fix |
 |---|---|---|
 | Writes are not rolled back | Used the raw Drizzle client instead of `db` | Import the wrapped `db` everywhere |
+| `transaction() needs a database, but no Database provider is installed` | The Drizzle plugin is not added | `app.use(drizzle(db))` in `app.ts`, before the modules |
+| `transaction() was called outside a request or job run` | Called at startup or from a script | Call it from a route handler, a service, or a job |
+| Inner `db.transaction(async (tx) => …)` writes ignore its rollback when you use `db` inside | `db` follows `transaction()`, not Drizzle's own callback argument | Nest with `transaction()` instead |
 | Type of `db` differs from Drizzle's | Wrapped a different object than `drizzle(...)` | Pass the result of `drizzle(...)` straight in |
 
 ## Related
 
-- Transactions (`transaction()`)
+- Plugins (`@temenos/drizzle`)
+- Request context
 - Testing (`temenos/testing`)

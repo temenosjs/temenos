@@ -1,5 +1,5 @@
 import type { RequestContext } from '../context'
-import { getContext } from '../context'
+import { getContext, rootContext } from '../context'
 import { createLogger, type Logger } from './logger'
 
 export { createLogger, LEVELS, type Logger, type LogLevelSetting } from './logger'
@@ -10,12 +10,12 @@ const bound = new WeakMap<RequestContext, Logger>()
 
 /** Ties the current request to its app's logger, so `logger` in services uses the app's settings. */
 export function bindLogger(context: RequestContext, logger: Logger): void {
-  bound.set(context, logger)
+  bound.set(rootContext(context), logger)
 }
 
 function current(): Logger {
   const context = getContext()
-  return (context && bound.get(context)) ?? fallback
+  return (context && bound.get(rootContext(context))) ?? fallback
 }
 
 /** A child created outside a request still follows the app that is running when it logs. */
