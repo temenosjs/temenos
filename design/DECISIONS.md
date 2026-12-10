@@ -1162,3 +1162,19 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
   `max_connections=300`. Worth remembering: a DB test failing for no obvious reason may be this.
 - Not in this task: `tmn db seed` wiring (Phase 6), `t.users.create()`, `t.time` and
   `t.webhooks` (DESIGN §20, later phases).
+
+## ADR-033: Database health check (Phase 2)
+
+- Date: 2026-12-10
+- Status: accepted. No public API change: `definePlugin`'s `health` field (ADR-018) and the
+  registry's `checkHealth` already existed; this is the piece ADR-025 deferred ("No `health` yet:
+  it comes with the `/ready` task").
+- Decision: `drizzle(db)` declares `health` as the same `ping` its `Database` provider exposes —
+  one `select 1`. `checkHealth()` reports `{ plugin: 'drizzle', ok: false, error }` when it throws,
+  with the driver's own message, so a failing database says why rather than just failing.
+- **`/ready` itself is a Phase 5 task.** The route does not exist yet; this task supplies what it
+  will read, and `checkHealth()` already walks every started plugin's `health`. Phase 5 turns that
+  into the route and decides the status code (503) and whether the body names the plugins.
+- Tested against real Postgres both ways: reachable → `ok: true`; a client pointed at a dead port →
+  `ok: false` with the reason. Only *started* plugins are checked, so the test makes one request
+  first — plugins start on the first request or `listen`, whichever comes first (DESIGN §19).

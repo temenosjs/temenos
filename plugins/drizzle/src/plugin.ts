@@ -23,6 +23,10 @@ export interface DrizzleClient {
  * export const app = createApp().use(drizzle(db)).use(loanRoutes)
  */
 export function drizzle(db: DrizzleClient) {
+  /** One round trip to the database; `/ready` reports what it throws. */
+  const ping = async () => {
+    await db.execute(sql`select 1`)
+  }
   return definePlugin({
     name: 'drizzle',
     temenos: '^0',
@@ -32,11 +36,11 @@ export function drizzle(db: DrizzleClient) {
         client: db,
         // a Drizzle transaction's own `.transaction()` opens a savepoint
         transaction: (fn, outer) => ((outer as DrizzleClient | undefined) ?? db).transaction(fn),
-        ping: async () => {
-          await db.execute(sql`select 1`)
-        },
+        ping,
         // unique → 409 DUPLICATE, foreign key → 409 REFERENCE_ERROR, not-null/check → 400
         classify: postgresClassifier(() => db._?.fullSchema),
       }),
+    // `/ready` answers 503 when this throws, so a load balancer stops sending traffic
+    health: ping,
   })()
 }

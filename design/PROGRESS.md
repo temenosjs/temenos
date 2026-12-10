@@ -74,7 +74,7 @@ provider, and passing behavior tests for every Phase 1 default.
 - [x] `fromTable` (drizzle-typebox or successor), `listQuery`, `paginate`
 - [x] `resource()`: `access`, `hide`, `filter`, `sort`, `search`, `input`, `operations`, overrides
 - [x] `defineSeed`, `defineFactory`, `testApp({ database: 'rollback' })`
-- [ ] DB health check into `/ready`
+- [x] DB health check into `/ready`
 
 **Exit (fixtures, real Postgres):** CRUD via `resource()` and custom service logic; duplicate →
 409 DUPLICATE; mapped constraint → custom code; concurrent update → 409 STALE_VERSION; soft-deleted
@@ -275,3 +275,7 @@ without the user writing code; findings fed back into the skills.
   `max_connections=300`: 77 concurrent test files with pooled clients exceeded the default 100 and
   failed 9 unrelated tests with "sorry, too many clients already".
   Next: DB health check into `/ready`, then the Phase 2 exit review.
+- 2026-12-10: Phase 2: DB health check done (ADR-033) — `drizzle(db)` declares `health` (one
+  `select 1`), which `checkHealth()` already collects from every started plugin. The `/ready`
+  route itself is a Phase 5 task; this supplies what it will read. **Every Phase 2 task is now
+  checked**: next is the phase exit review against the exit criteria (real Postgres).
