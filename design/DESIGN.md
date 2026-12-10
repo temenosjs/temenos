@@ -47,12 +47,12 @@ the code stays plain TypeScript and Elysia stays visible underneath.
 | App | `createApp`, `env` (`defineEnv`) |
 | HTTP | `routes`, `resource`, `t` (Elysia's `t` + extras) |
 | Errors | `errors`, `HttpException`, all built-in exceptions, `HttpStatus` |
-| Data | `database`, `transaction`, `paginate`, `listQuery` (from `temenos/schemas`) |
+| Data | `database`, `transaction`; `listQuery` (from `temenos/schemas`); `fromTable`, `paginate` (from `@temenos/drizzle`) |
 | Background | `event`, `emit`, `on`, `job`, `cron`, `queue` |
 | Services | `mail`, `sms`, `storage`, `cache`, `logger`, `http` |
 | Request context | `currentUser` (the logged-in user or `null`, for public routes and background code) |
 | Plugins | `definePlugin`, `provider` (read a contract's implementation), contract objects (`Mail`, `Sms`, `Storage`, `Cache`, `Queue`, `Auth`, `Database`, `ErrorTracker`) |
-| Schemas | `temenos/schemas`: `Phone`, `Email`, `Url`, `IdParam`, `Pagination`, `DateRange`, `Money`, `rupees`, `formatMoney`, `paginated`, `fromTable`, `listQuery`, `StoredFile` |
+| Schemas | `temenos/schemas`: `Phone`, `Email`, `Url`, `IdParam`, `Pagination`, `DateRange`, `Money`, `rupees`, `formatMoney`, `paginated`, `listQuery`, `StoredFile` |
 | Time | `temenos/time`: `localDay`, `localHour`, `formatLocal`, `addMinutes`, `hoursUntil`, `hoursBefore`, `isOnTheHour` |
 | Testing | `temenos/testing`: `testApp`, `testModule`, `testPlugin`, `defineFactory` |
 | CLI config | `temenos/cli`: `defineProjectConfig` |
@@ -314,9 +314,11 @@ Thrown errors are **not** discovered by scanning code. Modules list them once.
 - Common schemas: `Phone({ country: 'IN' })` normalizes to E.164; `Email` lowercases+trims;
   `IdParam` (uuid); `Pagination` (`page`, `limit` default 20 max 100); `DateRange`; `Money`.
 - Helpers: `transform(schema, fn)` (custom field transform), `refine(schema, rules)` (cross-field
-  rules, errors reported in `fields`), `fromTable(table, { omit, overrides })` (via `drizzle-typebox`),
+  rules, errors reported in `fields`),
   `listQuery(schema, { filter, sort, search, range })` (allowlisted `?filter[x]=`, `?sort=-createdAt`),
   `paginated(schema)` → `{ data, meta: { page, limit, total, totalPages } }`.
+  `fromTable(table, { mode, omit, overrides })` (via `drizzle-typebox`) is in `@temenos/drizzle`:
+  core stays free of any ORM (ADR-024, ADR-028).
 - Schema flags: `pii: true` (redact in logs/error reports, include in data export/deletion),
   `encrypt: true` (encrypted at rest via `encrypted()` column), `secret: true` (env).
 - No global response envelope; lists use `paginated()`.
@@ -340,7 +342,8 @@ export const db = database(drizzle({ client: new SQL(env.DATABASE_URL), schema }
   `@temenos/drizzle/columns`; resolves the app's database with `provider(Database)`).
 - `notDeleted(table)` filters a hand-written query of a `softDelete()` table; `resource()` and
   `paginate()` filter on their own.
-- `paginate(table, query, { where })` applies listQuery filters/sort/search/pagination.
+- `paginate(table, query, { where, filter, sort, search, range })` (from `@temenos/drizzle`) applies
+  what `listQuery` accepted, hides `softDelete()` rows, and returns the `paginated()` body.
 - Seeds: `defineSeed`; test factories: `defineFactory` (in `temenos/testing`).
 - `tmn db generate | migrate | seed | studio` delegate to the provider (drizzle-kit).
 - `doctor` warns about dangerous migrations (dropping used columns, locking large tables).

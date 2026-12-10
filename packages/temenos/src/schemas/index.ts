@@ -1,5 +1,6 @@
 export { DateRange, IdParam, Pagination, paginated } from './common'
 export { Email } from './email'
+export { type ListQueryOptions, listQuery } from './list-query'
 export { type FormatMoneyOptions, formatMoney, Money, rupees } from './money'
 export { Phone, type PhoneOptions } from './phone'
 export { type RefineRule, refine } from './refine'

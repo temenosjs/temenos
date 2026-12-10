@@ -52,6 +52,8 @@ src/modules/<name>/<name>.routes.ts | .service.ts | .schema.ts | .test.ts
 - Soft delete filters itself only in `resource()` and `paginate()`: in a query you write, add `notDeleted(table)` to the `where`, or deleted rows come back.
 - Rows two people may edit at once: add `...version()` and write with `updateVersioned(table, { id, version }, changes)` — the client sends back the `version` it read and a late write gets `409 STALE_VERSION`. Never read-then-update without it.
 - `provider(Contract)` reads an installed provider (for plugin and library code). Application code uses `mail`, `sms`, `cache`, `storage` and `transaction()` instead.
+- List routes: never hand-write paging. `fromTable(table)` for the row schema (`{ mode: 'insert', omit: [...] }` for a create input), `listQuery(Row, opts)` as the route's `query`, `paginated(Row)` as its `response`, and `paginate(table, query, opts)` as the handler — `fromTable`/`paginate` from `@temenos/drizzle`, `listQuery`/`paginated` from `temenos/schemas`.
+- Keep the `filter`/`sort`/`search`/`range` lists in ONE `as const` object passed to both `listQuery` and `paginate`. Nothing is filterable or sortable unless listed, and a field left off is silently ignored, never an error.
 
 ## Commands
 tmn dev · tmn test · tmn routes · tmn doctor · tmn db generate · tmn db migrate · tmn build --binary

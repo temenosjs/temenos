@@ -93,6 +93,7 @@ logged in — a job, a seed, a script. The user table's `id` must be text, like 
 
 ## Related
 
+- List routes (`fromTable`, `listQuery`, `paginate`)
 - Database (`database()`, `transaction()`)
 - Errors
 - Common schemas (`Money`, `rupees`, `formatMoney`)

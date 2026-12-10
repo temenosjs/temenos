@@ -71,7 +71,7 @@ provider, and passing behavior tests for every Phase 1 default.
       400; `constraint` mapping from `errors({...})`
 - [x] Columns: `timestamps`, `softDelete` (auto-filter), `version` + `updateVersioned`, `money`,
       `encrypted` (key handling finished in Phase 3), `audited`
-- [ ] `fromTable` (drizzle-typebox or successor), `listQuery`, `paginate`
+- [x] `fromTable` (drizzle-typebox or successor), `listQuery`, `paginate`
 - [ ] `resource()`: `access`, `hide`, `filter`, `sort`, `search`, `input`, `operations`, overrides
 - [ ] `defineSeed`, `defineFactory`, `testApp({ database: 'rollback' })`
 - [ ] DB health check into `/ready`
@@ -217,3 +217,11 @@ without the user writing code; findings fed back into the skills.
   needs and Phase 4's plugins will need too. The soft-delete auto-filter lands with `paginate()` and
   `resource()`: Drizzle has no global filter, so hand-written queries use `notDeleted(table)`.
   Next: `fromTable` (check for a drizzle-typebox successor), `listQuery`, `paginate`.
+- 2026-12-10: Phase 2: `fromTable` / `listQuery` / `paginate` done (ADR-028). `drizzle-typebox` 0.3.3
+  is still the latest stable (a 1.0.0-beta exists under the `beta` tag); VERSIONS.md updated.
+  `listQuery` stays in `temenos/schemas`; `fromTable` and `paginate` moved to `@temenos/drizzle`
+  with the owner's approval (DESIGN §3, §10, §11 updated) — core must not import an ORM (ADR-024).
+  Found and handled: Elysia does not parse `?filter[x]=` (folded in `elysia/validation.ts`),
+  drizzle-typebox needs Elysia's TypeBox instance or dates do not validate, and it maps every
+  `customType` to `t.Any()`. The `softDelete()` auto-filter ADR-027 deferred now lands in
+  `paginate()`. Next: `resource()`.

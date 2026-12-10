@@ -3,6 +3,7 @@ import { type ValidationIssue, ValidationIssuesError } from '../validation/issue
 import { friendlyMessage } from '../validation/messages'
 import { isTypeBoxSchema, type TypeBoxSchema, trimBySchema } from '../validation/trim'
 import { errorResponse } from './error-response'
+import { foldBracketKeys, nestedQueryFields } from './list-query'
 
 interface RawError {
   path: string
@@ -82,6 +83,8 @@ function failure(
  */
 export function validationDefaults<const App extends Elysia>(app: App): App {
   const trimTargets = new Map<string, ['body' | 'query' | 'params', TypeBoxSchema][]>()
+  /** Query fields declared as objects, per route: `listQuery`'s `?filter[field]=` folds into them. */
+  const nestedQuery = new Map<string, Set<string>>()
   return app
     .onTransform({ as: 'global' }, (ctx) => {
       const c = ctx as unknown as {
@@ -106,7 +109,10 @@ export function validationDefaults<const App extends Elysia>(app: App): App {
           if (isTypeBoxSchema(schema)) schemas.push([part, schema])
         }
         trimTargets.set(key, schemas)
+        nestedQuery.set(key, nestedQueryFields(route?.hooks?.query))
       }
+      const nested = nestedQuery.get(key)
+      if (nested?.size && c.query !== undefined) c.query = foldBracketKeys(c.query, nested)
       for (const [part, schema] of schemas) {
         if (c[part] !== undefined) c[part] = trimBySchema(schema, c[part])
       }

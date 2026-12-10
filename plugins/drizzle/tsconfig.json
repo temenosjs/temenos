@@ -6,6 +6,7 @@
     // tests and typecheck use core's source, so app and plugin share one copy of temenos
     "paths": {
       "temenos": ["../../packages/temenos/src/index.ts"],
+      "temenos/schemas": ["../../packages/temenos/src/schemas/index.ts"],
       "temenos/testing": ["../../packages/temenos/src/testing/index.ts"]
     }
   },

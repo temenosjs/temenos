@@ -784,3 +784,57 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
 - Not in this task: the `resource()` / `paginate()` side of the soft-delete filter and of
   `STALE_VERSION` (their own tasks), key rotation and the `crypto` service (Phase 3), `audited()`
   writing a full history table (not in DESIGN; `audited` records who, `timestamps` records when).
+
+## ADR-028: `listQuery()`, `fromTable()` and `paginate()` (Phase 2)
+
+- Date: 2026-12-10
+- Status: accepted. Moves two names out of core, **approved by the owner before implementation**;
+  DESIGN §3, §10 and §11 updated. Additions marked below can be vetoed.
+- Versions checked: `drizzle-typebox` **0.3.3** is still the latest stable release (not deprecated;
+  peers `drizzle-orm >=0.36.0`, `@sinclair/typebox >=0.34.8`, both satisfied by what is installed).
+  A `1.0.0-beta` line exists under the `beta` tag as part of the Drizzle v1 beta; not used.
+- Verified (Elysia 1.4.32, drizzle-typebox 0.3.3):
+  1. Elysia does **not** parse `?filter[year]=1925` into an object: the query carries the flat key
+     `'filter[year]'`, which validation then strips as unknown. Temenos has to fold it.
+  2. `createSchemaFactory({ typeboxInstance: t })` with **Elysia's** `t` is required: the default
+     instance emits `{ type: 'Date' }` for a timestamp, which Elysia does not accept, while the
+     factory emits Elysia's `t.Date()` union (Date, ISO string, date, number).
+  3. drizzle-typebox maps every `customType` column to `t.Any()` (`dataType === 'custom'`), so
+     `encrypted()` columns would be unvalidated.
+  4. `t.Optional(t.Integer({ default: 1 }))` keeps the default at run time **and** frees clients from
+     sending the field; without `t.Optional` an Eden client must pass `page` and `limit`.
+- Decisions:
+  1. **Placement:** `listQuery` is pure TypeBox and stays in `temenos/schemas`. `fromTable` and
+     `paginate` move to **`@temenos/drizzle`** (DESIGN §3 said core). `fromTable` is specified as
+     "via drizzle-typebox", whose peer is `drizzle-orm`, and `paginate` builds Drizzle queries;
+     keeping them in core would reverse ADR-024's "core never imports Drizzle" and block a future
+     Kysely or Prisma provider from supplying its own. The plugin now also peers on
+     `@sinclair/typebox` and depends on `drizzle-typebox`.
+  2. **`?filter[x]=` is folded in `src/elysia/validation.ts`**, in the `onTransform` that already
+     caches per-route schemas: keys matching `field[property]` are folded into `field` when the query
+     schema declares `field` as an object. Keys for anything else are left alone, so they are
+     stripped as the unknown fields they are. An Eden client sending `{ filter: { year: 1925 } }`
+     serializes to the same thing and works end to end (test).
+  3. **A filter, sort field or search column that is not allowlisted is ignored, not rejected**
+     (`?filter[title]=` on a route that allows only `year` returns unfiltered results, and `sort`
+     outside the list is a 400 because it is a union of literals). Ignoring matches DESIGN §10's
+     "strip unknown input fields"; it is deliberate, and documented so nobody reads a full list as a
+     filtered one.
+  4. **`listQuery` adds only what you ask for**: with no options it is just `page` and `limit`.
+     `filter` types come from the item schema, so `?filter[year]=abc` is a `400 VALIDATION_FAILED`;
+     booleans become `t.BooleanString()` because Elysia coerces numbers inside a nested object but
+     not booleans. `sort` is a union of `field` and `-field` literals, so the API reference lists the
+     allowed values. **Addition (not named in DESIGN):** the search parameter is `?search=`, and
+     `range` names one date column, adding `?from=` and `?to=`.
+  5. **`fromTable(table, { mode, omit, overrides })`.** **Addition: `mode`** (`'select'` default,
+     `'insert'`, `'update'`), without which a create input cannot be built. Custom columns stored as
+     text (`encrypted()`) are described as `t.String()` instead of `t.Any()`; other custom columns
+     still need an `overrides` entry, and that is documented. Columns are **not** auto-omitted in
+     insert mode: `omit` stays explicit, as DESIGN has it.
+  6. **`paginate(table, query, options)`** takes the same `filter` / `sort` / `search` / `range`
+     lists given to `listQuery` (the documented pattern is one `as const` object shared by both), so
+     a client can never reach a column the route did not allow. It hides `softDelete()` rows through
+     `notDeleted(table)` — this is the auto-filter ADR-027 deferred — counts with one `count(*)`
+     query, and returns the `paginated()` body. Search is `ilike '%term%'` across the listed columns.
+- Not in this task: `resource()` (its own task) wiring these together, cursor pagination (DESIGN §25),
+  full-text search ranking, and `fromTable` on views or enums (drizzle-typebox supports both).
