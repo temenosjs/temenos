@@ -7,6 +7,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./columns": {
+      "types": "./dist/columns/index.d.ts",
+      "import": "./dist/columns/index.js"
     }
   },
   "files": [
@@ -26,7 +30,7 @@
   "license": "MIT",
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
-    "build": "rm -rf dist && bun build ./src/index.ts --outdir dist --target bun --packages external --tsconfig-override tsconfig.build.json && tsc -p tsconfig.build.json",
+    "build": "rm -rf dist && bun build ./src/index.ts ./src/columns/index.ts --outdir dist --target bun --packages external --tsconfig-override tsconfig.build.json && tsc -p tsconfig.build.json",
     "pack:check": "npm pack --dry-run"
   },
   "devDependencies": {

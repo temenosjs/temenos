@@ -82,6 +82,7 @@ skip, with a message, when it is not reachable.
 
 ## Related
 
+- Column helpers (`timestamps`, `softDelete`, `version`, `money`, `encrypted`, `audited`)
 - Plugins (`@temenos/drizzle`)
 - Request context
 - Testing (`temenos/testing`)

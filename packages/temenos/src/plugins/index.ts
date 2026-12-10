@@ -25,3 +25,4 @@ export {
   type PluginDefinition,
   type PluginMeta,
 } from './define-plugin'
+export { provider } from './provider'

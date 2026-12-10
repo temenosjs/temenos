@@ -7,7 +7,7 @@ const root = join(import.meta.dir, '..')
 
 // The tsconfig `paths` that let tests share core's source made `bun build` bundle a second copy of
 // temenos into the plugin (two registries: the provider would never be found in a user's app).
-it('the build imports temenos instead of bundling it', () => {
+it('every entry point imports temenos instead of bundling it', () => {
   const script = (
     JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
       scripts: { build: string }
@@ -20,9 +20,12 @@ it('the build imports temenos instead of bundling it', () => {
     args[args.indexOf('--outdir') + 1] = out
     const result = Bun.spawnSync(['bun', ...args], { cwd: root })
     expect(result.exitCode).toBe(0)
-    const code = readFileSync(join(out, 'index.js'), 'utf8')
-    expect(code).toContain('from "temenos"')
-    expect(code).not.toContain('function definePlugin')
+    for (const entry of ['index.js', 'columns/index.js']) {
+      const code = readFileSync(join(out, entry), 'utf8')
+      expect(code).toContain('from "temenos"')
+      expect(code).not.toContain('function definePlugin')
+      expect(code).not.toContain('function database(')
+    }
   } finally {
     rmSync(out, { recursive: true, force: true })
   }

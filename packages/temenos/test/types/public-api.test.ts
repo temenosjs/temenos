@@ -44,6 +44,7 @@ it('exports exactly the public API (runtime values)', () => {
     'errors',
     'logger',
     'mail',
+    'provider',
     'routes',
     'sms',
     'storage',

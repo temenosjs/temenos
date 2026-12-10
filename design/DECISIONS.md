@@ -735,3 +735,52 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
      still sees the raw driver error.
 - Not in this task: automatic OpenAPI documentation of `409 DUPLICATE`/`REFERENCE_ERROR` (not in the
   DESIGN §9 table), exclusion constraints (23P01) and other drivers/databases.
+
+## ADR-027: Column helpers, `updateVersioned()` and `provider()` (Phase 2)
+
+- Date: 2026-12-10
+- Status: accepted. One **public API addition to core** (`provider`), approved by the owner before
+  implementation; DESIGN §3 and §11 updated. The other choices are marked below and can be vetoed.
+- Context: DESIGN §11 lists the column helpers of `@temenos/drizzle/columns` (`timestamps`,
+  `softDelete`, `version`, `money`, `encrypted`, `audited`) and `updateVersioned(table, row, changes)`
+  → `409 STALE_VERSION`. The helper shapes are not specified anywhere.
+- Verified (Drizzle 0.45.4, Bun 1.4.5, Postgres 17): `customType`'s `toDriver`/`fromDriver` are
+  **synchronous**, so `crypto.subtle` (async) cannot be used; `node:crypto`'s `createCipheriv`
+  (`aes-256-gcm`) is sync under Bun and throws on a changed ciphertext. `$defaultFn` / `$onUpdateFn`
+  exist and accept `SQL`, so `sql\`null\`` is how a dynamic default writes NULL. `references()` takes
+  `() => PgColumn`.
+- Decisions:
+  1. **New subpath `@temenos/drizzle/columns`**, a second build entry point. `test/build.test.ts`
+     now checks every entry point imports `temenos` instead of bundling it (ADR-025's gotcha).
+  2. **`provider(contract)` added to core** (`temenos`), the only way a plugin could reach
+     `updateVersioned`'s database: `PluginContext` had `provide` but no read path, and
+     `currentRegistry` / `getProvider` are internal. It resolves against the app of the current
+     request or job (two apps in one process keep their own, tested) and throws a
+     `TemenosConfigError` naming the contract, like the service proxies (ADR-019). Only the throwing
+     form ships; an optional lookup waits until Phase 4 actually needs one ("contracts stay minimal").
+  3. **`timestamps()`** → `createdAt` / `updatedAt`, `timestamptz`, `mode: 'date'`, `defaultNow()`,
+     `updatedAt.$onUpdate(() => new Date())`. **`money(name)`** → `bigint({ mode: 'number' })` holding
+     minor units, matching `Money` / `rupees()` (`integer` would cap at about ₹21 million).
+  4. **`softDelete()`** → a nullable `deletedAt`. Drizzle has no global query filter, so "auto-filter"
+     can only mean *where the framework builds the query*: `resource()` and `paginate()` (their own
+     tasks) filter, hand-written queries do not. `notDeleted(table)` (addition, DESIGN §11 updated) is
+     the explicit filter; `softDeleteColumn(table)` is how the framework detects the column — by the
+     `deletedAt` property, since core cannot import the plugin.
+  5. **`version()`** → `integer` not null default 1. **`updateVersioned`** updates
+     `where id = ? and version = ?`, setting `version + 1`; no row matched → `ConflictException` with
+     code `STALE_VERSION`. A row **deleted** meanwhile gives the same 409, not a 404 (one extra query
+     to tell them apart was not worth it; documented). It uses `provider(Database).client`, so it
+     joins an open `transaction()` when the user passed the `database()` wrapper to `drizzle(db)`.
+  6. **`encrypted(name, options?)`** → `text` holding `v1:<iv>:<tag>:<ciphertext>`, each base64,
+     AES-256-GCM with a fresh 12-byte IV per write (the same value encrypts differently every time,
+     tested). A changed ciphertext throws. The `v1` prefix is the seam for Phase 3's key rotation.
+     **Provisional (Phase 3 finishes it):** the key is `options.key()` or `ENCRYPTION_KEY` from the
+     environment, 32 bytes as base64 or hex; a wrong length is a configuration error naming
+     `openssl rand -base64 32`. Encrypted columns cannot be searched, sorted or indexed in SQL.
+  7. **`audited(users)`** (shape not in DESIGN, vetoable): `createdBy` / `updatedBy` text columns
+     referencing `users.id`, filled from `currentUser()` via `$defaultFn` / `$onUpdateFn`, `null` in
+     jobs, seeds and scripts. The argument is the **user** table, which is what makes the foreign key
+     possible; its `id` must be text, like `AuthUser['id']`.
+- Not in this task: the `resource()` / `paginate()` side of the soft-delete filter and of
+  `STALE_VERSION` (their own tasks), key rotation and the `crypto` service (Phase 3), `audited()`
+  writing a full history table (not in DESIGN; `audited` records who, `timestamps` records when).

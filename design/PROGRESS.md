@@ -69,7 +69,7 @@ provider, and passing behavior tests for every Phase 1 default.
 - [x] `transaction()` with nesting (savepoints)
 - [x] DB error classifier: unique → DUPLICATE (+field), FK → REFERENCE_ERROR, not-null/check →
       400; `constraint` mapping from `errors({...})`
-- [ ] Columns: `timestamps`, `softDelete` (auto-filter), `version` + `updateVersioned`, `money`,
+- [x] Columns: `timestamps`, `softDelete` (auto-filter), `version` + `updateVersioned`, `money`,
       `encrypted` (key handling finished in Phase 3), `audited`
 - [ ] `fromTable` (drizzle-typebox or successor), `listQuery`, `paginate`
 - [ ] `resource()`: `access`, `hide`, `filter`, `sort`, `search`, `input`, `operations`, overrides
@@ -209,3 +209,11 @@ without the user writing code; findings fed back into the skills.
   `bun test` gives 418 pass, 0 skip, 0 fail (DB tests included).
 - 2026-12-10: Phase 2: `transaction()` done (ADR-025): uses the app's `Database` provider, savepoints that take turns (parallel savepoints lost data on Postgres), `@temenos/drizzle` created with `drizzle(db)`. Fixed in core: inside a transaction the app logger/registry were lost. `pack:check` still needs `npm` on this machine (checked with `bun pm pack --dry-run` instead). Next: DB error classifier.
 - 2026-12-10: Phase 2: DB error classifier done (ADR-026): provider `classify` (Postgres in `@temenos/drizzle`, SQLSTATE from `errno` or `code`), core maps to DUPLICATE/REFERENCE_ERROR/400, `constraint` entries found from the app's routes. Next: columns (`timestamps`, `softDelete`, `version` + `updateVersioned`, `money`, `encrypted`, `audited`).
+- 2026-12-10: Phase 2: columns done (ADR-027): `@temenos/drizzle/columns` with `timestamps`,
+  `softDelete` + `notDeleted`, `version` + `updateVersioned` (409 STALE_VERSION, concurrent renames
+  tested), `money`, `encrypted` (AES-256-GCM, sync `node:crypto`; key handling still provisional
+  until Phase 3) and `audited(users)`. Added to core with the owner's approval: `provider(Contract)`
+  (DESIGN §3 and §11 updated) — a plugin had no way to read a provider, which `updateVersioned`
+  needs and Phase 4's plugins will need too. The soft-delete auto-filter lands with `paginate()` and
+  `resource()`: Drizzle has no global filter, so hand-written queries use `notDeleted(table)`.
+  Next: `fromTable` (check for a drizzle-typebox successor), `listQuery`, `paginate`.

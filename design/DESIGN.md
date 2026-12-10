@@ -51,7 +51,7 @@ the code stays plain TypeScript and Elysia stays visible underneath.
 | Background | `event`, `emit`, `on`, `job`, `cron`, `queue` |
 | Services | `mail`, `sms`, `storage`, `cache`, `logger`, `http` |
 | Request context | `currentUser` (the logged-in user or `null`, for public routes and background code) |
-| Plugins | `definePlugin`, contract objects (`Mail`, `Sms`, `Storage`, `Cache`, `Queue`, `Auth`, `Database`, `ErrorTracker`) |
+| Plugins | `definePlugin`, `provider` (read a contract's implementation), contract objects (`Mail`, `Sms`, `Storage`, `Cache`, `Queue`, `Auth`, `Database`, `ErrorTracker`) |
 | Schemas | `temenos/schemas`: `Phone`, `Email`, `Url`, `IdParam`, `Pagination`, `DateRange`, `Money`, `rupees`, `formatMoney`, `paginated`, `fromTable`, `listQuery`, `StoredFile` |
 | Time | `temenos/time`: `localDay`, `localHour`, `formatLocal`, `addMinutes`, `hoursUntil`, `hoursBefore`, `isOnTheHour` |
 | Testing | `temenos/testing`: `testApp`, `testModule`, `testPlugin`, `defineFactory` |
@@ -336,7 +336,10 @@ export const db = database(drizzle({ client: new SQL(env.DATABASE_URL), schema }
 - `transaction(fn)` nests safely (savepoints) and integrates with the outbox.
 - Column helpers (`@temenos/drizzle/columns`): `timestamps()`, `softDelete()` (auto-filtered),
   `version()` (optimistic locking), `money()`, `encrypted()`, `audited(table)`.
-- `updateVersioned(table, row, changes)` → `409 STALE_VERSION` on concurrent change.
+- `updateVersioned(table, row, changes)` → `409 STALE_VERSION` on concurrent change (from
+  `@temenos/drizzle/columns`; resolves the app's database with `provider(Database)`).
+- `notDeleted(table)` filters a hand-written query of a `softDelete()` table; `resource()` and
+  `paginate()` filter on their own.
 - `paginate(table, query, { where })` applies listQuery filters/sort/search/pagination.
 - Seeds: `defineSeed`; test factories: `defineFactory` (in `temenos/testing`).
 - `tmn db generate | migrate | seed | studio` delegate to the provider (drizzle-kit).

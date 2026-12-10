@@ -48,6 +48,10 @@ src/modules/<name>/<name>.routes.ts | .service.ts | .schema.ts | .test.ts
 - Tests: `testApp(app)` / `testModule(routes, { user })` from `temenos/testing`; `t.as('member-1').loans.post({...})` is a typed client, and `t.mail.sent` / `t.sms.sent` show what would be sent. Never call real services in tests.
 - Database: create the client once as `export const db = database(drizzle(...))` and import that `db` everywhere (never the raw client), so it joins the open transaction.
 - Connect it in `app.ts` with `app.use(drizzle(db))` (`drizzle` from `@temenos/drizzle`), before the modules. Nest with `transaction()` (a savepoint), not Drizzle's `db.transaction((tx) => ...)`; `await` queries one by one inside a transaction, never `Promise.all`.
+- Columns: spread the helpers from `@temenos/drizzle/columns` into tables instead of hand-rolling them — `...timestamps()` (createdAt/updatedAt), `...softDelete()` (deletedAt), `...version()`, `...audited(users)` (createdBy/updatedBy), `money('amount')` (whole paise, with `rupees()`), `encrypted('phone')` (never searchable or sortable in SQL).
+- Soft delete filters itself only in `resource()` and `paginate()`: in a query you write, add `notDeleted(table)` to the `where`, or deleted rows come back.
+- Rows two people may edit at once: add `...version()` and write with `updateVersioned(table, { id, version }, changes)` — the client sends back the `version` it read and a late write gets `409 STALE_VERSION`. Never read-then-update without it.
+- `provider(Contract)` reads an installed provider (for plugin and library code). Application code uses `mail`, `sms`, `cache`, `storage` and `transaction()` instead.
 
 ## Commands
 tmn dev · tmn test · tmn routes · tmn doctor · tmn db generate · tmn db migrate · tmn build --binary

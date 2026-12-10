@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, spyOn } from 'bun:test'
 import { Elysia } from 'elysia'
-import { Auth, createApp, definePlugin, ErrorTracker, Mail, routes, Sms, t } from '../src'
+import { Auth, createApp, definePlugin, ErrorTracker, Mail, provider, routes, Sms, t } from '../src'
 import { checkHealth, registryOf, stopPlugins } from '../src/plugins/registry'
 import { TEMENOS_VERSION } from '../src/version'
 
@@ -363,5 +363,66 @@ describe('jobs and plugin routes', () => {
     const app = createApp(quiet).use(plugin())
     expect((await call(app, '/w')).body).toBe('w')
     expect((await call(app, '/job-probe')).body).toBe('job')
+  })
+})
+
+describe('provider(): reading a contract from a plugin', () => {
+  /** Each app's provider tags what it sent, so the test can see which one answered. */
+  const sentBy: string[] = []
+  const smsPlugin = (name: string) =>
+    definePlugin({
+      name,
+      provides: Sms,
+      setup: ({ provide }) =>
+        provide(Sms, {
+          send: async () => {
+            sentBy.push(name)
+            return undefined
+          },
+        }),
+    })
+  const sends = (name: string) =>
+    createApp(quiet)
+      .use(smsPlugin(name)())
+      .use(
+        routes('/who', { public: true }).get('/', async () => {
+          await provider(Sms).send({ to: '+91', template: 't' })
+          return 'sent'
+        }),
+      )
+
+  afterEach(() => {
+    sentBy.length = 0
+  })
+
+  it('gives the implementation of the app handling the request', async () => {
+    expect((await call(sends('sms-a'), '/who')).body).toBe('sent')
+    expect(sentBy).toEqual(['sms-a'])
+  })
+
+  it('two apps in one process keep their own provider', async () => {
+    const first = sends('sms-a')
+    const second = sends('sms-b')
+    await call(first, '/who')
+    await call(second, '/who')
+    expect(sentBy).toEqual(['sms-a', 'sms-b'])
+  })
+
+  it('says which contract is missing when no plugin provides it', async () => {
+    const app = createApp(quiet).use(
+      routes('/who', { public: true }).get('/', () => {
+        try {
+          provider(Mail)
+          return 'found'
+        } catch (error) {
+          return (error as Error).message
+        }
+      }),
+    )
+    expect((await call(app, '/who')).body).toMatch(/No Mail provider is installed/)
+  })
+
+  it('outside a request or job it says where to call it', () => {
+    expect(() => provider(Sms)).toThrow(/belongs to no app/)
   })
 })
