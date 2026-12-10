@@ -1,10 +1,13 @@
 import { type SQL, sql } from 'drizzle-orm'
 import { Database, definePlugin } from 'temenos'
+import { postgresClassifier } from './classify'
 
 /** What the plugin needs from a Drizzle client (any Postgres driver: `bun-sql`, `node-postgres`, …). */
 export interface DrizzleClient {
   transaction<T>(fn: (tx: unknown) => Promise<T>): Promise<T>
   execute(query: SQL): PromiseLike<unknown>
+  /** Drizzle's own metadata; `fullSchema` maps column names to your schema's property names. */
+  readonly _?: { readonly fullSchema?: Record<string, unknown> }
 }
 
 /**
@@ -32,6 +35,8 @@ export function drizzle(db: DrizzleClient) {
         ping: async () => {
           await db.execute(sql`select 1`)
         },
+        // unique → 409 DUPLICATE, foreign key → 409 REFERENCE_ERROR, not-null/check → 400
+        classify: postgresClassifier(() => db._?.fullSchema),
       }),
   })()
 }

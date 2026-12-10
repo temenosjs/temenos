@@ -55,6 +55,19 @@ export type ErrorResponses<Input> = [Input] extends [undefined]
       >
     }
 
+/** A factory of `errors({...})` that names a database constraint. */
+export type ConstraintFactory = ((message?: string, options?: { cause?: unknown }) => unknown) & {
+  readonly constraint: string
+}
+
+/** Error schema → the `errors()` entries with a `constraint` it documents. */
+const constraintsOf = new WeakMap<object, ConstraintFactory[]>()
+
+/** The `errors()` entries with a `constraint` behind a response schema built by `errorResponses`. */
+export function constraintFactories(schema: unknown): readonly ConstraintFactory[] {
+  return (typeof schema === 'object' && schema && constraintsOf.get(schema)) || []
+}
+
 /** Builds `{ status: schema }` for documented errors (typed responses and OpenAPI). */
 export function errorResponses<const Input extends ErrorsInput | undefined>(
   input: Input,
@@ -62,11 +75,19 @@ export function errorResponses<const Input extends ErrorsInput | undefined>(
   const result: Record<number, unknown> = {}
   if (!input) return result as never
   const byStatus = new Map<number, Set<string>>()
+  const constrained = new Map<number, ConstraintFactory[]>()
   for (const group of Array.isArray(input) ? input : [input]) {
     for (const [code, factory] of Object.entries(group as Record<string, { status: number }>)) {
       const codes = byStatus.get(factory.status) ?? new Set<string>()
       codes.add(code)
       byStatus.set(factory.status, codes)
+      const { constraint } = factory as { constraint?: unknown }
+      const callable: unknown = factory
+      if (typeof callable === 'function' && typeof constraint === 'string') {
+        const list = constrained.get(factory.status) ?? []
+        list.push(callable as ConstraintFactory)
+        constrained.set(factory.status, list)
+      }
     }
   }
   for (const [status, codes] of byStatus) {
@@ -79,6 +100,8 @@ export function errorResponses<const Input extends ErrorsInput | undefined>(
       requestId: t.String(),
       details: t.Optional(t.Unknown()),
     }) as never
+    const factories = constrained.get(status)
+    if (factories) constraintsOf.set(result[status] as object, factories)
   }
   return result as never
 }

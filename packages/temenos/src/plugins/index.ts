@@ -6,6 +6,7 @@ export {
   type Contract,
   Database,
   type DatabaseProvider,
+  type DatabaseViolation,
   ErrorTracker,
   type ErrorTrackerProvider,
   type ImplementationOf,

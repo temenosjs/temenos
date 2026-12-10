@@ -67,7 +67,7 @@ provider, and passing behavior tests for every Phase 1 default.
 
 - [x] `database()` wrapper: transaction-aware `db` via context
 - [x] `transaction()` with nesting (savepoints)
-- [ ] DB error classifier: unique → DUPLICATE (+field), FK → REFERENCE_ERROR, not-null/check →
+- [x] DB error classifier: unique → DUPLICATE (+field), FK → REFERENCE_ERROR, not-null/check →
       400; `constraint` mapping from `errors({...})`
 - [ ] Columns: `timestamps`, `softDelete` (auto-filter), `version` + `updateVersioned`, `money`,
       `encrypted` (key handling finished in Phase 3), `audited`
@@ -208,3 +208,4 @@ without the user writing code; findings fed back into the skills.
   `DOCKER_CONFIG` that has no `credsStore` and `currentContext: desktop-linux`. With Postgres up,
   `bun test` gives 418 pass, 0 skip, 0 fail (DB tests included).
 - 2026-12-10: Phase 2: `transaction()` done (ADR-025): uses the app's `Database` provider, savepoints that take turns (parallel savepoints lost data on Postgres), `@temenos/drizzle` created with `drizzle(db)`. Fixed in core: inside a transaction the app logger/registry were lost. `pack:check` still needs `npm` on this machine (checked with `bun pm pack --dry-run` instead). Next: DB error classifier.
+- 2026-12-10: Phase 2: DB error classifier done (ADR-026): provider `classify` (Postgres in `@temenos/drizzle`, SQLSTATE from `errno` or `code`), core maps to DUPLICATE/REFERENCE_ERROR/400, `constraint` entries found from the app's routes. Next: columns (`timestamps`, `softDelete`, `version` + `updateVersioned`, `money`, `encrypted`, `audited`).

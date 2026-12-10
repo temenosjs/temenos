@@ -6,7 +6,14 @@ import { HttpException, type HttpExceptionOptions } from './http-exception'
 export type ErrorEntry = readonly [
   status: number,
   message: string,
-  options?: { constraint?: string },
+  options?: {
+    /**
+     * A database constraint name. When a query breaks it, the client gets this error instead of
+     * `DUPLICATE` / `REFERENCE_ERROR` / `BAD_REQUEST`. List the `errors()` object in a module's or
+     * route's `errors` option so the app can find it.
+     */
+    constraint?: string
+  },
 ]
 
 /** What `errors({...})` returns for one entry: call it to get the exception to throw. */

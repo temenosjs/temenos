@@ -1,7 +1,11 @@
 import { Elysia } from 'elysia'
+import { violationResponse } from '../errors/database'
 import { defaultCode, HttpException } from '../errors/http-exception'
 import { REASON_PHRASES } from '../errors/http-status'
 import { reportError } from '../errors/report'
+import { Database, type DatabaseViolation } from '../plugins/contracts'
+import { currentRegistry, getProvider } from '../plugins/registry'
+import { constraintError } from './constraints'
 import { errorResponse } from './error-response'
 
 type Set = { status?: number | string; headers: Record<string, unknown> }
@@ -20,6 +24,33 @@ const ELYSIA_ERRORS: Record<string, { status: number; code: string; message: str
   INVALID_FILE_TYPE: { status: 400, code: 'BAD_REQUEST', message: 'Invalid file type' },
 }
 
+function exceptionResponse(error: HttpException, set: Set): Response {
+  if (error.status >= 500) reportError(error, error.status)
+  return errorResponse(
+    error.status,
+    {
+      message: error.message,
+      code: error.code,
+      ...(error.description !== undefined && { description: error.description }),
+      ...(error.details !== undefined && { details: error.details }),
+    },
+    set,
+  )
+}
+
+/** Asks the app's database provider whether `error` is a constraint violation. */
+function classify(error: unknown): { violation: DatabaseViolation; app: unknown } | undefined {
+  const registry = currentRegistry()
+  const provider = getProvider(registry, Database)
+  if (!registry || !provider?.classify) return undefined
+  try {
+    const violation = provider.classify(error)
+    return violation ? { violation, app: registry.app } : undefined
+  } catch {
+    return undefined // a broken classifier must not hide the original error: it becomes a 500
+  }
+}
+
 function internalError(error: unknown, set: Set): Response {
   reportError(error, 500)
   const extra = isDevelopment() && error instanceof Error ? { stack: error.stack } : {}
@@ -31,27 +62,16 @@ function internalError(error: unknown, set: Set): Response {
 }
 
 /**
- * Global error handler of `createApp()`: turns thrown `HttpException`s, Elysia's own errors and
- * anything unexpected into the standard error body. Unexpected errors answer a generic 500 (the
+ * Global error handler of `createApp()`: turns thrown `HttpException`s, Elysia's own errors,
+ * database constraint violations (through the database provider's `classify`) and anything
+ * unexpected into the standard error body. Unexpected errors answer a generic 500 (the
  * stack is added only when `NODE_ENV` is `development`) and are reported with the request id.
  * Must be installed after the validation handler, which claims validation errors first.
  */
 export const errorHandler = new Elysia({ name: 'temenos:errors' }).onError(
   { as: 'global' },
   ({ code, error, set }) => {
-    if (error instanceof HttpException) {
-      if (error.status >= 500) reportError(error, error.status)
-      return errorResponse(
-        error.status,
-        {
-          message: error.message,
-          code: error.code,
-          ...(error.description !== undefined && { description: error.description }),
-          ...(error.details !== undefined && { details: error.details }),
-        },
-        set as Set,
-      )
-    }
+    if (error instanceof HttpException) return exceptionResponse(error, set as Set)
 
     const known = typeof code === 'string' ? ELYSIA_ERRORS[code] : undefined
     if (known) {
@@ -71,6 +91,19 @@ export const errorHandler = new Elysia({ name: 'temenos:errors' }).onError(
         },
         set as Set,
       )
+    }
+
+    // a database constraint: the module's own error when one claims it, else DESIGN §9's mapping
+    const database = classify(error)
+    if (database) {
+      const { constraint } = database.violation
+      const mapped = constraint
+        ? constraintError(database.app as Parameters<typeof constraintError>[0], constraint)
+        : undefined
+      if (mapped)
+        return exceptionResponse(mapped(undefined, { cause: error }) as HttpException, set as Set)
+      const { status, body } = violationResponse(database.violation)
+      return errorResponse(status, body, set as Set)
     }
 
     return internalError(error, set as Set)

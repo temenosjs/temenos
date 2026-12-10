@@ -13,7 +13,8 @@ bun add @temenos/drizzle drizzle-orm
 
 | | |
 |---|---|
-| Contract | `Database` (client, transactions with savepoints, `ping`) |
+| Contract | `Database` (client, transactions with savepoints, `ping`, constraint errors) |
+| Errors | unique → `409 DUPLICATE`, foreign key → `409 REFERENCE_ERROR`, not-null/check → `400` (Postgres) |
 | Routes, tables, env, events | none |
 
 ## Options
@@ -48,6 +49,9 @@ await transaction(async () => {
 ```
 
 A `transaction()` inside another one is a savepoint. See the Database guide for the full behavior.
+
+Pass `schema` to Drizzle's `drizzle({ client, schema })` so constraint errors name your schema's
+fields (`memberId`) instead of columns (`member_id`). See the Errors guide.
 
 ## Testing
 

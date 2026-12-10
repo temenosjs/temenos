@@ -1,5 +1,10 @@
 import { expect, it } from 'bun:test'
-import { Database, type DatabaseProvider, transaction } from '../../src/index'
+import {
+  Database,
+  type DatabaseProvider,
+  type DatabaseViolation,
+  transaction,
+} from '../../src/index'
 
 type Eq<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
 type IsAny<T> = 0 extends 1 & T ? true : false
@@ -34,4 +39,20 @@ it('a Database provider opens a transaction, or a savepoint inside `outer`', () 
   }
   expect(Database.name).toBe('Database')
   expect(provider.client).toEqual({})
+})
+
+it('a Database provider may classify constraint violations', () => {
+  const provider: DatabaseProvider = {
+    client: {},
+    transaction: (fn) => fn({}),
+    ping: async () => {},
+    classify: (error) =>
+      error instanceof Error
+        ? { kind: 'unique', constraint: 'members_email_key', fields: ['email'] }
+        : undefined,
+  }
+  // @ts-expect-error only the four kinds Temenos maps
+  const wrong: DatabaseViolation = { kind: 'deadlock' }
+  expect(provider.classify?.(new Error('x'))?.kind).toBe('unique')
+  expect(wrong).toBeDefined()
 })

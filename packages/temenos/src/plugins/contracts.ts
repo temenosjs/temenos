@@ -90,6 +90,23 @@ export interface DatabaseProvider {
   transaction<T>(fn: (tx: unknown) => Promise<T>, outer?: unknown): Promise<T>
   ping(): Promise<void>
   migrate?(): Promise<void>
+  /**
+   * Tells whether `error` (anything a query threw) is a constraint violation, so the app answers
+   * `409 DUPLICATE`, `409 REFERENCE_ERROR` or `400` instead of a 500. Return `undefined` for any
+   * other error. Must not throw.
+   */
+  classify?(error: unknown): DatabaseViolation | undefined
+}
+
+/** A constraint violation, as a database provider's `classify` reports it. */
+export interface DatabaseViolation {
+  readonly kind: 'unique' | 'foreign-key' | 'not-null' | 'check'
+  /** The constraint's name, when the database gives one (not for not-null). */
+  readonly constraint?: string
+  /** The fields involved: API property names when the provider knows them, else column names. */
+  readonly fields?: readonly string[]
+  /** Foreign key only: `true` when a row that others still reference was deleted or changed. */
+  readonly referenced?: boolean
 }
 
 export interface AuthProvider {

@@ -695,3 +695,43 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
   the DB health check.
 - Known limit: inside Drizzle's own `db.transaction(async (tx) => ...)`, `db` still follows the outer
   `transaction()`; only `tx` is in the savepoint. Documented: nest with `transaction()`.
+
+## ADR-026: Database error classifier (Phase 2)
+
+- Date: 2026-12-10
+- Status: accepted (follows DESIGN §9/§11; the owner can veto the choices marked below)
+- Context: DESIGN §9 maps unique → `409 DUPLICATE` (+ `field`), foreign key → `409 REFERENCE_ERROR`,
+  not-null/check → `400 BAD_REQUEST`, and `errors({ X: [.., .., { constraint }] })` wins over that
+  mapping. §11 puts an "error classifier" in the `Database` contract.
+- Verified (Postgres 17, Bun `SQL`, Drizzle 0.45.4): Drizzle wraps the driver error in
+  `DrizzleQueryError` with the `PostgresError` as `cause`. Bun puts the SQLSTATE in **`errno`**
+  (`code` is `ERR_POSTGRES_SERVER_ERROR`); node-postgres/postgres.js use `code`. Unique and foreign-key
+  errors give `constraint`, `table` and `detail: 'Key (email)=(ann@…) already exists.'` (the value is
+  user data); not-null gives `column` and no constraint; a delete still referenced says
+  `is still referenced` and reports the *referencing* table.
+- Decisions:
+  1. **Split:** the provider classifies, core maps. `DatabaseProvider.classify?(error) →
+     DatabaseViolation | undefined` (`kind`, `constraint?`, `fields?`, `referenced?`; new exported type
+     `DatabaseViolation`). The global error handler asks the current app's provider for errors that
+     are not `HttpException`s or Elysia errors; a throwing classifier is ignored (the error stays a 500).
+  2. **Postgres classifier in `@temenos/drizzle`:** SQLSTATE 23505/23503/23502/23514 from `errno` or
+     `code`, searched through up to 4 levels of `cause`; columns parsed from `detail`'s `Key (...)`
+     (quotes stripped, values dropped) or `column`; mapped to the property names of the schema given
+     to `drizzle({ schema })` (`db._.fullSchema`, `getTableColumns`), else column names.
+  3. **Bodies (wording not in DESIGN):** `field` when exactly one field; several → `details.fields`.
+     Messages: "A record with this email already exists", "memberId refers to a record that does not
+     exist", "This record is still used by other records" (no field: it would name the other table's
+     key), "name is required", "A value is not allowed". Never the clashing values, constraint or table
+     names. Violations are 4xx: not sent to the error tracker.
+  4. **Finding the `constraint` entry without global state:** `errorResponses()` (which builds the
+     module/route `errors` schemas) records the factories that have a `constraint` in a `WeakMap` keyed
+     by the schema object. On a violation, the handler walks the app's routes (`hooks.response` and
+     `hooks.standaloneValidator[].response`; route-level `errors` macros land in the latter), caches
+     constraint → factory per app (rebuilt when routes are added), and throws that factory's exception
+     with the database error as `cause`. Consequence: an `errors()` object only used in services and
+     never listed in an `errors` option is not found (the docs and AI kit say to list it; listing it
+     also documents and types the code). First declaration wins if two entries name one constraint.
+  5. Mapping happens in the HTTP error handler. A service that wants to react to a violation itself
+     still sees the raw driver error.
+- Not in this task: automatic OpenAPI documentation of `409 DUPLICATE`/`REFERENCE_ERROR` (not in the
+  DESIGN §9 table), exclusion constraints (23P01) and other drivers/databases.
