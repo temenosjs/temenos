@@ -15,3 +15,18 @@ bun --cpu-prof --cpu-prof-md --cpu-prof-interval=200 spikes/profile/variant.ts r
 
 `alloc.ts` settles the heap with five GC passes before measuring: Bun needs more than one cycle to
 clear WeakMap entries, and a single pass makes normal churn look like a leak.
+
+## The finding
+
+`bisect.ts` isolates what made `validationDefaults` cost ~0.95 µs/request: its `onError` handler
+rest-spread the context and passed it into a call, so Elysia built the whole context — cookie jar
+included — for every request. Rest-spreading and only reading it is free; passing it on is not.
+
+```
+plain            0.530
+rest-unused      0.545   +0.015   rest spread, never passed on
+rest-passed-on   1.391   +0.861   what Temenos did
+named            0.550   +0.020   the fix: name the properties the call needs
+```
+
+**Rule:** in a hook, name every context property the handler uses; never rest-spread it and pass it on.

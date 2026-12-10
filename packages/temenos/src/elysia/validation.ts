@@ -85,55 +85,60 @@ export function validationDefaults<const App extends Elysia>(app: App): App {
   const trimTargets = new Map<string, ['body' | 'query' | 'params', TypeBoxSchema][]>()
   /** Query fields declared as objects, per route: `listQuery`'s `?filter[field]=` folds into them. */
   const nestedQuery = new Map<string, Set<string>>()
-  return app
-    .onTransform({ as: 'global' }, (ctx) => {
-      const c = ctx as unknown as {
-        route: string
-        request: Request
-        body: unknown
-        query: unknown
-        params: unknown
-      }
-      const key = `${c.request.method} ${c.route}`
-      let schemas = trimTargets.get(key)
-      if (schemas === undefined) {
-        // looked up once per route, not per request
-        const route = (
-          app as unknown as {
-            routes: { method: string; path: string; hooks?: Record<string, unknown> }[]
-          }
-        ).routes.find((r) => r.method === c.request.method && r.path === c.route)
-        schemas = []
-        for (const part of ['body', 'query', 'params'] as const) {
-          const schema = route?.hooks?.[part]
-          if (isTypeBoxSchema(schema)) schemas.push([part, schema])
+  return (
+    app
+      .onTransform({ as: 'global' }, (ctx) => {
+        const c = ctx as unknown as {
+          route: string
+          request: Request
+          body: unknown
+          query: unknown
+          params: unknown
         }
-        trimTargets.set(key, schemas)
-        nestedQuery.set(key, nestedQueryFields(route?.hooks?.query))
-      }
-      const nested = nestedQuery.get(key)
-      if (nested?.size && c.query !== undefined) c.query = foldBracketKeys(c.query, nested)
-      for (const [part, schema] of schemas) {
-        if (c[part] !== undefined) c[part] = trimBySchema(schema, c[part])
-      }
-    })
-    .onError({ as: 'global' }, ({ code, error, set, ...request }) => {
-      if (error instanceof ValidationIssuesError) return failure(error.issues, set as never)
-      if (code !== 'VALIDATION') return
-      const e = error as unknown as { type?: string; all?: RawError[] }
-      if (e.type === 'response') return // a bug in the handler, not the client's fault
-      if (e.type === 'property') {
-        const issue = locatePropertyError(
-          e as { value?: unknown; valueError?: RawError },
-          request as never,
-        )
-        if (issue) return failure([issue], set as never)
-      }
-      // a missing body fails every required property at once; say it once instead
-      const sent = (request as { request?: Request }).request?.headers.get('content-type')
-      if (e.type === 'body' && ((e as { value?: unknown }).value === undefined || !sent)) {
-        return failure([{ path: 'body', message: 'Request body is required' }], set as never)
-      }
-      return failure(toIssues(e), set as never)
-    }) as unknown as App
+        const key = `${c.request.method} ${c.route}`
+        let schemas = trimTargets.get(key)
+        if (schemas === undefined) {
+          // looked up once per route, not per request
+          const route = (
+            app as unknown as {
+              routes: { method: string; path: string; hooks?: Record<string, unknown> }[]
+            }
+          ).routes.find((r) => r.method === c.request.method && r.path === c.route)
+          schemas = []
+          for (const part of ['body', 'query', 'params'] as const) {
+            const schema = route?.hooks?.[part]
+            if (isTypeBoxSchema(schema)) schemas.push([part, schema])
+          }
+          trimTargets.set(key, schemas)
+          nestedQuery.set(key, nestedQueryFields(route?.hooks?.query))
+        }
+        const nested = nestedQuery.get(key)
+        if (nested?.size && c.query !== undefined) c.query = foldBracketKeys(c.query, nested)
+        for (const [part, schema] of schemas) {
+          if (c[part] !== undefined) c[part] = trimBySchema(schema, c[part])
+        }
+      })
+      // Name every context property this handler uses. A rest spread (`...request`) that is then
+      // passed on makes Elysia build the whole context for *every* request, cookie jar included:
+      // about 0.9 µs per request on a route that never looks at a cookie (ADR-030).
+      .onError({ as: 'global' }, ({ code, error, set, query, params, request }) => {
+        if (error instanceof ValidationIssuesError) return failure(error.issues, set as never)
+        if (code !== 'VALIDATION') return
+        const e = error as unknown as { type?: string; all?: RawError[] }
+        if (e.type === 'response') return // a bug in the handler, not the client's fault
+        if (e.type === 'property') {
+          const issue = locatePropertyError(e as { value?: unknown; valueError?: RawError }, {
+            query,
+            params,
+          })
+          if (issue) return failure([issue], set as never)
+        }
+        // a missing body fails every required property at once; say it once instead
+        const sent = request?.headers.get('content-type')
+        if (e.type === 'body' && ((e as { value?: unknown }).value === undefined || !sent)) {
+          return failure([{ path: 'body', message: 'Request body is required' }], set as never)
+        }
+        return failure(toIssues(e), set as never)
+      }) as unknown as App
+  )
 }

@@ -932,7 +932,8 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
 ## ADR-030: Where the per-request cost actually is (profiling spike, Phase 5)
 
 - Date: 2026-12-10
-- Status: **proposed** — findings and recommended fixes. No framework code changed.
+- Status: **accepted (by the owner).** Fix 2 implemented (see "What fix 2 turned out to be" at the
+  end); fixes 1, 3, 4 and 5 are not taken.
 - Spike: `spikes/profile/` (`variant.ts` one variant per process, `run.sh`, `alloc.ts`), Bun 1.4.5,
   Elysia 1.4.32, `taskset -c 0`, best of 5 × 50k requests, CPU profiles with
   `bun --cpu-prof --cpu-prof-md`.
@@ -1001,5 +1002,37 @@ request of an app that never uses them is wrong regardless of the microseconds.
   **fix 3** opportunistically, since checking the level first is better code either way. Leave 1, 4
   and 5: 1 adds a config-dependent code path for a case (logging off) that production does not run,
   and 4 and 5 are worth 0.2 µs together. Do not reopen route-level compilation.
-- Not in this spike: changing framework code (out of scope by the request), the socket-vs-in-process
-  difference beyond confirming it is ~0.9 µs, and Elysia's own cookie-inference rules upstream.
+- Not in this spike: the socket-vs-in-process difference beyond confirming it is ~0.9 µs, and
+  Elysia's own context-inference rules upstream.
+
+### What fix 2 turned out to be (implemented)
+
+The spike could not isolate the trigger; bisecting the real module found it. It was **not** the
+`onTransform` (+0.09 µs on its own) but one line of the `onError` handler:
+
+```ts
+.onError({ as: 'global' }, ({ code, error, set, ...request }) => {
+  …
+  const issue = locatePropertyError(e, request as never)   // the whole context, passed on
+```
+
+Elysia decides per route what to put in the context. A rest spread that is only *read* is free
+(+0.015 µs); one that **escapes into a call** makes Elysia build the complete context — cookie jar
+included — on every request of that route, whether or not anything ever looks at a cookie.
+`spikes/profile/bisect.ts` reproduces it in three variants: `rest-unused` +0.015, `rest-passed-on`
+**+0.861**, `named` +0.020.
+
+The fix names the two properties the call actually needs:
+
+```ts
+.onError({ as: 'global' }, ({ code, error, set, query, params, request }) => {
+  …
+  const issue = locatePropertyError(e, { query, params })
+```
+
+Measured: the validation layer fell from **+1.75 to +0.36 µs** over a socket and from +1.10 to
++0.14 µs in process; the full stack from ~4.7 to **3.92 µs** over plain Elysia. No behaviour change
+— `/loans?page=0` still reports `path: 'page'`, which is the test that exercises exactly this path.
+
+**The general rule, now a comment in `validation.ts`:** in a Temenos hook, name every context
+property the handler uses. Never rest-spread the context and pass it on.

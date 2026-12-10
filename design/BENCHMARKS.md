@@ -77,3 +77,29 @@ Three layers are 80 % of it: **validation defaults** (1.75), **request logging**
 defaults, user resolution, error handler — cost **0.46 µs combined**. That is the measurement
 ADR-029 turns on: there is little to win by not installing a hook, and the remaining cost is work
 the bodies do for features that are nearly always on.
+
+## 2026-12-10, after the validation fix (ADR-030 fix 2)
+
+Same method as the wrk section above (`bench/wrk.sh`, server on core 0, `wrk -t4 -c64` on 2-7,
+best of 2 rounds × 3 s), after `validationDefaults`' error handler stopped rest-spreading the
+context into a call.
+
+| Layer | rps | µs/request | Added | Was |
+|---|---|---|---|---|
+| plain Elysia | 219.6k | 4.55 | — | — |
+| + request context | 176.7k | 5.66 | +1.11 | +1.18 |
+| + timeout | 165.6k | 6.04 | +0.38 | +0.25 |
+| + response defaults | 163.2k | 6.13 | +0.09 | +0.07 |
+| + validation defaults | 154.1k | 6.49 | **+0.36** | **+1.75** |
+| + user resolution | 140.6k | 7.11 | +0.62 | +0.11 |
+| + error handler | 139.4k | 7.17 | +0.06 | +0.03 |
+| + request logging | 119.6k | 8.36 | +1.19 | +1.27 |
+| full `createApp()` + `routes()` | 118.0k | 8.47 | +0.11 | +0.47 |
+
+**Total over plain Elysia: 3.92 µs** (was 4.7–5.1). The validation layer fell from **+1.75 to
++0.36 µs** — the predicted ~0.7–0.9 µs. In-process (`bench/layers.ts`) the same layer went from
++1.10 to +0.14 µs.
+
+Run-to-run variance on this box is a few tenths of a µs per layer (the user-resolution row moved
+from +0.11 to +0.62 between runs with no code change in it), so read individual rows as indicative
+and the total as the number that matters. Budget is < 10 µs (DESIGN §26.5).

@@ -239,3 +239,9 @@ without the user writing code; findings fed back into the skills.
   is built before the level check (~660 B/request thrown away at `level: 'silent'`). No leak — apparent
   heap retention was GC lag, gone after five GC passes. Floor estimate ~3.8 µs with logging on, against
   the <10 µs budget. No framework code changed; next task is still `resource()`.
+- 2026-12-10: ADR-030 accepted; fix 2 implemented. The cost was not the validation transform but one
+  line of its `onError`: a rest-spread context passed into `locatePropertyError`, which made Elysia
+  build the full context (cookie jar included) on every request of every route. Naming the two
+  properties it needs cut the validation layer from +1.75 to +0.36 µs over a socket and the whole
+  framework from ~4.7 to **3.92 µs** over plain Elysia (budget < 10 µs). No behaviour change; the
+  `/loans?page=0` test covers the path. Fixes 1, 3, 4 and 5 of ADR-030 not taken. Next: `resource()`.
