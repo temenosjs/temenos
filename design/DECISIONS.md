@@ -1034,5 +1034,16 @@ Measured: the validation layer fell from **+1.75 to +0.36 µs** over a socket an
 +0.14 µs in process; the full stack from ~4.7 to **3.92 µs** over plain Elysia. No behaviour change
 — `/loans?page=0` still reports `path: 'page'`, which is the test that exercises exactly this path.
 
-**The general rule, now a comment in `validation.ts`:** in a Temenos hook, name every context
-property the handler uses. Never rest-spread the context and pass it on.
+**The general rule, now a comment in `validation.ts` and in `conventions.md`:** in a Temenos hook,
+name every context property the handler uses. Never rest-spread the context and pass it on.
+
+**Audit of the rest of `src/elysia/` (2026-12-10): no other instance.** Every other hook names its
+properties (`{ request, set }`, `{ code, error, set }`, `{ request, set, responseValue }`,
+`async ({ request })`, and the macro hooks). Three hooks take the context as one parameter and
+destructure it inside — `validation.ts` `onTransform`, `logging.ts` `onAfterResponse`, `auth.ts`
+`requireLogin` — which is **not** the bug: aliasing alone measures free (+0.015 µs), only passing the
+object on triggers it (+0.861). `spikes/profile/cookie-audit.sh` confirms it by profile: every layer
+reports **0 %** CPU in Elysia's cookie functions, and the detector reads **70 %** on the known-bad
+shape, so the clean result is trustworthy. Isolated per-layer cost after the fix (in-process, over
+plain Elysia): context +0.49, logging +0.97, auth +0.19, timeout +0.11, validation +0.09,
+errors +0.02, response +0.02.

@@ -3,8 +3,12 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { Elysia } from 'elysia'
 // the real framework modules, to check the reimplementations above against them
+import { resolveUser } from '../../packages/temenos/src/elysia/auth'
 import { requestContext } from '../../packages/temenos/src/elysia/context'
+import { errorHandler } from '../../packages/temenos/src/elysia/errors'
 import { requestLogging } from '../../packages/temenos/src/elysia/logging'
+import { responseDefaults } from '../../packages/temenos/src/elysia/response'
+import { requestTimeout } from '../../packages/temenos/src/elysia/timeout'
 import { validationDefaults } from '../../packages/temenos/src/elysia/validation'
 import { createLogger } from '../../packages/temenos/src/logger/logger'
 
@@ -128,6 +132,10 @@ const variants: Record<string, () => Elysia> = {
 
   // the real thing
   'real:validation': () => route(validationDefaults(new Elysia()) as Elysia),
+  'real:timeout': () => route(new Elysia().use(requestTimeout)) as Elysia,
+  'real:response': () => route(new Elysia().use(responseDefaults)) as Elysia,
+  'real:auth': () => route(resolveUser(new Elysia()) as Elysia),
+  'real:errors': () => route(new Elysia().use(errorHandler)) as Elysia,
   'real:context': () => route(new Elysia().use(requestContext)) as Elysia,
   'real:logging': () => {
     const a = new Elysia()

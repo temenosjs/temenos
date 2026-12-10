@@ -30,3 +30,15 @@ named            0.550   +0.020   the fix: name the properties the call needs
 ```
 
 **Rule:** in a hook, name every context property the handler uses; never rest-spread it and pass it on.
+
+## Auditing for it
+
+```bash
+bash spikes/profile/cookie-audit.sh
+```
+
+Profiles each layer and reports the share of CPU in Elysia's cookie functions. A layer that builds
+the cookie jar has the bug; a clean layer shows 0 %. The detector is validated against the known-bad
+shape: `bisect.ts rest-passed-on` profiles at **70 %** cookie time, `named` and `plain` at 0 %.
+
+Audited 2026-12-10, all clean: context, timeout, response, validation, auth, errors, logging.

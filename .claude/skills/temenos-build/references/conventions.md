@@ -15,6 +15,22 @@
 - `src/elysia/` is the adapter: macros, hooks (`onRequest`, `onBeforeHandle`, `mapResponse`,
   `onError`, `onAfterResponse`), type helpers. Everything else calls functions from there.
   Elysia upgrades should only touch this folder.
+- **In a hook, name every context property you use, and never hand the context object to another
+  function.** Elysia decides per route what to put in the context by looking at the hook. A handler
+  that destructures what it needs gets that; one that rest-spreads the context *and passes it on*
+  makes Elysia build all of it — cookie jar included — on every request of that route. It cost
+  0.9 µs/request until ADR-030. Destructuring into locals inside the hook is fine; passing the whole
+  thing on is not.
+
+  ```ts
+  // no: the whole context escapes, so Elysia has to build the whole context
+  .onError({ as: 'global' }, ({ code, ...rest }) => locate(rest as never))
+  // yes: name what the call needs
+  .onError({ as: 'global' }, ({ code, query, params }) => locate({ query, params }))
+  ```
+
+  `spikes/profile/cookie-audit.sh` checks every layer for it (a CPU profile with cookie functions in
+  it means a layer has the bug); `spikes/profile/bisect.ts` reproduces it in three variants.
 - Contracts live in `src/plugins/contracts/`. A contract is a TypeBox/TS interface + a token object
   (`export const Mail = defineContract<MailProvider>('mail')`).
 - Services (`mail`, `sms`, …) are proxies that look up the provider in the registry at call time.
