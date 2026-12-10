@@ -1048,13 +1048,11 @@ shape, so the clean result is trustworthy. Isolated per-layer cost after the fix
 plain Elysia): context +0.49, logging +0.97, auth +0.19, timeout +0.11, validation +0.09,
 errors +0.02, response +0.02.
 
-## ADR-031: `resource()` (Phase 2) — built, not exported yet
+## ADR-031: `resource()` (Phase 2)
 
 - Date: 2026-12-10
-- Status: **accepted for the design, blocked on packaging.** `resource()` is implemented and tested
-  (`plugins/drizzle/test/resource.test.ts`, 14 tests on real Postgres) but **not exported** from
-  `@temenos/drizzle`: TypeScript cannot serialise its inferred return type into the package's
-  `.d.ts`. The owner chose to spike the type size rather than ship a loose type.
+- Status: **accepted and shipped.** The `.d.ts` blocker is solved (see "How the type size was
+  fixed"); `resource()` is exported from `@temenos/drizzle` and DESIGN §3, §7 are updated.
 - Placement: **`@temenos/drizzle`**, approved by the owner before implementation, on ADR-028's
   reasoning — it builds schemas with `fromTable`, lists with `paginate`, and runs
   insert/update/delete on a Drizzle table, so core would have to import an ORM. DESIGN §3 moves
@@ -1098,5 +1096,29 @@ errors +0.02, response +0.02.
   schema is right at run time (`required: ['body']`, tested), but the conditional type that selects
   it stays deferred while the table is generic. Responses, path params and the query are all typed
   (pinned in `test/types/resource.types.test.ts`).
-- Next: a spike on the type size — five instances merged with `.use()`, simpler schema generics, or
-  a hand-written return alias — then export, DESIGN §3, docs, the AI kit and a changeset.
+### How the type size was fixed
+
+Bisected rather than guessed, and the first two hypotheses were both wrong:
+
+1. **Not route count.** A chain of one route failed exactly as five did, so splitting into
+   instances merged with `.use()` — the obvious fix — would not have helped.
+2. **Not `routes()`.** Returning `base` alone emitted cleanly, so the prefix and macro generics
+   were never the problem.
+3. **It was the list route alone.** `delete`, `view` and `create` each emitted cleanly; only
+   `list` failed. Its query type is `ListQuerySchema<Item, Browsing<Options>>`, which types every
+   filter field by indexing the item schema's properties — and the item schema is itself a
+   conditional over the table. Serialised with both generics deferred, one route exceeded the limit.
+
+**The fix:** a resource declares its query as a compact exported type (`ResourceQuery`) instead of
+the one `listQuery()` infers. The runtime schema is unchanged — `listQuery()` still builds it, so
+validation, coercion and the API reference are exactly as before — only the declared type is
+compact. Cost: `filter` values are not typed per column for a resource (a hand-written `listQuery`
+route still types them). An invalid value is still a `400`.
+
+That alone removed every TS7056 **and** every reference that had made `ListQuerySchema` and its
+helpers unnameable, so none of them became public. Four core types did have to be exported for the
+plugin's declarations to name them — `Duration`, `CacheOptions`, `ErrorResponses`, `ErrorsInput`,
+all referenced by `routes()`' return type — approved by the owner. Any plugin that builds routes
+with `routes()` will need them, so Phase 4's plugins get them for free.
+
+The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.

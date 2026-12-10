@@ -77,6 +77,7 @@ Rows marked by `softDelete()` are left out without being asked. The total comes 
 
 ## Related
 
+- `resource()`, which wires all three together for a whole table
 - Column helpers (`timestamps`, `softDelete`)
 - Database (`database()`, `transaction()`)
 - Validation and common schemas

@@ -72,9 +72,7 @@ provider, and passing behavior tests for every Phase 1 default.
 - [x] Columns: `timestamps`, `softDelete` (auto-filter), `version` + `updateVersioned`, `money`,
       `encrypted` (key handling finished in Phase 3), `audited`
 - [x] `fromTable` (drizzle-typebox or successor), `listQuery`, `paginate`
-- [ ] `resource()`: `access`, `hide`, `filter`, `sort`, `search`, `input`, `operations`, overrides
-      — built and tested in `@temenos/drizzle`, **not exported**: TypeScript cannot serialise its
-      return type into the `.d.ts` (TS7056, ADR-031). Needs a type-size spike before it ships.
+- [x] `resource()`: `access`, `hide`, `filter`, `sort`, `search`, `input`, `operations`, overrides
 - [ ] `defineSeed`, `defineFactory`, `testApp({ database: 'rollback' })`
 - [ ] DB health check into `/ready`
 
@@ -256,3 +254,12 @@ without the user writing code; findings fed back into the skills.
   task stays unchecked and the Phase 2 exit criterion 'CRUD via resource()' is still open.
   Found on the way: a hidden NOT NULL owner column made `create` impossible, so owner columns are
   now server-filled from `currentUser()`.
+- 2026-12-10: Phase 2: `resource()` shipped (ADR-031). The `.d.ts` blocker was the **list route
+  alone**, not route count (one route failed like five, so a `.use()` split would not have helped)
+  and not `routes()` (returning the base emitted cleanly): `ListQuerySchema` types every filter
+  field by indexing the item schema, which is itself a conditional over the table. A resource now
+  declares a compact `ResourceQuery` type; the runtime schema still comes from `listQuery()`, so
+  only per-column `filter` typing is lost. Four core types exported with the owner's approval
+  (`Duration`, `CacheOptions`, `ErrorResponses`, `ErrorsInput`) — any plugin building on `routes()`
+  needs them. DESIGN §3 and §7 updated; guide + tested snippet + AI kit done.
+  Next: `defineSeed`, `defineFactory`, `testApp({ database: 'rollback' })`.

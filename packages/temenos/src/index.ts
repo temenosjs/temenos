@@ -2,6 +2,9 @@
 export { type CreateAppOptions, createApp, type DocsOptions, type LoggerOptions } from './app'
 export { type AuthUser, currentUser } from './context'
 export { database, transaction } from './database'
+// Types a plugin's own declarations have to name when it builds routes with `routes()` (ADR-031).
+export type { Duration } from './duration'
+export type { CacheOptions, ErrorResponses, ErrorsInput } from './elysia/macros'
 export { type DefineEnvOptions, defineEnv, type Env } from './env'
 export * from './errors'
 export { type Logger, logger } from './logger'

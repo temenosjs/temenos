@@ -35,7 +35,9 @@ description: Add or change a feature in an existing Temenos app (Bun + Elysia) t
 3. **Service** (`*.service.ts`): logic; `transaction()` around multi-step writes; throw errors;
    `emit()`; jobs.
 4. **Routes** (`*.routes.ts`): route with `body`/`query`/`params`/`response`, `role` or
-   `public`, add new errors to the module `errors`. Routes only call the service.
+   `public`, add new errors to the module `errors`. Routes only call the service. For a plain
+   CRUD table use `resource(table, { access, hide, filter, sort, search })` instead of writing
+   the five routes by hand, and add anything extra to the instance it returns.
 5. **Tests** (`*.test.ts`): happy path, each error code, auth (401/403), and side effects
    (`t.events.flush()`, `t.queue.scheduled(job)`, `t.mail.sent`).
 

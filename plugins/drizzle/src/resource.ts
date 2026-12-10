@@ -1,4 +1,12 @@
-import type { TSchema, TUnsafe } from '@sinclair/typebox'
+import type {
+  TDate,
+  TInteger,
+  TObject,
+  TOptional,
+  TSchema,
+  TString,
+  TUnsafe,
+} from '@sinclair/typebox'
 import {
   and,
   type Column,
@@ -107,6 +115,21 @@ type InputOf<
   Options['input'] extends Record<Key, infer S extends TSchema>
     ? S
     : TUnsafe<TableSchema<T, { mode: Mode; omit: readonly NotInput<T, Options>[] }>>
+
+/**
+ * The query a generated list route accepts. `listQuery()` types every filter field from the item
+ * schema, which is too large for TypeScript to serialise once the table is generic (ADR-031), so a
+ * resource declares the shape and leaves the per-field types to run-time validation.
+ */
+export type ResourceQuery = TObject<{
+  page: TOptional<TInteger>
+  limit: TOptional<TInteger>
+  filter: TOptional<TObject<Record<string, TSchema>>>
+  sort: TOptional<TString>
+  search: TOptional<TString>
+  from: TOptional<TDate>
+  to: TOptional<TDate>
+}>
 
 /** What `listQuery()` and `paginate()` both get, with the option literals kept. */
 type Browsing<Options extends ResourceOptions> = {
@@ -295,7 +318,7 @@ export function resource<const T extends Table, const Options extends ResourceOp
       ...(ownerFilter(access.list, columns) && { where: ownerFilter(access.list, columns) }),
     }) as never
   const listOptions = {
-    query: listQuery(Item, browsing),
+    query: listQuery(Item, browsing) as unknown as ResourceQuery,
     response: paginated(Item),
     ...guardOf(access.list),
   }

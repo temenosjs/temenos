@@ -45,13 +45,13 @@ the code stays plain TypeScript and Elysia stays visible underneath.
 | Group | Exports (from `temenos` unless noted) |
 |---|---|
 | App | `createApp`, `env` (`defineEnv`) |
-| HTTP | `routes`, `resource`, `t` (Elysia's `t` + extras) |
+| HTTP | `routes`, `t` (Elysia's `t` + extras); `resource` (from `@temenos/drizzle`) |
 | Errors | `errors`, `HttpException`, all built-in exceptions, `HttpStatus` |
-| Data | `database`, `transaction`; `listQuery` (from `temenos/schemas`); `fromTable`, `paginate` (from `@temenos/drizzle`) |
+| Data | `database`, `transaction`; `listQuery` (from `temenos/schemas`); `fromTable`, `paginate`, `resource` (from `@temenos/drizzle`) |
 | Background | `event`, `emit`, `on`, `job`, `cron`, `queue` |
 | Services | `mail`, `sms`, `storage`, `cache`, `logger`, `http` |
 | Request context | `currentUser` (the logged-in user or `null`, for public routes and background code) |
-| Plugins | `definePlugin`, `provider` (read a contract's implementation), contract objects (`Mail`, `Sms`, `Storage`, `Cache`, `Queue`, `Auth`, `Database`, `ErrorTracker`) |
+| Plugins | `definePlugin`, `provider` (read a contract's implementation), contract objects (`Mail`, `Sms`, `Storage`, `Cache`, `Queue`, `Auth`, `Database`, `ErrorTracker`); the types a plugin's own declarations must name: `Duration`, `CacheOptions`, `ErrorResponses`, `ErrorsInput` |
 | Schemas | `temenos/schemas`: `Phone`, `Email`, `Url`, `IdParam`, `Pagination`, `DateRange`, `Money`, `rupees`, `formatMoney`, `paginated`, `listQuery`, `StoredFile` |
 | Time | `temenos/time`: `localDay`, `localHour`, `formatLocal`, `addMinutes`, `hoursUntil`, `hoursBefore`, `isOnTheHour` |
 | Testing | `temenos/testing`: `testApp`, `testModule`, `testPlugin`, `defineFactory` |
@@ -193,7 +193,8 @@ Plus every normal Elysia option (`body`, `query`, `params`, `response`, `detail`
 
 ### `resource(table, options)`
 
-CRUD in one call. Lives in `*.routes.ts`.
+CRUD in one call, from `@temenos/drizzle` (it queries a Drizzle table, so it is not in core —
+ADR-028, ADR-031). Lives in `*.routes.ts`.
 
 ```ts
 export const bookRoutes = resource(books, {
@@ -209,7 +210,10 @@ export const bookRoutes = resource(books, {
 - Generates `GET /`, `GET /:id`, `POST /`, `PATCH /:id`, `DELETE /:id` with pagination, filters,
   search, validation, docs, 404/409/403/401.
 - `access` values: `'public' | 'auth' | role | role[] | { owner: '<column>' } | (user, row) => boolean`.
-- `operations: ['list', 'view']` limits which routes are generated.
+- `operations: ['list', 'view']` limits which routes are generated. The excluded routes are not
+  registered; the typed client still names them, so calling one is a 404 (ADR-031).
+- The URL prefix is the table's name (`books` → `/books`) unless `prefix` says otherwise, and a
+  column named by `{ owner }` is filled from the logged-in user instead of being an input.
 - Any generated route is replaced by declaring the same method+path after it.
 - `tmn eject <module>` rewrites a `resource()` into the equivalent plain routes + service code.
 - Resource is a shortcut for simple tables, not the center of the framework.
