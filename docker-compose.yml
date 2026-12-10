@@ -1,6 +1,8 @@
 services:
   postgres:
     image: postgres:17
+    # the test suite runs its files concurrently, each with its own pooled client
+    command: ["postgres", "-c", "max_connections=300"]
     environment:
       POSTGRES_USER: temenos
       POSTGRES_PASSWORD: temenos

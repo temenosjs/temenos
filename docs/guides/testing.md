@@ -39,10 +39,38 @@ const t = testApp(app, { overrides: [[Mail, myMailStub]] })
 
 The stub is checked against the `Mail` contract by the type checker.
 
+## Tests against the real database
+
+`database: 'rollback'` runs the whole test in one transaction and rolls it back when the test app
+stops, so tests never see each other's rows and nothing has to be cleaned up.
+
+```ts include=snippets/testing-db/db.test.ts#test
+```
+
+**Call `await t.ready()` before any fixture.** Requests join the transaction on their own; `ready()`
+opens it early and joins the test body too, so factories and seeds are rolled back with everything
+else. Without it a factory called before the first request commits for real — and nothing warns you.
+
+## Factories
+
+```ts include=snippets/testing-db/db.ts#factory
+```
+
+`create(overrides)`, `createMany(count)`, `build()` (no insert) and `reload(row)` (read it again).
+The builder gets `seq` (1, 2, 3…), `fake` (deterministic values derived from `seq`, so a failing
+test repeats) and `user` (the logged-in user, when there is one). Pass the `db` you wrapped with
+`database()` — that is what makes factory rows join the rollback transaction.
+
+## Seeds
+
+```ts include=snippets/testing-db/db.ts#seed
+```
+
+Seeds are the data an app needs before it is useful. Write them so running one twice is harmless.
+
 ## Good to know
 
 - `t.as({ id, role: 'admin' })` is how you test `role` routes: the role comes from the user object.
-- The database is not part of this yet; it arrives with the data plugin.
 
 ## Common errors
 
@@ -50,8 +78,12 @@ The stub is checked against the `Mail` contract by the type checker.
 |---|---|---|
 | `testApp(app) needs an app made by createApp()` | Passed a bare `routes()` module | Use `testModule(routes)` |
 | Every call is `401` | Used `t.client` for a login-required route | Use `t.as('member-1')` |
+| Fixture rows survive a rollback test | A factory ran before `await t.ready()` | Call `ready()` first |
+| `needs a Database provider` | The app under test has no database plugin | `app.use(drizzle(db))` |
+| `sorry, too many clients already` | Each test file pools its own connections | Raise `max_connections`, or pass `{ max }` to `new SQL()` |
 
 ## Related
 
+- Column helpers, `resource()` and list routes
 - Plugins (contracts and providers)
 - Services (`mail`, `sms`, `storage`, `cache`)

@@ -26,6 +26,22 @@ export interface Registry {
   startQueue: Promise<unknown>
   /** True once shutdown began (a readiness check should answer 503). */
   stopping: boolean
+  /**
+   * Set by `testApp({ database: 'rollback' })`: a transaction every request of this app joins, and
+   * that is rolled back when the test app stops. Never set outside tests.
+   */
+  testTransaction?:
+    | {
+        /** Puts the open transaction into the request's context. */
+        attach(context: RequestContext): Promise<void>
+        /** Opens it now, starting the plugins first (`testApp().ready()`). */
+        ready(startPlugins: () => Promise<void>): Promise<void>
+        /** Enters a context for the test body itself; called from `testApp()`. */
+        enter(): RequestContext
+        /** Rolls it back and releases the connection. */
+        close(): Promise<void>
+      }
+    | undefined
   shutdown?: Promise<boolean>
   removeSignals?: (() => void) | undefined
 }

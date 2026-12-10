@@ -1122,3 +1122,43 @@ all referenced by `routes()`' return type — approved by the owner. Any plugin 
 with `routes()` will need them, so Phase 4's plugins get them for free.
 
 The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
+
+## ADR-032: `defineFactory`, `defineSeed` and `testApp({ database: 'rollback' })` (Phase 2)
+
+- Date: 2026-12-10
+- Status: accepted. Two moves out of DESIGN §3 approved by the owner before implementation, and one
+  addition to §20 (`ready()`), also approved. Marked choices can be vetoed.
+- **Placement:** `defineFactory` and `defineSeed` go to **`@temenos/drizzle`** (DESIGN §3 listed
+  `defineFactory` under `temenos/testing`): both insert rows, so core would have to import an ORM —
+  the fourth application of ADR-028's rule. `testApp({ database: 'rollback' })` stays in **core**:
+  it only ever uses the `Database` contract's `transaction`, so it works for any provider.
+- Decisions:
+  1. **Rollback holds one transaction open** for the life of the test app: the provider's
+     `transaction()` callback waits on a promise and throws a private symbol at the end, so the
+     provider rolls back through its own code path rather than Temenos issuing SQL.
+  2. **Requests join it in `onTransform`, not `onRequest`.** A plugin starts in its own
+     `onRequest`, which runs *after* `createApp()`'s, so the `Database` provider does not exist yet
+     at that point. `onTransform` runs after every `onRequest`, and still before the handler.
+  3. **`ready()` (addition to DESIGN §20):** without it only requests join the transaction, and a
+     factory called between requests commits for real — silently. `await t.ready()` starts the
+     plugins and opens the transaction, so the test body joins too.
+  4. **The transaction map is shared, not assigned.** `testApp()` enters a context for the test
+     body synchronously, in the caller's own frame, carrying an **empty map** that is filled when
+     the transaction opens. `AsyncLocalStorage.enterWith` inside an async method does not reach the
+     caller after an `await`, so handing out one map early is what makes `ready()` work at all.
+  5. **The throwaway request that starts the plugins runs inside `runWithContext`.** Its request
+     hook calls `enterWith`, which otherwise takes the store away from the test body for the rest of
+     its scope — the bug that made the first two attempts at `ready()` silently commit.
+  6. **`defineFactory(db, table, builder)` takes `db` first** (DESIGN showed two arguments). A
+     factory runs outside a request, where `provider(Database)` has no context to resolve from; the
+     wrapped `db` the user already exports works everywhere and follows an open transaction, which
+     is exactly what makes rollback undo factory rows. `fake` is deterministic from `seq`, so a
+     failing test repeats.
+  7. **`defineSeed(name, run)`** returns `{ name, run }` for `tmn db seed` to find (Phase 6). The
+     name is required so the CLI can report which seed failed.
+- **Test infrastructure:** the suite now runs 77 files concurrently, each with its own pooled
+  client — about 27 clients — which exceeded Postgres's default `max_connections` of 100 and failed
+  9 unrelated tests with "sorry, too many clients already". `docker-compose.yml` sets
+  `max_connections=300`. Worth remembering: a DB test failing for no obvious reason may be this.
+- Not in this task: `tmn db seed` wiring (Phase 6), `t.users.create()`, `t.time` and
+  `t.webhooks` (DESIGN §20, later phases).

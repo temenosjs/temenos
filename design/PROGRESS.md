@@ -73,7 +73,7 @@ provider, and passing behavior tests for every Phase 1 default.
       `encrypted` (key handling finished in Phase 3), `audited`
 - [x] `fromTable` (drizzle-typebox or successor), `listQuery`, `paginate`
 - [x] `resource()`: `access`, `hide`, `filter`, `sort`, `search`, `input`, `operations`, overrides
-- [ ] `defineSeed`, `defineFactory`, `testApp({ database: 'rollback' })`
+- [x] `defineSeed`, `defineFactory`, `testApp({ database: 'rollback' })`
 - [ ] DB health check into `/ready`
 
 **Exit (fixtures, real Postgres):** CRUD via `resource()` and custom service logic; duplicate →
@@ -263,3 +263,15 @@ without the user writing code; findings fed back into the skills.
   (`Duration`, `CacheOptions`, `ErrorResponses`, `ErrorsInput`) — any plugin building on `routes()`
   needs them. DESIGN §3 and §7 updated; guide + tested snippet + AI kit done.
   Next: `defineSeed`, `defineFactory`, `testApp({ database: 'rollback' })`.
+- 2026-12-10: Phase 2: seeds, factories and rollback testing done (ADR-032). `defineFactory` and
+  `defineSeed` are in `@temenos/drizzle` (owner-approved, ADR-028's rule); rollback stays in core
+  because it only uses the `Database` contract. `defineFactory(db, table, builder)` takes `db`
+  first — a factory runs outside a request, where `provider(Database)` cannot resolve, and the
+  wrapped `db` follows the open transaction, which is what makes rollback undo factory rows.
+  `t.ready()` added to DESIGN §20: without it only requests join the transaction and fixtures
+  commit silently. Two AsyncLocalStorage traps found and documented in the ADR (`enterWith` does
+  not reach the caller after an `await`; the plugin-starting request must run inside
+  `runWithContext` or it steals the test's context). `docker-compose.yml` now sets
+  `max_connections=300`: 77 concurrent test files with pooled clients exceeded the default 100 and
+  failed 9 unrelated tests with "sorry, too many clients already".
+  Next: DB health check into `/ready`, then the Phase 2 exit review.

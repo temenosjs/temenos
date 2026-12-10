@@ -2,6 +2,7 @@ import { treaty } from '@elysiajs/eden'
 import type { AnyElysia } from 'elysia'
 import { createApp } from '../app/create-app'
 import type { AuthUser } from '../context'
+import { generateRequestId, runWithContext } from '../context'
 import { shutdown } from '../elysia/shutdown'
 import {
   Auth,
@@ -29,6 +30,7 @@ import {
   fakeSms,
   fakeStorage,
 } from './fakes'
+import { openRollback } from './rollback'
 
 const USER_HEADER = 'x-temenos-test-user'
 
@@ -52,6 +54,12 @@ export type TestUser = string | AuthUser
 export interface TestAppOptions {
   /** Replace the provider of a contract, for example `[[Mail, myFakeMail]]`. */
   overrides?: readonly Override[]
+  /**
+   * `'rollback'` runs the whole test in one transaction on the real database and rolls it back in
+   * `stop()`, so tests never see each other's rows and nothing has to be cleaned up. Needs a
+   * `Database` provider in the app under test.
+   */
+  database?: 'rollback'
 }
 
 export interface TestModuleOptions extends TestAppOptions {
@@ -80,6 +88,12 @@ export interface TestApp<App extends AnyElysia> {
   readonly storage: FakeStorage
   readonly cache: FakeCache
   readonly queue: FakeQueue
+  /**
+   * With `database: 'rollback'`, opens the test transaction now and joins the calling code to it,
+   * so factories and seeds in the test body are rolled back like the requests are. Without it the
+   * transaction opens on the first request and only requests join it. A no-op otherwise.
+   */
+  ready(): Promise<void>
   /** Stops plugins started by the first request. Call it in `afterAll` when plugins hold resources. */
   stop(): Promise<void>
 }
@@ -132,6 +146,13 @@ export function testApp<const App extends AnyElysia>(
   for (const [contract, implementation] of options.overrides ?? []) {
     registry.overrides.set(contract.name, implementation)
   }
+  // opened before the first request; every request of this app joins it until `stop()`
+  if (options.database === 'rollback') {
+    const rollback = openRollback(registry)
+    registry.testTransaction = rollback
+    // entered here, in the caller's own scope: `enterWith` inside an async method would not reach it
+    rollback.enter()
+  }
 
   const clientFor = (user?: TestUser): TestClient<App> =>
     treaty<App>(app, {
@@ -147,7 +168,20 @@ export function testApp<const App extends AnyElysia>(
       return app.handle(new Request(`http://localhost${path}`, { ...init, headers: merged }))
     },
     ...fakes,
+    async ready() {
+      // A throwaway request starts the plugins, so the Database provider exists. It is run inside
+      // a context of its own: the request hook calls `enterWith`, which would otherwise take the
+      // store away from the test body for the rest of its scope.
+      await registry.testTransaction?.ready(async () => {
+        await runWithContext({ requestId: generateRequestId() }, () =>
+          app.handle(new Request('http://localhost/__temenos_ready')),
+        )
+      })
+    },
     async stop() {
+      const open = registry.testTransaction
+      registry.testTransaction = undefined
+      await open?.close()
       await shutdown(app as unknown as AnyElysia, registry)
     },
   }

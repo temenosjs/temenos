@@ -54,7 +54,7 @@ the code stays plain TypeScript and Elysia stays visible underneath.
 | Plugins | `definePlugin`, `provider` (read a contract's implementation), contract objects (`Mail`, `Sms`, `Storage`, `Cache`, `Queue`, `Auth`, `Database`, `ErrorTracker`); the types a plugin's own declarations must name: `Duration`, `CacheOptions`, `ErrorResponses`, `ErrorsInput` |
 | Schemas | `temenos/schemas`: `Phone`, `Email`, `Url`, `IdParam`, `Pagination`, `DateRange`, `Money`, `rupees`, `formatMoney`, `paginated`, `listQuery`, `StoredFile` |
 | Time | `temenos/time`: `localDay`, `localHour`, `formatLocal`, `addMinutes`, `hoursUntil`, `hoursBefore`, `isOnTheHour` |
-| Testing | `temenos/testing`: `testApp`, `testModule`, `testPlugin`, `defineFactory` |
+| Testing | `temenos/testing`: `testApp`, `testModule`, `testPlugin`; `defineFactory`, `defineSeed` (from `@temenos/drizzle`) |
 | CLI config | `temenos/cli`: `defineProjectConfig` |
 
 Anything not in this table is internal. Adding a public export requires an ADR.
@@ -348,7 +348,9 @@ export const db = database(drizzle({ client: new SQL(env.DATABASE_URL), schema }
   `paginate()` filter on their own.
 - `paginate(table, query, { where, filter, sort, search, range })` (from `@temenos/drizzle`) applies
   what `listQuery` accepted, hides `softDelete()` rows, and returns the `paginated()` body.
-- Seeds: `defineSeed`; test factories: `defineFactory` (in `temenos/testing`).
+- Seeds: `defineSeed`; test factories: `defineFactory` — both from `@temenos/drizzle`, which is
+  where code that queries a Drizzle table belongs (ADR-028, ADR-032). Both take the `db` you
+  wrapped with `database()`, so their writes join an open `transaction()`.
 - `tmn db generate | migrate | seed | studio` delegate to the provider (drizzle-kit).
 - `doctor` warns about dangerous migrations (dropping used columns, locking large tables).
 - Multi-tenancy (later): contracts accept an optional `tenantId` from request context from day one.
@@ -497,12 +499,14 @@ expect(res.error?.value.code).toBe('ALREADY_BORROWED')
 expect(t.sms.sent).toHaveLength(1); await t.events.flush(); t.queue.scheduled(sendReminder)
 ```
 
-- `database: 'rollback'`: each test in a rolled-back transaction on a real Postgres.
+- `database: 'rollback'`: each test in a rolled-back transaction on a real Postgres. Requests join
+  it on their own; `await t.ready()` first so the test body does too, and factories and seeds are
+  undone with everything else (ADR-032).
 - Mail, SMS, queue, storage, cache are in-memory fakes automatically.
 - `t.as(userId)` → typed Eden client logged in as that user; `t.users.create({ role })`.
 - `t.time` helpers, `t.webhooks.<provider>()` signs payloads, `t.request` for raw requests.
 - `testModule(routes, { user, overrides })` for fast route tests without the full app.
-- Factories: `defineFactory(table, ({ seq, fake, user }) => ({...}))`, `.create`, `.createMany`, `.reload`.
+- Factories: `defineFactory(db, table, ({ seq, fake, user }) => ({...}))`, `.create`, `.createMany`, `.reload`, `.build`.
 
 ## 21. CLI (`tmn`)
 

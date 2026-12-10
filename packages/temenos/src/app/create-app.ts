@@ -42,6 +42,14 @@ export function createApp(options: CreateAppOptions = {}) {
       const context = getContext()
       if (context) bindRegistry(context, registry)
     })
+    // after every onRequest, so the database plugin has started and its provider is registered.
+    // Only `testApp({ database: 'rollback' })` sets this, so nothing is awaited in production.
+    .onTransform({ as: 'global' }, () => {
+      const open = registry.testTransaction
+      if (!open) return
+      const context = getContext()
+      if (context) return open.attach(context)
+    })
     .onStart(() => installSignalHandlers(app, registry))
     .onStop(() => {
       registry.removeSignals?.()
