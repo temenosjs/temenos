@@ -41,12 +41,16 @@ export interface ListQueryValues {
 }
 
 export interface PaginateOptions {
+  /** Columns a client may filter by, as `?filter[column]=` — the same list you gave `listQuery`. */
+  filter?: readonly string[] | undefined
+  /** Columns a client may sort by — the same list you gave `listQuery`. */
+  sort?: readonly string[] | undefined
   /** Extra conditions of your own, for example the current user's rows. */
   where?: SQL | undefined
   /** The columns `?search=` looks through — the same list you gave `listQuery`. */
-  search?: readonly string[]
+  search?: readonly string[] | undefined
   /** The date column `?from=` and `?to=` filter — the same one you gave `listQuery`. */
-  range?: string
+  range?: string | undefined
 }
 
 /** The shape `paginated()` describes. */

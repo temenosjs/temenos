@@ -77,7 +77,7 @@ type RowOf<T extends Table, Mode> = Mode extends 'insert'
     : T['$inferSelect']
 
 /** What `fromTable()` validates: the row, without the omitted columns, with the overrides applied. */
-type TableSchema<T extends Table, Options extends FromTableOptions> = Omit<
+export type TableSchema<T extends Table, Options extends FromTableOptions> = Omit<
   RowOf<T, Options['mode']>,
   | (Options['omit'] extends readonly string[] ? Options['omit'][number] : never)
   | keyof Options['overrides']

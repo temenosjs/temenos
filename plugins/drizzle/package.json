@@ -32,13 +32,15 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
     "build": "rm -rf dist && bun build ./src/index.ts ./src/columns/index.ts --outdir dist --target bun --packages external --tsconfig-override tsconfig.build.json && tsc -p tsconfig.build.json",
-    "pack:check": "npm pack --dry-run"
+    "pack:check": "npm pack --dry-run",
+    "test:types": "tsc --noEmit -p ."
   },
   "devDependencies": {
     "drizzle-orm": "^0.45.4",
     "elysia": "^1.4.32",
     "temenos": "workspace:*",
-    "@sinclair/typebox": "^0.34.52"
+    "@sinclair/typebox": "^0.34.52",
+    "@elysiajs/eden": "^1.4.9"
   },
   "dependencies": {
     "drizzle-typebox": "^0.3.3"

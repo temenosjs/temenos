@@ -17,13 +17,13 @@ interface ObjectSchema extends TSchema {
 
 export interface ListQueryOptions<Field extends string> {
   /** Fields a client may filter on, as `?filter[field]=value`. Anything else is rejected. */
-  filter?: readonly Field[]
+  filter?: readonly Field[] | undefined
   /** Fields a client may sort by, as `?sort=field` or `?sort=-field` (descending). */
-  sort?: readonly Field[]
+  sort?: readonly Field[] | undefined
   /** Fields `?search=` looks through. Listing them documents the route; `paginate()` applies them. */
-  search?: readonly Field[]
+  search?: readonly Field[] | undefined
   /** Adds `?from=` and `?to=`, filtering this date field. */
-  range?: Field
+  range?: Field | undefined
 }
 
 /**

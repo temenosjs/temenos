@@ -1047,3 +1047,56 @@ reports **0 %** CPU in Elysia's cookie functions, and the detector reads **70 %*
 shape, so the clean result is trustworthy. Isolated per-layer cost after the fix (in-process, over
 plain Elysia): context +0.49, logging +0.97, auth +0.19, timeout +0.11, validation +0.09,
 errors +0.02, response +0.02.
+
+## ADR-031: `resource()` (Phase 2) — built, not exported yet
+
+- Date: 2026-12-10
+- Status: **accepted for the design, blocked on packaging.** `resource()` is implemented and tested
+  (`plugins/drizzle/test/resource.test.ts`, 14 tests on real Postgres) but **not exported** from
+  `@temenos/drizzle`: TypeScript cannot serialise its inferred return type into the package's
+  `.d.ts`. The owner chose to spike the type size rather than ship a loose type.
+- Placement: **`@temenos/drizzle`**, approved by the owner before implementation, on ADR-028's
+  reasoning — it builds schemas with `fromTable`, lists with `paginate`, and runs
+  insert/update/delete on a Drizzle table, so core would have to import an ORM. DESIGN §3 moves
+  `resource` out of the HTTP row when it ships.
+- Verified: a later route with the same method and path **replaces** a generated one (DESIGN §7),
+  and the route table keeps one entry — so `resource(...).get('/', ...)` overrides natively, no
+  framework support needed.
+- Decisions:
+  1. **Prefix (addition, DESIGN gives none):** the table's name (`books` → `/books`), overridable
+     with `prefix`. `tag` follows `routes()`.
+  2. **`access`:** `'public'` and a role become route options (the `public`/`role` macros, so the
+     check runs before validation, ADR-023); `{ owner: column }` becomes a `where` on the list and a
+     403 check on the row elsewhere; a function is checked against the loaded row. **A function on
+     `list` or `create` throws at startup** with a message saying to use `{ owner }` or `routes()`:
+     a list is paginated in the database, so rows cannot be checked one by one without breaking the
+     count.
+  3. **Owner columns are server-owned (addition):** any column named by an `{ owner }` rule is kept
+     out of the create and update inputs and filled from `currentUser()`. Without this a hidden
+     NOT NULL owner column made `create` impossible — found by a test, not by reading.
+  4. **Defaults from the table:** `hide` drops columns from responses *and* inputs; create and
+     update inputs additionally drop the primary key and the framework's own columns
+     (`createdAt`, `updatedAt`, `deletedAt`, `version`, `createdBy`, `updatedBy`).
+  5. **Soft delete and versions are automatic:** `DELETE` sets `deletedAt` when the table has
+     `softDelete()` and deletes otherwise; `PATCH` goes through `updateVersioned()` when the table
+     has `version()`, so a concurrent edit is `409 STALE_VERSION`.
+  6. **One unbroken chain.** The five routes are built in a single expression, because a branch
+     makes the instance type a union that a typed client cannot index. `operations` has to branch,
+     so its result is cast to the full chain's type: the excluded routes are **not registered**
+     (asserted against the route table) but the type still names them, so calling one is a 404
+     rather than a type error. `operations` is for read-only resources, not fine slicing.
+  7. **Literal types for the path.** `PrimaryKeyOf<T>` and `PrefixOf<T, Options>` recover the key
+     and prefix as literal types; without them the generated `/:id` path types as `string` and Eden
+     cannot find the route at all.
+- **The blocker:** `tsc` fails on the emit with **TS7056** ("the inferred type of this node exceeds
+  the maximum length the compiler will serialize"). Exporting the four internal types it also asks
+  for (`Duration`, `CacheOptions`, `ErrorResponses`, `ErrorsInput`, TS2883) clears those errors but
+  **not** TS7056 — verified. Core is unaffected because users build their chains in their own code;
+  `resource()` builds the chain inside the library, so the type must be serialised.
+  Until it is solved, `src/resource.ts` is excluded from `tsconfig.build.json` and not re-exported.
+- **Known gap even when it ships:** the request body of `create`/`update` types as `unknown`. The
+  schema is right at run time (`required: ['body']`, tested), but the conditional type that selects
+  it stays deferred while the table is generic. Responses, path params and the query are all typed
+  (pinned in `test/types/resource.types.test.ts`).
+- Next: a spike on the type size — five instances merged with `.use()`, simpler schema generics, or
+  a hand-written return alias — then export, DESIGN §3, docs, the AI kit and a changeset.

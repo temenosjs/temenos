@@ -73,6 +73,8 @@ provider, and passing behavior tests for every Phase 1 default.
       `encrypted` (key handling finished in Phase 3), `audited`
 - [x] `fromTable` (drizzle-typebox or successor), `listQuery`, `paginate`
 - [ ] `resource()`: `access`, `hide`, `filter`, `sort`, `search`, `input`, `operations`, overrides
+      — built and tested in `@temenos/drizzle`, **not exported**: TypeScript cannot serialise its
+      return type into the `.d.ts` (TS7056, ADR-031). Needs a type-size spike before it ships.
 - [ ] `defineSeed`, `defineFactory`, `testApp({ database: 'rollback' })`
 - [ ] DB health check into `/ready`
 
@@ -245,3 +247,12 @@ without the user writing code; findings fed back into the skills.
   properties it needs cut the validation layer from +1.75 to +0.36 µs over a socket and the whole
   framework from ~4.7 to **3.92 µs** over plain Elysia (budget < 10 µs). No behaviour change; the
   `/loans?page=0` test covers the path. Fixes 1, 3, 4 and 5 of ADR-030 not taken. Next: `resource()`.
+- 2026-12-10: Phase 2: `resource()` written and proven (ADR-031): 14 tests on real Postgres cover the
+  five routes, `hide`/`filter`/`sort`/`search`, `access` (401/403, roles, `{ owner }`), `operations`
+  and overriding a generated route. Placement in `@temenos/drizzle` approved by the owner (ADR-028's
+  reasoning). **Not exported yet**: `tsc` cannot serialise the inferred Elysia chain into the
+  package's `.d.ts` (TS7056); exporting the four internal types it names clears TS2883 but not
+  TS7056. `src/resource.ts` is excluded from the build until a type-size spike solves it, so the
+  task stays unchecked and the Phase 2 exit criterion 'CRUD via resource()' is still open.
+  Found on the way: a hidden NOT NULL owner column made `create` impossible, so owner columns are
+  now server-filled from `currentUser()`.

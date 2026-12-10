@@ -1,0 +1,381 @@
+import type { TSchema, TUnsafe } from '@sinclair/typebox'
+import {
+  and,
+  type Column,
+  eq,
+  getTableColumns,
+  getTableName,
+  type SQL,
+  type Table,
+} from 'drizzle-orm'
+import {
+  type AuthUser,
+  currentUser,
+  Database,
+  ForbiddenException,
+  NotFoundException,
+  provider,
+  routes,
+  t,
+} from 'temenos'
+import { listQuery, paginated } from 'temenos/schemas'
+import { notDeleted, softDeleteColumn } from './columns/soft-delete'
+import { updateVersioned } from './columns/update-versioned'
+import { fromTable, type TableSchema } from './from-table'
+import { paginate } from './paginate'
+
+/** The five routes `resource()` can generate. */
+export type Operation = 'list' | 'view' | 'create' | 'update' | 'delete'
+
+/**
+ * Who may use an operation: `'public'` (nobody needs to log in), `'auth'` (any logged-in user),
+ * a role or roles, `{ owner: 'column' }` (only rows whose column holds the user's id), or your own
+ * check against the row.
+ */
+export type AccessRule =
+  | 'public'
+  | 'auth'
+  | string
+  | readonly string[]
+  | { owner: string }
+  | ((user: AuthUser, row: Record<string, unknown>) => boolean)
+
+export interface ResourceOptions {
+  /** URL prefix. Default: the table's name (`books` → `/books`). */
+  prefix?: string
+  /** OpenAPI tag. Default: from the prefix, as `routes()` does. */
+  tag?: string
+  /** Who may use each operation. Anything not listed needs a logged-in user. */
+  access?: Partial<Record<Operation, AccessRule>>
+  /** Columns to keep out of every response (and out of the default inputs). */
+  hide?: readonly string[]
+  /** Columns a client may filter by, as `?filter[column]=`. */
+  filter?: readonly string[]
+  /** Columns a client may sort by, as `?sort=column` / `?sort=-column`. */
+  sort?: readonly string[]
+  /** Columns `?search=` looks through. */
+  search?: readonly string[]
+  /** A date column for `?from=` and `?to=`. */
+  range?: string
+  /** Replaces the schemas derived from the table. */
+  input?: { create?: TSchema; update?: TSchema }
+  /** Which routes to generate. Default: all five. */
+  operations?: readonly Operation[]
+}
+
+/**
+ * The name of the table's primary-key column, as a literal type. The generated `/:id` path has to
+ * be a literal for a typed client to find it, so the runtime name is cast to this.
+ */
+export type PrimaryKeyOf<T extends Table> = Extract<
+  {
+    [K in keyof T['_']['columns']]: T['_']['columns'][K]['_'] extends { isPrimaryKey: true }
+      ? K
+      : never
+  }[keyof T['_']['columns']],
+  string
+>
+
+/** The URL prefix a resource is mounted at, as a literal type, for the same reason. */
+export type PrefixOf<
+  T extends Table,
+  Options extends ResourceOptions,
+> = Options['prefix'] extends string ? Options['prefix'] : `/${T['_']['name']}`
+
+/** Columns the framework fills in; a client never sends them. */
+const MANAGED = ['createdAt', 'updatedAt', 'deletedAt', 'version', 'createdBy', 'updatedBy']
+type Managed = (typeof MANAGED)[number]
+
+/** `hide` as a union of literals, so the schemas keep their field types. */
+type Hidden<Options extends ResourceOptions> = Options['hide'] extends readonly string[]
+  ? Options['hide'][number]
+  : never
+
+/** What a client may never send: the key, the framework's own columns, and anything hidden. */
+type NotInput<T extends Table, Options extends ResourceOptions> =
+  | PrimaryKeyOf<T>
+  | Managed
+  | Hidden<Options>
+
+/** The body schema of `create`/`update`: the user's own when given, else the one from the table. */
+type InputOf<
+  T extends Table,
+  Options extends ResourceOptions,
+  Mode extends 'insert' | 'update',
+  Key extends 'create' | 'update',
+> =
+  Options['input'] extends Record<Key, infer S extends TSchema>
+    ? S
+    : TUnsafe<TableSchema<T, { mode: Mode; omit: readonly NotInput<T, Options>[] }>>
+
+/** What `listQuery()` and `paginate()` both get, with the option literals kept. */
+type Browsing<Options extends ResourceOptions> = {
+  filter: Options['filter']
+  sort: Options['sort']
+  search: Options['search']
+  range: Options['range']
+}
+
+function primaryKey(table: Table): { key: string; column: Column } {
+  const columns = getTableColumns(table) as Record<string, Column>
+  for (const [key, column] of Object.entries(columns)) {
+    if ((column as unknown as { primary?: boolean }).primary) return { key, column }
+  }
+  throw new Error(
+    `resource() needs a primary key, and the table '${getTableName(table)}' has none. Add one, or write the routes by hand with routes().`,
+  )
+}
+
+/**
+ * The route options an access rule turns into; the rest is checked in the handler.
+ *
+ * Only `public` is declared to the type system. `role` is spread in at run time and checked by the
+ * `role` macro: its allowed values come from the app's own `AuthUser`, which a plugin cannot know.
+ */
+interface Guard {
+  public?: boolean
+}
+
+/** Route options that enforce `access` before the handler runs: `public`, `role`, or nothing. */
+function guardOf(rule: AccessRule | undefined): Guard {
+  if (rule === undefined || rule === 'auth') return {}
+  if (rule === 'public') return { public: true }
+  // `role` is spread into the route options at run time and checked by the `role` macro. Its
+  // allowed values come from the app's own `AuthUser`, which a plugin cannot name, so it is not
+  // part of `Guard` and is carried through as an untyped extra.
+  if (typeof rule === 'string') return { role: rule } as unknown as Guard
+  if (Array.isArray(rule)) return { role: rule } as unknown as Guard
+  return {} // owner and functions need the row, so they are checked in the handler
+}
+
+/** The `where` an `{ owner }` rule adds to a list, so a user only ever counts their own rows. */
+function ownerFilter(
+  rule: AccessRule | undefined,
+  columns: Record<string, Column>,
+): SQL | undefined {
+  if (!rule || typeof rule !== 'object' || Array.isArray(rule) || !('owner' in rule))
+    return undefined
+  const column = columns[rule.owner]
+  if (!column) {
+    throw new Error(
+      `resource() access { owner: '${rule.owner}' } names a column the table does not have.`,
+    )
+  }
+  return eq(column, currentUser()?.id ?? null)
+}
+
+/** Throws 403 unless `rule` lets the current user touch `row`. Row-level rules only. */
+function checkRow(rule: AccessRule | undefined, row: Record<string, unknown>): void {
+  if (!rule || typeof rule === 'string' || Array.isArray(rule)) return
+  const user = currentUser()
+  if (!user) throw new ForbiddenException()
+  if (typeof rule === 'function') {
+    if (!rule(user, row)) throw new ForbiddenException()
+    return
+  }
+  if ('owner' in rule && row[rule.owner] !== user.id) throw new ForbiddenException()
+}
+
+/** The columns any `{ owner }` rule names: `resource()` fills them from the logged-in user. */
+function ownerColumns(access: Partial<Record<Operation, AccessRule>>): string[] {
+  const names = new Set<string>()
+  for (const rule of Object.values(access)) {
+    if (rule && typeof rule === 'object' && !Array.isArray(rule) && 'owner' in rule) {
+      names.add(rule.owner)
+    }
+  }
+  return [...names]
+}
+
+/** `{ owner }` on a list becomes a filter; a function cannot, so say so at startup. */
+function checkListRule(rule: AccessRule | undefined, where: string): void {
+  if (typeof rule === 'function') {
+    throw new Error(
+      `resource() access.${where} cannot be a function: a list is paginated in the database, so rows cannot be checked one by one. Use { owner: 'column' }, a role, or write the route with routes().`,
+    )
+  }
+}
+
+interface CrudClient {
+  select(fields?: Record<string, unknown>): {
+    from(table: Table): { where(c: SQL | undefined): PromiseLike<Record<string, unknown>[]> }
+  }
+  insert(table: Table): {
+    values(v: Record<string, unknown>): { returning(): PromiseLike<Record<string, unknown>[]> }
+  }
+  update(table: Table): {
+    set(v: Record<string, unknown>): {
+      where(c: SQL | undefined): { returning(): PromiseLike<Record<string, unknown>[]> }
+    }
+  }
+  delete(table: Table): {
+    where(c: SQL | undefined): { returning(): PromiseLike<Record<string, unknown>[]> }
+  }
+}
+
+const db = () => provider(Database).client as CrudClient
+
+/**
+ * CRUD for one table in one call: `GET /`, `GET /:id`, `POST /`, `PATCH /:id` and `DELETE /:id`,
+ * with paging, filters, search, validation, docs and the right status codes. Returns a normal
+ * Elysia instance, so you can add routes to it — and declaring the same method and path after it
+ * replaces the generated one.
+ *
+ * A shortcut for simple tables, not the centre of the framework: when a rule outgrows `access`,
+ * write the module with `routes()` instead.
+ *
+ * @example
+ * import { resource } from '@temenos/drizzle'
+ *
+ * export const bookRoutes = resource(books, {
+ *   access: { list: 'auth', view: 'auth', create: 'admin', update: 'admin', delete: 'admin' },
+ *   hide: ['ownerId'],
+ *   filter: ['available'],
+ *   sort: ['title', 'createdAt'],
+ *   search: ['title', 'author'],
+ * }).post('/:id/retire', ({ params }) => bookService.retire(params.id))
+ */
+export function resource<const T extends Table, const Options extends ResourceOptions>(
+  table: T,
+  options: Options = {} as Options,
+) {
+  const columns = getTableColumns(table) as Record<string, Column>
+  const { key, column: pk } = primaryKey(table)
+  const pkKey = key as PrimaryKeyOf<T>
+  const hide = options.hide ?? []
+  const access = options.access ?? {}
+  const operations = options.operations ?? (['list', 'view', 'create', 'update', 'delete'] as const)
+  const wanted = (op: Operation) => operations.includes(op)
+
+  checkListRule(access.list, 'list')
+  checkListRule(access.create, 'create')
+  // an owner column belongs to the server, not the client: it is never an input, always the user
+  const owners = ownerColumns(access)
+
+  const Item = fromTable(table, { omit: hide as readonly Hidden<Options>[] })
+  const Create = (options.input?.create ??
+    fromTable(table, {
+      mode: 'insert',
+      omit: [pkKey, ...MANAGED, ...hide, ...owners] as readonly NotInput<T, Options>[],
+    })) as InputOf<T, Options, 'insert', 'create'>
+  const Update = (options.input?.update ??
+    fromTable(table, {
+      mode: 'update',
+      omit: [pkKey, ...MANAGED, ...hide, ...owners] as readonly NotInput<T, Options>[],
+    })) as InputOf<T, Options, 'update', 'update'>
+
+  const Id = t.Object({
+    [pkKey]:
+      (pk as unknown as { dataType?: string }).dataType === 'number' ? t.Numeric() : t.String(),
+  })
+  const idOf = (params: Record<string, unknown>) => params[pkKey]
+  const browsing = {
+    ...(options.filter && { filter: options.filter }),
+    ...(options.sort && { sort: options.sort }),
+    ...(options.search && { search: options.search }),
+    ...(options.range && { range: options.range }),
+  } as unknown as Browsing<Options>
+
+  const live = (id: unknown): SQL | undefined => and(eq(pk, id), notDeleted(table))
+  const load = async (id: unknown) => {
+    const [row] = await db().select().from(table).where(live(id))
+    if (!row) throw new NotFoundException()
+    return row
+  }
+
+  const prefix = (options.prefix ?? `/${getTableName(table)}`) as PrefixOf<T, Options>
+  const base = routes(prefix, {
+    ...(options.tag && { tag: options.tag }),
+  })
+
+  // the handlers take only what they read, so Elysia's full context stays assignable to them
+  const listHandler = ({ query }: { query: unknown }) =>
+    paginate(table, query as never, {
+      ...browsing,
+      ...(ownerFilter(access.list, columns) && { where: ownerFilter(access.list, columns) }),
+    }) as never
+  const listOptions = {
+    query: listQuery(Item, browsing),
+    response: paginated(Item),
+    ...guardOf(access.list),
+  }
+
+  const viewHandler = async ({ params }: { params: unknown }) => {
+    const row = await load(idOf(params as Record<string, unknown>))
+    checkRow(access.view, row)
+    // the response schema decides the shape a client sees; it is what Eden reads
+    return row as never
+  }
+  const viewOptions = { params: Id, response: Item, ...guardOf(access.view) }
+
+  const createHandler = async ({ body }: { body: unknown }) => {
+    const values = { ...(body as Record<string, unknown>) }
+    for (const column of owners) values[column] = currentUser()?.id ?? null
+    checkRow(access.create, values)
+    const [row] = await db().insert(table).values(values).returning()
+    return row as never
+  }
+  const createOptions = { body: Create, response: Item, ...guardOf(access.create) }
+
+  const updateHandler = async ({ params, body }: { params: unknown; body: unknown }) => {
+    const row = await load(idOf(params as Record<string, unknown>))
+    checkRow(access.update, row)
+    const changes = body as Record<string, unknown>
+    if ('version' in columns) {
+      return (await updateVersioned(
+        table as never,
+        { id: row[pkKey] as never, version: row.version as number },
+        changes as never,
+      )) as never
+    }
+    const [next] = await db().update(table).set(changes).where(live(row[pkKey])).returning()
+    if (!next) throw new NotFoundException()
+    return next as never
+  }
+  const updateOptions = { params: Id, body: Update, response: Item, ...guardOf(access.update) }
+
+  const deleteHandler = async ({ params }: { params: unknown }) => {
+    const row = await load(idOf(params as Record<string, unknown>))
+    checkRow(access.delete, row)
+    const id = row[pkKey]
+    if (softDeleteColumn(table)) {
+      await db().update(table).set({ deletedAt: new Date() }).where(live(id)).returning()
+      return undefined
+    }
+    await db().delete(table).where(eq(pk, id)).returning()
+    return undefined
+  }
+  const deleteOptions = { params: Id, ...guardOf(access.delete) }
+
+  // One unbroken chain, so Eden sees every generated route (DESIGN §2.4). A branch here would make
+  // the instance type a union, which a typed client cannot index. Only called when every operation
+  // is wanted: Elysia registers a route as soon as the method is called.
+  const buildAll = () =>
+    base
+      .get('/', listHandler, listOptions)
+      .get(`/:${pkKey}`, viewHandler, viewOptions)
+      .post('/', createHandler, createOptions)
+      .patch(`/:${pkKey}`, updateHandler, updateOptions)
+      .delete(`/:${pkKey}`, deleteHandler, deleteOptions)
+
+  if (!options.operations) return buildAll()
+
+  // `operations` has to branch. The routes left out are not registered; the type still names them,
+  // so calling an excluded one is a 404 rather than a type error — `operations` is for read-only
+  // resources, not for fine slicing (ADR-031).
+  let built = base as never
+  if (wanted('list')) built = (built as typeof base).get('/', listHandler, listOptions) as never
+  if (wanted('view')) {
+    built = (built as typeof base).get(`/:${pkKey}`, viewHandler, viewOptions) as never
+  }
+  if (wanted('create')) {
+    built = (built as typeof base).post('/', createHandler, createOptions) as never
+  }
+  if (wanted('update')) {
+    built = (built as typeof base).patch(`/:${pkKey}`, updateHandler, updateOptions) as never
+  }
+  if (wanted('delete')) {
+    built = (built as typeof base).delete(`/:${pkKey}`, deleteHandler, deleteOptions) as never
+  }
+  return built as unknown as ReturnType<typeof buildAll>
+}
