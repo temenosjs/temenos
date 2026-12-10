@@ -1323,3 +1323,23 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
   claim fallback did the job, and removing `mount()` (ADR-036) was vindicated — a JWT provider has
   nothing to mount. That is the evidence ADR-036's shape was right, from a provider it was not
   designed around.
+
+## ADR-039: `role` macro and `resource()` access, closed out (Phase 3)
+
+- Date: 2026-12-10
+- Status: accepted. No public API change.
+- Finding: both pieces already existed (`role` in Phase 1, `access` in Phase 2), and the `role`
+  macro was covered. What `resource()`'s `access` lacked was proof: `{ owner }` on list/view/create,
+  function rules, role lists and the auth provider's `roles()` had no tests beyond one owner update
+  and one role delete.
+- Decisions:
+  1. **Tests, not rewrites.** `plugins/drizzle/test/access.test.ts` (15 tests, real Postgres, a
+     loans fixture): the list shows and counts only the user's rows and cannot be widened by
+     `filter` or `search`; 403 on someone else's row, 404 (not 403) on a missing one; the owner is
+     filled from the login even when the client sends another; a function sees the stored row and
+     a refusal writes nothing; role lists; the provider's `roles()` reaches `resource()`.
+  2. **One real defect fixed:** an `{ owner }` column the table lacks was only found on the first
+     list request, as a 500. It is now a startup error, like the function-on-list check, and for
+     every operation, not just `list`.
+  3. **Unchanged, deliberately:** a non-owner gets 403 rather than 404, as DESIGN §12 says. That
+     tells a stranger the row exists; an app that minds writes the route with `routes()`.

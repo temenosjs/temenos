@@ -91,7 +91,7 @@ rows hidden; rollback isolation between tests.
 - [x] Auth contract finalized; `AuthUser` interface augmentation
 - [x] `@temenos/better-auth`: mount handler, session → `user`, roles, `cookieBased`
 - [x] `@temenos/jwt`
-- [ ] `role` macro; `resource()` `access` incl. `owner` and functions
+- [x] `role` macro; `resource()` `access` incl. `owner` and functions
 - [ ] Security headers, CORS (+ production safety check), CSRF for cookie sessions
 - [ ] Rate limiting (memory store; Redis store in Phase 4), `trustProxy`
 - [ ] `crypto`: hash/verify, encrypt/decrypt with key rotation; finish `encrypted()`
@@ -337,3 +337,8 @@ without the user writing code; findings fed back into the skills.
   provider needed no change to it, `roles()` stayed unnecessary, and having removed `mount()`
   (ADR-036) was vindicated — a JWT provider has nothing to mount.
   Next: the `role` macro and `resource()`'s `access` including `owner` and functions.
+- 2026-12-10: Phase 3: `role` macro and `resource()` access closed out (ADR-039). Both already
+  existed; what was missing was proof, so `access.test.ts` (15 tests, real Postgres) now covers
+  `{ owner }` on list/view/create, function rules, role lists and the provider's `roles()`. One defect
+  fixed: an unknown `{ owner }` column was a 500 on the first request, now a startup error. A
+  non-owner still gets 403, not 404 (DESIGN). Next: security headers, CORS, CSRF.

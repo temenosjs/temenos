@@ -53,6 +53,11 @@ The table drives everything else:
 filled from the logged-in user**, so it is never an input and a client cannot claim someone else's
 row.
 
+A function runs on `view`, `update` and `delete` with the stored row, **before anything is
+written**; returning `false` is a `403` and changes nothing. A row that does not exist is a `404`
+first, so a rule never has to handle a missing row. An `{ owner }` column the table does not have
+is refused at startup.
+
 A **function cannot be used on `list` or `create`**: a list is paginated in the database, so rows
 cannot be checked one by one without breaking the count. `resource()` says so at startup. Use
 `{ owner }`, a role, or write that route with `routes()`.

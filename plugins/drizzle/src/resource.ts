@@ -274,6 +274,13 @@ export function resource<const T extends Table, const Options extends ResourceOp
   checkListRule(access.create, 'create')
   // an owner column belongs to the server, not the client: it is never an input, always the user
   const owners = ownerColumns(access)
+  for (const name of owners) {
+    if (!columns[name]) {
+      throw new Error(
+        `resource() access { owner: '${name}' } names a column the table does not have.`,
+      )
+    }
+  }
 
   const Item = fromTable(table, { omit: hide as readonly Hidden<Options>[] })
   const Create = (options.input?.create ??
@@ -312,10 +319,11 @@ export function resource<const T extends Table, const Options extends ResourceOp
   })
 
   // the handlers take only what they read, so Elysia's full context stays assignable to them
+  const listOwner = () => ownerFilter(access.list, columns)
   const listHandler = ({ query }: { query: unknown }) =>
     paginate(table, query as never, {
       ...browsing,
-      ...(ownerFilter(access.list, columns) && { where: ownerFilter(access.list, columns) }),
+      ...(listOwner() && { where: listOwner() }),
     }) as never
   const listOptions = {
     query: listQuery(Item, browsing) as unknown as ResourceQuery,
