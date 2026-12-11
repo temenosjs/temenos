@@ -1379,3 +1379,39 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
      Better Auth, not by us; recorded as the provider's job.
 - Known limit: the opt-out lookup uses method + route pattern, so two routes with the same pattern
   in different guards share one answer (same limit as `public`).
+
+## ADR-041: Rate limiting and `trustProxy` (Phase 3)
+
+- Date: 2026-12-11
+- Status: accepted. DESIGN named `security.rateLimit` and `trustProxy` without shapes; the owner chose
+  on by default at 300/min per IP, and `trustProxy: boolean | number`. New exported type:
+  `RateLimitOptions`. No 429 exception class was added (none was asked for): the limiter throws
+  `HttpException(…, 429, { code: 'RATE_LIMITED' })`.
+- Decisions:
+  1. **On by default.** `{ max: 300, per: '1m', by: 'ip' }`; `false` turns it off. Validated at
+     `createApp()` (whole `max` ≥ 1, a real duration, `by` is `ip` or `user`).
+  2. **The route option replaces the default for that route, with its own counter.** Alternatives
+     (both must pass; or add to it) double-count and are harder to explain. `rateLimit: false`
+     exempts. The macro validates when the route is declared and writes `detail['x-rate-limit']`
+     (shown in OpenAPI, found by method + route, cached — the `csrf`/`public` mechanism).
+  3. **The default counts a client across all routes** (one key per client), a route's own limit
+     counts per client per route. `by: 'user'` uses `currentUser()`, falling back to the address.
+  4. **A global `onTransform`, registered after the user is resolved**, so it counts before login
+     check and validation: a `401` or `400` still costs budget (a test pins `[401, 401, 429]`).
+     Known gap: paths with no route never reach it, so 404 scans are uncounted.
+  5. **Fixed windows**, not sliding: a client can burst up to 2× at a boundary, in exchange for exact
+     `Retry-After`/`RateLimit-Reset`. Headers: `RateLimit-Limit/Remaining/Reset` on every response,
+     `Retry-After` on 429.
+  6. **`trustProxy` counts from the right.** Default `false` ignores `X-Forwarded-For`; `true` = 1;
+     `n` takes the entry n from the right (the last proxy's observation; the left is client-typed).
+     Fewer entries than proxies falls back to the connection. The address comes from
+     `server.requestIP`; with no socket (`app.handle` in tests) it is `'unknown'`, one shared bucket.
+  7. **A store seam, memory only.** `hit(key, windowMs)` may return a promise; the limiter awaits only
+     then, so the memory store costs no promise per request. The Cache contract has no atomic
+     increment, so Phase 4's Redis store needs either a contract addition (owner approval) or its
+     own store hook — decide there. Design says a down Redis allows the request.
+  8. **Cost:** in-process, `app.handle` of an empty public route, about 1–3 µs over rate limiting
+     off (noisy, three runs: 0.8, 2.9, 3.1). Not re-measured over a socket with `wrk`; the
+     ADR-029 budget (< 10 µs for the framework) is assumed to hold, to be confirmed in Phase 5.
+- Memory: one entry per active client and window, swept at most once a minute from a request;
+  bounded by the number of distinct clients in a window.

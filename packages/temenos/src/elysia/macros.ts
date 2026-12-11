@@ -1,10 +1,12 @@
 import type { TUnsafe } from '@sinclair/typebox'
 import { Elysia, t } from 'elysia'
+import type { RateLimitOptions } from '../app/config'
 import { type AuthUser, currentUser } from '../context'
 import { type Duration, toMilliseconds } from '../duration'
 import { ForbiddenException } from '../errors'
 import { Auth } from '../plugins/contracts'
 import { currentRegistry, getProvider } from '../plugins/registry'
+import { routeRateLimitDetail } from './rate-limit'
 import { setRequestTimeout } from './timeout'
 
 /** The role values apps allow: the `role` of their `AuthUser` when they declared one, else any string. */
@@ -166,6 +168,13 @@ export const macros = new Elysia({ name: 'temenos:macros' }).macro({
   errors: <const Input extends ErrorsInput>(
     input: Input,
   ): { response: ErrorResponses<Input>; seed?: undefined } => ({ response: errorResponses(input) }),
+  /**
+   * Request budget for this route, replacing the app's default for it: `{ max, per, by? }`, or
+   * `false` to exempt it. Recorded in `detail['x-rate-limit']` for `rate-limit.ts` (and OpenAPI).
+   */
+  rateLimit: (option: false | RateLimitOptions) => ({
+    detail: { 'x-rate-limit': routeRateLimitDetail(option) } as never,
+  }),
   /**
    * `csrf: false` skips the CSRF origin check on this route, for server-to-server callers such as
    * a webhook that carries a cookie. Marked in the route's `detail`, read by `security.ts`.

@@ -5,6 +5,7 @@ import { requestContext } from '../elysia/context'
 import { errorHandler } from '../elysia/errors'
 import { requestLogging } from '../elysia/logging'
 import { apiReference } from '../elysia/openapi'
+import { rateLimiting } from '../elysia/rate-limit'
 import { responseDefaults } from '../elysia/response'
 import { securityDefaults } from '../elysia/security'
 import { installSignalHandlers } from '../elysia/shutdown'
@@ -38,6 +39,7 @@ export function createApp(options: CreateAppOptions = {}) {
   })
   requestLogging(app, logger)
   securityDefaults(app, config)
+  rateLimiting(app, config)
   const registry = createRegistry(app, logger)
   app
     .onRequest(() => {

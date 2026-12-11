@@ -1,3 +1,4 @@
+import { type Duration, toMilliseconds } from '../duration'
 import { TemenosConfigError } from '../errors/config-error'
 import { LEVELS } from '../logger/logger'
 
@@ -42,6 +43,19 @@ export interface CsrfOptions {
   origins?: readonly string[]
 }
 
+/** `security.rateLimit` of `createApp()`, and the `rateLimit` route option. */
+export interface RateLimitOptions {
+  /** Requests allowed per window. */
+  max: number
+  /** Window length: seconds, or `'30s'`, `'1m'`, `'1h'`. */
+  per: Duration
+  /**
+   * Who is counted: `'ip'` (default) or `'user'` (the logged-in user, falling back to the address
+   * for a visitor).
+   */
+  by?: 'ip' | 'user'
+}
+
 /** `security` settings of `createApp()`. */
 export interface SecurityOptions {
   /** Which browser origins may call the API. Default: none (same-origin only). */
@@ -56,6 +70,18 @@ export interface SecurityOptions {
    * drop it, or `false` instead of the object to send none of them.
    */
   headers?: false | Record<string, string | false>
+  /**
+   * Default request budget for every route. Default `{ max: 300, per: '1m', by: 'ip' }`; `false`
+   * turns it off. A route's own `rateLimit` option replaces it for that route.
+   */
+  rateLimit?: false | RateLimitOptions
+  /**
+   * Where the client address comes from. `false` (default): the connection, and `X-Forwarded-For`
+   * is ignored, so a client cannot fake its address. `true` or `1`: one proxy sits in front, so the
+   * last `X-Forwarded-For` entry (the one that proxy wrote) is the client. A larger number: that
+   * many proxies in a row.
+   */
+  trustProxy?: boolean | number
 }
 
 /** Options of `createApp()`. */
@@ -90,6 +116,10 @@ export interface AppConfig {
     csrf: Readonly<{ origins: readonly string[] }> | undefined
     /** Final header set, names lowercased. */
     headers: Readonly<Record<string, string>>
+    /** `undefined` when the global limit is turned off. */
+    rateLimit: Readonly<{ max: number; windowMs: number; by: 'ip' | 'user' }> | undefined
+    /** How many proxies to trust; `0` trusts none. */
+    trustProxy: number
   }>
 }
 
@@ -97,7 +127,13 @@ const DEFAULT_CONFIG: AppConfig = {
   timezone: 'UTC',
   docs: { path: '/docs', enabled: true },
   logger: { level: 'info', redact: [] },
-  security: { cors: undefined, csrf: { origins: [] }, headers: {} },
+  security: {
+    cors: undefined,
+    csrf: { origins: [] },
+    headers: {},
+    rateLimit: { max: 300, windowMs: 60_000, by: 'ip' },
+    trustProxy: 0,
+  },
 }
 
 const DAY = 86_400
@@ -128,6 +164,38 @@ function normaliseOrigin(value: unknown, where: string): string {
         "Use the scheme, host and optional port only, such as 'https://app.example.com'.",
     )
   }
+}
+
+/** Checks a rate limit and returns it in milliseconds. `where` names the option for the message. */
+export function resolveRateLimit(
+  options: RateLimitOptions,
+  where: string,
+): { max: number; windowMs: number; by: 'ip' | 'user' } {
+  if (!Number.isInteger(options.max) || options.max < 1) {
+    throw new TemenosConfigError(
+      `${where}: max must be a whole number of requests, 1 or more, got ${String(options.max)}.`,
+    )
+  }
+  const windowMs = toMilliseconds(options.per, `${where} per`)
+  if (windowMs < 1) {
+    throw new TemenosConfigError(`${where}: per must be longer than zero, such as '1m'.`)
+  }
+  const by = options.by ?? 'ip'
+  if (by !== 'ip' && by !== 'user') {
+    throw new TemenosConfigError(`${where}: by must be 'ip' or 'user', got '${String(by)}'.`)
+  }
+  return { max: options.max, windowMs, by }
+}
+
+function resolveTrustProxy(value: boolean | number | undefined): number {
+  if (value === undefined || value === false) return 0
+  if (value === true) return 1
+  if (!Number.isInteger(value) || value < 0) {
+    throw new TemenosConfigError(
+      `createApp({ security: { trustProxy: ${value} } }): use true, false, or the number of proxies in front of the app (a whole number, 0 or more).`,
+    )
+  }
+  return value
 }
 
 function resolveSecurity(options: SecurityOptions | undefined): AppConfig['security'] {
@@ -168,7 +236,19 @@ function resolveSecurity(options: SecurityOptions | undefined): AppConfig['secur
     }
     for (const [name, value] of Object.entries(merged)) if (value !== false) headers[name] = value
   }
-  return { cors: resolvedCors, csrf, headers }
+  const rateLimit =
+    options?.rateLimit === false
+      ? undefined
+      : options?.rateLimit
+        ? resolveRateLimit(options.rateLimit, 'createApp({ security: { rateLimit } })')
+        : DEFAULT_CONFIG.security.rateLimit
+  return {
+    cors: resolvedCors,
+    csrf,
+    headers,
+    rateLimit,
+    trustProxy: resolveTrustProxy(options?.trustProxy),
+  }
 }
 
 function assertTimezone(timezone: string): void {

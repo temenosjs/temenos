@@ -93,7 +93,7 @@ rows hidden; rollback isolation between tests.
 - [x] `@temenos/jwt`
 - [x] `role` macro; `resource()` `access` incl. `owner` and functions
 - [x] Security headers, CORS (+ production safety check), CSRF for cookie sessions
-- [ ] Rate limiting (memory store; Redis store in Phase 4), `trustProxy`
+- [x] Rate limiting (memory store; Redis store in Phase 4), `trustProxy`
 - [ ] `crypto`: hash/verify, encrypt/decrypt with key rotation; finish `encrypted()`
 - [ ] `verifyWebhook` guard (raw body signature + replay window) with provider presets
 - [ ] Body size limit, request timeout
@@ -349,3 +349,10 @@ without the user writing code; findings fed back into the skills.
   responses); CSRF in a global `onTransform` for cookie-based providers, with a `csrf: false` route
   macro. CSP skips the docs path. Deviation: `SameSite=Lax` (DESIGN §16) is the provider's to set.
   Next: rate limiting (memory store) and `trustProxy`.
+- 2026-12-11: Phase 3: rate limiting and `trustProxy` done (ADR-041). Owner chose on by default
+  (300/min per IP) and `trustProxy: boolean | number`. A route's `rateLimit` replaces the default for
+  that route; `429 RATE_LIMITED` with `Retry-After`/`RateLimit-*`; `X-Forwarded-For` counted from the
+  right and ignored unless `trustProxy` is set. Memory store behind a `hit()` seam: the Cache
+  contract has no atomic increment, so Phase 4's Redis store needs a decision. Cost ~1-3 µs in
+  process, not re-measured with `wrk`. 404s are not counted. Next: `crypto` (hash/verify,
+  encrypt/decrypt with key rotation; finish `encrypted()`).

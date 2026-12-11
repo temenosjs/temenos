@@ -6,6 +6,7 @@ export {
   createApp,
   type DocsOptions,
   type LoggerOptions,
+  type RateLimitOptions,
   type SecurityOptions,
 } from './app'
 export { type AuthUser, currentUser } from './context'

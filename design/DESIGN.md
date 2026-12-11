@@ -129,7 +129,8 @@ enabled), graceful shutdown and the macro set (§7).
 
 `createApp` options: `timezone`, `docs` (`{ title, version, path='/docs', enabled }`),
 `security` (`cors: { origins, credentials? }`, `csrf: false | { origins? }`,
-`headers: false | { [name]: string | false }`, plus `trustProxy`, `rateLimit`, `encryptionKey`),
+`headers: false | { [name]: string | false }`, `rateLimit: false | { max, per, by? }` (default 300 per minute per IP), `trustProxy: boolean | number`,
+plus `encryptionKey`),
 `logger` (`level`, `redact`), `bodyLimit`.
 
 ## 6. Environment
@@ -177,7 +178,7 @@ Jobs, listeners and cron are registered with `.use()` in the module's service fi
 | `public: true` | No login required | Login required on every route |
 | `role: 'admin' \| [...]` | Role check → 403 | none |
 | `errors: [...]` | Extra documented errors for this route | module `errors` |
-| `rateLimit: { max, per, by }` | 429 when exceeded; `by: 'ip' \| 'user'` | global default |
+| `rateLimit: { max, per, by } \| false` | 429 when exceeded; `by: 'ip' \| 'user'`; `false` exempts | global default |
 | `idempotent: boolean` | Honors `Idempotency-Key` | `true` for POST when header sent |
 | `cache: { maxAge, vary }` | HTTP caching + ETag | off |
 | `csrf: false` | Disable CSRF for server-to-server routes | on for cookie sessions |
@@ -430,7 +431,10 @@ confirm route. `files` table records metadata; scheduled orphan cleanup. 413/415
   and the allowed origins on state-changing requests that carry a cookie → `403 CSRF_REJECTED`);
   off for bearer tokens; `csrf: false` per route or `security: { csrf: false }`. The provider sets
   `SameSite` on its own cookie.
-- Rate limiting: per IP/user/route; memory or Redis; `trustProxy` for real client IP.
+- Rate limiting: 300/min per IP on by default; per-route `rateLimit` replaces it; `by: 'ip' | 'user'`;
+  `429 RATE_LIMITED` + `Retry-After` and `RateLimit-*` headers; memory store (Redis in Phase 4).
+  `trustProxy` (`false` | `true` = 1 | n proxies, counted from the right of `X-Forwarded-For`) for
+  the real client IP; ignored by default so it cannot be spoofed.
 - `crypto` helper: `hash/verify` (Bun.password), `encrypt/decrypt` (AES-GCM, key from env, rotation).
 - Webhooks: `verifyWebhook(provider, secret)` guard checks signature on the raw body + replay window.
 - Body size limit, request timeout, idempotency keys.
