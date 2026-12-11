@@ -1,0 +1,117 @@
+import { afterAll, afterEach, describe, expect, it } from 'bun:test'
+import { SQL } from 'bun'
+import { createApp, job, queue } from 'temenos'
+import { pgBoss } from '../src'
+
+const URL =
+  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:54329/temenos_test'
+const SCHEMA = 'pgboss_plugin_test'
+const client = new SQL(URL)
+const reachable = await client`select 1`.then(
+  () => true,
+  () => false,
+)
+if (!reachable) console.warn('pg-boss tests skipped: run `docker compose up -d postgres`')
+
+const quiet = { logger: { level: 'silent' as const } }
+const running: { stop(force?: boolean): unknown }[] = []
+
+/** An app with pg-boss, one job and a route that adds it; started for real so workers run. */
+function start(handler: (payload: { n: number }) => unknown, retry?: Parameters<typeof job>[2]) {
+  const work = job('count', handler, retry)
+  const app = createApp(quiet)
+    .use(pgBoss({ url: URL, schema: SCHEMA, pollSeconds: 0.5 }))
+    .use(work)
+    .post('/add', async ({ query }) => {
+      const q = query as Record<string, string>
+      await queue.add(
+        work,
+        { n: Number(q.n ?? 1) },
+        {
+          ...(q.key ? { key: q.key } : {}),
+          ...(q.delay ? { delay: `${q.delay}s` as `${number}s` } : {}),
+        },
+      )
+      return 'queued'
+    })
+    .post('/cancel', async ({ query }) => {
+      await queue.cancel((query as Record<string, string>).key as string)
+      return 'cancelled'
+    })
+    .listen(0)
+  running.push(app)
+  const post = async (path: string) =>
+    (
+      await fetch(`http://localhost:${app.server?.port}${path}`, {
+        method: 'POST',
+        headers: { 'x-user': 'u' },
+      })
+    ).text()
+  return { app, post }
+}
+
+const until = async (check: () => boolean | Promise<boolean>, ms = 8000) => {
+  const end = Date.now() + ms
+  while (Date.now() < end) {
+    if (await check()) return true
+    await Bun.sleep(100)
+  }
+  return false
+}
+
+afterEach(async () => {
+  for (const app of running.splice(0)) await app.stop(true)
+  if (reachable) await client.unsafe(`drop schema if exists ${SCHEMA} cascade`)
+})
+afterAll(async () => {
+  await client.close()
+})
+
+describe.skipIf(!reachable)('@temenos/pg-boss on Postgres', () => {
+  it('runs a job added from a route, once', async () => {
+    const seen: number[] = []
+    const { post } = start((p) => void seen.push(p.n))
+    expect(await post('/add?n=7')).toBe('queued')
+    expect(await until(() => seen.length > 0)).toBe(true)
+    await Bun.sleep(1200)
+    expect(seen).toEqual([7])
+  })
+
+  it('retries a failing job with its policy, then succeeds', async () => {
+    let tries = 0
+    const { post } = start(
+      () => {
+        if (++tries < 2) throw new Error('not yet')
+      },
+      { retry: { attempts: 3, backoff: 'fixed', delay: '1s' } },
+    )
+    await post('/add')
+    expect(await until(() => tries >= 2, 12000)).toBe(true)
+    expect(tries).toBe(2)
+  })
+
+  it('delays a job and cancels it by key before it runs', async () => {
+    const seen: number[] = []
+    const { post } = start((p) => void seen.push(p.n))
+    await post('/add?n=1&delay=30&key=reminder-1')
+    await post('/add?n=2&delay=1&key=reminder-2')
+    await post('/cancel?key=reminder-1')
+    expect(await until(() => seen.includes(2), 10000)).toBe(true)
+    const [{ n }] = await client.unsafe(
+      `select count(*)::int as n from ${SCHEMA}.job where singleton_key = 'reminder-1' and state = 'cancelled'`,
+    )
+    expect(n).toBe(1)
+    expect(seen).toEqual([2])
+  })
+
+  it('two instances share one queue: a job runs on exactly one of them', async () => {
+    const seen: string[] = []
+    const a = start((p) => void seen.push(`a${p.n}`))
+    const b = start((p) => void seen.push(`b${p.n}`))
+    for (let n = 1; n <= 6; n++) await a.post(`/add?n=${n}`)
+    expect(await until(() => seen.length >= 6)).toBe(true)
+    await Bun.sleep(1500)
+    expect(seen.map((s) => s.slice(1)).sort()).toEqual(['1', '2', '3', '4', '5', '6'])
+    void b
+  })
+})

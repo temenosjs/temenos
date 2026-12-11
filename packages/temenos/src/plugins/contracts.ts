@@ -62,14 +62,34 @@ export interface CacheProvider {
   delete(key: string): Promise<void>
 }
 
+/** How a job is retried after it throws. Set by `job()`; a provider applies it. */
+export interface JobRetry {
+  /** Total tries, the first included (3 means the first run and up to 2 retries). */
+  attempts: number
+  /** `'fixed'`: wait `delay` each time. `'exponential'`: `delay`, then double each time. */
+  backoff: 'fixed' | 'exponential'
+  /** Seconds before the first retry. */
+  delay: number
+}
+
 export interface QueueProvider {
+  /**
+   * Stores a job to run once, now or later. `delay` is in seconds. `key` names the job so
+   * `cancel(key)` can remove it while it waits.
+   */
   add(
     job: string,
     payload: unknown,
-    options?: { at?: Date; key?: string; delay?: number },
+    options?: { at?: Date; key?: string; delay?: number; retry?: JobRetry },
   ): Promise<void>
-  process(job: string, handler: (payload: unknown) => Promise<void> | void): Promise<void>
+  /** Runs `handler` for every job of this name; a thrown error makes the provider retry per `retry`. */
+  process(
+    job: string,
+    handler: (payload: unknown) => Promise<void> | void,
+    options?: { retry?: JobRetry },
+  ): Promise<void>
   schedule(job: string, cron: string, options?: { timezone?: string }): Promise<void>
+  /** Removes every waiting job added with this key. A job already running is not stopped. */
   cancel(key: string): Promise<void>
 }
 

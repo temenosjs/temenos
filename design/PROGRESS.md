@@ -106,7 +106,7 @@ cookie POST, 429 on rate limit, 401 on forged/replayed webhook, encrypted column
 ## Phase 4 — Background & services
 
 - [x] `event`, `emit`, `on`; outbox + delivery after commit
-- [ ] Queue contract; `@temenos/pg-boss`; `job`, `queue.add/cancel`, retries, `key`
+- [x] Queue contract; `@temenos/pg-boss`; `job`, `queue.add/cancel`, retries, `key`
 - [ ] `cron` with distributed lock (Postgres advisory lock)
 - [ ] Mail contract; `@temenos/resend`; React Email templates; `mail.queue`; dev preview/print
 - [ ] SMS contract; `@temenos/msg91`; `sms.queue`
@@ -403,3 +403,5 @@ without the user writing code; findings fed back into the skills.
   production-level durability over the in-memory option. Next task: Queue contract and
   `@temenos/pg-boss`. The Cache contract still needs an atomic `increment(key, ttl)` for the Redis
   rate-limit store: decide it in the Cache task.
+- 2026-12-11: Phase 4: Queue contract, `job`/`queue`, `@temenos/pg-boss` done (ADR-047). Next task:
+  `cron` with a Postgres advisory lock.

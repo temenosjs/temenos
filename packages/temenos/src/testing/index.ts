@@ -4,6 +4,7 @@ export type {
   FakeQueue,
   FakeSms,
   FakeStorage,
+  JobRef,
   QueuedJob,
 } from './fakes'
 export {

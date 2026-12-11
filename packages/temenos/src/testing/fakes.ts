@@ -32,21 +32,24 @@ export interface FakeCache extends CacheProvider {
   clear(): void
 }
 
+/** A job's name, or what `job()` returned. */
+export type JobRef = string | { jobName: string } | { name: string }
+
 /** A job that was added to the fake queue. */
 export interface QueuedJob {
   readonly job: string
   readonly payload: unknown
-  readonly options: { at?: Date; key?: string; delay?: number } | undefined
+  readonly options: Parameters<QueueProvider['add']>[2]
 }
 
 /** In-memory queue. Jobs are recorded, never run, so a test decides when work happens. */
 export interface FakeQueue extends QueueProvider {
   /** Jobs added under this name (or object with a `name`), oldest first. */
-  scheduled(job: string | { name: string }): QueuedJob[]
+  scheduled(job: JobRef): QueuedJob[]
   readonly all: QueuedJob[]
   readonly cron: { job: string; cron: string; timezone?: string }[]
   /** Runs the handler registered for `job` with each recorded payload, then forgets them. */
-  run(job: string | { name: string }): Promise<void>
+  run(job: JobRef): Promise<void>
   clear(): void
 }
 
@@ -137,7 +140,8 @@ export function fakeQueue(): FakeQueue {
   const all: QueuedJob[] = []
   const handlers = new Map<string, (payload: unknown) => Promise<void> | void>()
   const cron: FakeQueue['cron'] = []
-  const nameOf = (job: string | { name: string }) => (typeof job === 'string' ? job : job.name)
+  const nameOf = (job: JobRef) =>
+    typeof job === 'string' ? job : 'jobName' in job ? job.jobName : job.name
   return {
     all,
     cron,

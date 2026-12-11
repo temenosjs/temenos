@@ -1603,3 +1603,42 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
   `{ rows }` (node-postgres); both are read.
 - Deferred: the Cache contract's atomic `increment(key, ttl)` for the Redis rate-limit store (Cache task);
   pruning delivered rows (a `retention` cleanup can join the cron task).
+
+## ADR-047: `job`, `queue` and `@temenos/pg-boss` (Phase 4)
+
+- Date: 2026-12-11
+- Status: accepted. `job` and `queue` were already in DESIGN §3; this fixes their details. Owner
+  answers: with no queue provider jobs run in-process (warn in production); pg-boss uses its own
+  connection from a URL.
+- pg-boss 12.41.0 read from its installed types: `send` options carry the retry policy
+  (`retryLimit`, `retryDelay`, `retryBackoff`), `startAfter` takes a `Date` or seconds, `singletonKey`
+  is findable by `findJobs(name, { key, queued })`, `work` hands the handler an array of jobs.
+- Decisions:
+  1. **`job(name, handler, { retry })` returns an Elysia plugin** (ADR-009) that also carries
+     `jobName` and the payload type, so `queue.add(job, payload)` is checked from the handler's
+     parameter. No schema: the payload is JSON-cloned at `add` (dates become strings), like events.
+  2. **Retry.** `{ attempts, backoff: 'fixed' | 'exponential', delay }`; `attempts` counts every try
+     (pg-boss `retryLimit = attempts - 1`). Default 3 tries, exponential, 10 s. Passed to the
+     provider on both `add` and `process`. `JobRetry` is a new exported contract type; the `Queue`
+     contract's `add`/`process` gain optional `retry` (additive, so no contract version change).
+  3. **Registration.** A job registers on app start (or the first request), waits for plugins
+     already starting, then hands itself to the provider with `process`, once per provider. Two jobs
+     with one name are a configuration error.
+  4. **`queue.add` is not in the caller's DB transaction** (the owner chose pg-boss's own connection).
+     The documented way to start work after a commit is an event listener, which the outbox makes
+     durable. `at` wins over `delay`; `key` is for `cancel` only, adding twice with one key makes two
+     jobs and `cancel(key)` removes every waiting one.
+  5. **`cancel(key)` has no job name** (as in the design). The pg-boss provider searches the queues
+     this process knows; every instance registers the same jobs, so that is all of them.
+  6. **Memory fallback**: timers in the process, with the same retry policy, `at`, `delay`, `key`;
+     lost on a crash; one production warning. `testApp` still swaps in the recording fake queue, so
+     tests decide when work runs; `t.queue.scheduled()`/`run()` accept what `job()` returns.
+  7. **Handlers run in a context of their own** (request id, app logger and registry), shared with
+     event listeners through `runBound`. Failures are logged and sent to the `ErrorTracker`, then
+     rethrown so the provider retries.
+  8. **pg-boss plugin**: options `url`, `schema` ('pgboss'), `max` (4), `pollSeconds` (2). Payloads are
+     stored as `{ payload }` so any JSON value works. Starts in `onStart`, stops gracefully (25 s)
+     in `onStop`. No `health` check yet (the plugin has no handle there); pg-boss errors are logged.
+  9. Shutdown stops in-memory jobs after events, before plugins.
+- Deferred: `schedule` is on the provider but unused until the `cron` task; a pg-boss health check;
+  per-job concurrency and timeouts.

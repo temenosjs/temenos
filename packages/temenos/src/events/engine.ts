@@ -1,8 +1,7 @@
-import { type AuthUser, getContext, type PendingEvent, runWithContext } from '../context'
-import { generateRequestId } from '../context/request-id'
-import { bindLogger } from '../logger'
+import type { PendingEvent } from '../context'
 import { Database, ErrorTracker, type OutboxEntry, type OutboxStore } from '../plugins/contracts'
-import { bindRegistry, getProvider, type Registry } from '../plugins/registry'
+import { getProvider, type Registry } from '../plugins/registry'
+import { runBound } from '../plugins/run-bound'
 
 /** Delivery settings (ADR-046). Fixed for now; an app option can follow when someone needs one. */
 export const EVENTS = {
@@ -86,34 +85,23 @@ async function runListeners(
     listeners
       .filter((listener) => !alreadyDone.includes(listener.key))
       .map((listener) =>
-        runWithContext(
-          {
-            requestId: entry.requestId ?? generateRequestId(),
-            user: entry.userId ? ({ id: entry.userId } as AuthUser) : null,
-          },
-          async () => {
-            const context = getContext()
-            if (context) {
-              bindRegistry(context, registry)
-              bindLogger(context, registry.logger)
-            }
+        runBound(registry, entry, async () => {
+          try {
+            await (listener.handler as (payload: unknown) => unknown)(entry.payload)
+            done.push(listener.key)
+          } catch (error) {
+            failures.push({ key: listener.key, error })
+            const err = error instanceof Error ? error : new Error(String(error))
+            registry.logger
+              .child({ requestId: entry.requestId ?? undefined })
+              .error('event listener failed', { event: entry.name, listener: listener.key, err })
             try {
-              await (listener.handler as (payload: unknown) => unknown)(entry.payload)
-              done.push(listener.key)
-            } catch (error) {
-              failures.push({ key: listener.key, error })
-              const err = error instanceof Error ? error : new Error(String(error))
-              registry.logger
-                .child({ requestId: entry.requestId ?? undefined })
-                .error('event listener failed', { event: entry.name, listener: listener.key, err })
-              try {
-                tracker?.capture(err, { event: entry.name, listener: listener.key })
-              } catch (trackerError) {
-                registry.logger.error('error tracker failed', { err: trackerError })
-              }
+              tracker?.capture(err, { event: entry.name, listener: listener.key })
+            } catch (trackerError) {
+              registry.logger.error('error tracker failed', { err: trackerError })
             }
-          },
-        ),
+          }
+        }),
       ),
   )
   return { done, failures }

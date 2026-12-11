@@ -11,6 +11,7 @@ export {
   ErrorTracker,
   type ErrorTrackerProvider,
   type ImplementationOf,
+  type JobRetry,
   Mail,
   type MailProvider,
   type NewOutboxEntry,
