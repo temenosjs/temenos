@@ -381,3 +381,19 @@ without the user writing code; findings fed back into the skills.
   `never`. The macro now resolves `user: never`, so `body`, `params` and `query` keep their types;
   `user.id` is still a compile error. The `webhook` option got the same, so it no longer needs a public
   module. Every Phase 3 task is done: next is the Phase 3 exit review.
+- 2026-12-11: Phase 3 exit review: all seven criteria met, each proven by running its own test —
+  401 without login (`routes.test.ts`, `resource.test.ts`), 403 wrong role (macro and `resource()`),
+  403 non-owner (`access.test.ts`, real Postgres), CSRF blocks a cross-origin cookie POST
+  (`security.test.ts`), 429 on rate limit (`rate-limit.test.ts`), 401 on a forged and on a replayed
+  webhook for all four presets (`webhook.test.ts`), encrypted column round-trips (`columns.test.ts`,
+  plus rotation). Gates: typecheck, lint 0 errors, 736 pass / 0 fail, test:types, build 4/4,
+  `pack:smoke --lib-check`; the Better Auth and JWT plugins (17 tests) run against the real libraries.
+  No ADR is left `proposed`. **Carried forward (all recorded in their ADRs):** chunked bodies have no
+  size cap but Bun's 128 MB (ADR-044); rate-limit and webhook-replay memory is per process, and the
+  Cache contract has no atomic increment, so Phase 4's Redis store needs a decision (ADR-041, 043);
+  paths with no route (404) are not rate limited; a hand-made `Request` needs `Content-Length` to meet
+  the body limit and an app making over 300 calls a minute in a test needs `rateLimit: false`;
+  `afterResponse` release of a webhook delivery can race a retry arriving within microseconds
+  (thrown errors are released before the response); Stripe's hex encoding comes from docs examples,
+  not source; per-route `user` is typed `never`, not `undefined` (ADR-045). **Waiting for the owner
+  to confirm closing Phase 3** (then Phase 4: Background & services).
