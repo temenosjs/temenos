@@ -4,16 +4,7 @@ import { eq } from 'drizzle-orm'
 import { rupees } from 'temenos/schemas'
 import { testApp } from 'temenos/testing'
 import { notDeleted, softDeleteColumn, updateVersioned } from '../src/columns'
-import {
-  app,
-  badKeyMembers,
-  books,
-  client,
-  db,
-  librarians,
-  members,
-  resetTables,
-} from './fixtures/columns'
+import { app, books, client, db, KEY, librarians, members, resetTables } from './fixtures/columns'
 import { TEST_DATABASE_URL } from './fixtures/library'
 
 const reachable = await new SQL(TEST_DATABASE_URL)`select 1`.then(
@@ -93,7 +84,7 @@ describe.skipIf(!reachable)('column helpers on Postgres', () => {
       const [stored] =
         await client`select phone from col_members where id = ${member?.id as number}`
       expect(stored.phone).not.toContain('9876543210')
-      expect(stored.phone.startsWith('v1:')).toBe(true)
+      expect(stored.phone.startsWith('v2:')).toBe(true)
     })
 
     it('encrypts the same value differently every time', async () => {
@@ -128,9 +119,33 @@ describe.skipIf(!reachable)('column helpers on Postgres', () => {
     })
 
     it('says what to do when the key is not 32 bytes', async () => {
-      await expect(
-        Promise.resolve(db.insert(badKeyMembers).values({ name: 'Ann', phone: '+919876543210' })),
-      ).rejects.toThrow(/32-byte key/)
+      process.env.ENCRYPTION_KEY = 'too-short'
+      try {
+        await expect(
+          Promise.resolve(db.insert(members).values({ name: 'Ann', phone: '+919876543210' })),
+        ).rejects.toThrow(/32 bytes/)
+      } finally {
+        process.env.ENCRYPTION_KEY = KEY
+      }
+    })
+
+    it('keeps rows readable after the key is rotated', async () => {
+      await db.insert(members).values({ name: 'Ann', phone: '+919876543210' })
+      const next = Buffer.alloc(32, 8).toString('base64')
+      process.env.ENCRYPTION_KEY = next
+      process.env.ENCRYPTION_KEYS_PREVIOUS = KEY
+      try {
+        const [read] = await db.select().from(members)
+        expect(read?.phone).toBe('+919876543210')
+        // a row written now uses the new key, so the old key alone cannot read it
+        await db.insert(members).values({ name: 'Raj', phone: '+911111111111' })
+        process.env.ENCRYPTION_KEY = KEY
+        delete process.env.ENCRYPTION_KEYS_PREVIOUS
+        await expect(Promise.resolve(db.select().from(members))).rejects.toThrow(/not configured/)
+      } finally {
+        process.env.ENCRYPTION_KEY = KEY
+        delete process.env.ENCRYPTION_KEYS_PREVIOUS
+      }
     })
   })
 

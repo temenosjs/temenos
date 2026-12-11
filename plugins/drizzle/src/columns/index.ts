@@ -1,5 +1,5 @@
 export { audited } from './audited'
-export { type EncryptedOptions, encrypted } from './encrypted'
+export { encrypted } from './encrypted'
 export { money } from './money'
 export { notDeleted, softDelete, softDeleteColumn } from './soft-delete'
 export { timestamps } from './timestamps'

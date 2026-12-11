@@ -53,6 +53,7 @@ the code stays plain TypeScript and Elysia stays visible underneath.
 | Request context | `currentUser` (the logged-in user or `null`, for public routes and background code) |
 | Plugins | `definePlugin`, `provider` (read a contract's implementation), contract objects (`Mail`, `Sms`, `Storage`, `Cache`, `Queue`, `Auth`, `Database`, `ErrorTracker`); the types a plugin's own declarations must name: `Duration`, `CacheOptions`, `ErrorResponses`, `ErrorsInput` |
 | Schemas | `temenos/schemas`: `Phone`, `Email`, `Url`, `IdParam`, `Pagination`, `DateRange`, `Money`, `rupees`, `formatMoney`, `paginated`, `listQuery`, `StoredFile` |
+| Crypto | `temenos/crypto`: `hash`, `verify`, `encrypt`, `decrypt`, `reencrypt` (keys: `ENCRYPTION_KEY`, `ENCRYPTION_KEYS_PREVIOUS`) |
 | Time | `temenos/time`: `localDay`, `localHour`, `formatLocal`, `addMinutes`, `hoursUntil`, `hoursBefore`, `isOnTheHour` |
 | Testing | `temenos/testing`: `testApp`, `testModule`, `testPlugin`; `defineFactory`, `defineSeed` (from `@temenos/drizzle`) |
 | CLI config | `temenos/cli`: `defineProjectConfig` |
@@ -129,8 +130,7 @@ enabled), graceful shutdown and the macro set (§7).
 
 `createApp` options: `timezone`, `docs` (`{ title, version, path='/docs', enabled }`),
 `security` (`cors: { origins, credentials? }`, `csrf: false | { origins? }`,
-`headers: false | { [name]: string | false }`, `rateLimit: false | { max, per, by? }` (default 300 per minute per IP), `trustProxy: boolean | number`,
-plus `encryptionKey`),
+`headers: false | { [name]: string | false }`, `rateLimit: false | { max, per, by? }` (default 300 per minute per IP), `trustProxy: boolean | number`,),
 `logger` (`level`, `redact`), `bodyLimit`.
 
 ## 6. Environment
@@ -435,7 +435,8 @@ confirm route. `files` table records metadata; scheduled orphan cleanup. 413/415
   `429 RATE_LIMITED` + `Retry-After` and `RateLimit-*` headers; memory store (Redis in Phase 4).
   `trustProxy` (`false` | `true` = 1 | n proxies, counted from the right of `X-Forwarded-For`) for
   the real client IP; ignored by default so it cannot be spoofed.
-- `crypto` helper: `hash/verify` (Bun.password), `encrypt/decrypt` (AES-GCM, key from env, rotation).
+- `temenos/crypto`: `hash/verify` (Bun.password, argon2id), `encrypt/decrypt/reencrypt` (AES-256-GCM,
+  `ENCRYPTION_KEY` from env, old keys in `ENCRYPTION_KEYS_PREVIOUS`, stored values name their key).
 - Webhooks: `verifyWebhook(provider, secret)` guard checks signature on the raw body + replay window.
 - Body size limit, request timeout, idempotency keys.
 

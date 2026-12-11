@@ -32,6 +32,8 @@ import {
   t,
   transaction,
 } from 'temenos'
+// temenos/crypto
+import { decrypt, encrypt, hash, reencrypt, verify } from 'temenos/crypto'
 // temenos/schemas
 import { Email, listQuery, Money, Pagination, Phone, paginated, rupees } from 'temenos/schemas'
 // temenos/testing
@@ -49,7 +51,7 @@ export const books = pgTable('smoke_books', {
   year: integer('year').notNull(),
   available: boolean('available').notNull().default(true),
   fine: money('fine'),
-  secret: encrypted('secret', { key: () => Buffer.alloc(32, 1).toString('base64') }),
+  secret: encrypted('secret'),
   ...timestamps(),
   ...softDelete(),
   ...version(),
@@ -125,4 +127,5 @@ export const extras = {
   provider,
   Database,
   definePlugin,
+  crypto: { decrypt, encrypt, hash, reencrypt, verify },
 }

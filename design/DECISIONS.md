@@ -1415,3 +1415,40 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
      ADR-029 budget (< 10 µs for the framework) is assumed to hold, to be confirmed in Phase 5.
 - Memory: one entry per active client and window, swept at most once a minute from a request;
   bounded by the number of distinct clients in a window.
+
+## ADR-042: `temenos/crypto` and key rotation; `encrypted()` finished (Phase 3)
+
+- Date: 2026-12-11
+- Status: accepted. DESIGN named a "crypto helper" and `security.encryptionKey` without paths or
+  shapes; the owner chose the `temenos/crypto` subpath and env-only keys. Public additions:
+  `temenos/crypto` (`hash`, `verify`, `encrypt`, `decrypt`, `reencrypt`). Removed:
+  `encrypted(name, { key })` and its `EncryptedOptions` type (ADR-027 called them provisional) and
+  `security.encryptionKey` (never built).
+- Decisions:
+  1. **A subpath, not a root export**: `crypto` would shadow the Web `crypto` global in any file
+     that imported it. Added to `exports`, the build entries, the docs/plugin tsconfig paths and the
+     pack smoke test.
+  2. **Env is the one key source.** A column has no app to read an option from, and a seed or job
+     encrypts outside any request, so a per-app option could never reach it. `ENCRYPTION_KEY`
+     encrypts; `ENCRYPTION_KEYS_PREVIOUS` (comma list) only decrypts. 32 bytes, base64 or hex,
+     parsed once per distinct environment value (the cache key is the raw text, so a change is
+     picked up and tests can swap keys). Errors are `TemenosConfigError`, name the variable (and the
+     entry number), and never print key material.
+  3. **Format `v2:<key id>:<iv>:<tag>:<data>`**, each base64; the key id is the first 8 hex of the
+     key's SHA-256. Decrypt picks the key by id (no trial decryption, and "which key is missing" can
+     be said in the error). `v1` values from the first `encrypted()` have no id: they are tried
+     against every key, and `reencrypt()` upgrades them. A tampered value, an unknown key id and
+     text that was never encrypted are three different errors.
+  4. **`reencrypt(value)`** is the rotation tool: current-key values come back unchanged, so a
+     re-run is harmless. No CLI yet (`tmn` is Phase 6).
+  5. **`hash`/`verify` wrap `Bun.password`**, argon2id (Bun's defaults for cost). `verify` returns
+     `false` for a malformed hash rather than throwing, so a login route cannot be made to 500
+     with a crafted stored value; it reads bcrypt too, for migrating users.
+  6. **Sync `encrypt`/`decrypt`**: `node:crypto` AES-GCM is synchronous, and Drizzle's `toDriver`
+     / `fromDriver` cannot await.
+- Not done: encrypting `pii`/`encrypt: true` schema fields automatically (DESIGN §10 names the
+  flag; only the column exists); a `tmn` command to re-encrypt a table.
+- A defect from the previous task found on the way: `routes.types.test.ts`'s new `rateLimit` case
+  declared an invalid option at module level, which `tsc` accepts under `@ts-expect-error` but
+  `bun test` runs and throws. It was committed unnoticed because only `test:types` ran after
+  adding it. Now inside a never-called function. Lesson: run `bun test` after editing a type test.

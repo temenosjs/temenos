@@ -68,8 +68,8 @@ await db.insert(fines).values({ amount: rupees(12.5) }) // 1250
 Plain text in your code, AES-256-GCM ciphertext in the database. Every write uses a fresh IV, so the
 same value never looks the same twice, and a value changed in the database is refused when read.
 
-The key is `ENCRYPTION_KEY` (32 bytes, base64) unless you pass `{ key: () => ... }`. Generate one
-with `openssl rand -base64 32`.
+The key is `ENCRYPTION_KEY` (32 bytes, base64 or hex). Generate one with `openssl rand -base64 32`
+and keep it out of the repository. To rotate it, see [Hashing and encryption](crypto.md).
 
 **Encrypted columns cannot be searched, sorted, indexed or compared in SQL.** Encrypt the fields
 that need protecting, not the ones you query by.
@@ -86,8 +86,9 @@ logged in — a job, a seed, a script. The user table's `id` must be text, like 
 |---|---|---|
 | Deleted rows still show up | A hand-written query | Add `notDeleted(table)` to its `where` |
 | `409 STALE_VERSION` every time | Sending a version that was never re-read | Send the `version` from the row you just read |
-| `encrypted() needs a 32-byte key` | `ENCRYPTION_KEY` missing or the wrong length | `openssl rand -base64 32` |
-| `An encrypted column holds a value this version cannot read` | The row was written without `encrypted()` | Backfill through the app, not SQL |
+| `Encryption needs a key` / `not a 32-byte key` | `ENCRYPTION_KEY` missing or the wrong length | `openssl rand -base64 32` |
+| `decrypt() cannot read this value` | The row was written without `encrypted()` | Backfill through the app, not SQL |
+| `encrypted with key …, which is not configured` | The key was rotated and the old one dropped | Add it to `ENCRYPTION_KEYS_PREVIOUS` |
 | `createdBy` is always `null` | No logged-in user where the insert runs | Expected in jobs and seeds |
 | `provider(Database)` … `belongs to no app` | `updateVersioned()` called at startup or from a script | Call it from a route handler, a service, or a job |
 

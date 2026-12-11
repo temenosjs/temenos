@@ -17,6 +17,8 @@ import {
 import { TEST_DATABASE_URL } from './library'
 
 export const KEY = Buffer.alloc(32, 7).toString('base64')
+// the key comes from the environment, as it does in an app
+process.env.ENCRYPTION_KEY = KEY
 
 // src/database/schema.ts
 export const librarians = pgTable('col_librarians', {
@@ -35,14 +37,7 @@ export const books = pgTable('col_books', {
 export const members = pgTable('col_members', {
   id: serial('id').primaryKey(),
   name: text('name').notNull(),
-  phone: encrypted('phone', { key: () => KEY }),
-})
-
-/** The same table through a column whose key is unusable, to show the error a user would get. */
-export const badKeyMembers = pgTable('col_members', {
-  id: serial('id').primaryKey(),
-  name: text('name').notNull(),
-  phone: encrypted('phone', { key: () => 'too-short' }),
+  phone: encrypted('phone'),
 })
 
 // src/database/db.ts

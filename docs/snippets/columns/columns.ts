@@ -15,7 +15,8 @@ import { drizzle as drizzleClient } from 'drizzle-orm/bun-sql'
 import { pgTable, serial, text } from 'drizzle-orm/pg-core'
 import { createApp, database, NotFoundException, routes, t } from 'temenos'
 
-const key = Buffer.alloc(32, 9).toString('base64')
+// the key comes from the environment; in an app it is set in .env, not in code
+process.env.ENCRYPTION_KEY ??= Buffer.alloc(32, 9).toString('base64')
 
 // #region schema
 export const librarians = pgTable('guide_librarians', {
@@ -36,7 +37,7 @@ export const books = pgTable('guide_col_books', {
 export const members = pgTable('guide_col_members', {
   id: serial('id').primaryKey(),
   name: text('name').notNull(),
-  phone: encrypted('phone', { key: () => key }), // ciphertext in the database
+  phone: encrypted('phone'), // ciphertext in the database
 })
 // #endregion schema
 

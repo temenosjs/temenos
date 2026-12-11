@@ -100,9 +100,11 @@ routes('/hooks')
   // @ts-expect-error csrf: true is not an option; the check is on by default
   .post('/b', () => 'ok', { csrf: true })
 
-// `rateLimit` is a budget or `false`; `by` is a closed set
-routes('/limited')
-  .get('/a', () => 'ok', { rateLimit: { max: 5, per: '1m', by: 'user' } })
-  .get('/b', () => 'ok', { rateLimit: false })
-  // @ts-expect-error by must be 'ip' or 'user'
-  .get('/c', () => 'ok', { rateLimit: { max: 5, per: '1m', by: 'tenant' } })
+// `rateLimit` is a budget or `false`; `by` is a closed set. Never called: the invalid option would
+// throw at declaration, and only the compiler has to see it.
+export const rateLimitOptions = () =>
+  routes('/limited')
+    .get('/a', () => 'ok', { rateLimit: { max: 5, per: '1m', by: 'user' } })
+    .get('/b', () => 'ok', { rateLimit: false })
+    // @ts-expect-error by must be 'ip' or 'user'
+    .get('/c', () => 'ok', { rateLimit: { max: 5, per: '1m', by: 'tenant' } })
