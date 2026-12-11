@@ -1,6 +1,6 @@
 # Progress
 
-Current phase: 3 — Auth & security
+Current phase: 4 — Background & services
 Last updated: 2026-12-10
 
 Task lists and exit criteria come from `.claude/skills/temenos-build/references/phases.md`.
@@ -82,7 +82,7 @@ rows hidden; rollback isolation between tests.
 
 ---
 
-## Phase 3 — Auth & security
+## Phase 3 — Auth & security (closed 2026-12-11)
 
 - [x] Packaging smoke test: pack both tarballs, install them outside the workspace, and check every
       subpath import and that Eden types survive the package boundary (`bun run pack:smoke`)
@@ -397,3 +397,5 @@ without the user writing code; findings fed back into the skills.
   (thrown errors are released before the response); Stripe's hex encoding comes from docs examples,
   not source; per-route `user` is typed `never`, not `undefined` (ADR-045). **Waiting for the owner
   to confirm closing Phase 3** (then Phase 4: Background & services).
+- 2026-12-11: **Phase 3 closed (owner confirmed). Current phase: 4.** First task: `event`, `emit`,
+  `on`; outbox + delivery after commit.
