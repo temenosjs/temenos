@@ -111,6 +111,9 @@ export const pgBoss = definePlugin({
   onStart: async ({ app }) => {
     await booted.get(app)?.start()
   },
+  health: async ({ app }) => {
+    await booted.get(app)?.getDb().executeSql('select 1')
+  },
   onStop: async ({ app }) => {
     await booted.get(app)?.stop({ graceful: true, timeout: 25_000 })
   },

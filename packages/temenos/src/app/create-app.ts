@@ -6,6 +6,7 @@ import { requestContext } from '../elysia/context'
 import { errorHandler } from '../elysia/errors'
 import { requestLogging } from '../elysia/logging'
 import { apiReference } from '../elysia/openapi'
+import { operations } from '../elysia/operations'
 import { rateLimiting } from '../elysia/rate-limit'
 import { responseDefaults } from '../elysia/response'
 import { securityDefaults } from '../elysia/security'
@@ -62,6 +63,7 @@ export function createApp(options: CreateAppOptions = {}) {
       registry.removeSignals?.()
       return stopPlugins(registry)
     })
+  operations(app, config, registry)
   storageRoute(app, registry)
   apiReference(app, config.docs)
   setAppConfig(app, config)

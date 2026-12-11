@@ -1926,3 +1926,36 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
 - Not done: the Sentry integrations Bun enables by default are left as the SDK ships them (not audited
   for what they attach); no OpenTelemetry (DESIGN §17, later); BullMQ `schedule` is covered by the
   framework's cron tests with fakes only, not run against a real clock; Redis Cluster is not tested.
+
+## ADR-056: `/health`, `/ready`, `/metrics` and `createApp({ ops })` (Phase 5)
+
+- Date: 2026-12-11
+- Status: accepted. Public API chosen by the owner: `createApp({ ops: { health, ready, metrics } })`;
+  metrics scope "HTTP + process"; `/ready` answers 503 when a plugin check fails. Also new: types
+  `OperationsOptions` and `OpsRouteOptions`, and a plugin's `health(ctx)` now receives the `setup` context.
+- Decisions:
+  1. **Config.** Each of the three is `false | { path?, token? }` (`metrics` also `true`). `health` and
+     `ready` are on at `/health` and `/ready`; `metrics` is off, at `/metrics`. A token is a bearer
+     token compared in constant time (sha256 digests); a short one (under 8 characters) or a duplicate
+     path is a `TemenosConfigError`. `metrics` takes its token from `METRICS_TOKEN` when none is given;
+     with metrics on and no token in production the app logs a warning at startup (it does not refuse
+     to start).
+  2. **The routes** are plain Elysia routes on the app with `detail: { hide: true, 'x-rate-limit': false }`:
+     no login (raw routes are open), no CSRF (GET), outside the global rate limit, out of OpenAPI.
+  3. **`/ready`** runs `checkHealth(registry)` (every started plugin's `health`), 503 listing the
+     failing plugins; the failure text is included only outside production. After shutdown began
+     (`registry.stopping`) it answers `503 { status: 'stopping' }`. Plugins start on the first request, so
+     the first `/ready` call also starts them.
+  4. **Plugin `health(ctx)`.** The check now gets the plugin context (additive; a check with no
+     parameter still works), so it can reach what `setup` made. Added to `@temenos/redis` (`PING`, 2 s;
+     not checked when running on the in-memory fallback), `@temenos/pg-boss` (`select 1` through
+     its db) and `@temenos/bullmq` (`PING`). `drizzle()` already had one.
+  5. **Metrics** are in-process (`elysia/metrics.ts`), Prometheus text 0.0.4: `http_requests_total`,
+     `http_request_errors_total`, `http_request_duration_seconds` (11 buckets, 5 ms to 10 s),
+     `http_requests_in_flight`, and four `process_*` figures. The label is the route pattern, or
+     `unmatched`; at most 1000 series per metric, then `route="other"`. The ops routes are not counted.
+     Recorded from `onRequest` and `onAfterResponse`, which Elysia runs just after the response is sent.
+  6. **Not in this task:** database pool and queue depth (needs an optional `metrics()` on the Database
+     and Queue contracts; own task), event-loop lag, per-user labels, `Accept` negotiation (OpenMetrics).
+- Known limits: counters reset on restart and are per instance (Prometheus sums them); a request that
+  never reaches `afterResponse` (a crash) leaves `http_requests_in_flight` one too high until restart.

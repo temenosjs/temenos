@@ -137,6 +137,10 @@ export const bullmq = definePlugin({
   onStart: async ({ app }) => {
     await booted.get(app)?.connection.connect()
   },
+  health: async ({ app }) => {
+    const answer = await booted.get(app)?.connection.ping()
+    return answer === 'PONG'
+  },
   onStop: async ({ app }) => {
     const state = booted.get(app)
     if (!state) return

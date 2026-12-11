@@ -131,6 +131,17 @@ export const redis = definePlugin({
       state.fallback = memoryCache()
     }
   },
+  health: async ({ app }) => {
+    const state = booted.get(app)
+    if (!state || state.fallback) return // in-memory fallback: nothing to ping
+    const answer = await Promise.race([
+      state.client.send('PING', []),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('redis: no answer to PING')), 2000),
+      ),
+    ])
+    return answer === 'PONG'
+  },
   onStop: ({ app }) => {
     booted.get(app)?.client.close()
   },

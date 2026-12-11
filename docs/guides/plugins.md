@@ -25,7 +25,7 @@ Every field except `name` is optional.
 | `provides` | The contract(s) the plugin implements: `Mail`, `Sms`, `Storage`, `Cache`, `Queue`, `Auth`, `Database`, `ErrorTracker` |
 | `routes` | A function from the options to your routes. Use the `prefix` option so users can move them |
 | `jobs` | Jobs and cron definitions, mounted with the plugin |
-| `health` | Return `false` or throw when the plugin's dependency is down |
+| `health` | Return `false` or throw when the plugin's dependency is down; it gets the same context as `setup`. `/ready` answers 503 while it fails ([operations](operations.md)) |
 | `setup`, `onStart`, `onStop` | Lifecycle (below) |
 | `tables`, `events`, `commands` | Kept with the plugin; the database, event system and CLI connect to them in later releases |
 

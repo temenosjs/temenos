@@ -137,7 +137,8 @@ enabled), graceful shutdown and the macro set (§7).
 `security` (`cors: { origins, credentials? }`, `csrf: false | { origins? }`,
 `headers: false | { [name]: string | false }`, `rateLimit: false | { max, per, by? }` (default 300 per minute per IP), `trustProxy: boolean | number`,),
 `logger` (`level`, `redact`), `bodyLimit` (bytes or `'1mb'`; default 1 MB; the route option `bodyLimit`
-overrides it).
+overrides it), `ops` (`health`, `ready`: `false | { path?, token? }`, on; `metrics`: `boolean | { path?, token? }`, off;
+token from `METRICS_TOKEN` for metrics).
 
 ## 6. Environment
 
@@ -469,7 +470,8 @@ confirm route. `files` table records metadata; scheduled orphan cleanup. 413/415
 ## 17. Operations
 
 - `/health` (process up), `/ready` (DB + plugins' health checks), `/metrics` (Prometheus format:
-  rate, latency p95/p99, errors per route, DB pool, queue depth). Protected/disabled via config.
+  rate, latency histogram for p95/p99, errors per route, in-flight, process figures; DB pool and queue
+  depth later). Protected/disabled via `createApp({ ops })` (ADR-056).
 - JSON logs with `requestId`, method, path, status, duration, user id; PII + secrets redacted.
 - Graceful shutdown: stop accepting, finish in-flight, stop jobs, close plugins in reverse order.
 - `http` client: timeouts, retries with backoff, requestId forwarding; `circuitBreaker(fn, opts)`.

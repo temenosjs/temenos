@@ -64,6 +64,27 @@ export interface ScanInfo {
   size: number
 }
 
+/** One of the operations routes: where it is served and who may call it. */
+export interface OpsRouteOptions {
+  /** Default `'/health'`, `'/ready'`, `'/metrics'`. Starts with `/`, no trailing `/`. */
+  path?: string
+  /**
+   * Callers must send `Authorization: Bearer <token>`. For `metrics` the default is the
+   * `METRICS_TOKEN` environment variable; the other two are open unless a token is given.
+   */
+  token?: string
+}
+
+/** `ops` of `createApp()`: the routes a load balancer, an orchestrator and a monitor call. */
+export interface OperationsOptions {
+  /** Answers 200 while the process runs. On by default; `false` turns it off. */
+  health?: false | OpsRouteOptions
+  /** Answers 200 when the plugins' health checks pass, 503 when one fails or shutdown began. On by default. */
+  ready?: false | OpsRouteOptions
+  /** Prometheus metrics. Off by default: `true` or options turn it on. Set a token in production. */
+  metrics?: boolean | OpsRouteOptions
+}
+
 /** `storage` settings of `createApp()`. */
 export interface StorageOptions {
   /**
@@ -125,6 +146,8 @@ export interface CreateAppOptions {
   bodyLimit?: Size
   /** File storage settings. */
   storage?: StorageOptions
+  /** The `/health`, `/ready` and `/metrics` routes. */
+  ops?: OperationsOptions
 }
 
 /** The options after defaults and validation. */
@@ -138,6 +161,12 @@ export interface AppConfig {
   /** Bytes. */
   readonly bodyLimit: number
   readonly storage: Readonly<{ scan: StorageOptions['scan'] }>
+  /** Each route is `undefined` when turned off. */
+  readonly ops: Readonly<{
+    health: Readonly<{ path: string; token: string | undefined }> | undefined
+    ready: Readonly<{ path: string; token: string | undefined }> | undefined
+    metrics: Readonly<{ path: string; token: string | undefined }> | undefined
+  }>
   readonly security: Readonly<{
     /** Allowed CORS origins, normalised; `undefined` when CORS is not configured. */
     cors: Readonly<{ origins: readonly string[]; credentials: boolean }> | undefined
@@ -158,6 +187,11 @@ const DEFAULT_CONFIG: AppConfig = {
   logger: { level: 'info', redact: [] },
   bodyLimit: 1024 ** 2,
   storage: { scan: undefined },
+  ops: {
+    health: { path: '/health', token: undefined },
+    ready: { path: '/ready', token: undefined },
+    metrics: undefined,
+  },
   security: {
     cors: undefined,
     csrf: { origins: [] },
@@ -302,6 +336,48 @@ function assertDocsPath(path: string): void {
   }
 }
 
+function resolveOps(options: OperationsOptions | undefined): AppConfig['ops'] {
+  const one = (
+    name: 'health' | 'ready' | 'metrics',
+    value: boolean | OpsRouteOptions | undefined,
+    on: boolean,
+  ) => {
+    if (value === false || (value === undefined && !on)) return undefined
+    const own = typeof value === 'object' ? value : {}
+    const path = own.path ?? `/${name}`
+    if (
+      typeof path !== 'string' ||
+      !path.startsWith('/') ||
+      (path.length > 1 && path.endsWith('/'))
+    ) {
+      throw new TemenosConfigError(
+        `createApp({ ops: { ${name}: { path: '${String(path)}' } } }): the path must start with '/' and must not end with '/'. For example '/${name}'.`,
+      )
+    }
+    const token =
+      own.token ?? (name === 'metrics' ? process.env.METRICS_TOKEN || undefined : undefined)
+    if (own.token !== undefined && (typeof own.token !== 'string' || own.token.length < 8)) {
+      throw new TemenosConfigError(
+        `createApp({ ops: { ${name}: { token } } }): the token must be a string of at least 8 characters (use a long random one from the environment).`,
+      )
+    }
+    return { path, token }
+  }
+  const resolved = {
+    health: one('health', options?.health, true),
+    ready: one('ready', options?.ready, true),
+    metrics: one('metrics', options?.metrics, false),
+  }
+  const paths = Object.values(resolved).flatMap((r) => (r ? [r.path] : []))
+  const clash = paths.find((p, i) => paths.indexOf(p) !== i)
+  if (clash) {
+    throw new TemenosConfigError(
+      `createApp({ ops }): two operations routes share the path '${clash}'. Give each its own path.`,
+    )
+  }
+  return resolved
+}
+
 /** Applies defaults and validates the options. Throws `TemenosConfigError` with the fix. */
 export function resolveConfig(options: CreateAppOptions = {}): AppConfig {
   const timezone = options.timezone ?? DEFAULT_CONFIG.timezone
@@ -332,6 +408,7 @@ export function resolveConfig(options: CreateAppOptions = {}): AppConfig {
     logger: { level, redact },
     security: resolveSecurity(options.security),
     storage: { scan: options.storage?.scan },
+    ops: resolveOps(options.ops),
     bodyLimit:
       options.bodyLimit === undefined
         ? DEFAULT_CONFIG.bodyLimit

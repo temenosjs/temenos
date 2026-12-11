@@ -124,7 +124,7 @@ changes.
 
 ## Phase 5 — Operations
 
-- [ ] `/health`, `/ready`, `/metrics` (Prometheus), protect/disable via config
+- [x] `/health`, `/ready`, `/metrics` (Prometheus), protect/disable via config (DB pool and queue depth metrics: later, needs contract hooks)
 - [ ] Redaction finalized (pii, secrets, Authorization/Cookie headers)
 - [ ] Idempotency keys (via cache contract)
 - [ ] `http` client (timeouts, retries, requestId forwarding) + `circuitBreaker`
@@ -421,3 +421,4 @@ without the user writing code; findings fed back into the skills.
   not built (Postgres advisory locks and in-process events stay); chunked bodies have no size cap beyond Bun's;
   404s are not rate limited; S3, Resend, MSG91 and Sentry are tested against fakes, not the live services.
   **Phase 4 closed (owner confirmed). Current phase: 5.** First task: `/health`, `/ready`, `/metrics`.
+- 2026-12-11: Phase 5: `/health`, `/ready`, `/metrics` done (ADR-056). Next task: Redaction finalized.

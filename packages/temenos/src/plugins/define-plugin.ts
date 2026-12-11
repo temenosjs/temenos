@@ -52,8 +52,11 @@ export interface PluginDefinition<
   routes?: (options: Schema['static']) => Routes
   /** Jobs and cron definitions, mounted with the plugin. */
   jobs?: readonly AnyElysia[]
-  /** Return `false` or throw when the plugin's dependency is down (used by `/ready`). */
-  health?: () => unknown
+  /**
+   * Return `false` or throw when the plugin's dependency is down (used by `/ready`). It gets the
+   * same context as `setup`, so it can reach what `setup` created.
+   */
+  health?: (ctx: PluginContext<Schema['static'], Env<EnvSchema>>) => unknown
   /** Runs once before the app serves, in `.use()` order. Register providers here. */
   setup?: (ctx: PluginContext<Schema['static'], Env<EnvSchema>>) => unknown
   /** Runs once after `setup`, in `.use()` order. Connect to services here. */
@@ -220,7 +223,7 @@ export function definePlugin<
       await definition.onStart?.(context)
       registry.started.push({
         name: definition.name,
-        ...(definition.health && { health: definition.health }),
+        ...(definition.health && { health: () => definition.health?.(context) }),
         ...(definition.onStop && {
           onStop: definition.onStop as (ctx: never) => unknown,
           stopContext: context,

@@ -6,6 +6,8 @@ export {
   createApp,
   type DocsOptions,
   type LoggerOptions,
+  type OperationsOptions,
+  type OpsRouteOptions,
   type RateLimitOptions,
   type ScanInfo,
   type SecurityOptions,

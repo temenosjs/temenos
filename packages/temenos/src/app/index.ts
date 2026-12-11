@@ -4,6 +4,8 @@ export type {
   CsrfOptions,
   DocsOptions,
   LoggerOptions,
+  OperationsOptions,
+  OpsRouteOptions,
   RateLimitOptions,
   ScanInfo,
   SecurityOptions,

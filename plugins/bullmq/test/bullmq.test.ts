@@ -115,3 +115,14 @@ if (reachable) {
     return { provider, stop }
   })
 }
+
+describe.skipIf(!reachable)('@temenos/bullmq in /ready', () => {
+  it('is listed as healthy while Redis answers', async () => {
+    const app = createApp(quiet).use(bullmq({ url: URL, prefix: PREFIX }))
+    const res = await app.handle(new Request('http://localhost/ready'))
+    expect(res.status).toBe(200)
+    // biome-ignore lint/suspicious/noExplicitAny: tests read arbitrary JSON bodies
+    expect(((await res.json()) as any).checks).toEqual([{ plugin: 'bullmq', ok: true }])
+    await (app as unknown as { stop(): Promise<void> }).stop()
+  })
+})
