@@ -23,6 +23,19 @@ export { type DefineEnvOptions, defineEnv, type Env } from './env'
 export * from './errors'
 export { type EventDefinition, emit, event, type ListenerOptions, on } from './events'
 export {
+  type CircuitBreaker,
+  type CircuitBreakerOptions,
+  CircuitOpenError,
+  circuitBreaker,
+  type HttpClientOptions,
+  HttpError,
+  type HttpErrorReason,
+  type HttpOptions,
+  type HttpResponse,
+  type HttpRetry,
+  http,
+} from './http'
+export {
   type CronDefinition,
   type CronOptions,
   cron,

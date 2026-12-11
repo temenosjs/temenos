@@ -2022,3 +2022,37 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
   itself replays as `201` (the status default applies again); handler headers are not replayed;
   the owner's claim is not extended for requests over 10 minutes; the body comparison uses parsed JSON
   (a multipart body is hashed as the parsed object, files by their metadata only).
+
+## ADR-059: `http` client and `circuitBreaker` (Phase 5)
+
+- Date: 2026-12-11
+- Status: accepted. New public API chosen by the owner: `http` returns a response object and throws on
+  non-2xx; safe methods retry by default, POST/PATCH only with an idempotency key; `circuitBreaker` wraps a
+  function with per-process memory state. New exports: `http`, `HttpError`, `circuitBreaker`,
+  `CircuitOpenError` and the types `HttpOptions`, `HttpClientOptions`, `HttpResponse`, `HttpRetry`,
+  `HttpErrorReason`, `CircuitBreaker`, `CircuitBreakerOptions`.
+- Decisions:
+  1. **Shape.** `http.get|post|put|patch|delete|head(url, options)` and `http.create(defaults)` (adds
+     `baseUrl`). The body is read once into memory (`json()`, `text()`, `bytes()`, all synchronous after
+     the await); there is no streaming or size cap yet. Built on the global `fetch`, looked up at call time
+     so tests can replace it. Redirects are followed.
+  2. **Errors.** One class, `HttpError`, with `reason: 'status' | 'timeout' | 'network'`, the upstream
+     `status`, `headers`, `body` (first 4 KB), `method` and `url` without its query string. It is a plain
+     `Error` (an unhandled one is a 500 and is reported), not an `HttpException`: the upstream status is
+     not the status to give our client.
+  3. **Retries.** 3 tries; wait `200ms * 2^n` (cap 5 s) with jitter between 50% and 100%, a `Retry-After`
+     (seconds or date) raises the wait up to the cap. On network failure, timeout, 408, 429, 502, 503, 504.
+     GET, HEAD, PUT, DELETE, OPTIONS by default; POST and PATCH only with `idempotencyKey` (also sent as
+     the `Idempotency-Key` header, ADR-058) or an explicit `retry` object. Timeout `10s` per try
+     (`AbortSignal.timeout`). Each retry is logged at `warn`.
+  4. **Request id.** `x-request-id` is set from the current request context unless the caller set one.
+     No other header (authorization, cookies) is forwarded.
+  5. **Circuit breaker.** `circuitBreaker(fn, { name, failures = 5, within = '30s', resetAfter = '15s',
+     isFailure })`: closed, open, half-open with a single trial call (others get `CircuitOpenError`). Failures
+     are timestamps inside `within`; a trial failure or `failures` in the window opens it. Default
+     `isFailure` ignores an `HttpError` with a 4xx status other than 429. State changes log at `warn`.
+     `CircuitOpenError` extends `ServiceUnavailableException` (503, `CIRCUIT_OPEN`, `retryAfter`).
+     The state is per process, as chosen. `http` takes the breaker through the `breaker` option (its
+     internal `guard`), so a call with its retries counts as one.
+- Not done: no per-host default breaker; no response streaming or size limit; no `signal` option for
+  cancelling a call; cookies and proxies are not handled; the breaker is not shared across instances.

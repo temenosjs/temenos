@@ -474,7 +474,7 @@ confirm route. `files` table records metadata; scheduled orphan cleanup. 413/415
   depth later). Protected/disabled via `createApp({ ops })` (ADR-056).
 - JSON logs with `requestId`, method, path, status, duration, user id; PII + secrets redacted.
 - Graceful shutdown: stop accepting, finish in-flight, stop jobs, close plugins in reverse order.
-- `http` client: timeouts, retries with backoff, requestId forwarding; `circuitBreaker(fn, opts)`.
+- `http` client: timeouts, retries with backoff, requestId forwarding; `circuitBreaker(fn, opts)` (ADR-059).
 - Error tracking (Sentry plugin), tracing (OpenTelemetry plugin, later).
 - Maintenance mode (503), runtime log level change (later).
 

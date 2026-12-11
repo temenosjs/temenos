@@ -34,7 +34,7 @@ A provider is a plugin that implements the contract (see Plugins). Add it before
 These calls return a promise, so a missing provider rejects (it never throws before the `await`). In a
 request it ends as a generic `500`, and the full message is in the logs with the `requestId`.
 
-`queue` and `http` arrive with background jobs and the HTTP client in later releases.
+`queue` is in the [jobs guide](jobs.md), and `http` in the [http guide](http.md).
 
 ## Related
 
