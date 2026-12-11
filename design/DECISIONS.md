@@ -1785,3 +1785,43 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
   7. `testApp` keeps its in-memory fake storage (`t.storage.files`), so tests do not touch the disk.
 - Known limits: the local provider needs shared disk across instances; SVG is detected but only
   allowed if listed in `allow`; no range requests on `/_storage`; a presigned upload cannot limit size.
+
+## ADR-052: Files table, orphan cleanup, `pii` encryption, metadata stripping, scan hook (Phase 4)
+
+- Date: 2026-12-11
+- Status: accepted. New public API, all chosen by the owner: `filesTable()` with auto-confirm on
+  commit; `put({ pii })` encrypting bytes; an own lossless stripper (opt-in); `createApp({ storage:
+  { scan } })`. Also new: `storage.keep(key)`, `put({ owner, pii, stripMetadata })`, types `ScanInfo`,
+  `StorageOptions`, `FileRecord`, `FilesStore`.
+- Decisions:
+  1. **Files table.** `DatabaseProvider.files?: FilesStore` (`record`, `confirm`, `remove`, `pending`);
+     `@temenos/drizzle` implements it on `filesTable(name = 'files')` (key pk, size bigint, content_type,
+     private, pii, owner_type/owner_id, created_at, confirmed_at; owner and partial pending indexes).
+  2. **Pending, then kept.** `put` writes a *pending* row *outside* the caller's transaction
+     (`withContextOverride({ tx: null })`; in `testApp` rollback mode the test transaction is kept so
+     tests leave nothing), then stores the object, then registers `onCommit(confirm)`. `transaction()` now
+     also scopes a `commit` hook list on the context (same mark/truncate rules as the event outbox:
+     a rolled-back savepoint drops its hooks) and runs it after the outermost commit; a failing hook is
+     logged. Outside a transaction `storage.keep(key)` confirms. A rolled-back transaction therefore
+     leaves a pending row, which is exactly what lets the cleanup find the orphaned object.
+  3. **Cleanup** is the hourly cron `files-cleanup` (minute 17), contributed by `drizzle()` only when
+     `files` is given (`definePlugin({ jobs })` is built per call), run once across instances (ADR-048).
+     It deletes pending rows older than 24 h through `storage.delete` (object and row), 200 at a time.
+  4. **`pii: true`**: after the type, size and scan checks the bytes are sealed
+     (`TMNE` · key id · iv · tag · AES-256-GCM of `[type length][type][data]`, `crypto/bytes.ts`, keys from
+     `crypto/keys.ts` shared with `temenos/crypto`), stored with the marker type
+     `application/x-temenos-encrypted`, key extension `.enc`, always private. `storage.get` opens
+     any object with that marker, so the original type comes back and key rotation works through
+     `ENCRYPTION_KEYS_PREVIOUS`. `signedUrl` refuses `.enc` keys (a link would serve ciphertext).
+  5. **`stripMetadata`**: JPEG drops APP1 (EXIF, XMP), APP13 and COM and keeps APP0/ICC and the scan
+     byte for byte; PNG drops `eXIf`, `tEXt`, `iTXt`, `zTXt`, `tIME`; WebP drops `EXIF` and `XMP `,
+     clears the VP8X flags and fixes the RIFF size. A file that does not parse is stored unchanged.
+     The orientation flag goes with EXIF: documented.
+  6. **Scan hook** runs after checks and stripping, before encryption, with a `Blob` and
+     `{ contentType, size }`. `false` or a throw gives `422 FILE_REJECTED` with a generic message; the
+     reason is logged at `warn`. Nothing is stored (the pending row is written after the scan).
+  7. `put` returns the stored size (after stripping).
+- Known limits: the pending row and the object are not atomic (a crash between them leaves one or the
+  other: a row with no object is cleaned up, an object with no row is not); there is no
+  cleanup without a files table; no scan of presigned direct uploads (the confirm route must check);
+  EXIF orientation is not applied before stripping.

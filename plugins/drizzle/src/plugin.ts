@@ -1,6 +1,7 @@
 import { type SQL, sql } from 'drizzle-orm'
-import { Database, definePlugin } from 'temenos'
+import { cron, Database, definePlugin, provider, storage } from 'temenos'
 import { postgresClassifier } from './classify'
+import { type FilesTable, filesStore } from './files'
 import { type OutboxTable, outboxStore } from './outbox'
 
 /** What the plugin needs from a Drizzle client (any Postgres driver: `bun-sql`, `node-postgres`, …). */
@@ -18,7 +19,15 @@ export interface DrizzleOptions {
    * with your data and survive a crash; without it they are delivered from memory only.
    */
   outbox?: OutboxTable
+  /**
+   * The table made by `filesTable()`. With it every stored file gets a row (owner, size, type), and
+   * files that were stored but never kept are deleted after 24 hours.
+   */
+  files?: FilesTable
 }
+
+/** Files stored but not kept (their transaction rolled back, or `storage.keep` was never called) older than this are deleted. */
+const ORPHAN_AFTER_MS = 24 * 60 * 60 * 1000
 
 /**
  * Connects your Drizzle database to the app, so `transaction()` knows which database to use.
@@ -41,6 +50,8 @@ export function drizzle(db: DrizzleClient, options: DrizzleOptions = {}) {
     name: 'drizzle',
     temenos: '^0',
     provides: Database,
+    // hourly sweep of files nobody kept; runs once across instances like any cron
+    jobs: options.files ? [filesCleanup] : [],
     setup: ({ provide }) =>
       provide(Database, {
         client: db,
@@ -63,6 +74,7 @@ export function drizzle(db: DrizzleClient, options: DrizzleOptions = {}) {
           })
         },
         ...(options.outbox ? { outbox: outboxStore(db, options.outbox) } : {}),
+        ...(options.files ? { files: filesStore(db, options.files) } : {}),
         // unique → 409 DUPLICATE, foreign key → 409 REFERENCE_ERROR, not-null/check → 400
         classify: postgresClassifier(() => db._?.fullSchema),
       }),
@@ -70,3 +82,16 @@ export function drizzle(db: DrizzleClient, options: DrizzleOptions = {}) {
     health: ping,
   })()
 }
+
+const filesCleanup = cron('files-cleanup', '17 * * * *', async () => {
+  const files = provider(Database).files
+  if (!files) return
+  for (;;) {
+    const keys = await files.pending({
+      olderThan: new Date(Date.now() - ORPHAN_AFTER_MS),
+      limit: 200,
+    })
+    for (const key of keys) await storage.delete(key)
+    if (keys.length < 200) return
+  }
+})

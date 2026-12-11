@@ -37,6 +37,11 @@ export interface RequestContext {
    * Each outermost transaction has its own list, so concurrent transactions never mix events.
    */
   outbox: PendingEvent[] | null
+  /**
+   * Work to run once the open `transaction()` has committed (dropped if it rolls back); `null`
+   * outside one. Same scoping as `outbox`.
+   */
+  commit: Array<() => unknown> | null
 }
 
 export interface ContextInit {
@@ -54,6 +59,7 @@ function create(init: ContextInit): RequestContext {
     tenantId: init.tenantId ?? null,
     tx: null,
     outbox: null,
+    commit: null,
   }
 }
 
@@ -106,7 +112,7 @@ export function rootContext(ctx: RequestContext): RequestContext {
  * change to the user inside is seen outside too; the replaced fields are untouched afterwards.
  */
 export function withContextOverride<T>(
-  patch: Partial<Pick<RequestContext, 'tx' | 'outbox'>>,
+  patch: Partial<Pick<RequestContext, 'tx' | 'outbox' | 'commit'>>,
   fn: () => T,
 ): T {
   const ctx = requireContext('withContextOverride()')
@@ -130,4 +136,15 @@ export function setTenant(tenantId: string | null): void {
  */
 export function currentUser(): AuthUser | null {
   return storage.getStore()?.user ?? null
+}
+
+/**
+ * Runs `fn` after the enclosing `transaction()` commits (and never if it rolls back). Returns
+ * `false` without registering when there is no open transaction, so the caller can run it now.
+ */
+export function onCommit(fn: () => unknown): boolean {
+  const scope = getContext()?.commit
+  if (!scope) return false
+  scope.push(fn)
+  return true
 }

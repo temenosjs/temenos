@@ -10,6 +10,8 @@ export {
   type DatabaseViolation,
   ErrorTracker,
   type ErrorTrackerProvider,
+  type FileRecord,
+  type FilesStore,
   type ImplementationOf,
   type JobRetry,
   Mail,

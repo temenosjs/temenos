@@ -57,6 +57,23 @@ export interface RateLimitOptions {
   by?: 'ip' | 'user'
 }
 
+/** What a scan hook is told about the file. */
+export interface ScanInfo {
+  /** The type found from the bytes. */
+  contentType: string
+  size: number
+}
+
+/** `storage` settings of `createApp()`. */
+export interface StorageOptions {
+  /**
+   * Runs on every file `storage.put` is about to keep (after the type and size checks, after
+   * metadata stripping, before encryption): connect an antivirus here. Return `false` or throw to
+   * reject the file with `422 FILE_REJECTED`; nothing is stored. Slow scanners delay the upload.
+   */
+  scan?: (file: Blob, info: ScanInfo) => unknown
+}
+
 /** `security` settings of `createApp()`. */
 export interface SecurityOptions {
   /** Which browser origins may call the API. Default: none (same-origin only). */
@@ -106,6 +123,8 @@ export interface CreateAppOptions {
    * the answer is `413`.
    */
   bodyLimit?: Size
+  /** File storage settings. */
+  storage?: StorageOptions
 }
 
 /** The options after defaults and validation. */
@@ -118,6 +137,7 @@ export interface AppConfig {
   }>
   /** Bytes. */
   readonly bodyLimit: number
+  readonly storage: Readonly<{ scan: StorageOptions['scan'] }>
   readonly security: Readonly<{
     /** Allowed CORS origins, normalised; `undefined` when CORS is not configured. */
     cors: Readonly<{ origins: readonly string[]; credentials: boolean }> | undefined
@@ -137,6 +157,7 @@ const DEFAULT_CONFIG: AppConfig = {
   docs: { path: '/docs', enabled: true },
   logger: { level: 'info', redact: [] },
   bodyLimit: 1024 ** 2,
+  storage: { scan: undefined },
   security: {
     cors: undefined,
     csrf: { origins: [] },
@@ -310,6 +331,7 @@ export function resolveConfig(options: CreateAppOptions = {}): AppConfig {
     docs,
     logger: { level, redact },
     security: resolveSecurity(options.security),
+    storage: { scan: options.storage?.scan },
     bodyLimit:
       options.bodyLimit === undefined
         ? DEFAULT_CONFIG.bodyLimit

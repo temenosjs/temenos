@@ -4,6 +4,7 @@ export {
   currentUser,
   enterContext,
   getContext,
+  onCommit,
   type PendingEvent,
   type RequestContext,
   requireContext,

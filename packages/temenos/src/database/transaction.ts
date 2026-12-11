@@ -53,6 +53,10 @@ export async function transaction<T>(fn: () => T | Promise<T>): Promise<Awaited<
   const scope = getContext()?.outbox ?? null
   const entries: PendingEvent[] = scope ?? []
   const mark = entries.length
+  // work registered with onCommit() (a file's pending row becoming confirmed) follows the same rule
+  const hookScope = getContext()?.commit ?? null
+  const hooks: Array<() => unknown> = hookScope ?? []
+  const hookMark = hooks.length
 
   const open = () =>
     provider.transaction(async (tx) => {
@@ -61,17 +65,28 @@ export async function transaction<T>(fn: () => T | Promise<T>): Promise<Awaited<
       if (scope === null) await persistEvents(registry, tx, entries)
       return result
     }, outer) as Promise<Awaited<T>>
-  const start = () => (scope === null ? withContextOverride({ outbox: entries }, open) : open())
+  const start = () =>
+    scope === null ? withContextOverride({ outbox: entries, commit: hooks }, open) : open()
 
   const run = async (): Promise<Awaited<T>> => {
     try {
       const result = await (outer === null || typeof outer !== 'object'
         ? start()
         : queued(outer, start))
-      if (scope === null) afterCommit(registry, entries)
+      if (scope === null) {
+        afterCommit(registry, entries)
+        for (const hook of hooks.splice(0)) {
+          try {
+            await hook()
+          } catch (error) {
+            registry.logger.error('an after-commit step failed', { err: error })
+          }
+        }
+      }
       return result
     } catch (error) {
       entries.length = scope === null ? 0 : mark
+      hooks.length = scope === null ? 0 : hookMark
       throw error
     }
   }

@@ -25,6 +25,57 @@ bytes itself, finds the real type, and applies `allow` and `maxSize` wherever th
 - Files are **private** by default. `signedUrl(key, { expiresIn })` gives a link that works for
   that long (900 s by default); `{ private: false }` makes a public file whose link does not expire.
 
+## Remember files: the `files` table
+
+```ts
+// src/database/schema.ts
+import { filesTable } from '@temenos/drizzle'
+export const files = filesTable() // generate a migration for it
+
+// src/app.ts
+app.use(drizzle(db, { files }))
+```
+
+With the table every `storage.put` writes a row (key, size, type, `private`, `pii`, and the
+`owner` you pass: `storage.put(file, { owner: { type: 'member', id } })`), so "all of this member's
+files" is a query. The row is written first, on its own connection, as **pending**. A file stored
+inside `transaction()` is **kept** automatically when the outermost transaction commits; if it rolls
+back, the row stays pending. Outside a transaction, call `await storage.keep(key)` once the thing the
+file belongs to is saved. An hourly job (`files-cleanup`, run once across instances) deletes files
+still pending after 24 hours, which are the uploads nobody claimed. `storage.delete` removes the row.
+
+## Personal documents (`pii`)
+
+`storage.put(file, { pii: true })` encrypts the bytes (AES-256-GCM with `ENCRYPTION_KEY`, the same
+keys and rotation as [`temenos/crypto`](crypto.md)) before they reach the provider. The key ends in
+`.enc`, the file is always private, and `storage.get(key)` returns the decrypted file with its
+original type. `storage.signedUrl` refuses these keys, because a link would serve ciphertext: send
+the file from your own route, after checking who may see it.
+
+## Metadata and scanning
+
+`storage.put(file, { stripMetadata: true })` removes EXIF (including GPS position), XMP and comments
+from JPEG, PNG and WebP by editing the file's structure; the pixels are not re-encoded. A JPEG's EXIF
+orientation goes with it, so a photo that relied on that flag can show sideways: rotate on upload if
+that matters. Other types are stored unchanged.
+
+To scan uploads for malware, give `createApp` one function:
+
+```ts
+createApp({
+  storage: {
+    scan: async (file, { contentType, size }) => {
+      const clean = await antivirus.check(await file.arrayBuffer())
+      return clean // false, or throwing, rejects the file
+    },
+  },
+})
+```
+
+It runs on every `storage.put` after the type and size checks and metadata stripping, before
+encryption, and a rejected file is a `422` with code `FILE_REJECTED`; nothing is stored. The error
+message is generic; what the scanner threw is logged.
+
 ## Local storage
 
 Files live in `./storage` (change it with `STORAGE_DIR`). Private files are served by the app at

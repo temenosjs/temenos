@@ -154,6 +154,29 @@ export interface OutboxStore {
   fail(id: string, update: { done: readonly string[]; error: string }): Promise<void>
 }
 
+/** What the app knows about a stored file; kept by a database provider with a files table. */
+export interface FileRecord {
+  readonly key: string
+  readonly size: number
+  readonly contentType: string
+  readonly private: boolean
+  /** Stored encrypted. */
+  readonly pii: boolean
+  /** What the file belongs to, such as `{ type: 'member', id: '42' }`. */
+  readonly owner: { readonly type: string; readonly id: string } | null
+}
+
+/** The `files` metadata table of a database provider (`@temenos/drizzle`'s `filesTable()`). */
+export interface FilesStore {
+  /** Writes a *pending* row, outside any transaction of the caller. */
+  record(file: FileRecord): Promise<void>
+  /** Marks rows as kept (their transaction committed, or `storage.keep`). */
+  confirm(keys: readonly string[]): Promise<void>
+  remove(key: string): Promise<void>
+  /** Keys of rows still pending that are older than `olderThan`: files nobody kept. */
+  pending(options: { olderThan: Date; limit: number }): Promise<string[]>
+}
+
 export interface DatabaseProvider {
   /** The client the app uses (for example a Drizzle instance, wrapped with `database()` or not). */
   readonly client: object
@@ -174,6 +197,8 @@ export interface DatabaseProvider {
   classify?(error: unknown): DatabaseViolation | undefined
   /** The durable event outbox, when the database plugin was given a table for it. */
   readonly outbox?: OutboxStore
+  /** The files metadata table, when the database plugin was given one. */
+  readonly files?: FilesStore
   /**
    * Runs `work` only if no other instance holds the lock named `key`, and holds the lock until
    * `work` finishes (a Postgres advisory lock). Resolves `false` without running `work` when

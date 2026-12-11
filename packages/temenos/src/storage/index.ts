@@ -1,10 +1,18 @@
-import { PayloadTooLargeException, UnsupportedMediaTypeException } from '../errors'
+import { getAppConfig } from '../app/config'
+import { onCommit, withContextOverride } from '../context'
+import { openBytes, sealBytes } from '../crypto/bytes'
+import {
+  PayloadTooLargeException,
+  UnprocessableEntityException,
+  UnsupportedMediaTypeException,
+} from '../errors'
 import { TemenosConfigError } from '../errors/config-error'
-import { Storage, type StorageProvider } from '../plugins/contracts'
+import { Database, type FilesStore, Storage, type StorageProvider } from '../plugins/contracts'
 import { currentRegistry, getProvider, type Registry } from '../plugins/registry'
 import { formatBytes, type Size, toBytes } from '../size'
 import { LocalStorage } from './local'
 import { compatible, extensionFor, isAllowed, normalizeType, sniff } from './sniff'
+import { stripMetadata } from './strip'
 
 const localByRegistry = new WeakMap<Registry, LocalStorage>()
 let devSecret: string | undefined
@@ -66,6 +74,16 @@ export interface PutOptions {
   allow?: readonly string[]
   /** The largest file accepted, such as `'5mb'`. Larger is a 413. */
   maxSize?: Size
+  /** What the file belongs to, recorded in the `files` table: `{ type: 'member', id }`. */
+  owner?: { type: string; id: string }
+  /**
+   * Store the bytes encrypted (AES-256-GCM, `ENCRYPTION_KEY`), for personal documents. Always
+   * private, and read back only through `storage.get()`: `signedUrl()` refuses such files because
+   * the provider holds ciphertext.
+   */
+  pii?: boolean
+  /** Remove EXIF, GPS and other metadata from JPEG, PNG and WebP before storing (not re-encoded). */
+  stripMetadata?: boolean
 }
 
 /** What `storage.put` returns. */
@@ -132,6 +150,56 @@ async function inspect(
   return { bytes, size, contentType }
 }
 
+const ENCRYPTED_TYPE = 'application/x-temenos-encrypted'
+
+function registryFor(method: string): Registry {
+  const registry = currentRegistry()
+  if (!registry) {
+    throw new TemenosConfigError(
+      `storage.${method}() was called outside a request or job, so there is no app to find the Storage provider in. Call it from a route handler, a service called by one, or a job; in a script or test wrap it in runWithContext().`,
+    )
+  }
+  return registry
+}
+
+const filesOf = (registry: Registry): FilesStore | undefined =>
+  getProvider(registry, Database)?.files
+
+/**
+ * Runs a files-table write on its own connection even inside the caller's `transaction()`, so a
+ * rollback cannot erase the record of a file that was already stored. In `testApp`'s rollback mode
+ * the test's own transaction is kept, so the test still leaves nothing behind.
+ */
+function outsideTransaction<T>(registry: Registry, fn: () => Promise<T>): Promise<T> {
+  return registry.testTransaction ? fn() : withContextOverride({ tx: null }, fn)
+}
+
+async function keepKeys(registry: Registry, files: FilesStore, keys: string[]): Promise<void> {
+  await outsideTransaction(registry, () => files.confirm(keys))
+}
+
+async function runScan(
+  registry: Registry,
+  scan: (file: Blob, info: { contentType: string; size: number }) => unknown,
+  bytes: Uint8Array,
+  contentType: string,
+): Promise<void> {
+  let verdict: unknown
+  try {
+    verdict = await scan(new Blob([bytes as unknown as ArrayBuffer], { type: contentType }), {
+      contentType,
+      size: bytes.length,
+    })
+  } catch (error) {
+    registry.logger.warn('a file was rejected by the scan hook', { err: error })
+    throw new UnprocessableEntityException('This file was rejected', { code: 'FILE_REJECTED' })
+  }
+  if (verdict === false) {
+    registry.logger.warn('a file was rejected by the scan hook')
+    throw new UnprocessableEntityException('This file was rejected', { code: 'FILE_REJECTED' })
+  }
+}
+
 /**
  * Stores files through the installed `Storage` provider (S3-compatible), or on local disk when
  * there is none. Keys are random; files are private unless you say otherwise.
@@ -149,30 +217,87 @@ export const storage = {
    */
   async put(file: Blob | Uint8Array, options: PutOptions = {}): Promise<StoredObject> {
     checkFolder(options.folder)
+    const registry = registryFor('put')
     const provider = providerFor('put')
-    const { bytes, size, contentType } = await inspect(file, options)
-    const extension = extensionFor(contentType)
+    const checked = await inspect(file, options)
+    const { contentType } = checked
+    let bytes = checked.bytes
+    if (options.stripMetadata) bytes = stripMetadata(bytes, contentType)
+
+    const scan = getAppConfig(registry.app).storage.scan
+    if (scan) await runScan(registry, scan, bytes, contentType)
+
+    const pii = options.pii ?? false
+    const extension = pii ? 'enc' : extensionFor(contentType)
     const key = `${options.folder ? `${options.folder}/` : ''}${crypto.randomUUID()}${extension ? `.${extension}` : ''}`
-    await provider.put(new Blob([bytes as unknown as ArrayBuffer], { type: contentType }), {
-      key,
-      ...(options.folder && { folder: options.folder }),
-      private: options.private ?? true,
-      contentType,
-    })
-    return { key, size, contentType }
+    const stored = pii ? sealBytes(bytes, contentType) : bytes
+    const files = filesOf(registry)
+    // a pending row first, outside the caller's transaction: if the transaction rolls back, the row
+    // is what lets the cleanup find the file
+    if (files) {
+      await outsideTransaction(registry, () =>
+        files.record({
+          key,
+          size: bytes.length,
+          contentType,
+          private: pii || (options.private ?? true),
+          pii,
+          owner: options.owner ?? null,
+        }),
+      )
+    }
+    await provider.put(
+      new Blob([stored as unknown as ArrayBuffer], {
+        type: pii ? ENCRYPTED_TYPE : contentType,
+      }),
+      {
+        key,
+        ...(options.folder && { folder: options.folder }),
+        private: pii || (options.private ?? true),
+        contentType: pii ? ENCRYPTED_TYPE : contentType,
+      },
+    )
+    // kept once the enclosing transaction commits; outside one, `storage.keep(key)` keeps it
+    if (files) onCommit(() => keepKeys(registry, files, [key]))
+    return { key, size: bytes.length, contentType }
   },
 
-  /** The stored file, or `null` when there is none. */
-  get: (key: string): Promise<Blob | null> =>
-    Promise.resolve().then(() => providerFor('get').get(key)),
+  /**
+   * Keeps a file the cleanup would otherwise remove as unclaimed. Files stored inside
+   * `transaction()` are kept automatically when it commits; call this for files stored outside one,
+   * once the thing they belong to is saved.
+   */
+  async keep(key: string): Promise<void> {
+    const registry = registryFor('keep')
+    const files = filesOf(registry)
+    if (files) await keepKeys(registry, files, [key])
+  },
 
-  /** Deletes a file. Deleting one that is already gone is not an error. */
-  delete: (key: string): Promise<void> =>
-    Promise.resolve().then(() => providerFor('delete').delete(key)),
+  /** The stored file (decrypted when it was stored with `pii`), or `null` when there is none. */
+  async get(key: string): Promise<Blob | null> {
+    const blob = await providerFor('get').get(key)
+    if (!blob || blob.type !== ENCRYPTED_TYPE) return blob
+    const { data, type } = openBytes(new Uint8Array(await blob.arrayBuffer()))
+    return new Blob([data as unknown as ArrayBuffer], { type })
+  },
+
+  /** Deletes a file and its `files` row. Deleting one that is already gone is not an error. */
+  async delete(key: string): Promise<void> {
+    const registry = registryFor('delete')
+    await providerFor('delete').delete(key)
+    const files = filesOf(registry)
+    if (files) await outsideTransaction(registry, () => files.remove(key))
+  },
 
   /** A link to the file that works for the next `expiresIn` seconds (default 900), also for public files. */
-  signedUrl: (key: string, options?: { expiresIn?: number }): Promise<string> =>
-    Promise.resolve().then(() => providerFor('signedUrl').signedUrl(key, options)),
+  async signedUrl(key: string, options?: { expiresIn?: number }): Promise<string> {
+    if (key.endsWith('.enc')) {
+      throw new TemenosConfigError(
+        `storage.signedUrl('${key}'): this file was stored with pii: true, so the provider holds ciphertext and a link would serve unreadable bytes. Send it from your own route with storage.get().`,
+      )
+    }
+    return providerFor('signedUrl').signedUrl(key, options)
+  },
 
   /**
    * For big files: returns a random `key` and a `url` the client uploads to directly (an HTTP `PUT`

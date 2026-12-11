@@ -51,7 +51,7 @@ the code stays plain TypeScript and Elysia stays visible underneath.
 | Jobs | `job`, `queue` (`add`, `cancel`), `cron` |
 | Mail | `mail` (`send`, `queue`), `mailTemplate` |
 | SMS | `sms` (`send`, `queue`) |
-| Files | `storage` (`put`, `get`, `delete`, `signedUrl`, `presignUpload`) |
+| Files | `storage` (`put`, `keep`, `get`, `delete`, `signedUrl`, `presignUpload`); `filesTable` (from `@temenos/drizzle`) |
 | Data | `database`, `transaction`; `listQuery` (from `temenos/schemas`); `fromTable`, `paginate`, `resource` (from `@temenos/drizzle`) |
 | Background | `event`, `emit`, `on`, `job`, `cron`, `queue` |
 | Services | `mail`, `sms`, `storage`, `cache`, `logger`, `http` |
@@ -437,8 +437,8 @@ const stored = await storage.put(body.file, { folder: 'covers', private: true, o
 ```
 
 Defaults: real type check from file bytes (Elysia checks `t.File` bytes itself; `storage.put` checks again with its own sniffer, ADR-051), random keys, size
-limits (route + global), private + signed URLs, optional EXIF stripping, `pii` files encrypted,
-optional virus-scan hook. Large files: `storage.presignUpload` → client uploads directly →
+limits (route + global), private + signed URLs, opt-in EXIF stripping (`stripMetadata`), `pii` files encrypted (`pii: true`),
+one app-wide virus-scan hook (`createApp({ storage: { scan } })`, ADR-052). Large files: `storage.presignUpload` → client uploads directly →
 confirm route. `files` table records metadata; scheduled orphan cleanup. 413/415 via the built-in exceptions.
 
 ## 16. Security defaults

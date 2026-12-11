@@ -7,7 +7,9 @@ export {
   type DocsOptions,
   type LoggerOptions,
   type RateLimitOptions,
+  type ScanInfo,
   type SecurityOptions,
+  type StorageOptions,
 } from './app'
 export { type AuthUser, currentUser } from './context'
 export { database, transaction } from './database'

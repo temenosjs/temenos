@@ -5,6 +5,8 @@ export type {
   DocsOptions,
   LoggerOptions,
   RateLimitOptions,
+  ScanInfo,
   SecurityOptions,
+  StorageOptions,
 } from './config'
 export { createApp } from './create-app'
