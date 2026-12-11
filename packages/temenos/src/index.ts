@@ -32,8 +32,9 @@ export { type MailTemplate, mail, mailTemplate, type PlainMail, type TemplateMai
 export * from './plugins'
 export { type RoutesOptions, routes } from './routes/routes'
 export { t } from './schemas/t'
-export { cache, sms, storage } from './services'
+export { cache, storage } from './services'
 export type { Size } from './size'
+export { type SmsMessage, sms } from './sms'
 export {
   verifyWebhook,
   type WebhookGuard,

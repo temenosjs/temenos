@@ -50,6 +50,7 @@ the code stays plain TypeScript and Elysia stays visible underneath.
 | Events | `event`, `emit`, `on`; `outboxTable` (from `@temenos/drizzle`) |
 | Jobs | `job`, `queue` (`add`, `cancel`), `cron` |
 | Mail | `mail` (`send`, `queue`), `mailTemplate` |
+| SMS | `sms` (`send`, `queue`) |
 | Data | `database`, `transaction`; `listQuery` (from `temenos/schemas`); `fromTable`, `paginate`, `resource` (from `@temenos/drizzle`) |
 | Background | `event`, `emit`, `on`, `job`, `cron`, `queue` |
 | Services | `mail`, `sms`, `storage`, `cache`, `logger`, `http` |
@@ -406,7 +407,7 @@ export const dailySchedule = cron('daily-schedule', '0 6 * * *', async () => { .
   listener.
 - `cron` runs once across instances: a queue schedule when a Queue provider is installed (exactly once
   per slot, retried), otherwise a per-instance timer behind a Postgres advisory lock (ADR-048).
-- `mail.queue` / `sms.queue` send in the background with retries (5 tries, one idempotency key); with no
+- `mail.queue` / `sms.queue` send in the background with retries (mail 5 tries with one idempotency key, SMS 3 tries); with no
   queue installed they send from memory (ADR-049). Mail templates are `mailTemplate()` objects over
   React Email; with no Mail provider, outside production, `mail.send` prints to the log.
 - Distributed locks: Postgres advisory locks by default, Redis when installed.

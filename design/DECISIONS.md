@@ -1713,3 +1713,30 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
      is for callers of `mail.send`.
 - Deferred: a dev preview route; attachments and cc/bcc (add as optional message fields when needed);
   skipping retries for permanent failures; SES and SMTP providers.
+
+## ADR-050: `sms.send`/`sms.queue` and `@temenos/msg91` (Phase 4)
+
+- Date: 2026-12-11
+- Status: accepted. No new public names beyond `sms.queue` and the `SmsMessage` type; the call
+  shape `sms.send({ to, template, variables })` was already in DESIGN §14. Decisions follow ADR-049
+  (no owner question was needed).
+- Verified from MSG91's docs (page data): `POST https://control.msg91.com/api/v5/flow`, header
+  `authkey`, JSON `template_id` and `recipients: [{ mobiles, VAR1… }]` (mobiles in international
+  format with the country code, variables case sensitive and named as in the template); success is
+  `{ type: 'success', message: <request id> }`. The sender id belongs to the registered template, so
+  the request has none. MSG91 documents no idempotency key.
+- Decisions:
+  1. **`sms` is no longer a plain proxy** (like `mail`): `send` checks the number is E.164
+     (`^\+[1-9]\d{6,14}$`) and that variables are strings, then calls the provider. With no provider and
+     `NODE_ENV !== 'production'` it logs the template, variables (so a login code is readable) and the
+     **masked** number (`+91••••••3210`); in production a missing provider throws the usual message.
+  2. **`sms.queue`** validates now, then enqueues the built-in job `sms-send` (3 tries, exponential
+     from 30 s: a late one-time code is useless). With no queue plugin the memory fallback sends it.
+     No idempotency key exists, so delivery is at least once; documented.
+  3. **`@temenos/msg91`**: env `MSG91_AUTH_KEY` (secret); option `templates` maps app names to MSG91
+     template ids, and an unmapped name is sent as the id. `+` is stripped from the number. A 200 with
+     `type !== 'success'` is a failure. `Msg91Error` has `status` and `retryable` (429 and 5xx).
+  4. Tests: `t.sms.sent` as before; `sms.queue` records an `sms-send` job and `t.queue.run('sms-send')`
+     sends it.
+- Deferred: Twilio provider; DLT-specific fields; per-message sender id; phone masking in request logs
+  (the existing `pii` redaction covers `Phone()` fields).

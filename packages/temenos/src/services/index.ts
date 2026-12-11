@@ -1,18 +1,5 @@
-import { Cache, Sms, Storage } from '../plugins/contracts'
+import { Cache, Storage } from '../plugins/contracts'
 import { serviceProxy } from './proxy'
-
-/**
- * Sends text messages through the installed `Sms` provider (MSG91, Twilio, ...).
- *
- * @example
- * await sms.send({ to: member.phone, template: 'due-reminder', variables: { title } })
- */
-export const sms = serviceProxy({
-  service: 'sms',
-  contract: Sms,
-  methods: ['send'],
-  suggestion: 'Add an SMS plugin to your app, for example app.use(msg91({ senderId: "LIBRARY" })).',
-})
 
 /**
  * Stores files through the installed `Storage` provider (local disk, S3-compatible).

@@ -116,11 +116,12 @@ describe('service proxies', () => {
   })
 
   it('name the right service for each proxy', async () => {
+    process.env.NODE_ENV = 'production' // outside production, sms with no provider is printed
     const app = createApp(quiet).use(
       routes('/s', { public: true })
         .get(
           '/sms',
-          probe(() => sms.send({ to: '+91', template: 't' })),
+          probe(() => sms.send({ to: '+919876543210', template: 't' })),
         )
         .get(
           '/storage',
@@ -147,7 +148,7 @@ describe('service proxies', () => {
   })
 
   it('explain when called outside a request', async () => {
-    await expect(sms.send({ to: '+91', template: 't' })).rejects.toThrow(
+    await expect(sms.send({ to: '+919876543210', template: 't' })).rejects.toThrow(
       'sms.send() was called outside a request or job',
     )
   })
@@ -222,7 +223,7 @@ describe('service proxies', () => {
       .use(
         routes('/s', { public: true }).get(
           '/',
-          probe(() => sms.send({ to: '+91', template: 't' })),
+          probe(() => sms.send({ to: '+919876543210', template: 't' })),
         ),
       )
     expect((await call(app, '/s')).body).toEqual({ error: 'gateway down' })
