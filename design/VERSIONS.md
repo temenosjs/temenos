@@ -6,6 +6,8 @@
 | typescript | 7.0.2 | 2026-12-09 | native compiler; `tsc` works for typecheck and `.d.ts` emit |
 | @types/bun | 1.4.5 | 2026-12-09 | |
 | Bun `RedisClient` (in bun) | 1.4.5 | 2026-12-11 | used by `@temenos/redis`; checked in `bun-types`: `get`, `set` (`PX`), `del`, `send` (for `EVAL`), `connect`, `close`; `enableOfflineQueue`, `connectionTimeout`. Tested against redis:7 |
+| bullmq | 6.7.13 | 2026-12-11 | dependency of `@temenos/bullmq` with `ioredis` 6.1.1 (workers need `maxRetriesPerRequest: null`); types read from `node_modules`: custom job ids may not be integers or contain `:`, queue names may not contain `:`; `upsertJobScheduler` for cron. Tested on redis:7 |
+| @sentry/bun | 11.27.0 | 2026-12-11 | dependency of `@temenos/sentry`; `init`, `withScope`, `captureException`, `flush`, `getClient` (read from its types); no `sendDefaultPii` option in this version |
 | @biomejs/biome | 2.6.10 | 2026-12-09 | markdown files excluded from lint |
 | @changesets/cli | 3.1.0 | 2026-12-09 | `changeset init` hangs non-interactively; config written by hand |
 | elysia | 1.4.32 | 2026-12-09 | installed; peer range `^1.4`; depends on `@sinclair/typebox >=0.34 <1` |

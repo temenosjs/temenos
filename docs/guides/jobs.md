@@ -68,6 +68,7 @@ In tests `t.queue.cron` lists the schedules and `await t.queue.run('daily-fines'
 | Provider | What it needs | Notes |
 |---|---|---|
 | `@temenos/pg-boss` | your Postgres | Durable, shared by all instances, no Redis |
+| `@temenos/bullmq` | Redis (`REDIS_URL`) | Durable, shared by all instances; for apps that already run Redis |
 | none | nothing | Jobs run from memory in this process, with retries; lost on a crash. Logs a warning in production. For tests and prototypes |
 
 ```ts
@@ -79,6 +80,17 @@ export const app = createApp().use(pgBoss({ url: env.DATABASE_URL })).use(loanMo
 
 Add the queue plugin **before** the modules that define jobs. pg-boss opens its own small
 connection pool and creates its tables in its own schema (`pgboss`) when the app starts.
+
+```ts
+import { bullmq } from '@temenos/bullmq'
+
+app.use(bullmq()) // REDIS_URL; or bullmq({ url, prefix, concurrency })
+```
+
+BullMQ opens its own Redis connections (it needs blocking ones), so it does not share the `redis()`
+cache plugin's. A job's `key` is its id: while a job with that key exists (waiting, delayed or
+running), another `queue.add` with the same key is ignored, and `queue.cancel(key)` removes the one
+waiting. A finished job is not kept, so the key can be used again. Job names may not contain `:`.
 
 ## In tests
 

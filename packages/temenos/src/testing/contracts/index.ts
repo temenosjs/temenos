@@ -21,6 +21,7 @@ import { shutdown } from '../../elysia/shutdown'
 import type {
   CacheProvider,
   Contract,
+  ErrorTrackerProvider,
   ImplementationOf,
   MailProvider,
   QueueProvider,
@@ -412,6 +413,41 @@ export function queueContract(name: string, setup: () => Promise<QueueHarness> |
       expect(await wait(() => calls >= 2, job, 12_000)).toBe(true)
       await sleep(1500)
       expect(calls).toBe(2) // it succeeded the second time, so there is no third run
+    })
+  })
+}
+
+/** ErrorTracker: `capture` takes any error and context, returns at once, and never throws. */
+export function errorTrackerContract(name: string, setup: ContractSetup<ErrorTrackerProvider>) {
+  suite('ErrorTracker', name, setup, (h) => {
+    it('captures an Error with the context the framework passes', () => {
+      const result = h().provider.capture(new Error('boom'), {
+        status: 500,
+        requestId: 'req-1',
+        userId: 'member-1',
+      })
+      expect(result).toBeUndefined()
+    })
+
+    it('captures a job and an event failure', () => {
+      h().provider.capture(new Error('job failed'), { job: 'send-reminder' })
+      h().provider.capture(new Error('listener failed'), { event: 'loan.returned' })
+    })
+
+    it('captures with no context, and values that are not Errors', () => {
+      const { provider } = h()
+      provider.capture(new Error('plain'))
+      provider.capture('a string')
+      provider.capture({ code: 42 })
+      provider.capture(undefined)
+    })
+
+    it('captures an error with a cause, and unusual context values', () => {
+      h().provider.capture(new Error('outer', { cause: new Error('inner') }), {
+        userId: undefined,
+        nested: { a: [1, 2] },
+        big: 'x'.repeat(10_000),
+      })
     })
   })
 }

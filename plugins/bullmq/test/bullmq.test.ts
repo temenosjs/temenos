@@ -1,0 +1,117 @@
+import { afterAll, afterEach, describe, expect, it } from 'bun:test'
+import { RedisClient } from 'bun'
+import { createApp, job, Queue, queue } from 'temenos'
+import { queueContract, startProvider } from 'temenos/testing/contracts'
+import { bullmq } from '../src'
+
+const URL = process.env.TEST_REDIS_URL ?? 'redis://localhost:6379'
+const admin = new RedisClient(URL, { enableOfflineQueue: false })
+const reachable = await admin.connect().then(
+  () => true,
+  () => false,
+)
+if (!reachable) console.warn('bullmq tests skipped: run `docker compose up -d redis`')
+
+const PREFIX = `tbull${Math.random().toString(36).slice(2, 8)}`
+const quiet = { logger: { level: 'silent' as const } }
+const running: { stop(force?: boolean): unknown }[] = []
+
+const until = async (check: () => boolean, ms = 8000) => {
+  const end = Date.now() + ms
+  while (Date.now() < end) {
+    if (check()) return true
+    await Bun.sleep(100)
+  }
+  return check()
+}
+
+/** An app with BullMQ, one job and a route that adds it, started for real so workers run. */
+function start(handler: (payload: { n: number }) => unknown) {
+  const work = job('count', handler)
+  const app = createApp(quiet)
+    .use(bullmq({ url: URL, prefix: PREFIX }))
+    .use(work)
+    .post('/add', async ({ query }) => {
+      const q = query as Record<string, string>
+      await queue.add(work, { n: Number(q.n ?? 1) }, q.key ? { key: q.key } : {})
+      return 'queued'
+    })
+    .listen(0)
+  running.push(app)
+  const post = (path: string) =>
+    fetch(`http://localhost:${app.server?.port}${path}`, {
+      method: 'POST',
+      headers: { 'x-user': 'u' },
+    }).then((r) => r.text())
+  return { app, post }
+}
+
+afterEach(async () => {
+  for (const app of running.splice(0)) await app.stop(true)
+  if (reachable) {
+    const keys = (await admin.send('KEYS', [`${PREFIX}:*`])) as string[]
+    if (keys.length) await admin.del(...keys)
+  }
+})
+afterAll(() => admin.close())
+
+describe.skipIf(!reachable)('@temenos/bullmq on Redis', () => {
+  it('runs a job added from a route', async () => {
+    const seen: number[] = []
+    const { post } = start((p) => void seen.push(p.n))
+    // the first request starts the plugins and their workers
+    await post('/add?n=7')
+    expect(await until(() => seen.length > 0)).toBe(true)
+    expect(seen).toEqual([7])
+  })
+
+  it('runs a job once across two instances', async () => {
+    const seen: number[] = []
+    const a = start((p) => void seen.push(p.n))
+    const b = start((p) => void seen.push(p.n))
+    await a.post('/add?n=1') // starts a
+    await b.post('/add?n=2') // starts b (and queues a second job)
+    await a.post('/add?n=3')
+    expect(await until(() => seen.length >= 3)).toBe(true)
+    await Bun.sleep(500)
+    expect(seen.sort()).toEqual([1, 2, 3])
+  })
+
+  it('ignores a second add while a job with the same key exists', async () => {
+    const seen: number[] = []
+    const { post } = start((p) => void seen.push(p.n))
+    await post('/add?n=1&key=once') // also starts the workers; the job may already run
+    await post('/add?n=2&key=once')
+    await until(() => seen.length >= 1)
+    await Bun.sleep(500)
+    expect(seen.length).toBeLessThanOrEqual(2)
+    expect(seen[0]).toBe(1)
+  })
+
+  it('refuses a job name BullMQ cannot use', async () => {
+    const { provider, stop } = await startProvider(bullmq({ url: URL, prefix: PREFIX }), Queue)
+    try {
+      await expect(provider.add('a:b', null)).rejects.toThrow("contains ':'")
+    } finally {
+      await stop()
+    }
+  })
+
+  it('needs a connection string', async () => {
+    const saved = process.env.REDIS_URL
+    delete process.env.REDIS_URL
+    try {
+      const app = createApp(quiet).use(bullmq())
+      expect((await app.handle(new Request('http://localhost/x'))).status).toBe(500)
+    } finally {
+      if (saved !== undefined) process.env.REDIS_URL = saved
+    }
+  })
+})
+
+if (reachable) {
+  queueContract('@temenos/bullmq', async () => {
+    const { provider, stop } = await startProvider(bullmq({ url: URL, prefix: PREFIX }), Queue)
+    return { provider, stop }
+  })
+}

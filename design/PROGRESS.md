@@ -114,7 +114,7 @@ cookie POST, 429 on rate limit, 401 on forged/replayed webhook, encrypted column
 - [x] `files` metadata table (owner, `pii` encryption); orphan cleanup; EXIF stripping; virus-scan hook
 - [x] Cache contract; memory provider; `@temenos/redis` (cache, shared rate-limit store, webhook replay store). Locks and pub/sub over Redis: not built (Postgres locks and in-process events stay)
 - [x] Contract test suites (`temenos/testing/contracts`) run by every provider (Cache, Mail, Sms, Storage, Queue; Auth/Database/ErrorTracker with their providers)
-- [ ] `@temenos/bullmq`, `@temenos/sentry` providers
+- [x] `@temenos/bullmq`, `@temenos/sentry` providers (both run their contract suites)
 
 **Exit (fixtures):** event not delivered when the transaction rolls back; job retried; cron runs
 once with two app instances; mail/SMS/storage pass contract suites; Redis on/off with no app code
@@ -412,3 +412,4 @@ without the user writing code; findings fed back into the skills.
 - 2026-12-11: Phase 4: files table, pii encryption, orphan cleanup, EXIF stripping, scan hook done (ADR-052). Next task: Cache contract, memory provider, `@temenos/redis`.
 - 2026-12-11: Phase 4: Cache (`increment`, `wrap`, memory provider), `@temenos/redis`, shared rate limit and webhook replay done (ADR-053). Next task: Contract test suites (`temenos/testing/contracts`).
 - 2026-12-11: Phase 4: contract test suites done (ADR-054). Next task: `@temenos/bullmq`, `@temenos/sentry`.
+- 2026-12-11: Phase 4: `@temenos/bullmq` and `@temenos/sentry` done (ADR-055). All Phase 4 tasks are checked. Next: the Phase 4 exit review.

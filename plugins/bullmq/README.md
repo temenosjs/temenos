@@ -1,0 +1,20 @@
+# @temenos/bullmq
+
+A durable job queue on Redis (BullMQ) for Temenos `job()` and `queue`.
+
+```bash
+bun add @temenos/bullmq
+```
+
+```ts
+import { bullmq } from '@temenos/bullmq'
+
+export const app = createApp().use(bullmq()).use(loanModule) // REDIS_URL
+```
+
+- Options: `url` (default `REDIS_URL`), `prefix` (default `bull`), `concurrency` (default 5).
+- Retries use the job's policy (`job(name, handler, { retry })`); delivery is at least once.
+- A job's `key` is its BullMQ id: a repeated `add` with a key that still exists is ignored; `cancel(key)` removes the waiting job.
+- Add it before the modules that define jobs.
+
+See the [jobs guide](../../docs/guides/jobs.md).

@@ -84,6 +84,22 @@ The `errors()` object must be listed in a module's or route's `errors` option (a
 documents the code in the API reference and types it in the client. These are client errors: they are
 not sent to the error tracker. Any other database error is still a `500`.
 
+## Error tracking
+
+Unexpected errors (every `500`, a failed job, a failed event listener) go to the error tracker when
+one is installed, with the request id and the user id:
+
+```ts
+import { sentry } from '@temenos/sentry'
+
+app.use(sentry({ release: env.GIT_SHA })) // SENTRY_DSN; add it first
+```
+
+Options: `dsn` (default `SENTRY_DSN`), `environment` (default `NODE_ENV`), `release` (default
+`SENTRY_RELEASE`) and `sampleRate`. With no DSN nothing is sent. Client errors (`4xx`) are not
+reported. If your process already called `Sentry.init` itself, that setup is kept and the plugin only
+reports through it.
+
 ## What Temenos handles for you
 
 | Situation | Response |

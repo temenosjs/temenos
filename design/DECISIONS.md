@@ -1897,3 +1897,32 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
      Auth and Database suites come with their own providers later.
 - Not covered: `Queue.schedule` (needs a clock); Mail/Sms assert acceptance, not what the vendor was
   sent (that stays in each plugin's own tests).
+
+## ADR-055: `@temenos/bullmq` and `@temenos/sentry` (Phase 4)
+
+- Date: 2026-12-11
+- Status: accepted. Chosen by the owner: `@sentry/bun` as a dependency; BullMQ with its own connection
+  from a URL; a job `key` is the BullMQ job id. New public API: two plugins and `errorTrackerContract`
+  in `temenos/testing/contracts` (announced in ADR-054).
+- Decisions:
+  1. **BullMQ.** One BullMQ `Queue` per job name and one `Worker` per `process()` in each instance, all
+     on one `ioredis` connection (`maxRetriesPerRequest: null`; `lazyConnect`, connected in `onStart`).
+     Options `url` (default `REDIS_URL`), `prefix` (default `bull`), `concurrency` (default 5). Payloads
+     are stored as `{ payload }`. `retry` maps to `attempts` and `backoff { type, delay in ms }`;
+     `at`/`delay` to BullMQ `delay`; `schedule` to `upsertJobScheduler('cron:<job>')`. Finished jobs are
+     removed (so a key can be reused), the last 1000 failed ones are kept.
+  2. **Key.** `jobId = 'k-' + key` (ids may not be integers or contain `:`; `%` and `:` are escaped). A
+     second `add` with a live key is ignored by BullMQ: deduplication, documented. `cancel(key)` removes
+     the job from every queue this process knows unless it is running. This differs from pg-boss, where a
+     key's jobs are all cancelled and a repeat is not ignored.
+  3. **Sentry.** `provides: ErrorTracker`. Context keys map to: `requestId` → tag `request_id`,
+     `status`, `job`, `event` → tags, `userId` → Sentry user `{ id }`, anything else → extras. Only 5xx
+     and failures the framework already reports reach it. Options `dsn` (`SENTRY_DSN`, a secret
+     env), `environment`, `release` (`SENTRY_RELEASE`), `sampleRate`. No tracing. `onStop` flushes
+     (2 s). If a Sentry client already exists (the app called `Sentry.init`), the plugin does not
+     initialise again, which is also how tests give it a capturing transport.
+  4. **`errorTrackerContract`**: `capture` returns nothing at once and never throws for Errors,
+     non-Errors, no context, causes and odd context values.
+- Not done: the Sentry integrations Bun enables by default are left as the SDK ships them (not audited
+  for what they attach); no OpenTelemetry (DESIGN §17, later); BullMQ `schedule` is covered by the
+  framework's cron tests with fakes only, not run against a real clock; Redis Cluster is not tested.
