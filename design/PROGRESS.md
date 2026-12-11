@@ -1,7 +1,7 @@
 # Progress
 
-Current phase: 4 — Background & services
-Last updated: 2026-12-10
+Current phase: 5 — Operations
+Last updated: 2026-12-11
 
 Task lists and exit criteria come from `.claude/skills/temenos-build/references/phases.md`.
 No example or reference apps: features are proven with test fixtures.
@@ -103,7 +103,7 @@ cookie POST, 429 on rate limit, 401 on forged/replayed webhook, encrypted column
 
 ---
 
-## Phase 4 — Background & services
+## Phase 4 — Background & services (closed 2026-12-11)
 
 - [x] `event`, `emit`, `on`; outbox + delivery after commit
 - [x] Queue contract; `@temenos/pg-boss`; `job`, `queue.add/cancel`, retries, `key`
@@ -413,3 +413,11 @@ without the user writing code; findings fed back into the skills.
 - 2026-12-11: Phase 4: Cache (`increment`, `wrap`, memory provider), `@temenos/redis`, shared rate limit and webhook replay done (ADR-053). Next task: Contract test suites (`temenos/testing/contracts`).
 - 2026-12-11: Phase 4: contract test suites done (ADR-054). Next task: `@temenos/bullmq`, `@temenos/sentry`.
 - 2026-12-11: Phase 4: `@temenos/bullmq` and `@temenos/sentry` done (ADR-055). All Phase 4 tasks are checked. Next: the Phase 4 exit review.
+- 2026-12-11: Phase 4 exit review. Event dropped on rollback (`events.test.ts`, `outbox.test.ts`); job retried
+  (pg-boss, BullMQ and in-memory tests, and the queue contract); cron runs once across two instances
+  (`cron.test.ts`, pg-boss two-instance test); mail/SMS/storage pass their contract suites (fakes, Resend, MSG91,
+  local, S3); Redis on/off with no app code change (`plugins/redis/test/on-off.test.ts`: the same module with no
+  cache plugin, with Redis, and with Redis optional and unreachable). Carried forward: Redis locks and pub/sub are
+  not built (Postgres advisory locks and in-process events stay); chunked bodies have no size cap beyond Bun's;
+  404s are not rate limited; S3, Resend, MSG91 and Sentry are tested against fakes, not the live services.
+  **Phase 4 closed (owner confirmed). Current phase: 5.** First task: `/health`, `/ready`, `/metrics`.
