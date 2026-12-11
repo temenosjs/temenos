@@ -11,6 +11,7 @@ export {
   type SecurityOptions,
   type StorageOptions,
 } from './app'
+export { cache, type MemoryCacheOptions, memoryCache } from './cache'
 export { type AuthUser, currentUser } from './context'
 export { database, transaction } from './database'
 // Types a plugin's own declarations have to name when it builds routes with `routes()` (ADR-031).
@@ -34,7 +35,6 @@ export { type MailTemplate, mail, mailTemplate, type PlainMail, type TemplateMai
 export * from './plugins'
 export { type RoutesOptions, routes } from './routes/routes'
 export { t } from './schemas/t'
-export { cache } from './services'
 export type { Size } from './size'
 export { type SmsMessage, sms } from './sms'
 export { type PutOptions, type StoredObject, storage } from './storage'

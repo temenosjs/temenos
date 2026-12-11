@@ -247,8 +247,10 @@ export const loanService = {
 }
 ```
 
-- `mail`, `sms`, `storage`, `cache`, `queue`, `logger`, `http` are **proxies** resolved from the
-  app's registered plugins at call time, so tests and plugins can swap them.
+- `mail`, `sms`, `storage`, `cache`, `queue`, `logger`, `http` are resolved from the app's registered
+  plugins at call time, so tests and plugins can swap them. `cache` is more than a proxy (ADR-053):
+  it has `wrap` and `increment`, falls back to a per-app memory cache, and never fails a call because
+  the cache failed (`increment` excepted).
 - Request context (user, requestId, tenant, active transaction) flows through
   `AsyncLocalStorage`. Services never take a request parameter. (overhead measured in Phase 0, ADR-006; re-measure with `wrk`/`oha` in Phase 1)
 - Tests mock services with Bun's `spyOn` (they are plain objects).
@@ -420,14 +422,14 @@ export const dailySchedule = cron('daily-schedule', '0 6 * * *', async () => { .
 | `Mail` | `send({ to, subject, html \| template, props })` | Resend, SES, SMTP | `queue`, React Email templates, dev preview, test fake |
 | `Sms` | `send({ to, template, variables })` | MSG91, Twilio | `queue`, dev print, test fake, phone redaction |
 | `Storage` | `put, get, delete, signedUrl, presignUpload` | local (default), S3-compatible (Bun S3) | upload checks, `files` table, orphan cleanup |
-| `Cache` | `get, set, delete` (+ TTL) | memory (default), Redis | `cache.wrap`, rate limits, locks |
+| `Cache` | `get, set, delete` (+ TTL); optional `increment` | memory (default), Redis | `cache.wrap`, `cache.increment`, shared rate limits and webhook replay store |
 | `Queue` | `add, process, schedule, cancel` | pg-boss, BullMQ | jobs, cron, retries, outbox delivery |
 | `ErrorTracker` | `capture(error, context)` | Sentry | 500s reported with requestId/user/route |
 | `Database`, `Auth` | see §11, §12 | Drizzle; Better Auth, JWT | see §11, §12 |
 
 Rules: contracts stay **minimal**; later additions are **optional** methods with framework
 fallbacks; breaking changes ship as a new contract version alongside the old.
-Redis failure defaults: cache → skip; rate limit → allow (configurable); locks → don't run; events → local only.
+Redis failure defaults: cache → skip; rate limit → allow (configurable); webhook replay → this instance's memory; locks → don't run; events → local only. Locks and event pub/sub over Redis are not built yet (Postgres advisory locks and in-process events stay).
 
 ## 15. File uploads
 
@@ -451,7 +453,8 @@ confirm route. `files` table records metadata; scheduled orphan cleanup. 413/415
   off for bearer tokens; `csrf: false` per route or `security: { csrf: false }`. The provider sets
   `SameSite` on its own cookie.
 - Rate limiting: 300/min per IP on by default; per-route `rateLimit` replaces it; `by: 'ip' | 'user'`;
-  `429 RATE_LIMITED` + `Retry-After` and `RateLimit-*` headers; memory store (Redis in Phase 4).
+  `429 RATE_LIMITED` + `Retry-After` and `RateLimit-*` headers; memory store, or the app's `Cache` provider
+  (`increment`) when one is installed, so limits hold across instances (ADR-053).
   `trustProxy` (`false` | `true` = 1 | n proxies, counted from the right of `X-Forwarded-For`) for
   the real client IP; ignored by default so it cannot be spoofed.
 - `temenos/crypto`: `hash/verify` (Bun.password, argon2id), `encrypt/decrypt/reencrypt` (AES-256-GCM,

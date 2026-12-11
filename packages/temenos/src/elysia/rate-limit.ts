@@ -1,8 +1,10 @@
 import type { AnyElysia } from 'elysia'
 import type { AppConfig, RateLimitOptions } from '../app/config'
 import { resolveRateLimit } from '../app/config'
+import { sharedCounterOf } from '../cache'
 import { currentUser } from '../context'
 import { HttpException } from '../errors'
+import { currentRegistry } from '../plugins/registry'
 
 type Resolved = { max: number; windowMs: number; by: 'ip' | 'user' }
 type RouteInfo = { method: string; path: string; hooks?: { detail?: Record<string, unknown> } }
@@ -14,16 +16,8 @@ interface Hit {
   resetAt: number
 }
 
-/**
- * Counts hits per key. Memory only for now; the shape (async-capable, one call per request) is what
- * a Redis store needs in Phase 4, so the limiter does not change when one arrives.
- */
-interface RateLimitStore {
-  hit(key: string, windowMs: number): Hit | Promise<Hit>
-}
-
 /** Fixed windows in a `Map`. Expired entries are swept at most once a minute, from a request. */
-function memoryStore(): RateLimitStore {
+function memoryStore(): { hit(key: string, windowMs: number): Hit } {
   const windows = new Map<string, Hit>()
   let nextSweep = 0
   return {
@@ -41,6 +35,24 @@ function memoryStore(): RateLimitStore {
       const fresh = { count: 1, resetAt: now + windowMs }
       windows.set(key, fresh)
       return fresh
+    },
+  }
+}
+
+/**
+ * Fixed windows kept by the app's `Cache` provider, so every instance counts the same client. The
+ * key carries the window number, so the window ends at the same moment for every instance.
+ */
+function cacheStore(counter: { increment(key: string, o: { ttl: number }): Promise<number> }): {
+  hit(key: string, windowMs: number): Promise<Hit>
+} {
+  return {
+    async hit(key, windowMs) {
+      const window = Math.floor(Date.now() / windowMs)
+      const count = await counter.increment(`temenos:rl:${key}:${window}`, {
+        ttl: Math.max(1, Math.ceil(windowMs / 1000)),
+      })
+      return { count, resetAt: (window + 1) * windowMs }
     },
   }
 }
@@ -87,7 +99,7 @@ export function routeRateLimitDetail(
  */
 export function rateLimiting<const App extends AnyElysia>(app: App, config: AppConfig): App {
   const { rateLimit: fallback, trustProxy } = config.security
-  const store = memoryStore()
+  const memory = memoryStore()
   const perRoute = new Map<string, Resolved | false | undefined>()
 
   const routeLimit = (method: string, route: string): Resolved | false | undefined => {
@@ -133,8 +145,17 @@ export function rateLimiting<const App extends AnyElysia>(app: App, config: AppC
         throw new HttpException('Too many requests, try again later', 429, { code: 'RATE_LIMITED' })
       }
     }
-    // the memory store answers at once; only a networked one (Phase 4) is awaited
-    const hit = store.hit(key, limit.windowMs)
-    return hit instanceof Promise ? hit.then(apply) : apply(hit)
+    const registry = currentRegistry()
+    const counter = registry && sharedCounterOf(registry)
+    if (!counter) {
+      // the memory store answers at once
+      return apply(memory.hit(key, limit.windowMs) as Hit)
+    }
+    // a shared cache that fails lets the request through: a down Redis must not take the app down
+    return cacheStore(counter)
+      .hit(key, limit.windowMs)
+      .then(apply, (error) => {
+        registry.logger.warn('rate limit store failed; the request is allowed', { err: error })
+      })
   }) as unknown as App
 }

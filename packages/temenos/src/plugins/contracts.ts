@@ -70,6 +70,13 @@ export interface CacheProvider {
   /** `ttl` is in seconds. */
   set(key: string, value: unknown, options?: { ttl?: number }): Promise<void>
   delete(key: string): Promise<void>
+  /**
+   * Adds one to a counter and returns the new count, atomically. The first hit creates the counter
+   * and sets its time to live (`ttl`, seconds); later hits do not extend it. Rate limits and webhook
+   * replay protection are built on it, so a provider that shares state between instances (Redis)
+   * makes them hold across instances.
+   */
+  increment?(key: string, options: { ttl: number }): Promise<number>
 }
 
 /** How a job is retried after it throws. Set by `job()`; a provider applies it. */

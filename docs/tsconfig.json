@@ -13,6 +13,7 @@
       "@temenos/drizzle": ["../plugins/drizzle/src/index.ts"],
       "@temenos/resend": ["../plugins/resend/src/index.ts"],
       "@temenos/msg91": ["../plugins/msg91/src/index.ts"],
+      "@temenos/redis": ["../plugins/redis/src/index.ts"],
       "@temenos/s3": ["../plugins/s3/src/index.ts"],
       "@temenos/jwt": ["../plugins/jwt/src/index.ts"],
       "@temenos/drizzle/columns": ["../plugins/drizzle/src/columns/index.ts"]

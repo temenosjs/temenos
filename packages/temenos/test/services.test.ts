@@ -115,21 +115,15 @@ describe('service proxies', () => {
     expect(error).toContain('.use() order')
   })
 
-  it('name the right service for each proxy', async () => {
+  it('name the right service for a missing provider', async () => {
     process.env.NODE_ENV = 'production' // outside production, sms with no provider is printed
     const app = createApp(quiet).use(
-      routes('/s', { public: true })
-        .get(
-          '/sms',
-          probe(() => sms.send({ to: '+919876543210', template: 't' })),
-        )
-        .get(
-          '/cache',
-          probe(() => cache.get('k')),
-        ),
+      routes('/s', { public: true }).get(
+        '/sms',
+        probe(() => sms.send({ to: '+919876543210', template: 't' })),
+      ),
     )
     expect((await call(app, '/s/sms')).body.error).toContain('sms.send() needs a Sms provider')
-    expect((await call(app, '/s/cache')).body.error).toContain('cache.get() needs a Cache provider')
   })
 
   it('reject (not throw) so .catch() works', async () => {

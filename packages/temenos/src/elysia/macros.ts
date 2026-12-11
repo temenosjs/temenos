@@ -200,9 +200,10 @@ export const macros = new Elysia({ name: 'temenos:macros' }).macro({
     parse: (async ({ request }: { request: Request }) => {
       const bytes = new Uint8Array(await request.arrayBuffer())
       try {
+        const shared = webhookState.shared()
         webhookState.verified.set(request, {
-          key: guard.check(request.headers, bytes),
-          release: guard.release,
+          key: await guard.check(request.headers, bytes, shared),
+          release: (key) => guard.release(key, shared),
         })
       } catch (error) {
         // Elysia turns anything thrown from `parse` into a generic 400: keep the real 401 for `transform`
@@ -222,9 +223,10 @@ export const macros = new Elysia({ name: 'temenos:macros' }).macro({
       if (webhookState.verified.has(request)) return
       // parse did not run (no body or no content type): nothing has read the body yet
       const bytes = new Uint8Array(await request.arrayBuffer())
+      const shared = webhookState.shared()
       webhookState.verified.set(request, {
-        key: guard.check(request.headers, bytes),
-        release: guard.release,
+        key: await guard.check(request.headers, bytes, shared),
+        release: (key) => guard.release(key, shared),
       })
     }) as never,
     // a handler that returned an error status without throwing; thrown errors are released by the

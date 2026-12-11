@@ -23,9 +23,23 @@ export interface WebhookOptions {
 export interface WebhookGuard {
   readonly provider: WebhookProvider
   /** @internal */
-  readonly check: (headers: Headers, body: Uint8Array) => string
+  readonly check: (
+    headers: Headers,
+    body: Uint8Array,
+    shared?: ReplayStore,
+  ) => string | Promise<string>
   /** @internal */
-  readonly release: (key: string) => void
+  readonly release: (key: string, shared?: ReplayStore) => void | Promise<void>
+}
+
+/**
+ * Where deliveries are remembered when the app has a shared cache, so a replay sent to another
+ * instance is still caught. Built from the app's `Cache` provider by `webhook` in `macros.ts`.
+ * @internal
+ */
+export interface ReplayStore {
+  increment(key: string, options: { ttl: number }): Promise<number>
+  delete(key: string): Promise<void>
 }
 
 const timestamped = (provider: WebhookProvider) => provider === 'stripe' || provider === 'standard'
@@ -198,8 +212,11 @@ export function verifyWebhook(
 
   return {
     provider,
-    release: (key) => void seen.delete(key),
-    check(headers, body) {
+    async release(key, shared) {
+      seen.delete(key)
+      if (shared) await shared.delete(`temenos:webhook:${provider}:${key}`).catch(() => {})
+    },
+    check(headers, body, shared) {
       const claim = claimOf(provider, headers)
       if (!claim) fail('INVALID_SIGNATURE', 'Missing or malformed webhook signature')
       let matched: string | undefined
@@ -217,16 +234,31 @@ export function verifyWebhook(
       ) {
         fail('WEBHOOK_EXPIRED', 'Webhook timestamp is outside the allowed window')
       }
-      if (now >= nextSweep) {
-        nextSweep = now + 60_000
-        for (const [k, until] of seen) if (until <= now) seen.delete(k)
-      }
       const key = claim.id ?? `sig:${matched}`
-      const until = seen.get(key)
-      if (until !== undefined && until > now)
-        fail('WEBHOOK_REPLAYED', 'This webhook was already received')
-      seen.set(key, now + windowMs)
-      return key
+      const remember = () => {
+        if (now >= nextSweep) {
+          nextSweep = now + 60_000
+          for (const [k, until] of seen) if (until <= now) seen.delete(k)
+        }
+        const until = seen.get(key)
+        if (until !== undefined && until > now)
+          fail('WEBHOOK_REPLAYED', 'This webhook was already received')
+        seen.set(key, now + windowMs)
+        return key
+      }
+      if (!shared) return remember()
+      // the shared count is the truth across instances; if it is down, this process's memory still
+      // catches replays that come back to the same instance
+      return shared
+        .increment(`temenos:webhook:${provider}:${key}`, { ttl: Math.ceil(windowMs / 1000) })
+        .then(
+          (count) => {
+            if (count > 1) fail('WEBHOOK_REPLAYED', 'This webhook was already received')
+            seen.set(key, now + windowMs)
+            return key
+          },
+          () => remember(),
+        )
     },
   }
 }

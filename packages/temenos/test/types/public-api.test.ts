@@ -49,6 +49,7 @@ it('exports exactly the public API (runtime values)', () => {
     'logger',
     'mail',
     'mailTemplate',
+    'memoryCache',
     'on',
     'provider',
     'queue',

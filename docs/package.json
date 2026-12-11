@@ -11,6 +11,7 @@
     "drizzle-orm": "^0.45.4",
     "@temenos/jwt": "workspace:*",
     "@temenos/better-auth": "workspace:*",
+    "@temenos/redis": "workspace:*",
     "@temenos/resend": "workspace:*",
     "@react-email/render": "^2.3.2",
     "react": "^19.3.1",

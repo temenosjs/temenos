@@ -1825,3 +1825,44 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
   other: a row with no object is cleaned up, an object with no row is not); there is no
   cleanup without a files table; no scan of presigned direct uploads (the confirm route must check);
   EXIF orientation is not applied before stripping.
+
+## ADR-053: Cache service, memory provider, `@temenos/redis` (Phase 4)
+
+- Date: 2026-12-11
+- Status: accepted. Public API chosen by the owner: `cache.increment` and `cache.wrap`; scope
+  "cache + shared rate limit + replay store"; failure defaults from DESIGN §14. Also new:
+  `memoryCache()` (and `MemoryCacheOptions`), needed so `@temenos/redis` can fall back to memory.
+- Decisions:
+  1. **Contract.** `CacheProvider.increment?(key, { ttl })` is an optional method (DESIGN §14: later
+     additions are optional): atomic, returns the new count, sets the lifetime on the first hit only.
+  2. **`cache` is an object, not a `serviceProxy`.** `serviceProxy` is removed (nothing else used it).
+     With no provider it uses a per-app memory cache (a WeakMap on the registry, like the local
+     storage provider), so `cache.*` works in development with no plugin. `memoryCache()` is bounded
+     (10 000 entries; expired first, then oldest) and evicts on read and write, with no timer.
+  3. **Failure behaviour.** `get`, `set`, `delete` and `wrap`'s read and write log at `warn` and act
+     as a miss or no-op; `wrap` still computes and a throw from `compute` is the caller's. `increment`
+     throws: a made-up count is wrong, and its callers (rate limit, replay) decide what to do.
+     `wrap` is not single-flight (two callers may both compute) and does not store `undefined`.
+  4. **Rate limit.** With a Cache provider that has `increment` installed (a plugin or the test
+     fake, not the memory fallback), the limiter counts through it: key `temenos:rl:<key>:<window>`,
+     window = `floor(now / windowMs)`, so every instance agrees on the window and `resetAt` without
+     reading the TTL back. A failing store logs and allows the request. Otherwise the existing
+     per-process memory store runs, unchanged.
+  5. **Webhook replay.** `WebhookGuard.check(headers, body, shared?)` may return a promise. With a
+     shared counter the delivery key `temenos:webhook:<provider>:<key>` is incremented with the
+     tolerance as ttl; a count above one is `WEBHOOK_REPLAYED`. `release` deletes it (a handler that
+     failed lets the provider's retry through). If the counter fails the guard falls back to its own
+     memory for that call. The signature is always verified first.
+  6. **`@temenos/redis`** (Bun's `RedisClient`, no dependency): JSON values; `SET ... PX` for ttl;
+     `increment` is one Lua `EVAL` (`INCR`, then `EXPIRE` on the first hit or a key with no expiry);
+     options `url` (default `REDIS_URL`), `optional`, `prefix`, `timeout` (default 1000 ms, applied to
+     each command and, times five, to the first connection). `enableOfflineQueue: false`, so commands fail
+     at once while Redis is away instead of queueing. `optional: true` turns a failed first connection
+     into a warning and an in-memory cache for the life of the process; it does not retry later.
+  7. **Tests.** `fakeCache` gets `increment`, so a `testApp` counts rate limits in it. The plugin is
+     tested against the real Redis container (`TEST_REDIS_URL`, default `localhost:6379`), including
+     rate limit and replay across two live app instances.
+- Not done (own tasks): Redis locks and event pub/sub (Postgres advisory locks and in-process events
+  stay); `optional` does not reconnect after the first failure; a Redis that goes away later is
+  reconnected by Bun's client, with the failures above while it is down; fixed windows can allow up
+  to twice the budget across a window edge (same as the memory store).

@@ -47,7 +47,8 @@ let through. Answer a webhook quickly and do slow work in a job.
 ## Good to know
 
 - Remembered deliveries are kept in memory, per process and per route. With two instances a replay
-  that reaches the other one is not caught; a shared store arrives with the cache plugin.
+  that reaches the other one is not caught, unless `@temenos/redis` is installed (see [cache](cache.md)):
+  then deliveries are remembered there. A Redis that is down falls back to the instance's memory.
 - The raw body is read before validation. A valid signature on invalid JSON is `400`.
 
 ## Troubleshooting

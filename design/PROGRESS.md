@@ -112,7 +112,7 @@ cookie POST, 429 on rate limit, 401 on forged/replayed webhook, encrypted column
 - [x] SMS contract; `@temenos/msg91`; `sms.queue`
 - [x] Storage contract; local provider; `@temenos/s3` (Bun S3); upload checks; `presignUpload`
 - [x] `files` metadata table (owner, `pii` encryption); orphan cleanup; EXIF stripping; virus-scan hook
-- [ ] Cache contract; memory provider; `@temenos/redis` (cache, rate-limit store, locks, pub/sub)
+- [x] Cache contract; memory provider; `@temenos/redis` (cache, shared rate-limit store, webhook replay store). Locks and pub/sub over Redis: not built (Postgres locks and in-process events stay)
 - [ ] Contract test suites (`temenos/testing/contracts`) run by every provider
 - [ ] `@temenos/bullmq`, `@temenos/sentry` providers
 
@@ -410,3 +410,4 @@ without the user writing code; findings fed back into the skills.
 - 2026-12-11: Phase 4: SMS done (ADR-050). Next task: Storage contract, local provider, `@temenos/s3`.
 - 2026-12-11: Phase 4: storage (contract, local, S3, upload checks, presignUpload) done (ADR-051). The `files` table, orphan cleanup, EXIF stripping and scan hook are split into the next task.
 - 2026-12-11: Phase 4: files table, pii encryption, orphan cleanup, EXIF stripping, scan hook done (ADR-052). Next task: Cache contract, memory provider, `@temenos/redis`.
+- 2026-12-11: Phase 4: Cache (`increment`, `wrap`, memory provider), `@temenos/redis`, shared rate limit and webhook replay done (ADR-053). Next task: Contract test suites (`temenos/testing/contracts`).

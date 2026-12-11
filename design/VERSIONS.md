@@ -5,6 +5,7 @@
 | bun | 1.4.5 | 2026-12-09 | engines `>=1.2` |
 | typescript | 7.0.2 | 2026-12-09 | native compiler; `tsc` works for typecheck and `.d.ts` emit |
 | @types/bun | 1.4.5 | 2026-12-09 | |
+| Bun `RedisClient` (in bun) | 1.4.5 | 2026-12-11 | used by `@temenos/redis`; checked in `bun-types`: `get`, `set` (`PX`), `del`, `send` (for `EVAL`), `connect`, `close`; `enableOfflineQueue`, `connectionTimeout`. Tested against redis:7 |
 | @biomejs/biome | 2.6.10 | 2026-12-09 | markdown files excluded from lint |
 | @changesets/cli | 3.1.0 | 2026-12-09 | `changeset init` hangs non-interactively; config written by hand |
 | elysia | 1.4.32 | 2026-12-09 | installed; peer range `^1.4`; depends on `@sinclair/typebox >=0.34 <1` |

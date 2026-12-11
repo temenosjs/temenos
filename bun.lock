@@ -19,6 +19,7 @@
         "@temenos/better-auth": "workspace:*",
         "@temenos/drizzle": "workspace:*",
         "@temenos/jwt": "workspace:*",
+        "@temenos/redis": "workspace:*",
         "@temenos/resend": "workspace:*",
         "@types/react": "^19",
         "drizzle-orm": "^0.45.4",
@@ -124,6 +125,18 @@
       "dependencies": {
         "pg-boss": "^12.41.0",
       },
+      "devDependencies": {
+        "elysia": "^1.4.32",
+        "temenos": "workspace:*",
+      },
+      "peerDependencies": {
+        "elysia": "^1.4",
+        "temenos": "^0",
+      },
+    },
+    "plugins/redis": {
+      "name": "@temenos/redis",
+      "version": "0.0.0",
       "devDependencies": {
         "elysia": "^1.4.32",
         "temenos": "workspace:*",
@@ -347,6 +360,8 @@
     "@temenos/msg91": ["@temenos/msg91@workspace:plugins/msg91"],
 
     "@temenos/pg-boss": ["@temenos/pg-boss@workspace:plugins/pg-boss"],
+
+    "@temenos/redis": ["@temenos/redis@workspace:plugins/redis"],
 
     "@temenos/resend": ["@temenos/resend@workspace:plugins/resend"],
 

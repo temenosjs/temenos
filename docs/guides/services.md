@@ -7,7 +7,7 @@ Your code talks to four ready-made service objects, never to a vendor:
 | `mail` | `send({ to, subject, html or text or template, props })` | Resend, SES, SMTP |
 | `sms` | `send({ to, template, variables })` | MSG91, Twilio |
 | `storage` | `put`, `get`, `delete`, `signedUrl`, `presignUpload` | local disk, S3-compatible |
-| `cache` | `get`, `set(key, value, { ttl })`, `delete` | memory, Redis |
+| `cache` | `get`, `set(key, value, { ttl })`, `delete`, `increment`, `wrap` | memory (default), Redis |
 
 ```ts include=snippets/services/loans.ts#service
 ```
