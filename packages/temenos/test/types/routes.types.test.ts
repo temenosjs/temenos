@@ -24,8 +24,10 @@ const loans = routes('/loans', { errors: LoanError, tag: 'Loans' })
   .get(
     '/open',
     ({ user }) => {
-      ok<Eq<typeof user, undefined>>()
-      // @ts-expect-error user is undefined on public routes; use currentUser()
+      // `never`, not `undefined`: an `undefined` here makes Elysia's context intersection collapse
+      // `body` and `params` to `never` (ADR-045). Either way `user.id` is an error.
+      ok<Eq<typeof user, never>>()
+      // @ts-expect-error user is not usable on a route-level public route; use currentUser()
       user.id
       return 'open'
     },

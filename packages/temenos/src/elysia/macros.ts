@@ -143,7 +143,7 @@ function etagOf(value: unknown): string | undefined {
 export const macros = new Elysia({ name: 'temenos:macros' }).macro({
   /** No login required. `user` is `undefined` in the handler; use `currentUser()` for the optional user. */
   public: {
-    resolve: () => ({ user: undefined as undefined }),
+    resolve: () => ({ user: undefined as never }),
     detail: { security: [] },
   },
   /** Only users with one of these roles; 403 otherwise. */
@@ -187,12 +187,13 @@ export const macros = new Elysia({ name: 'temenos:macros' }).macro({
   }),
   /**
    * A webhook route: the request must carry a valid signature from the provider (`verifyWebhook`).
-   * Implies no login and no CSRF check. It does not resolve `user: undefined` the way `public` does: that collapses the handler's `body` and `params` types to `never` (ADR-043), so put webhook routes in a `routes(prefix, { public: true })` module, where `user` is typed `undefined`. The signature is verified in `parse`, where the raw bytes are
+   * Implies no login and no CSRF check., and types `user` as `never`, like a route-level `public` (ADR-045). The signature is verified in `parse`, where the raw bytes are
    * still available, and again in `transform` in case `parse` never ran (no content type): the
    * route fails closed. A response of 400 or more after the signature passed releases the delivery,
    * so the provider's retry is not mistaken for a replay.
    */
   webhook: (guard: WebhookGuard) => ({
+    resolve: () => ({ user: undefined as never }),
     detail: { security: [], 'x-csrf': false, 'x-webhook': guard.provider } as never,
     // the hooks are typed `never`: Elysia would otherwise fold their parameter and return types
     // into the route's `body` and `user`

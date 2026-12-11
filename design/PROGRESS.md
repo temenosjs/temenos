@@ -376,3 +376,8 @@ without the user writing code; findings fed back into the skills.
   **Every Phase 3 task is now checked** except one owner request: fix the route-level `public` +
   `body`/`params` typing defect found during `verifyWebhook` (ADR-043), done next, then the Phase 3
   exit review.
+- 2026-12-11: Fixed the route-level `public` typing defect (ADR-045, owner request): the macro's
+  `user: undefined` intersected with the module's `user: AuthUser` and Elysia's context collapsed to
+  `never`. The macro now resolves `user: never`, so `body`, `params` and `query` keep their types;
+  `user.id` is still a compile error. The `webhook` option got the same, so it no longer needs a public
+  module. Every Phase 3 task is done: next is the Phase 3 exit review.

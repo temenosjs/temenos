@@ -14,7 +14,7 @@ Mount it in your app with `.use()` and export the app's type for typed clients:
 ## Login is required by default
 
 Every route answers `401` unless the user is logged in. Mark a route `public: true` to open it. In
-a public handler `user` is `undefined`; call `currentUser()` to get the optional logged-in user.
+a public handler `user` is `undefined` at run time; call `currentUser()` to get the optional logged-in user. The compiler agrees: `user` is `undefined` in a `routes(prefix, { public: true })` module and `never` on a route marked `public: true`, so using it is an error either way.
 `routes('/x', { public: true })` opens the whole module.
 
 The login check runs before the body is validated, so an anonymous caller learns nothing about your

@@ -1494,7 +1494,7 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
   7. **Memory store, per guard** (one route), swept at most once a minute. Moves to the Cache
      contract with Phase 4 so it holds across instances (documented).
   8. **No `resolve: () => ({ user: undefined })` in the macro, unlike `public`** — see the finding.
-- **Finding (pre-existing defect, not fixed here):** the route-level `public` option collapses the
+- **Finding (pre-existing defect; fixed afterwards in ADR-045, so decision 8 no longer applies):** the route-level `public` option collapses the
   handler context. `.post('/', ({ body }) => body.type, { public: true, body: t.Object(...) })`
   types `body` as `never` (and `params` as wrong), because the macro's `resolve` returns
   `user: undefined` while `routes()` resolves `user: AuthUser`: TypeScript reduces an intersection of
@@ -1531,3 +1531,35 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
   3. **Why not `serve.maxRequestBodySize` alone:** Bun answers its own 413 outside the error shape,
      and only for real traffic, not in tests.
 - Open: a streaming cap for chunked bodies (would need a counting wrapper around the request body).
+
+## ADR-045: A route-level `public` no longer collapses the handler's types (Phase 3)
+
+- Date: 2026-12-11
+- Status: accepted. Fixes the defect recorded in ADR-043, at the owner's request. A small public
+  behaviour change at the type level only: see 2.
+- The defect: `{ public: true, body }`, `{ public: true }` on a route with `params`, and the same
+  with `query`, typed the handler's `body`/`params`/`query` as `never`. Never caught: no type test
+  combined route-level `public` with any schema.
+- Cause (read from Elysia's own types, not guessed): a route's macro context is merged as
+  `Singleton['resolve'] & MacroContext['resolve']`, a plain intersection. The base module resolves
+  `user: AuthUser` and the `public` macro resolved `user: undefined`; an intersection of object
+  types with a unit-typed (`undefined`) discriminant property whose types are disjoint reduces to
+  `never` as a whole, taking `body` and `params` with it.
+- Decisions:
+  1. **The macro resolves `user: never` instead of `undefined`.** `AuthUser & never` does not
+     trigger the whole-object reduction, so every other part of the context keeps its type. Tested
+     for body, params and query, next to a login-required route that keeps `AuthUser`
+     (`public-route.types.test.ts`, which fails on the old code with six errors).
+  2. **What changes for users:** on a *route-level* `public` route `user` is typed `never`, not
+     `undefined`. Using it is still a compile error (`user.id` fails), and `currentUser()` is
+     still the answer, so nothing that compiled before and was correct stops compiling. A
+     *module-level* `routes(prefix, { public: true })` still types `user` as `undefined`
+     (a conditional type in `routes()`, no macro intersection). The run-time value is `undefined`
+     either way. Alternatives rejected: `user: AuthUser | undefined` from the macro (intersects to
+     plain `AuthUser`, a type that lies); a branded object type (reduces through its own
+     discriminant property). There is no way to express "`undefined` here, `AuthUser` there"
+     through Elysia's intersection merge.
+  3. **The `webhook` option uses the same `user: never`** (ADR-043 had to omit it), so webhook routes
+     no longer need a `public` module for correct types; docs and the AI kit say so.
+- Lesson: a type test for every combination of a route option with a schema, not only the option
+  alone.

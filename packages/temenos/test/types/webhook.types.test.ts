@@ -11,7 +11,19 @@ export const typed = () =>
     '/stripe',
     ({ body, user }) => {
       ok<Eq<typeof body, { type: string }>>()
-      ok<Eq<typeof user, undefined>>()
+      ok<Eq<typeof user, never>>()
+      return { type: body.type }
+    },
+    { webhook: verifyWebhook('stripe', 'whsec_x'), body: t.Object({ type: t.String() }) },
+  )
+
+// in a module that is not public, `user` is unusable and the body is still typed
+export const inPrivateModule = () =>
+  routes('/payments').post(
+    '/stripe',
+    ({ body, user }) => {
+      ok<Eq<typeof body, { type: string }>>()
+      ok<Eq<typeof user, never>>()
       return { type: body.type }
     },
     { webhook: verifyWebhook('stripe', 'whsec_x'), body: t.Object({ type: t.String() }) },

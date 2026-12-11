@@ -8,8 +8,8 @@ you share. `verifyWebhook` checks it.
 ```
 
 Pass it as the route's `webhook` option. The route then needs no login and no CSRF check, and the
-handler runs only for a genuine, fresh, first-time delivery. Put webhook routes in a
-`routes(prefix, { public: true })` module, as above, so `user` is typed `undefined` in the handler.
+handler runs only for a genuine, fresh, first-time delivery. There is no logged-in user, so `user`
+is not usable in the handler (a `public: true` module, as above, makes that explicit).
 
 ## Providers
 
@@ -58,4 +58,3 @@ let through. Answer a webhook quickly and do slow work in a job.
 | `401 WEBHOOK_EXPIRED` for real deliveries | Your server clock is off | Sync the clock (NTP), or widen `tolerance` |
 | `401 WEBHOOK_REPLAYED` on the provider's retry | The first attempt answered `2xx` | That is a delivery already handled; nothing to fix |
 | App will not start: `the secret is empty` | The environment variable is not set | Set it |
-| `user` is typed as a user in the handler | The module is not `public: true` | `routes('/payments', { public: true })` |
