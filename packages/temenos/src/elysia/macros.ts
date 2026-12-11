@@ -6,6 +6,7 @@ import { type Duration, toMilliseconds } from '../duration'
 import { BadRequestException, ForbiddenException } from '../errors'
 import { Auth } from '../plugins/contracts'
 import { currentRegistry, getProvider } from '../plugins/registry'
+import { type Size, toBytes } from '../size'
 import type { WebhookGuard } from '../webhook'
 import { routeRateLimitDetail } from './rate-limit'
 import { setRequestTimeout } from './timeout'
@@ -170,6 +171,13 @@ export const macros = new Elysia({ name: 'temenos:macros' }).macro({
   errors: <const Input extends ErrorsInput>(
     input: Input,
   ): { response: ErrorResponses<Input>; seed?: undefined } => ({ response: errorResponses(input) }),
+  /**
+   * The largest request body this route accepts, replacing the app's `bodyLimit`: bytes or `'20mb'`.
+   * Recorded in `detail['x-body-limit']` (bytes) for `body-limit.ts` and OpenAPI.
+   */
+  bodyLimit: (size: Size) => ({
+    detail: { 'x-body-limit': toBytes(size, 'the route bodyLimit') } as never,
+  }),
   /**
    * Request budget for this route, replacing the app's default for it: `{ max, per, by? }`, or
    * `false` to exempt it. Recorded in `detail['x-rate-limit']` for `rate-limit.ts` (and OpenAPI).

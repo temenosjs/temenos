@@ -1,6 +1,7 @@
 import { Elysia } from 'elysia'
 import { getContext } from '../context'
 import { resolveUser } from '../elysia/auth'
+import { bodyLimits } from '../elysia/body-limit'
 import { requestContext } from '../elysia/context'
 import { errorHandler } from '../elysia/errors'
 import { requestLogging } from '../elysia/logging'
@@ -39,6 +40,7 @@ export function createApp(options: CreateAppOptions = {}) {
   })
   requestLogging(app, logger)
   securityDefaults(app, config)
+  bodyLimits(app, config)
   rateLimiting(app, config)
   const registry = createRegistry(app, logger)
   app

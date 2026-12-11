@@ -51,7 +51,7 @@ the code stays plain TypeScript and Elysia stays visible underneath.
 | Background | `event`, `emit`, `on`, `job`, `cron`, `queue` |
 | Services | `mail`, `sms`, `storage`, `cache`, `logger`, `http` |
 | Request context | `currentUser` (the logged-in user or `null`, for public routes and background code) |
-| Plugins | `definePlugin`, `provider` (read a contract's implementation), contract objects (`Mail`, `Sms`, `Storage`, `Cache`, `Queue`, `Auth`, `Database`, `ErrorTracker`); the types a plugin's own declarations must name: `Duration`, `CacheOptions`, `ErrorResponses`, `ErrorsInput` |
+| Plugins | `definePlugin`, `provider` (read a contract's implementation), contract objects (`Mail`, `Sms`, `Storage`, `Cache`, `Queue`, `Auth`, `Database`, `ErrorTracker`); the types a plugin's own declarations must name: `Duration`, `Size`, `CacheOptions`, `ErrorResponses`, `ErrorsInput` |
 | Schemas | `temenos/schemas`: `Phone`, `Email`, `Url`, `IdParam`, `Pagination`, `DateRange`, `Money`, `rupees`, `formatMoney`, `paginated`, `listQuery`, `StoredFile` |
 | Crypto | `temenos/crypto`: `hash`, `verify`, `encrypt`, `decrypt`, `reencrypt` (keys: `ENCRYPTION_KEY`, `ENCRYPTION_KEYS_PREVIOUS`) |
 | Time | `temenos/time`: `localDay`, `localHour`, `formatLocal`, `addMinutes`, `hoursUntil`, `hoursBefore`, `isOnTheHour` |
@@ -131,7 +131,8 @@ enabled), graceful shutdown and the macro set (§7).
 `createApp` options: `timezone`, `docs` (`{ title, version, path='/docs', enabled }`),
 `security` (`cors: { origins, credentials? }`, `csrf: false | { origins? }`,
 `headers: false | { [name]: string | false }`, `rateLimit: false | { max, per, by? }` (default 300 per minute per IP), `trustProxy: boolean | number`,),
-`logger` (`level`, `redact`), `bodyLimit`.
+`logger` (`level`, `redact`), `bodyLimit` (bytes or `'1mb'`; default 1 MB; the route option `bodyLimit`
+overrides it).
 
 ## 6. Environment
 
@@ -184,6 +185,7 @@ Jobs, listeners and cron are registered with `.use()` in the module's service fi
 | `webhook: verifyWebhook(provider, secret)` | Signature + replay check, no login, no CSRF | none |
 | `csrf: false` | Disable CSRF for server-to-server routes | on for cookie sessions |
 | `timeout: '10s'` | 408 when exceeded | `30s` |
+| `bodyLimit: '20mb'` | Largest request body for this route; 413 over it | app `bodyLimit` (1 MB) |
 
 Plus every normal Elysia option (`body`, `query`, `params`, `response`, `detail`,
 `beforeHandle`, …).
@@ -442,7 +444,8 @@ confirm route. `files` table records metadata; scheduled orphan cleanup. 413/415
   option checks the signature on the raw body, then the timestamp window, then replay. Providers:
   `stripe`, `github`, `razorpay`, `standard` (Standard Webhooks / Svix / Resend). `401` with
   `INVALID_SIGNATURE`, `WEBHOOK_EXPIRED` or `WEBHOOK_REPLAYED`; implies public and `csrf: false`.
-- Body size limit, request timeout, idempotency keys.
+- Body size limit (413, from `Content-Length` before the body is read), request timeout (408),
+  idempotency keys.
 
 ## 17. Operations
 

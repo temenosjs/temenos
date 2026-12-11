@@ -1506,3 +1506,28 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
   avoid it by living in a `public: true` module, which the docs and AI kit say.
 - Known limits: 3 retried-too-fast race above; replay memory is per process; Stripe's encoding is
   from docs examples; no `t.webhooks.<provider>()` signing helper yet (DESIGN §20, Phase 6/testing).
+
+## ADR-044: Body size limit (Phase 3)
+
+- Date: 2026-12-11
+- Status: accepted. DESIGN named `bodyLimit` without a type or default; the owner chose
+  `createApp({ bodyLimit })` plus a `bodyLimit` route option, 1 MB default. Public additions: the
+  option, the route option, and the type `Size` (bytes or `'512kb'`/`'1mb'`/`'1gb'`).
+- The request timeout half of the task was already done in Phase 1 (30 s, `timeout` route option,
+  408, tested in `routes.test.ts`); this task only adds the size limit and a test that both apply.
+- Decisions:
+  1. **Based on `Content-Length`, in two steps.** Before routing (`onRequest`): refuse anything over
+     the *largest* limit in the app (the app default or the biggest route override, found on the
+     first request when routes are final), so a hopeless body is never read. After routing
+     (`onTransform`): the route's exact limit. 413 `PAYLOAD_TOO_LARGE` through the standard error
+     shape, with `details.limit`. The route's limit is in OpenAPI as `x-body-limit`.
+  2. **Chunked bodies (no `Content-Length`) are not counted.** Counting needs the body stream, which
+     Elysia's parsers consume themselves; replacing them would mean reimplementing JSON/form/text
+     parsing. Bun's own `maxRequestBodySize` (128 MB by default) is the only cap on them. Setting it
+     from the app limit was rejected: it is fixed when the server is created, before route overrides
+     are known, so an upload route could never exceed it. Documented. A hand-made `Request` in
+     `app.handle()` has no `Content-Length` either, so the limit is not enforced in such a test
+     unless the test adds the header (verified over a real socket too).
+  3. **Why not `serve.maxRequestBodySize` alone:** Bun answers its own 413 outside the error shape,
+     and only for real traffic, not in tests.
+- Open: a streaming cap for chunked bodies (would need a counting wrapper around the request body).

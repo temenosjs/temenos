@@ -1,6 +1,7 @@
 import { type Duration, toMilliseconds } from '../duration'
 import { TemenosConfigError } from '../errors/config-error'
 import { LEVELS } from '../logger/logger'
+import { type Size, toBytes } from '../size'
 
 /** `docs` settings of `createApp()`. */
 export interface DocsOptions {
@@ -99,6 +100,12 @@ export interface CreateAppOptions {
   logger?: LoggerOptions
   /** CORS, CSRF and security headers. */
   security?: SecurityOptions
+  /**
+   * The largest request body a route accepts: bytes, or `'512kb'`, `'1mb'`. Default `'1mb'`. A route
+   * can set its own with the `bodyLimit` route option (an upload route usually does). Over the limit
+   * the answer is `413`.
+   */
+  bodyLimit?: Size
 }
 
 /** The options after defaults and validation. */
@@ -109,6 +116,8 @@ export interface AppConfig {
     level: NonNullable<LoggerOptions['level']>
     redact: readonly string[]
   }>
+  /** Bytes. */
+  readonly bodyLimit: number
   readonly security: Readonly<{
     /** Allowed CORS origins, normalised; `undefined` when CORS is not configured. */
     cors: Readonly<{ origins: readonly string[]; credentials: boolean }> | undefined
@@ -127,6 +136,7 @@ const DEFAULT_CONFIG: AppConfig = {
   timezone: 'UTC',
   docs: { path: '/docs', enabled: true },
   logger: { level: 'info', redact: [] },
+  bodyLimit: 1024 ** 2,
   security: {
     cors: undefined,
     csrf: { origins: [] },
@@ -295,7 +305,16 @@ export function resolveConfig(options: CreateAppOptions = {}): AppConfig {
       "createApp({ logger: { redact } }): every entry must be a non-empty string such as 'password' or 'payment.card.number'.",
     )
   }
-  return { timezone, docs, logger: { level, redact }, security: resolveSecurity(options.security) }
+  return {
+    timezone,
+    docs,
+    logger: { level, redact },
+    security: resolveSecurity(options.security),
+    bodyLimit:
+      options.bodyLimit === undefined
+        ? DEFAULT_CONFIG.bodyLimit
+        : toBytes(options.bodyLimit, 'createApp({ bodyLimit })'),
+  }
 }
 
 const configs = new WeakMap<object, AppConfig>()

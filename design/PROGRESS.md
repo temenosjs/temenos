@@ -96,7 +96,7 @@ rows hidden; rollback isolation between tests.
 - [x] Rate limiting (memory store; Redis store in Phase 4), `trustProxy`
 - [x] `crypto`: hash/verify, encrypt/decrypt with key rotation; finish `encrypted()`
 - [x] `verifyWebhook` guard (raw body signature + replay window) with provider presets
-- [ ] Body size limit, request timeout
+- [x] Body size limit, request timeout
 
 **Exit (fixtures):** 401 without login, 403 wrong role, 403 non-owner, CSRF blocks cross-origin
 cookie POST, 429 on rate limit, 401 on forged/replayed webhook, encrypted column round-trips.
@@ -370,3 +370,9 @@ without the user writing code; findings fed back into the skills.
   handler's `body` as `never` (a pre-existing typing defect, see ADR-043); webhooks avoid it via a
   `public: true` module. Next: body size limit and request timeout (the last Phase 3 task), then the
   Phase 3 exit review.
+- 2026-12-11: Phase 3: body size limit done (ADR-044); the request timeout was already done in Phase 1.
+  Owner chose `createApp({ bodyLimit })` + a `bodyLimit` route option, 1 MB. From `Content-Length`,
+  before the body is read; chunked bodies are not counted (only Bun's 128 MB cap), recorded as open.
+  **Every Phase 3 task is now checked** except one owner request: fix the route-level `public` +
+  `body`/`params` typing defect found during `verifyWebhook` (ADR-043), done next, then the Phase 3
+  exit review.
