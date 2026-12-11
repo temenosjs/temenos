@@ -128,7 +128,7 @@ changes.
 - [x] Redaction finalized (pii, secrets, Authorization/Cookie headers)
 - [x] Idempotency keys (via cache contract)
 - [x] `http` client (timeouts, retries, requestId forwarding) + `circuitBreaker`
-- [ ] Graceful shutdown verified under load
+- [x] Graceful shutdown verified under load
 - [ ] Benchmarks vs plain Elysia in `design/BENCHMARKS.md`
 
 **Exit:** production checklist (`quality-gates.md`) passes on a fixture app.
@@ -425,3 +425,4 @@ without the user writing code; findings fed back into the skills.
 - 2026-12-11: Phase 5: redaction finalized (ADR-057). Next task: Idempotency keys (via cache contract).
 - 2026-12-11: Phase 5: idempotency keys done (ADR-058). Next task: `http` client + `circuitBreaker`.
 - 2026-12-11: Phase 5: `http` client and `circuitBreaker` done (ADR-059). Next task: Graceful shutdown verified under load.
+- 2026-12-11: Phase 5: graceful shutdown verified under load (ADR-060). Next task: Benchmarks vs plain Elysia in `design/BENCHMARKS.md`.

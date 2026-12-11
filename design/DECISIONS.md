@@ -2056,3 +2056,17 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
      internal `guard`), so a call with its retries counts as one.
 - Not done: no per-host default breaker; no response streaming or size limit; no `signal` option for
   cancelling a call; cookies and proxies are not handled; the breaker is not shared across instances.
+
+## ADR-060: Graceful shutdown verified under load (Phase 5)
+
+- Status: accepted. No code or API change; the existing `shutdown()` is proven under load.
+- Test: `test/shutdown-load.test.ts` starts a real process (`test/fixtures/shutdown-load/main.ts`), keeps
+  60 clients posting continuously (20 to 200 ms of work each), sends SIGTERM after 600 ms and checks:
+  1. every request the server began also ended, and its client got the answer;
+  2. every other request failed at the connection, never with an error status;
+  3. the plugin stopped only after the last request ended (no work open), then the app hook ran;
+  4. the process exited 0. Repeated 6 times without a failure.
+- Consequence for operators: a balancer should stop routing on `/ready` 503 before SIGTERM; a request
+  sent in the instant of shutdown is refused at the connection and is safe to retry.
+- Not done: no test with a database transaction or a job in flight (covered per feature in the
+  events/jobs tests); no test of the 30 s limit under load (covered by `shutdown.test.ts` with a short limit).

@@ -26,8 +26,12 @@ A hook that throws while stopping is logged and does not stop the others.
 - Give your platform at least 30 seconds to wait: in Kubernetes keep `terminationGracePeriodSeconds`
   at 30 or more.
 - Calling `app.stop()` yourself stops the server and plugins the same way, without the time limit.
-- Once shutdown has begun, readiness checks should answer `503` so the load balancer stops sending
-  traffic (the `/ready` route ships with the operations release).
+- Once shutdown has begun, `/ready` answers `503` so the load balancer stops sending traffic (see
+  [Operations](operations.md)). Give the balancer a few seconds to notice before the process receives
+  SIGTERM, for example with a `preStop` sleep.
+- Under load, a request the server has begun is always finished and answered; a request it has not begun
+  fails at the connection (refused or reset), so a client or balancer can retry it. This is tested with
+  60 clients sending continuously while the process gets SIGTERM.
 
 ## Common errors
 
