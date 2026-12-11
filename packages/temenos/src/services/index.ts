@@ -1,21 +1,5 @@
-import { Cache, Mail, Sms, Storage } from '../plugins/contracts'
+import { Cache, Sms, Storage } from '../plugins/contracts'
 import { serviceProxy } from './proxy'
-
-/**
- * Sends email through the installed `Mail` provider (Resend, SES, SMTP, ...).
- *
- * @example
- * import { mail } from 'temenos'
- *
- * await mail.send({ to: member.email, subject: 'Your book is due', html: '<p>...</p>' })
- */
-export const mail = serviceProxy({
-  service: 'mail',
-  contract: Mail,
-  methods: ['send'],
-  suggestion:
-    'Add a mail plugin to your app, for example app.use(resend({ from: "library@example.com" })).',
-})
 
 /**
  * Sends text messages through the installed `Sms` provider (MSG91, Twilio, ...).

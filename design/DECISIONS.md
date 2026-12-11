@@ -1675,3 +1675,41 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
      schedules and `t.queue.run(name)` runs a cron once.
 - Deferred: second-precision schedules on the queue path (pg-boss `precision`); catch-up of missed
   occurrences (`skip`, pg-boss's default, applies).
+
+## ADR-049: Mail: `mailTemplate`, `mail.send`/`mail.queue`, Resend (Phase 4)
+
+- Date: 2026-12-11
+- Status: accepted. `mail` was in DESIGN §3; `mailTemplate` is new public API. Owner answers:
+  `mailTemplate()` objects; `mail.queue(message)`; print to the log in development (no preview
+  route); Resend over `fetch` with `apiKey`, `from`, `replyTo`.
+- Verified: Resend `POST https://api.resend.com/emails` with `Authorization: Bearer`, JSON `from`,
+  `to`, `subject`, `html`, `text`, `reply_to`, and an `Idempotency-Key` header (max 256 chars, kept
+  24 h) from its docs; `@react-email/render` 2.3.2 `render(element, { plainText })` run with
+  `react` 19.3.1 (it adds `<!DOCTYPE …>` and `<!--$-->` markers to the html).
+- Decisions:
+  1. **`mailTemplate(name, { props, subject, render, text? })`** returns a frozen object. `props` is a
+     TypeBox schema checked at send (a mismatch is a `TemenosConfigError`); `subject` is a string or a
+     function; `render` returns a React element or an HTML string. Elements are rendered with
+     `@react-email/render`, loaded with a dynamic `import()` so it and `react` are *optional* peers and
+     a missing one gives an install hint. The text version comes from `plainText` unless `text` is given.
+  2. **Providers receive rendered mail.** The `Mail` contract's `send` message gains optional `from`,
+     `replyTo` and `idempotencyKey` (additive); `template` and `props` stay informational, so fakes can
+     assert on them.
+  3. **`mail` is no longer a plain service proxy**: `send` renders, then calls the provider; with no
+     provider it prints (`logger.info`, first 500 chars of text) unless `NODE_ENV === 'production'`,
+     where it throws the same "needs a Mail provider" error as before. `mail.send` with no `html` or
+     `text` is passed through (the provider decides).
+  4. **`mail.queue`** renders now and enqueues the built-in job `mail-send` (registered on first use,
+     no `.use()`) with the rendered message, dropping `props` so personal data is not stored twice, and
+     a new `idempotencyKey` shared by every retry. Retry: 5 tries, exponential from 30 s. With no queue
+     plugin the jobs memory fallback sends it (ADR-047). The job and enqueue code moved from `queue` into
+     shared `enqueue()`/`builtinJob()` in `jobs/engine`.
+  5. **Tests**: `testApp` keeps the fake mail (`t.mail.sent`); `mail.queue` records a `mail-send` job on
+     `t.queue` and `t.queue.run('mail-send')` sends it. `queue` does not send inline in tests: the same
+     rule as every other job.
+  6. **`@temenos/resend`**: env `RESEND_API_KEY` (secret), options `from` (required), `replyTo`. 429 and
+     5xx throw `ResendError` with `retryable: true`; other failures `retryable: false`. Today every
+     failure is retried by `mail.queue` (the job layer cannot tell permanent from temporary); the flag
+     is for callers of `mail.send`.
+- Deferred: a dev preview route; attachments and cc/bcc (add as optional message fields when needed);
+  skipping retries for permanent failures; SES and SMTP providers.

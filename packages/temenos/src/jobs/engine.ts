@@ -169,3 +169,55 @@ export async function stopJobs(registry: Registry): Promise<void> {
   state.timers.clear()
   await settleJobs(registry)
 }
+
+/** Options of `enqueue` (what `queue.add` accepts). */
+export interface EnqueueOptions {
+  at?: Date | undefined
+  delay?: Duration | undefined
+  key?: string | undefined
+}
+
+/** Adds a job through the installed queue provider, or runs it from memory when there is none. */
+export async function enqueue(
+  registry: Registry,
+  entry: JobEntry,
+  payload: unknown,
+  options: EnqueueOptions = {},
+): Promise<void> {
+  // the worker sees what a stored job would give it: plain JSON
+  const data: unknown = JSON.parse(JSON.stringify(payload ?? null))
+  const delayMs = options.delay === undefined ? 0 : toMilliseconds(options.delay, 'delay')
+  const provider = getProvider(registry, Queue)
+  if (!provider) {
+    addInMemory(registry, entry, data, {
+      delayMs,
+      ...(options.at && { at: options.at }),
+      key: options.key,
+    })
+    return
+  }
+  await bindJobs(registry)
+  await provider.add(entry.name, data, {
+    retry: entry.retry,
+    ...(options.at && { at: options.at }),
+    ...(!options.at && delayMs > 0 && { delay: delayMs / 1000 }),
+    ...(options.key !== undefined && { key: options.key }),
+  })
+}
+
+/** Registers a job the framework itself needs (no `.use()`), once per app. */
+export async function builtinJob(
+  registry: Registry,
+  name: string,
+  handler: (payload: never) => unknown,
+  retry: JobRetry,
+): Promise<JobEntry> {
+  const state = jobsOf(registry)
+  let entry = state.jobs.get(name)
+  if (!entry) {
+    entry = { name, handler, retry, boundTo: undefined }
+    state.jobs.set(name, entry)
+  }
+  await bindJobs(registry)
+  return entry
+}

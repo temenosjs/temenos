@@ -3,6 +3,7 @@
   "compilerOptions": {
     // typecheck only; snippets are never emitted
     "declaration": false,
+    "jsx": "react-jsx",
     "paths": {
       "temenos": ["../packages/temenos/src/index.ts"],
       "temenos/schemas": ["../packages/temenos/src/schemas/index.ts"],
@@ -10,6 +11,7 @@
       "temenos/crypto": ["../packages/temenos/src/crypto/index.ts"],
       "temenos/time": ["../packages/temenos/src/time/index.ts"],
       "@temenos/drizzle": ["../plugins/drizzle/src/index.ts"],
+      "@temenos/resend": ["../plugins/resend/src/index.ts"],
       "@temenos/jwt": ["../plugins/jwt/src/index.ts"],
       "@temenos/drizzle/columns": ["../plugins/drizzle/src/columns/index.ts"]
     }

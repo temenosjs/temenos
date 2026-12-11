@@ -108,7 +108,7 @@ cookie POST, 429 on rate limit, 401 on forged/replayed webhook, encrypted column
 - [x] `event`, `emit`, `on`; outbox + delivery after commit
 - [x] Queue contract; `@temenos/pg-boss`; `job`, `queue.add/cancel`, retries, `key`
 - [x] `cron` with distributed lock (Postgres advisory lock)
-- [ ] Mail contract; `@temenos/resend`; React Email templates; `mail.queue`; dev preview/print
+- [x] Mail contract; `@temenos/resend`; React Email templates; `mail.queue`; dev preview/print
 - [ ] SMS contract; `@temenos/msg91`; `sms.queue`
 - [ ] Storage contract; local provider; `@temenos/s3` (Bun S3); upload checks; `files` table;
       `presignUpload`; orphan cleanup
@@ -406,3 +406,4 @@ without the user writing code; findings fed back into the skills.
 - 2026-12-11: Phase 4: Queue contract, `job`/`queue`, `@temenos/pg-boss` done (ADR-047). Next task:
   `cron` with a Postgres advisory lock.
 - 2026-12-11: Phase 4: `cron` done (ADR-048). Next task: Mail contract, `@temenos/resend`, React Email templates.
+- 2026-12-11: Phase 4: mail done (ADR-049). Next task: SMS contract, `@temenos/msg91`, `sms.queue`.

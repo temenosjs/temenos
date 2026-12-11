@@ -23,11 +23,20 @@ const contract = <Implementation, const Name extends string>(
 })
 
 export interface MailProvider {
+  /**
+   * Sends one email. The framework has already rendered any template: a provider gets `html` and/or
+   * `text`. `template` and `props` are only informational (they let a test fake assert on them).
+   * Throw to report a failure; `mail.queue` retries it.
+   */
   send(message: {
     to: string | readonly string[]
     subject: string
     html?: string
     text?: string
+    from?: string
+    replyTo?: string
+    /** Same value on every retry of one queued mail; a provider that supports it prevents duplicates. */
+    idempotencyKey?: string
     template?: string
     props?: Record<string, unknown>
   }): Promise<{ id?: string } | undefined>

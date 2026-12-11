@@ -38,7 +38,9 @@
     "elysia": "^1.4",
     "@sinclair/typebox": ">=0.34.0 <1",
     "@elysiajs/eden": "^1.4",
-    "zod": "^4"
+    "zod": "^4",
+    "@react-email/render": "^2",
+    "react": "^19"
   },
   "sideEffects": false,
   "license": "MIT",
@@ -50,8 +52,11 @@
   },
   "devDependencies": {
     "@elysiajs/eden": "^1.4.9",
+    "@react-email/render": "^2.3.2",
+    "@types/react": "^19.3.3",
     "drizzle-orm": "^0.45.4",
     "elysia": "^1.4.32",
+    "react": "^19.3.1",
     "zod": "^4.6.7"
   },
   "dependencies": {
@@ -64,6 +69,12 @@
       "optional": true
     },
     "zod": {
+      "optional": true
+    },
+    "@react-email/render": {
+      "optional": true
+    },
+    "react": {
       "optional": true
     }
   }

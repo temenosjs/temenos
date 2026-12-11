@@ -28,10 +28,11 @@ export {
   queue,
 } from './jobs'
 export { type Logger, logger } from './logger'
+export { type MailTemplate, mail, mailTemplate, type PlainMail, type TemplateMail } from './mail'
 export * from './plugins'
 export { type RoutesOptions, routes } from './routes/routes'
 export { t } from './schemas/t'
-export { cache, mail, sms, storage } from './services'
+export { cache, sms, storage } from './services'
 export type { Size } from './size'
 export {
   verifyWebhook,

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test'
+import { afterEach, describe, expect, it } from 'bun:test'
 import {
   Cache,
   cache,
@@ -46,7 +46,14 @@ const mailPlugin = (name: string, sent: unknown[]) =>
       }),
   })
 
+const nodeEnv = process.env.NODE_ENV
+
 describe('service proxies', () => {
+  afterEach(() => {
+    if (nodeEnv === undefined) delete process.env.NODE_ENV
+    else process.env.NODE_ENV = nodeEnv
+  })
+
   it('forward calls to the installed provider and return its result', async () => {
     const sent: unknown[] = []
     const app = createApp(quiet)
@@ -95,6 +102,7 @@ describe('service proxies', () => {
   })
 
   it('say what to install when no provider is there', async () => {
+    process.env.NODE_ENV = 'production' // outside production, mail with no provider is printed
     const app = createApp(quiet).use(
       routes('/m', { public: true }).get(
         '/',

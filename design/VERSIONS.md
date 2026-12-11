@@ -16,5 +16,6 @@
 | better-auth | 1.7.30 | 2026-12-10 | installed in `@temenos/better-auth` as a **peer** (users configure it). Still the latest. `auth.handler(request)`, `auth.api.getSession({ headers })` → `{ user, session }`, `auth.$context.runMigrations()`; works with `bun:sqlite` as the database. `better-auth/test` needs vitest, so tests build a real instance instead |
 | zod | 4.6.7 | 2026-12-09 | not installed yet; Spike 7 |
 | croner | 11.1.0 | 2026-12-11 | in `temenos` dependencies; types read from node_modules |
+| @react-email/render | 2.3.2 | 2026-12-11 | optional peer of `temenos` (+ react 19.3.1); `render(el, { plainText })` run and checked |
 | pg-boss | 12.41.0 | 2026-12-09 | installed in `@temenos/pg-boss`; types read from `node_modules` (2026-12-11) |
 | jose | 6.3.1 | 2026-12-10 | dependency of `@temenos/jwt`; zero dependencies of its own, typed. `jwtVerify`, `SignJWT`, `createRemoteJWKSet` |

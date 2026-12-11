@@ -4,9 +4,9 @@ import { TemenosConfigError } from '../errors/config-error'
 import { Queue } from '../plugins/contracts'
 import { currentRegistry, getProvider, type Registry, registryOf } from '../plugins/registry'
 import {
-  addInMemory,
   bindJobs,
   cancelInMemory,
+  enqueue,
   type JobEntry,
   type JobRetryOptions,
   jobsOf,
@@ -135,25 +135,7 @@ export const queue = {
         `queue.add(${definition.jobName}): this job is not registered in the app. Add it with .use(${definition.jobName.replace(/-./g, (m) => (m[1] as string).toUpperCase())}).`,
       )
     }
-    // the worker sees what a stored job would give it: plain JSON
-    const data: unknown = JSON.parse(JSON.stringify(payload ?? null))
-    const delayMs = options.delay === undefined ? 0 : toMilliseconds(options.delay, 'delay')
-    const provider = getProvider(registry, Queue)
-    if (!provider) {
-      addInMemory(registry, entry, data, {
-        delayMs,
-        ...(options.at && { at: options.at }),
-        key: options.key,
-      })
-      return
-    }
-    await bindJobs(registry)
-    await provider.add(definition.jobName, data, {
-      retry: entry.retry,
-      ...(options.at && { at: options.at }),
-      ...(!options.at && delayMs > 0 && { delay: delayMs / 1000 }),
-      ...(options.key !== undefined && { key: options.key }),
-    })
+    await enqueue(registry, entry, payload, options)
   },
 
   /** Removes the waiting jobs added with this key. A job that already started is not stopped. */

@@ -10,6 +10,10 @@
     "@temenos/drizzle": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "@temenos/jwt": "workspace:*",
-    "@temenos/better-auth": "workspace:*"
+    "@temenos/better-auth": "workspace:*",
+    "@temenos/resend": "workspace:*",
+    "@react-email/render": "^2.3.2",
+    "react": "^19.3.1",
+    "@types/react": "^19"
   }
 }
