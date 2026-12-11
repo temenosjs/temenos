@@ -169,6 +169,30 @@ describe.skipIf(!reachable)('@temenos/redis against a real Redis', () => {
     expect(await send(b)).toEqual({ status: 401, code: 'WEBHOOK_REPLAYED' })
   })
 
+  it('honours one Idempotency-Key across two instances', async () => {
+    let runs = 0
+    const orders = (a: AnyElysia) =>
+      a.use(
+        routes('/orders', { public: true }).post('/', () => ({ id: ++runs }), { rateLimit: false }),
+      )
+    const a = await start({}, orders)
+    const b = await start({}, orders)
+    const post = (s: typeof a, key: string) =>
+      fetch(`http://localhost:${s.app.server?.port}/orders`, {
+        method: 'POST',
+        headers: { 'idempotency-key': key, 'content-type': 'application/json' },
+        body: '{}',
+      }).then(async (r) => ({
+        replayed: r.headers.get('idempotent-replayed'),
+        body: (await r.json()) as Json,
+      }))
+    const key = `k-${Math.random().toString(36).slice(2)}`
+    expect(await post(a, key)).toEqual({ replayed: null, body: { id: 1 } })
+    await Bun.sleep(50) // the answer is remembered just after it is sent
+    expect(await post(b, key)).toEqual({ replayed: 'true', body: { id: 1 } })
+    expect(runs).toBe(1)
+  })
+
   it('keeps apps apart with a prefix', async () => {
     const one = await start({ prefix: `${PREFIX}one:` }, (a) =>
       a.use(

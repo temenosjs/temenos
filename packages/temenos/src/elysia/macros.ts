@@ -186,6 +186,13 @@ export const macros = new Elysia({ name: 'temenos:macros' }).macro({
     detail: { 'x-rate-limit': routeRateLimitDetail(option) } as never,
   }),
   /**
+   * Honour the `Idempotency-Key` header on this route: `true` for a route other than POST, `false`
+   * to opt a POST out (a POST honours it by default). Recorded in `detail['x-idempotent']`.
+   */
+  idempotent: (enabled: boolean) => ({
+    detail: { 'x-idempotent': enabled } as never,
+  }),
+  /**
    * A webhook route: the request must carry a valid signature from the provider (`verifyWebhook`).
    * Implies no login and no CSRF check., and types `user` as `never`, like a route-level `public` (ADR-045). The signature is verified in `parse`, where the raw bytes are
    * still available, and again in `transform` in case `parse` never ran (no content type): the

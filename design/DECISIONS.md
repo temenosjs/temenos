@@ -1987,3 +1987,38 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
   a PII value in a free-text message (a name inside an exception message) is not found, since only
   known secrets and Postgres row values are; Zod `pii` is still not walked (ADR-008); values of
   `pii` fields are not scrubbed out of error messages (only their keys are hidden in logged objects).
+
+## ADR-058: Idempotency keys (Phase 5)
+
+- Date: 2026-12-11
+- Status: accepted. Behaviour chosen by the owner: POST honours the header by default with
+  `idempotent: false` to opt out; replay, 422 on a different body, 409 while running; state in the
+  `Cache` provider, a failing cache lets the request run. The `idempotent` route option is DESIGN §7's.
+- Decisions:
+  1. **Eligibility.** Only when the `Idempotency-Key` header is present. A route's mark
+     (`detail['x-idempotent']`) decides; unmarked means POST only. A webhook route is never eligible.
+     The key must match `[\x21-\x7e]{1,255}`, else `400 INVALID_IDEMPOTENCY_KEY`.
+  2. **Scope.** `sha256(userId | 'anonymous', method + route pattern, key)`; the body is
+     `sha256(JSON.stringify(parsed body))`, so a different body, also with reordered keys, is a mismatch.
+  3. **Flow** (global hooks in `elysia/idempotency.ts`, registered by `createApp`). `onBeforeHandle`
+     (after validation and login, so a refused request keeps its key): read `done:<scope>` (replay or
+     422); else `cache.increment('claim:<scope>', ttl 10 min)`: 1 owns the key, more is `409`.
+     `mapResponse` (after the status default is applied) only records the outcome, and `onAfterResponse`
+     acts on it once the answer is sent: a 2xx plain answer is stored as `{ hash, status, body }` for
+     24 h (at most 256 KB of JSON). Anything else, and `onError`, deletes the claim, so the retry runs.
+     A `Response` answer is not stored (its key is freed). A `mapResponse` hook cannot do the store
+     itself: whatever it returns (a promise too) replaces the response.
+  4. **Atomicity** comes from `Cache.increment` (ADR-053): a provider without it cannot claim a key,
+     so the request runs without protection. Cache errors are logged at `warn` and the request runs.
+  5. **Elysia constraint.** Elysia reads each hook's source to decide what to parse for a route. A
+     global hook that names `body`, or takes the whole context as a parameter, or an `onParse` hook,
+     makes every route parse its body, so a mounted handler (Better Auth) or a webhook finds it already
+     consumed. The hook therefore names only `request`, `route` and `set`, and reaches the parsed body
+     (when the route parsed one) through `arguments[0]` and a computed property name. A route that never
+     parses its body hashes as empty, so a different body under one key is not detected there.
+  6. **Replay** returns the stored body and status with `Idempotent-Replayed: true`. Headers other than
+     that are not replayed (a handler's own headers, cookies).
+- Known limits: the answer is stored just after it is sent, so a retry in that instant gets 409; with the memory cache each instance has its own keys; a POST that set status `200`
+  itself replays as `201` (the status default applies again); handler headers are not replayed;
+  the owner's claim is not extended for requests over 10 minutes; the body comparison uses parsed JSON
+  (a multipart body is hashed as the parsed object, files by their metadata only).

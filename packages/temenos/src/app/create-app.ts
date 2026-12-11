@@ -4,6 +4,7 @@ import { resolveUser } from '../elysia/auth'
 import { bodyLimits } from '../elysia/body-limit'
 import { requestContext } from '../elysia/context'
 import { errorHandler } from '../elysia/errors'
+import { idempotency } from '../elysia/idempotency'
 import { requestLogging } from '../elysia/logging'
 import { apiReference } from '../elysia/openapi'
 import { operations } from '../elysia/operations'
@@ -48,6 +49,7 @@ export function createApp(options: CreateAppOptions = {}) {
   securityDefaults(app, config)
   bodyLimits(app, config)
   rateLimiting(app, config)
+  idempotency(app)
   const registry = createRegistry(app, logger)
   app
     .onRequest(() => {

@@ -186,7 +186,7 @@ Jobs, listeners and cron are registered with `.use()` in the module's service fi
 | `role: 'admin' \| [...]` | Role check → 403 | none |
 | `errors: [...]` | Extra documented errors for this route | module `errors` |
 | `rateLimit: { max, per, by } \| false` | 429 when exceeded; `by: 'ip' \| 'user'`; `false` exempts | global default |
-| `idempotent: boolean` | Honors `Idempotency-Key` | `true` for POST when header sent |
+| `idempotent: boolean` | Honors `Idempotency-Key` (replay, 422 on another body, 409 while running; ADR-058) | POST: on; other methods: off |
 | `cache: { maxAge, vary }` | HTTP caching + ETag | off |
 | `webhook: verifyWebhook(provider, secret)` | Signature + replay check, no login, no CSRF | none |
 | `csrf: false` | Disable CSRF for server-to-server routes | on for cookie sessions |

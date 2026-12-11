@@ -126,7 +126,7 @@ changes.
 
 - [x] `/health`, `/ready`, `/metrics` (Prometheus), protect/disable via config (DB pool and queue depth metrics: later, needs contract hooks)
 - [x] Redaction finalized (pii, secrets, Authorization/Cookie headers)
-- [ ] Idempotency keys (via cache contract)
+- [x] Idempotency keys (via cache contract)
 - [ ] `http` client (timeouts, retries, requestId forwarding) + `circuitBreaker`
 - [ ] Graceful shutdown verified under load
 - [ ] Benchmarks vs plain Elysia in `design/BENCHMARKS.md`
@@ -423,3 +423,4 @@ without the user writing code; findings fed back into the skills.
   **Phase 4 closed (owner confirmed). Current phase: 5.** First task: `/health`, `/ready`, `/metrics`.
 - 2026-12-11: Phase 5: `/health`, `/ready`, `/metrics` done (ADR-056). Next task: Redaction finalized.
 - 2026-12-11: Phase 5: redaction finalized (ADR-057). Next task: Idempotency keys (via cache contract).
+- 2026-12-11: Phase 5: idempotency keys done (ADR-058). Next task: `http` client + `circuitBreaker`.
