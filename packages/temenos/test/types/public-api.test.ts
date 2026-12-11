@@ -50,5 +50,6 @@ it('exports exactly the public API (runtime values)', () => {
     'storage',
     't',
     'transaction',
+    'verifyWebhook',
   ])
 })

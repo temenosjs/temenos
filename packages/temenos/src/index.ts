@@ -21,3 +21,9 @@ export * from './plugins'
 export { type RoutesOptions, routes } from './routes/routes'
 export { t } from './schemas/t'
 export { cache, mail, sms, storage } from './services'
+export {
+  verifyWebhook,
+  type WebhookGuard,
+  type WebhookOptions,
+  type WebhookProvider,
+} from './webhook'

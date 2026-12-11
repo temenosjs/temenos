@@ -45,7 +45,7 @@ the code stays plain TypeScript and Elysia stays visible underneath.
 | Group | Exports (from `temenos` unless noted) |
 |---|---|
 | App | `createApp`, `env` (`defineEnv`) |
-| HTTP | `routes`, `t` (Elysia's `t` + extras); `resource` (from `@temenos/drizzle`) |
+| HTTP | `routes`, `t` (Elysia's `t` + extras); `verifyWebhook` (the `webhook` route option); `resource` (from `@temenos/drizzle`) |
 | Errors | `errors`, `HttpException`, all built-in exceptions, `HttpStatus` |
 | Data | `database`, `transaction`; `listQuery` (from `temenos/schemas`); `fromTable`, `paginate`, `resource` (from `@temenos/drizzle`) |
 | Background | `event`, `emit`, `on`, `job`, `cron`, `queue` |
@@ -181,6 +181,7 @@ Jobs, listeners and cron are registered with `.use()` in the module's service fi
 | `rateLimit: { max, per, by } \| false` | 429 when exceeded; `by: 'ip' \| 'user'`; `false` exempts | global default |
 | `idempotent: boolean` | Honors `Idempotency-Key` | `true` for POST when header sent |
 | `cache: { maxAge, vary }` | HTTP caching + ETag | off |
+| `webhook: verifyWebhook(provider, secret)` | Signature + replay check, no login, no CSRF | none |
 | `csrf: false` | Disable CSRF for server-to-server routes | on for cookie sessions |
 | `timeout: '10s'` | 408 when exceeded | `30s` |
 
@@ -437,7 +438,10 @@ confirm route. `files` table records metadata; scheduled orphan cleanup. 413/415
   the real client IP; ignored by default so it cannot be spoofed.
 - `temenos/crypto`: `hash/verify` (Bun.password, argon2id), `encrypt/decrypt/reencrypt` (AES-256-GCM,
   `ENCRYPTION_KEY` from env, old keys in `ENCRYPTION_KEYS_PREVIOUS`, stored values name their key).
-- Webhooks: `verifyWebhook(provider, secret)` guard checks signature on the raw body + replay window.
+- Webhooks: `verifyWebhook(provider, secret | secret[], { tolerance? })` as a route's `webhook`
+  option checks the signature on the raw body, then the timestamp window, then replay. Providers:
+  `stripe`, `github`, `razorpay`, `standard` (Standard Webhooks / Svix / Resend). `401` with
+  `INVALID_SIGNATURE`, `WEBHOOK_EXPIRED` or `WEBHOOK_REPLAYED`; implies public and `csrf: false`.
 - Body size limit, request timeout, idempotency keys.
 
 ## 17. Operations

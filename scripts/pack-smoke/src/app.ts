@@ -31,6 +31,7 @@ import {
   routes,
   t,
   transaction,
+  verifyWebhook,
 } from 'temenos'
 // temenos/crypto
 import { decrypt, encrypt, hash, reencrypt, verify } from 'temenos/crypto'
@@ -127,5 +128,6 @@ export const extras = {
   provider,
   Database,
   definePlugin,
+  verifyWebhook,
   crypto: { decrypt, encrypt, hash, reencrypt, verify },
 }

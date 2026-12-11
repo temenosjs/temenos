@@ -95,7 +95,7 @@ rows hidden; rollback isolation between tests.
 - [x] Security headers, CORS (+ production safety check), CSRF for cookie sessions
 - [x] Rate limiting (memory store; Redis store in Phase 4), `trustProxy`
 - [x] `crypto`: hash/verify, encrypt/decrypt with key rotation; finish `encrypted()`
-- [ ] `verifyWebhook` guard (raw body signature + replay window) with provider presets
+- [x] `verifyWebhook` guard (raw body signature + replay window) with provider presets
 - [ ] Body size limit, request timeout
 
 **Exit (fixtures):** 401 without login, 403 wrong role, 403 non-owner, CSRF blocks cross-origin
@@ -362,3 +362,11 @@ without the user writing code; findings fed back into the skills.
   provisional `key` option; `security.encryptionKey` from DESIGN §5 was dropped (a column has no app).
   Also fixed a defect from the rate-limit commit: its type test threw under `bun test` (ADR-042).
   Next: `verifyWebhook` guard (raw body signature + replay window, provider presets).
+- 2026-12-11: Phase 3: `verifyWebhook` done (ADR-043). Owner chose a `webhook` route option + export, and
+  the presets stripe/github/razorpay/standard; each scheme checked against current docs (and stripe-node
+  source). Raw bytes through the macro's `parse` hook, fail-closed `transform` for requests with no
+  body or content type; order signature → timestamp → replay; a failed delivery is released so the
+  provider's retry passes. **Found, not fixed:** route-level `public: true` + `body`/`params` types the
+  handler's `body` as `never` (a pre-existing typing defect, see ADR-043); webhooks avoid it via a
+  `public: true` module. Next: body size limit and request timeout (the last Phase 3 task), then the
+  Phase 3 exit review.

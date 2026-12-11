@@ -7,6 +7,7 @@ import { Database, type DatabaseViolation } from '../plugins/contracts'
 import { currentRegistry, getProvider } from '../plugins/registry'
 import { constraintError } from './constraints'
 import { errorResponse } from './error-response'
+import { webhookState } from './webhook-state'
 
 type Set = { status?: number | string; headers: Record<string, unknown> }
 
@@ -70,7 +71,8 @@ function internalError(error: unknown, set: Set): Response {
  */
 export const errorHandler = new Elysia({ name: 'temenos:errors' }).onError(
   { as: 'global' },
-  ({ code, error, set }) => {
+  ({ code, error, set, request }) => {
+    webhookState.release(request) // a failed webhook handler is not a delivered one
     if (error instanceof HttpException) return exceptionResponse(error, set as Set)
 
     const known = typeof code === 'string' ? ELYSIA_ERRORS[code] : undefined

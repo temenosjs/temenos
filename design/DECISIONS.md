@@ -1452,3 +1452,57 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
   declared an invalid option at module level, which `tsc` accepts under `@ts-expect-error` but
   `bun test` runs and throws. It was committed unnoticed because only `test:types` ran after
   adding it. Now inside a never-called function. Lesson: run `bun test` after editing a type test.
+
+## ADR-043: `verifyWebhook` and the `webhook` route option (Phase 3)
+
+- Date: 2026-12-11
+- Status: accepted. DESIGN named `verifyWebhook(provider, secret)` and nothing else; the owner chose
+  it as a **route option plus an export from `temenos`**, with presets **stripe, github, razorpay,
+  standard**. Public additions: `verifyWebhook`, types `WebhookProvider`, `WebhookOptions`,
+  `WebhookGuard`; route option `webhook`.
+- Verified against current sources (not memory): Stripe docs + stripe-node `Webhooks.ts` (key is the
+  whole `whsec_…` string, content `t.body`, scheme `v1`, 300 s default tolerance); GitHub docs
+  (`X-Hub-Signature-256`, `sha256=` + hex, `X-GitHub-Delivery`, and the documented test vector,
+  which is a test here); Razorpay docs (`X-Razorpay-Signature` hex HMAC of the raw body,
+  `x-razorpay-event-id`); Standard Webhooks spec + Svix docs (`id.timestamp.body`, base64, key =
+  base64 of the part after `whsec_`, space-delimited `v1,<sig>` list, `webhook-*` or `svix-*` names;
+  Resend sends `svix-*`). **Not confirmed from a page:** Stripe's output encoding (hex; stripe-node's
+  `CryptoProvider` was not read, but every example in Stripe's docs is 64 hex characters).
+- Decisions:
+  1. **Raw bytes via the macro's `parse` hook** (spike: `request.text()` in `beforeHandle` fails
+     with "Body already used"; `onParse` can keep the bytes and still return parsed JSON, so body
+     schemas keep working). Verified over `arrayBuffer()` bytes, not decoded text.
+  2. **Fail closed.** Elysia skips `parse` when a request has no body or content type, which would
+     be a bypass. So `parse` verifies and records the outcome, and `transform` (before validation)
+     either throws the recorded error or, if `parse` never ran, reads the body and verifies there.
+     A test sends an unsigned bodiless POST. Errors thrown from `parse` become a generic 400 in
+     Elysia, so `parse` records them and `transform` throws the real `401`.
+  3. **Order: signature, timestamp, replay**, so an unsigned caller learns nothing of the rules.
+     Codes `INVALID_SIGNATURE`, `WEBHOOK_EXPIRED`, `WEBHOOK_REPLAYED`, all 401 (exit criterion).
+     Constant-time compare (`timingSafeEqual`); any one of several signatures or secrets matches.
+  4. **Replay key** is the provider's delivery id (`webhook-id`, `X-GitHub-Delivery`,
+     `x-razorpay-event-id`) or, for Stripe, the matching signature itself (same body and timestamp
+     give the same signature). `tolerance` (default 5 min / 24 h for providers that sign no time)
+     is both the timestamp window and how long a delivery is remembered.
+  5. **A failed delivery is not remembered.** Providers retry failures with the same id, so
+     reserving the id at verification would turn every retry into a "replay". The key is released
+     when the app's error handler runs (before the response is sent) and, for error statuses
+     returned without throwing, in `afterResponse` (which runs after `handle()` returns, so a
+     retry arriving within microseconds could still race it; real retries are seconds apart).
+  6. **Implies public and `csrf: false`** through the route's `detail` (`security: []`,
+     `x-csrf`), the mechanism `public` and `csrf` already use; written to OpenAPI as `x-webhook`.
+  7. **Memory store, per guard** (one route), swept at most once a minute. Moves to the Cache
+     contract with Phase 4 so it holds across instances (documented).
+  8. **No `resolve: () => ({ user: undefined })` in the macro, unlike `public`** — see the finding.
+- **Finding (pre-existing defect, not fixed here):** the route-level `public` option collapses the
+  handler context. `.post('/', ({ body }) => body.type, { public: true, body: t.Object(...) })`
+  types `body` as `never` (and `params` as wrong), because the macro's `resolve` returns
+  `user: undefined` while `routes()` resolves `user: AuthUser`: TypeScript reduces an intersection of
+  object types whose property is a unit type (`undefined`) on one side and an object on the other to
+  `never`. Module-level `routes(prefix, { public: true })` is fine, and so are public GETs without
+  params. It was never caught because no type test combined route-level `public` with a body or
+  params. Needs its own spike: the `user` typing has to stop being an intersection (for example by
+  typing `user` as `AuthUser | undefined`-free per route through `routes()` alone). Webhook routes
+  avoid it by living in a `public: true` module, which the docs and AI kit say.
+- Known limits: 3 retried-too-fast race above; replay memory is per process; Stripe's encoding is
+  from docs examples; no `t.webhooks.<provider>()` signing helper yet (DESIGN §20, Phase 6/testing).
