@@ -1,0 +1,224 @@
+import { Cron } from 'croner'
+import { Elysia } from 'elysia'
+import { TemenosConfigError } from '../errors/config-error'
+import { Database, Queue } from '../plugins/contracts'
+import { currentRegistry, getProvider, type Registry, registryOf } from '../plugins/registry'
+import { DEFAULT_RETRY, type JobEntry, jobsOf, runJob } from './engine'
+
+/** Cron settings (ADR-048). Tests may change them. */
+export const CRON = {
+  /**
+   * How long an occurrence's lock is kept after the run ends, so an instance whose clock is a few
+   * seconds behind finds the lock still taken and skips instead of running the occurrence again.
+   */
+  skewMs: 5_000,
+  /** The longest a timer waits at once (setTimeout's limit); longer waits are made in steps. */
+  maxWaitMs: 2 ** 31 - 1,
+}
+
+interface CronEntry {
+  readonly name: string
+  readonly expression: string
+  readonly timezone: string | undefined
+  readonly job: JobEntry
+  boundTo: unknown
+}
+
+interface CronsState {
+  readonly crons: Map<string, CronEntry>
+  readonly timers: Set<ReturnType<typeof setTimeout>>
+  readonly inflight: Set<Promise<unknown>>
+  stopped: boolean
+  warnedNoLock: boolean
+}
+
+const states = new WeakMap<Registry, CronsState>()
+
+function cronsOf(registry: Registry): CronsState {
+  let state = states.get(registry)
+  if (!state) {
+    state = {
+      crons: new Map(),
+      timers: new Set(),
+      inflight: new Set(),
+      stopped: false,
+      warnedNoLock: false,
+    }
+    states.set(registry, state)
+  }
+  return state
+}
+
+const track = (state: CronsState, work: Promise<unknown>) => {
+  state.inflight.add(work)
+  void work.finally(() => state.inflight.delete(work))
+}
+
+const parse = (expression: string, timezone: string | undefined) =>
+  new Cron(expression, { paused: true, ...(timezone && { timezone }) })
+
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, Math.max(0, ms)))
+
+/** Runs one occurrence: behind a lock when a database provider can give one, so one instance runs it. */
+async function occur(registry: Registry, entry: CronEntry, at: Date): Promise<void> {
+  const state = cronsOf(registry)
+  const run = () => runJob(registry, entry.job, undefined).catch(() => undefined)
+  const database = getProvider(registry, Database)
+  if (!database?.tryLock) {
+    if (!state.warnedNoLock) {
+      state.warnedNoLock = true
+      registry.logger.warn(
+        'cron has no lock: with no queue and no database plugin, every instance of the app runs every occurrence. Add a queue plugin or a database plugin to run each once.',
+      )
+    }
+    await run()
+    return
+  }
+  try {
+    const ran = await database.tryLock(`temenos:cron:${entry.name}`, async () => {
+      await run()
+      // keep the lock until the skew window after the occurrence has passed
+      await pause(at.getTime() + CRON.skewMs - Date.now())
+    })
+    if (!ran)
+      registry.logger.debug('cron occurrence skipped: another instance has it', {
+        cron: entry.name,
+      })
+  } catch (error) {
+    registry.logger.error('cron lock failed; occurrence skipped', { cron: entry.name, err: error })
+  }
+}
+
+/** Arms this instance's timer for the next occurrence of `entry`. */
+function arm(registry: Registry, entry: CronEntry, pattern: Cron): void {
+  const state = cronsOf(registry)
+  if (state.stopped) return
+  const next = pattern.nextRun()
+  if (!next) return
+  const wait = next.getTime() - Date.now()
+  const timer = setTimeout(
+    () => {
+      state.timers.delete(timer)
+      if (state.stopped) return
+      if (Date.now() < next.getTime()) return arm(registry, entry, pattern) // a long wait, in steps
+      // arm the following occurrence first, so a long run never delays it
+      arm(registry, entry, pattern)
+      track(state, occur(registry, entry, next))
+    },
+    Math.min(Math.max(0, wait), CRON.maxWaitMs),
+  )
+  timer.unref?.()
+  state.timers.add(timer)
+}
+
+/** Starts a cron that no queue provider schedules: a timer on this instance, behind a lock. */
+async function bindCron(registry: Registry, entry: CronEntry): Promise<void> {
+  const queue = getProvider(registry, Queue)
+  if (queue) {
+    if (entry.boundTo === queue) return
+    entry.boundTo = queue
+    // the queue schedules it once per slot across instances, and retries a failed run
+    await queue.process(entry.name, () => runJob(registry, entry.job, undefined), {
+      retry: entry.job.retry,
+    })
+    await queue.schedule(entry.name, entry.expression, {
+      ...(entry.timezone && { timezone: entry.timezone }),
+    })
+    return
+  }
+  if (entry.boundTo === registry) return
+  entry.boundTo = registry
+  arm(registry, entry, parse(entry.expression, entry.timezone))
+}
+
+/** Stops this instance's cron timers and lets running occurrences finish. Part of shutdown. */
+export async function stopCrons(registry: Registry): Promise<void> {
+  const state = cronsOf(registry)
+  state.stopped = true
+  for (const timer of state.timers) clearTimeout(timer)
+  state.timers.clear()
+  while (state.inflight.size > 0) await Promise.allSettled([...state.inflight])
+}
+
+/** What `cron()` returns: add it with `.use()`. */
+export interface CronDefinition {
+  readonly cronName: string
+}
+
+/** Options of `cron`. */
+export interface CronOptions {
+  /** IANA time zone the expression is read in, such as `'Asia/Kolkata'`. Default UTC. */
+  timezone?: string
+}
+
+const NAME = /^[a-z][a-z0-9]*([.-][a-z0-9]+)*$/
+let cronId = 0
+
+/**
+ * Runs `handler` on a schedule, once across all instances of the app. Add the result with `.use()`.
+ * The expression has 5 fields (minute hour day month weekday), or 6 with seconds first.
+ *
+ * With a queue plugin (`@temenos/pg-boss`) the queue schedules it, so each occurrence runs once and
+ * a failure is retried. Without one, every instance keeps its own timer and takes a Postgres
+ * advisory lock for the occurrence: one runs it and the others skip, as long as their clocks agree
+ * to within a few seconds. A run longer than the interval makes the next occurrence skip.
+ *
+ * @example
+ * import { cron } from 'temenos'
+ *
+ * export const dailySchedule = cron('daily-schedule', '0 6 * * *', async () => { ... },
+ *   { timezone: 'Asia/Kolkata' })
+ */
+export function cron(
+  name: string,
+  expression: string,
+  handler: () => unknown,
+  options: CronOptions = {},
+) {
+  if (!NAME.test(name)) {
+    throw new TemenosConfigError(
+      `cron('${name}'): the name must be lower-case words joined by dots or dashes, such as 'daily-schedule'.`,
+    )
+  }
+  try {
+    parse(expression, options.timezone).nextRun()
+  } catch (error) {
+    throw new TemenosConfigError(
+      `cron('${name}', '${expression}'): ${error instanceof Error ? error.message : String(error)}`,
+    )
+  }
+  const token = {}
+  const start = async (registry: Registry | undefined) => {
+    if (!registry) return
+    const state = cronsOf(registry)
+    const existing = state.crons.get(name)
+    if (existing) {
+      if ((existing as CronEntry & { token?: object }).token === token) return
+      throw new TemenosConfigError(
+        `Two crons are named '${name}'. Cron names must be unique in an app.`,
+      )
+    }
+    if (jobsOf(registry).jobs.has(name)) {
+      throw new TemenosConfigError(
+        `A job and a cron are both named '${name}'. Give one another name.`,
+      )
+    }
+    const job: JobEntry = {
+      name,
+      handler: handler as JobEntry['handler'],
+      retry: DEFAULT_RETRY,
+      boundTo: undefined,
+    }
+    const entry = Object.assign(
+      { name, expression, timezone: options.timezone, job, boundTo: undefined },
+      { token },
+    ) as CronEntry
+    state.crons.set(name, entry)
+    await registry.startQueue.catch(() => undefined)
+    await bindCron(registry, entry)
+  }
+  const plugin = new Elysia({ name: `temenos-cron:${name}#${++cronId}` })
+    .onRequest(() => start(currentRegistry()))
+    .onStart((app) => start(registryOf(app)))
+  return Object.assign(plugin, { cronName: name }) as typeof plugin & CronDefinition
+}

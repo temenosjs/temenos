@@ -15,5 +15,6 @@
 | drizzle-typebox | 0.3.3 | 2026-12-10 | installed in `@temenos/drizzle`; still the latest stable, no successor (a `1.0.0-beta` line exists under the `beta` tag with Drizzle v1). Needs `createSchemaFactory({ typeboxInstance: t })` with Elysia's `t` (ADR-028) |
 | better-auth | 1.7.30 | 2026-12-10 | installed in `@temenos/better-auth` as a **peer** (users configure it). Still the latest. `auth.handler(request)`, `auth.api.getSession({ headers })` → `{ user, session }`, `auth.$context.runMigrations()`; works with `bun:sqlite` as the database. `better-auth/test` needs vitest, so tests build a real instance instead |
 | zod | 4.6.7 | 2026-12-09 | not installed yet; Spike 7 |
+| croner | 11.1.0 | 2026-12-11 | in `temenos` dependencies; types read from node_modules |
 | pg-boss | 12.41.0 | 2026-12-09 | installed in `@temenos/pg-boss`; types read from `node_modules` (2026-12-11) |
 | jose | 6.3.1 | 2026-12-10 | dependency of `@temenos/jwt`; zero dependencies of its own, typed. `jwtVerify`, `SignJWT`, `createRemoteJWKSet` |

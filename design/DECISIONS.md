@@ -1642,3 +1642,36 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
   9. Shutdown stops in-memory jobs after events, before plugins.
 - Deferred: `schedule` is on the provider but unused until the `cron` task; a pg-boss health check;
   per-job concurrency and timeouts.
+
+## ADR-048: `cron` with a queue schedule or a Postgres advisory lock (Phase 4)
+
+- Date: 2026-12-11
+- Status: accepted. `cron` is in DESIGN §3. Owner chose "queue schedule first, lock fallback".
+- Verified: `croner` 11.1.0 (read from its types and run): 5/6/7-field patterns, IANA `timezone`,
+  `paused: true` with `nextRun()`; invalid patterns and zones throw. New dependency of `temenos`.
+  `pg_try_advisory_xact_lock(hashtextextended(key, 0))` on Postgres.
+- Decisions:
+  1. **Declaration checks.** The name (like jobs), the expression and the time zone are validated when
+     `cron()` is called, so a typo fails at load, not at 06:00. A cron and a job cannot share a name.
+  2. **With a Queue provider** the cron is `process`ed and `schedule`d on the queue (pg-boss schedules
+     once per slot across instances and retries the run). The handler runs as a job: a context of its
+     own, failures logged and sent to the `ErrorTracker`, default retry (3 tries).
+  3. **Without one**, each instance arms a timer for the next occurrence (an `unref`ed `setTimeout`,
+     waits above 24.8 days made in steps) and tries `Database.tryLock('temenos:cron:<name>')`. The new
+     optional `DatabaseProvider.tryLock(key, work)` never waits: it resolves `false` when another
+     instance holds the lock. `@temenos/drizzle` implements it with a transaction-level advisory lock,
+     released when `work` ends or throws, so a crashed instance never leaves a lock behind.
+  4. **Skew window.** A lock alone is released when the run ends, so an instance whose clock is a few
+     seconds behind would run the occurrence again. `work` therefore also waits until 5 s after the
+     occurrence while holding the lock. Clocks must agree to within that; stricter exactness needs a
+     queue. The lock is keyed by name, so a run longer than the interval makes the next occurrence
+     skip (no overlap).
+  5. **No retry on the lock path**: a failure is logged and reported; the next occurrence runs. Runs
+     on a queue are retried.
+  6. **No lock available** (no database plugin, or a provider without `tryLock`): every instance runs
+     every occurrence, with one warning. A single-instance app works with no setup.
+  7. Holding the lock keeps one pooled connection for the run plus the skew window.
+  8. Shutdown stops the timers and waits for running occurrences (before jobs). `t.queue.cron` lists
+     schedules and `t.queue.run(name)` runs a cron once.
+- Deferred: second-precision schedules on the queue path (pg-boss `precision`); catch-up of missed
+  occurrences (`skip`, pg-boss's default, applies).

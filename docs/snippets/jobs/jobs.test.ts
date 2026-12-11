@@ -26,3 +26,15 @@ it('the jobs guide behaves as written: the listener queues the reminder, cancel 
   expect(reminded).toEqual(['l1'])
   await t.stop()
 })
+
+it('the cron in the guide is declared and can be run on demand in tests', async () => {
+  const { finesApp, fineSweeps, dailyFines } = await import('./jobs')
+  const t = testApp(finesApp)
+  await finesApp.handle(new Request('http://localhost/none'))
+  expect(t.queue.cron).toEqual([
+    { job: 'daily-fines', cron: '0 6 * * *', timezone: 'Asia/Kolkata' },
+  ])
+  await t.queue.run(dailyFines.cronName)
+  expect(fineSweeps).toEqual(['ran'])
+  await t.stop()
+})

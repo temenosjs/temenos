@@ -1,4 +1,4 @@
-import { createApp, emit, event, job, on, queue, routes, t } from 'temenos'
+import { createApp, cron, emit, event, job, on, queue, routes, t } from 'temenos'
 
 export const reminded: string[] = []
 
@@ -41,3 +41,19 @@ export const loanRoutes = routes('/loans')
 
 export const app = createApp().use(sendReminder).use(loanListeners).use(loanRoutes)
 // #endregion add
+
+// #region cron
+// loan.service.ts: runs every morning at 06:00 in India, once across all servers
+export const fineSweeps: string[] = []
+
+export const dailyFines = cron(
+  'daily-fines',
+  '0 6 * * *',
+  async () => {
+    fineSweeps.push('ran')
+  },
+  { timezone: 'Asia/Kolkata' },
+)
+
+export const finesApp = createApp().use(dailyFines)
+// #endregion cron

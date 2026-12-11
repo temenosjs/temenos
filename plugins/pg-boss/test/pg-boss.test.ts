@@ -1,6 +1,6 @@
 import { afterAll, afterEach, describe, expect, it } from 'bun:test'
 import { SQL } from 'bun'
-import { createApp, job, queue } from 'temenos'
+import { createApp, cron, job, queue } from 'temenos'
 import { pgBoss } from '../src'
 
 const URL =
@@ -113,5 +113,24 @@ describe.skipIf(!reachable)('@temenos/pg-boss on Postgres', () => {
     await Bun.sleep(1500)
     expect(seen.map((s) => s.slice(1)).sort()).toEqual(['1', '2', '3', '4', '5', '6'])
     void b
+  })
+
+  it('registers a cron as a queue schedule with its time zone', async () => {
+    const app = createApp(quiet)
+      .use(pgBoss({ url: URL, schema: SCHEMA, pollSeconds: 0.5 }))
+      .use(cron('daily-schedule', '0 6 * * *', async () => {}, { timezone: 'Asia/Kolkata' }))
+      .listen(0)
+    running.push(app)
+    const rows = await until(async () => {
+      const found = await client.unsafe(`select * from ${SCHEMA}.schedule`).catch(() => [])
+      return found.length > 0
+    })
+    expect(rows).toBe(true)
+    const [row] = await client.unsafe(`select * from ${SCHEMA}.schedule`)
+    expect(row).toMatchObject({
+      name: 'daily-schedule',
+      cron: '0 6 * * *',
+      timezone: 'Asia/Kolkata',
+    })
   })
 })

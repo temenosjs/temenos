@@ -41,6 +41,28 @@ job('send-reminder', handler, { retry: { attempts: 5, backoff: 'exponential', de
 for inspection. Delivery is **at least once**: a job can run again after a crash, so make the
 handler safe to repeat.
 
+## Scheduled work (cron)
+
+```ts include=snippets/jobs/jobs.ts#cron
+```
+
+`cron(name, expression, handler, { timezone })` runs on a schedule, **once across all instances**.
+The expression has 5 fields (minute, hour, day, month, weekday), or 6 with seconds first; the
+time zone is an IANA name and defaults to UTC. A bad expression or time zone fails when the file
+loads. Add it with `.use()`.
+
+- **With a queue plugin** (`@temenos/pg-boss`) the queue schedules it: one run per occurrence,
+  retried like a job (3 tries) if it throws.
+- **Without one**, each instance keeps a timer and takes a Postgres advisory lock for the
+  occurrence: one instance runs it, the others skip. The lock is kept a few seconds past the
+  occurrence so a server whose clock is slightly behind does not run it again, so keep server
+  clocks in sync. A run longer than the interval makes the next occurrence skip. It needs the
+  database plugin; with none, every instance runs every occurrence (a warning is logged once).
+  This path has no retry: a failure is logged and the next occurrence runs as usual.
+- Handlers are safe-to-repeat code too: an occurrence can run twice if an instance crashes mid-run.
+
+In tests `t.queue.cron` lists the schedules and `await t.queue.run('daily-fines')` runs one.
+
 ## Choose a queue
 
 | Provider | What it needs | Notes |

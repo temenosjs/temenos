@@ -17,7 +17,16 @@ export type { CacheOptions, ErrorResponses, ErrorsInput } from './elysia/macros'
 export { type DefineEnvOptions, defineEnv, type Env } from './env'
 export * from './errors'
 export { type EventDefinition, emit, event, type ListenerOptions, on } from './events'
-export { type JobDefinition, type JobOptions, job, type QueueAddOptions, queue } from './jobs'
+export {
+  type CronDefinition,
+  type CronOptions,
+  cron,
+  type JobDefinition,
+  type JobOptions,
+  job,
+  type QueueAddOptions,
+  queue,
+} from './jobs'
 export { type Logger, logger } from './logger'
 export * from './plugins'
 export { type RoutesOptions, routes } from './routes/routes'

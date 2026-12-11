@@ -37,6 +37,7 @@ it('exports exactly the public API (runtime values)', () => {
     'UnsupportedMediaTypeException',
     'cache',
     'createApp',
+    'cron',
     'currentUser',
     'database',
     'defineEnv',

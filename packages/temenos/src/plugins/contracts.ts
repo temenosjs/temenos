@@ -164,6 +164,12 @@ export interface DatabaseProvider {
   classify?(error: unknown): DatabaseViolation | undefined
   /** The durable event outbox, when the database plugin was given a table for it. */
   readonly outbox?: OutboxStore
+  /**
+   * Runs `work` only if no other instance holds the lock named `key`, and holds the lock until
+   * `work` finishes (a Postgres advisory lock). Resolves `false` without running `work` when
+   * another instance has it. Never waits for the lock.
+   */
+  tryLock?(key: string, work: () => Promise<void>): Promise<boolean>
 }
 
 /** A constraint violation, as a database provider's `classify` reports it. */

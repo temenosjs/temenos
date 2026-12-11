@@ -1,5 +1,6 @@
 import type { AnyElysia } from 'elysia'
 import { stopEvents } from '../events/engine'
+import { stopCrons } from '../jobs/cron'
 import { stopJobs } from '../jobs/engine'
 import { type Registry, stopPlugins } from '../plugins/registry'
 
@@ -49,6 +50,7 @@ export function shutdown(
     }
     // deliveries in flight finish before the database plugin goes away
     await within(stopEvents(registry), timeoutMs - (Date.now() - started))
+    await within(stopCrons(registry), timeoutMs - (Date.now() - started))
     await within(stopJobs(registry), timeoutMs - (Date.now() - started))
     const left = timeoutMs - (Date.now() - started)
     if ((await within(stopPlugins(registry), left)) === timedOut) {

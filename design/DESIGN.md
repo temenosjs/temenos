@@ -48,7 +48,7 @@ the code stays plain TypeScript and Elysia stays visible underneath.
 | HTTP | `routes`, `t` (Elysia's `t` + extras); `verifyWebhook` (the `webhook` route option); `resource` (from `@temenos/drizzle`) |
 | Errors | `errors`, `HttpException`, all built-in exceptions, `HttpStatus` |
 | Events | `event`, `emit`, `on`; `outboxTable` (from `@temenos/drizzle`) |
-| Jobs | `job`, `queue` (`add`, `cancel`); `cron` follows |
+| Jobs | `job`, `queue` (`add`, `cancel`), `cron` |
 | Data | `database`, `transaction`; `listQuery` (from `temenos/schemas`); `fromTable`, `paginate`, `resource` (from `@temenos/drizzle`) |
 | Background | `event`, `emit`, `on`, `job`, `cron`, `queue` |
 | Services | `mail`, `sms`, `storage`, `cache`, `logger`, `http` |
@@ -403,6 +403,8 @@ export const dailySchedule = cron('daily-schedule', '0 6 * * *', async () => { .
   is passed to the provider on `add`/`process`. With no provider, jobs run from memory (ADR-047).
   `queue.add` is not part of the caller's DB transaction; start work after a commit from an event
   listener.
+- `cron` runs once across instances: a queue schedule when a Queue provider is installed (exactly once
+  per slot, retried), otherwise a per-instance timer behind a Postgres advisory lock (ADR-048).
 - `mail.queue` / `sms.queue` send in the background with retries when a queue is installed.
 - Distributed locks: Postgres advisory locks by default, Redis when installed.
 

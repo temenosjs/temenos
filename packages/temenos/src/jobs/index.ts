@@ -13,6 +13,7 @@ import {
   resolveRetry,
 } from './engine'
 
+export { type CronDefinition, type CronOptions, cron } from './cron'
 export { settleJobs, stopJobs } from './engine'
 
 let jobId = 0

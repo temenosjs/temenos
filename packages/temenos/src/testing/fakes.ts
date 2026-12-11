@@ -167,6 +167,9 @@ export function fakeQueue(): FakeQueue {
       const handler = handlers.get(name)
       if (!handler) throw new Error(`No handler is registered for job '${name}'.`)
       const due = all.filter((entry) => entry.job === name)
+      // a cron has no recorded jobs: run it once, as its schedule would
+      if (due.length === 0 && cron.some((c) => c.job === name))
+        return void (await handler(undefined))
       for (const entry of due) {
         all.splice(all.indexOf(entry), 1)
         await handler(entry.payload)

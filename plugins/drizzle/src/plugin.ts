@@ -47,6 +47,21 @@ export function drizzle(db: DrizzleClient, options: DrizzleOptions = {}) {
         // a Drizzle transaction's own `.transaction()` opens a savepoint
         transaction: (fn, outer) => ((outer as DrizzleClient | undefined) ?? db).transaction(fn),
         ping,
+        // a transaction-level advisory lock: held until `work` ends, released even if it throws
+        async tryLock(key, work) {
+          return db.transaction(async (tx) => {
+            const result = await (tx as { execute(query: SQL): PromiseLike<unknown> }).execute(
+              sql`select pg_try_advisory_xact_lock(hashtextextended(${key}, 0)) as locked`,
+            )
+            const rows = Array.isArray(result)
+              ? result
+              : ((result as { rows?: unknown[] }).rows ?? [])
+            const locked = (rows[0] as { locked?: unknown } | undefined)?.locked
+            if (locked !== true && locked !== 't') return false
+            await work()
+            return true
+          })
+        },
         ...(options.outbox ? { outbox: outboxStore(db, options.outbox) } : {}),
         // unique → 409 DUPLICATE, foreign key → 409 REFERENCE_ERROR, not-null/check → 400
         classify: postgresClassifier(() => db._?.fullSchema),
