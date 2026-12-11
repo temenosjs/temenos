@@ -1,4 +1,5 @@
 import { type Duration, toMilliseconds } from '../duration'
+import { sanitizeError } from '../logger/redact'
 import { ErrorTracker, type JobRetry, Queue, type QueueProvider } from '../plugins/contracts'
 import { getProvider, type Registry } from '../plugins/registry'
 import { runBound } from '../plugins/run-bound'
@@ -82,7 +83,7 @@ export async function runJob(registry: Registry, entry: JobEntry, payload: unkno
     const err = error instanceof Error ? error : new Error(String(error))
     log.error('job failed', { err })
     try {
-      getProvider(registry, ErrorTracker)?.capture(err, { job: entry.name })
+      getProvider(registry, ErrorTracker)?.capture(sanitizeError(err), { job: entry.name })
     } catch (trackerError) {
       registry.logger.error('error tracker failed', { err: trackerError })
     }

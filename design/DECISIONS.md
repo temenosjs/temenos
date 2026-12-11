@@ -1959,3 +1959,31 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
      and Queue contracts; own task), event-loop lag, per-user labels, `Accept` negotiation (OpenMetrics).
 - Known limits: counters reset on restart and are per instance (Prometheus sums them); a request that
   never reaches `afterResponse` (a crash) leaves `http_requests_in_flight` one too high until restart.
+
+## ADR-057: Redaction finalized (Phase 5)
+
+- Date: 2026-12-11
+- Status: accepted. No public API change. Builds on ADR-007 and the logger in ADR-016
+  (redaction of logs); this closes the gaps found in an audit of what leaves the process.
+- Audit (what could leak, and what was done):
+  1. **Key names** were matched by one regex on the exact spelling. Now compared lower-cased with `-`
+     and `_` removed against a fixed set (password, passwd, secret, clientSecret, privateKey, token,
+     accessToken, refreshToken, idToken, authToken, sessionToken, csrf/xsrf tokens, authorization,
+     proxy-authorization, cookie, set-cookie, apiKey, x-api-key). Whole names only: `tokens` and
+     `secretary` are not hidden. Request headers are never logged by the framework; if a handler logs
+     them as an object the credentials are hidden.
+  2. **Error tracker input** was the raw error, so a secret or row value in a message or stack reached
+     Sentry. `sanitizeError()` now copies the error (class, name and own string fields kept) with
+     secret env values and database row values removed from message, stack and the cause chain (5
+     deep); the original is untouched. Used for 5xx, failed jobs and failed event listeners. Context
+     is unchanged (ids only).
+  3. **Postgres messages** carry row values (`Key (col)=(value)`, `Failing row contains (...)`): the
+     scrub step that removes secret env values from every logged string now also blanks these.
+  4. **Request line path** now has the value of a route parameter replaced when the parameter name is
+     hidden (built-in names, schema fields flagged `pii`/`secret`, `logger.redact` entries), so
+     `/reset/:token` does not log the token. The route pattern is logged as before; the query string
+     never is.
+- Known limits: the 408 (timeout) line is written before the route is known, so it logs the raw path;
+  a PII value in a free-text message (a name inside an exception message) is not found, since only
+  known secrets and Postgres row values are; Zod `pii` is still not walked (ADR-008); values of
+  `pii` fields are not scrubbed out of error messages (only their keys are hidden in logged objects).

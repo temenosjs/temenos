@@ -1,4 +1,5 @@
 import type { PendingEvent } from '../context'
+import { sanitizeError } from '../logger/redact'
 import { Database, ErrorTracker, type OutboxEntry, type OutboxStore } from '../plugins/contracts'
 import { getProvider, type Registry } from '../plugins/registry'
 import { runBound } from '../plugins/run-bound'
@@ -96,7 +97,7 @@ async function runListeners(
               .child({ requestId: entry.requestId ?? undefined })
               .error('event listener failed', { event: entry.name, listener: listener.key, err })
             try {
-              tracker?.capture(err, { event: entry.name, listener: listener.key })
+              tracker?.capture(sanitizeError(err), { event: entry.name, listener: listener.key })
             } catch (trackerError) {
               registry.logger.error('error tracker failed', { err: trackerError })
             }

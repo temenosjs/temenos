@@ -1,9 +1,34 @@
 const REDACTED = '[REDACTED]'
 const MAX_DEPTH = 8
 
-/** Key names that are never logged, whatever the schemas say. */
-const ALWAYS =
-  /^(password|passwd|secret|token|accesstoken|refreshtoken|authorization|cookie|set-cookie|apikey|api[-_]key)$/i
+/**
+ * Key names that are never logged, whatever the schemas say. Compared lower-cased with `-` and `_`
+ * removed, so `Set-Cookie`, `x-api-key` and `access_token` are all covered.
+ */
+const ALWAYS = new Set([
+  'password',
+  'passwd',
+  'secret',
+  'clientsecret',
+  'privatekey',
+  'token',
+  'accesstoken',
+  'refreshtoken',
+  'idtoken',
+  'authtoken',
+  'sessiontoken',
+  'csrftoken',
+  'xsrftoken',
+  'xcsrftoken',
+  'authorization',
+  'proxyauthorization',
+  'cookie',
+  'setcookie',
+  'apikey',
+  'xapikey',
+])
+
+const normalise = (key: string) => key.toLowerCase().replaceAll('-', '').replaceAll('_', '')
 
 /** Values of `secret: true` environment variables; shared because the environment is process-wide. */
 const secretValues = new Set<string>()
@@ -13,12 +38,69 @@ export function registerSecretValue(value: string): void {
   if (value.length >= 6) secretValues.add(value)
 }
 
+/**
+ * Postgres puts row values in its error messages (`Key (email)=(ann@example.com) already exists`,
+ * `Failing row contains (1, Ann, ...)`): keep the column, drop the value.
+ */
+const ROW_VALUES: [RegExp, string][] = [
+  [/(Key \([^)]*\)=)\([^)]*\)/g, `$1(${REDACTED})`],
+  [/(Failing row contains )\(.*\)/g, `$1(${REDACTED})`],
+]
+
 export function scrubSecrets(text: string): string {
   let result = text
   for (const secret of secretValues) {
     if (result.includes(secret)) result = result.split(secret).join(REDACTED)
   }
+  for (const [pattern, replacement] of ROW_VALUES) result = result.replace(pattern, replacement)
   return result
+}
+
+/**
+ * A copy of an error that is safe to hand to an error tracker: message, stack and cause chain have
+ * secret values and database row values removed. Keeps the class, `name` and own fields such as `status`.
+ */
+export function sanitizeError(error: Error, depth = 0): Error {
+  const copy = Object.create(Object.getPrototypeOf(error)) as Error
+  for (const [key, value] of Object.entries(error)) {
+    ;(copy as unknown as Record<string, unknown>)[key] =
+      typeof value === 'string' ? scrubSecrets(value) : value
+  }
+  Object.defineProperty(copy, 'name', { value: error.name, configurable: true, writable: true })
+  Object.defineProperty(copy, 'message', {
+    value: scrubSecrets(error.message),
+    configurable: true,
+    writable: true,
+  })
+  Object.defineProperty(copy, 'stack', {
+    value: error.stack ? scrubSecrets(error.stack) : undefined,
+    configurable: true,
+    writable: true,
+  })
+  if (error.cause !== undefined) {
+    const cause = error.cause
+    Object.defineProperty(copy, 'cause', {
+      value:
+        cause instanceof Error && depth < 5
+          ? sanitizeError(cause, depth + 1)
+          : typeof cause === 'string'
+            ? scrubSecrets(cause)
+            : undefined,
+      configurable: true,
+      writable: true,
+    })
+  }
+  return copy
+}
+
+/** Whether a field of this name is hidden in logs: the built-in names, flagged schema fields, configured names. */
+export function isHiddenKey(key: string, rules: RedactRules): boolean {
+  const lower = key.toLowerCase()
+  return (
+    ALWAYS.has(normalise(key)) ||
+    rules.keys.has(lower) ||
+    rules.paths.some((p) => p.toLowerCase() === lower)
+  )
 }
 
 export interface RedactRules {
@@ -69,7 +151,7 @@ export function redact(value: unknown, rules: RedactRules, seen = new WeakSet<ob
         const lower = key.toLowerCase()
         const childPath = [...path, key]
         const hidden =
-          ALWAYS.test(key) ||
+          ALWAYS.has(normalise(key)) ||
           rules.keys.has(lower) ||
           anyDepth.has(lower) ||
           exact.some((entry) => pathMatches(entry, childPath))

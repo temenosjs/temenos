@@ -34,11 +34,22 @@ Logged values are copied and cleaned before they are written:
 
 - Fields marked `pii: true` or `secret: true` in any of your route schemas, by field name, at any
   depth. `Email()` and `Phone()` are `pii` already.
-- The names `password`, `token`, `authorization`, `cookie`, `apiKey` and similar, always.
+- The names `password`, `secret`, `token` (`accessToken`, `refresh_token`, `csrfToken`, ...),
+  `authorization`, `proxy-authorization`, `cookie`, `set-cookie`, `apiKey` (`x-api-key`) and
+  `privateKey`, always. Case, `-` and `_` do not matter, so a request's headers can be logged as an
+  object and the credentials in them are hidden.
+- A route parameter named like one of these, or flagged, or in your `redact` list: `/reset/:token`
+  is logged as `/reset/[REDACTED]` (the `route` field still shows the pattern).
+- Row values in database error messages (`Key (email)=(...)`, `Failing row contains (...)`): the
+  column stays, the value goes.
 - The values of `secret: true` environment variables, wherever they appear (also inside messages).
 - Your own list: `redact: ['internalNote', 'payment.card.number']`. A plain name hides that field at
   any depth; a dotted path hides exactly that path, and `*` matches any key
   (`'payments.*.cvv'`).
+
+The error tracker gets the same treatment: a failed request, job or event listener is reported as a
+copy of the error with secret values and database row values removed from its message, stack and
+causes (the class and fields such as `status` are kept), and the context holds only ids.
 
 Hidden values become `[REDACTED]`. Redaction goes by field name, so an unrelated field that shares a
 name with a flagged one is hidden too: that is the safe direction.

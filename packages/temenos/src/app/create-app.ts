@@ -16,6 +16,7 @@ import { requestTimeout } from '../elysia/timeout'
 import { validationDefaults } from '../elysia/validation'
 import { flaggedKeysOf } from '../logger/flagged'
 import { createLogger } from '../logger/logger'
+import { isHiddenKey } from '../logger/redact'
 import { bindRegistry, createRegistry, stopPlugins } from '../plugins/registry'
 import { type CreateAppOptions, resolveConfig, setAppConfig } from './config'
 
@@ -35,12 +36,15 @@ export function createApp(options: CreateAppOptions = {}) {
   const config = resolveConfig(options)
   const base = new Elysia().use(requestContext).use(requestTimeout).use(responseDefaults)
   const app = resolveUser(validationDefaults(base)).use(errorHandler)
+  const flagged = flaggedKeysOf(app)
   const logger = createLogger({
     level: config.logger.level,
     redact: config.logger.redact,
-    flaggedKeys: flaggedKeysOf(app),
+    flaggedKeys: flagged,
   })
-  requestLogging(app, logger)
+  requestLogging(app, logger, (name) =>
+    isHiddenKey(name, { keys: flagged(), paths: config.logger.redact }),
+  )
   securityDefaults(app, config)
   bodyLimits(app, config)
   rateLimiting(app, config)

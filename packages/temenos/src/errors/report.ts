@@ -1,5 +1,6 @@
 import { getContext } from '../context'
 import { logger } from '../logger'
+import { sanitizeError } from '../logger/redact'
 import { ErrorTracker } from '../plugins/contracts'
 import { currentRegistry, getProvider } from '../plugins/registry'
 
@@ -14,7 +15,7 @@ export function reportError(error: unknown, status: number): void {
   if (!tracker) return
   const context = getContext()
   try {
-    tracker.capture(err, {
+    tracker.capture(sanitizeError(err), {
       status,
       requestId: context?.requestId,
       userId: (context?.user as { id?: unknown } | null)?.id,

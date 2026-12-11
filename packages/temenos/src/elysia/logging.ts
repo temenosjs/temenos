@@ -17,11 +17,40 @@ function pathOf(url: string): string {
 }
 
 /**
+ * The path with the value of every hidden route parameter replaced: `/reset/abc123` on the route
+ * `/reset/:token` is logged as `/reset/[REDACTED]`. The route pattern is logged next to it anyway.
+ */
+function hideParams(
+  path: string,
+  route: string | undefined,
+  params: Record<string, string> | undefined,
+  isHidden: (name: string) => boolean,
+): string {
+  if (!route || !params || !route.includes(':')) return path
+  const pattern = route.split('/')
+  const parts = path.split('/')
+  pattern.forEach((part, i) => {
+    if (
+      part.startsWith(':') &&
+      isHidden(part.slice(1).replace(/\?$/, '')) &&
+      parts[i] !== undefined
+    )
+      parts[i] = '[REDACTED]'
+  })
+  return parts.join('/')
+}
+
+/**
  * Binds the app's logger to each request (so `logger` in services uses the app's settings) and
  * writes one line per response: method, path, route, status, duration. Part of `createApp()`.
  * The query string is not logged (it can hold tokens).
  */
-export function requestLogging<const App extends AnyElysia>(app: App, logger: Logger): App {
+export function requestLogging<const App extends AnyElysia>(
+  app: App,
+  logger: Logger,
+  /** Whether a route parameter of this name holds something that must not be logged (`/reset/:token`). */
+  isHidden: (name: string) => boolean = () => false,
+): App {
   const starts = new WeakMap<Request, number>()
   return app
     .onRequest(({ request }) => {
@@ -41,17 +70,18 @@ export function requestLogging<const App extends AnyElysia>(app: App, logger: Lo
       )
     })
     .onAfterResponse({ as: 'global' }, (ctx) => {
-      const { request, route, set } = ctx as unknown as {
+      const { request, route, set, params } = ctx as unknown as {
         request: Request
         route?: string
         set: { status?: number | string }
+        params?: Record<string, string>
       }
       if (didTimeOut(request)) return // already logged as 408 when it was cut short
       const status = Number(set.status ?? 200)
       const started = starts.get(request)
       logger[status >= 500 ? 'error' : 'info']('request', {
         method: request.method,
-        path: pathOf(request.url),
+        path: hideParams(pathOf(request.url), route, params, isHidden),
         ...(route && { route }),
         status,
         ...(started !== undefined && {
