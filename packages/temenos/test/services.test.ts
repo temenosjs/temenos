@@ -124,18 +124,11 @@ describe('service proxies', () => {
           probe(() => sms.send({ to: '+919876543210', template: 't' })),
         )
         .get(
-          '/storage',
-          probe(() => storage.get('k')),
-        )
-        .get(
           '/cache',
           probe(() => cache.get('k')),
         ),
     )
     expect((await call(app, '/s/sms')).body.error).toContain('sms.send() needs a Sms provider')
-    expect((await call(app, '/s/storage')).body.error).toContain(
-      'storage.get() needs a Storage provider',
-    )
     expect((await call(app, '/s/cache')).body.error).toContain('cache.get() needs a Cache provider')
   })
 

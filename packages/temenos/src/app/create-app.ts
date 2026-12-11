@@ -10,6 +10,7 @@ import { rateLimiting } from '../elysia/rate-limit'
 import { responseDefaults } from '../elysia/response'
 import { securityDefaults } from '../elysia/security'
 import { installSignalHandlers } from '../elysia/shutdown'
+import { storageRoute } from '../elysia/storage-route'
 import { requestTimeout } from '../elysia/timeout'
 import { validationDefaults } from '../elysia/validation'
 import { flaggedKeysOf } from '../logger/flagged'
@@ -61,6 +62,7 @@ export function createApp(options: CreateAppOptions = {}) {
       registry.removeSignals?.()
       return stopPlugins(registry)
     })
+  storageRoute(app, registry)
   apiReference(app, config.docs)
   setAppConfig(app, config)
   return app

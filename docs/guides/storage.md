@@ -1,0 +1,65 @@
+# File storage and uploads
+
+`storage` keeps files. With no storage plugin it uses the local disk, so development needs no
+setup; add `@temenos/s3` to keep files in a bucket.
+
+## Upload a file
+
+```ts include=snippets/storage/storage.ts#upload
+```
+
+Two checks, on purpose. `t.File({ type, maxSize })` is the early HTTP check on the upload (Elysia
+also reads the file's bytes for it, a mismatch is a `400`). `storage.put` is the guarantee: it reads the
+bytes itself, finds the real type, and applies `allow` and `maxSize` wherever the file came from.
+
+- A file whose bytes are not an allowed type is a `415` (`UNSUPPORTED_MEDIA_TYPE`). A file whose
+  bytes are of a type it did not claim (a PDF sent as `image/png`) is a `415` too. A type that
+  cannot be read from the bytes cannot pass an `allow` list.
+- A file over `maxSize` is a `413` (`PAYLOAD_TOO_LARGE`). A route that accepts large uploads also
+  raises its own `bodyLimit` (see [Limits](limits.md)); the default body limit is 1 MB.
+- `allow` takes media types and patterns such as `image/*`. Known types: PNG, JPEG, GIF, WebP, AVIF,
+  HEIC, PDF, ZIP (and DOCX/XLSX/PPTX by their declared type), gzip, MP3, WAV, OGG, MP4, WebM, text
+  (also CSV and JSON by their declared type) and SVG.
+- The key is random (`covers/<uuid>.png`): users never choose a path. Keep it; it is the only
+  handle to the file. `storage.put` returns `{ key, size, contentType }`.
+- Files are **private** by default. `signedUrl(key, { expiresIn })` gives a link that works for
+  that long (900 s by default); `{ private: false }` makes a public file whose link does not expire.
+
+## Local storage
+
+Files live in `./storage` (change it with `STORAGE_DIR`). Private files are served by the app at
+`/_storage/<key>?expires=…&sig=…`, signed with `STORAGE_SECRET` (or `ENCRYPTION_KEY`); links are
+relative, so a browser prefixes the API's origin. In production set the secret; in development a
+random one is used, so links stop working when the process restarts. HTML and SVG are always sent as
+downloads, and every file is sent with `X-Content-Type-Options: nosniff`.
+
+The local provider is for a single server: with several instances they need shared disk. Use S3 then.
+
+## S3 and compatible services
+
+```ts
+import { s3 } from '@temenos/s3'
+
+app.use(s3({ bucket: 'library-files', region: 'ap-south-1' }))
+// S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY in the environment
+// R2 / MinIO / Spaces: s3({ bucket, endpoint: 'https://…' })
+```
+
+`signedUrl` is a presigned S3 URL. `publicRead: true` gives files stored with `private: false` the
+`public-read` ACL (some services do not support ACLs).
+
+### Large files: direct upload
+
+```ts
+const { key, url } = await storage.presignUpload({ folder: 'videos', contentType: 'video/mp4', expiresIn: 600 })
+// the client PUTs the file to `url` with that Content-Type; later your confirm route checks it:
+const file = await storage.get(key)
+```
+
+The bytes skip your server. A presigned `PUT` cannot limit the size or check the bytes, so a confirm
+route should `storage.get(key)`, check what it needs, and `storage.delete(key)` if it does not pass.
+The local provider has no direct upload.
+
+## In tests
+
+`testApp` stores files in memory: `t.storage.files` is a map from key to blob.

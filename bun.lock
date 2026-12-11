@@ -145,6 +145,18 @@
         "temenos": "^0",
       },
     },
+    "plugins/s3": {
+      "name": "@temenos/s3",
+      "version": "0.0.0",
+      "devDependencies": {
+        "elysia": "^1.4.32",
+        "temenos": "workspace:*",
+      },
+      "peerDependencies": {
+        "elysia": "^1.4",
+        "temenos": "^0",
+      },
+    },
     "spikes/als": {
       "name": "spike-als",
       "devDependencies": {
@@ -337,6 +349,8 @@
     "@temenos/pg-boss": ["@temenos/pg-boss@workspace:plugins/pg-boss"],
 
     "@temenos/resend": ["@temenos/resend@workspace:plugins/resend"],
+
+    "@temenos/s3": ["@temenos/s3@workspace:plugins/s3"],
 
     "@tokenizer/inflate": ["@tokenizer/inflate@0.6.1", "", { "dependencies": { "debug": "^4.4.3", "strtok3": "^10.8.0", "token-types": "^6.2.0" } }, "sha512-EuqSyHdOXN61cc5/rsW6uUn1TJZJGZr56jlkUbsLwVJ6uHgvwQyFkYfOCf+zzPFAYjftPk1WeJnEhpLVvzbm1A=="],
 

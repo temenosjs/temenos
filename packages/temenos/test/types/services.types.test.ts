@@ -10,7 +10,7 @@ it('types every call from the contract', () => {
     ok<Eq<typeof sent, { id?: string } | undefined>>()
     await sms.send({ to: '+919876543210', template: 'due', variables: { title: 'Dune' } })
     const stored = await storage.put(new Blob(['x']), { folder: 'covers', private: true })
-    ok<Eq<typeof stored, { key: string }>>()
+    ok<Eq<typeof stored, { key: string; size: number; contentType: string }>>()
     const file = await storage.get('k')
     ok<Eq<typeof file, Blob | null>>()
     await cache.set('k', 1, { ttl: 60 })

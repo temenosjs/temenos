@@ -110,8 +110,8 @@ cookie POST, 429 on rate limit, 401 on forged/replayed webhook, encrypted column
 - [x] `cron` with distributed lock (Postgres advisory lock)
 - [x] Mail contract; `@temenos/resend`; React Email templates; `mail.queue`; dev preview/print
 - [x] SMS contract; `@temenos/msg91`; `sms.queue`
-- [ ] Storage contract; local provider; `@temenos/s3` (Bun S3); upload checks; `files` table;
-      `presignUpload`; orphan cleanup
+- [x] Storage contract; local provider; `@temenos/s3` (Bun S3); upload checks; `presignUpload`
+- [ ] `files` metadata table (owner, `pii` encryption); orphan cleanup; EXIF stripping; virus-scan hook
 - [ ] Cache contract; memory provider; `@temenos/redis` (cache, rate-limit store, locks, pub/sub)
 - [ ] Contract test suites (`temenos/testing/contracts`) run by every provider
 - [ ] `@temenos/bullmq`, `@temenos/sentry` providers
@@ -408,3 +408,4 @@ without the user writing code; findings fed back into the skills.
 - 2026-12-11: Phase 4: `cron` done (ADR-048). Next task: Mail contract, `@temenos/resend`, React Email templates.
 - 2026-12-11: Phase 4: mail done (ADR-049). Next task: SMS contract, `@temenos/msg91`, `sms.queue`.
 - 2026-12-11: Phase 4: SMS done (ADR-050). Next task: Storage contract, local provider, `@temenos/s3`.
+- 2026-12-11: Phase 4: storage (contract, local, S3, upload checks, presignUpload) done (ADR-051). The `files` table, orphan cleanup, EXIF stripping and scan hook are split into the next task.

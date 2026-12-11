@@ -58,7 +58,8 @@ export interface StorageProvider {
   get(key: string): Promise<Blob | null>
   delete(key: string): Promise<void>
   signedUrl(key: string, options?: { expiresIn?: number }): Promise<string>
-  presignUpload(
+  /** Optional: only providers that can accept a direct upload (S3-compatible) offer it. */
+  presignUpload?(
     key: string,
     options?: { expiresIn?: number; contentType?: string; maxSize?: number },
   ): Promise<{ url: string; fields?: Record<string, string> }>

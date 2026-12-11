@@ -1740,3 +1740,48 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
      sends it.
 - Deferred: Twilio provider; DLT-specific fields; per-message sender id; phone masking in request logs
   (the existing `pii` redaction covers `Phone()` fields).
+
+## ADR-051: Storage: `storage.put` checks, local provider, `@temenos/s3` (Phase 4)
+
+- Date: 2026-12-11
+- Status: accepted. `storage` was in DESIGN §3. Owner answers: split the task in two (this one has the
+  contract, checks, local provider, S3 and `presignUpload`; the `files` table, orphan cleanup, EXIF
+  stripping and scan hook are the next); local provider built into `temenos` and served by a signed-URL
+  route; own byte sniffer; checks through `storage.put` options, no new route option.
+- Verified: Elysia's `t.File({ type })` already reads the bytes (a PDF sent as `image/png` is a 400
+  "Invalid file type" before the handler), which answers the [VERIFY] in DESIGN §15. Bun's `S3Client`
+  (`bun-types` 1.4.5): `write(key, data, { type, acl })`, `file(key).stat()/arrayBuffer()`, `delete`,
+  `presign(key, { expiresIn, method, type })`, options `endpoint`, `region`, `virtualHostedStyle`.
+- Decisions:
+  1. **`storage.put(file, { folder, private = true, allow, maxSize })`** reads up to 4 KB of the file,
+     finds the type with `storage/sniff.ts` (png, jpeg, gif, webp, avif, heic, pdf, zip, cfb, gzip,
+     mp3, wav, ogg, mp4/m4a/mov, webm, svg, text), and throws `PayloadTooLargeException` (413) or
+     `UnsupportedMediaTypeException` (415). A declared type that cannot describe the bytes is a 415
+     even with no `allow`; a declared type that fits (docx for a zip, csv for text) is kept as the
+     stored type; bytes with no known signature cannot pass an `allow` list. The key is always random
+     (`folder/<uuid>.<ext>`); the provider contract still accepts a `key`. Returns
+     `{ key, size, contentType }` (the return type was `{ key }`).
+  2. **Contract**: `presignUpload` becomes optional (additive for implementers); `storage.presignUpload({
+     folder, contentType, maxSize, expiresIn })` picks the key and returns `{ key, url, fields? }`.
+     `maxSize` is passed on but a presigned S3 `PUT` cannot enforce it: documented, the confirm route
+     checks with `storage.get`.
+  3. **Local provider** (default when no `Storage` plugin): `STORAGE_DIR` (default `./storage`), files
+     under `files/`, `{ contentType, private }` under `meta/<key>.json`. Keys are validated against a
+     strict pattern and resolved paths must stay inside the directory. Private links are
+     `/_storage/<key>?expires=<unix>&sig=<hmac-sha256 of GET:key:expires>` compared in constant time; a
+     public file's link is plain. The signing secret is `STORAGE_SECRET`, else `ENCRYPTION_KEY`; with
+     neither, a random per-process one outside production, and an error in production. Links are
+     relative to the app (the client adds the origin).
+  4. **Route** `GET /_storage/*` is added by `createApp` (in `src/elysia/storage-route.ts`), hidden from
+     OpenAPI, and answers 404 when a storage plugin is installed. 403 for a missing, wrong or expired
+     signature; `X-Content-Type-Options: nosniff`; HTML, XML and SVG are sent as `attachment`; private
+     files `Cache-Control: private, no-store`.
+  5. **`@temenos/s3`**: env `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` (secret); options `bucket`,
+     `region`, `endpoint`, `virtualHostedStyle`, `publicRead` (ACL `public-read` for `private: false`,
+     off by default as many services refuse ACLs). `get` returns `null` for a missing key.
+  6. **Tests** run the S3 plugin against an in-memory HTTP server that stores objects and ignores
+     signatures, so the wiring (paths, headers, ACL, presign parameters) is tested but real AWS/R2/MinIO
+     behaviour is not. A run against MinIO is deferred.
+  7. `testApp` keeps its in-memory fake storage (`t.storage.files`), so tests do not touch the disk.
+- Known limits: the local provider needs shared disk across instances; SVG is detected but only
+  allowed if listed in `allow`; no range requests on `/_storage`; a presigned upload cannot limit size.
