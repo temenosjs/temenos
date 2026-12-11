@@ -30,6 +30,7 @@ src/modules/<name>/<name>.routes.ts | .service.ts | .schema.ts | .test.ts
 ## Conventions
 - Throw module errors (`ModuleError.CODE()`) or the built-in exceptions (`NotFoundException`, …); never return error objects.
 - Wrap multi-step writes in `transaction()`; `emit()` events inside it (delivered after commit).
+- Events: `event('loan.created', t.Object({...}))` in the module's `*.schema.ts` (data is JSON: dates as ISO strings); `emit(LoanCreated, data)` in the service, inside `transaction()` (stored with the data, delivered after commit, dropped on rollback); `on(LoanCreated, async function notifyMember(data) {...})` added with `.use()`. Delivery is at least once, so listeners must be safe to repeat; name each listener function. For events that survive a crash add `outboxTable()` to the schema and `drizzle(db, { outbox })`. In tests `await t.events.flush()`.
 - Let the database enforce uniqueness and references: don't pre-check with a query. Violations answer `409 DUPLICATE` / `409 REFERENCE_ERROR` / `400`; for a domain code, name the constraint in `errors({ CODE: [409, '…', { constraint: 'exact_db_name' }] })` and list that object in the module's `errors` option.
 - Use `mail`, `sms`, `storage`, `cache`, `queue`, `http` from `temenos` — not vendor SDKs directly.
 - Login is required by default; mark public routes `public: true`; use `role` for roles.

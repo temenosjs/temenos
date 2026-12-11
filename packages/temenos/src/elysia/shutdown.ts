@@ -1,4 +1,5 @@
 import type { AnyElysia } from 'elysia'
+import { stopEvents } from '../events/engine'
 import { type Registry, stopPlugins } from '../plugins/registry'
 
 /** Longest a shutdown may take before in-flight requests are cut and the process stops anyway. */
@@ -45,6 +46,8 @@ export function shutdown(
         await server.stop(true)
       }
     }
+    // deliveries in flight finish before the database plugin goes away
+    await within(stopEvents(registry), timeoutMs - (Date.now() - started))
     const left = timeoutMs - (Date.now() - started)
     if ((await within(stopPlugins(registry), left)) === timedOut) {
       clean = false

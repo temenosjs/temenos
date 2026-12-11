@@ -16,6 +16,15 @@ export interface AuthUser {
   id: string
 }
 
+/** An event emitted but not yet delivered. */
+export interface PendingEvent {
+  readonly id: string
+  readonly name: string
+  readonly payload: unknown
+  readonly requestId: string | null
+  readonly userId: string | null
+}
+
 /** Everything that flows with one request (or one job run) without being passed around. */
 export interface RequestContext {
   readonly requestId: string
@@ -23,8 +32,11 @@ export interface RequestContext {
   tenantId: string | null
   /** The active database transaction handle, set by `transaction()`. */
   tx: unknown
-  /** Events emitted inside a transaction, delivered after it commits. */
-  outbox: unknown[]
+  /**
+   * Events emitted inside the open `transaction()`, delivered after it commits; `null` outside one.
+   * Each outermost transaction has its own list, so concurrent transactions never mix events.
+   */
+  outbox: PendingEvent[] | null
 }
 
 export interface ContextInit {
@@ -41,7 +53,7 @@ function create(init: ContextInit): RequestContext {
     user: init.user ?? null,
     tenantId: init.tenantId ?? null,
     tx: null,
-    outbox: [],
+    outbox: null,
   }
 }
 
@@ -90,10 +102,13 @@ export function rootContext(ctx: RequestContext): RequestContext {
 
 /**
  * Runs `fn` with some context fields replaced (for example `tx`). Everything else (request id,
- * user, tenant, outbox, the app the request belongs to) stays shared with the outer context, so a
+ * user, tenant, the app the request belongs to) stays shared with the outer context, so a
  * change to the user inside is seen outside too; the replaced fields are untouched afterwards.
  */
-export function withContextOverride<T>(patch: Partial<Pick<RequestContext, 'tx'>>, fn: () => T): T {
+export function withContextOverride<T>(
+  patch: Partial<Pick<RequestContext, 'tx' | 'outbox'>>,
+  fn: () => T,
+): T {
   const ctx = requireContext('withContextOverride()')
   // inherits the outer fields (live), overrides only the patch
   const derived = Object.assign(Object.create(ctx) as RequestContext, patch)

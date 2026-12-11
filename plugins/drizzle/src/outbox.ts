@@ -1,0 +1,123 @@
+import { getTableName, type SQL, sql } from 'drizzle-orm'
+import { index, integer, jsonb, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
+import type { OutboxEntry, OutboxStore } from 'temenos'
+import type { DrizzleClient } from './plugin'
+
+/**
+ * The table that makes events durable. Spread it into your schema, generate a migration, and pass
+ * it to `drizzle(db, { outbox })`. `emit()` inside `transaction()` stores its event here, in the
+ * same transaction as your data, so an event exists exactly when the data it describes does.
+ *
+ * @example
+ * // src/database/schema.ts
+ * export const outboxEvents = outboxTable()
+ *
+ * // src/app.ts
+ * createApp().use(drizzle(db, { outbox: outboxEvents }))
+ */
+export function outboxTable(name = 'outbox_events') {
+  return pgTable(
+    name,
+    {
+      id: text('id').primaryKey(),
+      name: text('name').notNull(),
+      payload: jsonb('payload').notNull(),
+      requestId: text('request_id'),
+      userId: text('user_id'),
+      createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+      attempts: integer('attempts').notNull().default(0),
+      nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }).notNull().defaultNow(),
+      lockedUntil: timestamp('locked_until', { withTimezone: true }),
+      deliveredAt: timestamp('delivered_at', { withTimezone: true }),
+      failedAt: timestamp('failed_at', { withTimezone: true }),
+      lastError: text('last_error'),
+      done: jsonb('done').notNull().default([]),
+    },
+    (table) => [
+      index(`${name}_due_idx`)
+        .on(table.nextAttemptAt)
+        .where(sql`${table.deliveredAt} is null and ${table.failedAt} is null`),
+    ],
+  )
+}
+
+/** The outbox table's type, whatever its name. */
+export type OutboxTable = ReturnType<typeof outboxTable>
+
+const rowsOf = (result: unknown): Record<string, unknown>[] => {
+  if (Array.isArray(result)) return result as Record<string, unknown>[]
+  const rows = (result as { rows?: unknown } | null)?.rows
+  return Array.isArray(rows) ? (rows as Record<string, unknown>[]) : []
+}
+
+type Executor = { execute(query: SQL): PromiseLike<unknown> }
+
+/** The store `emit()` uses: plain SQL on the outbox table, claims leased with `SKIP LOCKED`. */
+export function outboxStore(db: DrizzleClient, table: OutboxTable): OutboxStore {
+  const t = sql.identifier(getTableName(table))
+  const run = (query: SQL, tx?: unknown) => ((tx as Executor | undefined) ?? db).execute(query)
+  return {
+    async write(tx, entry) {
+      await run(
+        sql`insert into ${t} (id, name, payload, request_id, user_id)
+            values (${entry.id}, ${entry.name}, ${JSON.stringify(entry.payload)}::text::jsonb, ${entry.requestId}, ${entry.userId})`,
+        tx,
+      )
+    },
+    async claim({ names, limit, leaseMs, ids }) {
+      if (names.length === 0) return []
+      const nameList = sql.join(
+        names.map((n) => sql`${n}`),
+        sql`, `,
+      )
+      const idFilter = ids?.length
+        ? sql` and id in (${sql.join(
+            ids.map((i) => sql`${i}`),
+            sql`, `,
+          )})`
+        : sql``
+      const result = await db.execute(sql`
+        update ${t} set attempts = attempts + 1,
+          locked_until = clock_timestamp() + make_interval(secs => ${leaseMs / 1000})
+        where id in (
+          select id from ${t}
+          where delivered_at is null and failed_at is null
+            and name in (${nameList})
+            and next_attempt_at <= clock_timestamp()
+            and (locked_until is null or locked_until < clock_timestamp())${idFilter}
+          order by next_attempt_at, created_at
+          limit ${limit}
+          for update skip locked
+        )
+        returning id, name, payload, request_id, user_id, attempts, done`)
+      return rowsOf(result).map(
+        (r): OutboxEntry => ({
+          id: String(r.id),
+          name: String(r.name),
+          payload: typeof r.payload === 'string' ? JSON.parse(r.payload) : r.payload,
+          requestId: (r.request_id as string | null) ?? null,
+          userId: (r.user_id as string | null) ?? null,
+          attempts: Number(r.attempts),
+          done: (typeof r.done === 'string' ? JSON.parse(r.done) : r.done) as string[],
+        }),
+      )
+    },
+    async complete(id) {
+      await db.execute(
+        sql`update ${t} set delivered_at = now(), locked_until = null, last_error = null where id = ${id}`,
+      )
+    },
+    async retry(id, { done, error, retryAt }) {
+      await db.execute(
+        sql`update ${t} set done = ${JSON.stringify(done)}::text::jsonb, last_error = ${error},
+            next_attempt_at = ${retryAt.toISOString()}::timestamptz, locked_until = null where id = ${id}`,
+      )
+    },
+    async fail(id, { done, error }) {
+      await db.execute(
+        sql`update ${t} set done = ${JSON.stringify(done)}::text::jsonb, last_error = ${error},
+            failed_at = now(), locked_until = null where id = ${id}`,
+      )
+    },
+  }
+}

@@ -4,6 +4,7 @@ import { createApp } from '../app/create-app'
 import type { AuthUser } from '../context'
 import { generateRequestId, runWithContext } from '../context'
 import { shutdown } from '../elysia/shutdown'
+import { settleEvents } from '../events/engine'
 import {
   Auth,
   type AuthProvider,
@@ -88,6 +89,14 @@ export interface TestApp<App extends AnyElysia> {
   readonly storage: FakeStorage
   readonly cache: FakeCache
   readonly queue: FakeQueue
+  readonly events: {
+    /**
+     * Waits until every event emitted so far has been delivered to its listeners (including events
+     * a listener emits in turn). Listeners run after the response, so a test that checks their
+     * effect calls this first.
+     */
+    flush(): Promise<void>
+  }
   /**
    * With `database: 'rollback'`, opens the test transaction now and joins the calling code to it,
    * so factories and seeds in the test body are rolled back like the requests are. Without it the
@@ -168,6 +177,7 @@ export function testApp<const App extends AnyElysia>(
       return app.handle(new Request(`http://localhost${path}`, { ...init, headers: merged }))
     },
     ...fakes,
+    events: { flush: () => settleEvents(registry) },
     async ready() {
       // A throwaway request starts the plugins, so the Database provider exists. It is run inside
       // a context of its own: the request hook calls `enterWith`, which would otherwise take the

@@ -1563,3 +1563,43 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
      no longer need a `public` module for correct types; docs and the AI kit say so.
 - Lesson: a type test for every combination of a route option with a schema, not only the option
   alone.
+
+## ADR-046: `event`, `emit`, `on` with a transactional outbox (Phase 4)
+
+- Date: 2026-12-11
+- Status: accepted. Adds `event`, `emit`, `on` (DESIGN §3, already listed) and, in `@temenos/drizzle`,
+  `outboxTable()` and the `outbox` option of `drizzle()`. The owner chose durability: asked how this
+  works "at a production level", so the in-memory outbox first proposed was dropped.
+- Decisions:
+  1. **The outbox is a table in the app's own database**, written through the open transaction, so an
+     event exists exactly when the data it describes was committed. `DatabaseProvider` gets an
+     optional `outbox: OutboxStore` (`write`, `claim`, `complete`, `retry`, `fail`); `@temenos/drizzle`
+     implements it in plain SQL. The user adds `outboxTable()` to their schema and migrates it.
+  2. **Scope.** `transaction()` gives the outermost call an outbox array (in the request context);
+     `emit()` pushes to it. Before commit the entries are written; after commit they are delivered. A
+     rollback drops all entries, a rolled-back savepoint truncates to its mark. `emit()` outside a
+     transaction writes the event on its own and delivers it.
+  3. **Delivery is at least once.** After commit the emitting instance claims its events by id and runs
+     the listeners. A relay on every instance (5 s) claims due rows with a 60 s lease using
+     `FOR UPDATE SKIP LOCKED`, so two instances never deliver one event at once and a crashed
+     instance's events return after the lease. `attempts` counts claims.
+  4. **Listeners are isolated** (fire-and-forget, owner's choice): errors are logged, sent to the
+     `ErrorTracker`, and never reach the emitter. A failure records `done` (listeners that finished,
+     matched by name: `options.name`, else the function name, else `event#n`) so a retry runs only
+     the rest. Backoff 10 s doubling to 1 h; 8 tries, then a dead letter (`failed_at`, `last_error`).
+     Duplicate names for one event are a configuration error.
+  5. **Without an outbox store** events are delivered from memory (no retry, lost on a crash) and
+     production logs one warning. Tests and prototypes need no table.
+  6. **Payloads are JSON**: cloned through JSON and checked against the schema at `emit()`; dates must
+     be ISO strings. Listeners run with the emitter's request id and user id.
+  7. **An event is written only if the emitting app has a listener for it.** Listeners and emitters are
+     in one app today, so nothing is lost; a cross-service bus (Redis pub/sub, DESIGN §13) changes this
+     later.
+  8. **Shutdown** stops the relay and waits for deliveries in flight (inside the shutdown timeout)
+     before plugins stop. `t.events.flush()` waits for delivery in tests; `database: 'rollback'` undoes
+     the stored rows with everything else.
+- Notes: with `bun-sql`, a JSON string bound to a `jsonb` column is stored as a JSON *string*; the SQL
+  uses `::text::jsonb` (tested with `jsonb_typeof`). `db.execute` returns an array (bun-sql) or
+  `{ rows }` (node-postgres); both are read.
+- Deferred: the Cache contract's atomic `increment(key, ttl)` for the Redis rate-limit store (Cache task);
+  pruning delivered rows (a `retention` cleanup can join the cron task).

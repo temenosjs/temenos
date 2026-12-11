@@ -1,5 +1,6 @@
-import { getContext } from '../context'
+import { getContext, type PendingEvent, withContextOverride } from '../context'
 import { TemenosConfigError } from '../errors/config-error'
+import { afterCommit, persistEvents } from '../events/engine'
 import { Database } from '../plugins/contracts'
 import { currentRegistry, getProvider } from '../plugins/registry'
 import { activeTransaction, rawClient, withTransaction } from './database'
@@ -45,16 +46,45 @@ export async function transaction<T>(fn: () => T | Promise<T>): Promise<Awaited<
   }
   const client = rawClient(provider.client)
   const outer = activeTransaction(client)
-  const open = () =>
-    provider.transaction((tx) => withTransaction(client, tx, async () => fn()), outer) as Promise<
-      Awaited<T>
-    >
-  if (outer === null || typeof outer !== 'object') return open()
 
-  // Savepoints of one transaction share its connection; run at the same time, a rollback of one
-  // silently undoes the others (verified on Postgres). So nested transactions take turns.
+  // Events emitted inside belong to the outermost transaction() of the request: they are written
+  // with its data, delivered after it commits, and dropped if it (or the savepoint they were
+  // emitted in) rolls back. `scope` is that transaction's list, or null when this is the outermost.
+  const scope = getContext()?.outbox ?? null
+  const entries: PendingEvent[] = scope ?? []
+  const mark = entries.length
+
+  const open = () =>
+    provider.transaction(async (tx) => {
+      const result = await withTransaction(client, tx, async () => fn())
+      // still inside the database transaction: the events commit or roll back with the data
+      if (scope === null) await persistEvents(registry, tx, entries)
+      return result
+    }, outer) as Promise<Awaited<T>>
+  const start = () => (scope === null ? withContextOverride({ outbox: entries }, open) : open())
+
+  const run = async (): Promise<Awaited<T>> => {
+    try {
+      const result = await (outer === null || typeof outer !== 'object'
+        ? start()
+        : queued(outer, start))
+      if (scope === null) afterCommit(registry, entries)
+      return result
+    } catch (error) {
+      entries.length = scope === null ? 0 : mark
+      throw error
+    }
+  }
+  return run()
+}
+
+/**
+ * Savepoints of one transaction share its connection; run at the same time, a rollback of one
+ * silently undoes the others (verified on Postgres). So nested transactions take turns.
+ */
+function queued<T>(outer: object, start: () => Promise<T>): Promise<T> {
   const previous = turns.get(outer) ?? Promise.resolve()
-  const mine = previous.then(open)
+  const mine = previous.then(start)
   turns.set(
     outer,
     mine.then(

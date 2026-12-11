@@ -15,14 +15,14 @@ import { TemenosConfigError } from '../src/errors/config-error'
 import { currentRegistry } from '../src/plugins/registry'
 
 describe('runWithContext', () => {
-  it('exposes requestId, a null user and tenant, no transaction and an empty outbox', () => {
+  it('exposes requestId, a null user and tenant, no transaction and a null outbox', () => {
     runWithContext({ requestId: 'r1' }, () => {
       const ctx = requireContext('test')
       expect(ctx.requestId).toBe('r1')
       expect(ctx.user).toBeNull()
       expect(ctx.tenantId).toBeNull()
       expect(ctx.tx).toBeNull()
-      expect(ctx.outbox).toEqual([])
+      expect(ctx.outbox).toBeNull()
     })
   })
 
@@ -126,15 +126,24 @@ describe('withContextOverride', () => {
     })
   })
 
-  it('shares the outbox and the user with the outer context', () => {
+  it('shares the user with the outer context, and a transaction scope has its own outbox', () => {
     runWithContext({ requestId: 'o' }, () => {
       setUser({ id: 'm' })
-      withContextOverride({ tx: 'tx' }, () => {
+      expect(requireContext('test').outbox).toBeNull()
+      const entry = { id: 'e1', name: 'x.y', payload: {}, requestId: 'o', userId: 'm' }
+      const scope: (typeof entry)[] = []
+      withContextOverride({ tx: 'tx', outbox: scope }, () => {
         const ctx = requireContext('test')
         expect(ctx.user?.id).toBe('m')
-        ctx.outbox.push('event')
+        ctx.outbox?.push(entry)
+        // a nested override without its own outbox still sees the scope
+        withContextOverride({ tx: 'inner' }, () =>
+          expect(requireContext('test').outbox).toBe(scope),
+        )
       })
-      expect(requireContext('test').outbox).toEqual(['event'])
+      expect(scope).toEqual([entry])
+      // the scope ended with the transaction: outside it there is none
+      expect(requireContext('test').outbox).toBeNull()
     })
   })
 

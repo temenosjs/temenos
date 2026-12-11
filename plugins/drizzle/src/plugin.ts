@@ -1,6 +1,7 @@
 import { type SQL, sql } from 'drizzle-orm'
 import { Database, definePlugin } from 'temenos'
 import { postgresClassifier } from './classify'
+import { type OutboxTable, outboxStore } from './outbox'
 
 /** What the plugin needs from a Drizzle client (any Postgres driver: `bun-sql`, `node-postgres`, …). */
 export interface DrizzleClient {
@@ -8,6 +9,15 @@ export interface DrizzleClient {
   execute(query: SQL): PromiseLike<unknown>
   /** Drizzle's own metadata; `fullSchema` maps column names to your schema's property names. */
   readonly _?: { readonly fullSchema?: Record<string, unknown> }
+}
+
+/** Options of `drizzle()`. */
+export interface DrizzleOptions {
+  /**
+   * The table made by `outboxTable()`. With it, events emitted inside `transaction()` are stored
+   * with your data and survive a crash; without it they are delivered from memory only.
+   */
+  outbox?: OutboxTable
 }
 
 /**
@@ -22,7 +32,7 @@ export interface DrizzleClient {
  * import { drizzle } from '@temenos/drizzle'
  * export const app = createApp().use(drizzle(db)).use(loanRoutes)
  */
-export function drizzle(db: DrizzleClient) {
+export function drizzle(db: DrizzleClient, options: DrizzleOptions = {}) {
   /** One round trip to the database; `/ready` reports what it throws. */
   const ping = async () => {
     await db.execute(sql`select 1`)
@@ -37,6 +47,7 @@ export function drizzle(db: DrizzleClient) {
         // a Drizzle transaction's own `.transaction()` opens a savepoint
         transaction: (fn, outer) => ((outer as DrizzleClient | undefined) ?? db).transaction(fn),
         ping,
+        ...(options.outbox ? { outbox: outboxStore(db, options.outbox) } : {}),
         // unique → 409 DUPLICATE, foreign key → 409 REFERENCE_ERROR, not-null/check → 400
         classify: postgresClassifier(() => db._?.fullSchema),
       }),

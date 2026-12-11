@@ -4,6 +4,7 @@ export {
   currentUser,
   enterContext,
   getContext,
+  type PendingEvent,
   type RequestContext,
   requireContext,
   rootContext,

@@ -77,6 +77,53 @@ export interface ErrorTrackerProvider {
   capture(error: unknown, context?: Record<string, unknown>): void
 }
 
+/** An event waiting in the outbox, as a database provider stores and returns it. */
+export interface OutboxEntry {
+  readonly id: string
+  readonly name: string
+  /** JSON data, exactly what `emit` was given (after a JSON round trip). */
+  readonly payload: unknown
+  readonly requestId: string | null
+  readonly userId: string | null
+  /** Delivery attempts so far, including the one just claimed. */
+  readonly attempts: number
+  /** Keys of the listeners that already handled this event, so a retry skips them. */
+  readonly done: readonly string[]
+}
+
+/** What `emit` hands the store to write. */
+export type NewOutboxEntry = Pick<OutboxEntry, 'id' | 'name' | 'payload' | 'requestId' | 'userId'>
+
+/**
+ * A durable outbox, offered by a database plugin. Rows are written in the business transaction,
+ * so an event exists exactly when the data it describes was committed; a relay then delivers them
+ * at least once, from any instance (ADR-046).
+ */
+export interface OutboxStore {
+  /** Writes an event as part of `tx` (the transaction handle), or on its own when `tx` is undefined. */
+  write(tx: unknown, entry: NewOutboxEntry): Promise<void>
+  /**
+   * Leases up to `limit` pending events (optionally only `ids`) of the given event `names` that are
+   * due, for `leaseMs`, and counts the attempt. Two callers never get the same row: it must use
+   * `FOR UPDATE SKIP LOCKED` or an equivalent. A lease that expires makes the row claimable again.
+   */
+  claim(options: {
+    names: readonly string[]
+    limit: number
+    leaseMs: number
+    ids?: readonly string[]
+  }): Promise<OutboxEntry[]>
+  /** Marks an event delivered. */
+  complete(id: string): Promise<void>
+  /** Releases an event for another try at `retryAt`, remembering which listeners finished. */
+  retry(
+    id: string,
+    update: { done: readonly string[]; error: string; retryAt: Date },
+  ): Promise<void>
+  /** Gives up on an event (a dead letter): kept for inspection, never claimed again. */
+  fail(id: string, update: { done: readonly string[]; error: string }): Promise<void>
+}
+
 export interface DatabaseProvider {
   /** The client the app uses (for example a Drizzle instance, wrapped with `database()` or not). */
   readonly client: object
@@ -95,6 +142,8 @@ export interface DatabaseProvider {
    * other error. Must not throw.
    */
   classify?(error: unknown): DatabaseViolation | undefined
+  /** The durable event outbox, when the database plugin was given a table for it. */
+  readonly outbox?: OutboxStore
 }
 
 /** A constraint violation, as a database provider's `classify` reports it. */

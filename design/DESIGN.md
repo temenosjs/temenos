@@ -47,6 +47,7 @@ the code stays plain TypeScript and Elysia stays visible underneath.
 | App | `createApp`, `env` (`defineEnv`) |
 | HTTP | `routes`, `t` (Elysia's `t` + extras); `verifyWebhook` (the `webhook` route option); `resource` (from `@temenos/drizzle`) |
 | Errors | `errors`, `HttpException`, all built-in exceptions, `HttpStatus` |
+| Events | `event`, `emit`, `on`; `outboxTable` (from `@temenos/drizzle`) |
 | Data | `database`, `transaction`; `listQuery` (from `temenos/schemas`); `fromTable`, `paginate`, `resource` (from `@temenos/drizzle`) |
 | Background | `event`, `emit`, `on`, `job`, `cron`, `queue` |
 | Services | `mail`, `sms`, `storage`, `cache`, `logger`, `http` |
@@ -391,7 +392,10 @@ export const dailySchedule = cron('daily-schedule', '0 6 * * *', async () => { .
   { timezone: 'Asia/Kolkata' })                              // runs once across servers (lock)
 ```
 
-- Events inside a transaction are stored in an **outbox** and delivered after commit.
+- Events inside a transaction are stored in an **outbox** (a table in the app's database, written in
+  the same transaction) and delivered after commit; a relay re-delivers what a crash or a failing
+  listener left behind (at least once, backoff, dead letter). See ADR-046. `t.events.flush()` waits
+  for delivery in tests.
 - Event bus: in-process by default; cross-instance with Redis pub/sub.
 - Queue contract (`Queue`): providers **pg-boss** (first; no Redis needed), **BullMQ**.
 - `mail.queue` / `sms.queue` send in the background with retries when a queue is installed.

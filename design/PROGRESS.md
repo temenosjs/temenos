@@ -105,7 +105,7 @@ cookie POST, 429 on rate limit, 401 on forged/replayed webhook, encrypted column
 
 ## Phase 4 — Background & services
 
-- [ ] `event`, `emit`, `on`; outbox + delivery after commit
+- [x] `event`, `emit`, `on`; outbox + delivery after commit
 - [ ] Queue contract; `@temenos/pg-boss`; `job`, `queue.add/cancel`, retries, `key`
 - [ ] `cron` with distributed lock (Postgres advisory lock)
 - [ ] Mail contract; `@temenos/resend`; React Email templates; `mail.queue`; dev preview/print
@@ -399,3 +399,7 @@ without the user writing code; findings fed back into the skills.
   to confirm closing Phase 3** (then Phase 4: Background & services).
 - 2026-12-11: **Phase 3 closed (owner confirmed). Current phase: 4.** First task: `event`, `emit`,
   `on`; outbox + delivery after commit.
+- 2026-12-11: Phase 4: `event`/`emit`/`on` with a transactional outbox done (ADR-046). The owner chose
+  production-level durability over the in-memory option. Next task: Queue contract and
+  `@temenos/pg-boss`. The Cache contract still needs an atomic `increment(key, ttl)` for the Redis
+  rate-limit store: decide it in the Cache task.
