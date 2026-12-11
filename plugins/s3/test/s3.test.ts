@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
-import { createApp, storage } from 'temenos'
+import { createApp, Storage, storage } from 'temenos'
+import { startProvider, storageContract } from 'temenos/testing/contracts'
 import { s3 } from '../src'
 
 /** A tiny in-memory S3: path-style PUT, GET, HEAD and DELETE of `/bucket/key`. It does not check signatures. */
@@ -137,4 +138,12 @@ describe('@temenos/s3 (against an in-memory S3)', () => {
     expect(objects.get(off)?.acl).toBeNull()
     expect(objects.get(on)?.acl).toBe('public-read')
   })
+})
+
+storageContract('@temenos/s3 (in-memory S3)', async () => {
+  const { provider, stop } = await startProvider(
+    s3({ bucket: 'library', endpoint: `http://localhost:${server.port}`, publicRead: true }),
+    Storage,
+  )
+  return { provider, stop }
 })

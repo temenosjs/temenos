@@ -1866,3 +1866,34 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
   stay); `optional` does not reconnect after the first failure; a Redis that goes away later is
   reconnected by Bun's client, with the failures above while it is down; fixed windows can allow up
   to twice the budget across a window edge (same as the memory store).
+
+## ADR-054: Contract test suites, `temenos/testing/contracts` (Phase 4)
+
+- Date: 2026-12-11
+- Status: accepted. New public subpath chosen by the owner (one function per contract; Cache, Mail,
+  Sms, Storage and Queue now). New exports: `cacheContract`, `mailContract`, `smsContract`,
+  `storageContract`, `queueContract`, `startProvider` and the types `ContractHarness`,
+  `ContractSetup`, `SendHarness`, `QueueHarness`.
+- Decisions:
+  1. **Shape.** `xContract(name, setup)` registers a `describe` of `bun:test` tests; `setup` returns
+     `{ provider, stop? }` and runs once per suite. The module imports `bun:test`, so it is for test
+     files only (it is a separate entry, not part of `temenos/testing`).
+  2. **`startProvider(plugin, Contract)`** builds a silent app with the plugin, makes one request so the
+     plugins start, and returns the provider read inside that request plus a `stop` that runs the
+     app's shutdown. Providers only exist inside an app, so every plugin test needs this.
+  3. **Failure injection** is the provider test's job: `failNext()` (mail, sms) flips its mocked
+     transport to a 500. Without it the failure test is skipped, not passed silently by assertion.
+  4. **Optional behaviour is feature-gated by the provider, not the suite.** `increment` and
+     `presignUpload` are tested only when the provider has them; the queue suite's `delay` and `retry`
+     tests are skipped by `features` (the test fake runs jobs on demand and neither waits nor retries).
+  5. **What the suites assert** is what apps rely on, and nothing about a vendor: JSON round trips,
+     missing key is `undefined`/`null`, ttl in seconds, counters atomic and not extended after the first
+     hit; mail/sms accept the documented fields and throw on failure; storage returns the same bytes
+     and type, honours `folder`, `key`, `private`, deletes idempotently and links contain the key;
+     queue runs payloads (objects and scalars), honours `delay`, `cancel(key)` and `retry`.
+  6. **Run by:** `memoryCache()`, the cache/mail/sms/storage/queue fakes, local storage, `@temenos/redis`
+     (real Redis), `@temenos/resend` and `@temenos/msg91` (mocked `fetch`), `@temenos/s3` (in-memory S3
+     server), `@temenos/pg-boss` (real Postgres). BullMQ and Sentry run theirs in their own tasks;
+     Auth and Database suites come with their own providers later.
+- Not covered: `Queue.schedule` (needs a clock); Mail/Sms assert acceptance, not what the vendor was
+  sent (that stays in each plugin's own tests).

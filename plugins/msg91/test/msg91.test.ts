@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, spyOn } from 'bun:test'
-import { createApp, sms } from 'temenos'
+import { createApp, Sms, sms } from 'temenos'
+import { smsContract, startProvider } from 'temenos/testing/contracts'
 import { Msg91Error, msg91 } from '../src'
 
 const quiet = { logger: { level: 'silent' as const } }
@@ -71,4 +72,18 @@ describe('@temenos/msg91', () => {
       retryable: true,
     })
   })
+})
+
+smsContract('@temenos/msg91', async () => {
+  const { provider, stop } = await startProvider(
+    msg91({ templates: { 'due-reminder': 'tpl_123' } }),
+    Sms,
+  )
+  return {
+    provider,
+    stop,
+    failNext: () => {
+      reply = () => Response.json({ message: 'down' }, { status: 500 })
+    },
+  }
 })

@@ -29,6 +29,29 @@ Every field except `name` is optional.
 | `setup`, `onStart`, `onStop` | Lifecycle (below) |
 | `tables`, `events`, `commands` | Kept with the plugin; the database, event system and CLI connect to them in later releases |
 
+## Testing a provider
+
+`temenos/testing/contracts` has one shared test suite per contract: `cacheContract`, `mailContract`,
+`smsContract`, `storageContract` and `queueContract`. Call the one for your contract in your plugin's
+test file and your provider is held to the same behaviour as every other:
+
+```ts
+import { Cache } from 'temenos'
+import { cacheContract, startProvider } from 'temenos/testing/contracts'
+import { myCache } from '../src'
+
+cacheContract('my-cache', async () => {
+  const { provider, stop } = await startProvider(myCache({ url }), Cache)
+  return { provider, stop }
+})
+```
+
+`startProvider(plugin, Contract)` starts the plugin inside a real app and returns what it provided.
+Providers that send something out (`mailContract`, `smsContract`) take a `failNext()` that makes the
+next send fail, so the suite can check the failure is thrown. A queue that runs its own workers needs
+nothing more; one that runs jobs only when asked passes `drain(job)`, and `features: { delay, retry }`
+turns off the tests for what it does not do. The suites import `bun:test`: use them in test files only.
+
 ## Providing a contract
 
 An app talks to a small contract (`Sms`, `Mail`, …), never to a vendor. A provider plugin lists the

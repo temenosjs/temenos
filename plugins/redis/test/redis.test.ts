@@ -2,7 +2,8 @@ import { afterAll, afterEach, describe, expect, it } from 'bun:test'
 import { createHmac } from 'node:crypto'
 import { RedisClient } from 'bun'
 import type { AnyElysia } from 'elysia'
-import { cache, createApp, routes, t, verifyWebhook } from 'temenos'
+import { Cache, cache, createApp, routes, t, verifyWebhook } from 'temenos'
+import { cacheContract, startProvider } from 'temenos/testing/contracts'
 import { redis } from '../src'
 
 const URL = process.env.TEST_REDIS_URL ?? 'redis://localhost:6379'
@@ -232,3 +233,10 @@ describe('when Redis is not reachable', () => {
     }
   })
 })
+
+if (reachable) {
+  cacheContract('@temenos/redis', async () => {
+    const { provider, stop } = await startProvider(redis({ url: URL, prefix: PREFIX }), Cache)
+    return { provider, stop }
+  })
+}

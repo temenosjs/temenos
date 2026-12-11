@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, spyOn } from 'bun:test'
-import { createApp, mail, mailTemplate, t } from 'temenos'
+import { createApp, Mail, mail, mailTemplate, t } from 'temenos'
+import { mailContract, startProvider } from 'temenos/testing/contracts'
 import { ResendError, resend } from '../src'
 
 const quiet = { logger: { level: 'silent' as const } }
@@ -91,4 +92,18 @@ describe('@temenos/resend', () => {
     )) as ResendError
     expect(bad).toMatchObject({ status: 422, retryable: false })
   })
+})
+
+mailContract('@temenos/resend', async () => {
+  const { provider, stop } = await startProvider(
+    resend({ from: 'Library <library@example.com>' }),
+    Mail,
+  )
+  return {
+    provider,
+    stop,
+    failNext: () => {
+      reply = () => Response.json({ message: 'down' }, { status: 500 })
+    },
+  }
 })

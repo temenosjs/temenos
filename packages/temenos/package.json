@@ -20,6 +20,10 @@
       "types": "./dist/testing/index.d.ts",
       "import": "./dist/testing/index.js"
     },
+    "./testing/contracts": {
+      "types": "./dist/testing/contracts/index.d.ts",
+      "import": "./dist/testing/contracts/index.js"
+    },
     "./time": {
       "types": "./dist/time/index.d.ts",
       "import": "./dist/time/index.js"
@@ -47,7 +51,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
     "test:types": "tsc --noEmit -p . && tsc --noEmit -p test/types/augmentation",
-    "build": "rm -rf dist && bun build ./src/index.ts ./src/schemas/index.ts ./src/crypto/index.ts ./src/time/index.ts ./src/testing/index.ts --outdir dist --target bun --splitting --packages external && tsc -p tsconfig.build.json",
+    "build": "rm -rf dist && bun build ./src/index.ts ./src/schemas/index.ts ./src/crypto/index.ts ./src/time/index.ts ./src/testing/index.ts ./src/testing/contracts/index.ts --outdir dist --target bun --splitting --packages external && tsc -p tsconfig.build.json",
     "pack:check": "npm pack --dry-run"
   },
   "devDependencies": {

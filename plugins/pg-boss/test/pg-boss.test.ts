@@ -1,6 +1,7 @@
 import { afterAll, afterEach, describe, expect, it } from 'bun:test'
 import { SQL } from 'bun'
-import { createApp, cron, job, queue } from 'temenos'
+import { createApp, cron, job, Queue, queue } from 'temenos'
+import { queueContract, startProvider } from 'temenos/testing/contracts'
 import { pgBoss } from '../src'
 
 const URL =
@@ -134,3 +135,19 @@ describe.skipIf(!reachable)('@temenos/pg-boss on Postgres', () => {
     })
   })
 })
+
+if (reachable) {
+  queueContract('@temenos/pg-boss', async () => {
+    const { provider, stop } = await startProvider(
+      pgBoss({ url: URL, schema: `${SCHEMA}_contract`, pollSeconds: 0.5 }),
+      Queue,
+    )
+    return {
+      provider,
+      stop: async () => {
+        await stop()
+        await client.unsafe(`drop schema if exists ${SCHEMA}_contract cascade`)
+      },
+    }
+  })
+}

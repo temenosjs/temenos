@@ -522,7 +522,9 @@ app.use(razorpay({ currency: 'INR' }))
   `app.ts`; adds env to `.env.example`.
 - Plugin package: same 4-file module structure + `src/index.ts`; `temenos` and `elysia` as
   **peerDependencies**; keyword `temenos-plugin`.
-- `testPlugin()` + shared **contract test suites** for providers.
+- `testPlugin()` + shared **contract test suites** for providers: `temenos/testing/contracts` has
+  `cacheContract`, `mailContract`, `smsContract`, `storageContract`, `queueContract` and
+  `startProvider` (ADR-054); Auth, Database and ErrorTracker suites come with their providers.
 - `tmn new plugin <name>`, `tmn plugin check`.
 - **The plugin API is the most important API to keep stable.** Strict semver, type tests.
 
