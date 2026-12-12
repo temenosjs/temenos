@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { mkdir, readdir, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, relative, resolve } from 'node:path'
+import { codemodsRoot, LOCK_FILE, loadCodemods, lockText } from '../codemods'
 import { CliError } from '../errors'
 import type { Choice } from '../prompts'
 import type { Command, CommandContext } from '../runner'
@@ -157,6 +158,11 @@ export async function generateFiles(name: string, a: NewAnswers): Promise<Templa
   const files: TemplateFile[] = [{ path: 'package.json', content: packageJson(name, a) }]
   for (const folder of folders) files.push(...(await readTemplate(join(root, folder), values)))
   files.push({ path: 'src/modules/.gitkeep', content: '' })
+  // a new app is written for this release: every codemod shipped with it is already done
+  files.push({
+    path: LOCK_FILE,
+    content: lockText((await loadCodemods(codemodsRoot())).map((c) => c.id)),
+  })
   if (a.database !== 'none') files.push({ path: 'src/database/migrations/.gitkeep', content: '' })
   return files.sort((x, y) => x.path.localeCompare(y.path))
 }

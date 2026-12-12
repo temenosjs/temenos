@@ -15,6 +15,7 @@ import {
 import { newCommand } from '../../src/cli/commands/new'
 import { pluginCommand } from '../../src/cli/commands/plugin'
 import { buildCommand, devCommand, startCommand, testCommand } from '../../src/cli/commands/run'
+import { upgradeCommand } from '../../src/cli/commands/upgrade'
 import { discoverPluginCommands } from '../../src/cli/plugin-commands'
 import { runCli } from '../../src/cli/runner'
 
@@ -54,6 +55,7 @@ export async function tmn(
       dbCommand,
       ejectCommand,
       pluginCommand,
+      upgradeCommand,
     ],
     discover: discoverPluginCommands,
     version: '0.0.0',

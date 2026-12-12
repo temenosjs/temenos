@@ -1,0 +1,107 @@
+import { existsSync } from 'node:fs'
+import { readdir, readFile } from 'node:fs/promises'
+import { dirname, join, relative, sep } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { CliError } from './errors'
+
+/**
+ * A change a release makes to the code of projects that use it (a renamed function, a moved import).
+ * Shipped as `codemods/<id>.ts` in the `temenos` package: a default export of this shape. It must be safe
+ * to run on a project that is already up to date (return `undefined` or the same text).
+ */
+export interface Codemod {
+  /** The file name without `.ts`: lower-case words joined by `-`. Recorded in `temenos.lock.json`. */
+  id: string
+  /** The release that needs it (`'0.4.0'`): codemods run in this order. */
+  since: string
+  /** One line for the preview. */
+  summary: string
+  /** The new text of a `.ts` file, or `undefined` when it has nothing to change. */
+  transform(file: string, source: string): string | undefined
+}
+
+export const LOCK_FILE = 'temenos.lock.json'
+
+/** The folder of codemods that ships in this package. */
+export function codemodsRoot(): string {
+  let dir = import.meta.dir
+  for (;;) {
+    if (existsSync(join(dir, 'package.json'))) return join(dir, 'codemods')
+    const parent = dirname(dir)
+    if (parent === dir) throw new CliError('INTERNAL', 'the package.json of temenos was not found')
+    dir = parent
+  }
+}
+
+/** Reads every codemod of a folder, in the order they run. An unreadable or malformed one is an error. */
+export async function loadCodemods(folder: string): Promise<Codemod[]> {
+  if (!existsSync(folder)) return []
+  const found: Codemod[] = []
+  for (const name of (await readdir(folder))
+    .filter((f) => f.endsWith('.ts') && !f.endsWith('.d.ts'))
+    .sort()) {
+    const id = name.slice(0, -3)
+    const where = `codemod '${id}'`
+    let loaded: { default?: Partial<Codemod> }
+    try {
+      loaded = (await import(pathToFileURL(join(folder, name)).href)) as typeof loaded
+    } catch (error) {
+      throw new CliError(
+        'CODEMOD_INVALID',
+        `${where} does not load: ${error instanceof Error ? error.message : String(error)}`,
+      )
+    }
+    const c = loaded.default
+    if (
+      !c ||
+      c.id !== id ||
+      typeof c.since !== 'string' ||
+      !/^\d+\.\d+\.\d+/.test(c.since) ||
+      !c.summary ||
+      typeof c.transform !== 'function'
+    )
+      throw new CliError(
+        'CODEMOD_INVALID',
+        `${where} must export default { id: '${id}', since: '<version>', summary, transform(file, source) }.`,
+      )
+    found.push(c as Codemod)
+  }
+  return found.sort((a, b) => Bun.semver.order(a.since, b.since) || a.id.localeCompare(b.id))
+}
+
+/** The ids of the codemods already applied to a project (none when it has no lock file). */
+export async function readLock(root: string): Promise<{ exists: boolean; codemods: string[] }> {
+  const file = join(root, LOCK_FILE)
+  if (!existsSync(file)) return { exists: false, codemods: [] }
+  try {
+    const lock = JSON.parse(await readFile(file, 'utf8')) as { codemods?: unknown }
+    if (Array.isArray(lock.codemods) && lock.codemods.every((c) => typeof c === 'string'))
+      return { exists: true, codemods: lock.codemods as string[] }
+  } catch {
+    // reported below
+  }
+  throw new CliError(
+    'LOCK_INVALID',
+    `${LOCK_FILE} is not valid: it must be { "codemods": ["id", ...] }.`,
+  )
+}
+
+export const lockText = (ids: readonly string[]): string =>
+  `${JSON.stringify({ codemods: [...new Set(ids)].sort() }, null, 2)}\n`
+
+/** The `.ts` files of a project the codemods may change (not dependencies, builds or generated output). */
+export async function projectFiles(root: string): Promise<string[]> {
+  const skip = new Set(['node_modules', 'dist', '.git', 'templates', 'coverage', '.generated'])
+  const out: string[] = []
+  const walk = async (dir: string): Promise<void> => {
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      if (entry.name.startsWith('.') && entry.isDirectory()) continue
+      const path = join(dir, entry.name)
+      if (entry.isDirectory()) {
+        if (!skip.has(entry.name)) await walk(path)
+      } else if (/\.tsx?$/.test(entry.name) && !entry.name.endsWith('.d.ts')) out.push(path)
+    }
+  }
+  await walk(root)
+  return out.sort().map((f) => relative(root, f).split(sep).join('/'))
+}

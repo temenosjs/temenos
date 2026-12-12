@@ -6,6 +6,7 @@ import { doctorCommand, graphCommand, openapiCommand, routesCommand } from './co
 import { newCommand } from './commands/new'
 import { pluginCommand } from './commands/plugin'
 import { buildCommand, devCommand, startCommand, testCommand } from './commands/run'
+import { upgradeCommand } from './commands/upgrade'
 import type { Command } from './runner'
 
 /** Every command `tmn` knows. Each task of Phase 6 adds its own here. */
@@ -25,4 +26,5 @@ export const commands: readonly Command[] = [
   dbCommand,
   ejectCommand,
   pluginCommand,
+  upgradeCommand,
 ]

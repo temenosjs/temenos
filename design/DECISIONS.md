@@ -2355,3 +2355,32 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
 - Not done: `testPlugin()` (DESIGN §19) does not exist; the template tests use `testApp(createApp().use(plugin()))`. Checks that need
   a build or a published tarball (`npm pack`), namespacing of tables/events/error codes (tables and events are still only stored),
   and streaming output from plugin commands. Plugin commands cannot be run before the app file can be loaded.
+
+## ADR-070: `tmn upgrade [--codemods]` (Phase 6)
+
+- Status: accepted. No change to the public API of `temenos` (a codemod is a file in the package, not an export). The owner chose,
+  from three questions: report-only plain upgrade; codemod files in the package with applied ids recorded in the project;
+  the runner now with no codemod shipped yet.
+- Decisions:
+  1. **`tmn upgrade` reports and does not touch anything**: the installed and wanted versions of `temenos` and the `@temenos/*`
+     packages, the pending codemods, and the steps (`bun update ...`, `tmn upgrade --codemods`, `tmn doctor`, `bun test`). No
+     network request: it does not look for new versions (that is `bun outdated`), so it works offline and cannot be fooled by a registry.
+  2. **A codemod is `codemods/<id>.ts` in the `temenos` package** (added to `files`), a default export
+     `{ id, since, summary, transform(file, source) => string | undefined }`; `id` must equal the file name. They run in the order of
+     `since` (then id), each seeing the output of the one before. `transform` must do nothing on code that is already up to date.
+     Codemods are loaded with `import()`, so they may use `oxc-parser` (a dependency) for syntax-tree edits as `tmn gen` does.
+  3. **Tracking: `temenos.lock.json`** at the project root, `{ "codemods": ["id", ...] }`, committed. `tmn new` writes it with every
+     codemod the release ships (a new app is already current). A project without it counts every codemod as pending; a lock that
+     does not parse is `LOCK_INVALID`. A codemod that changed nothing is recorded too.
+  4. **`--codemods` plans everything in memory first**: all `.ts`/`.tsx` files of the project except `node_modules`, `dist`, `templates`,
+     dot folders and `.d.ts`; shows a unified diff per file (a small LCS diff in `src/cli/diff.ts`, no dependency) and applies on
+     `--yes` or a yes answer. A codemod that throws is `CODEMOD_FAILED` naming it and the file, and nothing is written, lock included.
+  5. **`--from <folder>`** reads codemods from a folder instead of the package: how a codemod is tried before a release, and how the
+     tests feed fixture codemods.
+  6. **None ships yet** (`codemods/` holds only `.gitkeep`): there are no breaking changes before the first release. The release skill
+     now asks for a codemod for every mechanically rewritable breaking change.
+- Proof: `test/cli-upgrade.test.ts` (10 tests): the diff format; the lock written by `tmn new`; the report; preview without change;
+  apply in `since` order across two codemods, only files that change are touched, a second run does nothing; one failing codemod
+  changes nothing; malformed codemod and lock; `node_modules` untouched; a missing lock file.
+- Not done: codemods for plugins' own releases (only `temenos` ships them); a codemod that edits non-TypeScript files (`package.json`,
+  `.env.example`); looking up newer versions.

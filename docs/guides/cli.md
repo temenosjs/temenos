@@ -226,6 +226,26 @@ is always `false`: take answers from flags), and what it prints appears when it 
 `new CliError('CODE', 'message')` (from `temenos/cli`) for a failure with a code of your own; any other error is `COMMAND_FAILED`.
 A plugin whose name is also a built-in command (`db`, `gen`, ...) is not reachable: choose another name.
 
+## `tmn upgrade`
+
+| Command | Does |
+|---|---|
+| `tmn upgrade` | Shows the installed and wanted version of `temenos` and every `@temenos/*` package, the codemods that are still pending, and the steps to take. It changes nothing |
+| `tmn upgrade --codemods [--yes]` | Runs the pending codemods over the project's `.ts` files and shows the diff first. Applies it with `--yes` (or when you answer yes); a codemod that fails changes no file |
+
+A codemod is a change a release asks of your code, such as a renamed function or a moved import, written once by the
+release so you need not do it by hand. They ship in the `temenos` package (`codemods/<id>.ts`) and run in the order of the
+release that introduced them. The ids of the ones already applied are in `temenos.lock.json` at the project root: commit it.
+`tmn new` writes it with every codemod the release has, because a new app is already up to date; an older project without the
+file counts every codemod as pending, and codemods are written to do nothing on code that is already up to date.
+
+The usual upgrade: `bun update temenos @temenos/drizzle ...`, `tmn upgrade --codemods`, `tmn doctor`, `bun test`.
+`tmn upgrade` makes no network request; it does not look for newer versions, so ask the package manager (`bun outdated`).
+
+`--from <folder>` reads codemods from a folder instead of the installed package. It is how a codemod is tried before it ships:
+a codemod is a file `<id>.ts` with `export default { id, since, summary, transform(file, source) }`, where `transform` returns the
+new text of the file or `undefined`.
+
 ## Flags every command has
 
 | Flag | Does |
@@ -282,4 +302,5 @@ Paths are relative to the config file.
 | `SEED_FAILED` | A seed threw; the message names it and `error.details.ran` lists the seeds that finished | Fix the seed |
 | `NOT_A_RESOURCE` / `CANNOT_EJECT` | `tmn eject` found no `resource()` in the module, or an option it cannot read | The message names the file and the option |
 | `PLUGIN_CHECK_FAILED` | A `tmn plugin check` check failed | Read the lines marked `FAIL` |
+| `CODEMOD_FAILED` / `CODEMOD_INVALID` / `LOCK_INVALID` | A codemod threw (the message names it and the file) or has the wrong shape, or `temenos.lock.json` is not `{ "codemods": [...] }` | Nothing was changed; fix and run again |
 | `USAGE` (exit 2) | Unknown command or flag | `tmn --help` |

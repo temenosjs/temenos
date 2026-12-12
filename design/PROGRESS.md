@@ -146,7 +146,7 @@ changes.
 - [x] `tmn db generate|migrate|seed|studio` via the database plugin
 - [x] `tmn eject <module>`, `tmn eject templates`
 - [x] `tmn new plugin`, `tmn plugin check`; plugin-contributed commands
-- [ ] `tmn upgrade [--codemods]` (codemod runner; codemods ship with releases from 0.x on)
+- [x] `tmn upgrade [--codemods]` (codemod runner; codemods ship with releases from 0.x on)
 
 **Exit (CLI e2e tests in temp folders):** `bunx temenos new demo --yes …` → gen module, gen
 resource, add plugin, migrate, test, build binary, run — all without hand-editing files.
@@ -440,3 +440,4 @@ without the user writing code; findings fed back into the skills.
 - 2026-12-12: Phase 6: `tmn db generate|migrate|seed|studio` done (ADR-067); `doctor` now checks migrations. Next task: `tmn eject <module>`, `tmn eject templates`.
 - 2026-12-12: Phase 6: `tmn eject <module>|templates` done (ADR-068). Next task: `tmn new plugin`, `tmn plugin check`; plugin-contributed commands.
 - 2026-12-12: Phase 6: `tmn new plugin`, `tmn plugin check` and plugin-contributed commands done (ADR-069). Next task: `tmn upgrade [--codemods]`.
+- 2026-12-12: Phase 6: `tmn upgrade [--codemods]` done (ADR-070). All Phase 6 tasks are ticked: `/next` runs the phase exit check.

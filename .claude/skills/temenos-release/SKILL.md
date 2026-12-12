@@ -27,7 +27,8 @@ Works with any coding agent; the repo's `AGENTS.md` points here.
    `latest`, and the intended version bump. Before 1.0: minor = may break, patch = fixes.
 2. **Pre-flight** (`references/checks.md` §Pre-flight): clean git tree on the release branch,
    all quality gates green, docs release checklist done (temenos-docs), AI kit synced, upgrade
-   notes written for breaking changes.
+   notes written for breaking changes, and a codemod in `packages/temenos/codemods/` for every
+   breaking change that can be rewritten mechanically (`tmn upgrade --codemods` applies it).
 3. **Version:** `bunx changeset version` (or `bunx changeset pre enter next` first for
    prereleases). Review the generated versions and CHANGELOGs with the user.
 4. **Build and verify tarballs** (`references/checks.md` §Tarballs): `npm pack` every package,
