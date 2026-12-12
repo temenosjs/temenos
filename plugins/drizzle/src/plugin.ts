@@ -83,7 +83,7 @@ export function drizzle(db: DrizzleClient, options: DrizzleOptions = {}) {
   })()
 }
 
-const filesCleanup = cron('files-cleanup', '17 * * * *', async () => {
+export const filesCleanup = cron('files-cleanup', '17 * * * *', async () => {
   const files = provider(Database).files
   if (!files) return
   for (;;) {

@@ -2546,9 +2546,9 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
   check of the acceptance tests); a size budget for `AGENTS.md` (22 KB, about 6k tokens, loaded every session: worth measuring in
   the runs whether agents read all of it).
 
-## ADR-078: More databases: Drizzle dialects, Prisma, Kysely (proposed, before Phase 8)
+## ADR-078: More databases: Drizzle dialects, Prisma, Kysely (before Phase 8)
 
-- Status: **proposed**; the scope and four design choices are the owner's (asked 2026-12-12); the new public entry points and packages need the owner's approval before building.
+- Status: accepted (owner approved 2026-12-12); scope and design choices are the owner's.
 - Decisions:
   1. **Scope:** MySQL/MariaDB and SQLite (bun:sqlite, libsql/Turso) through Drizzle; `@temenos/prisma`; `@temenos/kysely`.
   2. **Packaging:** `@temenos/drizzle` stays Postgres by default. `@temenos/drizzle/mysql` and `@temenos/drizzle/sqlite` are dialect entry points with their own column helpers and error classifier. `tmn new --database` gains `mysql` and `sqlite`.
@@ -2557,10 +2557,21 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
 - Order: MySQL, SQLite, Prisma, Kysely. Each library's API is verified against installed types first.
 - Public API additions to approve: the two entry points, the two packages, the new `--database` values.
 
-## ADR-079: Further plugins and features before Phase 8 (proposed)
+## ADR-079: Further plugins and features before Phase 8
 
-- Status: **proposed**; the owner chose "all" of the suggested additions (2026-12-12). Each new package, entry point or export needs the owner's approval before it is built.
+- Status: accepted (owner approved 2026-12-12); the owner chose "all" of the suggested additions (2026-12-12). New contracts still get designed in DESIGN first.
 - Scope: serverless Postgres drivers, read replicas, multi-tenant helpers, MongoDB (contract only); SMTP, Twilio, GCS, Azure Blob, SQS, RabbitMQ, Memcached, Cloudflare KV, OAuth-only and API-key auth, OpenTelemetry, Meilisearch, Typesense, Stripe, Razorpay; feature flags, WebSocket/SSE, i18n.
 - Rules: one provider per contract; new contracts (Search, Payments, Flags, Realtime) are designed in DESIGN before code; anything Postgres-only degrades clearly as in ADR-078. Order follows PROGRESS: databases first, then mail/SMS, storage, queue, cache, auth, observability, search, payments, framework features.
 - Risk noted: this is large. Phase 8 (docs, `0.1.0`) waits for it, as the owner asked; the owner may cut items at any time.
+
+### ADR-078 progress: MySQL (2026-12-12)
+
+- `@temenos/drizzle/mysql` and `/mysql/columns` are in. Findings that shaped it:
+  1. **No `RETURNING` on MySQL.** `resource()`, `defineFactory()` and `updateVersioned()` go through `src/dialect.ts` (`insertReturning`, `updateReturning`, `deleteWhere`): Postgres (and later SQLite) use `RETURNING`; MySQL inserts, then reads the row back by primary key (the insert id, the value given, or a `$defaultFn` key made first). It needs a single-column primary key; a composite key on MySQL throws a clear error.
+  2. **Times are UTC `DATETIME(3)`** with `utc_timestamp(3)` defaults, so values round-trip whatever the server or session time zone (`TIMESTAMP` converts through the session zone).
+  3. **Outbox claim** is lock (`FOR UPDATE SKIP LOCKED`), update, read in one transaction, since MySQL cannot update from a `LIMIT` subquery or return rows. Needs MySQL 8.0+ or MariaDB 10.6+.
+  4. **`tryLock` uses `GET_LOCK(name, 0)`**, taken and released on the one connection a transaction holds; names over 64 characters are hashed.
+  5. **Classifier** reads `errno` (1062 unique, 1452 and 1451 foreign key, 1048 and 1364 not-null, 3819 and 4025 check) and finds the columns from the schema's unique indexes, since MySQL names an index, not its columns. Not-null looks the column up across the schema's tables (the error names no table).
+  6. The `mysql2` driver refuses the default MySQL 8 password exchange over a plain connection; the tests set `allowPublicKeyRetrieval` for the local, throwaway test database only. Apps should use TLS or a native-password user.
+- Not yet: `tmn new --database mysql`, `tmn db` per dialect, `tmn doctor` notes, the AI kit text (task 3 of Phase 7b).
 

@@ -17,6 +17,12 @@ bun add @temenos/drizzle drizzle-orm
 | Errors | unique → `409 DUPLICATE`, foreign key → `409 REFERENCE_ERROR`, not-null/check → `400` (Postgres) |
 | Routes, tables, env, events | none |
 
+## Other databases
+
+`@temenos/drizzle/mysql` (and `/mysql/columns`) is the same plugin for MySQL 8+ and MariaDB 10.6+:
+`drizzle`, `outboxTable`, `filesTable`, the column helpers, and the same `resource()`, `paginate()`
+and test helpers. See the database guide.
+
 ## Options
 
 `drizzle(db)` takes your `db`, the Drizzle client wrapped with `database()` from `temenos`. No other

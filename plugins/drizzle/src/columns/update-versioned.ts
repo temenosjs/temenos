@@ -1,25 +1,10 @@
-import {
-  and,
-  eq,
-  type InferInsertModel,
-  type InferSelectModel,
-  type SQL,
-  type Table,
-} from 'drizzle-orm'
-import type { PgColumn } from 'drizzle-orm/pg-core'
+import type { AnyColumn } from 'drizzle-orm'
+import { and, eq, type InferInsertModel, type InferSelectModel, type Table } from 'drizzle-orm'
 import { ConflictException, Database, provider } from 'temenos'
-
-/** The part of a Drizzle client this helper uses; the provider's client is checked at run time. */
-interface UpdatableClient {
-  update(table: Table): {
-    set(values: Record<string, unknown>): {
-      where(condition: SQL | undefined): { returning(): PromiseLike<Record<string, unknown>[]> }
-    }
-  }
-}
+import { updateReturning } from '../dialect'
 
 /** A table with the columns `version()` adds, plus the `id` the row is found by. */
-export type VersionedTable = Table & { id: PgColumn; version: PgColumn }
+export type VersionedTable = Table & { id: AnyColumn; version: AnyColumn }
 
 /**
  * Updates a row only if nobody else changed it first, and raises its `version` by one. When another
@@ -46,12 +31,12 @@ export async function updateVersioned<const T extends VersionedTable>(
   row: { id: T['id']['_']['data']; version: number },
   changes: Partial<Omit<InferInsertModel<T>, 'id' | 'version'>>,
 ): Promise<InferSelectModel<T>> {
-  const client = provider(Database).client as UpdatableClient
-  const [updated] = await client
-    .update(table)
-    .set({ ...changes, version: row.version + 1 })
-    .where(and(eq(table.id, row.id), eq(table.version, row.version)))
-    .returning()
+  const [updated] = await updateReturning(
+    provider(Database).client,
+    table,
+    { ...changes, version: row.version + 1 },
+    and(eq(table.id, row.id), eq(table.version, row.version)),
+  )
   if (!updated) {
     throw new ConflictException(
       'This record was changed by someone else. Reload it and try again.',

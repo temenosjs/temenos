@@ -173,10 +173,10 @@ user-written code); the second agent's run is carried into Phase 8 (owner's deci
 
 ---
 
-## Phase 7b — More databases and plugins (before Phase 8; ADR-078 and ADR-079, proposed)
+## Phase 7b — More databases and plugins (before Phase 8; ADR-078 and ADR-079, accepted)
 
 Databases (ADR-078):
-- [ ] `@temenos/drizzle/mysql`: dialect entry (columns, classifier, outbox, files, `tryLock` via `GET_LOCK`), contract suite, rollback tests
+- [x] `@temenos/drizzle/mysql`: dialect entry (columns, classifier, outbox, files, `tryLock` via `GET_LOCK`), rollback tests. Runs the same 14 tests on MySQL 8.4 and MariaDB 11. The AI kit and `tmn new` come with the `--database` task.
 - [ ] `@temenos/drizzle/sqlite` (bun:sqlite, libsql/Turso): same; `tryLock` absent, single-instance warning
 - [ ] `tmn new --database mysql|sqlite`; `tmn db` per dialect; `tmn doctor` explains each degraded part
 - [ ] `@temenos/prisma` (contract only): nested transactions, `ping`, classifier (P2002, P2003), cron lock, outbox, rollback tests, `tmn db` via `prisma migrate`

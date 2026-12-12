@@ -7,16 +7,17 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "devDependencies": {
-    "@temenos/drizzle": "workspace:*",
-    "drizzle-orm": "^0.45.4",
-    "@temenos/jwt": "workspace:*",
+    "@react-email/render": "^2.3.2",
     "@temenos/better-auth": "workspace:*",
     "@temenos/bullmq": "workspace:*",
+    "@temenos/drizzle": "workspace:*",
+    "@temenos/jwt": "workspace:*",
     "@temenos/redis": "workspace:*",
-    "@temenos/sentry": "workspace:*",
     "@temenos/resend": "workspace:*",
-    "@react-email/render": "^2.3.2",
-    "react": "^19.3.1",
-    "@types/react": "^19"
+    "@temenos/sentry": "workspace:*",
+    "@types/react": "^19",
+    "drizzle-orm": "^0.45.4",
+    "mysql2": "^3.26.6",
+    "react": "^19.3.1"
   }
 }

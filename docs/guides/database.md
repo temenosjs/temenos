@@ -61,6 +61,40 @@ after the other: savepoints share one connection, and run together one's rollbac
 others. Plain queries inside one transaction also share that connection, so don't run them in
 parallel there; `await` them one by one.
 
+## MySQL and MariaDB
+
+The same package serves MySQL 8+ and MariaDB 10.6+. Import the plugin, the tables and the column
+helpers from the `/mysql` entry points; `db`, `transaction()`, `resource()`, `paginate()`,
+`defineFactory()` and `defineSeed()` work as they do on Postgres.
+
+```bash
+bun add @temenos/drizzle drizzle-orm mysql2
+```
+
+```ts include=snippets/database/mysql.ts#schema
+```
+
+```ts include=snippets/database/mysql.ts#db
+```
+
+What differs from Postgres:
+
+- There is no `RETURNING`, so `resource()`, `defineFactory()` and `updateVersioned()` read a row
+  back after writing it. That needs a single-column primary key (an auto-increment id, or a value you
+  set or a `$defaultFn` such as a uuid).
+- Times are stored as UTC `DATETIME(3)`, so they round-trip whatever the server's time zone.
+- Search is case-insensitive through the column's collation (the default collations are).
+- Cron jobs use `GET_LOCK`, held on one connection until the job ends.
+- Errors map as on Postgres: unique → `409 DUPLICATE`, foreign key → `409 REFERENCE_ERROR`,
+  not-null/check → `400`, with the field named by your schema's property.
+- The queue is not pg-boss: use `@temenos/bullmq` (Redis) or the in-memory queue.
+
+```bash
+docker compose up -d mysql   # MySQL 8.4 on localhost:33069
+```
+
+Tests read `TEST_MYSQL_URL` (default `mysql://temenos:temenos@127.0.0.1:33069/temenos_test`).
+
 ## Test it against Postgres
 
 ```bash

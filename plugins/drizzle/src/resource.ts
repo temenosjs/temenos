@@ -29,6 +29,7 @@ import {
 import { listQuery, paginated } from 'temenos/schemas'
 import { notDeleted, softDeleteColumn } from './columns/soft-delete'
 import { updateVersioned } from './columns/update-versioned'
+import { deleteWhere, insertReturning, updateReturning } from './dialect'
 import { fromTable, type TableSchema } from './from-table'
 import { paginate } from './paginate'
 
@@ -343,7 +344,7 @@ export function resource<const T extends Table, const Options extends ResourceOp
     const values = { ...(body as Record<string, unknown>) }
     for (const column of owners) values[column] = currentUser()?.id ?? null
     checkRow(access.create, values)
-    const [row] = await db().insert(table).values(values).returning()
+    const [row] = await insertReturning(db(), table, [values])
     return row as never
   }
   const createOptions = { body: Create, response: Item, ...guardOf(access.create) }
@@ -359,7 +360,7 @@ export function resource<const T extends Table, const Options extends ResourceOp
         changes as never,
       )) as never
     }
-    const [next] = await db().update(table).set(changes).where(live(row[pkKey])).returning()
+    const [next] = await updateReturning(db(), table, changes, live(row[pkKey]))
     if (!next) throw new NotFoundException()
     return next as never
   }
@@ -370,10 +371,10 @@ export function resource<const T extends Table, const Options extends ResourceOp
     checkRow(access.delete, row)
     const id = row[pkKey]
     if (softDeleteColumn(table)) {
-      await db().update(table).set({ deletedAt: new Date() }).where(live(id)).returning()
+      await updateReturning(db(), table, { deletedAt: new Date() }, live(id))
       return undefined
     }
-    await db().delete(table).where(eq(pk, id)).returning()
+    await deleteWhere(db(), table, eq(pk, id))
     return undefined
   }
   const deleteOptions = { params: Id, ...guardOf(access.delete) }

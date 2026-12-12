@@ -1,5 +1,6 @@
 import { type Column, eq, getTableColumns, type Table } from 'drizzle-orm'
 import { currentUser } from 'temenos'
+import { insertReturning } from './dialect'
 
 /** Deterministic stand-in data: the same `seq` always gives the same values, so tests repeat. */
 export interface Fake {
@@ -97,16 +98,13 @@ export function defineFactory<T extends Table, Row = T['$inferSelect']>(
   return {
     build: (overrides) => values(overrides) as Partial<Row>,
     async create(overrides) {
-      const [row] = await client()
-        .insert(table)
-        .values([values(overrides) as Record<string, unknown>])
-        .returning()
+      const [row] = await insertReturning(db, table, [values(overrides) as Record<string, unknown>])
       return row as Row
     },
     async createMany(count, overrides) {
       if (count < 1) return []
       const rows = Array.from({ length: count }, () => values(overrides) as Record<string, unknown>)
-      return (await client().insert(table).values(rows).returning()) as Row[]
+      return (await insertReturning(db, table, rows)) as Row[]
     },
     async reload(row) {
       const { key, column } = primaryKey()
