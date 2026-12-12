@@ -7,6 +7,8 @@ import { CliError } from './errors'
 export interface ProjectConfig {
   /** The file that exports the app, relative to this file. Default `'./src/app.ts'`. */
   app?: string
+  /** The file that starts the server (`app.listen(...)`), relative to this file. Default `'./src/main.ts'`. */
+  entry?: string
   /** The folder with the app's source (`modules/`, `db.ts`, ...). Default `'./src'`. */
   srcDir?: string
   /** Which schema library new code uses. Default `'typebox'`. */
@@ -20,6 +22,7 @@ export interface ResolvedProjectConfig {
   /** The config file, `undefined` when none was found: there is no project. */
   readonly file: string | undefined
   readonly app: string
+  readonly entry: string
   readonly srcDir: string
   readonly validation: 'typebox' | 'zod'
 }
@@ -34,7 +37,7 @@ export function defineProjectConfig(config: ProjectConfig): ProjectConfig {
 }
 
 export const CONFIG_FILE = 'temenos.config.ts'
-const KEYS = ['app', 'srcDir', 'validation'] as const
+const KEYS = ['app', 'entry', 'srcDir', 'validation'] as const
 
 function findConfig(from: string): string | undefined {
   let dir = resolve(from)
@@ -62,7 +65,7 @@ function validate(file: string, value: unknown): ProjectConfig {
     if (!(KEYS as readonly string[]).includes(key))
       throw invalid(file, `unknown setting '${key}'. The settings are ${KEYS.join(', ')}.`)
   }
-  for (const key of ['app', 'srcDir'] as const) {
+  for (const key of ['app', 'entry', 'srcDir'] as const) {
     if (config[key] !== undefined && (typeof config[key] !== 'string' || config[key] === ''))
       throw invalid(file, `'${key}' must be a path string such as './src'.`)
   }
@@ -107,6 +110,7 @@ export async function loadProjectConfig(cwd: string): Promise<ResolvedProjectCon
     root,
     file,
     app: resolve(root, config.app ?? './src/app.ts'),
+    entry: resolve(root, config.entry ?? './src/main.ts'),
     srcDir: resolve(root, config.srcDir ?? './src'),
     validation: config.validation ?? 'typebox',
   }

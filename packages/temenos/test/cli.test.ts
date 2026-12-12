@@ -37,6 +37,7 @@ describe('loadProjectConfig()', () => {
       root: dir,
       file: join(dir, 'temenos.config.ts'),
       app: join(dir, 'src/app.ts'),
+      entry: join(dir, 'src/main.ts'),
       srcDir: join(dir, 'src'),
       validation: 'typebox',
     })

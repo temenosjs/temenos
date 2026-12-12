@@ -5,6 +5,7 @@ import { SQL } from 'bun'
 import { addCommand, removeCommand } from '../../src/cli/commands/add'
 import { genCommand } from '../../src/cli/commands/gen'
 import { newCommand } from '../../src/cli/commands/new'
+import { buildCommand, devCommand, startCommand, testCommand } from '../../src/cli/commands/run'
 import { runCli } from '../../src/cli/runner'
 
 export const REPO = join(import.meta.dir, '../../../..')
@@ -27,7 +28,16 @@ export async function tmn(
   for (const line of options.input ?? []) stdin.write(`${line}\n`)
   stdin.end()
   const code = await runCli(argv, {
-    commands: [newCommand, genCommand, addCommand, removeCommand],
+    commands: [
+      newCommand,
+      genCommand,
+      addCommand,
+      removeCommand,
+      devCommand,
+      buildCommand,
+      startCommand,
+      testCommand,
+    ],
     version: '0.0.0',
     cwd: options.cwd,
     tty: options.tty ?? false,
@@ -101,3 +111,24 @@ export const databaseReachable = await new SQL(DATABASE_URL)`select 1`.then(
   () => true,
   () => false,
 )
+
+/** A free port: ask the system for one and give it back. */
+export function freePort(): number {
+  const server = Bun.serve({ port: 0, fetch: () => new Response('') })
+  const port = server.port as number
+  server.stop(true)
+  return port
+}
+
+/** Polls a URL until it answers (any status), or gives up. */
+export async function waitForServer(url: string, ms = 20_000): Promise<Response> {
+  const end = Date.now() + ms
+  for (;;) {
+    try {
+      return await fetch(url)
+    } catch (error) {
+      if (Date.now() > end) throw error
+      await Bun.sleep(100)
+    }
+  }
+}

@@ -102,6 +102,22 @@ import and the `.use(...)`, placed before your modules; `sentry` goes first), `s
 `tmn remove` takes out the `.use(...)`, the import, the package, and the env variables that no remaining plugin
 needs. It leaves files you may have edited (`src/database/db.ts`, `src/auth/`) and says which.
 
+## `tmn dev`, `build`, `start`, `test`
+
+| Command | Does |
+|---|---|
+| `tmn dev` | Runs the entry with `bun --watch` and `NODE_ENV=development`: the server restarts when a file changes |
+| `tmn build` | Bundles the entry into `dist/<entry name>.js` (`bun build --target bun`); packages stay in `node_modules`, so deploy with `bun install --production` |
+| `tmn start` | Runs `dist/<entry name>.js` with `NODE_ENV=production`; with no bundle it runs the source and says so. Run `tmn build` again after changing code: `start` does not rebuild |
+| `tmn build --binary` | Compiles one executable, `dist/<app name>` (`--outfile <path>` to put it elsewhere, `--target bun-linux-x64` and the other Bun targets to build for another platform). It needs no Bun and no `node_modules` on the server |
+| `tmn test [files] [-- <flags>]` | `bun test` in the project folder; flags for Bun go after `--` |
+
+`dev` and `start` pass Ctrl+C and the stop signal on to the app, so its graceful shutdown runs, and they exit
+with the app's exit code. They run until stopped, so `--json` is refused for them. With `--json`, `build`
+answers `{ entry, output, binary, bytes }` and `test` collects Bun's output into the answer (a failing test run
+is `COMMAND_FAILED`). The environment is read as usual: `.env` for `dev` and `start`, the host's variables for a
+binary (a binary does not read the project's `.env`).
+
 ## Flags every command has
 
 | Flag | Does |
@@ -136,6 +152,7 @@ folder and the folders above it, so it works from any subfolder.
 | Setting | Default | |
 |---|---|---|
 | `app` | `'./src/app.ts'` | The file that exports the app. |
+| `entry` | `'./src/main.ts'` | The file that starts the server (`app.listen(...)`); `tmn dev`, `build` and `start` run it. |
 | `srcDir` | `'./src'` | The folder with `modules/`, `db.ts` and the rest. |
 | `validation` | `'typebox'` | Which schema library generated code uses: `'typebox'` or `'zod'`. |
 

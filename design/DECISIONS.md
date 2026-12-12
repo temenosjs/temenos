@@ -2199,3 +2199,29 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
 - Not done: no community plugins; no plugin skills copied (Phase 7); `msg91` is added with no template names and `s3` with only
   `bucket`, so the user fills those in; a plugin added by hand with a different call shape (a `.use(redis(opts))` the user
   rewrote) is still found by its function name, but its options are not touched; `remove` does not delete created files.
+
+## ADR-065: `tmn dev`, `build`, `start`, `test` (Phase 6)
+
+- Status: accepted. Owner-approved API change: one new optional `temenos.config.ts` setting, `entry` (default `./src/main.ts`),
+  in `ProjectConfig` (`defineProjectConfig`). No new exports.
+- Decisions:
+  1. **dev** = `bun --watch <entry>` with `NODE_ENV=development` (unless set). **start** = `NODE_ENV=production` (unless set) and
+     `bun dist/<entry name>.js` when the bundle exists, else `bun <entry>` with a note on stderr. **build** =
+     `bun build <entry> --target bun --packages external --outdir dist`: packages stay external (the same way the framework's
+     own build treats them), so a deploy installs production dependencies. `start` does not rebuild and does not check that the
+     bundle is current. **test** = `bun test` with the remaining words as arguments; Bun's own flags go after `--`.
+  2. **Signals.** `dev` and `start` forward SIGINT and SIGTERM to the child and wait for it, so the app's graceful shutdown (ADR on
+     shutdown) runs; the command's exit code is the app's (non-zero is `COMMAND_FAILED`). `--json` is refused for them
+     (`USAGE`): they run until stopped. For `build` and `test`, `--json` collects the child's output (last 4000 characters) and
+     stdout holds only the JSON answer.
+  3. **Binary.** `tmn build --binary` = `bun build <entry> --compile --outfile dist/<package name>`; `--outfile` and `--target`
+     (Bun's `bun-<os>-<arch>` names) go straight to Bun, and `--target`/`--outfile` without `--binary` are `USAGE`. The binary
+     carries Bun and every dependency; it reads the host's environment, not the project's `.env`.
+  4. **Proof.** `test/cli-run.test.ts` (12 tests): bundle written and packages left external; entry from config; missing entry;
+     `start` from the bundle and from source, SIGTERM and SIGINT exit 0 with the port closed; a failing start exits 1; `dev`
+     restarts when `tmn gen module` changes `app.ts`; `test` passes files and flags and reports failures; and the binary of a
+     generated app is copied-free run from another folder with a minimal `PATH`, answers `/health` 200 and exits 0 on SIGTERM
+     (**the last item of the Phase 5 production checklist**).
+- Not done: no `--watch` for `build`; no `.env` loading for the binary (not done by Bun's compile output unless `bunfig` says so);
+  no check that `dist/` is stale; no minify/sourcemap flags; cross-compiling is only passed through, not tested on other
+  platforms; `tmn new` still prints `bun run dev` rather than `tmn dev`.
