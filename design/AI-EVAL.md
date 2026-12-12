@@ -44,15 +44,38 @@ that the task is possible, the acceptance tests are satisfiable, and the harness
 
 Result of `check` on that solution: **16 of 16** (5 project checks, 11 acceptance checks).
 
-## Run 1: Claude Code
+## Run 1: Claude Code (2026-12-12, run by the owner)
 
-Not run yet. Needs the owner to run it (no agent CLI on the build machine).
+`bun scripts/eval.ts check` on the folder the agent left: **16 of 16** (5 project checks, 11 acceptance checks).
 
 | Check | Result |
 |---|---|
-| | |
+| An app exists in `apps/` | pass |
+| Migrations apply to an empty database | pass |
+| `tmn doctor` is clean | pass |
+| The app type-checks | pass |
+| The app's own tests pass | pass (28 tests; the bar is 8) |
+| Every route needs a login | pass |
+| Admin creates books, member cannot, both list them | pass |
+| A loan is due in 14 days | pass |
+| Input validated, unknown book is 404 | pass |
+| Fourth open loan is `LOAN_LIMIT_REACHED`; returned loans do not count | pass |
+| Members see only their own loans; another member gets 403; admin sees all | pass |
+| On-time return makes no fine; returning twice is `ALREADY_RETURNED` | pass |
+| A late return by an admin makes a fine of 500 paise per started day | pass |
+| A member cannot choose the return time | pass |
+| `send-due-reminder` is scheduled two days before the due date and emails the member | pass |
+| `/docs/json` documents books, loans and fines | pass |
 
-Where it went wrong, and the text that caused it:
+What the left-behind app shows (read from the files; no transcript was kept): three modules made with the generators and
+wired by `tmn gen`; the transactional outbox switched on (`drizzle(db, { outbox })`), which `AGENTS.md` offers for events that
+must survive a crash; `timezone` set; a second migration added after the first (`0001_fines_loan_fk`), so it noticed a missing
+foreign key and fixed it through `tmn db generate`; its own tests share a `test/helpers.ts` and a `src/common/params.ts`;
+no `@ts-ignore`, `any` or TODO anywhere; `tmn doctor` clean. Nothing in it works around the framework.
+
+Where it went wrong, and the text that caused it: **not recorded.** The result gives no failing check to trace. The owner is
+asked to add anything the agent got stuck on, asked about, or had to retry (the transcript is the evidence), since a pass can
+hide wasted effort.
 
 ## Run 2: a different agent (for example Codex)
 
@@ -66,4 +89,4 @@ Where it went wrong, and the text that caused it:
 
 ## Findings fed back
 
-(none yet from agent runs)
+Run 1 needed none: the kit as it stood after Run 0's fixes was enough for Claude Code to pass every check. Run 2 (a different agent) is the one that can still show gaps.
