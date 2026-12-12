@@ -2545,3 +2545,15 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
 - Not done: the agent runs themselves (the PROGRESS task stays open); a second reference that fails on purpose (a mutation
   check of the acceptance tests); a size budget for `AGENTS.md` (22 KB, about 6k tokens, loaded every session: worth measuring in
   the runs whether agents read all of it).
+
+## ADR-078: More databases: Drizzle dialects, Prisma, Kysely (proposed, before Phase 8)
+
+- Status: **proposed**; the scope and four design choices are the owner's (asked 2026-12-12); the new public entry points and packages need the owner's approval before building.
+- Decisions:
+  1. **Scope:** MySQL/MariaDB and SQLite (bun:sqlite, libsql/Turso) through Drizzle; `@temenos/prisma`; `@temenos/kysely`.
+  2. **Packaging:** `@temenos/drizzle` stays Postgres by default. `@temenos/drizzle/mysql` and `@temenos/drizzle/sqlite` are dialect entry points with their own column helpers and error classifier. `tmn new --database` gains `mysql` and `sqlite`.
+  3. **Prisma depth: contract only.** Transactions with nesting, `ping`, constraint mapping (P2002 → DUPLICATE, P2003 → REFERENCE_ERROR), cron lock, outbox, rollback tests, `tmn db` via `prisma migrate`. Users write queries with Prisma and routes with `routes()`. `resource()`, column helpers and `paginate()` come later.
+  4. **Postgres-only parts degrade clearly:** the queue defaults to in-memory or BullMQ (Redis), never pg-boss; cron uses the dialect's lock where one exists (MySQL `GET_LOCK`) and warns about single-instance operation where not (SQLite); `tmn doctor` names each. Nothing silently loses durability.
+- Order: MySQL, SQLite, Prisma, Kysely. Each library's API is verified against installed types first.
+- Public API additions to approve: the two entry points, the two packages, the new `--database` values.
+

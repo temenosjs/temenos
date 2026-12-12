@@ -1,6 +1,6 @@
 # Progress
 
-Current phase: 8 — Docs & release
+Current phase: 7b — More databases (then 8 — Docs & release)
 Last updated: 2026-12-12
 
 Task lists and exit criteria come from `.claude/skills/temenos-build/references/phases.md`.
@@ -172,6 +172,15 @@ without the user writing code; findings fed back into the skills. Met for one ag
 user-written code); the second agent's run is carried into Phase 8 (owner's decision, 2026-12-12).
 
 ---
+
+## Phase 7b — More databases (before Phase 8; ADR-078, proposed)
+
+- [ ] `@temenos/drizzle/mysql`: dialect entry (columns, classifier, outbox, files, `tryLock` via `GET_LOCK`), contract suite, rollback tests
+- [ ] `@temenos/drizzle/sqlite` (bun:sqlite, libsql/Turso): same; `tryLock` absent, single-instance warning
+- [ ] `tmn new --database mysql|sqlite`; `tmn db` per dialect; `tmn doctor` explains each degraded part
+- [ ] `@temenos/prisma` (contract only): nested transactions, `ping`, classifier (P2002, P2003), cron lock, outbox, rollback tests, `tmn db` via `prisma migrate`
+- [ ] `@temenos/kysely`: same contract
+- [ ] DESIGN §3/§10/§11, docs, AI kit and `tmn add` specs updated for each
 
 ## Phase 8 — Docs & release
 

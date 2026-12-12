@@ -344,7 +344,7 @@ Thrown errors are **not** discovered by scanning code. Modules list them once.
 ## 11. Data
 
 Database plugin contract (`Database`): client, `transaction`, `ping`, error classifier, migrate.
-First provider: **Drizzle** (`@temenos/drizzle`). Later: Prisma, Kysely.
+First provider: **Drizzle** (`@temenos/drizzle`; MySQL and SQLite via `/mysql`, `/sqlite`). Also planned: Prisma, Kysely (ADR-078, proposed).
 
 ```ts
 // src/database/db.ts
