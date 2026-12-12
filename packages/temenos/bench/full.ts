@@ -28,7 +28,9 @@ const variants: Record<string, { handle: (r: Request) => Response | Promise<Resp
     security: { rateLimit: false, headers: false, csrf: false },
     ops: { health: false, ready: false },
   }),
-  'rate limit on (max 1e9)': full({ security: { rateLimit: { max: 1e9, per: '1h' }, headers: false, csrf: false } }),
+  'rate limit on (max 1e9)': full({
+    security: { rateLimit: { max: 1e9, per: '1h' }, headers: false, csrf: false },
+  }),
   'ops + metrics': full({ security: { rateLimit: false }, ops: { metrics: true } }),
 }
 const only = process.env.VARIANT
@@ -59,7 +61,9 @@ for (const [label, make] of [
     }
     const us = 1e6 / best
     if (name === 'plain') base = us
-    out.push(`${name}=${Math.round(best / 1000)}k (${us.toFixed(2)} µs${name === 'plain' ? '' : `, +${(us - base).toFixed(2)}`})`)
+    out.push(
+      `${name}=${Math.round(best / 1000)}k (${us.toFixed(2)} µs${name === 'plain' ? '' : `, +${(us - base).toFixed(2)}`})`,
+    )
   }
   console.log(label, out.join('\n    '))
 }
