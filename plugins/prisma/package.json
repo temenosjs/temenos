@@ -1,0 +1,40 @@
+{
+  "name": "@temenos/prisma",
+  "version": "0.0.0",
+  "description": "Prisma database plugin for Temenos: transactions with savepoints, constraint errors, outbox, cron lock",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "bun": ">=1.2"
+  },
+  "peerDependencies": {
+    "temenos": "^0",
+    "elysia": "^1.4",
+    "@prisma/client": ">=7"
+  },
+  "sideEffects": false,
+  "license": "MIT",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test:types": "tsc --noEmit -p .",
+    "build": "rm -rf dist && bun build ./src/index.ts --outdir dist --target bun --packages external --tsconfig-override tsconfig.build.json && tsc -p tsconfig.build.json",
+    "pack:check": "npm pack --dry-run"
+  },
+  "devDependencies": {
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "elysia": "^1.4.32",
+    "prisma": "^7.10.1",
+    "temenos": "workspace:*"
+  }
+}

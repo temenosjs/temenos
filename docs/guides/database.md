@@ -125,6 +125,75 @@ What differs from Postgres:
 - Search uses `LIKE`, which is case-insensitive for ASCII text only.
 - The queue is not pg-boss: use `@temenos/bullmq` or the in-memory queue.
 
+## Prisma
+
+`@temenos/prisma` connects a Prisma client (Prisma 7 with a driver adapter) to the app. It covers the
+database contract only: `transaction()` (nested ones are savepoints), `/ready`, constraint errors, the
+outbox, the files table and the cron lock. You write queries with Prisma and routes with `routes()`;
+`resource()`, the column helpers and `paginate()` are Drizzle's and are not available. Postgres only for now.
+
+```bash
+tmn add prisma --yes     # on an app created with --database none
+bunx prisma generate     # builds the client in src/database/generated (ignored by git)
+```
+
+`tmn add prisma` writes `prisma.config.ts`, `prisma/schema.prisma` and `src/database/db.ts`:
+
+```ts
+// src/database/db.ts
+export const db = database(
+  new PrismaClient({ adapter: new PrismaPg({ connectionString: env.DATABASE_URL }) }),
+)
+
+// src/app.ts
+createApp().use(prisma(db)).use(loanRoutes)
+```
+
+After that `db.loan.create(...)` inside `transaction()` joins the open transaction, as with Drizzle.
+Await queries one by one inside a transaction, and keep it short: **Prisma ends an interactive transaction
+after 5 seconds** and waits 2 seconds for a connection. Change both with `prisma(db, { transaction: { timeout, maxWait } })`.
+
+Errors: a unique violation answers `409 DUPLICATE`, a foreign key `409 REFERENCE_ERROR`, a missing required
+value or a check constraint `400`, from Prisma's `P2002`, `P2003`, `P2011` and, for raw queries, the database's
+own code. The error names the constraint, never a value. Prisma does not say which fields were involved, so the
+answer has no `field`.
+
+To keep events (and files) durable, add models for them to `schema.prisma` and name their tables:
+
+```prisma
+model OutboxEvent {
+  id            String    @id
+  name          String
+  payload       Json
+  requestId     String?   @map("request_id")
+  userId        String?   @map("user_id")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now()) @map("next_attempt_at") @db.Timestamptz()
+  lockedUntil   DateTime? @map("locked_until") @db.Timestamptz()
+  deliveredAt   DateTime? @map("delivered_at") @db.Timestamptz()
+  failedAt      DateTime? @map("failed_at") @db.Timestamptz()
+  lastError     String?   @map("last_error")
+  done          Json      @default("[]")
+
+  @@index([nextAttemptAt], map: "outbox_events_due_idx")
+  @@map("outbox_events")
+}
+```
+
+```ts
+createApp().use(prisma(db, { outbox: 'outbox_events' }))
+```
+
+The files table is the same idea (`prisma(db, { files: 'files' })`); its model is `StoredFile` in
+`plugins/prisma/test/fixtures/schema.prisma`.
+
+`tmn db generate` runs `prisma migrate dev --create-only` (it writes `prisma/migrations/<time>_<name>/migration.sql`
+for you to read, and drops the empty one Prisma writes when nothing changed), `tmn db migrate` runs
+`prisma migrate deploy`, and `tmn db studio` opens Prisma Studio. `tmn db seed`, `tmn gen resource` and the
+migration warnings are Drizzle's and say so. Tests read the same `TEST_DATABASE_URL`; the plugin's tests create a
+throwaway `temenos_prisma_test` database next to it.
+
 ## Test it against Postgres
 
 ```bash

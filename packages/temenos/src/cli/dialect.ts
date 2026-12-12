@@ -27,3 +27,8 @@ export const DIALECT_LABELS: Readonly<Record<Dialect, string>> = {
   mysql: 'MySQL / MariaDB',
   sqlite: 'SQLite',
 }
+
+/** `true` when the project uses Prisma (its `prisma.config.ts` is where the database is described). */
+export function usesPrisma(root: string): boolean {
+  return existsSync(join(root, 'prisma.config.ts'))
+}

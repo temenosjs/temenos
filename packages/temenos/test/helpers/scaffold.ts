@@ -83,6 +83,7 @@ const PATHS = {
   '@temenos/drizzle/mysql/columns': 'plugins/drizzle/src/mysql/columns/index.ts',
   '@temenos/drizzle/sqlite': 'plugins/drizzle/src/sqlite/index.ts',
   '@temenos/drizzle/sqlite/columns': 'plugins/drizzle/src/sqlite/columns/index.ts',
+  '@temenos/prisma': 'plugins/prisma/src/index.ts',
   '@temenos/better-auth': 'plugins/better-auth/src/index.ts',
   '@temenos/jwt': 'plugins/jwt/src/index.ts',
   '@temenos/pg-boss': 'plugins/pg-boss/src/index.ts',

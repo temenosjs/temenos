@@ -194,7 +194,10 @@ describe('tmn add', () => {
 })
 
 describe('tmn remove', () => {
-  const removable = PLUGINS.filter((p) => !p.needs && p.name !== 'drizzle').map((p) => p.name)
+  // drizzle and prisma write the database client, which remove keeps (it may be edited) with what it imports
+  const removable = PLUGINS.filter(
+    (p) => !p.needs && p.name !== 'drizzle' && p.name !== 'prisma',
+  ).map((p) => p.name)
 
   it.each(removable)(
     '%s: add then remove gives back the same package.json, app.ts, env.ts and .env.example',

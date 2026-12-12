@@ -41,6 +41,8 @@ export interface PluginSpec {
   templates?: readonly string[]
   /** A schema file exported from `src/database/schema.ts` (relative to the source folder). */
   schemaExport?: string
+  /** Lines added to `.gitignore` when they are not there yet (generated code). */
+  gitignore?: readonly string[]
   /** What it adds to the app, for the preview. */
   adds: { routes?: readonly string[]; tables?: readonly string[]; events?: readonly string[] }
 }
@@ -71,6 +73,29 @@ export const PLUGINS: readonly PluginSpec[] = [
     devDependencies: { 'drizzle-kit': '^0.31' },
     appEnv: [DATABASE_URL],
     templates: ['database'],
+    adds: {},
+  },
+  {
+    name: 'prisma',
+    package: '@temenos/prisma',
+    summary:
+      'Postgres through Prisma: transactions, DB error mapping, outbox, cron lock (no resource())',
+    provides: 'Database',
+    call: 'prisma',
+    use: 'prisma(db)',
+    position: {
+      before: ['betterAuth', 'jwt', 'pgBoss', 'bullmq', 'redis', 'resend', 'msg91', 's3'],
+    },
+    imports: [{ from: 'database/db', local: true, names: ['db'] }],
+    dependencies: {
+      '@temenos/prisma': '^0',
+      '@prisma/client': '^7.10',
+      '@prisma/adapter-pg': '^7.10',
+    },
+    devDependencies: { prisma: '^7.10' },
+    appEnv: [DATABASE_URL],
+    templates: ['database-prisma'],
+    gitignore: ['/src/database/generated'],
     adds: {},
   },
   {

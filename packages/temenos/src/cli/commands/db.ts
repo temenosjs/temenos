@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs'
+import { readdir, readFile, rm } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join, relative } from 'node:path'
-import { DIALECT_LABELS, type Dialect, readDialect } from '../dialect'
+import { DIALECT_LABELS, type Dialect, readDialect, usesPrisma } from '../dialect'
 import { CliError } from '../errors'
 import { migrationFiles, scanMigrations } from '../inspect/migrations'
 import { inspectApp } from '../inspect/worker'
@@ -37,6 +38,16 @@ function drizzleKit(root: string): string {
   }
 }
 
+/** Prisma's own script, from the project's `node_modules` (the project chooses the version). */
+function prismaCli(root: string): string {
+  try {
+    const pkg = createRequire(join(root, 'package.json')).resolve('prisma/package.json')
+    return join(dirname(pkg), 'build', 'index.js')
+  } catch {
+    throw new CliError('NO_PRISMA', "prisma is not installed here. Run 'bun add -d prisma'.")
+  }
+}
+
 function hasPackage(root: string, name: string): boolean {
   try {
     createRequire(join(root, 'package.json')).resolve(`${name}/package.json`)
@@ -46,13 +57,15 @@ function hasPackage(root: string, name: string): boolean {
   }
 }
 
+/** Runs the project's migration tool: `prisma` for a Prisma app, else `drizzle-kit`. */
 async function runKit(
   ctx: CommandContext,
   args: string[],
   forward = false,
 ): Promise<{ exitCode: number; output: string }> {
   const root = ctx.project().root
-  const child = Bun.spawn([process.execPath, drizzleKit(root), ...args], {
+  const script = usesPrisma(root) ? prismaCli(root) : drizzleKit(root)
+  const child = Bun.spawn([process.execPath, script, ...args], {
     cwd: root,
     env: process.env,
     stdin: forward && !ctx.json ? 'inherit' : 'ignore',
@@ -81,8 +94,64 @@ async function runKit(
   }
 }
 
+/** Prisma keeps one folder per migration, with the SQL in `migration.sql`. */
+async function prismaMigrations(root: string): Promise<string[]> {
+  const folder = join(root, 'prisma', 'migrations')
+  if (!existsSync(folder)) return []
+  return (await readdir(folder, { withFileTypes: true }))
+    .filter((e) => e.isDirectory())
+    .map((e) => e.name)
+    .sort()
+}
+
+async function prismaGenerate(ctx: CommandContext) {
+  const { root } = ctx.project()
+  const before = new Set(await prismaMigrations(root))
+  const name = typeof ctx.flags.name === 'string' ? ctx.flags.name : 'migration'
+  // --create-only: write the SQL for you to read; `tmn db migrate` applies it
+  const result = await runKit(ctx, ['migrate', 'dev', '--create-only', '--name', name])
+  if (result.exitCode !== 0)
+    throw new CliError(
+      'COMMAND_FAILED',
+      `prisma migrate dev exited with code ${result.exitCode}.${ctx.json ? ` ${result.output}` : ''}`,
+    )
+  let created = (await prismaMigrations(root)).filter((f) => !before.has(f))
+  if (ctx.flags.custom !== true) {
+    // with nothing to change Prisma still writes an empty migration (for hand-written SQL): drop it
+    const empty: string[] = []
+    for (const f of created) {
+      const sql = await readFile(join(root, 'prisma', 'migrations', f, 'migration.sql'), 'utf8')
+      if (sql.replace(/--.*$/gm, '').trim() === '') empty.push(f)
+    }
+    for (const f of empty) await rm(join(root, 'prisma', 'migrations', f), { recursive: true })
+    created = created.filter((f) => !empty.includes(f))
+  }
+  if (created.length === 0) ctx.print('The schema matches the migrations: nothing to generate.')
+  return {
+    created: created.map((f) => join('prisma', 'migrations', f, 'migration.sql')),
+    warnings: [],
+  }
+}
+
+async function prismaMigrate(ctx: CommandContext) {
+  const { root } = ctx.project()
+  if ((await prismaMigrations(root)).length === 0)
+    throw new CliError(
+      'NO_MIGRATIONS',
+      "no migrations in prisma/migrations: run 'tmn db generate' first.",
+    )
+  const result = await runKit(ctx, ['migrate', 'deploy'])
+  if (result.exitCode !== 0)
+    throw new CliError(
+      'COMMAND_FAILED',
+      `prisma migrate deploy exited with code ${result.exitCode}.${ctx.json ? ` ${result.output}` : ''}`,
+    )
+  return { total: (await prismaMigrations(root)).length }
+}
+
 async function generate(ctx: CommandContext) {
   const { root, srcDir } = ctx.project()
+  if (usesPrisma(root)) return prismaGenerate(ctx)
   needDrizzleConfig(root)
   const folder = join(srcDir, 'database', 'migrations')
   const before = new Set(await migrationFiles(folder))
@@ -106,6 +175,7 @@ async function generate(ctx: CommandContext) {
 
 async function migrate(ctx: CommandContext) {
   const { root, srcDir } = ctx.project()
+  if (usesPrisma(root)) return prismaMigrate(ctx)
   needDrizzleConfig(root)
   const folder = join(srcDir, 'database', 'migrations')
   if (!existsSync(join(folder, 'meta', '_journal.json')))
@@ -128,6 +198,11 @@ async function migrate(ctx: CommandContext) {
 
 async function seed(ctx: CommandContext) {
   const { root, srcDir } = ctx.project()
+  if (usesPrisma(root))
+    throw new CliError(
+      'NOT_SUPPORTED',
+      "'tmn db seed' runs defineSeed() seeds from @temenos/drizzle. With Prisma, write a script that uses your client and run it with 'bun run'.",
+    )
   const file =
     typeof ctx.flags.file === 'string'
       ? join(root, ctx.flags.file)
@@ -148,7 +223,7 @@ async function seed(ctx: CommandContext) {
 
 async function studio(ctx: CommandContext) {
   const { root } = ctx.project()
-  needDrizzleConfig(root)
+  if (!usesPrisma(root)) needDrizzleConfig(root)
   if (ctx.json)
     throw new CliError(
       'USAGE',
@@ -157,14 +232,17 @@ async function studio(ctx: CommandContext) {
     )
   const dialect = readDialect(root) ?? 'postgres'
   const [drivers, install] = STUDIO_DRIVERS[dialect]
-  if (!drivers.some((name) => hasPackage(root, name)))
+  if (!usesPrisma(root) && !drivers.some((name) => hasPackage(root, name)))
     throw new CliError(
       'MISSING_DRIVER',
       `Drizzle Studio needs a ${DIALECT_LABELS[dialect]} driver package in this project (it cannot use Bun's built-in client). Run 'bun add -d ${install}' and try again.`,
     )
   const result = await runKit(ctx, ['studio'], true)
   if (result.exitCode !== 0)
-    throw new CliError('COMMAND_FAILED', `drizzle-kit studio exited with code ${result.exitCode}.`)
+    throw new CliError(
+      'COMMAND_FAILED',
+      `${usesPrisma(root) ? 'prisma' : 'drizzle-kit'} studio exited with code ${result.exitCode}.`,
+    )
   return { stopped: true }
 }
 

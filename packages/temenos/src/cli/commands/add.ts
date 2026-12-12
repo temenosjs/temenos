@@ -290,6 +290,21 @@ async function planAdd(ctx: CommandContext, spec: PluginSpec): Promise<PluginPla
     }
   }
 
+  // generated code stays out of git
+  if (spec.gitignore?.length) {
+    const file = join(p.root, '.gitignore')
+    const current = existsSync(file) ? await readFile(file, 'utf8') : ''
+    const have = new Set(current.split('\n').map((l) => l.trim()))
+    const missing = spec.gitignore.filter((line) => !have.has(line))
+    if (missing.length) {
+      plan.writes.set(
+        file,
+        `${current.replace(/\n*$/, '')}${current ? '\n' : ''}${missing.join('\n')}\n`,
+      )
+      plan.changes.push({ file: '.gitignore', change: `add ${missing.join(', ')}` })
+    }
+  }
+
   // tables of the plugin are exported from the database schema file
   if (spec.schemaExport) {
     const schemaFile = join(p.srcDir, 'database', 'schema.ts')

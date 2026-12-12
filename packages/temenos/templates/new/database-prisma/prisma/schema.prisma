@@ -1,0 +1,18 @@
+// Models of your app. `tmn db generate` writes a migration from them, `tmn db migrate` applies it,
+// and `bunx prisma generate` rebuilds the client in src/database/generated after you change them.
+generator client {
+  provider = "prisma-client"
+  output   = "../src/database/generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// model Book {
+//   id    Int    @id @default(autoincrement())
+//   title String
+//   isbn  String @unique
+//
+//   @@map("books")
+// }

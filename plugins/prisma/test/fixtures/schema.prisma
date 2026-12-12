@@ -1,0 +1,60 @@
+generator client {
+  provider = "prisma-client"
+  output   = "./generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Member {
+  id    Int    @id @default(autoincrement())
+  email String @unique
+  name  String
+  loans Loan[]
+
+  @@map("members")
+}
+
+model Loan {
+  id       Int    @id @default(autoincrement())
+  memberId Int    @map("member_id")
+  bookId   Int    @map("book_id")
+  member   Member @relation(fields: [memberId], references: [id])
+
+  @@map("loans")
+}
+
+model OutboxEvent {
+  id            String    @id
+  name          String
+  payload       Json
+  requestId     String?   @map("request_id")
+  userId        String?   @map("user_id")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now()) @map("next_attempt_at") @db.Timestamptz()
+  lockedUntil   DateTime? @map("locked_until") @db.Timestamptz()
+  deliveredAt   DateTime? @map("delivered_at") @db.Timestamptz()
+  failedAt      DateTime? @map("failed_at") @db.Timestamptz()
+  lastError     String?   @map("last_error")
+  done          Json      @default("[]")
+
+  @@index([nextAttemptAt], map: "outbox_events_due_idx")
+  @@map("outbox_events")
+}
+
+model StoredFile {
+  key         String    @id
+  size        BigInt
+  contentType String    @map("content_type")
+  private     Boolean   @default(true)
+  pii         Boolean   @default(false)
+  ownerType   String?   @map("owner_type")
+  ownerId     String?   @map("owner_id")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  confirmedAt DateTime? @map("confirmed_at") @db.Timestamptz()
+
+  @@index([ownerType, ownerId], map: "files_owner_idx")
+  @@map("files")
+}

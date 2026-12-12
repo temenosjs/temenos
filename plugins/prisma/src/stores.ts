@@ -1,0 +1,141 @@
+import type { FileRecord, FilesStore, OutboxEntry, OutboxStore } from 'temenos'
+
+/** The raw-query methods the stores need; a Prisma client and a transaction handle both have them. */
+export interface RawExecutor {
+  $queryRawUnsafe<T = unknown>(query: string, ...values: unknown[]): Promise<T>
+  $executeRawUnsafe(query: string, ...values: unknown[]): Promise<number>
+}
+
+/** A table name goes into SQL text, so it must be a plain identifier. */
+export function quoteTable(name: string): string {
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) {
+    throw new Error(
+      `prisma(): "${name}" is not a plain table name (letters, digits and underscores)`,
+    )
+  }
+  return `"${name}"`
+}
+
+/** Reads a jsonb value whether the driver parsed it or left it as text. */
+const json = (value: unknown): unknown => (typeof value === 'string' ? JSON.parse(value) : value)
+
+/**
+ * The store `emit()` uses, on the table a Prisma model maps to (`@@map("outbox_events")`): plain SQL,
+ * claims leased with `FOR UPDATE SKIP LOCKED`. The columns are the ones in the docs' `schema.prisma`.
+ */
+export function outboxStore(db: RawExecutor, table: string): OutboxStore {
+  const t = quoteTable(table)
+  return {
+    async write(tx, entry) {
+      await ((tx as RawExecutor | undefined) ?? db).$executeRawUnsafe(
+        `insert into ${t} (id, name, payload, request_id, user_id)
+         values ($1, $2, $3::text::jsonb, $4, $5)`,
+        entry.id,
+        entry.name,
+        JSON.stringify(entry.payload),
+        entry.requestId,
+        entry.userId,
+      )
+    },
+    async claim({ names, limit, leaseMs, ids }) {
+      if (names.length === 0) return []
+      const values: unknown[] = [leaseMs / 1000, limit]
+      const placeholders = (list: readonly string[]) =>
+        list.map((item) => `$${values.push(item)}`).join(', ')
+      const nameList = placeholders(names)
+      const idFilter = ids?.length ? ` and id in (${placeholders(ids)})` : ''
+      const rows = await db.$queryRawUnsafe<Record<string, unknown>[]>(
+        `update ${t} set attempts = attempts + 1,
+           locked_until = clock_timestamp() + make_interval(secs => $1::double precision)
+         where id in (
+           select id from ${t}
+           where delivered_at is null and failed_at is null
+             and name in (${nameList})
+             and next_attempt_at <= clock_timestamp()
+             and (locked_until is null or locked_until < clock_timestamp())${idFilter}
+           order by next_attempt_at, created_at
+           limit $2
+           for update skip locked
+         )
+         returning id, name, payload, request_id, user_id, attempts, done`,
+        ...values,
+      )
+      return rows.map(
+        (r): OutboxEntry => ({
+          id: String(r.id),
+          name: String(r.name),
+          payload: json(r.payload),
+          requestId: (r.request_id as string | null) ?? null,
+          userId: (r.user_id as string | null) ?? null,
+          attempts: Number(r.attempts),
+          done: json(r.done) as string[],
+        }),
+      )
+    },
+    async complete(id) {
+      await db.$executeRawUnsafe(
+        `update ${t} set delivered_at = now(), locked_until = null, last_error = null where id = $1`,
+        id,
+      )
+    },
+    async retry(id, { done, error, retryAt }) {
+      await db.$executeRawUnsafe(
+        `update ${t} set done = $2::text::jsonb, last_error = $3,
+           next_attempt_at = $4::timestamptz, locked_until = null where id = $1`,
+        id,
+        JSON.stringify(done),
+        error,
+        retryAt.toISOString(),
+      )
+    },
+    async fail(id, { done, error }) {
+      await db.$executeRawUnsafe(
+        `update ${t} set done = $2::text::jsonb, last_error = $3,
+           failed_at = now(), locked_until = null where id = $1`,
+        id,
+        JSON.stringify(done),
+        error,
+      )
+    },
+  }
+}
+
+/** The store `storage` uses, on the table a Prisma model maps to (`@@map("files")`). */
+export function filesStore(db: RawExecutor, table: string): FilesStore {
+  const t = quoteTable(table)
+  return {
+    async record(file: FileRecord) {
+      await db.$executeRawUnsafe(
+        `insert into ${t} (key, size, content_type, private, pii, owner_type, owner_id)
+         values ($1, $2, $3, $4, $5, $6, $7)
+         on conflict (key) do nothing`,
+        file.key,
+        file.size,
+        file.contentType,
+        file.private,
+        file.pii,
+        file.owner?.type ?? null,
+        file.owner?.id ?? null,
+      )
+    },
+    async confirm(keys) {
+      if (keys.length === 0) return
+      await db.$executeRawUnsafe(
+        `update ${t} set confirmed_at = now() where key in (${keys.map((_, i) => `$${i + 1}`).join(', ')}) and confirmed_at is null`,
+        ...keys,
+      )
+    },
+    async remove(key) {
+      await db.$executeRawUnsafe(`delete from ${t} where key = $1`, key)
+    },
+    async pending({ olderThan, limit }) {
+      const rows = await db.$queryRawUnsafe<{ key: string }[]>(
+        `select key from ${t} where confirmed_at is null and created_at < $1::timestamptz
+         order by created_at limit $2`,
+        olderThan.toISOString(),
+        limit,
+      )
+      return rows.map((r) => r.key)
+    },
+  }
+}

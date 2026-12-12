@@ -13,3 +13,5 @@ packages/temenos/test/.generated/
 
 packages/temenos/llms.txt
 packages/temenos/llms-full.txt
+
+plugins/prisma/test/fixtures/generated/

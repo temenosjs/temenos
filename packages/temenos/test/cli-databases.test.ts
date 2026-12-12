@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'bun:test'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { SQL } from 'bun'
 import { readDialect } from '../src/cli/dialect'
 import { scanMigrations } from '../src/cli/inspect/migrations'
-import { exec, GENERATED, read, scaffold, tmn, typecheck } from './helpers/scaffold'
+import { exec, GENERATED, REPO, read, scaffold, tmn, typecheck } from './helpers/scaffold'
 
 // biome-ignore lint/suspicious/noExplicitAny: tests read arbitrary JSON
 type Json = any
@@ -296,4 +297,126 @@ it('creates a book and lists it', async () => {
       [],
     )
   })
+})
+
+describe('a Prisma app', () => {
+  it('tmn add prisma writes the client, the schema and the config, and keeps one database provider', async () => {
+    const dir = await scaffold('pr-app', [
+      '--database',
+      'none',
+      '--auth',
+      'none',
+      '--queue',
+      'none',
+    ])
+    const added = await run(['add', 'prisma', '--yes', '--no-install', '--json'], dir)
+    expect(added.code, added.out + added.err).toBe(0)
+    expect(await read(dir, 'src/app.ts')).toContain("from '@temenos/prisma'")
+    expect(await read(dir, 'src/database/db.ts')).toContain('PrismaPg')
+    expect(await read(dir, 'prisma/schema.prisma')).toContain('prisma-client')
+    expect(await read(dir, 'prisma.config.ts')).toContain('DATABASE_URL')
+    expect(await read(dir, '.gitignore')).toContain('/src/database/generated')
+    const pkg = JSON.parse(await read(dir, 'package.json'))
+    expect(Object.keys(pkg.dependencies)).toEqual(
+      expect.arrayContaining(['@temenos/prisma', '@prisma/client', '@prisma/adapter-pg']),
+    )
+    expect(Object.keys(pkg.devDependencies)).toContain('prisma')
+    // one provider per contract, and what only works with Drizzle says so
+    const second = await run(['add', 'drizzle', '--yes', '--no-install', '--json'], dir)
+    expect(second.code).not.toBe(0)
+    expect(second.out + second.err).toContain('already provided by prisma')
+    const resource = await run(['gen', 'resource', 'books', '--json'], dir)
+    expect(resource.code).not.toBe(0)
+    expect(resource.out + resource.err).toContain('uses Prisma')
+    const seed = await run(['db', 'seed', '--json'], dir)
+    expect(seed.out + seed.err).toContain('defineSeed')
+    const removed = await run(['remove', 'prisma', '--yes', '--no-install', '--json'], dir)
+    expect(removed.code, removed.out + removed.err).toBe(0)
+    expect(await read(dir, 'src/app.ts')).not.toContain('prisma')
+    expect(await read(dir, 'src/database/db.ts')).toContain('PrismaPg') // kept: it may have been edited
+  })
+})
+
+const PG_SERVER =
+  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:54329/temenos_test'
+const pgReachable = await new SQL(PG_SERVER).unsafe('select 1').then(
+  () => true,
+  () => false,
+)
+
+describe.skipIf(!pgReachable)('a Prisma app grown through the CLI runs', () => {
+  it('add prisma → db generate → db migrate → prisma generate → typecheck → test', async () => {
+    const dir = await scaffold('pr-live', [
+      '--database',
+      'none',
+      '--auth',
+      'none',
+      '--queue',
+      'none',
+    ])
+    const database = 'temenos_cli_prisma'
+    const url = PG_SERVER.replace(/\/[^/?]+(\?|$)/, `/${database}$1`)
+    const admin = new SQL(PG_SERVER)
+    await admin.unsafe(`drop database if exists ${database} with (force)`)
+    await admin.unsafe(`create database ${database}`)
+    await admin.close()
+    onTestFinished(async () => {
+      const cleanup = new SQL(PG_SERVER)
+      await cleanup.unsafe(`drop database if exists ${database} with (force)`)
+      await cleanup.close()
+    })
+    // the app is not installed (it is not published yet): borrow the packages the Prisma plugin already has
+    await symlink(join(REPO, 'plugins/prisma/node_modules'), join(dir, 'node_modules'))
+    const before = process.env.DATABASE_URL
+    process.env.DATABASE_URL = url
+    onTestFinished(() => {
+      if (before === undefined) delete process.env.DATABASE_URL
+      else process.env.DATABASE_URL = before
+    })
+    const step = async (...args: string[]) => {
+      const r = await tmn([...args, '--json'], { cwd: dir })
+      const body = JSON.parse(r.out) as Json
+      expect(body, `tmn ${args.join(' ')}: ${r.out}${r.err}`).toMatchObject({ ok: true })
+      return body.data as Json
+    }
+    await step('add', 'prisma', '--yes', '--no-install')
+    await writeFile(
+      join(dir, 'prisma/schema.prisma'),
+      `${await read(dir, 'prisma/schema.prisma')}
+model Book {
+  id    Int    @id @default(autoincrement())
+  title String
+  isbn  String @unique
+
+  @@map("books")
+}
+`,
+    )
+    const made = await step('db', 'generate', '--name', 'books')
+    expect(made.created).toHaveLength(1)
+    expect(await read(dir, made.created[0])).toContain('CREATE TABLE "books"')
+    expect((await step('db', 'generate')).created).toEqual([])
+    await step('db', 'migrate')
+    const generated = await exec(
+      ['bun', '--bun', join(dir, 'node_modules/prisma/build/index.js'), 'generate'],
+      dir,
+    )
+    expect(generated.code, generated.text).toBe(0)
+
+    await writeFile(
+      join(dir, 'test/books.test.ts'),
+      `import { expect, it } from 'bun:test'
+import { db } from '../src/database/db'
+
+it('stores a book through the migrated table', async () => {
+  await db.book.create({ data: { title: 'Dune', isbn: '1' } })
+  expect((await db.book.findMany()).map((b) => b.title)).toEqual(['Dune'])
+})
+`,
+    )
+    const checked = await typecheck(dir)
+    expect(checked.text.trim()).toBe('')
+    const tests = await exec(['bun', 'test', 'test/books.test.ts'], dir, { DATABASE_URL: url })
+    expect(tests.code, tests.text).toBe(0)
+  }, 120_000)
 })
