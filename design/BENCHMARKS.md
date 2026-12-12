@@ -103,3 +103,40 @@ context into a call.
 Run-to-run variance on this box is a few tenths of a µs per layer (the user-resolution row moved
 from +0.11 to +0.62 between runs with no code change in it), so read individual rows as indicative
 and the total as the number that matters. Budget is < 10 µs (DESIGN §26.5).
+
+## 2026-12-12, the full app as it ships at the end of Phase 5 (in process)
+
+`bench/full.ts`: plain Elysia against `createApp()` with everything built in Phases 1 to 5 (request
+context, validation and response defaults, error handler, logging, security headers, CSRF, body limit,
+rate limit, idempotency on POST, `/health` and `/ready`). Same two routes as above, called through
+`app.handle` (no socket), one fresh process per variant pinned to core 0, best of 5 × 20 000 calls,
+logger silent. Empty handlers.
+
+| Variant | GET µs | over plain | POST (validated) µs | over plain |
+|---|---|---|---|---|
+| plain Elysia | 1.1 to 1.7 | — | 3.3 to 3.6 | — |
+| `createApp()`, rate limit off | 8.9 | +7.5 | 12.5 | +9.2 |
+| + security headers off | 8.1 | +6.1 | 11.9 | +8.5 |
+| + csrf off | 10.0 | +8.9 | 12.2 | +8.8 |
+| + `/health`, `/ready` off | 8.1 | +6.9 | 12.0 | +8.6 |
+| rate limit on (memory counter) | 9.1 | +7.4 | 13.3 | +9.6 |
+| + `/metrics` on | 9.3 | +8.1 | 13.6 | +9.9 |
+
+What this says:
+- The full app costs about **7 to 8 µs on GET and 9 to 10 µs on a validated POST** over plain Elysia, in
+  process. The Phase 1 layers (`bench/layers.ts`, same method, run today on the same box) are +5.3 µs GET and
+  +6.3 µs POST, so what Phases 3 to 5 added is about 2 µs on GET (body limit, registry binding) and
+  about 3 µs on POST (which also pays the idempotency check).
+- Turning single features off (headers, CSRF, ops routes) moves the figure by less than the run-to-run noise
+  of about ±1 µs. No single feature stands out; the cost is spread over the hooks.
+- Rate limiting with the memory counter and metrics add under 1 µs each. With Redis the rate limit adds one
+  network round trip per request (not measured here).
+- A first run that kept all variants in one process looked far worse (up to +30 µs, and slower with
+  features switched off). That was garbage from earlier apps in the same heap, not the framework; hence one
+  process per variant.
+
+**Not re-measured:** the socket figure with `wrk`. `wrk` is not installed on this machine and building it was
+not done in this pass. The socket figure for the full app is still the 2026-12-10 one (+3.9 µs, `bench/wrk.sh`),
+before Phases 3 to 5, so quote it as "about 4 µs at the end of Phase 2". The in-process difference between
+Phase 1 and now (about +2 to 3 µs) is the best estimate of what to add: **about 6 to 7 µs over plain Elysia on an empty
+handler, inside the < 10 µs budget (DESIGN §26.5)**. Re-run `bench/wrk.sh` once `wrk` is available.
