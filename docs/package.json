@@ -7,6 +7,7 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "devDependencies": {
+    "@libsql/client": "^0.18.0",
     "@react-email/render": "^2.3.2",
     "@temenos/better-auth": "workspace:*",
     "@temenos/bullmq": "workspace:*",

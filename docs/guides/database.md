@@ -95,6 +95,36 @@ docker compose up -d mysql   # MySQL 8.4 on localhost:33069
 
 Tests read `TEST_MYSQL_URL` (default `mysql://temenos:temenos@127.0.0.1:33069/temenos_test`).
 
+## SQLite and libsql (Turso)
+
+`@temenos/drizzle/sqlite` is the same plugin for SQLite: `bun:sqlite` (`drizzle-orm/bun-sqlite`) and
+libsql, local or Turso (`drizzle-orm/libsql`, with `@libsql/client`). `db`, `transaction()`,
+`resource()`, `paginate()`, `defineFactory()` and `defineSeed()` work as they do on Postgres.
+
+```ts include=snippets/database/sqlite.ts#schema
+```
+
+```ts include=snippets/database/sqlite.ts#db
+```
+
+What differs from Postgres:
+
+- **Transactions.** Drizzle's `bun:sqlite` transactions are synchronous, so Temenos runs its own: a
+  connection per transaction for a database file (in WAL mode), savepoints for nested ones. A
+  `:memory:` database has one connection, so its transactions run one at a time (fine for tests).
+- **One writer.** On a local file, transactions queue behind each other, and a plain write made while
+  another request's transaction is open fails at once with `SQLITE_BUSY`, because waiting would freeze the
+  process. Reads are not affected. Do writes inside `transaction()`. A remote Turso server has no such limit.
+- **No cron lock.** SQLite has no lock shared between processes, so the plugin provides none: a cron
+  job runs on every instance, and a warning says so at the first one. Run one instance, or add
+  `@temenos/bullmq` to schedule through Redis.
+- Foreign keys are switched on for you (SQLite ignores them otherwise).
+- Times are whole milliseconds since the epoch, so they round-trip exactly and need no time zone.
+- A foreign key error names no field (SQLite does not say which column), and cannot tell a missing
+  parent from a parent still in use; unique and not-null errors name the field as on Postgres.
+- Search uses `LIKE`, which is case-insensitive for ASCII text only.
+- The queue is not pg-boss: use `@temenos/bullmq` or the in-memory queue.
+
 ## Test it against Postgres
 
 ```bash

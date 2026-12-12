@@ -23,6 +23,9 @@ bun add @temenos/drizzle drizzle-orm
 `drizzle`, `outboxTable`, `filesTable`, the column helpers, and the same `resource()`, `paginate()`
 and test helpers. See the database guide.
 
+`@temenos/drizzle/sqlite` (and `/sqlite/columns`) does the same for SQLite: `bun:sqlite` and libsql / Turso.
+It has no cron lock (one instance, or a queue plugin).
+
 ## Options
 
 `drizzle(db)` takes your `db`, the Drizzle client wrapped with `database()` from `temenos`. No other

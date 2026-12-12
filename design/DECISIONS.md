@@ -2575,3 +2575,16 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
   6. The `mysql2` driver refuses the default MySQL 8 password exchange over a plain connection; the tests set `allowPublicKeyRetrieval` for the local, throwaway test database only. Apps should use TLS or a native-password user.
 - Not yet: `tmn new --database mysql`, `tmn db` per dialect, `tmn doctor` notes, the AI kit text (task 3 of Phase 7b).
 
+### ADR-078 progress: SQLite (2026-12-12)
+
+- `@temenos/drizzle/sqlite` and `/sqlite/columns` are in (`bun:sqlite` and libsql, local or Turso). Findings that shaped it:
+  1. **Drizzle's `bun:sqlite` transactions are synchronous.** An `async` callback is not awaited: the transaction commits before the awaits finish (seen in the probe: the row stayed after a "completed" transaction). So the plugin runs `begin immediate` / `commit` / `rollback` itself, with savepoints for nested ones. libsql has native async transactions and is used as it is.
+  2. **One connection per transaction on a file,** in WAL mode, so a request never lands inside another request's transaction. An in-memory database has one connection, so its transactions run one at a time (tests, not servers).
+  3. **No SQLite busy wait.** `bun:sqlite` and a local libsql file block the process while they wait for a lock, which would stop the very transaction being waited for (a measured 5 s deadlock). Transactions on a local file queue behind an in-process lock instead; a plain write made during another transaction fails at once with `SQLITE_BUSY`. Reads are fine under WAL. A remote Turso server needs no queue. This is the one behaviour that differs from Postgres in a way an app can notice; it is documented in the database guide.
+  4. **The `database()` wrapper cannot be a transaction handle:** handing it back to itself recurses forever. An in-memory database gets a plain Drizzle client over its connection for that.
+  5. **`bun:sqlite` runs only the first statement of a string,** so each pragma is its own call (the first version silently left foreign keys off).
+  6. **No `tryLock`:** SQLite has no lock shared between processes. Cron falls back to core's existing "no lock" warning and runs on every instance.
+  7. **Times are epoch milliseconds** (`integer` with `timestamp_ms`), defaults from `unixepoch('subsec')` (SQLite 3.42+; libsql 3.45 and Bun's build have it).
+  8. **Classifier** reads the extended result code (`errno` in `bun:sqlite`, `rawCode` in libsql: 2067 and 1555 unique, 787 foreign key, 1299 not-null, 275 check) and the table and columns from the message. SQLite names no column for a foreign key and cannot say whether a parent is missing or still referenced, so those have no `fields` and no `referenced`.
+- Not done: a run against a real Turso server (needs an account); `tmn new --database sqlite`, `tmn db`, `tmn doctor` text, the AI kit (task 3 of Phase 7b).
+

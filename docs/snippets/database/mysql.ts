@@ -1,9 +1,9 @@
-import { drizzle as drizzleClient } from 'drizzle-orm/mysql2'
-import { int, mysqlTable, varchar } from 'drizzle-orm/mysql-core'
-import { createPool } from 'mysql2/promise'
-import { createApp, database } from 'temenos'
 import { drizzle, filesTable, outboxTable } from '@temenos/drizzle/mysql'
 import { timestamps } from '@temenos/drizzle/mysql/columns'
+import { int, mysqlTable, varchar } from 'drizzle-orm/mysql-core'
+import { drizzle as drizzleClient } from 'drizzle-orm/mysql2'
+import { createPool } from 'mysql2/promise'
+import { createApp, database } from 'temenos'
 
 // #region schema
 export const books = mysqlTable('guide_mysql_books', {
@@ -17,7 +17,9 @@ export const files = filesTable()
 
 // #region db
 // src/database/db.ts
-const pool = createPool(process.env.DATABASE_URL ?? 'mysql://temenos:temenos@localhost:33069/temenos_test')
+const pool = createPool(
+  process.env.DATABASE_URL ?? 'mysql://temenos:temenos@localhost:33069/temenos_test',
+)
 export const db = database(drizzleClient({ client: pool, schema: { books }, mode: 'default' }))
 
 // src/app.ts: the plugin comes from the `/mysql` entry point, everything else is unchanged

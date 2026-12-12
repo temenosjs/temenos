@@ -16,7 +16,7 @@ import {
 } from 'drizzle-orm'
 import { Database, provider } from 'temenos'
 import { notDeleted } from './columns/soft-delete'
-import { isMySql } from './dialect'
+import { isPostgres } from './dialect'
 
 /** The part of a Drizzle client `paginate()` uses; the provider supplies the real one. */
 interface SelectableClient {
@@ -80,7 +80,7 @@ function conditions(
     const over: SQL[] = []
     for (const field of options.search) {
       const column = columns[field]
-      if (column) over.push(isMySql(table) ? like(column, term) : ilike(column, term))
+      if (column) over.push(isPostgres(table) ? ilike(column, term) : like(column, term))
     }
     if (over.length > 0) all.push(or(...over))
   }

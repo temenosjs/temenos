@@ -19,6 +19,14 @@
     "./mysql/columns": {
       "types": "./dist/mysql/columns/index.d.ts",
       "import": "./dist/mysql/columns/index.js"
+    },
+    "./sqlite": {
+      "types": "./dist/sqlite/index.d.ts",
+      "import": "./dist/sqlite/index.js"
+    },
+    "./sqlite/columns": {
+      "types": "./dist/sqlite/columns/index.d.ts",
+      "import": "./dist/sqlite/columns/index.js"
     }
   },
   "files": [
@@ -34,18 +42,20 @@
     "elysia": "^1.4",
     "drizzle-orm": "^0.45",
     "@sinclair/typebox": ">=0.34.0 <1",
-    "mysql2": ">=3"
+    "mysql2": ">=3",
+    "@libsql/client": ">=0.10"
   },
   "sideEffects": false,
   "license": "MIT",
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
-    "build": "rm -rf dist && bun build ./src/index.ts ./src/columns/index.ts ./src/mysql/index.ts ./src/mysql/columns/index.ts --outdir dist --target bun --packages external --tsconfig-override tsconfig.build.json && tsc -p tsconfig.build.json",
+    "build": "rm -rf dist && bun build ./src/index.ts ./src/columns/index.ts ./src/mysql/index.ts ./src/mysql/columns/index.ts ./src/sqlite/index.ts ./src/sqlite/columns/index.ts --outdir dist --target bun --packages external --tsconfig-override tsconfig.build.json && tsc -p tsconfig.build.json",
     "pack:check": "npm pack --dry-run",
     "test:types": "tsc --noEmit -p ."
   },
   "devDependencies": {
     "@elysiajs/eden": "^1.4.9",
+    "@libsql/client": "^0.18.0",
     "@sinclair/typebox": "^0.34.52",
     "drizzle-orm": "^0.45.4",
     "elysia": "^1.4.32",
@@ -57,6 +67,9 @@
   },
   "peerDependenciesMeta": {
     "mysql2": {
+      "optional": true
+    },
+    "@libsql/client": {
       "optional": true
     }
   }

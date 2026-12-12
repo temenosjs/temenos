@@ -1,5 +1,6 @@
 import { eq, getTableColumns, inArray, is, type SQL, type Table } from 'drizzle-orm'
 import { MySqlTable } from 'drizzle-orm/mysql-core'
+import { PgTable } from 'drizzle-orm/pg-core'
 
 type Row = Record<string, unknown>
 
@@ -10,6 +11,9 @@ interface WriteClient {
   update(table: Table): { set(values: Row): { where(condition: SQL | undefined): unknown } }
   delete(table: Table): { where(condition: SQL | undefined): unknown }
 }
+
+/** Postgres has `ILIKE`; MySQL and SQLite compare case-insensitively with `LIKE`. */
+export const isPostgres = (table: Table): boolean => is(table, PgTable)
 
 /** MySQL and MariaDB answer a write with a count, not the rows (no `RETURNING`). */
 export const isMySql = (table: Table): boolean => is(table, MySqlTable)
