@@ -168,7 +168,10 @@ describe('local provider and /_storage', () => {
   it('refuses a private file with no signature, a wrong one, another key, or after expiry (403)', async () => {
     const { key, url } = await make()
     expect((await get(`/_storage/${key}`)).status).toBe(403)
-    expect((await get(url.replace(/sig=./, 'sig=0'))).status).toBe(403)
+    // change the first character of the signature (to a different one, whatever it was)
+    expect(
+      (await get(url.replace(/sig=(.)/, (_, c) => `sig=${c === '0' ? '1' : '0'}`))).status,
+    ).toBe(403)
     const other = await make()
     const stolen = `/_storage/${other.key}${url.slice(url.indexOf('?'))}`
     expect((await get(stolen)).status).toBe(403)

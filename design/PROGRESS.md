@@ -427,3 +427,6 @@ without the user writing code; findings fed back into the skills.
 - 2026-12-11: Phase 5: `http` client and `circuitBreaker` done (ADR-059). Next task: Graceful shutdown verified under load.
 - 2026-12-11: Phase 5: graceful shutdown verified under load (ADR-060). Next task: Benchmarks vs plain Elysia in `design/BENCHMARKS.md`.
 - 2026-12-12: Phase 5: benchmarks of the full app added (ADR-060 is shutdown; no new ADR needed). All Phase 5 tasks are checked. Next task: Phase 5 exit review (production checklist on a fixture app).
+- 2026-12-12: Phase 5 exit review (production checklist): 12 of 13 met, evidence below; `tmn build --binary` waits for the CLI (Phase 6). Awaiting the owner's decision to close Phase 5.
+  - Secrets/PII not in logs, 500 without stack in production, headers + CORS, CSRF, idempotency, forged and replayed webhooks, renamed executable refused, private files: `test/production-checklist.test.ts` (one fixture app, NODE_ENV=production, log capture).
+  - Rate limit across two instances: `plugins/redis/test/redis.test.ts`. Cron once with two instances: `test/cron.test.ts`. Graceful shutdown in flight: `test/shutdown-load.test.ts`. `/ready` 503 with Postgres down: `plugins/drizzle/test/ready.test.ts`.
