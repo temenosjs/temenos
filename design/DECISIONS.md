@@ -2557,3 +2557,10 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
 - Order: MySQL, SQLite, Prisma, Kysely. Each library's API is verified against installed types first.
 - Public API additions to approve: the two entry points, the two packages, the new `--database` values.
 
+## ADR-079: Further plugins and features before Phase 8 (proposed)
+
+- Status: **proposed**; the owner chose "all" of the suggested additions (2026-12-12). Each new package, entry point or export needs the owner's approval before it is built.
+- Scope: serverless Postgres drivers, read replicas, multi-tenant helpers, MongoDB (contract only); SMTP, Twilio, GCS, Azure Blob, SQS, RabbitMQ, Memcached, Cloudflare KV, OAuth-only and API-key auth, OpenTelemetry, Meilisearch, Typesense, Stripe, Razorpay; feature flags, WebSocket/SSE, i18n.
+- Rules: one provider per contract; new contracts (Search, Payments, Flags, Realtime) are designed in DESIGN before code; anything Postgres-only degrades clearly as in ADR-078. Order follows PROGRESS: databases first, then mail/SMS, storage, queue, cache, auth, observability, search, payments, framework features.
+- Risk noted: this is large. Phase 8 (docs, `0.1.0`) waits for it, as the owner asked; the owner may cut items at any time.
+

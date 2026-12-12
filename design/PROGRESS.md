@@ -1,6 +1,6 @@
 # Progress
 
-Current phase: 7b — More databases (then 8 — Docs & release)
+Current phase: 7b — More databases and plugins (then 8 — Docs & release)
 Last updated: 2026-12-12
 
 Task lists and exit criteria come from `.claude/skills/temenos-build/references/phases.md`.
@@ -173,14 +173,32 @@ user-written code); the second agent's run is carried into Phase 8 (owner's deci
 
 ---
 
-## Phase 7b — More databases (before Phase 8; ADR-078, proposed)
+## Phase 7b — More databases and plugins (before Phase 8; ADR-078 and ADR-079, proposed)
 
+Databases (ADR-078):
 - [ ] `@temenos/drizzle/mysql`: dialect entry (columns, classifier, outbox, files, `tryLock` via `GET_LOCK`), contract suite, rollback tests
 - [ ] `@temenos/drizzle/sqlite` (bun:sqlite, libsql/Turso): same; `tryLock` absent, single-instance warning
 - [ ] `tmn new --database mysql|sqlite`; `tmn db` per dialect; `tmn doctor` explains each degraded part
 - [ ] `@temenos/prisma` (contract only): nested transactions, `ping`, classifier (P2002, P2003), cron lock, outbox, rollback tests, `tmn db` via `prisma migrate`
 - [ ] `@temenos/kysely`: same contract
-- [ ] DESIGN §3/§10/§11, docs, AI kit and `tmn add` specs updated for each
+- [ ] Postgres serverless drivers (Neon, PlanetScale, Supabase) as `@temenos/drizzle` driver options
+- [ ] Read replicas: optional `replica` client on `database()`; reads outside a transaction use it
+- [ ] Multi-tenant helpers (row-level `tenantId` filter, schema-per-tenant)
+- [ ] `@temenos/mongodb` (contract only; no `resource()`, migrations or foreign-key errors)
+
+Other plugins (ADR-079):
+- [ ] Mail: `@temenos/smtp`; SMS: `@temenos/twilio`
+- [ ] Storage: `@temenos/gcs`, `@temenos/azure-blob`
+- [ ] Queue: `@temenos/sqs`, `@temenos/rabbitmq`
+- [ ] Cache: `@temenos/memcached`, `@temenos/cloudflare-kv`
+- [ ] Auth: OAuth-only (Google, GitHub) and API keys, without Better Auth
+- [ ] Observability: `@temenos/opentelemetry`
+- [ ] Search: `@temenos/meilisearch`, `@temenos/typesense` (fed from the outbox)
+- [ ] Payments: `@temenos/stripe`, `@temenos/razorpay` (`verifyWebhook` plus idempotent handlers)
+- [ ] Framework features: feature flags, WebSocket/SSE module, i18n for error messages
+
+Per item: verify the library's API against installed types, contract suite, fixture, `tmn add` spec, docs, AI kit, changeset.
+Exit: DESIGN §3/§10/§11/§12 updated, `tmn new` and `tmn doctor` know every provider, all gates green.
 
 ## Phase 8 — Docs & release
 
