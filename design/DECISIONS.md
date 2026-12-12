@@ -2289,3 +2289,36 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
   missing driver.
 - Not done: Drizzle Studio itself is not run in a test (it needs a driver and a browser); `drizzle-kit push`/`check`/`drop` are not
   exposed; a custom `out` folder; Drizzle v1 (`rc`) when it ships.
+
+## ADR-068: `tmn eject <module>` and `tmn eject templates` (Phase 6)
+
+- Status: accepted. No change to any public export. One new project convention: `templates/gen/` (below), which the design
+  describes only as "customize generator templates".
+- Decisions:
+  1. **Eject writes code against the public API only.** The schemas are `fromTable(...)` (the row, `mode: 'insert'`, `mode: 'update'`,
+     with the same `omit` lists `resource()` builds), the list is `paginate(...)` behind `listQuery`/`paginated`, and updates on a table
+     with `version()` go through `updateVersioned`. Nothing generated imports an internal. The rules `resource()` applied in its
+     handlers are written out as plain code: `{ owner }` becomes a `where` on the list, a check on view/update/delete and a column
+     filled from `user.id` on create; a function rule is copied in place and called with `(user, row)`; roles and `public` become
+     route options.
+  2. **Reading the options.** From the source with oxc-parser (as ADR-063), not by running it, so what is ejected is what is written.
+     Only literals are understood (strings, lists of strings, `{ owner: '...' }`, functions in place); anything else is `CANNOT_EJECT`
+     before any file is changed. What the source cannot say (table name, primary key and its type, `version`, `deletedAt`) comes from
+     the table itself, loaded in the worker of ADR-066/067 (`table` mode) with the project's own drizzle-orm.
+  3. **Three files change, all or none:** schema (adds `<Name>Item/Create/Update`), service (helpers `live`/`load` and the five methods
+     added into the existing `<name>Service` object; a key that already exists stops it), routes (the `resource(...)` call is replaced
+     by `routes(...)` and its chain; routes written after it stay; the imports are fixed). `--yes` applies; otherwise a preview and
+     `applied: false`, as `tmn add`.
+  4. **Typing.** `paginate` returns rows typed loosely, so `list` casts to `Page<Static<typeof XItem>>`; `create` checks the returned row.
+     The result type-checks in a generated app.
+  5. **Proof.** `test/cli-eject.test.ts` (5 tests): in a generated app on real Postgres, one behaviour test file (owner list and view,
+     create for the logged-in user whatever the body says, hidden column, filter, sort, search, versioned update, 403 for a non-owner and
+     a non-admin, soft delete, a route written after `resource()`) passes before the eject and passes unchanged after it, the app
+     type-checks and `doctor --static` is clean; a subset of operations writes only those; `NOT_A_RESOURCE`, `NO_MODULE` and
+     `CANNOT_EJECT` change nothing.
+  6. **Templates.** `tmn eject templates` copies `templates/gen/**` into the project's `templates/gen/`; `tmn gen` reads a file from there
+     when it exists, else its packaged copy (per file, so one can be changed alone). Not copied: the `tmn new` templates (there is no
+     project yet when they are used) or `snippets`' placeholders beyond what gen already reads.
+- Not done: ejecting a table declared in another module; `access` rules held in variables; the output is not run through the user's
+  formatter (long lines, import order) — the docs say to format it; `tmn eject` does not delete the `resource` import's package if no
+  other module uses it.

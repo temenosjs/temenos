@@ -1,5 +1,6 @@
 import { addCommand, removeCommand } from './commands/add'
 import { dbCommand } from './commands/db'
+import { ejectCommand } from './commands/eject'
 import { genCommand } from './commands/gen'
 import { doctorCommand, graphCommand, openapiCommand, routesCommand } from './commands/inspect'
 import { newCommand } from './commands/new'
@@ -21,4 +22,5 @@ export const commands: readonly Command[] = [
   graphCommand,
   openapiCommand,
   dbCommand,
+  ejectCommand,
 ]

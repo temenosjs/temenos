@@ -161,6 +161,21 @@ Review a generated migration before you apply it, and ask before running `migrat
 `tmn doctor` reports migrations that are not applied yet and risky statements in them.
 `tmn db` expects `drizzle.config.ts` to keep `out: './src/database/migrations'`.
 
+## `tmn eject`
+
+| Command | Does |
+|---|---|
+| `tmn eject <module> [--yes]` | Rewrites a module that uses `resource()` into the plain code it stands for: the schemas in `<name>.schema.ts` (`fromTable(...)`, one each for the row, create and update), the logic in `<name>.service.ts`, and ordinary `routes()` in `<name>.routes.ts`. Routes you wrote after `resource(...)` stay. Without `--yes` it lists the files and changes nothing; your editor or `git diff` shows the rest |
+| `tmn eject templates [--force]` | Copies the generator templates to `templates/gen/` in your project. `tmn gen` uses a file from there when it exists and its own copy otherwise, so you can change one file or all of them. Delete a file to go back to the default; `--force` replaces files that are already there |
+
+`eject <module>` reads the options of `resource()` from the source, so they must be written in place: a string, a list of strings,
+`{ owner: 'column' }` or a function for `access`. Anything it cannot read (an option held in a variable, a spread) stops it with
+`CANNOT_EJECT` and no file is touched. The result behaves the same: owner and role rules, hidden columns, filters, sorting, search,
+soft delete, the version column and the status codes. The table must be declared in the module's own `<name>.schema.ts`, and the app
+needs `src/database/db.ts`. Run your tests afterwards, and format the new code with your formatter.
+
+Add `templates` to your formatter's ignore list: the template files hold `{{placeholders}}` and are not valid TypeScript.
+
 ## Flags every command has
 
 | Flag | Does |
@@ -215,4 +230,5 @@ Paths are relative to the config file.
 | `NO_DRIZZLE_KIT` / `MISSING_DRIVER` | drizzle-kit, or the Postgres driver Studio needs, is not installed | `bun add -d drizzle-kit` / `bun add -d pg` |
 | `NO_DATABASE_URL` | `migrate` found no `DATABASE_URL` | Set it in `.env` |
 | `SEED_FAILED` | A seed threw; the message names it and `error.details.ran` lists the seeds that finished | Fix the seed |
+| `NOT_A_RESOURCE` / `CANNOT_EJECT` | `tmn eject` found no `resource()` in the module, or an option it cannot read | The message names the file and the option |
 | `USAGE` (exit 2) | Unknown command or flag | `tmn --help` |

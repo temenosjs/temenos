@@ -21,8 +21,12 @@ interface Plan {
   notes: string[]
 }
 
-const template = async (...path: string[]) =>
-  readFile(join(templatesRoot(), 'gen', ...path), 'utf8')
+/** A template of `tmn gen`: the project's own copy (`tmn eject templates`) when there is one, else the packaged one. */
+let projectRoot: string | undefined
+const template = async (...path: string[]) => {
+  const own = projectRoot ? join(projectRoot, 'templates', 'gen', ...path) : undefined
+  return readFile(own && existsSync(own) ? own : join(templatesRoot(), 'gen', ...path), 'utf8')
+}
 const fill = (source: string, values: Record<string, string>, where: string) =>
   renderTemplate(source, values, where)
 
@@ -254,6 +258,7 @@ export const genCommand: Command = {
     message: { type: 'string', description: 'message of an error (default: made from the code)' },
   },
   async run(ctx) {
+    projectRoot = ctx.config.file ? ctx.config.root : undefined
     const kind = ctx.args[0] as Kind | undefined
     const name = ctx.args[1]
     if (!kind || !(KINDS as readonly string[]).includes(kind))

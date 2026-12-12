@@ -87,6 +87,32 @@ if (mode === 'migrations' || mode === 'migrate') {
   }
 }
 
+if (mode === 'table') {
+  try {
+    const loaded = (await import(pathToFileURL(file as string).href)) as Record<string, unknown>
+    const table = loaded[process.argv[4] as string]
+    if (!table)
+      emit({ error: 'NO_TABLE', message: `${file} does not export '${process.argv[4]}'.` })
+    const orm = await fromProject<{
+      getTableColumns(
+        t: unknown,
+      ): Record<string, { primary?: boolean; dataType?: string; name?: string }>
+      getTableName(t: unknown): string
+    }>('drizzle-orm')
+    const columns = orm.getTableColumns(table)
+    const key = Object.keys(columns).find((k) => columns[k]?.primary)
+    emit({
+      tableName: orm.getTableName(table),
+      columns: Object.keys(columns),
+      primaryKey: key ? { key, numeric: columns[key]?.dataType === 'number' } : null,
+      version: 'version' in columns,
+      softDelete: columns.deletedAt?.name === 'deleted_at',
+    })
+  } catch (error) {
+    emit({ error: 'NO_TABLE', message: failure(error) })
+  }
+}
+
 if (mode === 'seed') {
   try {
     const loaded = (await import(pathToFileURL(file as string).href)) as Record<string, unknown>

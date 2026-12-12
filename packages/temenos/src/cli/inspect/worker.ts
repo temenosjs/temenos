@@ -29,15 +29,19 @@ function findWorker(): string {
 export async function inspectApp<T extends Record<string, unknown>>(
   root: string,
   appFile: string,
-  mode: 'routes' | 'openapi' | 'ready' | 'migrations' | 'migrate' | 'seed',
+  mode: 'routes' | 'openapi' | 'ready' | 'migrations' | 'migrate' | 'seed' | 'table',
+  extra?: string,
 ): Promise<T> {
-  const child = Bun.spawn([process.execPath, findWorker(), mode, appFile], {
-    cwd: root,
-    stdin: 'ignore',
-    stdout: 'pipe',
-    stderr: 'pipe',
-    env: { ...process.env, LOG_LEVEL: process.env.LOG_LEVEL ?? 'silent' },
-  })
+  const child = Bun.spawn(
+    [process.execPath, findWorker(), mode, appFile, ...(extra ? [extra] : [])],
+    {
+      cwd: root,
+      stdin: 'ignore',
+      stdout: 'pipe',
+      stderr: 'pipe',
+      env: { ...process.env, LOG_LEVEL: process.env.LOG_LEVEL ?? 'silent' },
+    },
+  )
   const timer = setTimeout(() => child.kill(), 60_000)
   const [out, err] = await Promise.all([
     new Response(child.stdout as ReadableStream).text(),

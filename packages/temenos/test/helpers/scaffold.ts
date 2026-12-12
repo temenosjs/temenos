@@ -4,6 +4,7 @@ import { PassThrough } from 'node:stream'
 import { SQL } from 'bun'
 import { addCommand, removeCommand } from '../../src/cli/commands/add'
 import { dbCommand } from '../../src/cli/commands/db'
+import { ejectCommand } from '../../src/cli/commands/eject'
 import { genCommand } from '../../src/cli/commands/gen'
 import {
   doctorCommand,
@@ -49,6 +50,7 @@ export async function tmn(
       graphCommand,
       openapiCommand,
       dbCommand,
+      ejectCommand,
     ],
     version: '0.0.0',
     cwd: options.cwd,
