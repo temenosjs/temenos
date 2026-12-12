@@ -84,6 +84,9 @@ const RENAMED: Readonly<Record<string, string>> = {
   '_env.example': '.env.example',
   // a template test is not called *.test.ts, or `bun test` in this repository would run it
   'app.test.template.ts': 'app.test.ts',
+  'plugin.test.template.ts': 'plugin.test.ts',
+  // a package.json inside the templates would make the folder look like a package
+  '_package.json': 'package.json',
 }
 
 async function walk(dir: string, prefix = ''): Promise<string[]> {

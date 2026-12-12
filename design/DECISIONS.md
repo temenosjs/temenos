@@ -2322,3 +2322,36 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
 - Not done: ejecting a table declared in another module; `access` rules held in variables; the output is not run through the user's
   formatter (long lines, import order) — the docs say to format it; `tmn eject` does not delete the `resource` import's package if no
   other module uses it.
+
+## ADR-069: plugin authoring and plugin-contributed commands (Phase 6)
+
+- Status: accepted. **Public API additions, approved by the owner** (answers to three questions): `temenos/cli` now also exports
+  `defineCommand`, `CliError` and the types `Command`, `CommandContext`, `FlagSpec`; `definePlugin({ commands })` is typed
+  `readonly Command[]` (it was `readonly unknown[]`); `PluginMeta.commands` likewise. Nothing else in `temenos` changes shape.
+- Decisions:
+  1. **A command is the same object as a built-in one**: `{ name, summary, usage?, flags?, run(ctx) }`, made with `defineCommand`.
+     `ctx` is the built-in `CommandContext`, except `interactive` is always `false` and `ask` throws (the command runs in a worker
+     process with no terminal): a plugin command takes its answers from flags.
+  2. **Discovery loads the app and does not start it.** `definePlugin`'s factory stores the commands in the plugin's Elysia store
+     under `temenos:commands:<plugin name>` (public Elysia `.state()`, only when the plugin has commands); the worker (ADR-066) reads
+     `app.store`. `runCli` got an optional `discover(cwd)` that it calls once, only when the command name is not built in or the
+     list/help is shown; `bin.ts` passes `discoverPluginCommands`. Any failure to load the app means no plugin commands, never an
+     error, so a broken app does not stop `tmn doctor`.
+  3. **Naming: `tmn <plugin> <command>`.** Each plugin with commands is one top-level command whose flags are the union of its
+     commands' flags; built-in names win over a plugin of the same name. Running one starts the worker in `run` mode with the
+     request as JSON; the command's `print`/`log` output is collected and written when it finishes (no streaming), its return value
+     is the `--json` data, and `CliError` keeps its code across the process boundary (matched by name and `code`, so two copies of
+     the package still work); any other throw is `COMMAND_FAILED`.
+  4. **`tmn new plugin <name>`** writes `temenos-plugin-<name>/` from `templates/plugin/` (a standalone package: peer dependencies
+     `temenos ^0` and `elysia ^1.4`, keyword `temenos-plugin`, `exports` to `dist/`, the four files + `src/index.ts`, one public
+     route, one option, one command, two tests). `_package.json` and `plugin.*` file names are renamed on write (as ADR-062), so the
+     templates folder holds no package.json. It is tested by running the generated plugin's tests, type-checking it and checking it.
+  5. **`tmn plugin check [dir]`** works outside an app. Static: package.json keyword, peers (not dependencies), `exports['.']`,
+     `type`, `files`, the four files. Loaded: `src/index.ts` is imported in the worker and each export that is a `definePlugin`
+     function is read through `Symbol.for('temenos.plugin')`, a property `definePlugin` now sets on its factory (not typed, not API),
+     so the plugin is **not called** (calling it would need its env). Errors: no plugin exported, no `temenos` range, bad or repeated
+     command names, missing files. Warnings: a secret-looking env name without `secret: true`, a command without a summary, a
+     `definePlugin` range different from the peer range, a package not named for the plugin.
+- Not done: `testPlugin()` (DESIGN §19) does not exist; the template tests use `testApp(createApp().use(plugin()))`. Checks that need
+  a build or a published tarball (`npm pack`), namespacing of tables/events/error codes (tables and events are still only stored),
+  and streaming output from plugin commands. Plugin commands cannot be run before the app file can be loaded.

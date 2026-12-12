@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, spyOn } from 'bun:test'
 import { Elysia } from 'elysia'
 import { Auth, createApp, definePlugin, ErrorTracker, Mail, provider, routes, Sms, t } from '../src'
+import { defineCommand } from '../src/cli'
 import { checkHealth, registryOf, stopPlugins } from '../src/plugins/registry'
 import { TEMENOS_VERSION } from '../src/version'
 
@@ -42,6 +43,7 @@ describe('definePlugin: definition', () => {
   it('exposes what the plugin adds, for tmn add and tooling', () => {
     process.env.PAY_KEY = 'k-123456'
     const Payment = { table: 'payments' }
+    const sync = defineCommand({ name: 'sync', summary: 'Sync payments', run: () => undefined })
     const meta = definePlugin({
       name: 'pay',
       temenos: '^0.0',
@@ -49,7 +51,7 @@ describe('definePlugin: definition', () => {
       provides: Sms,
       tables: [Payment],
       events: { PaymentCaptured: 'pay.payment.captured' },
-      commands: ['pay:sync'],
+      commands: [sync],
       setup: ({ provide }) => provide(Sms, { send: async () => undefined }),
     })().pluginMeta
     delete process.env.PAY_KEY
@@ -60,7 +62,7 @@ describe('definePlugin: definition', () => {
       env: [{ name: 'PAY_KEY', secret: true }],
       tables: [Payment],
       events: { PaymentCaptured: 'pay.payment.captured' },
-      commands: ['pay:sync'],
+      commands: [sync],
     })
   })
 })

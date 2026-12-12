@@ -13,7 +13,9 @@ import {
   routesCommand,
 } from '../../src/cli/commands/inspect'
 import { newCommand } from '../../src/cli/commands/new'
+import { pluginCommand } from '../../src/cli/commands/plugin'
 import { buildCommand, devCommand, startCommand, testCommand } from '../../src/cli/commands/run'
+import { discoverPluginCommands } from '../../src/cli/plugin-commands'
 import { runCli } from '../../src/cli/runner'
 
 export const REPO = join(import.meta.dir, '../../../..')
@@ -51,7 +53,9 @@ export async function tmn(
       openapiCommand,
       dbCommand,
       ejectCommand,
+      pluginCommand,
     ],
+    discover: discoverPluginCommands,
     version: '0.0.0',
     cwd: options.cwd,
     tty: options.tty ?? false,

@@ -22,6 +22,20 @@ async function project(name: string, config?: string, sub?: string) {
   return sub ? join(dir, sub) : dir
 }
 
+describe('temenos/cli exports', () => {
+  it('are exactly what plugin and project authors may use', async () => {
+    const cli = await import('../src/cli')
+    expect(Object.keys(cli).sort()).toEqual(['CliError', 'defineCommand', 'defineProjectConfig'])
+    const command = { name: 'x', summary: 's', run: () => 1 }
+    expect(cli.defineCommand(command)).toBe(command)
+    expect(new cli.CliError('CODE', 'message')).toMatchObject({
+      code: 'CODE',
+      name: 'CliError',
+      exitCode: 1,
+    })
+  })
+})
+
 describe('defineProjectConfig()', () => {
   it('returns what it is given, typed', () => {
     const config = defineProjectConfig({ app: './src/main.ts', validation: 'zod' })

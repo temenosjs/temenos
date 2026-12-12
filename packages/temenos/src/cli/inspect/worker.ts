@@ -29,7 +29,17 @@ function findWorker(): string {
 export async function inspectApp<T extends Record<string, unknown>>(
   root: string,
   appFile: string,
-  mode: 'routes' | 'openapi' | 'ready' | 'migrations' | 'migrate' | 'seed' | 'table',
+  mode:
+    | 'routes'
+    | 'openapi'
+    | 'ready'
+    | 'migrations'
+    | 'migrate'
+    | 'seed'
+    | 'table'
+    | 'commands'
+    | 'run'
+    | 'plugin',
   extra?: string,
 ): Promise<T> {
   const child = Bun.spawn(

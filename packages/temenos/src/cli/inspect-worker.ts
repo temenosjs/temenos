@@ -151,6 +151,43 @@ if (mode === 'seed') {
   }
 }
 
+if (mode === 'plugin') {
+  // `tmn plugin check`: what the plugin functions exported from the entry file declare
+  try {
+    const loaded = (await import(pathToFileURL(file as string).href)) as Record<string, unknown>
+    const key = Symbol.for('temenos.plugin')
+    const plugins = Object.entries(loaded).flatMap(([exported, value]) => {
+      const definition = (value as Record<symbol, unknown> | undefined)?.[key] as
+        | Record<string, unknown>
+        | undefined
+      if (typeof value !== 'function' || !definition) return []
+      const env = (definition.env ?? {}) as Record<string, { secret?: boolean }>
+      const provides = ([] as { name: string }[]).concat((definition.provides ?? []) as never)
+      const commands = (definition.commands ?? []) as { name: string; summary?: string }[]
+      return [
+        {
+          export: exported,
+          name: definition.name,
+          temenos: definition.temenos ?? null,
+          provides: provides.map((p) => p.name),
+          env: Object.entries(env).map(([name, schema]) => ({
+            name,
+            secret: schema.secret === true,
+          })),
+          options: Object.keys(
+            ((definition.options ?? {}) as { properties?: object }).properties ?? {},
+          ),
+          commands: commands.map((c) => ({ name: c.name, summary: c.summary ?? '' })),
+          events: Object.keys((definition.events ?? {}) as object),
+        },
+      ]
+    })
+    emit({ plugins })
+  } catch (error) {
+    emit({ error: 'PLUGIN_FAILED', message: failure(error) })
+  }
+}
+
 let app: { handle(request: Request): Promise<Response> | Response } | undefined
 try {
   const loaded = (await import(pathToFileURL(file as string).href)) as Record<string, unknown>
@@ -165,7 +202,86 @@ try {
 }
 
 const target = app as NonNullable<typeof app>
-if (mode === 'routes') {
+
+/** The commands the plugins used by the app add, from the app's store (nothing is started). */
+function pluginCommands(): { plugin: string; commands: import('./runner').Command[] }[] {
+  const prefix = 'temenos:commands:'
+  const store = (target as unknown as { store: Record<string, unknown> }).store ?? {}
+  return Object.entries(store)
+    .filter(([key]) => key.startsWith(prefix))
+    .map(([key, commands]) => ({ plugin: key.slice(prefix.length), commands: commands as never }))
+}
+if (mode === 'commands') {
+  emit({
+    plugins: pluginCommands().map(({ plugin, commands }) => ({
+      name: plugin,
+      commands: commands.map((c) => ({
+        name: c.name,
+        summary: c.summary,
+        usage: c.usage ?? null,
+        flags: c.flags ?? {},
+      })),
+    })),
+  })
+} else if (mode === 'run') {
+  const request = JSON.parse(process.argv[4] as string) as {
+    plugin: string
+    command: string
+    args: string[]
+    flags: Record<string, string | boolean | undefined>
+    json: boolean
+    yes: boolean
+    cwd: string
+    config: Record<string, unknown>
+  }
+  const command = pluginCommands()
+    .find((p) => p.plugin === request.plugin)
+    ?.commands.find((c) => c.name === request.command)
+  if (!command)
+    emit({
+      error: 'UNKNOWN_COMMAND',
+      message: `the plugin '${request.plugin}' has no command '${request.command}'.`,
+    })
+  const printed: string[] = []
+  const logged: string[] = []
+  const refuse = () => {
+    throw new Error('a plugin command cannot ask questions: take its answers from flags')
+  }
+  const ctx = {
+    args: request.args,
+    flags: request.flags,
+    cwd: request.cwd,
+    json: request.json,
+    yes: request.yes,
+    interactive: false,
+    ask: { select: refuse, confirm: refuse, close: () => undefined },
+    config: request.config,
+    project: () => {
+      if (!request.config.file)
+        throw Object.assign(new Error('this folder is not inside a Temenos project'), {
+          name: 'CliError',
+          code: 'NO_PROJECT',
+        })
+      return request.config
+    },
+    print: (text: string) => {
+      if (!request.json) printed.push(text)
+    },
+    log: (text: string) => void logged.push(text),
+  }
+  try {
+    const result = await (command as import('./runner').Command).run(ctx as never)
+    emit({ result: result ?? null, printed, logged })
+  } catch (error) {
+    const e = error as { name?: string; code?: string; message?: string }
+    emit({
+      error: e?.name === 'CliError' && e.code ? e.code : 'COMMAND_FAILED',
+      message: e?.message ?? String(error),
+      printed,
+      logged,
+    })
+  }
+} else if (mode === 'routes') {
   emit({ routes: describeRoutes(target as never) })
 } else if (mode === 'openapi') {
   const path = specPathOf(target as never)

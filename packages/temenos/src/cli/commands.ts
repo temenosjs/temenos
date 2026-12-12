@@ -4,6 +4,7 @@ import { ejectCommand } from './commands/eject'
 import { genCommand } from './commands/gen'
 import { doctorCommand, graphCommand, openapiCommand, routesCommand } from './commands/inspect'
 import { newCommand } from './commands/new'
+import { pluginCommand } from './commands/plugin'
 import { buildCommand, devCommand, startCommand, testCommand } from './commands/run'
 import type { Command } from './runner'
 
@@ -23,4 +24,5 @@ export const commands: readonly Command[] = [
   openapiCommand,
   dbCommand,
   ejectCommand,
+  pluginCommand,
 ]

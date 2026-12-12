@@ -265,7 +265,7 @@ describe('tmn new', () => {
   it.each([
     [[], /where/],
     [['Bad_Name'], /not a usable app name/],
-    [['plugin'], /not available yet/],
+    [['plugin'], /name the plugin/],
   ])('refuses the folder %j', async (args, message) => {
     const r = await run(['new', ...args, '--json'])
     expect(r.code).toBe(2)

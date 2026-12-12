@@ -1,0 +1,32 @@
+{
+  "name": "temenos-plugin-{{name}}",
+  "version": "0.1.0",
+  "description": "{{title}} plugin for Temenos",
+  "type": "module",
+  "keywords": ["temenos-plugin", "temenos", "elysia"],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist", "README.md"],
+  "engines": { "bun": ">=1.2" },
+  "sideEffects": false,
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "check": "tmn plugin check",
+    "build": "rm -rf dist && bun build ./src/index.ts --outdir dist --target bun --packages external && tsc -p tsconfig.build.json"
+  },
+  "peerDependencies": {
+    "elysia": "^1.4",
+    "temenos": "{{range}}"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4",
+    "elysia": "^1.4",
+    "temenos": "{{range}}",
+    "typescript": "^7"
+  }
+}

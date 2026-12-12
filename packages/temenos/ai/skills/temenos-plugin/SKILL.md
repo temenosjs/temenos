@@ -35,11 +35,12 @@ the current `definePlugin` fields.
 
 ## 4. Test
 
-- Feature plugins: `testPlugin(myPlugin(options))` — routes, events, jobs.
+- Feature plugins: `testApp(createApp().use(myPlugin(options)))` from `temenos/testing` — routes, events, jobs (the generated `src/<name>.test.ts` shows it).
 - Provider plugins: run the shared contract suite, e.g.
   `runContractSuite(Sms, () => myProvider(...))` from `temenos/testing/contracts`, with a
   recorded/fake HTTP layer — never call real paid APIs in tests without the user's say-so.
-- `tmn plugin check` must pass (version range, peer deps, namespacing, build, tests).
+- `tmn plugin check` must pass (package.json keyword and peer dependencies, the `temenos` range, the four files, secrets marked).
+- A command for the user's terminal: `commands: [defineCommand({ name, summary, flags, run(ctx) })]` with `defineCommand` and `CliError` from `temenos/cli`; it runs as `tmn <plugin name> <command>` (it cannot prompt: use flags).
 
 ## 5. Package (when publishing)
 

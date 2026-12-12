@@ -38,6 +38,27 @@ export interface CommandContext {
   log(text: string): void
 }
 
+/**
+ * Declares a CLI command (the commands of a plugin go in `definePlugin({ commands })`). Returns it unchanged,
+ * so its `flags` and `run` are checked against `Command`.
+ *
+ * @example
+ * import { defineCommand } from 'temenos/cli'
+ *
+ * export const reconcile = defineCommand({
+ *   name: 'reconcile',
+ *   summary: 'Match captured payments with the bank file',
+ *   flags: { day: { type: 'string', description: 'the day to reconcile, YYYY-MM-DD' } },
+ *   async run(ctx) {
+ *     ctx.print('reconciled')
+ *     return { matched: 0 }
+ *   },
+ * })
+ */
+export function defineCommand(command: Command): Command {
+  return command
+}
+
 export interface Command {
   name: string
   /** One line for the command list. */
@@ -57,6 +78,11 @@ export interface RunOptions {
   tty: boolean
   stdout: (text: string) => void
   stderr: (text: string) => void
+  /**
+   * More commands that depend on the project (the commands of its plugins). Asked once, with the folder
+   * `tmn` runs in, when the name is not in `commands` or the command list is shown.
+   */
+  discover?: (cwd: string) => Promise<readonly Command[]>
   /** Where answers to questions are read from. Default: the process's stdin. */
   stdin?: NodeJS.ReadableStream
 }
@@ -105,7 +131,7 @@ ${lines.length ? `\nFlags:\n${lines.join('\n')}\n` : ''}`
  * `0` done, `1` the command failed, `2` wrong usage.
  */
 export async function runCli(argv: readonly string[], options: RunOptions): Promise<number> {
-  const { commands, stdout, stderr } = options
+  const { stdout, stderr } = options
   // the global flags are read first so `--json` also shapes a usage error
   const first = parseArgs({
     args: [...argv],
@@ -133,6 +159,14 @@ export async function runCli(argv: readonly string[], options: RunOptions): Prom
 
   try {
     const name = first.positionals[0]
+    const cwdFlag = typeof first.values.cwd === 'string' ? first.values.cwd : options.cwd
+    let commands = options.commands
+    const withPlugins = async () => {
+      if (commands === options.commands && options.discover)
+        commands = [...commands, ...(await options.discover(cwdFlag))]
+    }
+    if (name !== undefined && !commands.some((c) => c.name === name)) await withPlugins()
+    if (name === undefined || first.values.help === true) await withPlugins()
     if (first.values.version === true) {
       stdout(
         json

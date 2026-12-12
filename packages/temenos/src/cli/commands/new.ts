@@ -5,6 +5,7 @@ import { CliError } from '../errors'
 import type { Choice } from '../prompts'
 import type { Command, CommandContext } from '../runner'
 import { readTemplate, type TemplateFile, templatesRoot } from '../templates'
+import { newPlugin } from './plugin'
 
 /** What `tmn new` asks, in this order, with the values each question accepts. */
 const QUESTIONS = {
@@ -175,7 +176,8 @@ export const newCommand: Command = {
   usage:
     'new <folder> [--database postgres|none] [--auth better-auth|jwt|none] [--queue pg-boss|bullmq|none]\n' +
     '        [--cache redis|none] [--mail resend|none] [--validation typebox|zod] [--no-docs]\n' +
-    '        [--install] [--no-git] [--yes] [--json]',
+    '        [--install] [--no-git] [--yes] [--json]\n' +
+    '  new plugin <name> [--install] [--no-git]',
   flags: {
     database: { type: 'string', description: 'postgres (default) or none' },
     auth: { type: 'string', description: 'better-auth (default), jwt or none' },
@@ -189,6 +191,7 @@ export const newCommand: Command = {
     'no-git': { type: 'boolean', description: 'do not run git init' },
   },
   async run(ctx) {
+    if (ctx.args[0] === 'plugin') return newPlugin(ctx, ctx.args[1])
     const folder = ctx.args[0]
     if (!folder)
       throw new CliError(
@@ -198,12 +201,6 @@ export const newCommand: Command = {
       )
     const dir = resolve(ctx.cwd, folder)
     const name = basename(dir)
-    if (name === 'plugin')
-      throw new CliError(
-        'USAGE',
-        "'tmn new plugin <name>' is not available yet; choose another name for the app.",
-        2,
-      )
     if (!NAME.test(name))
       throw new CliError(
         'USAGE',

@@ -27,7 +27,8 @@ Every field except `name` is optional.
 | `jobs` | Jobs and cron definitions, mounted with the plugin |
 | `health` | Return `false` or throw when the plugin's dependency is down; it gets the same context as `setup`. `/ready` answers 503 while it fails ([operations](operations.md)) |
 | `setup`, `onStart`, `onStop` | Lifecycle (below) |
-| `tables`, `events`, `commands` | Kept with the plugin; the database, event system and CLI connect to them in later releases |
+| `commands` | CLI commands made with `defineCommand` from `temenos/cli`. They run as `tmn <plugin name> <command>` in an app that uses the plugin ([CLI](cli.md)) |
+| `tables`, `events` | Kept with the plugin; the database and event system connect to them in later releases |
 
 ## Testing a provider
 

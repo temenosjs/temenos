@@ -1,6 +1,7 @@
 import { Value } from '@sinclair/typebox/value'
 import { type AnyElysia, Elysia, type t } from 'elysia'
 import { TypeCompiler } from 'elysia/type-system'
+import type { Command } from '../cli/runner'
 import { defineEnv, type Env } from '../env'
 import { getEnvMeta } from '../env/define-env'
 import { TemenosConfigError } from '../errors/config-error'
@@ -8,6 +9,11 @@ import type { Logger } from '../logger/logger'
 import { TEMENOS_VERSION } from '../version'
 import type { Contract, ImplementationOf } from './contracts'
 import { currentRegistry, provide, type Registry, registryOf } from './registry'
+
+/** Where a plugin's commands are kept in the app's store, for the CLI (`<prefix><plugin name>`). */
+export const COMMANDS_KEY = 'temenos:commands:'
+/** The property of a plugin function that holds its definition, for `tmn plugin check`. */
+export const PLUGIN_DEFINITION = Symbol.for('temenos.plugin')
 
 type TProperties = Parameters<typeof t.Object>[0]
 type TObjectSchema = ReturnType<typeof t.Object>
@@ -63,8 +69,11 @@ export interface PluginDefinition<
   onStart?: (ctx: PluginContext<Schema['static'], Env<EnvSchema>>) => unknown
   /** Runs when the app stops, in reverse start order. */
   onStop?: (ctx: PluginContext<Schema['static'], Env<EnvSchema>>) => unknown
-  /** CLI commands the plugin adds (connected by the CLI). */
-  commands?: readonly unknown[]
+  /**
+   * CLI commands the plugin adds, made with `defineCommand` from `temenos/cli`. They run as
+   * `tmn <plugin name> <command name>` in an app that uses the plugin.
+   */
+  commands?: readonly Command[]
 }
 
 /** What a plugin adds, for `tmn add` and tooling. */
@@ -75,7 +84,7 @@ export interface PluginMeta {
   readonly env: readonly { name: string; secret: boolean }[]
   readonly tables: readonly unknown[]
   readonly events: Readonly<Record<string, unknown>>
-  readonly commands: readonly unknown[]
+  readonly commands: readonly Command[]
 }
 
 let instanceId = 0
@@ -165,7 +174,9 @@ export function definePlugin<
   assertName(definition.name)
   const provides = asList(definition.provides)
 
-  return (options?: Partial<Schema['static']>): Routes & { readonly pluginMeta: PluginMeta } => {
+  const factory = (
+    options?: Partial<Schema['static']>,
+  ): Routes & { readonly pluginMeta: PluginMeta } => {
     assertVersion(definition.name, definition.temenos)
     const resolved = resolveOptions(
       definition.name,
@@ -248,6 +259,10 @@ export function definePlugin<
         if (registry) await start(registry)
       })
 
+    // The CLI reads the commands of the plugins an app uses from the app's store, without starting it.
+    if (definition.commands?.length)
+      plugin = plugin.state(`${COMMANDS_KEY}${definition.name}`, definition.commands as never)
+
     const meta: PluginMeta = {
       name: definition.name,
       temenos: definition.temenos,
@@ -261,4 +276,7 @@ export function definePlugin<
       readonly pluginMeta: PluginMeta
     }
   }
+  // `tmn plugin check` reads the definition from the factory without calling it
+  Object.defineProperty(factory, PLUGIN_DEFINITION, { value: definition })
+  return factory
 }

@@ -176,6 +176,56 @@ needs `src/database/db.ts`. Run your tests afterwards, and format the new code w
 
 Add `templates` to your formatter's ignore list: the template files hold `{{placeholders}}` and are not valid TypeScript.
 
+## Writing a plugin: `tmn new plugin`, `tmn plugin check`
+
+`tmn new plugin <name>` creates `temenos-plugin-<name>/`, a package ready to publish: `package.json` (keyword `temenos-plugin`,
+`temenos` and `elysia` as peer dependencies, the built files in `dist/`), `src/index.ts` with the `definePlugin` call, the same
+four files as a module (`src/<name>.schema.ts`, `.service.ts`, `.routes.ts`, `.test.ts`), a README and the TypeScript configs.
+It has one public route, one option (`prefix`), one command and two passing tests, so there is something to run. `--install`
+runs `bun install`, `--no-git` skips `git init`.
+
+`tmn plugin check [dir]` (in the plugin's folder) says whether it is a well-formed plugin, one line per check:
+
+- `package-json`: the keyword, `temenos` and `elysia` as peer dependencies and not as dependencies, `exports['.']` with
+  `import` and `types`, `"type": "module"`, `dist` in `files`.
+- `definition`: `src/index.ts` loads and exports `definePlugin(...)`; the plugin declares the `temenos` range it works with;
+  command names are lower-case words joined by `-` and not repeated. Advice (a warning, not a failure): an environment variable
+  named like a key, secret, token or password that is not marked `secret: true`, a command without a summary, and a
+  `temenos` range that differs from the peer dependency.
+- `package-name`: the package is named for the plugin (`temenos-plugin-<name>`).
+- `plugin-files`: the four files exist next to `src/index.ts`.
+
+A failing check exits 1 with `PLUGIN_CHECK_FAILED`, and `--json` lists every check in `error.details.checks`.
+
+### Commands a plugin adds
+
+```ts
+import { definePlugin } from 'temenos'
+import { defineCommand } from 'temenos/cli'
+
+export const fines = definePlugin({
+  name: 'fines',
+  commands: [
+    defineCommand({
+      name: 'total',
+      summary: 'Add up the fines of some days',
+      flags: { member: { type: 'string', description: 'only this member' } },
+      run(ctx) {
+        ctx.print(`days: ${ctx.args[0]}`)
+        return { days: Number(ctx.args[0]) }
+      },
+    }),
+  ],
+})
+```
+
+In an app that uses the plugin, `tmn fines total 5 --member m-1` runs it, and `tmn fines --help` lists the plugin's commands.
+`tmn` finds them by loading the app (nothing is started, so no database is needed). The command runs in that app's process, so it
+can import the app's own code. It gets the same `ctx` as built-in commands, except that it cannot ask questions (`ctx.interactive`
+is always `false`: take answers from flags), and what it prints appears when it finishes. Return a value for `--json`, and throw
+`new CliError('CODE', 'message')` (from `temenos/cli`) for a failure with a code of your own; any other error is `COMMAND_FAILED`.
+A plugin whose name is also a built-in command (`db`, `gen`, ...) is not reachable: choose another name.
+
 ## Flags every command has
 
 | Flag | Does |
@@ -231,4 +281,5 @@ Paths are relative to the config file.
 | `NO_DATABASE_URL` | `migrate` found no `DATABASE_URL` | Set it in `.env` |
 | `SEED_FAILED` | A seed threw; the message names it and `error.details.ran` lists the seeds that finished | Fix the seed |
 | `NOT_A_RESOURCE` / `CANNOT_EJECT` | `tmn eject` found no `resource()` in the module, or an option it cannot read | The message names the file and the option |
+| `PLUGIN_CHECK_FAILED` | A `tmn plugin check` check failed | Read the lines marked `FAIL` |
 | `USAGE` (exit 2) | Unknown command or flag | `tmn --help` |
