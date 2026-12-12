@@ -42,6 +42,9 @@ test -f "$APP_DIR/AGENTS.md" && test "$(cat "$APP_DIR/CLAUDE.md")" = "@AGENTS.md
 (cd "$APP_DIR" && bun ../node_modules/.bin/tmn ai update --json | grep -q '"applied":false')
 (cd "$APP_DIR" && bun ../node_modules/.bin/tmn ai update --yes --json | grep -q '"applied":true')
 grep -q 'cache redis' "$APP_DIR/AGENTS.md"
+# the MCP server answers an initialize on stdin and lists its tools
+printf '%s\n%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"1"}}}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
+  | (cd "$APP_DIR" && bun ../node_modules/.bin/tmn mcp) | grep -q '"name":"gen_module"'
 test -f "$APP_DIR/drizzle.config.ts" && test -f "$APP_DIR/temenos.lock.json"
 (cd "$APP_DIR" && bun ../node_modules/.bin/tmn upgrade --json | grep -q '"ok":true')
 (cd "$OUT/app" && bun node_modules/.bin/tmn new plugin ledger --no-git --json | grep -q '"ok":true')

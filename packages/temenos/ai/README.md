@@ -29,4 +29,4 @@ the new-app skill is run. Change the API, change the kit, and that test tells yo
 `llms.txt` and `llms-full.txt` sit next to this folder in the package: generated from `docs/guides` at build time by
 `scripts/llms.ts` (the index, and every guide with its tested code inlined), so they describe the installed version.
 `tmn ai install|update` (re)writes it: `AGENTS.md` only between its `temenos:begin`/`temenos:end` markers, the skills whole.
-Not built yet (Phase 7): `tmn mcp`; the kit already names it.
+`tmn mcp` serves the same operations to MCP clients (`src/cli/mcp/`).

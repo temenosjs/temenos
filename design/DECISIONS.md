@@ -2457,3 +2457,36 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
   to be missing.
 - Not done: plugin-shipped skills installed by `tmn add` (next tasks), `tmn doctor` warning about an out-of-date kit, removing a
   skill the kit no longer ships (an update only adds and changes).
+
+## ADR-075: `tmn mcp` is a small stdio server written here, tested against the official client (Phase 7)
+
+- Status: accepted. DESIGN §22 names the command and eight tools; the tool names below beyond those eight are an extension, marked
+  for the owner's review. No change to the TypeScript API of `temenos`.
+- Verified against `@modelcontextprotocol/sdk` 1.32.2 (installed in a scratch folder and read, not recalled): newline-delimited
+  JSON-RPC on stdio; latest protocol `2025-11-25` (also `2025-06-18`, `2025-03-26`, `2024-11-05`); `initialize` answers the client's
+  version when supported, else the latest; `tools/list` returns `{ name, description, inputSchema (type object), annotations }`;
+  `tools/call` returns `{ content, structuredContent?, isError? }` and tool failures belong in `isError`, protocol errors are for an
+  unknown tool or method.
+- Decisions:
+  1. **No SDK at run time.** The SDK depends on express, hono, jose, ajv, zod and about a dozen more, for HTTP transports and features
+     (resources, prompts, sampling, tasks) that a tool server does not use; `temenos` installs into every user's project. The part we
+     need is ~150 lines (`src/cli/mcp/protocol.ts`, no dependency, knows nothing about `tmn`). **The SDK is a devDependency only**:
+     `test/cli-mcp.test.ts` connects its `Client` over stdio to a real `tmn mcp` process, so the protocol is proven against the
+     reference implementation, not against our reading of it. If the protocol grows beyond tools, reconsider.
+  2. **A tool is one `tmn` command run in process with `--json`**; its answer is the command's own envelope as `structuredContent`
+     and text, `isError` when `ok` is false. One mapping table (`src/cli/mcp/tools.ts`), checked against the real command flags by
+     a test, so a renamed flag fails a test and not an agent.
+  3. **Safety by construction:** no tool takes a folder (it runs in the project `tmn mcp` was started in); no `dev`/`start`/`new`/
+     `eject`; `add_plugin`/`remove_plugin` preview unless `apply: true`; `db_migrate`/`db_seed`/`remove_plugin` carry
+     `destructiveHint`, read-only ones `readOnlyHint`; calls run one at a time (they share the project and this process's
+     environment). A wrong argument is a tool error that names the problem, so the model corrects it.
+  4. **Extension beyond the eight tools of DESIGN §22:** `gen_job`, `gen_event`, `gen_error`, `gen_guard`, `remove_plugin`, `graph`,
+     `db_generate`, `db_seed`. `db_migrate` is useless without `db_generate`, and the skills use the others; all are existing
+     commands. Say if any should go.
+- Proof: `test/cli-mcp.test.ts` (13 tests): protocol cases in process (version negotiation, notifications, ping, parse and batch
+  errors, argument checks, a stream split mid-line); the tool table against the command flags; the SDK client against a spawned
+  `tmn mcp` (initialize, list, gen_module, routes, doctor, run_tests, an error as isError, add_plugin preview, concurrent calls);
+  `pack:smoke` runs `tmn mcp` from the installed tarball.
+- Not done: refusing `db_migrate` on a non-local `DATABASE_URL` in the server itself (the description and annotation ask the agent
+  and client to confirm; the CLI has no such guard either); output paging for a very large `openapi` document; `.mcp.json` written
+  by `tmn new` (each agent has its own config file).

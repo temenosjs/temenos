@@ -68,6 +68,7 @@
   },
   "devDependencies": {
     "@elysiajs/eden": "^1.4.9",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@react-email/render": "^2.3.2",
     "@types/react": "^19.3.3",
     "better-auth": "^1.7.30",

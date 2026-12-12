@@ -4,6 +4,7 @@ import { dbCommand } from './commands/db'
 import { ejectCommand } from './commands/eject'
 import { genCommand } from './commands/gen'
 import { doctorCommand, graphCommand, openapiCommand, routesCommand } from './commands/inspect'
+import { mcpCommand } from './commands/mcp'
 import { newCommand } from './commands/new'
 import { pluginCommand } from './commands/plugin'
 import { buildCommand, devCommand, startCommand, testCommand } from './commands/run'
@@ -29,4 +30,5 @@ export const commands: readonly Command[] = [
   pluginCommand,
   upgradeCommand,
   aiCommand,
+  mcpCommand,
 ]

@@ -271,6 +271,31 @@ They are the same operation.
 
 The agents also read `node_modules/temenos/llms.txt` and `llms-full.txt`, which ship with the package.
 
+## `tmn mcp`
+
+Starts a Model Context Protocol server on stdin and stdout, for AI agents that support MCP. It runs in your project folder
+(or `--cwd <folder>`) and offers the commands above as tools, so an agent calls `gen_module` instead of typing a command line.
+
+```json
+{ "mcpServers": { "temenos": { "command": "bunx", "args": ["tmn", "mcp"] } } }
+```
+
+| Tool | Runs |
+|---|---|
+| `gen_module`, `gen_resource`, `gen_job`, `gen_event`, `gen_error`, `gen_guard` | `tmn gen ...` |
+| `add_plugin`, `remove_plugin` | `tmn add`, `tmn remove`: only a preview until `apply` is `true` |
+| `routes`, `graph`, `doctor`, `openapi` | the commands of the same name (read-only) |
+| `db_generate`, `db_migrate`, `db_seed` | `tmn db ...` |
+| `run_tests` | `tmn test` |
+
+- Each tool returns the command's own `--json` answer, as structured content and as text: `{ ok, data }`, or
+  `{ ok: false, error: { code, message } }` with the call marked as an error so the agent can read it and correct itself.
+- A tool takes no folder, so it cannot leave the project. There is no tool for `dev`, `start`, `eject` or `new`.
+- Calls run one at a time. A wrong argument is answered with what is wrong with it, not a protocol error.
+- `db_migrate` changes the database named by `DATABASE_URL`: the agent is told to ask you first unless it is local, and the
+  tool is marked destructive so your client can ask too.
+- The server speaks MCP protocol versions `2025-11-25` down to `2024-11-05` and has no dependency.
+
 ## Flags every command has
 
 | Flag | Does |
