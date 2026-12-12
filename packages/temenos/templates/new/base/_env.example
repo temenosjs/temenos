@@ -1,0 +1,21 @@
+# Copy to .env and fill in. Bun loads .env on its own.
+PORT=3000
+# @if database=postgres
+DATABASE_URL=postgres://postgres:postgres@localhost:5432/{{dbname}}
+# @end
+# @if auth=better-auth
+# at least 32 characters; for example: openssl rand -base64 32
+BETTER_AUTH_SECRET=
+BETTER_AUTH_URL=http://localhost:3000
+# @end
+# @if auth=jwt
+# at least 32 characters; for example: openssl rand -base64 32
+JWT_SECRET=
+# @end
+# @if redis=yes
+REDIS_URL=redis://localhost:6379
+# @end
+# @if mail=resend
+RESEND_API_KEY=
+MAIL_FROM=
+# @end

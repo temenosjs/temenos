@@ -8,3 +8,5 @@ coverage/
 .DS_Store
 
 !.env.test
+
+packages/temenos/test/.generated/

@@ -1,4 +1,5 @@
+import { newCommand } from './commands/new'
 import type { Command } from './runner'
 
 /** Every command `tmn` knows. Each task of Phase 6 adds its own here. */
-export const commands: readonly Command[] = []
+export const commands: readonly Command[] = [newCommand]

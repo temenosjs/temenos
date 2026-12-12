@@ -1,0 +1,259 @@
+import { existsSync } from 'node:fs'
+import { mkdir, readdir, writeFile } from 'node:fs/promises'
+import { basename, dirname, join, relative, resolve } from 'node:path'
+import { CliError } from '../errors'
+import type { Choice } from '../prompts'
+import type { Command, CommandContext } from '../runner'
+import { readTemplate, type TemplateFile, templatesRoot } from '../templates'
+
+/** What `tmn new` asks, in this order, with the values each question accepts. */
+const QUESTIONS = {
+  database: { ask: 'Database?', values: ['postgres', 'none'] },
+  auth: { ask: 'Authentication?', values: ['better-auth', 'jwt', 'none'] },
+  queue: { ask: 'Background jobs?', values: ['pg-boss', 'bullmq', 'none'] },
+  cache: { ask: 'Cache?', values: ['redis', 'none'] },
+  mail: { ask: 'Email?', values: ['resend', 'none'] },
+  validation: { ask: 'Schema library?', values: ['typebox', 'zod'] },
+} as const
+
+type Key = keyof typeof QUESTIONS
+export type NewAnswers = Record<Key, string> & { docs: 'yes' | 'no' }
+
+/** Choices that cannot work without a database. */
+const NEEDS_DATABASE: Readonly<Record<string, readonly string[]>> = {
+  auth: ['better-auth'],
+  queue: ['pg-boss'],
+}
+
+const LABELS: Readonly<Record<string, string>> = {
+  postgres: 'postgres (Drizzle)',
+  'better-auth': 'better-auth (needs a database)',
+  jwt: 'jwt (bearer tokens)',
+  'pg-boss': 'pg-boss (on your Postgres, needs a database)',
+  bullmq: 'bullmq (on Redis)',
+  redis: 'redis (shared cache and rate limits)',
+  resend: 'resend',
+  none: 'none',
+}
+
+const NAME = /^[a-z][a-z0-9-]*$/
+const PACKAGE_VERSION = '^0'
+
+function choicesFor(key: Key, database: string): Choice[] {
+  return QUESTIONS[key].values
+    .filter((value) => database !== 'none' || !NEEDS_DATABASE[key]?.includes(value))
+    .map((value) => ({ value, label: LABELS[value] ?? value }))
+}
+
+function defaultFor(key: Key, database: string): string {
+  const defaults: Record<Key, string> = {
+    database: 'postgres',
+    auth: 'better-auth',
+    queue: 'pg-boss',
+    cache: 'none',
+    mail: 'none',
+    validation: 'typebox',
+  }
+  const value = defaults[key]
+  return database === 'none' && NEEDS_DATABASE[key]?.includes(value) ? 'none' : value
+}
+
+async function resolveAnswers(ctx: CommandContext): Promise<NewAnswers> {
+  const answers: Partial<Record<Key, string>> = {}
+  for (const key of Object.keys(QUESTIONS) as Key[]) {
+    const given = ctx.flags[key]
+    const database = answers.database ?? 'postgres'
+    if (typeof given === 'string') {
+      if (!(QUESTIONS[key].values as readonly string[]).includes(given))
+        throw new CliError(
+          'USAGE',
+          `--${key} must be one of ${QUESTIONS[key].values.join(', ')}, not '${given}'.`,
+          2,
+        )
+      if (database === 'none' && NEEDS_DATABASE[key]?.includes(given))
+        throw new CliError('USAGE', `--${key} ${given} needs a database: drop --database none.`, 2)
+      answers[key] = given
+    } else if (ctx.interactive) {
+      answers[key] = await ctx.ask.select(
+        QUESTIONS[key].ask,
+        choicesFor(key, database),
+        defaultFor(key, database),
+      )
+    } else {
+      answers[key] = defaultFor(key, database)
+    }
+  }
+  if (ctx.flags.docs === true && ctx.flags['no-docs'] === true)
+    throw new CliError('USAGE', 'use either --docs or --no-docs, not both.', 2)
+  let docs: boolean
+  if (ctx.flags.docs === true) docs = true
+  else if (ctx.flags['no-docs'] === true) docs = false
+  else if (ctx.interactive) docs = await ctx.ask.confirm('Serve the API reference at /docs?', true)
+  else docs = true
+  return { ...(answers as Record<Key, string>), docs: docs ? 'yes' : 'no' }
+}
+
+/** The `package.json` of a new app: only what the chosen options need. */
+export function packageJson(name: string, a: NewAnswers): string {
+  const dependencies: Record<string, string> = {
+    temenos: PACKAGE_VERSION,
+    elysia: '^1.4',
+    '@sinclair/typebox': '^0.34',
+  }
+  if (a.database !== 'none') {
+    dependencies['@temenos/drizzle'] = PACKAGE_VERSION
+    dependencies['drizzle-orm'] = '^0.45'
+  }
+  if (a.auth === 'better-auth') {
+    dependencies['@temenos/better-auth'] = PACKAGE_VERSION
+    dependencies['better-auth'] = '^1.7'
+  }
+  if (a.auth === 'jwt') dependencies['@temenos/jwt'] = PACKAGE_VERSION
+  if (a.queue !== 'none') dependencies[`@temenos/${a.queue}`] = PACKAGE_VERSION
+  if (a.cache === 'redis') dependencies['@temenos/redis'] = PACKAGE_VERSION
+  if (a.mail === 'resend') dependencies['@temenos/resend'] = PACKAGE_VERSION
+  if (a.validation === 'zod') dependencies.zod = '^4'
+  const sorted = Object.fromEntries(
+    Object.entries(dependencies).sort(([x], [y]) => x.localeCompare(y)),
+  )
+  return `${JSON.stringify(
+    {
+      name,
+      private: true,
+      type: 'module',
+      scripts: {
+        dev: 'bun --watch src/main.ts',
+        start: 'bun src/main.ts',
+        test: 'bun test',
+        typecheck: 'tsc --noEmit',
+      },
+      dependencies: sorted,
+      devDependencies: { '@types/bun': '^1.4', typescript: '^7' },
+    },
+    null,
+    2,
+  )}\n`
+}
+
+/** Every file of a new app (not yet written). */
+export async function generateFiles(name: string, a: NewAnswers): Promise<TemplateFile[]> {
+  const values = {
+    ...a,
+    name,
+    title: name,
+    dbname: name.replaceAll('-', '_'),
+    redis: a.queue === 'bullmq' || a.cache === 'redis' ? 'yes' : 'no',
+  }
+  const root = join(templatesRoot(), 'new')
+  const folders = [
+    'base',
+    ...(a.database !== 'none' ? ['database'] : []),
+    ...(a.auth === 'better-auth' ? ['auth-better-auth'] : []),
+    ...(a.auth === 'jwt' ? ['auth-jwt'] : []),
+  ]
+  const files: TemplateFile[] = [{ path: 'package.json', content: packageJson(name, a) }]
+  for (const folder of folders) files.push(...(await readTemplate(join(root, folder), values)))
+  files.push({ path: 'src/modules/.gitkeep', content: '' })
+  if (a.database !== 'none') files.push({ path: 'src/database/migrations/.gitkeep', content: '' })
+  return files.sort((x, y) => x.path.localeCompare(y.path))
+}
+
+async function run(cmd: string[], cwd: string, quiet: boolean): Promise<boolean> {
+  try {
+    const child = Bun.spawn(cmd, { cwd, stdout: 'ignore', stderr: quiet ? 'ignore' : 'inherit' })
+    return (await child.exited) === 0
+  } catch {
+    return false
+  }
+}
+
+export const newCommand: Command = {
+  name: 'new',
+  summary: 'Create a new app',
+  usage:
+    'new <folder> [--database postgres|none] [--auth better-auth|jwt|none] [--queue pg-boss|bullmq|none]\n' +
+    '        [--cache redis|none] [--mail resend|none] [--validation typebox|zod] [--no-docs]\n' +
+    '        [--install] [--no-git] [--yes] [--json]',
+  flags: {
+    database: { type: 'string', description: 'postgres (default) or none' },
+    auth: { type: 'string', description: 'better-auth (default), jwt or none' },
+    queue: { type: 'string', description: 'pg-boss (default), bullmq or none' },
+    cache: { type: 'string', description: 'redis or none (default)' },
+    mail: { type: 'string', description: 'resend or none (default)' },
+    validation: { type: 'string', description: 'typebox (default) or zod' },
+    docs: { type: 'boolean', description: 'serve the API reference at /docs (default)' },
+    'no-docs': { type: 'boolean', description: 'do not serve the API reference' },
+    install: { type: 'boolean', description: 'run bun install afterwards' },
+    'no-git': { type: 'boolean', description: 'do not run git init' },
+  },
+  async run(ctx) {
+    const folder = ctx.args[0]
+    if (!folder)
+      throw new CliError(
+        'USAGE',
+        "tell me where: 'tmn new <folder>', for example 'tmn new library-api'.",
+        2,
+      )
+    const dir = resolve(ctx.cwd, folder)
+    const name = basename(dir)
+    if (name === 'plugin')
+      throw new CliError(
+        'USAGE',
+        "'tmn new plugin <name>' is not available yet; choose another name for the app.",
+        2,
+      )
+    if (!NAME.test(name))
+      throw new CliError(
+        'USAGE',
+        `'${name}' is not a usable app name: start with a letter and use lower-case letters, digits and '-' (for example 'library-api').`,
+        2,
+      )
+    if (existsSync(dir) && (await readdir(dir)).length > 0)
+      throw new CliError(
+        'DIRECTORY_NOT_EMPTY',
+        `${dir} already exists and is not empty. Choose another folder.`,
+      )
+
+    const answers = await resolveAnswers(ctx)
+    const files = await generateFiles(name, answers)
+    for (const file of files) {
+      const target = join(dir, file.path)
+      await mkdir(dirname(target), { recursive: true })
+      await writeFile(target, file.content)
+    }
+
+    const where = relative(ctx.cwd, dir) || '.'
+    let git = false
+    if (ctx.flags['no-git'] !== true) {
+      const inside = await run(['git', 'rev-parse', '--is-inside-work-tree'], dir, true)
+      git = !inside && (await run(['git', 'init', '-q'], dir, true))
+      if (!inside && !git)
+        ctx.log('git init did not work; the app is created without a repository.')
+    }
+    let installed = false
+    if (ctx.flags.install === true) {
+      ctx.log('bun install ...')
+      installed = await run(['bun', 'install'], dir, false)
+      if (!installed)
+        ctx.log('bun install failed: the app is created, run it again from the folder.')
+    }
+
+    const nextSteps = [
+      ...(where === '.' ? [] : [`cd ${where}`]),
+      ...(installed ? [] : ['bun install']),
+      'cp .env.example .env   # then fill in the values',
+      'bun run dev',
+    ]
+    ctx.print(`Created ${name} in ${where} (${files.length} files).`)
+    ctx.print(`\nNext:\n${nextSteps.map((step) => `  ${step}`).join('\n')}`)
+    return {
+      name,
+      dir,
+      answers,
+      files: files.map((f) => f.path),
+      git,
+      installed,
+      nextSteps,
+    }
+  },
+}

@@ -26,6 +26,11 @@ echo "→ installing into a project outside the workspace"
 cp -r "$ROOT/scripts/pack-smoke" "$OUT/app"
 (cd "$OUT/app" && bun install >/dev/null 2>&1)
 
+echo "→ running the packed CLI: tmn new"
+(cd "$OUT/app" && bun node_modules/.bin/tmn new "$OUT/generated-app" --no-git --json | grep -q '"ok":true')
+test -f "$OUT/generated-app/src/app.ts" && test -f "$OUT/generated-app/.gitignore" && test -f "$OUT/generated-app/.env.example"
+echo "  ok: the templates ship in the package and tmn new writes an app"
+
 if [ "$LIB_CHECK" = "--lib-check" ]; then
   echo "→ type-checking WITH lib check (our .d.ts files themselves)"
   errors=$(cd "$OUT/app" && bunx tsc --noEmit -p . 2>&1 | grep -E 'node_modules/(temenos|@temenos)' || true)

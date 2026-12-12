@@ -10,6 +10,42 @@ tmn <command> [arguments] [flags]
 Commands arrive task by task (`new`, `gen`, `add`, `dev`, `routes`, `doctor`, ...); `tmn --help`
 lists the ones your version has.
 
+## `tmn new <folder>`
+
+Creates an app: the fixed layout, the plugins you choose wired into `src/app.ts`, an env schema, a
+`.env.example`, and a test that boots the app and checks `/health`.
+
+```bash
+bunx tmn new library-api            # asks, on a terminal
+bunx tmn new library-api --yes      # takes every default, no questions
+bunx tmn new library-api --database postgres --auth jwt --queue none --mail resend --json
+```
+
+| Question | Flag | Choices (default first) |
+|---|---|---|
+| Database | `--database` | `postgres` (Drizzle), `none` |
+| Authentication | `--auth` | `better-auth`, `jwt`, `none` |
+| Background jobs | `--queue` | `pg-boss`, `bullmq`, `none` |
+| Cache | `--cache` | `none`, `redis` |
+| Email | `--mail` | `none`, `resend` |
+| Schema library | `--validation` | `typebox`, `zod` |
+| API reference at `/docs` | `--docs` / `--no-docs` | on |
+
+- `better-auth` and `pg-boss` need a database; they are not offered without one, and asking for them with
+  `--database none` is an error. Choosing `--database none` makes the defaults for both `none`.
+- Only what you choose is written: no unused plugin, env variable or file.
+- The folder name is the app name (lower-case letters, digits, `-`). A folder that has files in it is refused.
+- `git init` runs unless you pass `--no-git` (or the folder is already inside a repository).
+  `bun install` runs only with `--install`.
+- With `--json` the answer is `{ name, dir, answers, files, git, installed, nextSteps }`.
+
+The generated `src/modules/` is empty: add the first feature with the generator (a later command). The
+files come from templates that ship in the package (`templates/new`); `tmn eject templates` will copy
+them out so you can change them.
+
+For a Better Auth app the tables are in `src/auth/schema.ts`; creating them in the database comes with the
+`tmn db` commands.
+
 ## Flags every command has
 
 | Flag | Does |

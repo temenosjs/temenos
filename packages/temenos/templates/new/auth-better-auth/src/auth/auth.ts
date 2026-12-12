@@ -1,0 +1,22 @@
+import { betterAuth } from 'better-auth'
+import { drizzleAdapter } from 'better-auth/adapters/drizzle'
+import { env } from '../config/env'
+import { db } from '../database/db'
+import * as schema from './schema'
+
+// Say once what a user is; `user` in every handler, `role` and `access` follow it.
+declare module 'temenos' {
+  interface AuthUser {
+    email: string
+    name: string
+    role?: 'admin' | 'member'
+  }
+}
+
+// Better Auth, configured the way its own documentation describes. app.ts hands it to Temenos.
+export const auth = betterAuth({
+  database: drizzleAdapter(db, { provider: 'pg', schema }),
+  emailAndPassword: { enabled: true },
+  secret: env.BETTER_AUTH_SECRET,
+  baseURL: env.BETTER_AUTH_URL,
+})

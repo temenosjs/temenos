@@ -1,6 +1,7 @@
 import { parseArgs } from 'node:util'
 import { loadProjectConfig, type ResolvedProjectConfig } from './config'
 import { CliError } from './errors'
+import { createPrompter, type Prompter } from './prompts'
 
 export { CliError }
 
@@ -25,6 +26,8 @@ export interface CommandContext {
   readonly yes: boolean
   /** True only when a person is at a terminal and has not asked for `--json` or `--yes`: prompting is allowed. */
   readonly interactive: boolean
+  /** Questions for a person. Only call it when `interactive` is true; otherwise take the flags and defaults. */
+  readonly ask: Prompter
   /** The settings found for this folder, with defaults applied (`file` is `undefined` outside a project). */
   readonly config: ResolvedProjectConfig
   /** The project settings, or a `NO_PROJECT` error when this folder is not inside a Temenos project. */
@@ -54,6 +57,8 @@ export interface RunOptions {
   tty: boolean
   stdout: (text: string) => void
   stderr: (text: string) => void
+  /** Where answers to questions are read from. Default: the process's stdin. */
+  stdin?: NodeJS.ReadableStream
 }
 
 const GLOBAL = {
@@ -172,6 +177,16 @@ export async function runCli(argv: readonly string[], options: RunOptions): Prom
     const cwd = typeof parsed.values.cwd === 'string' ? parsed.values.cwd : options.cwd
     const config = await loadProjectConfig(cwd)
     const yes = parsed.values.yes === true
+    let prompter: Prompter | undefined
+    const prompts = (): Prompter => {
+      if (!prompter) prompter = createPrompter(options.stdin ?? process.stdin, stderr)
+      return prompter
+    }
+    const ask: Prompter = {
+      select: (q, c, d) => prompts().select(q, c, d),
+      confirm: (q, d) => prompts().confirm(q, d),
+      close: () => prompter?.close(),
+    }
     const context: CommandContext = {
       args: parsed.positionals.slice(1),
       flags: parsed.values as CommandContext['flags'],
@@ -180,6 +195,7 @@ export async function runCli(argv: readonly string[], options: RunOptions): Prom
       yes,
       interactive: options.tty && !json && !yes,
       config,
+      ask,
       project() {
         if (!config.file)
           throw new CliError(
@@ -193,7 +209,12 @@ export async function runCli(argv: readonly string[], options: RunOptions): Prom
       },
       log: (text) => stderr(`${text}\n`),
     }
-    const data = await command.run(context)
+    let data: unknown
+    try {
+      data = await command.run(context)
+    } finally {
+      ask.close()
+    }
     if (json) stdout(`${JSON.stringify({ ok: true, data: data ?? null })}\n`)
     return 0
   } catch (error) {

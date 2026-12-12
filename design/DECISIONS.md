@@ -2096,3 +2096,42 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
      (`temenos/cli`). `pack-smoke` imports `temenos/cli`.
 - Not done: no commands yet (the list is empty, so `tmn --help` says "none yet"); no `brand` setting (ADR-001, later);
   no shell completion; no colour; the `temenos` bin is the same file as `tmn`.
+
+## ADR-062: `tmn new` (Phase 6)
+
+- Status: accepted. No new public exports. Choices by the owner: own prompts on `node:readline`; templates are real
+  files with `{{placeholders}}`; no sample module, a passing smoke test; no install by default.
+- Decisions:
+  1. **Questions** (flag, default first): `--database postgres|none`, `--auth better-auth|jwt|none`,
+     `--queue pg-boss|bullmq|none`, `--cache none|redis`, `--mail none|resend`, `--validation typebox|zod`,
+     `--docs|--no-docs`. Not on a terminal, or with `--yes`/`--json`, every unanswered question takes its default;
+     on a terminal each is asked in that order. `better-auth` and `pg-boss` need a database: not offered without one,
+     an error when asked for with `--database none`, and their default becomes `none` then. Prompts are numbered lists
+     (number, name or Enter), written to stderr (`src/cli/prompts.ts`); the input ending means the defaults.
+  2. **Templates** live in `packages/temenos/templates/new/` (shipped, `files` in package.json): `base/`, `database/`,
+     `auth-better-auth/`, `auth-jwt/`. A file is filled by `renderTemplate`: lines `// @if key=value` / `@else` / `@end`
+     (also `#` comments) keep or drop blocks, `{{name}}` is replaced, and an unknown condition or name is an error.
+     `_gitignore` and `_env.example` are renamed on write (npm drops `.gitignore` from packages). `package.json` is built
+     in code (it needs sorted, computed dependencies). Biome ignores `templates/` (its import sorting moved the markers).
+  3. **Contents.** `src/main.ts`, `app.ts` (plugins in order, then modules), `config/env.ts`, `temenos.config.ts`,
+     `tsconfig.json`, `.env.example`, `.gitignore`, `README.md`, `test/app.test.ts` (boots the app with `testApp`, checks
+     `/health`); with a database `src/database/db.ts`, `schema.ts`, `migrations/`; Better Auth adds `src/auth/auth.ts`
+     (Drizzle adapter) and `schema.ts` (its four tables); JWT adds `src/auth/user.ts`. `src/modules/` is empty.
+     Dependencies use `^0` for `temenos` and `@temenos/*` (all 0.x match until 1.0), `elysia ^1.4`, `drizzle-orm ^0.45`,
+     `better-auth ^1.7`, `zod ^4`, `@sinclair/typebox ^0.34`.
+  4. **Name and folder.** The argument is a folder; the app name is its last part (`^[a-z][a-z0-9-]*$`; `plugin` is reserved
+     for the later `tmn new plugin`). A folder with files in it is `DIRECTORY_NOT_EMPTY`. `git init` unless `--no-git` or
+     already inside a work tree; `bun install` only with `--install`. First-run output: what was created and the next steps
+     (`cd`, `bun install`, `cp .env.example .env`, `bun run dev`); `--json` returns `{ name, dir, answers, files, git,
+     installed, nextSteps }`.
+  5. **Proof.** `test/cli-new.test.ts` generates three apps (defaults, no database, everything else), points their
+     `tsconfig` paths at this repository's sources, type-checks them with `tsc` and runs their own `bun test` (against the
+     test Postgres; skipped when it is down). A check against Better Auth's `getAuthTables` keeps the generated tables in
+     step with it. `pack-smoke` runs the packed `tmn new`.
+  6. New dev dependency of `temenos`: `better-auth` (only for that test and the type-check of generated apps).
+- Verified: Better Auth 1.7.30 `drizzleAdapter(db, { provider: 'pg', schema })` and its table fields (compared by a test);
+  `testApp`, `createApp({ docs })`, plugin options read from the plugin READMEs and compiled by the generated-app test.
+- Not done: no `drizzle.config.ts` or `drizzle-kit` (the `tmn db` task verifies drizzle-kit's API and adds them); the
+  Better Auth tables are not migrated for the user; the generated app is not run against a live Postgres with a real
+  sign-up; the AI kit (`AGENTS.md`, skills) is not written into the app yet (Phase 7, `--no-ai` then); no `tmn new plugin`;
+  no timezone question; no arrow-key menus.
