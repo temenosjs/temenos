@@ -2,7 +2,7 @@
 
 What Temenos ships so that any AI coding agent can build and grow an app correctly (DESIGN §22).
 This folder is part of the `temenos` package (`files: ["ai"]`); `tmn new` and `tmn ai install`
-copy it into a user's project.
+copy it into a user's project (`src/cli/ai-kit.ts`).
 
 ```
 AGENTS.app.md                      -> AGENTS.md in the project ({{placeholders}} filled by tmn new)
@@ -28,4 +28,5 @@ Rules for every file here:
 the new-app skill is run. Change the API, change the kit, and that test tells you what you missed.
 `llms.txt` and `llms-full.txt` sit next to this folder in the package: generated from `docs/guides` at build time by
 `scripts/llms.ts` (the index, and every guide with its tested code inlined), so they describe the installed version.
-Not built yet (Phase 7): `tmn ai` and `tmn mcp`; the kit already names them.
+`tmn ai install|update` (re)writes it: `AGENTS.md` only between its `temenos:begin`/`temenos:end` markers, the skills whole.
+Not built yet (Phase 7): `tmn mcp`; the kit already names it.

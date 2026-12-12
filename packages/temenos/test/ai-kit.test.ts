@@ -34,8 +34,8 @@ const pkg = JSON.parse(await readFile(join(import.meta.dir, '../package.json'), 
 const GLOBAL_FLAGS = ['json', 'yes', 'cwd', 'help', 'version']
 const flagsOf = (name: string) => Object.keys(commands.find((c) => c.name === name)?.flags ?? {})
 const allFlags = new Set([...GLOBAL_FLAGS, ...commands.flatMap((c) => Object.keys(c.flags ?? {}))])
-/** Commands the kit may name before they exist: the next tasks of Phase 7 add them, then this list shrinks. */
-const PLANNED = new Set(['ai', 'mcp'])
+/** Commands the kit may name before they exist: the next tasks of Phase 7 add them, then this list is empty. */
+const PLANNED = new Set(['mcp'])
 
 /** Every `tmn <command> ...` in the text, cut at the end of its code span, line, `&&`, `;` or `|`. */
 function tmnCalls(text: string) {

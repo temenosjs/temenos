@@ -37,6 +37,11 @@ grep -q '.use(loansRoutes)' "$APP_DIR/src/app.ts"
 grep -q '.use(redis(' "$APP_DIR/src/app.ts"
 (cd "$APP_DIR" && bun ../node_modules/.bin/tmn doctor --static --json | grep -q '"ok":true')
 (cd "$APP_DIR" && bun ../node_modules/.bin/tmn graph --json | grep -q '"ok":true')
+test -f "$APP_DIR/AGENTS.md" && test "$(cat "$APP_DIR/CLAUDE.md")" = "@AGENTS.md" && test -f "$APP_DIR/.claude/skills/temenos-debug/SKILL.md"
+# `tmn add redis` changed the stack: update shows it and changes nothing without --yes, then applies it
+(cd "$APP_DIR" && bun ../node_modules/.bin/tmn ai update --json | grep -q '"applied":false')
+(cd "$APP_DIR" && bun ../node_modules/.bin/tmn ai update --yes --json | grep -q '"applied":true')
+grep -q 'cache redis' "$APP_DIR/AGENTS.md"
 test -f "$APP_DIR/drizzle.config.ts" && test -f "$APP_DIR/temenos.lock.json"
 (cd "$APP_DIR" && bun ../node_modules/.bin/tmn upgrade --json | grep -q '"ok":true')
 (cd "$OUT/app" && bun node_modules/.bin/tmn new plugin ledger --no-git --json | grep -q '"ok":true')

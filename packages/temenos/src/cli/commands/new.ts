@@ -1,6 +1,8 @@
 import { existsSync } from 'node:fs'
 import { mkdir, readdir, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, relative, resolve } from 'node:path'
+import { TEMENOS_VERSION } from '../../version'
+import { claudeCopies, linkClaudeSkills, newKitFiles, writeAt } from '../ai-kit'
 import { codemodsRoot, LOCK_FILE, loadCodemods, lockText } from '../codemods'
 import { CliError } from '../errors'
 import type { Choice } from '../prompts'
@@ -140,7 +142,11 @@ export function packageJson(name: string, a: NewAnswers): string {
 }
 
 /** Every file of a new app (not yet written). */
-export async function generateFiles(name: string, a: NewAnswers): Promise<TemplateFile[]> {
+export async function generateFiles(
+  name: string,
+  a: NewAnswers,
+  options: { ai?: boolean } = {},
+): Promise<TemplateFile[]> {
   const values = {
     ...a,
     name,
@@ -164,6 +170,19 @@ export async function generateFiles(name: string, a: NewAnswers): Promise<Templa
     content: lockText((await loadCodemods(codemodsRoot())).map((c) => c.id)),
   })
   if (a.database !== 'none') files.push({ path: 'src/database/migrations/.gitkeep', content: '' })
+  if (options.ai !== false)
+    files.push(
+      ...(await newKitFiles({
+        appName: name,
+        temenosVersion: TEMENOS_VERSION,
+        database: a.database,
+        auth: a.auth,
+        queue: a.queue,
+        cache: a.cache,
+        mail: a.mail,
+        validation: a.validation,
+      })),
+    )
   return files.sort((x, y) => x.path.localeCompare(y.path))
 }
 
@@ -182,7 +201,7 @@ export const newCommand: Command = {
   usage:
     'new <folder> [--database postgres|none] [--auth better-auth|jwt|none] [--queue pg-boss|bullmq|none]\n' +
     '        [--cache redis|none] [--mail resend|none] [--validation typebox|zod] [--no-docs]\n' +
-    '        [--install] [--no-git] [--yes] [--json]\n' +
+    '        [--install] [--no-git] [--no-ai] [--yes] [--json]\n' +
     '  new plugin <name> [--install] [--no-git]',
   flags: {
     database: { type: 'string', description: 'postgres (default) or none' },
@@ -195,6 +214,7 @@ export const newCommand: Command = {
     'no-docs': { type: 'boolean', description: 'do not serve the API reference' },
     install: { type: 'boolean', description: 'run bun install afterwards' },
     'no-git': { type: 'boolean', description: 'do not run git init' },
+    'no-ai': { type: 'boolean', description: 'do not install the AI kit (AGENTS.md and skills)' },
   },
   async run(ctx) {
     if (ctx.args[0] === 'plugin') return newPlugin(ctx, ctx.args[1])
@@ -220,12 +240,16 @@ export const newCommand: Command = {
       )
 
     const answers = await resolveAnswers(ctx)
-    const files = await generateFiles(name, answers)
+    const ai = ctx.flags['no-ai'] !== true
+    const files = await generateFiles(name, answers, { ai })
     for (const file of files) {
       const target = join(dir, file.path)
       await mkdir(dirname(target), { recursive: true })
       await writeFile(target, file.content)
     }
+    // where links are not allowed `.claude/skills` is a folder of copies
+    if (ai && (await linkClaudeSkills(dir)) === 'copy')
+      for (const f of await claudeCopies()) await writeAt(dir, f.path, f.content)
 
     const where = relative(ctx.cwd, dir) || '.'
     let git = false

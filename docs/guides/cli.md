@@ -30,6 +30,7 @@ bunx tmn new library-api --database postgres --auth jwt --queue none --mail rese
 | Email | `--mail` | `none`, `resend` |
 | Schema library | `--validation` | `typebox`, `zod` |
 | API reference at `/docs` | `--docs` / `--no-docs` | on |
+| AI kit (see `tmn ai`) | `--no-ai` skips it | installed |
 
 - `better-auth` and `pg-boss` need a database; they are not offered without one, and asking for them with
   `--database none` is an error. Choosing `--database none` makes the defaults for both `none`.
@@ -37,6 +38,7 @@ bunx tmn new library-api --database postgres --auth jwt --queue none --mail rese
 - The folder name is the app name (lower-case letters, digits, `-`). A folder that has files in it is refused.
 - `git init` runs unless you pass `--no-git` (or the folder is already inside a repository).
   `bun install` runs only with `--install`.
+- The AI kit is installed unless you pass `--no-ai`: `AGENTS.md`, `CLAUDE.md`, and the skills in `.agents/skills`.
 - With `--json` the answer is `{ name, dir, answers, files, git, installed, nextSteps }`.
 
 The generated `src/modules/` is empty: add the first feature with the generator (a later command). The
@@ -245,6 +247,29 @@ The usual upgrade: `bun update temenos @temenos/drizzle ...`, `tmn upgrade --cod
 `--from <folder>` reads codemods from a folder instead of the installed package. It is how a codemod is tried before it ships:
 a codemod is a file `<id>.ts` with `export default { id, since, summary, transform(file, source) }`, where `transform` returns the
 new text of the file or `undefined`.
+
+## `tmn ai`
+
+An AI coding agent works best when the project tells it how Temenos apps are built. `tmn new` installs the kit for you;
+`tmn ai install` adds it to a project that has none, and `tmn ai update` brings it up to date after you upgrade `temenos`.
+They are the same operation.
+
+| File | What it is |
+|---|---|
+| `AGENTS.md` | The project's instructions: the fixed structure, the conventions, the commands, what to ask the user first. Filled in with your stack |
+| `CLAUDE.md` | One line, `@AGENTS.md`, so Claude reads the same file |
+| `.agents/skills/<name>/SKILL.md` | Step-by-step skills: `temenos-new-app`, `temenos-feature`, `temenos-plugin`, `temenos-upgrade`, `temenos-debug` |
+| `.claude/skills` | A link to `.agents/skills` (a copy of each skill when `.claude/skills` is already a real folder) |
+
+- Only the part of `AGENTS.md` between `<!-- temenos:begin ... -->` and `<!-- temenos:end -->` is Temenos's. Write your
+  own rules above or below it: an update never touches them. If your `AGENTS.md` has no such block, one is added at the end.
+- The skills are Temenos's too, and an update overwrites them. To change one, copy it under another name.
+- Creating files needs no question. An update that would change a file that already exists shows the diff and asks, or
+  applies with `--yes`; with `--json` and no `--yes` it only reports (`applied: false`).
+- The stack named in `AGENTS.md` is read from the project's `package.json` and `temenos.config.ts`.
+- With `--json` the answer is `{ kit, created, updated, unchanged, claude, applied }`.
+
+The agents also read `node_modules/temenos/llms.txt` and `llms-full.txt`, which ship with the package.
 
 ## Flags every command has
 

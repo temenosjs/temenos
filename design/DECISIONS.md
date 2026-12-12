@@ -2433,3 +2433,27 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
   outside the workspace and checks the files and the AI kit are there with the right version.
 - Not done: API reference from TSDoc and the CLI/error-code pages built from data (Phase 8, the docs site); a size budget for
   `llms-full.txt` (149 KB now, about 37k tokens).
+
+## ADR-074: `tmn ai install|update` and the kit in `tmn new` (Phase 7)
+
+- Status: accepted. The command and the `--no-ai` flag are in DESIGN §22; no change to the public API of `temenos`.
+- Context: the kit must reach the user's project, stay current after an upgrade, and not destroy what the user wrote in
+  `AGENTS.md` (every team adds its own rules there).
+- Decisions:
+  1. **`AGENTS.md` has a managed block** between `<!-- temenos:begin ... -->` and `<!-- temenos:end -->`: `install`/`update` rewrite
+     only that part; a file without the block gets one appended; a missing file is created with `# <app name>` above it. The skills,
+     `CLAUDE.md` (`@AGENTS.md`, appended when missing) are handled whole.
+  2. **`install` and `update` are one operation**: compare the kit with the project, create what is missing, and change what
+     differs. Creating needs no question; changing an existing file prints the diff and needs `--yes` or a yes (`tmn add`'s rule;
+     `applied: false` under `--json` without `--yes`).
+  3. **The stack in `AGENTS.md` is read from the project** (`@temenos/*` dependencies in `package.json`, `validation` from
+     `temenos.config.ts`), not stored, so there is no second file to drift and a hand-edited project is described as it is.
+  4. **`.claude/skills` is a relative symlink to `../.agents/skills`**; when it is already a real folder (or links are refused) each
+     skill is copied into it and the other skills there are left alone. Reported as `claude: symlink | linked | copy`.
+  5. **`tmn new` writes the kit as ordinary generated files** (they are in `files`), then makes the link; `--no-ai` skips both.
+- Proof: `test/cli-ai.test.ts` (13 tests: new with and without the kit, stack names, create, idempotence, preview and apply, the
+  managed block with the user's notes kept, an AGENTS.md or CLAUDE.md that exists, a real `.claude/skills` folder, detection, usage
+  errors); `pack:smoke` runs `tmn new` and `tmn ai update` from the installed tarball. `test/ai-kit.test.ts` no longer allows `tmn ai`
+  to be missing.
+- Not done: plugin-shipped skills installed by `tmn add` (next tasks), `tmn doctor` warning about an out-of-date kit, removing a
+  skill the kit no longer ships (an update only adds and changes).

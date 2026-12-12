@@ -6,6 +6,7 @@ Stack: database {{database}} · auth {{auth}} · queue {{queue}} · cache {{cach
 ## Before writing code
 - The installed Temenos is the source of truth, not memory: read `node_modules/temenos/llms.txt`
   and the types in `node_modules/temenos/dist/*.d.ts`.
+- This block is managed by `tmn ai update` (run it after upgrading `temenos`); write your own notes outside it.
 - See current routes: `tmn routes --json`. Check health of the project: `tmn doctor --json`.
 - Skills for common work (open and follow them):
   - New app from a description: `.agents/skills/temenos-new-app/SKILL.md`

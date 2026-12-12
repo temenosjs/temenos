@@ -1,4 +1,5 @@
 import { addCommand, removeCommand } from './commands/add'
+import { aiCommand } from './commands/ai'
 import { dbCommand } from './commands/db'
 import { ejectCommand } from './commands/eject'
 import { genCommand } from './commands/gen'
@@ -27,4 +28,5 @@ export const commands: readonly Command[] = [
   ejectCommand,
   pluginCommand,
   upgradeCommand,
+  aiCommand,
 ]

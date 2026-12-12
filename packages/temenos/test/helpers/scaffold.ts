@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { SQL } from 'bun'
 import { addCommand, removeCommand } from '../../src/cli/commands/add'
+import { aiCommand } from '../../src/cli/commands/ai'
 import { dbCommand } from '../../src/cli/commands/db'
 import { ejectCommand } from '../../src/cli/commands/eject'
 import { genCommand } from '../../src/cli/commands/gen'
@@ -56,6 +57,7 @@ export async function tmn(
       ejectCommand,
       pluginCommand,
       upgradeCommand,
+      aiCommand,
     ],
     discover: discoverPluginCommands,
     version: '0.0.0',
