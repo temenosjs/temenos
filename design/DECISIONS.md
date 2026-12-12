@@ -2411,3 +2411,25 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
      and the next Phase 7 tasks build them. The list shrinks to nothing when they land.
   3. **The seed in `.claude/skills/temenos-build/assets/ai-kit/` is now stale on purpose**: `packages/temenos/ai/` is the source.
 - Not done: `llms.txt` (next task; the kit points at it), installing the kit (`tmn ai install`), and the agent evaluation.
+
+## ADR-073: `llms.txt` and `llms-full.txt` come from the guides at package build (Phase 7)
+
+- Status: accepted. No change to the public API; two files added to the package.
+- Context: DESIGN §22 wants the docs condensed for agents and shipped at `node_modules/temenos/llms.txt`, matching the installed
+  version. There is no docs site yet (Phase 8), only `docs/guides/*.md` with tested snippets pulled in by
+  ` ```ts include=snippets/<topic>/<file>.ts#<region> ` blocks, and no resolver for them.
+- Decisions:
+  1. **One generator, `packages/temenos/scripts/llms.ts`**, run as the last step of the package `build`; the outputs are build
+     artifacts (git-ignored, in `files`). The docs site can reuse `inlineIncludes`/`buildLlms` later instead of a second implementation.
+  2. **`llms-full.txt`**: every guide in order (`create-app` first, then alphabetical), includes replaced by the snippet code
+     (region markers removed, dedented), each page behind an `<a id="slug">` anchor, pages separated by `---`.
+     **`llms.txt`**: title, summary, version, and one line per guide, `[Title](llms-full.txt#slug): first paragraph`. Links point into
+     the full file because there is no URL to link to yet; the docs site build can emit real URLs.
+  3. **It fails rather than guess**: a missing include file or region, an include that leaves the docs folder, a page with no title
+     or no description paragraph, or two pages with one title stop the build. No timestamps: the output is the same every run.
+  4. **The package version is in both files**, so an agent can tell what they describe.
+- Proof: `test/llms.test.ts` (11 tests: include resolution and its failures, order, anchors, every real guide present with its
+  code and no include left, determinism, the forbidden-words rules over the output, packaging); `pack:smoke` installs the tarball
+  outside the workspace and checks the files and the AI kit are there with the right version.
+- Not done: API reference from TSDoc and the CLI/error-code pages built from data (Phase 8, the docs site); a size budget for
+  `llms-full.txt` (149 KB now, about 37k tokens).

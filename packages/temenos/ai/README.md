@@ -26,4 +26,6 @@ Rules for every file here:
 `test/ai-kit.test.ts` keeps the kit honest: every `tmn` command and flag, `@temenos/*` package,
 `temenos/...` import path and contract suite the kit names must exist, and the `tmn new` line of
 the new-app skill is run. Change the API, change the kit, and that test tells you what you missed.
-Not built yet (Phase 7): `tmn ai`, `tmn mcp` and `llms.txt`; the kit already names them.
+`llms.txt` and `llms-full.txt` sit next to this folder in the package: generated from `docs/guides` at build time by
+`scripts/llms.ts` (the index, and every guide with its tested code inlined), so they describe the installed version.
+Not built yet (Phase 7): `tmn ai` and `tmn mcp`; the kit already names them.
