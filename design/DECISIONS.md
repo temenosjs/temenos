@@ -2070,3 +2070,29 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
   sent in the instant of shutdown is refused at the connection and is safe to retry.
 - Not done: no test with a database transaction or a job in flight (covered per feature in the
   events/jobs tests); no test of the 30 s limit under load (covered by `shutdown.test.ts` with a short limit).
+
+## ADR-061: CLI skeleton (Phase 6)
+
+- Status: accepted. New public API chosen by the owner: `temenos/cli` exports `defineProjectConfig` and the
+  type `ProjectConfig` (both already named in DESIGN §3); `package.json` gets `bin: { tmn, temenos }`.
+- Decisions:
+  1. **Runner.** No CLI library: `node:util` `parseArgs` plus a small runner (`src/cli/runner.ts`). A command
+     is `{ name, summary, usage?, flags?, run(ctx) }`; `commands.ts` lists them, each Phase 6 task adds its own.
+     The global flags are `--json`, `-y/--yes`, `--cwd`, `-h/--help`, `-v/--version`. A command's own flags are
+     checked strictly (an unknown flag is exit 2).
+  2. **Output.** Text for people goes to stdout through `ctx.print` (silent with `--json`), progress and warnings
+     to stderr through `ctx.log`. With `--json`, stdout holds exactly one line: `{ ok: true, data }` (the value
+     `run` returns, `null` for none) or `{ ok: false, error: { code, message } }`. Exit codes: 0 done, 1 failed,
+     2 wrong usage. An unexpected error is `INTERNAL` with its message and no stack.
+  3. **Prompts.** `ctx.interactive` is true only on a terminal (stdin and stdout) with neither `--json` nor
+     `--yes`. A command must take every answer as a flag; prompts are an extra. No prompt library chosen yet
+     (decide with `tmn new`).
+  4. **Config.** `temenos.config.ts` is found in the folder or above it and loaded by Bun's `import`. Settings:
+     `app` (`./src/app.ts`), `srcDir` (`./src`), `validation` (`'typebox' | 'zod'`, default typebox); paths are
+     relative to the file. Unknown keys, wrong types and a missing default export are `CONFIG_INVALID` naming the
+     file. Without a file the defaults apply to `--cwd`, and a command that needs a project asks `ctx.project()`,
+     which throws `NO_PROJECT`. The config is loaded for every command except `--help` and `--version`.
+  5. **Packaging.** `dist/cli/bin.js` (shebang `#!/usr/bin/env bun`) is a build entry next to `dist/cli/index.js`
+     (`temenos/cli`). `pack-smoke` imports `temenos/cli`.
+- Not done: no commands yet (the list is empty, so `tmn --help` says "none yet"); no `brand` setting (ADR-001, later);
+  no shell completion; no colour; the `temenos` bin is the same file as `tmn`.

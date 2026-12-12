@@ -33,6 +33,8 @@ import {
   transaction,
   verifyWebhook,
 } from 'temenos'
+// temenos/cli
+import { defineProjectConfig } from 'temenos/cli'
 // temenos/crypto
 import { decrypt, encrypt, hash, reencrypt, verify } from 'temenos/crypto'
 // temenos/schemas
@@ -129,5 +131,6 @@ export const extras = {
   Database,
   definePlugin,
   verifyWebhook,
+  projectConfig: defineProjectConfig({ validation: 'typebox' }),
   crypto: { decrypt, encrypt, hash, reencrypt, verify },
 }

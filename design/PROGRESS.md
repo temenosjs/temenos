@@ -137,7 +137,7 @@ changes.
 
 ## Phase 6 — CLI (`tmn`, `temenos`)
 
-- [ ] CLI skeleton (Bun), reads `temenos.config.ts`, `--json` and non-interactive flags everywhere
+- [x] CLI skeleton (Bun), reads `temenos.config.ts`, `--json` and non-interactive flags everywhere
 - [ ] `tmn new` (prompts + flags), templates, first-run output
 - [ ] `tmn gen module|resource|job|event|error|guard` with AST-safe `app.ts` edits
 - [ ] `tmn add/remove <plugin>` with preview
@@ -431,3 +431,4 @@ without the user writing code; findings fed back into the skills.
   - Secrets/PII not in logs, 500 without stack in production, headers + CORS, CSRF, idempotency, forged and replayed webhooks, renamed executable refused, private files: `test/production-checklist.test.ts` (one fixture app, NODE_ENV=production, log capture).
   - Rate limit across two instances: `plugins/redis/test/redis.test.ts`. Cron once with two instances: `test/cron.test.ts`. Graceful shutdown in flight: `test/shutdown-load.test.ts`. `/ready` 503 with Postgres down: `plugins/drizzle/test/ready.test.ts`.
 - 2026-12-12: Phase 5 closed by the owner. Next task: CLI skeleton (Bun), reads `temenos.config.ts`, `--json` and non-interactive flags.
+- 2026-12-12: Phase 6: CLI skeleton done (ADR-061). Next task: `tmn new` (prompts + flags), templates, first-run output.

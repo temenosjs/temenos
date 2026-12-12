@@ -1,0 +1,202 @@
+import { parseArgs } from 'node:util'
+import { loadProjectConfig, type ResolvedProjectConfig } from './config'
+import { CliError } from './errors'
+
+export { CliError }
+
+/** A command-line flag a command accepts (besides the global ones). */
+export interface FlagSpec {
+  type: 'boolean' | 'string'
+  short?: string
+  description: string
+}
+
+/** What a command's `run` receives. */
+export interface CommandContext {
+  /** The words after the command name that are not flags. */
+  readonly args: readonly string[]
+  /** The command's own flags, by name. */
+  readonly flags: Readonly<Record<string, string | boolean | undefined>>
+  /** Where the command runs (`--cwd`, else the current folder). */
+  readonly cwd: string
+  /** `--json`: the answer is one JSON object; `print` writes nothing. */
+  readonly json: boolean
+  /** `--yes` or `-y`: take the default for every question. */
+  readonly yes: boolean
+  /** True only when a person is at a terminal and has not asked for `--json` or `--yes`: prompting is allowed. */
+  readonly interactive: boolean
+  /** The settings found for this folder, with defaults applied (`file` is `undefined` outside a project). */
+  readonly config: ResolvedProjectConfig
+  /** The project settings, or a `NO_PROJECT` error when this folder is not inside a Temenos project. */
+  project(): ResolvedProjectConfig & { readonly file: string }
+  /** Writes a line for people on stdout. Silent with `--json`. */
+  print(text: string): void
+  /** Writes progress or a warning on stderr (never mixed into the JSON answer). */
+  log(text: string): void
+}
+
+export interface Command {
+  name: string
+  /** One line for the command list. */
+  summary: string
+  /** For `<command> --help`, e.g. `gen module <name> [--force]`. Default: the name. */
+  usage?: string
+  flags?: Readonly<Record<string, FlagSpec>>
+  /** Returns the data for `--json`; shows text with `ctx.print`. */
+  run(ctx: CommandContext): Promise<unknown> | unknown
+}
+
+export interface RunOptions {
+  commands: readonly Command[]
+  version: string
+  cwd: string
+  /** Is a person typing at a terminal? */
+  tty: boolean
+  stdout: (text: string) => void
+  stderr: (text: string) => void
+}
+
+const GLOBAL = {
+  json: { type: 'boolean' },
+  yes: { type: 'boolean', short: 'y' },
+  help: { type: 'boolean', short: 'h' },
+  version: { type: 'boolean', short: 'v' },
+  cwd: { type: 'string' },
+} as const
+
+function helpText(commands: readonly Command[]): string {
+  const width = Math.max(0, ...commands.map((c) => c.name.length))
+  const list = commands.length
+    ? commands.map((c) => `  ${c.name.padEnd(width)}  ${c.summary}`).join('\n')
+    : '  (none yet)'
+  return `Usage: tmn <command> [arguments] [flags]
+
+Commands:
+${list}
+
+Flags for every command:
+  --json         print one JSON object ({ "ok": true, "data": ... } or { "ok": false, "error": ... }), no prompts
+  -y, --yes      take the default for every question
+  --cwd <dir>    run as if started in <dir>
+  -h, --help     show this help (or a command's help after its name)
+  -v, --version  show the version
+`
+}
+
+function commandHelp(command: Command): string {
+  const flags = Object.entries(command.flags ?? {})
+  const lines = flags.map(
+    ([name, f]) =>
+      `  ${f.short ? `-${f.short}, ` : '    '}--${name}${f.type === 'string' ? ' <value>' : ''}  ${f.description}`,
+  )
+  return `Usage: tmn ${command.usage ?? command.name}
+
+${command.summary}
+${lines.length ? `\nFlags:\n${lines.join('\n')}\n` : ''}`
+}
+
+/**
+ * Runs the command line `argv` (without `bun` and the script) and returns the process exit code:
+ * `0` done, `1` the command failed, `2` wrong usage.
+ */
+export async function runCli(argv: readonly string[], options: RunOptions): Promise<number> {
+  const { commands, stdout, stderr } = options
+  // the global flags are read first so `--json` also shapes a usage error
+  const first = parseArgs({
+    args: [...argv],
+    options: GLOBAL,
+    strict: false,
+    allowPositionals: true,
+  })
+  const json = first.values.json === true
+
+  const fail = (error: unknown): number => {
+    const e =
+      error instanceof CliError
+        ? error
+        : new CliError('INTERNAL', error instanceof Error ? error.message : String(error))
+    if (json)
+      stdout(`${JSON.stringify({ ok: false, error: { code: e.code, message: e.message } })}\n`)
+    else
+      stderr(
+        `error: ${e.message}${e.code === 'USAGE' || e.code === 'INTERNAL' ? '' : ` (${e.code})`}\n`,
+      )
+    return e.exitCode
+  }
+
+  try {
+    const name = first.positionals[0]
+    if (first.values.version === true) {
+      stdout(
+        json
+          ? `${JSON.stringify({ ok: true, data: { version: options.version } })}\n`
+          : `${options.version}\n`,
+      )
+      return 0
+    }
+    if (
+      name === undefined ||
+      (first.values.help === true && !commands.some((c) => c.name === name))
+    ) {
+      stdout(helpText(commands))
+      return 0
+    }
+    const command = commands.find((c) => c.name === name)
+    if (!command)
+      throw new CliError(
+        'USAGE',
+        `unknown command '${name}'. Commands: ${commands.map((c) => c.name).join(', ') || '(none yet)'}. Try 'tmn --help'.`,
+        2,
+      )
+    if (first.values.help === true) {
+      stdout(commandHelp(command))
+      return 0
+    }
+
+    let parsed: ReturnType<typeof parseArgs>
+    try {
+      parsed = parseArgs({
+        args: [...argv],
+        options: { ...GLOBAL, ...(command.flags as Record<string, never>) },
+        strict: true,
+        allowPositionals: true,
+      })
+    } catch (error) {
+      throw new CliError(
+        'USAGE',
+        `${error instanceof Error ? error.message.split('. To specify')[0] : String(error)}. Try 'tmn ${command.name} --help'.`,
+        2,
+      )
+    }
+
+    const cwd = typeof parsed.values.cwd === 'string' ? parsed.values.cwd : options.cwd
+    const config = await loadProjectConfig(cwd)
+    const yes = parsed.values.yes === true
+    const context: CommandContext = {
+      args: parsed.positionals.slice(1),
+      flags: parsed.values as CommandContext['flags'],
+      cwd,
+      json,
+      yes,
+      interactive: options.tty && !json && !yes,
+      config,
+      project() {
+        if (!config.file)
+          throw new CliError(
+            'NO_PROJECT',
+            `no temenos.config.ts in ${cwd} or any folder above it. Run this inside a Temenos project, or create one with 'tmn new'.`,
+          )
+        return config as ResolvedProjectConfig & { readonly file: string }
+      },
+      print: (text) => {
+        if (!json) stdout(`${text}\n`)
+      },
+      log: (text) => stderr(`${text}\n`),
+    }
+    const data = await command.run(context)
+    if (json) stdout(`${JSON.stringify({ ok: true, data: data ?? null })}\n`)
+    return 0
+  } catch (error) {
+    return fail(error)
+  }
+}
