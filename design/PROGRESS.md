@@ -1,7 +1,7 @@
 # Progress
 
-Current phase: 5 — Operations
-Last updated: 2026-12-11
+Current phase: 6 — CLI
+Last updated: 2026-12-12
 
 Task lists and exit criteria come from `.claude/skills/temenos-build/references/phases.md`.
 No example or reference apps: features are proven with test fixtures.
@@ -122,7 +122,7 @@ changes.
 
 ---
 
-## Phase 5 — Operations
+## Phase 5 — Operations (closed 2026-12-12)
 
 - [x] `/health`, `/ready`, `/metrics` (Prometheus), protect/disable via config (DB pool and queue depth metrics: later, needs contract hooks)
 - [x] Redaction finalized (pii, secrets, Authorization/Cookie headers)
@@ -131,7 +131,7 @@ changes.
 - [x] Graceful shutdown verified under load
 - [x] Benchmarks vs plain Elysia in `design/BENCHMARKS.md` (in process; the `wrk` socket re-run is pending until `wrk` is installed)
 
-**Exit:** production checklist (`quality-gates.md`) passes on a fixture app.
+**Exit:** production checklist (`quality-gates.md`) passes on a fixture app. Met 2026-12-12; the binary-build item moved to Phase 6 (`tmn build --binary`), and the `wrk` socket re-run of the benchmarks is still open.
 
 ---
 
@@ -141,7 +141,7 @@ changes.
 - [ ] `tmn new` (prompts + flags), templates, first-run output
 - [ ] `tmn gen module|resource|job|event|error|guard` with AST-safe `app.ts` edits
 - [ ] `tmn add/remove <plugin>` with preview
-- [ ] `tmn dev|build [--binary]|start|test`
+- [ ] `tmn dev|build [--binary]|start|test` (the binary must start and serve requests: last item of the Phase 5 production checklist)
 - [ ] `tmn routes`, `tmn doctor`, `tmn graph`, `tmn openapi`
 - [ ] `tmn db generate|migrate|seed|studio` via the database plugin
 - [ ] `tmn eject <module>`, `tmn eject templates`
@@ -430,3 +430,4 @@ without the user writing code; findings fed back into the skills.
 - 2026-12-12: Phase 5 exit review (production checklist): 12 of 13 met, evidence below; `tmn build --binary` waits for the CLI (Phase 6). Awaiting the owner's decision to close Phase 5.
   - Secrets/PII not in logs, 500 without stack in production, headers + CORS, CSRF, idempotency, forged and replayed webhooks, renamed executable refused, private files: `test/production-checklist.test.ts` (one fixture app, NODE_ENV=production, log capture).
   - Rate limit across two instances: `plugins/redis/test/redis.test.ts`. Cron once with two instances: `test/cron.test.ts`. Graceful shutdown in flight: `test/shutdown-load.test.ts`. `/ready` 503 with Postgres down: `plugins/drizzle/test/ready.test.ts`.
+- 2026-12-12: Phase 5 closed by the owner. Next task: CLI skeleton (Bun), reads `temenos.config.ts`, `--json` and non-interactive flags.
