@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
 import { hasKit, installPluginSkills, removePluginSkills } from '../ai-kit'
+import { DIALECTS, type Dialect, readDialect } from '../dialect'
 import { CliError } from '../errors'
 import {
   addImport,
@@ -86,6 +87,34 @@ function wiredPlugins(app: string, source: string): PluginSpec[] {
   return PLUGINS.filter((p) => hasUse(app, source, 'app', p.call))
 }
 
+/** Example `DATABASE_URL` per database, for `.env.example` (the spec holds the Postgres one). */
+const DATABASE_URL_EXAMPLES: Readonly<Record<Dialect, string>> = {
+  postgres: 'postgres://postgres:postgres@localhost:5432/{dbname}',
+  mysql: 'mysql://root:password@localhost:3306/{dbname}',
+  sqlite: 'file:./{dbname}.db',
+}
+
+/** The database a plugin is being added to: `--database` for drizzle, else what the project already uses. */
+function dialectFor(ctx: CommandContext, spec: PluginSpec, root: string): Dialect {
+  const given = ctx.flags.database
+  if (given !== undefined && spec.name !== 'drizzle')
+    throw new CliError('USAGE', '--database is for `tmn add drizzle` only.', 2)
+  if (typeof given === 'string') {
+    if (!(DIALECTS as readonly string[]).includes(given))
+      throw new CliError(
+        'USAGE',
+        `--database must be one of ${DIALECTS.join(', ')}, not '${given}'.`,
+        2,
+      )
+    return given as Dialect
+  }
+  return readDialect(root) ?? 'postgres'
+}
+
+/** Where a plugin's function is imported from: the drizzle plugin has one entry point per database. */
+const sourceFor = (spec: PluginSpec, dialect: Dialect): string =>
+  spec.name === 'drizzle' && dialect !== 'postgres' ? `${spec.package}/${dialect}` : spec.package
+
 function editPackage(
   source: string,
   edit: (dependencies: Record<string, string>, devDependencies: Record<string, string>) => void,
@@ -118,6 +147,12 @@ async function planAdd(ctx: CommandContext, spec: PluginSpec): Promise<PluginPla
   for (const need of spec.needs ?? [])
     if (!wired.some((w) => w.name === need))
       throw new CliError('NEEDS_PLUGIN', `${spec.name} needs ${need}: run 'tmn add ${need}' first.`)
+  const dialect = dialectFor(ctx, spec, p.root)
+  if (spec.name === 'pg-boss' && dialect !== 'postgres')
+    throw new CliError(
+      'NEEDS_POSTGRES',
+      `pg-boss keeps its jobs in Postgres, and this app uses ${dialect}. Use 'tmn add bullmq' (Redis) instead.`,
+    )
   const taken = wired.find((w) => w.provides === spec.provides)
   if (taken)
     throw new CliError(
@@ -131,6 +166,7 @@ async function planAdd(ctx: CommandContext, spec: PluginSpec): Promise<PluginPla
   const dbname = pkgName.replace(/^@[^/]+\//, '').replaceAll('-', '_')
   const edited = editPackage(pkgSource, (dependencies, devDependencies) => {
     for (const [name, range] of Object.entries(spec.dependencies)) dependencies[name] ??= range
+    if (spec.name === 'drizzle' && dialect === 'mysql') dependencies.mysql2 ??= '^3'
     for (const [name, range] of Object.entries(spec.devDependencies ?? {}))
       devDependencies[name] ??= range
   })
@@ -146,7 +182,8 @@ async function planAdd(ctx: CommandContext, spec: PluginSpec): Promise<PluginPla
 
   // src/app.ts
   const appName = rel(p.app)
-  app = addImport(appName, app, spec.package, [spec.call])
+  const source = sourceFor(spec, dialect)
+  app = addImport(appName, app, source, [spec.call])
   for (const extra of spec.imports ?? [])
     app = addImport(
       appName,
@@ -158,7 +195,7 @@ async function planAdd(ctx: CommandContext, spec: PluginSpec): Promise<PluginPla
   plan.writes.set(p.app, app)
   plan.changes.push({
     file: appName,
-    change: `import { ${spec.call} } from '${spec.package}' and .use(${spec.use})`,
+    change: `import { ${spec.call} } from '${source}' and .use(${spec.use})`,
   })
 
   // src/config/env.ts
@@ -187,7 +224,10 @@ async function planAdd(ctx: CommandContext, spec: PluginSpec): Promise<PluginPla
 
   // .env.example
   const lines = [
-    ...(spec.appEnv ?? []).map((e) => `${e.name}=${e.example.replaceAll('{dbname}', dbname)}`),
+    ...(spec.appEnv ?? []).map(
+      (e) =>
+        `${e.name}=${(e.name === 'DATABASE_URL' ? DATABASE_URL_EXAMPLES[dialect] : e.example).replaceAll('{dbname}', dbname)}`,
+    ),
     ...(spec.env ?? []).flatMap((e) =>
       (e.comment ? [`# ${e.comment}`] : []).concat(`${e.name}=${e.example}`),
     ),
@@ -218,7 +258,8 @@ async function planAdd(ctx: CommandContext, spec: PluginSpec): Promise<PluginPla
       name: pkgName,
       title: pkgName,
       dbname,
-      database: 'postgres',
+      database: dialect,
+      sql: 'yes',
       auth:
         spec.name === 'better-auth' || wired.some((w) => w.name === 'better-auth')
           ? 'better-auth'
@@ -233,7 +274,11 @@ async function planAdd(ctx: CommandContext, spec: PluginSpec): Promise<PluginPla
       redis: 'no',
     }
     for (const folder of spec.templates) {
-      for (const file of await readTemplate(join(templatesRoot(), 'new', folder), values)) {
+      for (const file of await readTemplate(
+        join(templatesRoot(), 'new', folder),
+        values,
+        dialect,
+      )) {
         const target = join(p.root, file.path)
         if (existsSync(target)) {
           plan.notes.push(`${file.path} already exists and was left as it is.`)
@@ -302,7 +347,8 @@ async function planRemove(ctx: CommandContext, spec: PluginSpec): Promise<Plugin
 
   // src/app.ts
   app = removeUse(appName, app, 'app', spec.call)
-  app = removeImport(appName, app, spec.package, [spec.call])
+  for (const from of [spec.package, `${spec.package}/mysql`, `${spec.package}/sqlite`])
+    app = removeImport(appName, app, from, [spec.call])
   for (const extra of spec.imports ?? []) {
     const from = extra.local ? importPath(p.app, join(p.srcDir, extra.from)) : extra.from
     // the settings import stays: a new app imports it whether or not a plugin reads it
@@ -381,6 +427,7 @@ async function planRemove(ctx: CommandContext, spec: PluginSpec): Promise<Plugin
     const files = (
       await readTemplate(join(templatesRoot(), 'new', folder), {
         database: 'postgres',
+        sql: 'yes',
         auth: 'none',
         queue: 'none',
         cache: 'none',
@@ -497,13 +544,17 @@ async function execute(ctx: CommandContext, action: 'add' | 'remove') {
 }
 
 const FLAGS = {
+  database: {
+    type: 'string',
+    description: 'drizzle: postgres (default), mysql or sqlite',
+  },
   'no-install': { type: 'boolean', description: 'do not run bun install afterwards' },
 } as const
 
 export const addCommand: Command = {
   name: 'add',
   summary: 'Add an official plugin to the app',
-  usage: `add <plugin> [--yes] [--no-install] [--json]\n    plugins: ${PLUGINS.map((p) => p.name).join(', ')}`,
+  usage: `add <plugin> [--database postgres|mysql|sqlite] [--yes] [--no-install] [--json]\n    plugins: ${PLUGINS.map((p) => p.name).join(', ')}`,
   flags: FLAGS,
   run: (ctx) => execute(ctx, 'add'),
 }

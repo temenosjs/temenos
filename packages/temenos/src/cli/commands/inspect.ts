@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, relative, resolve } from 'node:path'
 import type { RouteSummary } from '../../elysia/inspect'
+import { DIALECT_LABELS, readDialect } from '../dialect'
 import { CliError } from '../errors'
 import { migrationFiles, scanMigrations } from '../inspect/migrations'
 import {
@@ -219,7 +220,8 @@ async function ownPackage(): Promise<{
   }
 }
 
-const DB_IMPORT = /^(drizzle-orm|drizzle-orm\/.*|@temenos\/drizzle\/(?!columns).*)$/
+const DB_IMPORT =
+  /^(drizzle-orm|drizzle-orm\/.*|@temenos\/drizzle\/(?!(?:(?:mysql|sqlite)(?:\/columns)?|columns)$).*)$/
 
 async function moduleChecks(srcDir: string): Promise<Check[]> {
   const checks: Check[] = []
@@ -355,6 +357,71 @@ async function versionChecks(root: string): Promise<Check[]> {
   return checks
 }
 
+/** The parts of the app that work differently on the database it uses, said plainly (ADR-078). */
+async function databaseCheck(root: string, srcDir: string): Promise<Check> {
+  const dialect = readDialect(root)
+  if (!dialect) return { id: 'database', status: 'skipped', message: 'no database set up' }
+  const pkgFile = join(root, 'package.json')
+  const pkg = existsSync(pkgFile)
+    ? (JSON.parse(await readFile(pkgFile, 'utf8')) as Record<string, Record<string, string>>)
+    : {}
+  const has = (name: string) => name in { ...pkg.dependencies, ...pkg.devDependencies }
+  const label = DIALECT_LABELS[dialect]
+  if (dialect === 'postgres')
+    return {
+      id: 'database',
+      status: 'ok',
+      message: `${label}: durable queue (pg-boss), cron locks and every plugin are available`,
+    }
+  const lines: string[] = []
+  let status: Status = 'ok'
+  const worse = (next: Status) => {
+    if (next === 'error' || (next === 'warn' && status === 'ok')) status = next
+  }
+
+  // queue
+  if (has('@temenos/pg-boss')) {
+    lines.push(
+      `queue: pg-boss keeps its jobs in Postgres and cannot run on ${label}: use bullmq (Redis)`,
+    )
+    worse('error')
+  } else if (has('@temenos/bullmq')) {
+    lines.push('queue: bullmq (Redis), durable')
+  } else {
+    lines.push(
+      'queue: none, so background jobs run in memory and are lost when the app restarts; add bullmq (Redis) to keep them',
+    )
+    worse('warn')
+  }
+
+  // cron
+  if (dialect === 'mysql') {
+    lines.push('cron: one instance runs each occurrence (MySQL GET_LOCK)')
+  } else {
+    let usesCron = false
+    for (const source of await readSources(srcDir))
+      if (/\bcron\(/.test(await readFile(source.file, 'utf8'))) usesCron = true
+    if (has('@temenos/bullmq')) {
+      lines.push('cron: scheduled through bullmq, so each occurrence runs once')
+    } else if (usesCron) {
+      lines.push(
+        'cron: SQLite has no lock shared between processes, so every instance runs every cron job; run one instance or add bullmq',
+      )
+      worse('warn')
+    } else {
+      lines.push('cron: SQLite has no lock shared between processes (your code has no cron() yet)')
+    }
+    lines.push(
+      'writes: on a local file, a write made while another request is inside transaction() fails with SQLITE_BUSY; do writes inside transaction()',
+    )
+  }
+  return {
+    id: 'database',
+    status,
+    message: `${label}:\n${lines.map((line) => `  ${line}`).join('\n')}`,
+  }
+}
+
 async function migrationCheck(root: string, srcDir: string, offline: boolean): Promise<Check> {
   const folder = join(srcDir, 'database', 'migrations')
   if (!existsSync(join(root, 'drizzle.config.ts')))
@@ -375,7 +442,9 @@ async function migrationCheck(root: string, srcDir: string, offline: boolean): P
   }
   // only what is still to be applied can hurt a live database; without a count, look at all of them
   const unapplied = pending === undefined ? files : files.slice(files.length - pending)
-  const risky = (await scanMigrations(folder)).filter((w) => unapplied.includes(w.file))
+  const risky = (await scanMigrations(folder, readDialect(root) ?? 'postgres')).filter((w) =>
+    unapplied.includes(w.file),
+  )
   if (risky.length)
     return {
       id: 'migrations',
@@ -417,6 +486,7 @@ export const doctorCommand: Command = {
       ...(await moduleChecks(project.srcDir)),
       ...(await versionChecks(project.root)),
     ]
+    checks.push(await databaseCheck(project.root, project.srcDir))
     checks.push(await migrationCheck(project.root, project.srcDir, ctx.flags.static === true))
     if (ctx.flags.static === true) {
       checks.push({ id: 'app', status: 'skipped', message: '--static: the app was not loaded' })

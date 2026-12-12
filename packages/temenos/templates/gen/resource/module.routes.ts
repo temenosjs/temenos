@@ -1,4 +1,12 @@
+// @if database=postgres
 import { resource } from '@temenos/drizzle'
+// @end
+// @if database=mysql
+import { resource } from '@temenos/drizzle/mysql'
+// @end
+// @if database=sqlite
+import { resource } from '@temenos/drizzle/sqlite'
+// @end
 import { {{camel}} } from './{{name}}.schema'
 
 // Who may do what: 'auth' = any logged-in user, 'admin' = that role. See the resource() guide for the rest.

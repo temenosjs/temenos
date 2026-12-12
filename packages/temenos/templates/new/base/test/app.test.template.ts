@@ -6,6 +6,12 @@ process.env.PORT ??= '3000'
 // @if database=postgres
 process.env.DATABASE_URL ??= 'postgres://postgres:postgres@localhost:5432/{{dbname}}'
 // @end
+// @if database=mysql
+process.env.DATABASE_URL ??= 'mysql://root:password@localhost:3306/{{dbname}}'
+// @end
+// @if database=sqlite
+process.env.DATABASE_URL ??= 'file::memory:'
+// @end
 // @if auth=better-auth
 process.env.BETTER_AUTH_SECRET ??= 'test-secret-test-secret-test-secret-0123'
 // @end

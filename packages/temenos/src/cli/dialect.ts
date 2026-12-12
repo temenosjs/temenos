@@ -1,0 +1,29 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+/** The SQL databases an app can be created on (the `database` answer of `tmn new`). */
+export const DIALECTS = ['postgres', 'mysql', 'sqlite'] as const
+export type Dialect = (typeof DIALECTS)[number]
+
+/** `drizzle-kit`'s dialect names, as `drizzle.config.ts` spells them. */
+const KIT_NAMES: Readonly<Record<string, Dialect>> = {
+  postgresql: 'postgres',
+  mysql: 'mysql',
+  sqlite: 'sqlite',
+  turso: 'sqlite',
+}
+
+/** The dialect a project's `drizzle.config.ts` names, or `undefined` when it has none (or none we know). */
+export function readDialect(root: string): Dialect | undefined {
+  const file = join(root, 'drizzle.config.ts')
+  if (!existsSync(file)) return undefined
+  const name = /\bdialect:\s*['"](\w+)['"]/.exec(readFileSync(file, 'utf8'))?.[1]
+  return name ? KIT_NAMES[name] : undefined
+}
+
+/** What each dialect's database plugin is, for messages. */
+export const DIALECT_LABELS: Readonly<Record<Dialect, string>> = {
+  postgres: 'Postgres',
+  mysql: 'MySQL / MariaDB',
+  sqlite: 'SQLite',
+}

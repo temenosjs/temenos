@@ -23,7 +23,7 @@ bunx tmn new library-api --database postgres --auth jwt --queue none --mail rese
 
 | Question | Flag | Choices (default first) |
 |---|---|---|
-| Database | `--database` | `postgres` (Drizzle), `none` |
+| Database | `--database` | `postgres`, `mysql` (MySQL 8+ or MariaDB 10.6+), `sqlite` (all through Drizzle), `none` |
 | Authentication | `--auth` | `better-auth`, `jwt`, `none` |
 | Background jobs | `--queue` | `pg-boss`, `bullmq`, `none` |
 | Cache | `--cache` | `none`, `redis` |
@@ -32,6 +32,7 @@ bunx tmn new library-api --database postgres --auth jwt --queue none --mail rese
 | API reference at `/docs` | `--docs` / `--no-docs` | on |
 | AI kit (see `tmn ai`) | `--no-ai` skips it | installed |
 
+- `pg-boss` runs on Postgres only: with `--database mysql` or `sqlite` it is not offered, the queue defaults to `none` (jobs in memory), and asking for it is an error. Use `--queue bullmq` for durable jobs there. `tmn add drizzle --database mysql|sqlite` adds the same to an existing app, and `tmn gen resource`, `tmn db` and `tmn doctor` follow the database the app uses (`tmn doctor` explains what differs: queue, cron lock, SQLite write locking).
 - `better-auth` and `pg-boss` need a database; they are not offered without one, and asking for them with
   `--database none` is an error. Choosing `--database none` makes the defaults for both `none`.
 - Only what you choose is written: no unused plugin, env variable or file.

@@ -1,10 +1,18 @@
 import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, relative } from 'node:path'
+import { DIALECT_LABELS, type Dialect, readDialect } from '../dialect'
 import { CliError } from '../errors'
 import { migrationFiles, scanMigrations } from '../inspect/migrations'
 import { inspectApp } from '../inspect/worker'
 import type { Command, CommandContext } from '../runner'
+
+/** The driver packages Drizzle Studio can use per database, and the one to install when there is none. */
+const STUDIO_DRIVERS: Readonly<Record<Dialect, readonly [string[], string]>> = {
+  postgres: [['pg', 'postgres'], 'pg'],
+  mysql: [['mysql2'], 'mysql2'],
+  sqlite: [['@libsql/client', 'better-sqlite3'], '@libsql/client'],
+}
 
 const SUBCOMMANDS = ['generate', 'migrate', 'seed', 'studio'] as const
 
@@ -88,7 +96,7 @@ async function generate(ctx: CommandContext) {
       `drizzle-kit generate exited with code ${result.exitCode}.${ctx.json ? ` ${result.output}` : ''}`,
     )
   const created = (await migrationFiles(folder)).filter((f) => !before.has(f))
-  const warnings = (await scanMigrations(folder))
+  const warnings = (await scanMigrations(folder, readDialect(root) ?? 'postgres'))
     .filter((w) => created.includes(w.file))
     .map((w) => ({ ...w, file: relative(root, join(folder, w.file)) }))
   for (const w of warnings) ctx.log(`warning: ${w.file}:${w.line} ${w.problem}`)
@@ -147,10 +155,12 @@ async function studio(ctx: CommandContext) {
       "'tmn db studio' runs until stopped, so it has no --json answer.",
       2,
     )
-  if (!hasPackage(root, 'pg') && !hasPackage(root, 'postgres'))
+  const dialect = readDialect(root) ?? 'postgres'
+  const [drivers, install] = STUDIO_DRIVERS[dialect]
+  if (!drivers.some((name) => hasPackage(root, name)))
     throw new CliError(
       'MISSING_DRIVER',
-      "Drizzle Studio needs a Postgres driver package in this project (it cannot use Bun's built-in client). Run 'bun add -d pg' and try again.",
+      `Drizzle Studio needs a ${DIALECT_LABELS[dialect]} driver package in this project (it cannot use Bun's built-in client). Run 'bun add -d ${install}' and try again.`,
     )
   const result = await runKit(ctx, ['studio'], true)
   if (result.exitCode !== 0)

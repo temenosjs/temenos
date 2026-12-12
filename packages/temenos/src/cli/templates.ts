@@ -99,11 +99,22 @@ async function walk(dir: string, prefix = ''): Promise<string[]> {
   return found.sort()
 }
 
-/** Reads one template folder and fills every file. */
+/**
+ * Reads one template folder and fills every file. With `variant` (a database dialect), a folder
+ * next to it called `<folder>@<variant>` is read too, and its files replace the ones of the same path.
+ */
 export async function readTemplate(
   folder: string,
   values: TemplateValues,
+  variant?: string,
 ): Promise<TemplateFile[]> {
+  const overlay = variant ? `${folder}@${variant}` : undefined
+  if (overlay && existsSync(overlay)) {
+    const byPath = new Map<string, TemplateFile>()
+    for (const file of await readTemplate(folder, values)) byPath.set(file.path, file)
+    for (const file of await readTemplate(overlay, values)) byPath.set(file.path, file)
+    return [...byPath.values()].sort((x, y) => x.path.localeCompare(y.path))
+  }
   const files: TemplateFile[] = []
   for (const relative of await walk(folder)) {
     const name = relative.split('/').at(-1) as string

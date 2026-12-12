@@ -57,7 +57,8 @@ export const PLUGINS: readonly PluginSpec[] = [
   {
     name: 'drizzle',
     package: '@temenos/drizzle',
-    summary: 'Postgres through Drizzle: transactions, DB error mapping, resource()',
+    summary:
+      'Postgres, MySQL/MariaDB or SQLite through Drizzle: transactions, DB error mapping, resource()',
     provides: 'Database',
     call: 'drizzle',
     use: 'drizzle(db)',

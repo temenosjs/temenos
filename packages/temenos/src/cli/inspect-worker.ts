@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseSync } from 'oxc-parser'
 import { describeRoutes, specPathOf } from '../elysia/inspect'
+import { readDialect } from './dialect'
 
 const [mode, file] = process.argv.slice(2)
 const MARK = '\u0001tmn'
@@ -45,45 +46,119 @@ function journalCount(folder: string): number {
   return (JSON.parse(readFileSync(journal, 'utf8')) as { entries: unknown[] }).entries.length
 }
 
-async function appliedCount(sql: { unsafe(q: string): Promise<unknown[]> }): Promise<number> {
-  try {
-    return (
-      (
-        (await sql.unsafe('select count(*)::int as n from drizzle.__drizzle_migrations')) as {
-          n: number
-        }[]
-      )[0]?.n ?? 0
+interface Connection {
+  /** How many migrations the database has applied (0 when its bookkeeping table does not exist yet). */
+  applied(): Promise<number>
+  migrate(folder: string): Promise<void>
+  close(): Promise<void>
+}
+
+type MigrateFn = (db: unknown, config: { migrationsFolder: string }) => unknown
+
+/** The project's own database client and Drizzle's migrator for its dialect (`drizzle.config.ts`). */
+async function connect(url: string): Promise<Connection> {
+  const dialect = readDialect(process.cwd()) ?? 'postgres'
+  if (dialect === 'mysql') {
+    const { createPool } = await fromProject<{ createPool(url: string): MysqlPool }>(
+      'mysql2/promise',
     )
-  } catch {
-    return 0 // the table does not exist yet: nothing is applied
+    const { drizzle } = await fromProject<{ drizzle(o: { client: unknown }): unknown }>(
+      'drizzle-orm/mysql2',
+    )
+    const { migrate } = await fromProject<{ migrate: MigrateFn }>('drizzle-orm/mysql2/migrator')
+    const pool = createPool(url)
+    return {
+      async applied() {
+        try {
+          const [rows] = await pool.query('select count(*) as n from __drizzle_migrations')
+          return Number(rows[0]?.n ?? 0)
+        } catch {
+          return 0
+        }
+      },
+      async migrate(folder) {
+        await migrate(drizzle({ client: pool }), { migrationsFolder: folder })
+      },
+      close: () => pool.end(),
+    }
   }
+  if (dialect === 'sqlite') {
+    const { Database } = await import('bun:sqlite')
+    const { drizzle } = await fromProject<{ drizzle(client: unknown): unknown }>(
+      'drizzle-orm/bun-sqlite',
+    )
+    const { migrate } = await fromProject<{ migrate: MigrateFn }>('drizzle-orm/bun-sqlite/migrator')
+    const sqlite = new Database(url.replace(/^file:/, ''), { create: true })
+    return {
+      async applied() {
+        try {
+          const row = sqlite.query('select count(*) as n from __drizzle_migrations').get() as {
+            n: number
+          } | null
+          return Number(row?.n ?? 0)
+        } catch {
+          return 0
+        }
+      },
+      async migrate(folder) {
+        await migrate(drizzle(sqlite), { migrationsFolder: folder })
+      },
+      async close() {
+        sqlite.close()
+      },
+    }
+  }
+  const { SQL } = await import('bun')
+  const client = new SQL(url)
+  return {
+    async applied() {
+      try {
+        return (
+          (
+            (await client.unsafe(
+              'select count(*)::int as n from drizzle.__drizzle_migrations',
+            )) as { n: number }[]
+          )[0]?.n ?? 0
+        )
+      } catch {
+        return 0 // the table does not exist yet: nothing is applied
+      }
+    },
+    async migrate(folder) {
+      const { drizzle } = await fromProject<{ drizzle(options: { client: unknown }): unknown }>(
+        'drizzle-orm/bun-sql',
+      )
+      const { migrate } = await fromProject<{ migrate: MigrateFn }>('drizzle-orm/bun-sql/migrator')
+      await migrate(drizzle({ client }), { migrationsFolder: folder })
+    },
+    close: () => client.close(),
+  }
+}
+
+interface MysqlPool {
+  query(sql: string): Promise<[{ n?: unknown }[], unknown]>
+  end(): Promise<void>
 }
 
 if (mode === 'migrations' || mode === 'migrate') {
   const url = process.env.DATABASE_URL
   if (!url) emit({ error: 'NO_DATABASE_URL', message: 'DATABASE_URL is not set (put it in .env).' })
-  const { SQL } = await import('bun')
-  const client = new SQL(url as string)
+  let connection: Connection | undefined
   try {
+    connection = await connect(url as string)
     const folder = file as string
     const total = journalCount(folder)
-    const before = await appliedCount(client as never)
+    const before = await connection.applied()
     if (mode === 'migrate') {
-      const { drizzle } = await fromProject<{ drizzle(options: { client: unknown }): unknown }>(
-        'drizzle-orm/bun-sql',
-      )
-      const { migrate } = await fromProject<{
-        migrate(db: unknown, config: { migrationsFolder: string }): Promise<void>
-      }>('drizzle-orm/bun-sql/migrator')
-      await migrate(drizzle({ client }), { migrationsFolder: folder })
-      const after = await appliedCount(client as never)
+      await connection.migrate(folder)
+      const after = await connection.applied()
       emit({ total, applied: after - before, pending: Math.max(0, total - after) })
     }
     emit({ total, applied: before, pending: Math.max(0, total - before) })
   } catch (error) {
     emit({ error: 'DATABASE_FAILED', message: failure(error) })
   } finally {
-    await client.close()
+    await connection?.close()
   }
 }
 

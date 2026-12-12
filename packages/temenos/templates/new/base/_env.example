@@ -3,6 +3,14 @@ PORT=3000
 # @if database=postgres
 DATABASE_URL=postgres://postgres:postgres@localhost:5432/{{dbname}}
 # @end
+# @if database=mysql
+# MySQL 8 needs TLS (add ?ssl=... ) or a mysql_native_password user when it is not on this machine
+DATABASE_URL=mysql://root:password@localhost:3306/{{dbname}}
+# @end
+# @if database=sqlite
+# a file; use :memory: for a throwaway database
+DATABASE_URL=file:./{{dbname}}.db
+# @end
 # @if auth=better-auth
 # at least 32 characters; for example: openssl rand -base64 32
 BETTER_AUTH_SECRET=

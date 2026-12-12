@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { lstat, mkdir, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { LOCK_FILE, lockText, readLock } from './codemods'
+import { readDialect } from './dialect'
 import { CliError } from './errors'
 import { renderTemplate, type TemplateFile } from './templates'
 
@@ -138,7 +139,7 @@ export async function detectValues(
   return {
     appName: pkg.name ?? basename(root),
     temenosVersion,
-    database: has('@temenos/drizzle') ? 'postgres' : 'none',
+    database: has('@temenos/drizzle') ? (readDialect(root) ?? 'postgres') : 'none',
     auth: pick(['better-auth', 'jwt']),
     queue: pick(['pg-boss', 'bullmq']),
     cache: has('@temenos/redis') ? 'redis' : 'none',

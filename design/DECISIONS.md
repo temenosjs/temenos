@@ -2588,3 +2588,10 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
   8. **Classifier** reads the extended result code (`errno` in `bun:sqlite`, `rawCode` in libsql: 2067 and 1555 unique, 787 foreign key, 1299 not-null, 275 check) and the table and columns from the message. SQLite names no column for a foreign key and cannot say whether a parent is missing or still referenced, so those have no `fields` and no `referenced`.
 - Not done: a run against a real Turso server (needs an account); `tmn new --database sqlite`, `tmn db`, `tmn doctor` text, the AI kit (task 3 of Phase 7b).
 
+
+### ADR-078 progress: CLI and doctor per database (2026-12-12)
+- `tmn new --database postgres|mysql|sqlite|none`. Templates take a dialect overlay: a sibling folder `<folder>@<dialect>` replaces same-path files of the base (`readTemplate(folder, values, variant)`); `tmn gen` tries `<folder>@<dialect>` first, project copy before packaged. The dialect of an existing app is read from `drizzle.config.ts` (`src/cli/dialect.ts`).
+- pg-boss is Postgres only: refused by `new` and `add` on MySQL/SQLite, not offered when asking, queue default `none`.
+- `tmn db migrate` and the migration scan are per dialect (MySQL `MODIFY/CHANGE COLUMN`; SQLite table rebuild is one warning, not a drop plus rename).
+- `tmn doctor` has a `database` check: queue durability, cron lock (`GET_LOCK` on MySQL; warning on SQLite only when the code uses `cron()` and no BullMQ), SQLite `SQLITE_BUSY` note. Doctor's routes-no-database check allows `@temenos/drizzle/mysql|sqlite` (and `/columns`).
+- Not done: a MySQL end-to-end through the CLI (covered by the plugin's own MySQL tests and the static generation tests).

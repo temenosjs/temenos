@@ -2,6 +2,12 @@ import { createApp } from 'temenos'
 // @if database=postgres
 import { drizzle } from '@temenos/drizzle'
 // @end
+// @if database=mysql
+import { drizzle } from '@temenos/drizzle/mysql'
+// @end
+// @if database=sqlite
+import { drizzle } from '@temenos/drizzle/sqlite'
+// @end
 // @if auth=better-auth
 import { betterAuth } from '@temenos/better-auth'
 // @end
@@ -27,7 +33,7 @@ import { auth } from './auth/auth'
 import './auth/user'
 // @end
 import { env } from './config/env'
-// @if database=postgres
+// @if sql=yes
 import { db } from './database/db'
 // @end
 
@@ -39,7 +45,7 @@ export const app = createApp({
   docs: { title: '{{title}}' },
   // @end
 })
-  // @if database=postgres
+  // @if sql=yes
   .use(drizzle(db))
   // @end
   // @if auth=better-auth

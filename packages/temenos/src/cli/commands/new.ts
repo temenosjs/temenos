@@ -12,7 +12,7 @@ import { newPlugin } from './plugin'
 
 /** What `tmn new` asks, in this order, with the values each question accepts. */
 const QUESTIONS = {
-  database: { ask: 'Database?', values: ['postgres', 'none'] },
+  database: { ask: 'Database?', values: ['postgres', 'mysql', 'sqlite', 'none'] },
   auth: { ask: 'Authentication?', values: ['better-auth', 'jwt', 'none'] },
   queue: { ask: 'Background jobs?', values: ['pg-boss', 'bullmq', 'none'] },
   cache: { ask: 'Cache?', values: ['redis', 'none'] },
@@ -29,11 +29,26 @@ const NEEDS_DATABASE: Readonly<Record<string, readonly string[]>> = {
   queue: ['pg-boss'],
 }
 
+/** Choices that work on Postgres only (they use its locks and `SKIP LOCKED`). */
+const NEEDS_POSTGRES: Readonly<Record<string, readonly string[]>> = {
+  queue: ['pg-boss'],
+}
+
+/** Why `value` of `key` cannot be used with `database`, or `undefined` when it can. */
+function unavailable(key: string, value: string, database: string): string | undefined {
+  if (database === 'none' && NEEDS_DATABASE[key]?.includes(value)) return 'needs a database'
+  if (database !== 'none' && database !== 'postgres' && NEEDS_POSTGRES[key]?.includes(value))
+    return 'works on Postgres only'
+  return undefined
+}
+
 const LABELS: Readonly<Record<string, string>> = {
   postgres: 'postgres (Drizzle)',
+  mysql: 'mysql or mariadb (Drizzle)',
+  sqlite: 'sqlite (Drizzle: bun:sqlite, libsql)',
   'better-auth': 'better-auth (needs a database)',
   jwt: 'jwt (bearer tokens)',
-  'pg-boss': 'pg-boss (on your Postgres, needs a database)',
+  'pg-boss': 'pg-boss (on your Postgres, Postgres only)',
   bullmq: 'bullmq (on Redis)',
   redis: 'redis (shared cache and rate limits)',
   resend: 'resend',
@@ -45,7 +60,7 @@ const PACKAGE_VERSION = '^0'
 
 function choicesFor(key: Key, database: string): Choice[] {
   return QUESTIONS[key].values
-    .filter((value) => database !== 'none' || !NEEDS_DATABASE[key]?.includes(value))
+    .filter((value) => !unavailable(key, value, database))
     .map((value) => ({ value, label: LABELS[value] ?? value }))
 }
 
@@ -59,7 +74,7 @@ function defaultFor(key: Key, database: string): string {
     validation: 'typebox',
   }
   const value = defaults[key]
-  return database === 'none' && NEEDS_DATABASE[key]?.includes(value) ? 'none' : value
+  return unavailable(key, value, database) ? 'none' : value
 }
 
 async function resolveAnswers(ctx: CommandContext): Promise<NewAnswers> {
@@ -74,8 +89,15 @@ async function resolveAnswers(ctx: CommandContext): Promise<NewAnswers> {
           `--${key} must be one of ${QUESTIONS[key].values.join(', ')}, not '${given}'.`,
           2,
         )
-      if (database === 'none' && NEEDS_DATABASE[key]?.includes(given))
+      const reason = unavailable(key, given, database)
+      if (reason === 'needs a database')
         throw new CliError('USAGE', `--${key} ${given} needs a database: drop --database none.`, 2)
+      if (reason)
+        throw new CliError(
+          'USAGE',
+          `--${key} ${given} ${reason}, and the database is ${database}. Use --${key} bullmq or none, or --database postgres.`,
+          2,
+        )
       answers[key] = given
     } else if (ctx.interactive) {
       answers[key] = await ctx.ask.select(
@@ -108,6 +130,7 @@ export function packageJson(name: string, a: NewAnswers): string {
     dependencies['@temenos/drizzle'] = PACKAGE_VERSION
     dependencies['drizzle-orm'] = '^0.45'
   }
+  if (a.database === 'mysql') dependencies.mysql2 = '^3'
   if (a.auth === 'better-auth') {
     dependencies['@temenos/better-auth'] = PACKAGE_VERSION
     dependencies['better-auth'] = '^1.7'
@@ -158,6 +181,7 @@ export async function generateFiles(
     name,
     title: name,
     dbname: name.replaceAll('-', '_'),
+    sql: a.database === 'none' ? 'no' : 'yes',
     redis: a.queue === 'bullmq' || a.cache === 'redis' ? 'yes' : 'no',
   }
   const root = join(templatesRoot(), 'new')
@@ -168,7 +192,8 @@ export async function generateFiles(
     ...(a.auth === 'jwt' ? ['auth-jwt'] : []),
   ]
   const files: TemplateFile[] = [{ path: 'package.json', content: packageJson(name, a) }]
-  for (const folder of folders) files.push(...(await readTemplate(join(root, folder), values)))
+  for (const folder of folders)
+    files.push(...(await readTemplate(join(root, folder), values, a.database)))
   files.push({ path: 'src/modules/.gitkeep', content: '' })
   // a new app is written for this release: every codemod shipped with it is already done
   files.push({
@@ -205,12 +230,12 @@ export const newCommand: Command = {
   name: 'new',
   summary: 'Create a new app',
   usage:
-    'new <folder> [--database postgres|none] [--auth better-auth|jwt|none] [--queue pg-boss|bullmq|none]\n' +
+    'new <folder> [--database postgres|mysql|sqlite|none] [--auth better-auth|jwt|none] [--queue pg-boss|bullmq|none]\n' +
     '        [--cache redis|none] [--mail resend|none] [--validation typebox|zod] [--no-docs]\n' +
     '        [--install] [--no-git] [--no-ai] [--yes] [--json]\n' +
     '  new plugin <name> [--install] [--no-git]',
   flags: {
-    database: { type: 'string', description: 'postgres (default) or none' },
+    database: { type: 'string', description: 'postgres (default), mysql, sqlite or none' },
     auth: { type: 'string', description: 'better-auth (default), jwt or none' },
     queue: { type: 'string', description: 'pg-boss (default), bullmq or none' },
     cache: { type: 'string', description: 'redis or none (default)' },

@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
+import { readDialect } from '../dialect'
 import { CliError } from '../errors'
 import { addImport, addObjectEntry, addUse, declares } from '../gen/ast'
 import { camel, pascal, snake, title } from '../gen/names'
@@ -26,6 +27,17 @@ let projectRoot: string | undefined
 const template = async (...path: string[]) => {
   const own = projectRoot ? join(projectRoot, 'templates', 'gen', ...path) : undefined
   return readFile(own && existsSync(own) ? own : join(templatesRoot(), 'gen', ...path), 'utf8')
+}
+
+/** Like `template`, but a `<folder>@<dialect>` copy of the file (made for that database) comes first. */
+const dialectTemplate = async (dialect: string, folder: string, file: string) => {
+  for (const base of [projectRoot, templatesRoot()]) {
+    if (!base) continue
+    const root = base === projectRoot ? join(base, 'templates', 'gen') : join(base, 'gen')
+    for (const candidate of [join(root, `${folder}@${dialect}`, file), join(root, folder, file)])
+      if (existsSync(candidate)) return readFile(candidate, 'utf8')
+  }
+  return template(folder, file)
 }
 const fill = (source: string, values: Record<string, string>, where: string) =>
   renderTemplate(source, values, where)
@@ -103,6 +115,7 @@ async function planModule(
     Pascal: pascal(name),
     title: title(name),
     table: snake(name),
+    database: readDialect(config.root) ?? 'postgres',
   }
   const folder = kind === 'resource' ? 'resource' : 'module'
   const targets: [string, string][] = [
@@ -112,7 +125,10 @@ async function planModule(
     ['module.test.template.ts', paths.test],
   ]
   for (const [file, target] of targets)
-    plan.created.set(target, fill(await template(folder, file), values, `gen/${folder}/${file}`))
+    plan.created.set(
+      target,
+      fill(await dialectTemplate(values.database, folder, file), values, `gen/${folder}/${file}`),
+    )
 
   const app = config.app
   if (!existsSync(app))
@@ -131,7 +147,7 @@ async function planModule(
     if (!existsSync(schemaIndex))
       throw new CliError(
         'NO_DATABASE',
-        `${relative(ctx.cwd, schemaIndex)} does not exist: 'gen resource' needs an app with a database (tmn new --database postgres).`,
+        `${relative(ctx.cwd, schemaIndex)} does not exist: 'gen resource' needs an app with a database (tmn new --database postgres, mysql or sqlite).`,
       )
     const line = `export * from '${importPath(schemaIndex, paths.schema)}'`
     const current = await read(schemaIndex, plan)
