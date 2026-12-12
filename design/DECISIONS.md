@@ -2384,3 +2384,12 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
   changes nothing; malformed codemod and lock; `node_modules` untouched; a missing lock file.
 - Not done: codemods for plugins' own releases (only `temenos` ships them); a codemod that edits non-TypeScript files (`package.json`,
   `.env.example`); looking up newer versions.
+
+## ADR-071: A compiled binary cannot read `package.json` at run time
+
+- Status: accepted (2026-12-12)
+- Found by: the Phase 6 exit check (`test/phase6-exit.test.ts`): an app grown through the CLI with the `jwt` plugin, built with `tmn build --binary`, died at start with `Cannot find module '../package.json' from '/$bunfs/root/...'`.
+- Cause: `src/version.ts` read the package's own version with `createRequire(import.meta.url)('../package.json')`. `definePlugin` imports it for the version check, so every app that uses any plugin crashed as a binary. The Phase 5 binary test used an app with no plugin and could not see it.
+- Decision: a static `import pkg from '../package.json' with { type: 'json' }`. Bun inlines the JSON into `dist/` and into a compiled binary; `tsc` only emits declarations, so it is unaffected. No public API change.
+- Proof: `phase6-exit.test.ts` runs the binary with a plugin, against Postgres. All gates pass.
+- Lesson: any file read at run time by framework code (`readFile`, `require` of a path) breaks in a binary. Checked `src/` outside `cli/`: the rest reads user data (local storage) or loads the optional `zod` by name, which is not a bundled file.
