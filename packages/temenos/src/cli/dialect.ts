@@ -32,3 +32,15 @@ export const DIALECT_LABELS: Readonly<Record<Dialect, string>> = {
 export function usesPrisma(root: string): boolean {
   return existsSync(join(root, 'prisma.config.ts'))
 }
+
+/** `true` when the project uses Kysely (the plugin is in its `package.json`); Kysely has no config file. */
+export function usesKysely(root: string): boolean {
+  try {
+    const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
+      dependencies?: Record<string, string>
+    }
+    return '@temenos/kysely' in (pkg.dependencies ?? {})
+  } catch {
+    return false
+  }
+}

@@ -194,9 +194,9 @@ describe('tmn add', () => {
 })
 
 describe('tmn remove', () => {
-  // drizzle and prisma write the database client, which remove keeps (it may be edited) with what it imports
+  // drizzle, prisma and kysely write the database client, which remove keeps (it may be edited) with what it imports
   const removable = PLUGINS.filter(
-    (p) => !p.needs && p.name !== 'drizzle' && p.name !== 'prisma',
+    (p) => !p.needs && p.name !== 'drizzle' && p.name !== 'prisma' && p.name !== 'kysely',
   ).map((p) => p.name)
 
   it.each(removable)(

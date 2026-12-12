@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
-import { readDialect, usesPrisma } from '../dialect'
+import { readDialect, usesKysely, usesPrisma } from '../dialect'
 import { CliError } from '../errors'
 import { addImport, addObjectEntry, addUse, declares } from '../gen/ast'
 import { camel, pascal, snake, title } from '../gen/names'
@@ -143,10 +143,10 @@ async function planModule(
   plan.changed.set(app, source)
 
   if (kind === 'resource') {
-    if (usesPrisma(config.root))
+    if (usesPrisma(config.root) || usesKysely(config.root))
       throw new CliError(
         'NOT_SUPPORTED',
-        "'gen resource' writes Drizzle tables, and this app uses Prisma. Add the model to prisma/schema.prisma and use 'tmn gen module' for the routes.",
+        `'gen resource' writes Drizzle tables, and this app uses ${usesPrisma(config.root) ? 'Prisma' : 'Kysely'}. Add the table yourself and use 'tmn gen module' for the routes.`,
       )
     const schemaIndex = join(config.srcDir, 'database', 'schema.ts')
     if (!existsSync(schemaIndex))

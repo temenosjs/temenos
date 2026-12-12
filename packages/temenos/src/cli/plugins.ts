@@ -99,6 +99,24 @@ export const PLUGINS: readonly PluginSpec[] = [
     adds: {},
   },
   {
+    name: 'kysely',
+    package: '@temenos/kysely',
+    summary:
+      'Postgres through Kysely: transactions, DB error mapping, outbox, cron lock (no resource())',
+    provides: 'Database',
+    call: 'kysely',
+    use: 'kysely(db)',
+    position: {
+      before: ['betterAuth', 'jwt', 'pgBoss', 'bullmq', 'redis', 'resend', 'msg91', 's3'],
+    },
+    imports: [{ from: 'database/db', local: true, names: ['db'] }],
+    dependencies: { '@temenos/kysely': '^0', kysely: '^0.29', pg: '^8' },
+    devDependencies: { '@types/pg': '^8' },
+    appEnv: [DATABASE_URL],
+    templates: ['database-kysely'],
+    adds: {},
+  },
+  {
     name: 'better-auth',
     package: '@temenos/better-auth',
     summary: 'Better Auth sessions and sign-in routes',

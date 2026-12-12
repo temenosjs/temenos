@@ -180,7 +180,7 @@ Databases (ADR-078):
 - [x] `@temenos/drizzle/sqlite` (bun:sqlite, libsql/Turso): same; `tryLock` absent, single-instance warning. 35 tests over three setups (bun file, bun memory, libsql file). Not yet: a real Turso server run, `tmn doctor` text.
 - [x] `tmn new --database mysql|sqlite`; `tmn db` per dialect; `tmn doctor` explains each degraded part
 - [x] `@temenos/prisma` (contract only): nested transactions, `ping`, classifier (P2002, P2003), cron lock, outbox, rollback tests, `tmn db` via `prisma migrate` Postgres only for now; `tmn add prisma`, `tmn db` via `prisma migrate`; 16 plugin tests plus a CLI end-to-end. `tmn new --database prisma` and Prisma on MySQL/SQLite are not done.
-- [ ] `@temenos/kysely`: same contract
+- [x] `@temenos/kysely`: same contract. Postgres only for now; `tmn add kysely` (no `tmn db`: Kysely has no migration tool); 16 plugin tests plus a CLI end-to-end
 - [ ] Postgres serverless drivers (Neon, PlanetScale, Supabase) as `@temenos/drizzle` driver options
 - [ ] Read replicas: optional `replica` client on `database()`; reads outside a transaction use it
 - [ ] Multi-tenant helpers (row-level `tenantId` filter, schema-per-tenant)

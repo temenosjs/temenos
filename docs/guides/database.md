@@ -194,6 +194,52 @@ for you to read, and drops the empty one Prisma writes when nothing changed), `t
 migration warnings are Drizzle's and say so. Tests read the same `TEST_DATABASE_URL`; the plugin's tests create a
 throwaway `temenos_prisma_test` database next to it.
 
+## Kysely
+
+`@temenos/kysely` connects a [Kysely](https://kysely.dev) instance to the app. It covers the database
+contract only, like the Prisma plugin: `transaction()` (nested ones are savepoints), `/ready`, constraint errors,
+the outbox, the files table and the cron lock. You write queries with Kysely and routes with `routes()`.
+Postgres only for now.
+
+```bash
+tmn add kysely --yes     # on an app created with --database none
+```
+
+`tmn add kysely` writes `src/database/db.ts` and `src/database/types.ts` (your table types, `DB`):
+
+```ts
+// src/database/db.ts
+export const db = database(
+  new Kysely<DB>({ dialect: new PostgresDialect({ pool: new Pool({ connectionString: env.DATABASE_URL }) }) }),
+)
+
+// src/app.ts
+createApp().use(kysely(db)).use(loanRoutes)
+```
+
+Inside `transaction()`, `db.insertInto(...)` and every other query join the open transaction. Errors map as
+with Drizzle: unique → `409 DUPLICATE`, foreign key → `409 REFERENCE_ERROR` (both name the columns, never the
+values), not-null and check → `400`.
+
+Kysely has no migration tool and no seeds, so `tmn db` and `tmn gen resource` say so; create tables with
+your own SQL or Kysely's `Migrator`. For durable events and files, create the tables and name them:
+
+```sql
+create table outbox_events (
+  id text primary key, name text not null, payload jsonb not null, request_id text, user_id text,
+  created_at timestamptz not null default now(), attempts integer not null default 0,
+  next_attempt_at timestamptz not null default now(), locked_until timestamptz,
+  delivered_at timestamptz, failed_at timestamptz, last_error text, done jsonb not null default '[]'
+);
+```
+
+```ts
+createApp().use(kysely(db, { outbox: 'outbox_events' }))
+```
+
+The files table is the same idea (`kysely(db, { files: 'files' })`); its columns are in
+`plugins/kysely/test/fixtures/library.ts`.
+
 ## Test it against Postgres
 
 ```bash

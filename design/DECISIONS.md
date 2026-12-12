@@ -2606,3 +2606,11 @@ Verified against Prisma 7.10.1 with `@prisma/adapter-pg` (no Rust engine; the cl
 6. **Prisma queries are lazy** (a thenable that runs when awaited): fine for the plugin, but a test hook that returns one without `await` never runs it.
 7. **CLI.** `tmn add prisma` (templates `database-prisma`, `.gitignore` entry for the generated client; a `.gitignore` inside the output folder makes `prisma generate` refuse). `tmn db generate` = `prisma migrate dev --create-only` and removes the empty migration Prisma writes when nothing changed (unless `--custom`); `migrate` = `migrate deploy`; `studio` = `prisma studio`. `tmn db seed`, `tmn gen resource` and the SQL migration warnings are Drizzle only and say so. Prisma's `db push --accept-data-loss` asks for the user's explicit consent in its own guard, so nothing here uses it.
 - Not done: `tmn new --database prisma`, Prisma on MySQL/SQLite, `resource()` over Prisma, migration warnings for Prisma SQL.
+
+### ADR-078 progress: Kysely (2026-12-12)
+Verified against Kysely 0.29.9 with `pg`.
+1. **Structural instance.** `kysely(db)` takes anything with `transaction().execute(fn)`; raw SQL goes through Kysely's own `sql` tag (so `kysely` is a peer dependency). `database()` works unchanged: a Kysely transaction has the same query builders.
+2. **Savepoints** by raw `SAVEPOINT` / `ROLLBACK TO` / `RELEASE` on the open transaction (Kysely has no nested transaction), the cron lock is `pg_try_advisory_xact_lock`, outbox and files are plain SQL on tables the user creates (table names checked as plain identifiers). Postgres only for now.
+3. **Classifier** reads the `pg` error (`code`, `constraint`, `detail`, `column`): unlike Prisma it can name the columns (from `Key (col)=(…)`, never the values) and tell a still-referenced delete (`referenced: true`). Column names are the database's, as Kysely has no schema object to map them to property names.
+4. **CLI.** `tmn add kysely` (templates `database-kysely`: `db.ts`, `types.ts`). Kysely has no migration CLI, so `tmn db *` and `tmn gen resource` refuse with a clear message; `tmn doctor` skips the migration check.
+- Not done: `tmn new --database kysely`, Kysely on MySQL/SQLite, Kysely `Migrator` wrapper.

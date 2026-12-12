@@ -420,3 +420,92 @@ it('stores a book through the migrated table', async () => {
     expect(tests.code, tests.text).toBe(0)
   }, 120_000)
 })
+
+describe('a Kysely app', () => {
+  it('tmn add kysely writes the client and types; what only Drizzle or Prisma do says so; one provider', async () => {
+    const dir = await scaffold('ky-app', [
+      '--database',
+      'none',
+      '--auth',
+      'none',
+      '--queue',
+      'none',
+    ])
+    const added = await run(['add', 'kysely', '--yes', '--no-install', '--json'], dir)
+    expect(added.code, added.out + added.err).toBe(0)
+    expect(await read(dir, 'src/app.ts')).toContain("from '@temenos/kysely'")
+    expect(await read(dir, 'src/database/db.ts')).toContain('PostgresDialect')
+    expect(await read(dir, 'src/database/types.ts')).toContain('export interface DB')
+    const pkg = JSON.parse(await read(dir, 'package.json'))
+    expect(Object.keys(pkg.dependencies)).toEqual(
+      expect.arrayContaining(['@temenos/kysely', 'kysely', 'pg']),
+    )
+    const second = await run(['add', 'prisma', '--yes', '--no-install', '--json'], dir)
+    expect(second.out + second.err).toContain('already provided by kysely')
+    const resource = await run(['gen', 'resource', 'books', '--json'], dir)
+    expect(resource.out + resource.err).toContain('uses Kysely')
+    for (const sub of ['generate', 'migrate', 'seed']) {
+      const r = await run(['db', sub, '--json'], dir)
+      expect(r.code).not.toBe(0)
+      expect(r.out + r.err).toContain('no migration tool')
+    }
+    expect((await run(['remove', 'kysely', '--yes', '--no-install', '--json'], dir)).code).toBe(0)
+    expect(await read(dir, 'src/app.ts')).not.toContain('kysely')
+  })
+
+  it.skipIf(!pgReachable)(
+    'add kysely → typecheck → a test through the typed client runs',
+    async () => {
+      const dir = await scaffold('ky-live', [
+        '--database',
+        'none',
+        '--auth',
+        'none',
+        '--queue',
+        'none',
+      ])
+      const database = 'temenos_cli_kysely'
+      const url = PG_SERVER.replace(/\/[^/?]+(\?|$)/, `/${database}$1`)
+      const admin = new SQL(PG_SERVER)
+      await admin.unsafe(`drop database if exists ${database} with (force)`)
+      await admin.unsafe(`create database ${database}`)
+      await admin.close()
+      onTestFinished(async () => {
+        const cleanup = new SQL(PG_SERVER)
+        await cleanup.unsafe(`drop database if exists ${database} with (force)`)
+        await cleanup.close()
+      })
+      // the app is not installed (it is not published yet): borrow the packages the Kysely plugin already has
+      await symlink(join(REPO, 'plugins/kysely/node_modules'), join(dir, 'node_modules'))
+      const added = await run(['add', 'kysely', '--yes', '--no-install', '--json'], dir)
+      expect(added.code, added.out + added.err).toBe(0)
+      await writeFile(
+        join(dir, 'src/database/types.ts'),
+        `import type { Generated } from 'kysely'
+
+export interface DB {
+  books: { id: Generated<number>; title: string }
+}
+`,
+      )
+      await writeFile(
+        join(dir, 'test/books.test.ts'),
+        `import { expect, it } from 'bun:test'
+import { sql } from 'kysely'
+import { db } from '../src/database/db'
+
+it('stores a book through the typed client', async () => {
+  await sql\`create table books (id serial primary key, title text not null)\`.execute(db)
+  await db.insertInto('books').values({ title: 'Dune' }).execute()
+  expect((await db.selectFrom('books').select('title').execute()).map((b) => b.title)).toEqual(['Dune'])
+})
+`,
+      )
+      const checked = await typecheck(dir)
+      expect(checked.text.trim()).toBe('')
+      const tests = await exec(['bun', 'test', 'test/books.test.ts'], dir, { DATABASE_URL: url })
+      expect(tests.code, tests.text).toBe(0)
+    },
+    120_000,
+  )
+})

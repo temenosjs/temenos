@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, relative, resolve } from 'node:path'
 import type { RouteSummary } from '../../elysia/inspect'
-import { DIALECT_LABELS, readDialect, usesPrisma } from '../dialect'
+import { DIALECT_LABELS, readDialect, usesKysely, usesPrisma } from '../dialect'
 import { CliError } from '../errors'
 import { migrationFiles, scanMigrations } from '../inspect/migrations'
 import {
@@ -221,7 +221,7 @@ async function ownPackage(): Promise<{
 }
 
 const DB_IMPORT =
-  /^(drizzle-orm|drizzle-orm\/.*|@prisma\/.*|@temenos\/drizzle\/(?!(?:(?:mysql|sqlite)(?:\/columns)?|columns)$).*)$/
+  /^(drizzle-orm|drizzle-orm\/.*|@prisma\/.*|kysely|@temenos\/drizzle\/(?!(?:(?:mysql|sqlite)(?:\/columns)?|columns)$).*)$/
 
 async function moduleChecks(srcDir: string): Promise<Check[]> {
   const checks: Check[] = []
@@ -424,6 +424,12 @@ async function databaseCheck(root: string, srcDir: string): Promise<Check> {
 
 async function migrationCheck(root: string, srcDir: string, offline: boolean): Promise<Check> {
   const folder = join(srcDir, 'database', 'migrations')
+  if (usesKysely(root))
+    return {
+      id: 'migrations',
+      status: 'skipped',
+      message: 'Kysely app: migrations are not checked',
+    }
   if (usesPrisma(root))
     return {
       id: 'migrations',

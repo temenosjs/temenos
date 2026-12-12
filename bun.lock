@@ -143,6 +143,22 @@
         "temenos": "^0",
       },
     },
+    "plugins/kysely": {
+      "name": "@temenos/kysely",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@types/pg": "^8.15.0",
+        "elysia": "^1.4.32",
+        "kysely": "^0.29.9",
+        "pg": "^8.16.0",
+        "temenos": "workspace:*",
+      },
+      "peerDependencies": {
+        "elysia": "^1.4",
+        "kysely": ">=0.28",
+        "temenos": "^0",
+      },
+    },
     "plugins/msg91": {
       "name": "@temenos/msg91",
       "version": "0.0.0",
@@ -639,6 +655,8 @@
     "@temenos/drizzle": ["@temenos/drizzle@workspace:plugins/drizzle"],
 
     "@temenos/jwt": ["@temenos/jwt@workspace:plugins/jwt"],
+
+    "@temenos/kysely": ["@temenos/kysely@workspace:plugins/kysely"],
 
     "@temenos/msg91": ["@temenos/msg91@workspace:plugins/msg91"],
 

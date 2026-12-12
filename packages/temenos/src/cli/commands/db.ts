@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { readdir, readFile, rm } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join, relative } from 'node:path'
-import { DIALECT_LABELS, type Dialect, readDialect, usesPrisma } from '../dialect'
+import { DIALECT_LABELS, type Dialect, readDialect, usesKysely, usesPrisma } from '../dialect'
 import { CliError } from '../errors'
 import { migrationFiles, scanMigrations } from '../inspect/migrations'
 import { inspectApp } from '../inspect/worker'
@@ -265,6 +265,11 @@ export const dbCommand: Command = {
         'USAGE',
         `use one of: ${SUBCOMMANDS.map((s) => `tmn db ${s}`).join(', ')}.`,
         2,
+      )
+    if (usesKysely(ctx.project().root))
+      throw new CliError(
+        'NOT_SUPPORTED',
+        "Kysely has no migration tool of its own, so 'tmn db' has nothing to run here. Write migrations with Kysely's Migrator (or your own SQL) and run them from your deploy step.",
       )
     if (sub === 'generate') return generate(ctx)
     if (sub === 'migrate') return migrate(ctx)
