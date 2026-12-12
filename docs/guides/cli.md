@@ -46,6 +46,29 @@ them out so you can change them.
 For a Better Auth app the tables are in `src/auth/schema.ts`; creating them in the database comes with the
 `tmn db` commands.
 
+## `tmn gen`
+
+Adds to an existing app, in the places the module rules put things. Run it inside the project.
+
+| Command | Does |
+|---|---|
+| `tmn gen module <name>` | The four files in `src/modules/<name>/` and `.use(<name>Routes)` in `src/app.ts` |
+| `tmn gen resource <name>` | The same four files with a Drizzle table and a `resource()` (needs a database); the table is exported from `src/database/schema.ts` |
+| `tmn gen job <name> --module <m>` | A `job()` at the end of the module's service file, `.use()`d by the module's routes |
+| `tmn gen event <name> --module <m>` | An `event()` in the module's schema file (`loan.created` → `LoanCreated`) |
+| `tmn gen error <CODE> --module <m> [--status 409] [--message "..."]` | An entry in the module's `errors({ ... })`, created the first time |
+| `tmn gen guard <name>` | `src/common/guards/<name>.ts`: a function that throws when a request must not go on, used as `beforeHandle`, with a test |
+
+The edits to existing files are made on the syntax tree, not by searching text: `src/app.ts` must still be
+`export const app = createApp(...)` followed by `.use(...)` calls. When a file is not in a shape that can be
+edited safely, `tmn gen` writes nothing and tells you the exact line to add by hand (`CANNOT_EDIT`). A file or
+entry that already exists is `EXISTS`, never overwritten. Names are used as given: `loans` gives `loansRoutes`
+and the prefix `/loans`.
+
+With `--json` the answer is `{ kind, name, created, changed, notes }`.
+
+The templates behind the generators are in `templates/gen/` in the package.
+
 ## Flags every command has
 
 | Flag | Does |

@@ -76,7 +76,8 @@
   "dependencies": {
     "@elysiajs/openapi": "^1.4.17",
     "croner": "^11.1.0",
-    "libphonenumber-js": "^1.13.18"
+    "libphonenumber-js": "^1.13.18",
+    "oxc-parser": "^0.162.0"
   },
   "peerDependenciesMeta": {
     "@elysiajs/eden": {

@@ -2135,3 +2135,35 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
   Better Auth tables are not migrated for the user; the generated app is not run against a live Postgres with a real
   sign-up; the AI kit (`AGENTS.md`, skills) is not written into the app yet (Phase 7, `--no-ai` then); no `tmn new plugin`;
   no timezone question; no arrow-key menus.
+
+## ADR-063: `tmn gen` (Phase 6)
+
+- Status: accepted. No new public exports. Choices by the owner: a real parser (`oxc-parser`, latest 0.162.0) for
+  `app.ts` edits; a guard is a plain function used as `beforeHandle`; jobs and events are registered by the module,
+  not by `app.ts`.
+- Decisions:
+  1. **One command, kinds as the first argument:** `tmn gen module|resource <name>`, `tmn gen job|event <name> --module <m>`,
+     `tmn gen error <CODE> --module <m> [--status] [--message]`, `tmn gen guard <name>`. Names are used as given
+     (`loans` → `loansRoutes`, prefix `/loans`, `Loans` tag); no pluralising. Module and job names are kebab-case, event
+     names `a.b`, error codes UPPER_SNAKE.
+  2. **Edits on the syntax tree** (`src/cli/gen/ast.ts`): `addUse` (end of the `const x = createApp(...)...` chain, same
+     indent, idempotent), `addImport` (merges names into an existing value import of that module or adds a line after the
+     last import; keeps the file's semicolon style), `addObjectEntry` (an `errors({ ... })` entry, trailing comma kept).
+     Anything else (no such constant, chain built in steps, `as` on it, syntax error, one-line object) is `CANNOT_EDIT` with
+     the line to add by hand. All edits and files are worked out first and written only when none refused.
+  3. **Where things go.** module/resource: four files + `.use(<name>Routes)` and an import in `app.ts`; resource also
+     `export * from` its schema in `src/database/schema.ts` (`NO_DATABASE` when that file is missing). job: appended to
+     `<m>.service.ts`, and `.use(job)` added to the module's `<m>Routes` chain in `<m>.routes.ts`. event: appended to
+     `<m>.schema.ts`. error: `<Module>Error = errors({ ... })` in the schema file, created on first use (with a note to add
+     `errors: <Module>Error` to the routes options; not edited for the user). guard: `src/common/guards/<name>.ts` + test.
+     The routes file therefore holds `.use(job)`: ADR-009 allows `.use()` anywhere.
+  4. **Templates** are real files in `templates/gen/` (`module/`, `resource/`, `snippets/`, `guard/`), filled by the same
+     `renderTemplate` as `tmn new`; test templates are `*.test.template.ts`. They will be what `tmn eject templates` copies.
+  5. **Proof.** `test/cli-gen.test.ts`: unit tests of the edits (including non-ASCII text and refusals), the command on a
+     new app, and three generated apps (no database; default with a resource; database without auth) that are type-checked
+     with `tsc` and whose own tests are run. `pack-smoke` runs the packed `tmn gen module`.
+  6. New runtime dependency of `temenos`: `oxc-parser` (reason: TypeScript 7 has no JS API; the alternative of matching text
+     was rejected by the owner). Test helpers moved to `test/helpers/scaffold.ts`.
+- Not done: no `--dry-run`; no `gen listener`/`cron` (an event is declared, `on()` is written by hand); `routes(..., { errors })`
+  is not edited; no plural handling; resource tests are a login check only (no database rows) until the app has tables;
+  `gen` does not install anything.

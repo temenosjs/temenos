@@ -22,3 +22,4 @@
 | @react-email/render | 2.3.2 | 2026-12-11 | optional peer of `temenos` (+ react 19.3.1); `render(el, { plainText })` run and checked |
 | pg-boss | 12.41.0 | 2026-12-09 | installed in `@temenos/pg-boss`; types read from `node_modules` (2026-12-11) |
 | jose | 6.3.1 | 2026-12-10 | dependency of `@temenos/jwt`; zero dependencies of its own, typed. `jwtVerify`, `SignJWT`, `createRemoteJWKSet` |
+| oxc-parser | 0.162.0 | 2026-12-12 | dependency of `temenos` (the CLI's `tmn gen` edits `app.ts` on its syntax tree); MIT, native binding per platform; `parseSync(file, source, { lang: 'ts' })` returns an ESTree-shaped `program` with `start`/`end` offsets (checked with non-ASCII text). TypeScript 7 has no JS compiler API. A 0.152.0 install was replaced by the latest on the owner's note |

@@ -1,0 +1,282 @@
+import { existsSync } from 'node:fs'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname, join, relative } from 'node:path'
+import { CliError } from '../errors'
+import { addImport, addObjectEntry, addUse, declares } from '../gen/ast'
+import { camel, pascal, snake, title } from '../gen/names'
+import type { Command, CommandContext } from '../runner'
+import { renderTemplate, templatesRoot } from '../templates'
+
+const KINDS = ['module', 'resource', 'job', 'event', 'error', 'guard'] as const
+type Kind = (typeof KINDS)[number]
+
+const KEBAB = /^[a-z][a-z0-9-]*$/
+const EVENT = /^[a-z][a-z0-9]*([.-][a-z0-9]+)*$/
+const CODE = /^[A-Z][A-Z0-9_]*$/
+
+/** What a generator will do, worked out in full before anything is written. */
+interface Plan {
+  created: Map<string, string>
+  changed: Map<string, string>
+  notes: string[]
+}
+
+const template = async (...path: string[]) =>
+  readFile(join(templatesRoot(), 'gen', ...path), 'utf8')
+const fill = (source: string, values: Record<string, string>, where: string) =>
+  renderTemplate(source, values, where)
+
+/** The importable path of `to` as seen from the file `from` (`./modules/loans/loans.routes`). */
+function importPath(from: string, to: string): string {
+  const path = relative(dirname(from), to).replace(/\.ts$/, '').replaceAll('\\', '/')
+  return path.startsWith('.') ? path : `./${path}`
+}
+
+async function read(path: string, plan: Plan): Promise<string> {
+  return plan.changed.get(path) ?? (await readFile(path, 'utf8'))
+}
+
+function usage(message: string): CliError {
+  return new CliError('USAGE', message, 2)
+}
+
+function need(ctx: CommandContext, flag: string): string {
+  const value = ctx.flags[flag]
+  if (typeof value !== 'string' || value === '')
+    throw usage(
+      `--${flag} is needed (the module this goes into), for example: tmn gen ${ctx.args[0]} <name> --${flag} loans`,
+    )
+  return value
+}
+
+interface ModulePaths {
+  dir: string
+  schema: string
+  service: string
+  routes: string
+  test: string
+}
+const modulePaths = (srcDir: string, name: string): ModulePaths => {
+  const dir = join(srcDir, 'modules', name)
+  return {
+    dir,
+    schema: join(dir, `${name}.schema.ts`),
+    service: join(dir, `${name}.service.ts`),
+    routes: join(dir, `${name}.routes.ts`),
+    test: join(dir, `${name}.test.ts`),
+  }
+}
+
+function existingModule(ctx: CommandContext): { name: string; paths: ModulePaths } {
+  const name = need(ctx, 'module')
+  const paths = modulePaths(ctx.project().srcDir, name)
+  for (const file of [paths.schema, paths.service, paths.routes])
+    if (!existsSync(file))
+      throw new CliError(
+        'NO_MODULE',
+        `there is no module '${name}' (${relative(ctx.cwd, file)} is missing). Create it first: tmn gen module ${name}`,
+      )
+  return { name, paths }
+}
+
+async function planModule(
+  ctx: CommandContext,
+  plan: Plan,
+  kind: 'module' | 'resource',
+  name: string,
+) {
+  if (!KEBAB.test(name))
+    throw usage(
+      `'${name}' is not a usable module name: lower-case letters, digits and '-', starting with a letter (for example 'loans').`,
+    )
+  const config = ctx.project()
+  const paths = modulePaths(config.srcDir, name)
+  if (existsSync(paths.dir))
+    throw new CliError('EXISTS', `${relative(ctx.cwd, paths.dir)} already exists.`)
+  const values = {
+    name,
+    camel: camel(name),
+    Pascal: pascal(name),
+    title: title(name),
+    table: snake(name),
+  }
+  const folder = kind === 'resource' ? 'resource' : 'module'
+  const targets: [string, string][] = [
+    ['module.schema.ts', paths.schema],
+    ['module.service.ts', paths.service],
+    ['module.routes.ts', paths.routes],
+    ['module.test.template.ts', paths.test],
+  ]
+  for (const [file, target] of targets)
+    plan.created.set(target, fill(await template(folder, file), values, `gen/${folder}/${file}`))
+
+  const app = config.app
+  if (!existsSync(app))
+    throw new CliError(
+      'NO_APP',
+      `${relative(ctx.cwd, app)} does not exist (the 'app' setting of temenos.config.ts).`,
+    )
+  const symbol = `${values.camel}Routes`
+  let source = await read(app, plan)
+  source = addUse(relative(ctx.cwd, app), source, 'app', symbol)
+  source = addImport(relative(ctx.cwd, app), source, importPath(app, paths.routes), [symbol])
+  plan.changed.set(app, source)
+
+  if (kind === 'resource') {
+    const schemaIndex = join(config.srcDir, 'database', 'schema.ts')
+    if (!existsSync(schemaIndex))
+      throw new CliError(
+        'NO_DATABASE',
+        `${relative(ctx.cwd, schemaIndex)} does not exist: 'gen resource' needs an app with a database (tmn new --database postgres).`,
+      )
+    const line = `export * from '${importPath(schemaIndex, paths.schema)}'`
+    const current = await read(schemaIndex, plan)
+    if (!current.includes(line))
+      plan.changed.set(schemaIndex, `${current.replace(/\n*$/, '')}\n${line}\n`)
+    plan.notes.push(
+      `Add your columns in ${relative(ctx.cwd, paths.schema)}, then create the table in the database.`,
+    )
+  }
+}
+
+async function planJob(ctx: CommandContext, plan: Plan, name: string) {
+  if (!KEBAB.test(name))
+    throw usage(
+      `'${name}' is not a usable job name: lower-case letters, digits and '-' (for example 'send-reminder').`,
+    )
+  const { name: moduleName, paths } = existingModule(ctx)
+  const symbol = camel(name)
+  let service = await read(paths.service, plan)
+  if (declares(service, symbol))
+    throw new CliError('EXISTS', `${relative(ctx.cwd, paths.service)} already has '${symbol}'.`)
+  service = `${service.replace(/\n*$/, '')}\n${fill(await template('snippets', 'job.ts'), { name, camel: symbol }, 'gen/snippets/job.ts')}`
+  service = addImport(relative(ctx.cwd, paths.service), service, 'temenos', ['job'])
+  plan.changed.set(paths.service, service)
+  let routes = await read(paths.routes, plan)
+  const routesName = relative(ctx.cwd, paths.routes)
+  routes = addUse(routesName, routes, `${camel(moduleName)}Routes`, symbol)
+  routes = addImport(routesName, routes, importPath(paths.routes, paths.service), [symbol])
+  plan.changed.set(paths.routes, routes)
+}
+
+async function planEvent(ctx: CommandContext, plan: Plan, name: string) {
+  if (!EVENT.test(name))
+    throw usage(
+      `'${name}' is not a usable event name: lower-case words joined with '.' or '-' (for example 'loan.created').`,
+    )
+  const { paths } = existingModule(ctx)
+  const symbol = pascal(name)
+  let schema = await read(paths.schema, plan)
+  if (declares(schema, symbol))
+    throw new CliError('EXISTS', `${relative(ctx.cwd, paths.schema)} already has '${symbol}'.`)
+  schema = `${schema.replace(/\n*$/, '')}\n${fill(await template('snippets', 'event.ts'), { name, Pascal: symbol }, 'gen/snippets/event.ts')}`
+  schema = addImport(relative(ctx.cwd, paths.schema), schema, 'temenos', ['event', 't'])
+  plan.changed.set(paths.schema, schema)
+}
+
+async function planError(ctx: CommandContext, plan: Plan, code: string) {
+  if (!CODE.test(code))
+    throw usage(
+      `'${code}' is not a usable error code: UPPER_CASE words joined with '_' (for example 'LIMIT_REACHED').`,
+    )
+  const { name, paths } = existingModule(ctx)
+  const status = typeof ctx.flags.status === 'string' ? Number(ctx.flags.status) : 400
+  if (!Number.isInteger(status) || status < 400 || status > 599)
+    throw usage('--status must be an HTTP error status such as 404 or 409.')
+  const words = code.toLowerCase().split('_').join(' ')
+  const message =
+    typeof ctx.flags.message === 'string'
+      ? ctx.flags.message
+      : words.charAt(0).toUpperCase() + words.slice(1)
+  const map = `${pascal(name)}Error`
+  const file = relative(ctx.cwd, paths.schema)
+  let schema = await read(paths.schema, plan)
+  if (declares(schema, map)) {
+    schema = addObjectEntry(
+      file,
+      schema,
+      map,
+      code,
+      `[${status}, '${message.replaceAll("'", "\\'")}']`,
+    )
+  } else {
+    const snippet = fill(
+      await template('snippets', 'errors.ts'),
+      {
+        Module: pascal(name),
+        code,
+        status: String(status),
+        message: message.replaceAll("'", "\\'"),
+      },
+      'gen/snippets/errors.ts',
+    )
+    schema = `${schema.replace(/\n*$/, '')}\n${snippet}`
+    plan.notes.push(
+      `Document these errors on the module's routes: routes('/${name}', { errors: ${map} }).`,
+    )
+  }
+  schema = addImport(file, schema, 'temenos', ['errors'])
+  plan.changed.set(paths.schema, schema)
+}
+
+async function planGuard(ctx: CommandContext, plan: Plan, name: string) {
+  if (!KEBAB.test(name))
+    throw usage(
+      `'${name}' is not a usable guard name: lower-case letters, digits and '-' (for example 'owns-loan').`,
+    )
+  const dir = join(ctx.project().srcDir, 'common', 'guards')
+  const file = join(dir, `${name}.ts`)
+  const test = join(dir, `${name}.test.ts`)
+  if (existsSync(file)) throw new CliError('EXISTS', `${relative(ctx.cwd, file)} already exists.`)
+  const values = { name, camel: camel(name) }
+  plan.created.set(file, fill(await template('guard', 'guard.ts'), values, 'gen/guard/guard.ts'))
+  plan.created.set(
+    test,
+    fill(
+      await template('guard', 'guard.test.template.ts'),
+      values,
+      'gen/guard/guard.test.template.ts',
+    ),
+  )
+}
+
+export const genCommand: Command = {
+  name: 'gen',
+  summary: 'Generate a module, resource, job, event, error or guard',
+  usage:
+    'gen <module|resource> <name>\n' +
+    '    gen <job|event> <name> --module <module>\n' +
+    '    gen error <CODE> --module <module> [--status 409] [--message "..."]\n' +
+    '    gen guard <name>',
+  flags: {
+    module: { type: 'string', description: 'the module a job, event or error goes into' },
+    status: { type: 'string', description: 'HTTP status of an error (default 400)' },
+    message: { type: 'string', description: 'message of an error (default: made from the code)' },
+  },
+  async run(ctx) {
+    const kind = ctx.args[0] as Kind | undefined
+    const name = ctx.args[1]
+    if (!kind || !(KINDS as readonly string[]).includes(kind))
+      throw usage(`say what to generate: tmn gen <${KINDS.join('|')}> <name>.`)
+    if (!name) throw usage(`give it a name: tmn gen ${kind} <name>.`)
+    const plan: Plan = { created: new Map(), changed: new Map(), notes: [] }
+    if (kind === 'module' || kind === 'resource') await planModule(ctx, plan, kind, name)
+    else if (kind === 'job') await planJob(ctx, plan, name)
+    else if (kind === 'event') await planEvent(ctx, plan, name)
+    else if (kind === 'error') await planError(ctx, plan, name)
+    else await planGuard(ctx, plan, name)
+
+    // everything was worked out and nothing refused: now write
+    for (const [path, content] of [...plan.created, ...plan.changed]) {
+      await mkdir(dirname(path), { recursive: true })
+      await writeFile(path, content)
+    }
+    const rel = (path: string) => relative(ctx.cwd, path) || path
+    const created = [...plan.created.keys()].map(rel)
+    const changed = [...plan.changed.keys()].map(rel)
+    for (const path of created) ctx.print(`created  ${path}`)
+    for (const path of changed) ctx.print(`changed  ${path}`)
+    for (const note of plan.notes) ctx.print(`\n${note}`)
+    return { kind, name, created, changed, notes: plan.notes }
+  },
+}

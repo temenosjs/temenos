@@ -1,22 +1,27 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { betterAuth } from 'better-auth'
 import { getAuthTables } from 'better-auth/db'
-import { SQL } from 'bun'
 import { getTableColumns } from 'drizzle-orm'
-import { newCommand } from '../src/cli/commands/new'
 import { createPrompter } from '../src/cli/prompts'
-import { runCli } from '../src/cli/runner'
 import { renderTemplate } from '../src/cli/templates'
+import {
+  DATABASE_URL,
+  databaseReachable,
+  exec,
+  GENERATED,
+  read,
+  scaffold,
+  tmn,
+  typecheck,
+} from './helpers/scaffold'
 
 // biome-ignore lint/suspicious/noExplicitAny: tests read arbitrary JSON
 type Json = any
-const REPO = join(import.meta.dir, '../../..')
-const GENERATED = join(import.meta.dir, '.generated')
 
 let root: string
 beforeAll(async () => {
@@ -122,32 +127,13 @@ describe('createPrompter()', () => {
   })
 })
 
-async function tmn(
-  argv: string[],
-  options: { tty?: boolean; input?: string[]; cwd?: string } = {},
-) {
-  const out: string[] = []
-  const err: string[] = []
-  const stdin = new PassThrough()
-  for (const line of options.input ?? []) stdin.write(`${line}\n`)
-  stdin.end()
-  const code = await runCli(argv, {
-    commands: [newCommand],
-    version: '0.0.0',
-    cwd: options.cwd ?? root,
-    tty: options.tty ?? false,
-    stdin,
-    stdout: (s) => void out.push(s),
-    stderr: (s) => void err.push(s),
-  })
-  return { code, out: out.join(''), err: err.join('') }
-}
-const read = (dir: string, path: string) => readFile(join(dir, path), 'utf8')
+const run = (argv: string[], options: { tty?: boolean; input?: string[]; cwd?: string } = {}) =>
+  tmn(argv, { ...options, cwd: options.cwd ?? root })
 const data = (r: { out: string }) => JSON.parse(r.out).data as Json
 
 describe('tmn new', () => {
   it('with no flags and no terminal creates the default app: Postgres, Better Auth, pg-boss, typebox, docs', async () => {
-    const r = await tmn(['new', 'default-app', '--no-git', '--json'])
+    const r = await run(['new', 'default-app', '--no-git', '--json'])
     expect(r.code).toBe(0)
     const d = data(r)
     expect(d.answers).toEqual({
@@ -205,7 +191,7 @@ describe('tmn new', () => {
   })
 
   it('--database none drops what needs a database, and its files', async () => {
-    const r = await tmn(['new', 'no-db', '--database', 'none', '--no-git', '--json'])
+    const r = await run(['new', 'no-db', '--database', 'none', '--no-git', '--json'])
     const d = data(r)
     expect(d.answers).toMatchObject({ database: 'none', auth: 'none', queue: 'none' })
     expect(
@@ -217,7 +203,7 @@ describe('tmn new', () => {
   })
 
   it('every choice is a flag: jwt, bullmq, redis, resend, zod, no docs', async () => {
-    const r = await tmn([
+    const r = await run([
       'new',
       'everything',
       '--database',
@@ -255,12 +241,12 @@ describe('tmn new', () => {
   })
 
   it('refuses a choice that is not valid, or that needs a database that was turned off', async () => {
-    const bad = await tmn(['new', 'x1', '--auth', 'oauth', '--json'])
+    const bad = await run(['new', 'x1', '--auth', 'oauth', '--json'])
     expect(bad.code).toBe(2)
     expect(JSON.parse(bad.out).error.message).toContain(
       '--auth must be one of better-auth, jwt, none',
     )
-    const conflict = await tmn([
+    const conflict = await run([
       'new',
       'x2',
       '--database',
@@ -271,7 +257,7 @@ describe('tmn new', () => {
     ])
     expect(conflict.code).toBe(2)
     expect(JSON.parse(conflict.out).error.message).toContain('needs a database')
-    const docs = await tmn(['new', 'x3', '--docs', '--no-docs', '--json'])
+    const docs = await run(['new', 'x3', '--docs', '--no-docs', '--json'])
     expect(docs.code).toBe(2)
     expect(existsSync(join(root, 'x1'))).toBe(false)
   })
@@ -281,7 +267,7 @@ describe('tmn new', () => {
     [['Bad_Name'], /not a usable app name/],
     [['plugin'], /not available yet/],
   ])('refuses the folder %j', async (args, message) => {
-    const r = await tmn(['new', ...args, '--json'])
+    const r = await run(['new', ...args, '--json'])
     expect(r.code).toBe(2)
     expect(JSON.parse(r.out).error.message).toMatch(message)
   })
@@ -289,16 +275,16 @@ describe('tmn new', () => {
   it('refuses a folder that already has files, and accepts an empty one', async () => {
     await mkdir(join(root, 'taken'), { recursive: true })
     await writeFile(join(root, 'taken/file.txt'), 'x')
-    const r = await tmn(['new', 'taken', '--no-git', '--json'])
+    const r = await run(['new', 'taken', '--no-git', '--json'])
     expect(r.code).toBe(1)
     expect(JSON.parse(r.out).error.code).toBe('DIRECTORY_NOT_EMPTY')
     expect(await read(root, 'taken/file.txt')).toBe('x')
     await mkdir(join(root, 'empty-dir'))
-    expect((await tmn(['new', 'empty-dir', '--no-git', '--json'])).code).toBe(0)
+    expect((await run(['new', 'empty-dir', '--no-git', '--json'])).code).toBe(0)
   })
 
   it('takes a path: the app is named after the last part, and the next steps are relative', async () => {
-    const r = await tmn(['new', 'apps/nested-api', '--no-git', '--json'])
+    const r = await run(['new', 'apps/nested-api', '--no-git', '--json'])
     expect(data(r).name).toBe('nested-api')
     expect(data(r).nextSteps[0]).toBe('cd apps/nested-api')
     expect(existsSync(join(root, 'apps/nested-api/package.json'))).toBe(true)
@@ -306,7 +292,7 @@ describe('tmn new', () => {
 
   it('asks every question on a terminal, in order, and builds what was answered', async () => {
     // database, auth, queue, cache, mail, validation, docs
-    const r = await tmn(['new', 'asked', '--no-git'], {
+    const r = await run(['new', 'asked', '--no-git'], {
       tty: true,
       input: ['1', 'jwt', '2', '1', '1', '2', 'n'],
     })
@@ -324,7 +310,7 @@ describe('tmn new', () => {
   })
 
   it('does not offer a choice that needs a database once there is none', async () => {
-    const r = await tmn(['new', 'asked-none', '--no-git', '--database', 'none'], {
+    const r = await run(['new', 'asked-none', '--no-git', '--database', 'none'], {
       tty: true,
       input: ['', '', '', '', '', ''],
     })
@@ -335,70 +321,20 @@ describe('tmn new', () => {
   })
 
   it('--yes takes the defaults without asking, even on a terminal', async () => {
-    const r = await tmn(['new', 'yes-app', '--no-git', '--yes'], { tty: true })
+    const r = await run(['new', 'yes-app', '--no-git', '--yes'], { tty: true })
     expect(r.err).toBe('')
     expect(r.out).toContain('Created yes-app')
   })
 
   it('git init by default (not inside another repository)', async () => {
-    const r = await tmn(['new', 'with-git', '--json'])
+    const r = await run(['new', 'with-git', '--json'])
     expect(data(r).git).toBe(true)
     expect(existsSync(join(root, 'with-git/.git'))).toBe(true)
-    expect((await tmn(['new', 'no-git', '--no-git', '--json'])).out).toContain('"git":false')
+    expect((await run(['new', 'no-git', '--no-git', '--json'])).out).toContain('"git":false')
   })
 })
 
 // ---- the generated apps themselves: type-check them and run their own test -------------------------------
-
-const PATHS = {
-  temenos: 'packages/temenos/src/index.ts',
-  'temenos/cli': 'packages/temenos/src/cli/index.ts',
-  'temenos/testing': 'packages/temenos/src/testing/index.ts',
-  'temenos/schemas': 'packages/temenos/src/schemas/index.ts',
-  '@temenos/drizzle': 'plugins/drizzle/src/index.ts',
-  '@temenos/better-auth': 'plugins/better-auth/src/index.ts',
-  '@temenos/jwt': 'plugins/jwt/src/index.ts',
-  '@temenos/pg-boss': 'plugins/pg-boss/src/index.ts',
-  '@temenos/bullmq': 'plugins/bullmq/src/index.ts',
-  '@temenos/redis': 'plugins/redis/src/index.ts',
-  '@temenos/resend': 'plugins/resend/src/index.ts',
-}
-
-/** The generated app, pointed at this repository's sources instead of the npm packages (not published yet). */
-async function scaffold(name: string, flags: string[]) {
-  await mkdir(GENERATED, { recursive: true })
-  const r = await tmn(['new', name, '--no-git', '--json', ...flags], { cwd: GENERATED })
-  expect(r.code).toBe(0)
-  const dir = join(GENERATED, name)
-  const config = JSON.parse(await read(dir, 'tsconfig.json'))
-  config.compilerOptions.paths = Object.fromEntries(
-    Object.entries(PATHS).map(([k, v]) => [k, [join(REPO, v)]]),
-  )
-  await writeFile(join(dir, 'tsconfig.json'), JSON.stringify(config, null, 2))
-  return dir
-}
-
-async function exec(cmd: string[], cwd: string, env: Record<string, string> = {}) {
-  const child = Bun.spawn(cmd, {
-    cwd,
-    stdout: 'pipe',
-    stderr: 'pipe',
-    env: { ...process.env, ...env },
-  })
-  const [out, err, code] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ])
-  return { code, text: `${out}\n${err}` }
-}
-
-const DATABASE_URL =
-  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:54329/temenos_test'
-const reachable = await new SQL(DATABASE_URL)`select 1`.then(
-  () => true,
-  () => false,
-)
 
 const APPS = [
   { name: 'gen-default', flags: [], needsDatabase: true },
@@ -425,15 +361,12 @@ const APPS = [
 describe.each(APPS)('the generated app $name', ({ name, flags, needsDatabase }) => {
   it('type-checks', async () => {
     const dir = await scaffold(name, flags)
-    const result = await exec(
-      ['bun', '--bun', join(REPO, 'node_modules/typescript/bin/tsc'), '--noEmit', '-p', '.'],
-      dir,
-    )
+    const result = await typecheck(dir)
     expect(result.text.trim()).toBe('')
     expect(result.code).toBe(0)
   }, 60_000)
 
-  it.skipIf(needsDatabase && !reachable)(
+  it.skipIf(needsDatabase && !databaseReachable)(
     'passes its own test',
     async () => {
       const dir = await scaffold(`${name}-run`, flags)

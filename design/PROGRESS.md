@@ -139,7 +139,7 @@ changes.
 
 - [x] CLI skeleton (Bun), reads `temenos.config.ts`, `--json` and non-interactive flags everywhere
 - [x] `tmn new` (prompts + flags), templates, first-run output
-- [ ] `tmn gen module|resource|job|event|error|guard` with AST-safe `app.ts` edits
+- [x] `tmn gen module|resource|job|event|error|guard` with AST-safe `app.ts` edits
 - [ ] `tmn add/remove <plugin>` with preview
 - [ ] `tmn dev|build [--binary]|start|test` (the binary must start and serve requests: last item of the Phase 5 production checklist)
 - [ ] `tmn routes`, `tmn doctor`, `tmn graph`, `tmn openapi`
@@ -433,3 +433,4 @@ without the user writing code; findings fed back into the skills.
 - 2026-12-12: Phase 5 closed by the owner. Next task: CLI skeleton (Bun), reads `temenos.config.ts`, `--json` and non-interactive flags.
 - 2026-12-12: Phase 6: CLI skeleton done (ADR-061). Next task: `tmn new` (prompts + flags), templates, first-run output.
 - 2026-12-12: Phase 6: `tmn new` done (ADR-062). Next task: `tmn gen module|resource|job|event|error|guard` with AST-safe `app.ts` edits.
+- 2026-12-12: Phase 6: `tmn gen` done (ADR-063). Next task: `tmn add/remove <plugin>` with preview.

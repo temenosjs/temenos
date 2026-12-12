@@ -26,10 +26,14 @@ echo "→ installing into a project outside the workspace"
 cp -r "$ROOT/scripts/pack-smoke" "$OUT/app"
 (cd "$OUT/app" && bun install >/dev/null 2>&1)
 
-echo "→ running the packed CLI: tmn new"
-(cd "$OUT/app" && bun node_modules/.bin/tmn new "$OUT/generated-app" --no-git --json | grep -q '"ok":true')
-test -f "$OUT/generated-app/src/app.ts" && test -f "$OUT/generated-app/.gitignore" && test -f "$OUT/generated-app/.env.example"
-echo "  ok: the templates ship in the package and tmn new writes an app"
+echo "→ running the packed CLI: tmn new, tmn gen"
+# inside the installed app's folder, so the new app's `temenos/cli` import finds the packed package
+(cd "$OUT/app" && bun node_modules/.bin/tmn new generated-app --no-git --json | grep -q '"ok":true')
+APP_DIR="$OUT/app/generated-app"
+test -f "$APP_DIR/src/app.ts" && test -f "$APP_DIR/.gitignore" && test -f "$APP_DIR/.env.example"
+(cd "$APP_DIR" && bun ../node_modules/.bin/tmn gen module loans --json | grep -q '"ok":true')
+grep -q '.use(loansRoutes)' "$APP_DIR/src/app.ts"
+echo "  ok: the templates ship in the package, tmn new writes an app and tmn gen edits it"
 
 if [ "$LIB_CHECK" = "--lib-check" ]; then
   echo "→ type-checking WITH lib check (our .d.ts files themselves)"

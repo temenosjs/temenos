@@ -1,0 +1,99 @@
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { PassThrough } from 'node:stream'
+import { SQL } from 'bun'
+import { genCommand } from '../../src/cli/commands/gen'
+import { newCommand } from '../../src/cli/commands/new'
+import { runCli } from '../../src/cli/runner'
+
+export const REPO = join(import.meta.dir, '../../../..')
+export const GENERATED = join(import.meta.dir, '../.generated')
+
+/** A fresh folder inside the generated-apps folder, so a project's `temenos/cli` import resolves. */
+export async function tempDir(label: string) {
+  await mkdir(GENERATED, { recursive: true })
+  return mkdtemp(join(GENERATED, `${label}-`))
+}
+
+/** Runs the command line in process with the commands that exist so far. */
+export async function tmn(
+  argv: string[],
+  options: { tty?: boolean; input?: string[]; cwd: string },
+) {
+  const out: string[] = []
+  const err: string[] = []
+  const stdin = new PassThrough()
+  for (const line of options.input ?? []) stdin.write(`${line}\n`)
+  stdin.end()
+  const code = await runCli(argv, {
+    commands: [newCommand, genCommand],
+    version: '0.0.0',
+    cwd: options.cwd,
+    tty: options.tty ?? false,
+    stdin,
+    stdout: (s) => void out.push(s),
+    stderr: (s) => void err.push(s),
+  })
+  return { code, out: out.join(''), err: err.join('') }
+}
+
+export const read = (dir: string, path: string) => readFile(join(dir, path), 'utf8')
+
+const PATHS = {
+  temenos: 'packages/temenos/src/index.ts',
+  'temenos/cli': 'packages/temenos/src/cli/index.ts',
+  'temenos/testing': 'packages/temenos/src/testing/index.ts',
+  'temenos/schemas': 'packages/temenos/src/schemas/index.ts',
+  '@temenos/drizzle': 'plugins/drizzle/src/index.ts',
+  '@temenos/drizzle/columns': 'plugins/drizzle/src/columns/index.ts',
+  '@temenos/better-auth': 'plugins/better-auth/src/index.ts',
+  '@temenos/jwt': 'plugins/jwt/src/index.ts',
+  '@temenos/pg-boss': 'plugins/pg-boss/src/index.ts',
+  '@temenos/bullmq': 'plugins/bullmq/src/index.ts',
+  '@temenos/redis': 'plugins/redis/src/index.ts',
+  '@temenos/resend': 'plugins/resend/src/index.ts',
+}
+
+/** Points a generated app at this repository's sources instead of the npm packages (not published yet). */
+export async function linkToRepo(dir: string) {
+  const config = JSON.parse(await read(dir, 'tsconfig.json'))
+  config.compilerOptions.paths = Object.fromEntries(
+    Object.entries(PATHS).map(([k, v]) => [k, [join(REPO, v)]]),
+  )
+  await writeFile(join(dir, 'tsconfig.json'), JSON.stringify(config, null, 2))
+}
+
+/** `tmn new` into the generated-apps folder, linked to the repository. */
+export async function scaffold(name: string, flags: string[]) {
+  await mkdir(GENERATED, { recursive: true })
+  const r = await tmn(['new', name, '--no-git', '--json', ...flags], { cwd: GENERATED })
+  if (r.code !== 0) throw new Error(`tmn new failed: ${r.out}${r.err}`)
+  const dir = join(GENERATED, name)
+  await linkToRepo(dir)
+  return dir
+}
+
+export async function exec(cmd: string[], cwd: string, env: Record<string, string> = {}) {
+  const child = Bun.spawn(cmd, {
+    cwd,
+    stdout: 'pipe',
+    stderr: 'pipe',
+    env: { ...process.env, ...env },
+  })
+  const [out, err, code] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ])
+  return { code, text: `${out}\n${err}` }
+}
+
+export const typecheck = (dir: string) =>
+  exec(['bun', '--bun', join(REPO, 'node_modules/typescript/bin/tsc'), '--noEmit', '-p', '.'], dir)
+
+export const DATABASE_URL =
+  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:54329/temenos_test'
+export const databaseReachable = await new SQL(DATABASE_URL)`select 1`.then(
+  () => true,
+  () => false,
+)
