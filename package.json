@@ -17,7 +17,8 @@
     "build": "bun run --filter '*' build",
     "pack:check": "bun run --filter '*' pack:check",
     "changeset": "changeset",
-    "pack:smoke": "bash scripts/pack-smoke.sh"
+    "pack:smoke": "bash scripts/pack-smoke.sh",
+    "eval": "bun scripts/eval.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",

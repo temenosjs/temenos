@@ -134,7 +134,13 @@ export function packageJson(name: string, a: NewAnswers): string {
         typecheck: 'tsc --noEmit',
       },
       dependencies: sorted,
-      devDependencies: { '@types/bun': '^1.4', typescript: '^7', ...devDependencies },
+      // temenos/testing (the generated test, and every test you write) needs Eden, an optional peer of temenos
+      devDependencies: {
+        '@elysiajs/eden': '^1.4',
+        '@types/bun': '^1.4',
+        typescript: '^7',
+        ...devDependencies,
+      },
     },
     null,
     2,

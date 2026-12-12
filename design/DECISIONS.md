@@ -2517,3 +2517,31 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
 - Not done: official `@temenos/*` plugins ship no skills yet (AGENTS.md covers them; a skill per plugin is worth writing from the
   agent evaluation's findings); `tmn ai update` does not delete the skill of a package that has gone from `package.json`
   (only `tmn remove` does); `tmn doctor` does not warn about a skill that is out of date.
+
+## ADR-077: The AI kit evaluation harness and what its first run found (Phase 7)
+
+- Status: accepted. The runner and prompt follow `quality-gates.md`; the contract in the prompt was the owner's choice (asked
+  2026-12-12: "add a short API contract to the prompt", and "harness now, the owner runs both agents": no agent CLI exists on
+  the build machine).
+- Decisions:
+  1. **The standard description gets an API contract** (`ai/eval/PROMPT.md`): fixed routes, fields, status codes and error codes
+     for the acceptance tests, and nothing else; modules, tables, layout and extra routes stay the agent's. The contract follows
+     the framework's defaults (`{ data, meta }` pages, POST answers 201, ids as the tables define them), so an agent that uses the
+     kit as written is not penalised for it.
+  2. **`scripts/eval.ts prepare|check|clean`** (`bun run eval`): packs `temenos` and every plugin, makes a workspace whose
+     `overrides` point every `@temenos/*` dependency at the tarballs (the packages are not on npm), creates an empty database,
+     and puts `TASK.md` in front of the agent. `check` migrates a *fresh* database (so forgotten migrations show), runs `tmn doctor`,
+     the type-check, the app's own tests (at least 8 pass) and the acceptance tests, reporting each acceptance test by name
+     (Bun's JUnit reporter).
+  3. **Acceptance tests use real Better Auth sign-ups and fake logins** (`t.request(..., { user })` with the sign-up's id), so
+     foreign keys to the `user` table hold, and the fake mail and queue to observe the reminder. They are copied into the app only
+     for the run.
+  4. **`ai/eval` is excluded from the package** (`files: ["!ai/eval"]`; `pack:smoke` checks the installed package has no such folder).
+  5. **Findings go to the kit, except two that were real framework defects** and are fixed with the owner's standing rule that
+     test-behaviour fixes need no API approval: the missing `@elysiajs/eden` dev dependency in generated apps, and jobs/listeners
+     not joining a rollback test's transaction (`runBound`). Details in `design/AI-EVAL.md`, Run 0.
+- Proof: the harness run against a solution built from the kit passes 16 of 16; the same run failed in the places that became
+  findings 1-4. `test/cli-new.test.ts`, `test/rollback-jobs.test.ts`, `test/ai-kit.test.ts`.
+- Not done: the agent runs themselves (the PROGRESS task stays open); a second reference that fails on purpose (a mutation
+  check of the acceptance tests); a size budget for `AGENTS.md` (22 KB, about 6k tokens, loaded every session: worth measuring in
+  the runs whether agents read all of it).

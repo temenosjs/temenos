@@ -151,6 +151,13 @@ describe('the AI kit', () => {
       validation: 'typebox',
     })
   })
+
+  it('keeps the evaluation (prompt and acceptance tests) out of the published package', () => {
+    expect(pkg.files).toContain('ai')
+    expect(pkg.files).toContain('!ai/eval')
+    expect(existsSync(join(AI, 'eval/PROMPT.md'))).toBe(true)
+    expect(existsSync(join(AI, 'eval/acceptance.template.ts'))).toBe(true)
+  })
 })
 
 afterAll(async () => {

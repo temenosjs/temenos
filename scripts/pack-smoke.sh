@@ -54,6 +54,7 @@ test -f "$OUT/app/node_modules/temenos/dist/cli/inspect-worker.js"
 # the AI kit and the docs for agents ship, and describe the installed version
 VERSION=$(grep -m1 '"version"' packages/temenos/package.json | sed 's/.*: "\(.*\)".*/\1/')
 test -f "$OUT/app/node_modules/temenos/ai/AGENTS.app.md" && test -f "$OUT/app/node_modules/temenos/ai/skills/temenos-new-app/SKILL.md"
+test ! -e "$OUT/app/node_modules/temenos/ai/eval"
 grep -q "Temenos $VERSION" "$OUT/app/node_modules/temenos/llms.txt"
 grep -q 'export const sendReminder = job(' "$OUT/app/node_modules/temenos/llms-full.txt"
 echo "  ok: the templates ship in the package, tmn new writes an app and tmn gen and tmn add edit it, tmn doctor and tmn graph read it, the inspect worker ships, the AI kit and llms.txt ship"

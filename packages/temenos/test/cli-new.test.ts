@@ -402,3 +402,12 @@ describe('the Better Auth tables in a generated app', () => {
     }
   })
 })
+
+describe('what an app needs to run its own tests', () => {
+  it('lists @elysiajs/eden, which temenos/testing needs and temenos only suggests', async () => {
+    const dir = await scaffold('new-eden', ['--yes'])
+    const pkg = JSON.parse(await read(dir, 'package.json'))
+    expect(pkg.devDependencies['@elysiajs/eden']).toMatch(/^\^1\./)
+    expect(pkg.dependencies['@elysiajs/eden']).toBeUndefined()
+  })
+})

@@ -163,7 +163,8 @@ resource, add plugin, migrate, test, build binary, run — all without hand-edit
       link/mirror of `.agents/skills`; `CLAUDE.md` = `@AGENTS.md`
 - [x] `tmn mcp`: MCP server exposing CLI operations as JSON tools (verify the current MCP SDK)
 - [x] Plugins can ship a `skills/` folder; `tmn add` installs it
-- [ ] Agent evaluation (see `quality-gates.md` §AI kit): at least two different agents (e.g.
+- [ ] Agent evaluation (harness built and validated, ADR-077; the two agent runs are the owner's, see design/AI-EVAL.md)
+      — original task: Agent evaluation (see `quality-gates.md` §AI kit): at least two different agents (e.g.
       Claude Code and Codex) build the standard eval app from a description using only the kit
 
 **Exit:** both agents produce an app that passes `tmn doctor` and the eval's acceptance tests
@@ -448,3 +449,4 @@ without the user writing code; findings fed back into the skills.
 - 2026-12-12: Phase 7: `tmn ai install|update`, the kit in `tmn new` (`--no-ai`), the `.claude/skills` link and `CLAUDE.md` done (ADR-074). Next task: `tmn mcp` (verify the current MCP SDK first).
 - 2026-12-12: Phase 7: `tmn mcp` done (ADR-075). Next task: plugins can ship a `skills/` folder, installed by `tmn add`.
 - 2026-12-12: Phase 7: plugin-shipped skills done (ADR-076). Next task: the agent evaluation (two different agents build the eval app from a description using only the kit), then the Phase 7 exit review.
+- 2026-12-12: Phase 7: agent evaluation harness built (ADR-077), **task left unchecked**: the two agent runs need the owner (no agent CLI on this machine). `bun scripts/eval.ts prepare|check|clean`, prompt with API contract and acceptance tests in `packages/temenos/ai/eval/`, results to record in `design/AI-EVAL.md`. A dry run building the app from the kit found and fixed two framework defects (generated apps lacked `@elysiajs/eden`; jobs and listeners did not join a rollback test's transaction) and three kit gaps (full `AuthUser` in `t.as`, create the test app in the test body, stop apps after each test); the harness passes 16/16 on that solution. Next: the owner runs the two agents, then `/next` records the results and runs the Phase 7 exit review.

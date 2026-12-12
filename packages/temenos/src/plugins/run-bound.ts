@@ -22,6 +22,9 @@ export function runBound<T>(
       if (context) {
         bindRegistry(context, registry)
         bindLogger(context, registry.logger)
+        // in `testApp({ database: 'rollback' })` a job or listener joins the test's transaction, as a request does:
+        // it sees the rows the test wrote, and what it writes is rolled back with them
+        await registry.testTransaction?.attach(context)
       }
       return fn()
     },

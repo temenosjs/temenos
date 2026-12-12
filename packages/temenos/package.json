@@ -42,6 +42,7 @@
     "templates",
     "codemods",
     "ai",
+    "!ai/eval",
     "llms.txt",
     "llms-full.txt",
     "README.md",

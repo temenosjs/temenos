@@ -58,6 +58,7 @@ describe('tmn new plugin', () => {
     expect(pkg.keywords).toContain('temenos-plugin')
     expect(pkg.peerDependencies).toEqual({ elysia: '^1.4', temenos: '^0' })
     expect(pkg.dependencies).toBeUndefined()
+    expect(pkg.devDependencies['@elysiajs/eden']).toMatch(/^\^1\./)
   })
 
   it('refuses a bad or taken name', async () => {

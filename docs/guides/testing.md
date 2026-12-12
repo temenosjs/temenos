@@ -11,7 +11,7 @@ typed client, so a test reads like a user story and sends nothing real.
 ```ts include=snippets/testing/loans.test.ts#test
 ```
 
-`@elysiajs/eden` must be installed (the typed client uses it): `bun add -d @elysiajs/eden`.
+`@elysiajs/eden` must be installed (the typed client uses it); `tmn new` adds it to a new app. Elsewhere: `bun add -d @elysiajs/eden`.
 
 ## What you get
 
@@ -51,6 +51,12 @@ stops, so tests never see each other's rows and nothing has to be cleaned up.
 opens it early and joins the test body too, so factories and seeds are rolled back with everything
 else. Without it a factory called before the first request commits for real — and nothing warns you.
 
+**Create the app in the test body.** `testApp()` joins the code that called it to the transaction, and `ready()` joins
+the code that awaits it. Inside an `async` helper function that is the helper, not your test, so a query or a job
+handler you run from the test would not see the rows the requests made. Call `testApp()` and `await t.ready()` in the
+test (or in a plain function that is not `async`) and pass the app to your helpers. Stop it with `t.stop()` after each
+test: an app holds a database connection until then, and a suite that never stops them runs the pool dry.
+
 ## Factories
 
 ```ts include=snippets/testing-db/db.ts#factory
@@ -71,6 +77,9 @@ Seeds are the data an app needs before it is useful. Write them so running one t
 ## Good to know
 
 - `t.as({ id, role: 'admin' })` is how you test `role` routes: the role comes from the user object.
+- `t.as(user)` and `t.request(path, { user })` take an id string or a full `AuthUser`: every field your `AuthUser`
+  declares without `?` must be there. With Better Auth that is `email` and `name` as well as `id` and `role`, so
+  write one helper for the test users.
 
 ## Common errors
 
