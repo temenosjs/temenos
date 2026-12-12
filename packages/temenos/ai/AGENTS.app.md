@@ -1,7 +1,7 @@
 # {{appName}}
 
 Backend built with **Temenos** (Bun + Elysia). Temenos {{temenosVersion}}.
-Stack: {{database}} · {{auth}} · {{queue}} · {{mail}} · validation: {{validation}}
+Stack: database {{database}} · auth {{auth}} · queue {{queue}} · cache {{cache}} · mail {{mail}} · validation {{validation}}
 
 ## Before writing code
 - The installed Temenos is the source of truth, not memory: read `node_modules/temenos/llms.txt`
@@ -83,7 +83,8 @@ src/modules/<name>/<name>.routes.ts | .service.ts | .schema.ts | .test.ts
 - Limits: bodies over 1 MB are refused `413` and handlers have 30 s. Give an upload route `{ bodyLimit: '20mb', timeout: '2m' }`; never raise `bodyLimit` for the whole app to fit one route. Slow work belongs in a job.
 
 ## Commands
-tmn dev · tmn test · tmn routes · tmn doctor · tmn db generate · tmn db migrate · tmn build --binary
+tmn dev · tmn test · tmn routes · tmn doctor · tmn db generate · tmn db migrate · tmn build
+(`tmn build --binary` for one executable)
 Every command accepts `--json` and non-interactive flags.
 
 ## Always ask the user before

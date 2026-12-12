@@ -155,7 +155,7 @@ resource, add plugin, migrate, test, build binary, run — all without hand-edit
 
 ## Phase 7 — AI kit (DESIGN §22)
 
-- [ ] `packages/temenos/ai/`: `AGENTS.md` template, skills (`temenos-new-app`, `temenos-feature`,
+- [x] `packages/temenos/ai/`: `AGENTS.md` template, skills (`temenos-new-app`, `temenos-feature`,
       `temenos-plugin`, `temenos-upgrade`, `temenos-debug`) — start from `assets/ai-kit/` in
       this skill and update them to the real, current API
 - [ ] `llms.txt` / `llms-full.txt` generated from the docs at build time, shipped in the package
@@ -443,3 +443,4 @@ without the user writing code; findings fed back into the skills.
 - 2026-12-12: Phase 6: `tmn upgrade [--codemods]` done (ADR-070). All Phase 6 tasks are ticked: `/next` runs the phase exit check.
 - 2026-12-12: Phase 6 exit review. New `test/phase6-exit.test.ts` runs the whole criterion on real Postgres in a temp folder, with no hand-edited file: `new --yes` → `gen module` → `gen resource` → `add jwt` → `db generate` → `db migrate` → type-check → the app's own `bun test` → `doctor` → `build --binary` → run the binary (`/health` 200, `/ready` 200, `/books` 401, clean SIGTERM exit). **It found a real defect** (ADR-071): any app with a plugin crashed as a compiled binary, because `version.ts` read `package.json` at run time; fixed with a static JSON import. Gates: typecheck, lint 0 errors, 1252 pass / 0 fail, test:types, build, `pack:smoke --lib-check`. Carried forward: `tmn ai` and the kit are Phase 7; the `wrk` socket re-run of the benchmarks is still open. **Waiting for the owner to confirm closing Phase 6** (then Phase 7: AI kit).
 - 2026-12-12: **Phase 6 closed (owner confirmed). Current phase: 7.** First task: `packages/temenos/ai/` AGENTS.md template and skills, starting from `assets/ai-kit/`.
+- 2026-12-12: Phase 7: AI kit templates and skills done (ADR-072). `AGENTS.app.md` was already current; the five skills had drifted (wrong `tmn new` flags, a contract-suite name that does not exist, an upgrade flow `tmn upgrade` lacks) and were corrected. `test/ai-kit.test.ts` now fails when the kit names a command, flag, package, import path or contract suite the release lacks. `tmn ai` and `tmn mcp` are named by the kit before they exist (allow-listed). Next task: `llms.txt` / `llms-full.txt` generated from the docs at build time.

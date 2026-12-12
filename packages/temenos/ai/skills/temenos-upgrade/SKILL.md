@@ -5,22 +5,28 @@ description: Upgrade a project to a newer version of Temenos and its plugins saf
 
 # Upgrade Temenos
 
-1. **Check the current state:** `tmn doctor --json`, `tmn test`. If tests already fail, tell the
+1. **Check the current state:** `tmn doctor --json` and `tmn test`. If tests already fail, tell the
    user and fix or confirm before upgrading.
-2. **See what's available:** `npm view temenos version`, `npm view temenos dist-tags`, and the
-   same for each `@temenos/*` plugin in `package.json`.
+2. **See what the project has:** `tmn upgrade --json` reports the installed and wanted versions of
+   `temenos` and every `@temenos/*` package, the codemods still pending, and the steps. It changes
+   nothing and makes no network request. To see newer releases run `bun outdated`
+   (or `npm view temenos dist-tags`).
 3. **Read the release notes** between the installed and target versions (the package's
    `CHANGELOG.md` after install, or the docs site's upgrade guide). List breaking changes for
    the user before changing code if any exist.
-4. **Update together:** `bun add temenos@<target> @temenos/<plugin>@<target> …`
-   (official plugins share the major version with core). Update `elysia` only within the range
+4. **Update together:** `bun update temenos @temenos/<plugin> ...` for every Temenos package in
+   `package.json` (official plugins move with core). Update `elysia` only within the range
    Temenos declares as a peer dependency.
-5. **Run codemods** if the upgrade guide lists any: `tmn upgrade --codemods` (shows a diff first).
-6. **Refresh the AI kit:** `tmn ai update` so `AGENTS.md`, skills and `llms.txt` match the new version.
-7. **Fix** remaining type errors and test failures using the new `node_modules/temenos/llms.txt`.
-8. **Verify:** `tmn doctor --json`, `tmn test`, `tmn routes` (compare with before for unintended
-   route or access changes), `tmn db generate` (new framework tables/migrations, e.g. outbox).
-9. **Report:** versions before → after, breaking changes handled, migrations to run in other
+5. **Run codemods:** `tmn upgrade --codemods` prints a diff of every file it would change and
+   asks; add `--yes` once you have read it. `temenos.lock.json` records which ran: commit it.
+   A codemod that fails changes nothing.
+6. **Refresh the AI kit:** `tmn ai update`, so `AGENTS.md`, the skills and `llms.txt` match the
+   new version.
+7. **Fix** remaining type errors and test failures using the new `node_modules/temenos` types.
+8. **Verify:** `tmn doctor --json`, `tmn test`, `tmn routes --json` (compare with before for
+   unintended route or access changes), `tmn db generate --json` (new framework tables, for
+   example the outbox, arrive as migrations: read them).
+9. **Report:** versions before -> after, breaking changes handled, migrations to run in other
    environments, anything the user must check manually.
 
 Never run migrations against non-local databases or deploy as part of an upgrade unless asked.

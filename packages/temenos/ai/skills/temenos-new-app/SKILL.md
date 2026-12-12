@@ -34,22 +34,30 @@ Keep it to one screen. Start building right away unless the user asked to review
 ## 3. Create the project
 
 ```bash
-bunx temenos@latest new <app-name> --yes \
-  --db drizzle --auth better-auth --queue pg-boss --mail resend --validation typebox --json
+bunx temenos@latest new <app-name> --yes --install \
+  --database postgres --auth better-auth --queue pg-boss --mail resend --validation typebox --json
 cd <app-name>
+cp .env.example .env
 ```
+
+Flags: `--database postgres|none`, `--auth better-auth|jwt|none`, `--queue pg-boss|bullmq|none`,
+`--cache redis|none`, `--mail resend|none`, `--validation typebox|zod`, `--no-docs`, `--no-git`.
+Better Auth and pg-boss need the database. `--json` returns `{ name, dir, answers, files, nextSteps }`.
+A flag you leave out takes its default; say which defaults you used.
 
 Then read `AGENTS.md` and `node_modules/temenos/llms.txt`. From here on, the installed version is
 the source of truth; if anything below disagrees with it, follow the installed version.
 
-Fill `.env` from `.env.example` with local values; ask the user for real secrets only when
-needed (never invent API keys). Start local services if the project has a compose file.
+Fill `.env` with local values (`DATABASE_URL` for a Postgres you can reach; the app does not
+start one for you). Ask the user for real secrets only when needed (never invent API keys).
+Run `tmn db generate` and `tmn db migrate` once the first tables exist.
 
 ## 4. Build module by module
 
 For each module in dependency order (things others depend on first):
 
-1. Generate: `tmn gen resource <name> --json` or `tmn gen module <name> --json`.
+1. Generate: `tmn gen resource <name> --json` or `tmn gen module <name> --json`; add `tmn gen job <name> --module <m>`,
+   `tmn gen event <name> --module <m>` and `tmn gen error <CODE> --module <m> --status 409` as the rules need them.
 2. `*.schema.ts`: table(s) with `timestamps()` (+ `softDelete()`, `version()` where edits can
    race), API schemas via `fromTable` / `t`, `errors({...})` for every business rule, `event(...)`s.
 3. `*.service.ts`: plain object; `transaction()` for multi-step writes; throw module errors;
@@ -58,7 +66,7 @@ For each module in dependency order (things others depend on first):
    protected routes, `public: true` only where intended; module `errors`.
 5. `*.test.ts`: tests for every rule and error code (use `testApp(app, { database: 'rollback' })`,
    factories, `t.as(userId)`), plus at least one 401/403 check.
-6. `tmn db generate && tmn db migrate` (local database only), then `tmn test`.
+6. `tmn db generate --json`, read the new SQL and its `warnings`, `tmn db migrate` (local database only), then `tmn test`.
 
 Don't move to the next module until this one's tests pass.
 
@@ -72,7 +80,8 @@ get their own module. Test each flow end to end (event flushed, job scheduled, m
 ```bash
 tmn doctor --json      # must be clean
 tmn test
-tmn routes             # sanity-check access on every route
+tmn routes --json      # sanity-check access on every route
+tmn graph --json       # no module loops
 ```
 
 Report to the user: what was built (modules, main routes, flows), how to run it

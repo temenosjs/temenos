@@ -1,31 +1,29 @@
-# Temenos AI kit (seed)
+# Temenos AI kit
 
-This folder is the **first draft** of the AI kit that Temenos ships to its users (DESIGN §22).
-At repo setup it is copied to `packages/temenos/ai/`. In Phase 7 every file is updated to the
-real, released API — the code samples here follow the design and may change.
-
-The skill files here are named `SKILL.template.md` so they aren't mistaken for skills of this
-build skill. **Rename each to `SKILL.md`** when copying into `packages/temenos/ai/skills/`.
-
-Installed into user projects by `tmn new` / `tmn ai install`:
+What Temenos ships so that any AI coding agent can build and grow an app correctly (DESIGN §22).
+This folder is part of the `temenos` package (`files: ["ai"]`); `tmn new` and `tmn ai install`
+copy it into a user's project.
 
 ```
-AGENTS.md                          ← from AGENTS.app.md (filled in by tmn new)
-CLAUDE.md                          ← "@AGENTS.md"
-.agents/skills/
-  temenos-new-app/SKILL.md
-  temenos-feature/SKILL.md
-  temenos-plugin/SKILL.md
-  temenos-upgrade/SKILL.md
-  temenos-debug/SKILL.md
-.claude/skills → .agents/skills    (symlink; copy on Windows)
+AGENTS.app.md                      -> AGENTS.md in the project ({{placeholders}} filled by tmn new)
+skills/<name>/SKILL.md             -> .agents/skills/<name>/SKILL.md
+                                      (.claude/skills mirrors it; CLAUDE.md contains "@AGENTS.md")
 ```
 
-Design rules for every file here:
-- Plain markdown in the SKILL.md format (YAML frontmatter `name` + `description`), so agents
-  with skill support load them and every other agent can read them via `AGENTS.md`.
-- No agent-specific tool names. Say "run", "read", "ask the user" — not a particular tool.
-- Always point agents at the installed version: `node_modules/temenos/llms.txt` and the `.d.ts`
-  files, and `tmn <command> --json`. Never rely on the agent's memory of Temenos.
-- Prefer `tmn` commands (or the `tmn mcp` tools) over hand-editing generated wiring.
+Skills: `temenos-new-app`, `temenos-feature`, `temenos-plugin`, `temenos-upgrade`, `temenos-debug`.
+Placeholders in `AGENTS.app.md`: `appName`, `temenosVersion`, `database`, `auth`, `queue`, `cache`,
+`mail`, `validation`.
+
+Rules for every file here:
+- Plain markdown, SKILL.md format (YAML `name` + `description`). No agent-specific tool names:
+  say "run", "read", "ask the user".
+- Point agents at the installed version (`node_modules/temenos` types, `llms.txt`), `tmn <command> --json`.
+  Never rely on an agent's memory of Temenos.
+- Prefer `tmn` commands over hand-editing generated wiring.
 - Never publish, deploy, drop data or run destructive migrations without the user's confirmation.
+- Examples use books, members, loans and fines.
+
+`test/ai-kit.test.ts` keeps the kit honest: every `tmn` command and flag, `@temenos/*` package,
+`temenos/...` import path and contract suite the kit names must exist, and the `tmn new` line of
+the new-app skill is run. Change the API, change the kit, and that test tells you what you missed.
+Not built yet (Phase 7): `tmn ai`, `tmn mcp` and `llms.txt`; the kit already names them.

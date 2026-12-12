@@ -2393,3 +2393,21 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
 - Decision: a static `import pkg from '../package.json' with { type: 'json' }`. Bun inlines the JSON into `dist/` and into a compiled binary; `tsc` only emits declarations, so it is unaffected. No public API change.
 - Proof: `phase6-exit.test.ts` runs the binary with a plugin, against Postgres. All gates pass.
 - Lesson: any file read at run time by framework code (`readFile`, `require` of a path) breaks in a binary. Checked `src/` outside `cli/`: the rest reads user data (local storage) or loads the optional `zod` by name, which is not a bundled file.
+
+## ADR-072: The AI kit is tested against the release (Phase 7)
+
+- Status: accepted. No change to the public API.
+- Context: the kit (`packages/temenos/ai/`) was seeded in Phase 0 and `AGENTS.app.md` was kept current task by task, but the five
+  skills were still the first draft: `temenos-new-app` used `--db drizzle` (the flag is `--database postgres`), `temenos-plugin`
+  named a `runContractSuite` that does not exist, `temenos-upgrade` described a flow `tmn upgrade` does not have (ADR-070).
+  An agent believes the kit, so a wrong flag is a wrong app.
+- Decisions:
+  1. **`test/ai-kit.test.ts` checks the kit against the code**: every `tmn <command>` and `--flag` the kit names exists on that
+     command; every `@temenos/*` package is in `plugins/`; every `temenos/...` import path is in `exports`; every `xContract(` is
+     exported by `temenos/testing/contracts`; skills have `name` = folder and a description; `AGENTS.app.md` links every skill;
+     placeholders are ones `tmn new` can fill; no forbidden example domain and no other framework named. The `tmn new` line of the
+     new-app skill is run for real.
+  2. **`tmn ai` and `tmn mcp` are allowed before they exist** (an allow-list in the test): the kit already tells agents to use them,
+     and the next Phase 7 tasks build them. The list shrinks to nothing when they land.
+  3. **The seed in `.claude/skills/temenos-build/assets/ai-kit/` is now stale on purpose**: `packages/temenos/ai/` is the source.
+- Not done: `llms.txt` (next task; the kit points at it), installing the kit (`tmn ai install`), and the agent evaluation.
