@@ -140,3 +140,37 @@ not done in this pass. The socket figure for the full app is still the 2026-12-1
 before Phases 3 to 5, so quote it as "about 4 µs at the end of Phase 2". The in-process difference between
 Phase 1 and now (about +2 to 3 µs) is the best estimate of what to add: **about 6 to 7 µs over plain Elysia on an empty
 handler, inside the < 10 µs budget (DESIGN §26.5)**. Re-run `bench/wrk.sh` once `wrk` is available.
+
+## 2026-12-12, a database-backed app against the same app in plain Elysia
+
+`bench/app-bench.sh` (`app-server.ts`, `app-load.ts`): a books table on Postgres (1000 rows), three routes
+(`GET /books/:id`, `GET /books?page=` with a count, `POST /books` in a transaction), validated params,
+query, body and response. The Temenos side is `createApp()` with every default on (logging silent, docs
+off, the rate limit counted but set to 1e9); the plain side is Elysia with the same schemas and the same
+Drizzle queries and **none of the rest** (no request id, security headers, CSRF check, rate limit, body
+limit, error mapping, idempotency or request context), so this is the framework cost, not like for like in
+features. Server pinned to core 0, Bun load generator on cores 2-7 (`wrk` could not be built here; at
+these rates, 1k to 7k requests per second, the generator is not the limit), 32 connections, 4 s rounds,
+Postgres in Docker on the same box, load average about 3. Every response checked to be 2xx.
+
+| Route | Plain Elysia | Temenos | Temenos / plain | Extra per request |
+|---|---|---|---|---|
+| `GET /books/:id` (one query) | 6.7k rps (p50 4.6 ms) | 5.1k rps (p50 6.1 ms) | **76 %** | about 45 µs |
+| `GET /books?page=` (two queries) | 2.85k rps (p50 11.0 ms) | 2.4k to 2.45k rps (p50 13.0 ms) | **85 %** | about 55 µs |
+| `POST /books` (transaction) | 0.4k to 1.9k rps | 0.4k to 1.6k rps | not measurable | Postgres commit time dominates and varies 4x between rounds |
+
+- `database()` costs nothing: the same Temenos app with handlers on the unwrapped Drizzle client served
+  the same 5.1k rps.
+- Switching rate limit, security headers and CSRF off took the GET from 5.1k to 5.6k rps (84 % of plain);
+  the rate limit counter is the largest of the three (about +0.3k rps).
+- In process (`bench/awaits.ts`, `bench/full.ts`, one process per variant), the full app costs about
+  +16 µs GET and +19 µs POST over plain Elysia **today**, against +7.5 and +9.2 µs recorded earlier the same
+  day. The commit that recorded those figures (`62c20c6`) measures the same as the current code on this box
+  now, so this is the machine (busier or slower), not a regression. Compare numbers only from one session.
+- Cost grows a little with the awaits in a handler (about 0.3 µs each over plain), which a real query has
+  several of, but that does not explain 45 to 55 µs over a socket. **Not explained:** the rest, probably the
+  request context staying alive across real I/O waits; to find it, profile the GET with `bun --cpu-prof`.
+- Elysia 1.4.32 on Bun 1.4.5 throws `Attempting to change configurable attribute of unconfigurable property`
+  for a path parameter declared `t.Numeric()` when the route is reached over the socket with a database
+  handler, in plain Elysia as well; the benchmark declares the id `t.String()` and converts it. Not
+  investigated further.
