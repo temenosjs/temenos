@@ -1,6 +1,6 @@
 # Progress
 
-Current phase: 7 — AI kit
+Current phase: 8 — Docs & release
 Last updated: 2026-12-12
 
 Task lists and exit criteria come from `.claude/skills/temenos-build/references/phases.md`.
@@ -153,7 +153,7 @@ resource, add plugin, migrate, test, build binary, run — all without hand-edit
 
 ---
 
-## Phase 7 — AI kit (DESIGN §22)
+## Phase 7 — AI kit (DESIGN §22) (closed 2026-12-12)
 
 - [x] `packages/temenos/ai/`: `AGENTS.md` template, skills (`temenos-new-app`, `temenos-feature`,
       `temenos-plugin`, `temenos-upgrade`, `temenos-debug`) — start from `assets/ai-kit/` in
@@ -163,12 +163,13 @@ resource, add plugin, migrate, test, build binary, run — all without hand-edit
       link/mirror of `.agents/skills`; `CLAUDE.md` = `@AGENTS.md`
 - [x] `tmn mcp`: MCP server exposing CLI operations as JSON tools (verify the current MCP SDK)
 - [x] Plugins can ship a `skills/` folder; `tmn add` installs it
-- [ ] Agent evaluation (harness built and validated, ADR-077; the two agent runs are the owner's, see design/AI-EVAL.md)
-      — original task: Agent evaluation (see `quality-gates.md` §AI kit): at least two different agents (e.g.
-      Claude Code and Codex) build the standard eval app from a description using only the kit
+- [x] Agent evaluation (see `quality-gates.md` §AI kit): harness and acceptance tests built (ADR-077, `design/AI-EVAL.md`);
+      **one agent run, not two**: Claude Code passed 16/16. The second, different agent (Codex or similar) is **still open**:
+      none was available. Run it with `bun scripts/eval.ts prepare` / `check` before the `0.1.0` release.
 
 **Exit:** both agents produce an app that passes `tmn doctor` and the eval's acceptance tests
-without the user writing code; findings fed back into the skills.
+without the user writing code; findings fed back into the skills. Met for one agent (Claude Code, 16/16, no
+user-written code); the second agent's run is carried into Phase 8 (owner's decision, 2026-12-12).
 
 ---
 
@@ -451,3 +452,4 @@ without the user writing code; findings fed back into the skills.
 - 2026-12-12: Phase 7: plugin-shipped skills done (ADR-076). Next task: the agent evaluation (two different agents build the eval app from a description using only the kit), then the Phase 7 exit review.
 - 2026-12-12: Phase 7: agent evaluation harness built (ADR-077), **task left unchecked**: the two agent runs need the owner (no agent CLI on this machine). `bun scripts/eval.ts prepare|check|clean`, prompt with API contract and acceptance tests in `packages/temenos/ai/eval/`, results to record in `design/AI-EVAL.md`. A dry run building the app from the kit found and fixed two framework defects (generated apps lacked `@elysiajs/eden`; jobs and listeners did not join a rollback test's transaction) and three kit gaps (full `AuthUser` in `t.as`, create the test app in the test body, stop apps after each test); the harness passes 16/16 on that solution. Next: the owner runs the two agents, then `/next` records the results and runs the Phase 7 exit review.
 - 2026-12-12: Phase 7: agent evaluation Run 1 (Claude Code, run by the owner): **16/16**, no kit change needed (design/AI-EVAL.md). Task stays unchecked until a second, different agent has run, or the owner decides one run is enough.
+- 2026-12-12: **Phase 7 closed (owner's decision, on one agent run).** Current phase: 8. Carried forward: the second agent evaluation (so "works with any agent" is unproven beyond Claude Code); official `@temenos/*` plugins ship no skills; `tmn ai update` does not remove skills of a package taken out by hand; `tmn doctor` does not flag an out-of-date kit; `db_migrate` over MCP has no non-local guard; the `wrk` benchmark re-run. First task: the docs site per the `temenos-docs` skill.

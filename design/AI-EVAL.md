@@ -79,7 +79,8 @@ hide wasted effort.
 
 ## Run 2: a different agent (for example Codex)
 
-Not run yet.
+**Not run: no second agent was available (owner, 2026-12-12).** Phase 7 was closed on Run 1 alone; this run is carried into
+Phase 8 and should be done before `0.1.0` (the claim that any agent can use the kit is untested until then).
 
 | Check | Result |
 |---|---|
