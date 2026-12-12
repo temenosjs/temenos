@@ -121,7 +121,9 @@ export async function runCli(argv: readonly string[], options: RunOptions): Prom
         ? error
         : new CliError('INTERNAL', error instanceof Error ? error.message : String(error))
     if (json)
-      stdout(`${JSON.stringify({ ok: false, error: { code: e.code, message: e.message } })}\n`)
+      stdout(
+        `${JSON.stringify({ ok: false, error: { code: e.code, message: e.message, ...(e.details === undefined ? {} : { details: e.details }) } })}\n`,
+      )
     else
       stderr(
         `error: ${e.message}${e.code === 'USAGE' || e.code === 'INTERNAL' ? '' : ` (${e.code})`}\n`,

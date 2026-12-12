@@ -35,7 +35,10 @@ test -f "$APP_DIR/src/app.ts" && test -f "$APP_DIR/.gitignore" && test -f "$APP_
 grep -q '.use(loansRoutes)' "$APP_DIR/src/app.ts"
 (cd "$APP_DIR" && bun ../node_modules/.bin/tmn add redis --yes --no-install --json | grep -q '"applied":true')
 grep -q '.use(redis(' "$APP_DIR/src/app.ts"
-echo "  ok: the templates ship in the package, tmn new writes an app and tmn gen and tmn add edit it"
+(cd "$APP_DIR" && bun ../node_modules/.bin/tmn doctor --static --json | grep -q '"ok":true')
+(cd "$APP_DIR" && bun ../node_modules/.bin/tmn graph --json | grep -q '"ok":true')
+test -f "$OUT/app/node_modules/temenos/dist/cli/inspect-worker.js"
+echo "  ok: the templates ship in the package, tmn new writes an app and tmn gen and tmn add edit it, tmn doctor and tmn graph read it, the inspect worker ships"
 
 if [ "$LIB_CHECK" = "--lib-check" ]; then
   echo "→ type-checking WITH lib check (our .d.ts files themselves)"

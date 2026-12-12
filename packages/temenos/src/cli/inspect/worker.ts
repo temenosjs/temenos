@@ -1,0 +1,57 @@
+import { existsSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { CliError } from '../errors'
+
+const MARK = '\u0001tmn'
+
+function findWorker(): string {
+  let dir = import.meta.dir
+  for (;;) {
+    for (const candidate of [
+      join(dir, 'inspect-worker.ts'),
+      join(dir, 'cli', 'inspect-worker.js'),
+      join(dir, 'inspect-worker.js'),
+    ]) {
+      if (existsSync(candidate)) return candidate
+    }
+    const parent = dirname(dir)
+    if (parent === dir)
+      throw new CliError('INTERNAL', 'the inspect worker of temenos was not found')
+    dir = parent
+  }
+}
+
+/**
+ * Loads the project's app in a separate Bun process started in the project folder (so `.env` is
+ * read like `tmn start` does, and the app's own output cannot mix into ours) and returns what the
+ * worker found.
+ */
+export async function inspectApp<T extends Record<string, unknown>>(
+  root: string,
+  appFile: string,
+  mode: 'routes' | 'openapi' | 'ready',
+): Promise<T> {
+  const child = Bun.spawn([process.execPath, findWorker(), mode, appFile], {
+    cwd: root,
+    stdin: 'ignore',
+    stdout: 'pipe',
+    stderr: 'pipe',
+    env: { ...process.env, LOG_LEVEL: process.env.LOG_LEVEL ?? 'silent' },
+  })
+  const timer = setTimeout(() => child.kill(), 60_000)
+  const [out, err] = await Promise.all([
+    new Response(child.stdout as ReadableStream).text(),
+    new Response(child.stderr as ReadableStream).text(),
+  ])
+  await child.exited
+  clearTimeout(timer)
+  const line = out.split('\n').findLast((l) => l.startsWith(MARK))
+  if (!line)
+    throw new CliError(
+      'APP_FAILED',
+      `the app did not load: ${(err || out).trim().slice(-800) || `exit code ${child.exitCode}`}`,
+    )
+  const answer = JSON.parse(line.slice(MARK.length)) as { error?: string; message?: string } & T
+  if (answer.error) throw new CliError(answer.error, answer.message ?? answer.error)
+  return answer
+}

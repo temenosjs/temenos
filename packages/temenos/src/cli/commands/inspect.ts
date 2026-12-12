@@ -1,0 +1,438 @@
+import { existsSync } from 'node:fs'
+import { readFile, writeFile } from 'node:fs/promises'
+import { dirname, join, relative, resolve } from 'node:path'
+import type { RouteSummary } from '../../elysia/inspect'
+import { CliError } from '../errors'
+import {
+  findCycles,
+  MODULE_KINDS,
+  readModules,
+  readSources,
+  type SourceFile,
+} from '../inspect/source'
+import { inspectApp } from '../inspect/worker'
+import type { Command, CommandContext } from '../runner'
+
+function requireApp(ctx: CommandContext): { root: string; app: string } {
+  const project = ctx.project()
+  if (!existsSync(project.app))
+    throw new CliError(
+      'NO_APP',
+      `${relative(project.root, project.app)} does not exist. Set 'app' in temenos.config.ts to the file that exports the app.`,
+    )
+  return { root: project.root, app: project.app }
+}
+
+function table(rows: string[][]): string {
+  const widths = rows[0]?.map((_, i) => Math.max(...rows.map((r) => (r[i] ?? '').length))) ?? []
+  return rows
+    .map((row) =>
+      row
+        .map((cell, i) => (i === row.length - 1 ? cell : cell.padEnd(widths[i] ?? 0)))
+        .join('  ')
+        .trimEnd(),
+    )
+    .join('\n')
+}
+
+// ---------------------------------------------------------------- tmn routes
+
+export const routesCommand: Command = {
+  name: 'routes',
+  summary: 'List every route: method, path, who may call it, inputs and documented errors',
+  usage: 'routes [--all] [--tag <name>]',
+  flags: {
+    all: {
+      type: 'boolean',
+      description: 'include hidden routes (/health, /ready, /metrics, the API reference)',
+    },
+    tag: { type: 'string', description: 'only the routes of this tag (a module name)' },
+  },
+  async run(ctx) {
+    const { root, app } = requireApp(ctx)
+    const { routes } = await inspectApp<{ routes: RouteSummary[] }>(root, app, 'routes')
+    const tag = typeof ctx.flags.tag === 'string' ? ctx.flags.tag.toLowerCase() : undefined
+    const shown = routes.filter(
+      (r) => (ctx.flags.all === true || !r.hidden) && (!tag || r.tag.toLowerCase() === tag),
+    )
+    const rows = [['METHOD', 'PATH', 'ACCESS', 'TAG', 'INPUT', 'ERRORS']]
+    for (const r of shown) {
+      rows.push([
+        r.method,
+        r.path,
+        r.access === 'role' ? `role ${r.roles.join(',')}` : r.access,
+        r.tag || '-',
+        (['body', 'query', 'params'] as const).filter((k) => r.input[k]).join(',') || '-',
+        r.errors.map((e) => e.split(' ')[0]).join(' '),
+      ])
+    }
+    ctx.print(shown.length ? table(rows) : 'no routes')
+    return { routes: shown }
+  },
+}
+
+// ---------------------------------------------------------------- tmn openapi
+
+export const openapiCommand: Command = {
+  name: 'openapi',
+  summary: 'Write the OpenAPI document to a file',
+  usage: 'openapi [--out <file>]',
+  flags: {
+    out: {
+      type: 'string',
+      description: 'where to write it (default openapi.json in the project folder)',
+    },
+  },
+  async run(ctx) {
+    const { root, app } = requireApp(ctx)
+    const { spec } = await inspectApp<{ spec: { paths?: Record<string, unknown> } }>(
+      root,
+      app,
+      'openapi',
+    )
+    const out = resolve(root, typeof ctx.flags.out === 'string' ? ctx.flags.out : 'openapi.json')
+    await writeFile(out, `${JSON.stringify(spec, null, 2)}\n`)
+    const paths = Object.keys(spec.paths ?? {}).length
+    ctx.print(`wrote ${relative(root, out)} (${paths} paths)`)
+    return { output: relative(root, out), paths }
+  },
+}
+
+// ---------------------------------------------------------------- tmn graph
+
+interface Dependency {
+  module: string
+  /** `from-file -> to-file` for each import. */
+  via: string[]
+}
+
+interface Graph {
+  modules: { name: string; dependsOn: Dependency[] }[]
+  cycles: string[][]
+}
+
+export function buildGraph(sources: readonly SourceFile[], names: readonly string[]): Graph {
+  const byFile = new Map(sources.map((s) => [s.file, s]))
+  const modules = names.map((name) => {
+    const found = new Map<string, Set<string>>()
+    for (const source of sources.filter((s) => s.module === name)) {
+      for (const ref of source.imports) {
+        const target = ref.target ? byFile.get(ref.target) : undefined
+        if (!target?.module || target.module === name) continue
+        const via = found.get(target.module) ?? new Set<string>()
+        via.add(`${source.rel.split('/').pop()} -> ${target.rel.split('/').pop()}`)
+        found.set(target.module, via)
+      }
+    }
+    const dependsOn = [...found]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([module, via]) => ({ module, via: [...via].sort() }))
+    return { name, dependsOn }
+  })
+  // loops between modules: a module that (indirectly) depends on itself
+  const edges = new Map(modules.map((m) => [m.name, m.dependsOn.map((d) => d.module)]))
+  const cycles: string[][] = []
+  const seen = new Set<string>()
+  const visit = (node: string, path: string[]): void => {
+    const at = path.indexOf(node)
+    if (at >= 0) {
+      const loop = path.slice(at)
+      const key = [...loop].sort().join('|')
+      if (!seen.has(key)) {
+        seen.add(key)
+        cycles.push(loop)
+      }
+      return
+    }
+    for (const next of edges.get(node) ?? []) visit(next, [...path, node])
+  }
+  for (const name of names) visit(name, [])
+  return { modules, cycles }
+}
+
+export const graphCommand: Command = {
+  name: 'graph',
+  summary: 'Show which modules depend on which',
+  usage: 'graph [--mermaid]',
+  flags: {
+    mermaid: { type: 'boolean', description: 'print a Mermaid flowchart instead of the list' },
+  },
+  async run(ctx) {
+    const { srcDir } = ctx.project()
+    const sources = await readSources(srcDir)
+    const names = (await readModules(srcDir)).map((m) => m.name)
+    const graph = buildGraph(sources, names)
+    if (ctx.flags.mermaid === true) {
+      const lines = ['flowchart LR', ...graph.modules.map((m) => `  ${m.name}`)]
+      for (const m of graph.modules)
+        for (const d of m.dependsOn) lines.push(`  ${m.name} --> ${d.module}`)
+      ctx.print(lines.join('\n'))
+    } else if (graph.modules.length === 0) {
+      ctx.print('no modules (src/modules/ is empty or missing)')
+    } else {
+      for (const m of graph.modules) {
+        ctx.print(
+          m.dependsOn.length
+            ? `${m.name} -> ${m.dependsOn.map((d) => d.module).join(', ')}`
+            : `${m.name}`,
+        )
+      }
+      for (const loop of graph.cycles) ctx.print(`circular: ${[...loop, loop[0]].join(' -> ')}`)
+    }
+    return graph
+  },
+}
+
+// ---------------------------------------------------------------- tmn doctor
+
+type Status = 'ok' | 'warn' | 'error' | 'skipped'
+interface Check {
+  id: string
+  status: Status
+  message: string
+}
+
+async function installedVersion(root: string, name: string): Promise<string | undefined> {
+  let dir = root
+  for (;;) {
+    const file = join(dir, 'node_modules', name, 'package.json')
+    if (existsSync(file))
+      return (JSON.parse(await readFile(file, 'utf8')) as { version?: string }).version
+    const parent = dirname(dir)
+    if (parent === dir) return undefined
+    dir = parent
+  }
+}
+
+async function ownPackage(): Promise<{
+  version: string
+  peerDependencies: Record<string, string>
+}> {
+  let dir = import.meta.dir
+  for (;;) {
+    const file = join(dir, 'package.json')
+    if (existsSync(file)) return JSON.parse(await readFile(file, 'utf8'))
+    const parent = dirname(dir)
+    if (parent === dir) throw new CliError('INTERNAL', 'the package.json of temenos was not found')
+    dir = parent
+  }
+}
+
+const DB_IMPORT = /^(drizzle-orm|drizzle-orm\/.*|@temenos\/drizzle\/(?!columns).*)$/
+
+async function moduleChecks(srcDir: string): Promise<Check[]> {
+  const checks: Check[] = []
+  const modules = await readModules(srcDir)
+  const sources = await readSources(srcDir)
+  const problems = { files: [] as string[], database: [] as string[], imports: [] as string[] }
+  for (const m of modules) {
+    const expected = MODULE_KINDS.map((k) => `${m.name}.${k}.ts`)
+    for (const file of expected)
+      if (!m.files.includes(file)) problems.files.push(`modules/${m.name}: missing ${file}`)
+    for (const file of m.files)
+      if (!expected.includes(file))
+        problems.files.push(
+          `modules/${m.name}: unexpected ${file} (a module has exactly ${expected.join(', ')})`,
+        )
+  }
+  const byFile = new Map(sources.map((s) => [s.file, s]))
+  for (const source of sources) {
+    for (const ref of source.imports) {
+      if (source.module && source.kind === 'routes') {
+        const target = ref.target ? byFile.get(ref.target) : undefined
+        const dbFile =
+          target && (/^database\//.test(target.rel) || /^db(\/index)?\.ts$/.test(target.rel))
+        if (DB_IMPORT.test(ref.specifier) || dbFile)
+          problems.database.push(
+            `${source.rel} imports ${ref.specifier}: routes call the service, never the database`,
+          )
+      }
+      const target = ref.target ? byFile.get(ref.target) : undefined
+      if (
+        source.module &&
+        target?.module &&
+        target.module !== source.module &&
+        target.kind !== 'service' &&
+        target.kind !== 'schema'
+      )
+        problems.imports.push(
+          `${source.rel} imports ${target.rel}: other modules may import only *.service.ts and *.schema.ts`,
+        )
+    }
+  }
+  const verdict = (id: string, list: string[], ok: string): Check =>
+    list.length
+      ? { id, status: 'error', message: list.join('\n') }
+      : { id, status: 'ok', message: ok }
+  const count = modules.length
+  checks.push(
+    verdict(
+      'module-files',
+      problems.files,
+      `${count} module${count === 1 ? '' : 's'} with the four files each`,
+    ),
+  )
+  checks.push(
+    verdict('routes-no-database', problems.database, 'no routes file touches the database'),
+  )
+  checks.push(
+    verdict(
+      'module-imports',
+      problems.imports,
+      "modules import only each other's service and schema files",
+    ),
+  )
+  const cycles = findCycles(sources).map((group) =>
+    group.map((f) => relative(srcDir, f)).join(' <-> '),
+  )
+  checks.push(
+    cycles.length
+      ? {
+          id: 'circular-imports',
+          status: 'error',
+          message: cycles.map((c) => `circular import: ${c}`).join('\n'),
+        }
+      : { id: 'circular-imports', status: 'ok', message: 'no circular imports' },
+  )
+  return checks
+}
+
+async function versionChecks(root: string): Promise<Check[]> {
+  const own = await ownPackage()
+  const checks: Check[] = []
+  const elysia = await installedVersion(root, 'elysia')
+  const range = own.peerDependencies.elysia
+  if (!elysia)
+    checks.push({
+      id: 'elysia-version',
+      status: 'warn',
+      message: 'elysia is not installed here (run bun install)',
+    })
+  else if (range && !Bun.semver.satisfies(elysia, range))
+    checks.push({
+      id: 'elysia-version',
+      status: 'error',
+      message: `elysia ${elysia} is installed but temenos ${own.version} needs ${range}`,
+    })
+  else
+    checks.push({
+      id: 'elysia-version',
+      status: 'ok',
+      message: `elysia ${elysia} (temenos needs ${range})`,
+    })
+  const pkgFile = join(root, 'package.json')
+  const pkg = existsSync(pkgFile)
+    ? (JSON.parse(await readFile(pkgFile, 'utf8')) as Record<string, Record<string, string>>)
+    : {}
+  const minor = (v: string) => v.split('.').slice(0, 2).join('.')
+  const mismatched: string[] = []
+  let seen = 0
+  for (const name of Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).filter((n) =>
+    n.startsWith('@temenos/'),
+  )) {
+    const version = await installedVersion(root, name)
+    if (!version) continue
+    seen++
+    if (minor(version) !== minor(own.version))
+      mismatched.push(`${name} ${version} (temenos is ${own.version})`)
+  }
+  checks.push(
+    mismatched.length
+      ? {
+          id: 'plugin-versions',
+          status: 'warn',
+          message: `plugins from another release: ${mismatched.join(', ')}`,
+        }
+      : {
+          id: 'plugin-versions',
+          status: 'ok',
+          message: seen
+            ? `${seen} official plugin${seen === 1 ? '' : 's'} match temenos ${own.version}`
+            : 'no official plugins installed',
+        },
+  )
+  return checks
+}
+
+export const doctorCommand: Command = {
+  name: 'doctor',
+  summary: 'Check the project: module rules, circular imports, versions, the app itself and /ready',
+  usage: 'doctor [--static]',
+  flags: {
+    static: {
+      type: 'boolean',
+      description: 'only read the source: do not load the app or call /ready',
+    },
+  },
+  async run(ctx) {
+    const project = ctx.project()
+    const checks: Check[] = [
+      ...(await moduleChecks(project.srcDir)),
+      ...(await versionChecks(project.root)),
+    ]
+    if (ctx.flags.static === true) {
+      checks.push({ id: 'app', status: 'skipped', message: '--static: the app was not loaded' })
+    } else if (!existsSync(project.app)) {
+      checks.push({
+        id: 'app',
+        status: 'error',
+        message: `${relative(project.root, project.app)} does not exist`,
+      })
+    } else {
+      try {
+        const { routes } = await inspectApp<{ routes: RouteSummary[] }>(
+          project.root,
+          project.app,
+          'routes',
+        )
+        // a loaded app means the environment passed validation (defineEnv throws on a missing or invalid value)
+        checks.push({
+          id: 'app',
+          status: 'ok',
+          message: `the app loads, ${routes.filter((r) => !r.hidden).length} routes (environment valid)`,
+        })
+        const ready = await inspectApp<{ status: number; body: string }>(
+          project.root,
+          project.app,
+          'ready',
+        )
+        checks.push(
+          ready.status === 200
+            ? {
+                id: 'ready',
+                status: 'ok',
+                message: '/ready answers 200 (database and plugins healthy)',
+              }
+            : ready.status === 404
+              ? { id: 'ready', status: 'skipped', message: '/ready is switched off' }
+              : {
+                  id: 'ready',
+                  status: 'error',
+                  message: `/ready answers ${ready.status}: ${ready.body.slice(0, 300)}`,
+                },
+        )
+      } catch (error) {
+        checks.push({
+          id: 'app',
+          status: 'error',
+          message: error instanceof Error ? error.message : String(error),
+        })
+      }
+    }
+    const mark = { ok: 'ok   ', warn: 'warn ', error: 'FAIL ', skipped: 'skip ' } as const
+    for (const c of checks) {
+      const [first, ...rest] = c.message.split('\n')
+      ctx.print(`${mark[c.status]} ${c.id}: ${first}`)
+      for (const line of rest) ctx.print(`       ${line}`)
+    }
+    const failed = checks.filter((c) => c.status === 'error')
+    if (failed.length)
+      throw new CliError(
+        'DOCTOR_FAILED',
+        `${failed.length} check${failed.length === 1 ? '' : 's'} failed: ${failed.map((c) => c.id).join(', ')}.`,
+        1,
+        { checks },
+      )
+    return { checks }
+  },
+}

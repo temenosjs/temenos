@@ -2225,3 +2225,31 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
 - Not done: no `--watch` for `build`; no `.env` loading for the binary (not done by Bun's compile output unless `bunfig` says so);
   no check that `dist/` is stale; no minify/sourcemap flags; cross-compiling is only passed through, not tested on other
   platforms; `tmn new` still prints `bun run dev` rather than `tmn dev`.
+
+## ADR-066: `tmn routes`, `doctor`, `graph`, `openapi` (Phase 6)
+
+- Status: accepted. No change to the public API of `temenos`; these are the §21 commands. `CliError` gets an optional `details` and
+  the `--json` failure object may carry it as `error.details` (additive; `{ code, message }` stays as it was).
+- Decisions:
+  1. **How the app is loaded.** `routes`, `openapi` and `doctor` start a separate Bun process (`dist/cli/inspect-worker.js`, a new
+     build entry) in the project folder, which imports the file named by `app` and prints one marked JSON line. Reasons: `.env` is read
+     the way `tmn start` reads it (Bun reads it at start-up, from the working folder); the app's own output cannot mix into the `--json`
+     answer; a crash while loading is reported as `APP_FAILED` with the app's message instead of taking `tmn` down. The worker uses the
+     project's `temenos` (it imports the app, which imports it), and reads routes through duck-typed Elysia methods in
+     `src/elysia/inspect.ts`, the only place that touches them.
+  2. **Routes.** From `getGlobalRoutes()`: access from `detail.security` and `detail['x-roles']`, inputs from the `body/query/params`
+     hooks, errors from the declared `response` map plus the automatic ones (`automaticErrors`, the same function OpenAPI uses, so the
+     two cannot disagree). The "source" is the OpenAPI tag (the module name for `routes()`); a route's source file is not known at
+     runtime, so it is not shown. Hidden routes need `--all`. Trailing slashes are dropped in the table.
+  3. **openapi.** The document is fetched from the app's own spec route (found as the hidden `GET .../json` route), so it is exactly what
+     the server serves; `DOCS_DISABLED` when docs are off. No new setting.
+  4. **graph and doctor's module rules are static**, read with `oxc-parser` (ADR-063): relative imports resolved to `.ts` files under
+     `srcDir`. Path aliases (`tsconfig` `paths`) and dynamic `import()` are not followed. Rules checked: four files per module (exactly),
+     routes files do not import `drizzle-orm`/`database/`/`db.ts`, cross-module imports only reach `*.service.ts`/`*.schema.ts`, and
+     circular imports (Tarjan, `import type` ignored). Module-level loops are reported by `graph`.
+  5. **doctor** also checks the installed Elysia against temenos's peer range, `@temenos/*` plugin versions against the temenos release
+     (same minor), loads the app (the environment is validated by loading it) and calls `/ready` through `app.handle` (starts the
+     plugins, so the database is really reached). A failing check exits 1 with `DOCTOR_FAILED`, and `--json` puts all checks in
+     `error.details.checks`. `--static` skips loading and `/ready`.
+- Not done: migrations check (needs `tmn db`, next task); the rule "routes() or resource() only in `*.routes.ts`" and "service object in
+  `*.service.ts`" (too easy to get wrong without types); env `secret` masking report (nothing in doctor prints env values).

@@ -142,7 +142,7 @@ changes.
 - [x] `tmn gen module|resource|job|event|error|guard` with AST-safe `app.ts` edits
 - [x] `tmn add/remove <plugin>` with preview
 - [x] `tmn dev|build [--binary]|start|test` (the binary starts and serves requests: last item of the Phase 5 production checklist, met 2026-12-12)
-- [ ] `tmn routes`, `tmn doctor`, `tmn graph`, `tmn openapi`
+- [x] `tmn routes`, `tmn doctor`, `tmn graph`, `tmn openapi`
 - [ ] `tmn db generate|migrate|seed|studio` via the database plugin
 - [ ] `tmn eject <module>`, `tmn eject templates`
 - [ ] `tmn new plugin`, `tmn plugin check`; plugin-contributed commands
@@ -436,3 +436,4 @@ without the user writing code; findings fed back into the skills.
 - 2026-12-12: Phase 6: `tmn gen` done (ADR-063). Next task: `tmn add/remove <plugin>` with preview.
 - 2026-12-12: Phase 6: `tmn add/remove` done (ADR-064). Next task: `tmn dev|build [--binary]|start|test`.
 - 2026-12-12: Phase 6: `tmn dev|build|start|test` done (ADR-065); the Phase 5 binary-build checklist item is now met. Next task: `tmn routes`, `tmn doctor`, `tmn graph`, `tmn openapi`.
+- 2026-12-12: Phase 6: `tmn routes|doctor|graph|openapi` done (ADR-066). Next task: `tmn db generate|migrate|seed|studio` (verify the drizzle-kit API first).

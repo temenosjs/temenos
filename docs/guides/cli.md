@@ -118,6 +118,34 @@ answers `{ entry, output, binary, bytes }` and `test` collects Bun's output into
 is `COMMAND_FAILED`). The environment is read as usual: `.env` for `dev` and `start`, the host's variables for a
 binary (a binary does not read the project's `.env`).
 
+## `tmn routes`, `doctor`, `graph`, `openapi`
+
+These read the project; none of them changes it (except `openapi`, which writes one file).
+
+| Command | Does |
+|---|---|
+| `tmn routes [--all] [--tag <name>]` | A table of every route: method, path, who may call it (`public`, `login`, `role admin,member`), which inputs it validates, and the documented error statuses. `--all` adds the hidden routes (`/health`, `/ready`, the API reference); `--tag` shows one module |
+| `tmn openapi [--out <file>]` | Writes the OpenAPI document to `openapi.json` (or `--out`). The API reference must be on: with `docs: { enabled: false }` it answers `DOCS_DISABLED` |
+| `tmn graph [--mermaid]` | Which module imports which (read from the source), and any loop between modules. `--mermaid` prints a flowchart |
+| `tmn doctor [--static]` | Checks the module rules, circular imports, the Elysia version and the official plugins' versions, then loads the app and calls `/ready`. `--static` reads the source only |
+
+`routes` and `openapi` load your app in a separate Bun process started in the project folder, so `.env` is
+read as it is for `tmn start`, and a missing environment value shows up as `APP_FAILED` with the app's own
+message. The app file must export `app` (setting `app` in `temenos.config.ts`).
+
+`doctor` checks, one line each:
+
+- `module-files`: every folder in `src/modules/` has exactly `<name>.schema.ts`, `.service.ts`, `.routes.ts` and `.test.ts`.
+- `routes-no-database`: no routes file imports `drizzle-orm`, `database/` or `db.ts`.
+- `module-imports`: a module imports another module's `*.service.ts` or `*.schema.ts` only, never its routes.
+- `circular-imports`: no loop among the files of `src/` (`import type` is ignored: it leaves no import behind).
+- `elysia-version` and `plugin-versions`: the installed Elysia fits temenos's range, and `@temenos/*` plugins come from the same release.
+- `app` and `ready`: the app loads (so the environment is valid) and `/ready` answers 200, which checks the database and every plugin.
+
+A failing check makes the command exit 1 with `DOCTOR_FAILED`; with `--json` the error carries every check in
+`error.details.checks` (`{ id, status: 'ok' | 'warn' | 'error' | 'skipped', message }`). Migrations are not checked
+yet: they come with `tmn db`.
+
 ## Flags every command has
 
 | Flag | Does |
@@ -165,4 +193,7 @@ Paths are relative to the config file.
 |---|---|---|
 | `NO_PROJECT` | The command needs a project and there is no `temenos.config.ts` here or above | Run it inside the project, or pass `--cwd` |
 | `CONFIG_INVALID` | The config has an unknown key, a wrong value, or does not load | The message names the file and the setting |
+| `APP_FAILED` | `routes`, `openapi` or `doctor` could not load the app | The message is the app's own error, often a missing environment value |
+| `NO_APP` | The app file is missing or does not export `app` | Fix the file or the `app` setting |
+| `DOCTOR_FAILED` | A `tmn doctor` check failed | Read the lines marked `FAIL` |
 | `USAGE` (exit 2) | Unknown command or flag | `tmn --help` |

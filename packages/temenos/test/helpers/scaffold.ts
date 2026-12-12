@@ -4,6 +4,12 @@ import { PassThrough } from 'node:stream'
 import { SQL } from 'bun'
 import { addCommand, removeCommand } from '../../src/cli/commands/add'
 import { genCommand } from '../../src/cli/commands/gen'
+import {
+  doctorCommand,
+  graphCommand,
+  openapiCommand,
+  routesCommand,
+} from '../../src/cli/commands/inspect'
 import { newCommand } from '../../src/cli/commands/new'
 import { buildCommand, devCommand, startCommand, testCommand } from '../../src/cli/commands/run'
 import { runCli } from '../../src/cli/runner'
@@ -37,6 +43,10 @@ export async function tmn(
       buildCommand,
       startCommand,
       testCommand,
+      routesCommand,
+      doctorCommand,
+      graphCommand,
+      openapiCommand,
     ],
     version: '0.0.0',
     cwd: options.cwd,

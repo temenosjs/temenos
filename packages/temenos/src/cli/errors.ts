@@ -5,6 +5,8 @@ export class CliError extends Error {
     message: string,
     /** Process exit code: `1` for a failed command, `2` for wrong usage. */
     readonly exitCode: 1 | 2 = 1,
+    /** Structured detail for `--json` (for example the failing checks of `tmn doctor`). */
+    readonly details?: unknown,
   ) {
     super(message)
     this.name = 'CliError'
