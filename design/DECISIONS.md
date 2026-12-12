@@ -2614,3 +2614,9 @@ Verified against Kysely 0.29.9 with `pg`.
 3. **Classifier** reads the `pg` error (`code`, `constraint`, `detail`, `column`): unlike Prisma it can name the columns (from `Key (col)=(…)`, never the values) and tell a still-referenced delete (`referenced: true`). Column names are the database's, as Kysely has no schema object to map them to property names.
 4. **CLI.** `tmn add kysely` (templates `database-kysely`: `db.ts`, `types.ts`). Kysely has no migration CLI, so `tmn db *` and `tmn gen resource` refuse with a clear message; `tmn doctor` skips the migration check.
 - Not done: `tmn new --database kysely`, Kysely on MySQL/SQLite, Kysely `Migrator` wrapper.
+
+### ADR-078 progress: serverless and hosted Postgres (2026-12-12)
+- **No new API and no new entry point.** The plugin only needs `transaction()` and `execute()` from the Drizzle client and reads the `pg` error fields, so any Drizzle Postgres driver works. Verified, with the same four checks (transactions and savepoints, constraint classification naming schema properties, cron lock, outbox claim), over `bun-sql`, `node-postgres`, `postgres.js` and `neon-serverless`.
+- **Neon is tested through Neon's own wire path** (its serverless driver over a WebSocket proxy: `ghcr.io/neondatabase/wsproxy`, compose service `wsproxy`, port 54330) against the local Postgres, not against Neon's service. `neon-http` has no interactive transactions (`No transactions support in neon-http driver`): `transaction()` rethrows that with the driver to use instead.
+- **Supabase** and the Postgres flavour of **PlanetScale** are plain Postgres (node-postgres); the transaction pooler needs prepared statements off, and the cron lock is a transaction-level advisory lock, so it works through it. PlanetScale MySQL is `@temenos/drizzle/mysql`; its HTTP driver is not supported (not verified).
+- Not done: runs against the hosted services (need accounts), a `tmn new --driver` choice (the template stays on Bun's `SQL`).

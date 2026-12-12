@@ -12,6 +12,14 @@ services:
       test: ["CMD-SHELL", "pg_isready -U temenos"]
       interval: 2s
       retries: 20
+  # a WebSocket front for the Postgres above, the way Neon's serverless driver connects (tests only)
+  wsproxy:
+    image: ghcr.io/neondatabase/wsproxy:latest
+    environment:
+      APPEND_PORT: "postgres:5432"
+      ALLOW_ADDR_REGEX: ".*"
+    ports: ["54330:80"]
+    depends_on: [postgres]
   mysql:
     image: mysql:8.4
     command: ["--max-connections=300"]

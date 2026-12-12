@@ -56,11 +56,17 @@
   "devDependencies": {
     "@elysiajs/eden": "^1.4.9",
     "@libsql/client": "^0.18.0",
+    "@neondatabase/serverless": "^1.2.2",
     "@sinclair/typebox": "^0.34.52",
+    "@types/pg": "^8.23.1",
+    "@types/ws": "^8.18.2",
     "drizzle-orm": "^0.45.4",
     "elysia": "^1.4.32",
     "mysql2": "^3.26.6",
-    "temenos": "workspace:*"
+    "pg": "^8.23.1",
+    "postgres": "^4.3.0",
+    "temenos": "workspace:*",
+    "ws": "^8.23.2"
   },
   "dependencies": {
     "drizzle-typebox": "^0.3.3"

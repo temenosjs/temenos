@@ -26,6 +26,16 @@ export interface DrizzleOptions {
   files?: FilesTable
 }
 
+/** Neon's HTTP driver cannot hold a transaction open; say which driver to use instead of its bare message. */
+function explainNoTransactions(error: unknown): never {
+  if (error instanceof Error && /No transactions support in neon-http/.test(error.message))
+    throw new Error(
+      "transaction() needs a driver that can hold a transaction open, and 'drizzle-orm/neon-http' cannot. Use 'drizzle-orm/neon-serverless' (a Pool over WebSockets) or a plain Postgres driver.",
+      { cause: error },
+    )
+  throw error
+}
+
 /** Files stored but not kept (their transaction rolled back, or `storage.keep` was never called) older than this are deleted. */
 const ORPHAN_AFTER_MS = 24 * 60 * 60 * 1000
 
@@ -56,7 +66,10 @@ export function drizzle(db: DrizzleClient, options: DrizzleOptions = {}) {
       provide(Database, {
         client: db,
         // a Drizzle transaction's own `.transaction()` opens a savepoint
-        transaction: (fn, outer) => ((outer as DrizzleClient | undefined) ?? db).transaction(fn),
+        transaction: (fn, outer) =>
+          Promise.resolve(((outer as DrizzleClient | undefined) ?? db).transaction(fn)).catch(
+            explainNoTransactions,
+          ),
         ping,
         // a transaction-level advisory lock: held until `work` ends, released even if it throws
         async tryLock(key, work) {

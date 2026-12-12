@@ -125,6 +125,34 @@ What differs from Postgres:
 - Search uses `LIKE`, which is case-insensitive for ASCII text only.
 - The queue is not pg-boss: use `@temenos/bullmq` or the in-memory queue.
 
+## Hosted and serverless Postgres
+
+The plugin takes any Drizzle Postgres client, so a hosted database is a different `drizzle(...)` line in
+`src/database/db.ts` and nothing else. These drivers are tested: Bun's `SQL` (the default), `node-postgres`,
+`postgres.js` and Neon's serverless driver.
+
+```ts
+// Supabase, RDS, Render, Railway, Fly... any host that gives a Postgres URL: node-postgres
+import { drizzle } from 'drizzle-orm/node-postgres'
+import { Pool } from 'pg'
+export const db = database(drizzle({ client: new Pool({ connectionString: env.DATABASE_URL }), schema }))
+
+// Neon: the serverless driver over WebSockets (a Pool, so transactions work)
+import { Pool, neonConfig } from '@neondatabase/serverless'
+import { drizzle } from 'drizzle-orm/neon-serverless'
+export const db = database(drizzle({ client: new Pool({ connectionString: env.DATABASE_URL }), schema }))
+```
+
+- **Neon:** use `drizzle-orm/neon-serverless`. `drizzle-orm/neon-http` cannot hold a transaction open, so
+  `transaction()` fails with a message saying so. On Bun, `neonConfig.webSocketConstructor` is not needed.
+- **Supabase:** a normal Postgres. Use the direct or session-pooler URL, or the transaction pooler (port 6543)
+  with prepared statements off (`postgres(url, { prepare: false })` for `postgres.js`). The cron lock is a
+  transaction-level advisory lock, so it works through the transaction pooler too.
+- **PlanetScale:** the Postgres product is a normal Postgres (use `node-postgres` as above); the MySQL product
+  is `@temenos/drizzle/mysql` with `mysql2` over TLS. PlanetScale's HTTP driver is not supported.
+- Tests: `docker compose up -d postgres wsproxy` runs the same checks over every driver (the Neon driver talks to
+  a local WebSocket proxy, the way it talks to Neon). The hosted services themselves are not part of the tests.
+
 ## Prisma
 
 `@temenos/prisma` connects a Prisma client (Prisma 7 with a driver adapter) to the app. It covers the

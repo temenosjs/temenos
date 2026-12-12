@@ -4,6 +4,8 @@
     "includes": [
       "**",
       "!**/dist",
+      "!plugins/prisma/test/fixtures/generated",
+      "!packages/temenos/test/.generated",
       "!**/node_modules",
       "!.claude",
       "!design",
