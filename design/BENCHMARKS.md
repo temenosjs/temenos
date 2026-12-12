@@ -174,3 +174,25 @@ Postgres in Docker on the same box, load average about 3. Every response checked
   for a path parameter declared `t.Numeric()` when the route is reached over the socket with a database
   handler, in plain Elysia as well; the benchmark declares the id `t.String()` and converts it. Not
   investigated further.
+
+### Where the database-backed GET spends its CPU (Bun `--cpu-prof`, `bench/profile-owners.ts`)
+
+Temenos server under the same load as above, native frames charged to the scripted code that called them.
+Profiling slows the server (2.9k rps), so read the shares, not the rates.
+
+| Owner | Share of CPU |
+|---|---|
+| Drizzle (query building, mapping) | about 38 % |
+| Bun runtime, SQL client, streams | about 24 % |
+| **Temenos layers (all)** | **about 19 %** |
+| Elysia | about 6 % |
+
+Inside the Temenos 19 %: request timeout 4.2 %, rate limit 3.9 % (2.1 of it the native `requestIP` call),
+request logging 2.6 %, request context 1.8 %, security headers 1.6 %, validation 1.2 %, idempotency 1.2 %,
+auth 1.1 %, body limit 0.8 %. That matches the 24 % lower throughput. Drizzle's own query building costs about
+twice what the whole framework does, so the plain app is not "free" either.
+
+Biggest lever: the timeout layer arms a `setTimeout`, a wrapper promise and a `clearTimeout` for every request
+whose handler is async, which is every route that touches a database. One shared timer that checks in-flight
+requests about every 250 ms would remove most of that 4 %. Not done: it changes no API, but it needs its own
+task and the timeout tests rerun.
