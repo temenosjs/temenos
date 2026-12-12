@@ -182,7 +182,7 @@ Databases (ADR-078):
 - [x] `@temenos/prisma` (contract only): nested transactions, `ping`, classifier (P2002, P2003), cron lock, outbox, rollback tests, `tmn db` via `prisma migrate` Postgres only for now; `tmn add prisma`, `tmn db` via `prisma migrate`; 16 plugin tests plus a CLI end-to-end. `tmn new --database prisma` and Prisma on MySQL/SQLite are not done.
 - [x] `@temenos/kysely`: same contract. Postgres only for now; `tmn add kysely` (no `tmn db`: Kysely has no migration tool); 16 plugin tests plus a CLI end-to-end
 - [x] Postgres serverless drivers (Neon, PlanetScale, Supabase) as `@temenos/drizzle` driver options. The plugin takes any Drizzle Postgres client: tested over bun-sql, node-postgres, postgres.js and Neon serverless (local WebSocket proxy); neon-http says why it cannot; no API change. Not tested: the hosted services themselves
-- [ ] Read replicas: optional `replica` client on `database()`; reads outside a transaction use it
+- [x] Read replicas: optional `replica` client on `database()`; reads outside a transaction use it. `database(primary, { replica })`, a request reads the primary after it writes (owner approved the API 2026-12-12); Drizzle and Kysely shapes
 - [ ] Multi-tenant helpers (row-level `tenantId` filter, schema-per-tenant)
 - [ ] `@temenos/mongodb` (contract only; no `resource()`, migrations or foreign-key errors)
 

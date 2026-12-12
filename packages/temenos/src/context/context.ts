@@ -106,6 +106,21 @@ export function rootContext(ctx: RequestContext): RequestContext {
   return roots.get(ctx) ?? ctx
 }
 
+/** Requests and jobs that have written to the database (or may have), by their own context. */
+const wrote = new WeakSet<RequestContext>()
+
+/** Notes that this request or job wrote to the database, so its later reads must see that write. */
+export function markWrite(): void {
+  const ctx = storage.getStore()
+  if (ctx) wrote.add(rootContext(ctx))
+}
+
+/** `true` once `markWrite()` ran in this request or job. */
+export function hasWritten(): boolean {
+  const ctx = storage.getStore()
+  return ctx ? wrote.has(rootContext(ctx)) : false
+}
+
 /**
  * Runs `fn` with some context fields replaced (for example `tx`). Everything else (request id,
  * user, tenant, the app the request belongs to) stays shared with the outer context, so a

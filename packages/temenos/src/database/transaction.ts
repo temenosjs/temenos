@@ -1,4 +1,4 @@
-import { getContext, type PendingEvent, withContextOverride } from '../context'
+import { getContext, markWrite, type PendingEvent, withContextOverride } from '../context'
 import { TemenosConfigError } from '../errors/config-error'
 import { afterCommit, persistEvents } from '../events/engine'
 import { Database } from '../plugins/contracts'
@@ -45,6 +45,8 @@ export async function transaction<T>(fn: () => T | Promise<T>): Promise<Awaited<
     )
   }
   const client = rawClient(provider.client)
+  // a read replica may lag: after this the request reads the primary
+  markWrite()
   const outer = activeTransaction(client)
 
   // Events emitted inside belong to the outermost transaction() of the request: they are written

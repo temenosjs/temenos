@@ -125,6 +125,27 @@ What differs from Postgres:
 - Search uses `LIKE`, which is case-insensitive for ASCII text only.
 - The queue is not pg-boss: use `@temenos/bullmq` or the in-memory queue.
 
+## Read replicas
+
+Give `database()` a second client connected to a replica, and reads go there:
+
+```ts
+const primary = drizzle({ client: new SQL(env.DATABASE_URL), schema })
+const replica = drizzle({ client: new SQL(env.DATABASE_REPLICA_URL), schema })
+export const db = database(primary, { replica })
+```
+
+- Outside `transaction()`, `db.select()`, `db.selectDistinct()`, `db.$count()` and `db.query` use the replica.
+  Everything else uses the primary: inserts, updates, deletes, `db.execute()` (it may write) and anything inside
+  `transaction()`.
+- **A request sees its own writes.** Once a request has written (any call that is not a read, or a
+  `transaction()`), its later reads use the primary. The next request starts on the replica again. Other
+  requests can still see slightly old data: that is what a replica is.
+- A script or other code outside a request or job run is not tracked, so it uses the primary for everything.
+- This works for clients with these methods (Drizzle, Kysely). Prisma's model methods (`db.book.findMany`) are
+  not routed; use Prisma's own read-replica extension.
+- `/ready` checks the primary only.
+
 ## Hosted and serverless Postgres
 
 The plugin takes any Drizzle Postgres client, so a hosted database is a different `drizzle(...)` line in

@@ -2620,3 +2620,11 @@ Verified against Kysely 0.29.9 with `pg`.
 - **Neon is tested through Neon's own wire path** (its serverless driver over a WebSocket proxy: `ghcr.io/neondatabase/wsproxy`, compose service `wsproxy`, port 54330) against the local Postgres, not against Neon's service. `neon-http` has no interactive transactions (`No transactions support in neon-http driver`): `transaction()` rethrows that with the driver to use instead.
 - **Supabase** and the Postgres flavour of **PlanetScale** are plain Postgres (node-postgres); the transaction pooler needs prepared statements off, and the cron lock is a transaction-level advisory lock, so it works through it. PlanetScale MySQL is `@temenos/drizzle/mysql`; its HTTP driver is not supported (not verified).
 - Not done: runs against the hosted services (need accounts), a `tmn new --driver` choice (the template stays on Bun's `SQL`).
+
+### ADR-078 progress: read replicas (2026-12-12)
+Public API addition approved by the owner: `database(primary, { replica })`, with reads going to the primary after a write in the same request (both choices were the recommended ones).
+1. **What is a read.** A fixed set of top-level members: `select`, `selectDistinct`, `selectDistinctOn`, `$count`, `query` (Drizzle) and `selectFrom` (Kysely). Everything callable that is not in it (`insert`, `update`, `delete`, `execute`, `transaction`, `with`...) goes to the primary and marks the request as having written. Raw `execute` is treated as a write because it may be one. Prisma's model methods are nested one level deeper and are not routed.
+2. **Read-your-writes.** The mark lives on the request's root context (a `WeakSet`, shared with the contexts `withContextOverride` derives), set by those calls and by `transaction()` itself. Nothing is tracked outside a request or job, so there everything uses the primary: stale reads in a script would be a worse default than no replica.
+3. **Transactions** always use the primary's transaction handle; the replica is never part of one. `/ready` checks the primary.
+4. Verified with fakes in core (8 tests) and with two real Postgres databases standing in for primary and replica (rows differ, so the answer says which served it).
+- Not done: a lag budget or health check for the replica, routing for Prisma.

@@ -352,6 +352,7 @@ export const db = database(drizzle({ client: new SQL(env.DATABASE_URL), schema }
 ```
 
 - `database()` makes `db` **transaction-aware**: inside `transaction()`, `db` uses the transaction.
+- `database(primary, { replica })` (ADR-078, approved 2026-12-12) adds a read replica: outside `transaction()`, queries that only read (`select`, `selectDistinct`, `$count`, `query`, `selectFrom`) use `replica` until the request has written (any other call, or `transaction()`), then the primary; no request context means always the primary.
 - `transaction(fn)` nests safely (savepoints) and integrates with the outbox.
 - Column helpers (`@temenos/drizzle/columns`): `timestamps()`, `softDelete()` (auto-filtered),
   `version()` (optimistic locking), `money()`, `encrypted()`, `audited(table)`.
