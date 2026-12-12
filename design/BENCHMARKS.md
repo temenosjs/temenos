@@ -192,7 +192,11 @@ request logging 2.6 %, request context 1.8 %, security headers 1.6 %, validation
 auth 1.1 %, body limit 0.8 %. That matches the 24 % lower throughput. Drizzle's own query building costs about
 twice what the whole framework does, so the plain app is not "free" either.
 
-Biggest lever: the timeout layer arms a `setTimeout`, a wrapper promise and a `clearTimeout` for every request
-whose handler is async, which is every route that touches a database. One shared timer that checks in-flight
-requests about every 250 ms would remove most of that 4 %. Not done: it changes no API, but it needs its own
-task and the timeout tests rerun.
+**The timeout layer is not the lever the profile suggested (tried and reverted).** The profile put 4.2 % on
+`timeout.ts`, which arms a `setTimeout`, a wrapper promise and a `clearTimeout` for every async request. A shared
+timer (one `Set` of in-flight requests on the default deadline, one timer for the oldest) was built and tested,
+and it was **slower**: 15.1 against 17.4 µs per request in process with 32 in flight (`bench/timeout-cost.ts`),
+25.4 against 22.3 µs with one, and about 8 % fewer requests per second over the socket (4.5k against 4.9k).
+Bun's per-request timers are cheaper than adding to and deleting from a `Set`; what the profile charged to the
+file is mostly the wrapper promise and the `WeakMap` entry, which a shared timer does not remove. The code
+stays as it was. A profile's share for a file is a place to look, not a prediction of what removing it saves.
