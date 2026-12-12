@@ -69,6 +69,39 @@ With `--json` the answer is `{ kind, name, created, changed, notes }`.
 
 The templates behind the generators are in `templates/gen/` in the package.
 
+## `tmn add` and `tmn remove`
+
+```bash
+bunx tmn add resend           # shows what changes, asks, then does it
+bunx tmn add resend --yes     # no question
+bunx tmn remove resend
+```
+
+`tmn add <plugin>` knows the official plugins: `drizzle`, `better-auth`, `jwt`, `pg-boss`, `bullmq`, `redis`,
+`resend`, `msg91`, `s3`, `sentry`. It first prints a preview: what the plugin provides, the routes, tables and
+env variables it brings, and every file it will change. Then:
+
+- on a terminal it asks `y/n`;
+- without a terminal, or with `--json`, it applies nothing unless you pass `--yes` (the answer has
+  `applied: false` and the list of changes, so a script or an agent can look first).
+
+What it changes: `package.json` (the package and what it needs, as `^0` for `@temenos/*`), `src/app.ts` (the
+import and the `.use(...)`, placed before your modules; `sentry` goes first), `src/config/env.ts` and
+`.env.example` for the variables the plugin needs, and, for `drizzle`, `better-auth` and `jwt`, the same files
+`tmn new` writes (never over a file that exists). `bun install` runs afterwards unless you pass `--no-install`.
+
+| Code | Meaning |
+|---|---|
+| `NEEDS_PLUGIN` | It needs another plugin first (`pg-boss` and `better-auth` need `drizzle`) |
+| `CONFLICT` | Another plugin already provides that contract (one queue, one cache, ...): remove it first |
+| `ALREADY_ADDED` / `NOT_ADDED` | Nothing to do |
+| `IN_USE` | (`remove`) another plugin needs it, or code in `src/` still imports its package; `--force` skips the second check |
+| `CANNOT_EDIT` | `src/app.ts` or `env.ts` is not in a shape that can be edited safely: nothing is written |
+| `UNKNOWN_PLUGIN` | Not an official plugin (community plugins come with the plugin authoring commands) |
+
+`tmn remove` takes out the `.use(...)`, the import, the package, and the env variables that no remaining plugin
+needs. It leaves files you may have edited (`src/database/db.ts`, `src/auth/`) and says which.
+
 ## Flags every command has
 
 | Flag | Does |

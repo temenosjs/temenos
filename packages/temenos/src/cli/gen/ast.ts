@@ -82,39 +82,124 @@ function lineIndent(source: string, position: number): string {
   return /^[ \t]*/.exec(source.slice(start, position))?.[0] ?? ''
 }
 
-/**
- * Adds `.use(expression)` at the end of the call chain assigned to `const name = ...` (for example
- * `export const app = createApp(...).use(a)`). Does nothing when that `.use(expression)` is already there.
- */
-export function addUse(file: string, source: string, name: string, expression: string): string {
-  const byHand = `.use(${expression}) at the end of the chain of '${name}'`
+/** One call of a chain such as `createApp().use(a).use(b)`, innermost first. */
+interface Link {
+  /** The call node (`createApp()` for the first link, `<before>.use(a)` for the others). */
+  call: Node
+  /** `use`, `get`, ... for a link after the first; `undefined` for the first call. */
+  method: string | undefined
+  /** The `.method` member (not for the first link). */
+  member: Node | undefined
+  /** The single argument, when there is exactly one. */
+  arg: Node | undefined
+}
+
+/** Reads `const name = a().b().c()` as its list of calls, or refuses. */
+function chainOf(
+  file: string,
+  source: string,
+  name: string,
+  byHand: string,
+): { init: Node; links: Link[] } {
   const found = findConst(parse(file, source, byHand), name)
   if (!found) throw cannot(file, `there is no top-level 'const ${name} = ...'`, byHand)
-  const { init } = found
-  if (init.type !== 'CallExpression')
-    throw cannot(
-      file,
-      `'${name}' is not a plain call chain such as createApp(...).use(...)`,
-      byHand,
-    )
-  // walk the chain down to its first call, noting every `.use(...)` already in it
-  let call: Node = init
+  const plain = () =>
+    cannot(file, `'${name}' is not a plain call chain such as createApp(...).use(...)`, byHand)
+  if (found.init.type !== 'CallExpression') throw plain()
+  const links: Link[] = []
+  let call: Node = found.init
   for (;;) {
     const callee = call.callee as Node
-    if (callee.type === 'Identifier') break
-    if (callee.type !== 'MemberExpression' || (callee.object as Node).type !== 'CallExpression')
-      throw cannot(
-        file,
-        `'${name}' is not a plain call chain such as createApp(...).use(...)`,
-        byHand,
-      )
-    const property = callee.property as Node
     const args = call.arguments as Node[]
-    if (property.name === 'use' && args.length === 1) {
-      const arg = args[0] as Node
-      if (source.slice(arg.start, arg.end).trim() === expression) return source
+    if (callee.type === 'Identifier') {
+      links.unshift({ call, method: undefined, member: undefined, arg: undefined })
+      break
     }
+    if (callee.type !== 'MemberExpression' || (callee.object as Node).type !== 'CallExpression')
+      throw plain()
+    links.unshift({
+      call,
+      method: (callee.property as Node).name as string,
+      member: callee,
+      arg: args.length === 1 ? (args[0] as Node) : undefined,
+    })
     call = callee.object as Node
+  }
+  return { init: found.init, links }
+}
+
+const text = (source: string, node: Node) => source.slice(node.start, node.end).trim()
+
+/** What a `.use(arg)` brings in: `resend({ ... })` → `resend`, `loansRoutes` → `loansRoutes`. */
+function usedName(arg: Node): string | undefined {
+  if (arg.type === 'Identifier') return arg.name as string
+  if (arg.type === 'CallExpression' && (arg.callee as Node).type === 'Identifier')
+    return (arg.callee as Node).name as string
+  return undefined
+}
+
+/** Where each imported name comes from: `{ loansRoutes: './modules/loans/loans.routes' }`. */
+function importSources(body: Node[]): Map<string, string> {
+  const map = new Map<string, string>()
+  for (const statement of body) {
+    if (statement.type !== 'ImportDeclaration') continue
+    for (const specifier of specifiers(statement))
+      map.set((specifier.local as Node).name as string, (statement.source as Node).value as string)
+  }
+  return map
+}
+
+/** True when the chain of `const name` has a `.use(...)` of this call or identifier (`resend`, `loansRoutes`). */
+export function hasUse(file: string, source: string, name: string, used: string): boolean {
+  const { links } = chainOf(file, source, name, `.use(${used})`)
+  return links.some((l) => l.method === 'use' && l.arg && usedName(l.arg) === used)
+}
+
+/** Which names are `.use()`d in the chain of `const name` (calls and identifiers), in order. */
+export function usedNames(file: string, source: string, name: string): string[] {
+  const { links } = chainOf(file, source, name, `.use(...)`)
+  return links
+    .flatMap((l) => (l.method === 'use' && l.arg ? [usedName(l.arg) ?? ''] : []))
+    .filter(Boolean)
+}
+
+/** Where a new `.use()` goes: the end, before the first `.use()` of everything else (`'first'`), or before the first module. */
+export type UsePosition = 'end' | 'first' | 'before-modules' | { before: readonly string[] }
+
+/**
+ * Adds `.use(expression)` to the call chain assigned to `const name = ...` (for example
+ * `export const app = createApp(...).use(a)`): at the end by default. Does nothing when that
+ * `.use(expression)` is already there.
+ */
+export function addUse(
+  file: string,
+  source: string,
+  name: string,
+  expression: string,
+  position: UsePosition = 'end',
+): string {
+  const byHand = `.use(${expression}) in the chain of '${name}'`
+  const { init, links } = chainOf(file, source, name, byHand)
+  if (links.some((l) => l.method === 'use' && l.arg && text(source, l.arg) === expression))
+    return source
+
+  // where the new link goes, as the link it goes in front of (or `undefined` for the end)
+  let before: Link | undefined
+  if (position === 'first') before = links[1]
+  if (position === 'before-modules') {
+    const sources = importSources(parse(file, source, byHand) as Node[])
+    before = links.find((l) => {
+      const used = l.method === 'use' && l.arg ? usedName(l.arg) : undefined
+      return used !== undefined && (sources.get(used) ?? '').includes('/modules/')
+    })
+  }
+  if (before?.member) {
+    const object = before.member.object as Node
+    const between = source.slice(object.end, (before.member.property as Node).start)
+    const insertion = between.includes('\n')
+      ? `\n${lineIndent(source, (before.member.property as Node).start)}.use(${expression})`
+      : `.use(${expression})`
+    return `${source.slice(0, object.end)}${insertion}${source.slice(object.end)}`
   }
   const outer = init.callee as Node
   // `createApp()` with nothing after it yet: the first link goes on the same line
@@ -127,6 +212,70 @@ export function addUse(file: string, source: string, name: string, expression: s
         ? `\n${lineIndent(source, init.start)}  .use(${expression})`
         : `.use(${expression})`
   return `${source.slice(0, init.end)}${insertion}${source.slice(init.end)}`
+}
+
+/** Takes `.use(used(...))` out of the chain of `const name`. Does nothing when it is not there. */
+export function removeUse(file: string, source: string, name: string, used: string): string {
+  const { links } = chainOf(file, source, name, `remove .use(${used}) from '${name}'`)
+  const link = links.find((l) => l.method === 'use' && l.arg && usedName(l.arg) === used)
+  if (!link?.member) return source
+  return `${source.slice(0, (link.member.object as Node).end)}${source.slice(link.call.end)}`
+}
+
+/** Takes names out of `import { ... } from 'from'`; the whole line goes when none are left. */
+export function removeImport(
+  file: string,
+  source: string,
+  from: string,
+  names: readonly string[],
+): string {
+  const body = parse(file, source, `remove ${names.join(', ')} from the import of '${from}'`)
+  let result = source
+  for (const declaration of [...body].reverse()) {
+    if (declaration.type !== 'ImportDeclaration' || (declaration.source as Node).value !== from)
+      continue
+    if (declaration.importKind === 'type') continue
+    const all = specifiers(declaration)
+    const keep = all.filter((s) => !names.includes((s.local as Node).name as string))
+    if (keep.length === all.length) continue
+    if (keep.length === 0) {
+      const end = result[declaration.end] === '\n' ? declaration.end + 1 : declaration.end
+      result = result.slice(0, declaration.start) + result.slice(end)
+    } else {
+      const first = all[0] as Node
+      const last = all.at(-1) as Node
+      result = `${result.slice(0, first.start)}${keep.map((s) => text(source, s)).join(', ')}${result.slice(last.end)}`
+    }
+  }
+  return result
+}
+
+/** Takes `KEY: value` out of the object of `const name = call({ ... })`, only when its value is exactly `value`. */
+export function removeObjectEntry(
+  file: string,
+  source: string,
+  name: string,
+  key: string,
+  value: string,
+): string {
+  const found = findConst(parse(file, source, `remove ${key} from '${name}'`), name)
+  const object =
+    found?.init.type === 'CallExpression'
+      ? ((found.init.arguments as Node[])[0] as Node | undefined)
+      : undefined
+  if (!object || object.type !== 'ObjectExpression') return source
+  const property = (object.properties as Node[]).find((p) => {
+    const k = p.key as Node | undefined
+    return k && (k.name === key || k.value === key)
+  })
+  if (!property || text(source, property.value as Node) !== value) return source
+  const lineStart = source.lastIndexOf('\n', property.start - 1) + 1
+  const afterComma = source.slice(property.end).match(/^\s*,?[ \t]*\n?/)
+  const end = property.end + (afterComma ? afterComma[0].length : 0)
+  const alone = source.slice(lineStart, property.start).trim() === ''
+  return alone
+    ? source.slice(0, lineStart) + source.slice(end)
+    : source.slice(0, property.start) + source.slice(end)
 }
 
 /**

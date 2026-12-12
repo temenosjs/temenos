@@ -2167,3 +2167,35 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
 - Not done: no `--dry-run`; no `gen listener`/`cron` (an event is declared, `on()` is written by hand); `routes(..., { errors })`
   is not edited; no plural handling; resource tests are a login check only (no database rows) until the app has tables;
   `gen` does not install anything.
+
+## ADR-064: `tmn add` and `tmn remove` (Phase 6)
+
+- Status: accepted. No new public exports. Choices by the owner: a built-in catalogue of the official plugins; preview
+  first, applied on a yes or `--yes`; `package.json` edited like `tmn new` does, then `bun install` unless `--no-install`.
+- Decisions:
+  1. **Catalogue** (`src/cli/plugins.ts`): `drizzle`, `better-auth`, `jwt`, `pg-boss`, `bullmq`, `redis`, `resend`, `msg91`,
+     `s3`, `sentry`, each with package, provided contract, the `.use(...)` expression, imports, dependencies, env variables
+     (those the app declares in `src/config/env.ts`, and those the plugin reads itself), template folders, what it adds
+     (routes, tables, events) and what it needs. Anything else is `UNKNOWN_PLUGIN`: how a community plugin describes itself
+     is for `tmn plugin check` / `tmn new plugin`. DESIGN §19's "shows routes/tables/env/events before installing" is met
+     for official plugins by this table, kept in step with the plugins by their wiring tests.
+  2. **Flow.** The plan (every file's new content) is computed first and shown: provided contract, routes, tables, env, and
+     one line per changed file. On a terminal: `y/n` (default no). Without a terminal, or `--json`: nothing is applied
+     unless `--yes`; the answer is `{ action, plugin, package, provides, changes, notes, applied, installed }`.
+  3. **Edits** (syntax tree, ADR-063's functions, extended with `removeUse`, `removeImport`, `removeObjectEntry`, `hasUse`
+     and positions): import + `.use()` in `app.ts`; entries in `defineEnv({ ... })`; lines in `.env.example` (never `.env`);
+     dependencies sorted. Order: `sentry` first, `drizzle` before every other plugin and the modules, the rest before the
+     first module. `drizzle`, `better-auth` and `jwt` also write their files from `templates/new` (`db.ts`, `schema.ts`,
+     `auth/`) where none exists, and `better-auth` exports its tables from `src/database/schema.ts`.
+  4. **Refusals** (nothing written): `NEEDS_PLUGIN` (`pg-boss` and `better-auth` need `drizzle`), `CONFLICT` (one provider per
+     contract), `ALREADY_ADDED`, `NOT_ADDED`, `NO_ENV`/`NO_DATABASE`/`NO_PACKAGE`, `CANNOT_EDIT`. `remove` also refuses
+     (`IN_USE`) while another plugin needs it or code in `src/` imports the package (real imports only, comments ignored;
+     `--force` skips the second).
+  5. **Remove** gives back the original: for each plugin without needs, add then remove restores `package.json`, `app.ts`,
+     `env.ts` and `.env.example` byte for byte (tested). It keeps the `config/env` import (a new app always has it), env
+     entries and packages another plugin still needs, and files a user may have edited, and lists them.
+  6. **Proof.** `test/cli-add.test.ts` (27 tests): previews, terminal prompts, ordering, conflicts, round trips, refusals, and an
+     app grown with eight plugins plus a module that type-checks with `tsc`. `pack-smoke` runs the packed `tmn add redis`.
+- Not done: no community plugins; no plugin skills copied (Phase 7); `msg91` is added with no template names and `s3` with only
+  `bucket`, so the user fills those in; a plugin added by hand with a different call shape (a `.use(redis(opts))` the user
+  rewrote) is still found by its function name, but its options are not touched; `remove` does not delete created files.

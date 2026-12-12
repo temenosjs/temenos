@@ -1,0 +1,487 @@
+import { existsSync } from 'node:fs'
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname, join, relative } from 'node:path'
+import { CliError } from '../errors'
+import {
+  addImport,
+  addObjectEntry,
+  addUse,
+  hasUse,
+  removeImport,
+  removeObjectEntry,
+  removeUse,
+} from '../gen/ast'
+import { findPlugin, PLUGINS, type PluginSpec } from '../plugins'
+import type { Command, CommandContext } from '../runner'
+import { readTemplate, templatesRoot } from '../templates'
+
+/** One line of the preview: the file and what happens to it. */
+interface Change {
+  file: string
+  change: string
+}
+
+/** Everything `add` or `remove` will do, worked out before anything is written. */
+interface PluginPlan {
+  action: 'add' | 'remove'
+  spec: PluginSpec
+  writes: Map<string, string>
+  changes: Change[]
+  notes: string[]
+}
+
+const usage = (message: string) => new CliError('USAGE', message, 2)
+
+function importPath(from: string, to: string): string {
+  const path = relative(dirname(from), to).replace(/\.ts$/, '').replaceAll('\\', '/')
+  return path.startsWith('.') ? path : `./${path}`
+}
+
+async function listSources(dir: string): Promise<string[]> {
+  if (!existsSync(dir)) return []
+  const found: string[] = []
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name)
+    if (entry.isDirectory()) found.push(...(await listSources(path)))
+    else if (/\.(ts|tsx)$/.test(entry.name)) found.push(path)
+  }
+  return found
+}
+
+interface Project {
+  root: string
+  app: string
+  srcDir: string
+  envFile: string
+  envExample: string
+  packageJson: string
+}
+
+function projectOf(ctx: CommandContext): Project {
+  const config = ctx.project()
+  const packageJson = join(config.root, 'package.json')
+  if (!existsSync(packageJson))
+    throw new CliError(
+      'NO_PACKAGE',
+      `${packageJson} does not exist: run this inside an app with a package.json.`,
+    )
+  if (!existsSync(config.app))
+    throw new CliError(
+      'NO_APP',
+      `${relative(ctx.cwd, config.app)} does not exist (the 'app' setting of temenos.config.ts).`,
+    )
+  return {
+    root: config.root,
+    app: config.app,
+    srcDir: config.srcDir,
+    envFile: join(config.srcDir, 'config', 'env.ts'),
+    envExample: join(config.root, '.env.example'),
+    packageJson,
+  }
+}
+
+/** Which catalogue plugins the app already `.use()`s. */
+function wiredPlugins(app: string, source: string): PluginSpec[] {
+  return PLUGINS.filter((p) => hasUse(app, source, 'app', p.call))
+}
+
+function editPackage(source: string, edit: (dependencies: Record<string, string>) => void): string {
+  const json = JSON.parse(source) as { dependencies?: Record<string, string> }
+  const dependencies = { ...(json.dependencies ?? {}) }
+  edit(dependencies)
+  json.dependencies = Object.fromEntries(
+    Object.entries(dependencies).sort(([a], [b]) => a.localeCompare(b)),
+  )
+  return `${JSON.stringify(json, null, 2)}\n`
+}
+
+const lineName = (line: string) => /^#?\s*([A-Z][A-Z0-9_]*)=/.exec(line)?.[1]
+
+async function planAdd(ctx: CommandContext, spec: PluginSpec): Promise<PluginPlan> {
+  const p = projectOf(ctx)
+  const rel = (path: string) => relative(ctx.cwd, path)
+  const plan: PluginPlan = { action: 'add', spec, writes: new Map(), changes: [], notes: [] }
+  let app = await readFile(p.app, 'utf8')
+  const wired = wiredPlugins(rel(p.app), app)
+  if (wired.some((w) => w.name === spec.name))
+    throw new CliError('ALREADY_ADDED', `${spec.name} is already used in ${rel(p.app)}.`)
+  for (const need of spec.needs ?? [])
+    if (!wired.some((w) => w.name === need))
+      throw new CliError('NEEDS_PLUGIN', `${spec.name} needs ${need}: run 'tmn add ${need}' first.`)
+  const taken = wired.find((w) => w.provides === spec.provides)
+  if (taken)
+    throw new CliError(
+      'CONFLICT',
+      `${spec.provides} is already provided by ${taken.name}, and there is one provider per contract. Run 'tmn remove ${taken.name}' first.`,
+    )
+
+  // package.json
+  const pkgSource = await readFile(p.packageJson, 'utf8')
+  const pkgName = (JSON.parse(pkgSource) as { name?: string }).name ?? 'app'
+  const dbname = pkgName.replace(/^@[^/]+\//, '').replaceAll('-', '_')
+  const edited = editPackage(pkgSource, (dependencies) => {
+    for (const [name, range] of Object.entries(spec.dependencies)) dependencies[name] ??= range
+  })
+  if (edited !== pkgSource) {
+    plan.writes.set(p.packageJson, edited)
+    plan.changes.push({
+      file: 'package.json',
+      change: `add ${Object.entries(spec.dependencies)
+        .map(([n, r]) => `${n} ${r}`)
+        .join(', ')}`,
+    })
+  }
+
+  // src/app.ts
+  const appName = rel(p.app)
+  app = addImport(appName, app, spec.package, [spec.call])
+  for (const extra of spec.imports ?? [])
+    app = addImport(
+      appName,
+      app,
+      extra.local ? importPath(p.app, join(p.srcDir, extra.from)) : extra.from,
+      extra.names,
+    )
+  app = addUse(appName, app, 'app', spec.use, spec.position)
+  plan.writes.set(p.app, app)
+  plan.changes.push({
+    file: appName,
+    change: `import { ${spec.call} } from '${spec.package}' and .use(${spec.use})`,
+  })
+
+  // src/config/env.ts
+  if (spec.appEnv?.length) {
+    if (!existsSync(p.envFile))
+      throw new CliError(
+        'NO_ENV',
+        `${rel(p.envFile)} does not exist. ${spec.name} needs ${spec.appEnv.map((e) => e.name).join(', ')} in it.`,
+      )
+    let env = await readFile(p.envFile, 'utf8')
+    const added: string[] = []
+    for (const entry of spec.appEnv) {
+      try {
+        env = addObjectEntry(rel(p.envFile), env, 'env', entry.name, entry.schema)
+        added.push(entry.name)
+      } catch (error) {
+        if (!(error instanceof CliError) || error.code !== 'EXISTS') throw error
+      }
+    }
+    if (added.length) {
+      env = addImport(rel(p.envFile), env, 'temenos', ['t'])
+      plan.writes.set(p.envFile, env)
+      plan.changes.push({ file: rel(p.envFile), change: `add ${added.join(', ')}` })
+    }
+  }
+
+  // .env.example
+  const lines = [
+    ...(spec.appEnv ?? []).map((e) => `${e.name}=${e.example.replaceAll('{dbname}', dbname)}`),
+    ...(spec.env ?? []).flatMap((e) =>
+      (e.comment ? [`# ${e.comment}`] : []).concat(`${e.name}=${e.example}`),
+    ),
+  ]
+  if (lines.length) {
+    if (existsSync(p.envExample)) {
+      const current = await readFile(p.envExample, 'utf8')
+      const have = new Set(current.split('\n').map(lineName))
+      const missing = lines.filter((line) => {
+        const name = lineName(line)
+        return name === undefined || !have.has(name)
+      })
+      const names = missing.map(lineName).filter(Boolean)
+      if (names.length) {
+        plan.writes.set(p.envExample, `${current.replace(/\n*$/, '')}\n${missing.join('\n')}\n`)
+        plan.changes.push({ file: '.env.example', change: `add ${names.join(', ')}` })
+      }
+    } else {
+      plan.notes.push(
+        `There is no .env.example: set ${lines.map(lineName).filter(Boolean).join(', ')} where the app reads its settings.`,
+      )
+    }
+  }
+
+  // files from the app templates, only where nothing exists yet
+  if (spec.templates?.length) {
+    const values = {
+      name: pkgName,
+      title: pkgName,
+      dbname,
+      database: 'postgres',
+      auth:
+        spec.name === 'better-auth' || wired.some((w) => w.name === 'better-auth')
+          ? 'better-auth'
+          : spec.name === 'jwt'
+            ? 'jwt'
+            : 'none',
+      queue: 'none',
+      cache: 'none',
+      mail: 'none',
+      validation: 'typebox',
+      docs: 'yes',
+      redis: 'no',
+    }
+    for (const folder of spec.templates) {
+      for (const file of await readTemplate(join(templatesRoot(), 'new', folder), values)) {
+        const target = join(p.root, file.path)
+        if (existsSync(target)) {
+          plan.notes.push(`${file.path} already exists and was left as it is.`)
+          continue
+        }
+        plan.writes.set(target, file.content)
+        plan.changes.push({ file: file.path, change: 'create' })
+      }
+    }
+  }
+
+  // tables of the plugin are exported from the database schema file
+  if (spec.schemaExport) {
+    const schemaFile = join(p.srcDir, 'database', 'schema.ts')
+    if (!existsSync(schemaFile))
+      throw new CliError(
+        'NO_DATABASE',
+        `${rel(schemaFile)} does not exist: ${spec.name} needs the database set up (tmn add drizzle).`,
+      )
+    const line = `export * from '${importPath(schemaFile, join(p.srcDir, spec.schemaExport))}'`
+    const current = plan.writes.get(schemaFile) ?? (await readFile(schemaFile, 'utf8'))
+    if (!current.includes(line)) {
+      plan.writes.set(schemaFile, `${current.replace(/\n*$/, '')}\n${line}\n`)
+      plan.changes.push({ file: rel(schemaFile), change: `export its tables (${line})` })
+    }
+  }
+  return plan
+}
+
+async function planRemove(ctx: CommandContext, spec: PluginSpec): Promise<PluginPlan> {
+  const p = projectOf(ctx)
+  const rel = (path: string) => relative(ctx.cwd, path)
+  const plan: PluginPlan = { action: 'remove', spec, writes: new Map(), changes: [], notes: [] }
+  let app = await readFile(p.app, 'utf8')
+  const appName = rel(p.app)
+  const wired = wiredPlugins(appName, app)
+  if (!wired.some((w) => w.name === spec.name))
+    throw new CliError('NOT_ADDED', `${spec.name} is not used in ${appName}.`)
+  const dependents = wired.filter((w) => w.needs?.includes(spec.name))
+  if (dependents.length)
+    throw new CliError(
+      'IN_USE',
+      `${dependents.map((d) => d.name).join(', ')} needs ${spec.name}: remove ${dependents.length > 1 ? 'them' : 'it'} first.`,
+    )
+  const others = wired.filter((w) => w.name !== spec.name)
+
+  // other code that imports the package or what it needs
+  const sources = (await listSources(p.srcDir)).filter((f) => f !== p.app)
+  const contents = new Map(
+    await Promise.all(sources.map(async (f) => [f, await readFile(f, 'utf8')] as const)),
+  )
+  // a real import of the package or one of its subpaths, not a mention in a comment
+  const importers = (pkg: string) => {
+    const escaped = pkg.replace(/[/@]/g, '\\$&')
+    const pattern = new RegExp(`(?:from|import)\\s*\\(?\\s*['"]${escaped}(?:/[^'"]*)?['"]`)
+    const code = (text: string) =>
+      text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+    return [...contents].filter(([, text]) => pattern.test(code(text))).map(([f]) => rel(f))
+  }
+  const users = importers(spec.package)
+  if (users.length && ctx.flags.force !== true)
+    throw new CliError(
+      'IN_USE',
+      `${users.join(', ')} still imports ${spec.package}. Change that code first, or pass --force.`,
+    )
+
+  // src/app.ts
+  app = removeUse(appName, app, 'app', spec.call)
+  app = removeImport(appName, app, spec.package, [spec.call])
+  for (const extra of spec.imports ?? []) {
+    const from = extra.local ? importPath(p.app, join(p.srcDir, extra.from)) : extra.from
+    // the settings import stays: a new app imports it whether or not a plugin reads it
+    if (extra.from === 'config/env') continue
+    const without = removeImport(appName, app, from, extra.names)
+    // keep an import the rest of the file still uses
+    const stillUsed = extra.names.some((n) => new RegExp(`\\b${n}\\b`).test(without))
+    if (!stillUsed) app = without
+  }
+  plan.writes.set(p.app, app)
+  plan.changes.push({ file: appName, change: `remove .use(${spec.use}) and its import` })
+
+  // env.ts and .env.example: only what no remaining plugin needs
+  const needed = new Set(
+    others.flatMap((o) => [
+      ...(o.appEnv ?? []).map((e) => e.name),
+      ...(o.env ?? []).map((e) => e.name),
+    ]),
+  )
+  if (spec.appEnv?.length && existsSync(p.envFile)) {
+    let env = await readFile(p.envFile, 'utf8')
+    const removed: string[] = []
+    for (const entry of spec.appEnv) {
+      if (needed.has(entry.name)) continue
+      const next = removeObjectEntry(rel(p.envFile), env, 'env', entry.name, entry.schema)
+      if (next !== env) removed.push(entry.name)
+      env = next
+    }
+    if (removed.length) {
+      plan.writes.set(p.envFile, env)
+      plan.changes.push({ file: rel(p.envFile), change: `remove ${removed.join(', ')}` })
+    }
+  }
+  if (existsSync(p.envExample)) {
+    const names = new Set([
+      ...(spec.appEnv ?? []).map((e) => e.name),
+      ...(spec.env ?? []).map((e) => e.name),
+    ])
+    for (const name of needed) names.delete(name)
+    const current = await readFile(p.envExample, 'utf8')
+    const comments = new Set((spec.env ?? []).flatMap((e) => (e.comment ? [`# ${e.comment}`] : [])))
+    const kept = current.split('\n').filter((line) => {
+      const name = lineName(line)
+      return !(name && names.has(name)) && !comments.has(line)
+    })
+    if (kept.length !== current.split('\n').length) {
+      plan.writes.set(p.envExample, kept.join('\n'))
+      plan.changes.push({ file: '.env.example', change: `remove ${[...names].join(', ')}` })
+    }
+  }
+
+  // package.json: the package, and what only it needed
+  const stillNeeded = new Set(others.flatMap((o) => Object.keys(o.dependencies)))
+  const pkg = await readFile(p.packageJson, 'utf8')
+  const dropped: string[] = []
+  const edited = editPackage(pkg, (dependencies) => {
+    for (const name of Object.keys(spec.dependencies)) {
+      if (!(name in dependencies) || stillNeeded.has(name)) continue
+      if (name !== spec.package && importers(name).length > 0) continue
+      delete dependencies[name]
+      dropped.push(name)
+    }
+  })
+  if (edited !== pkg) {
+    plan.writes.set(p.packageJson, edited)
+    plan.changes.push({ file: 'package.json', change: `remove ${dropped.join(', ')}` })
+  }
+
+  for (const folder of spec.templates ?? []) {
+    const files = (
+      await readTemplate(join(templatesRoot(), 'new', folder), {
+        database: 'postgres',
+        auth: 'none',
+        queue: 'none',
+        cache: 'none',
+        mail: 'none',
+        validation: 'typebox',
+        docs: 'yes',
+        redis: 'no',
+        name: 'app',
+        title: 'app',
+        dbname: 'app',
+      })
+    )
+      .map((f) => f.path)
+      .filter((f) => existsSync(join(p.root, f)))
+    if (files.length)
+      plan.notes.push(
+        `Kept ${files.join(', ')}: delete ${files.length > 1 ? 'them' : 'it'} if nothing uses ${files.length > 1 ? 'them' : 'it'}.`,
+      )
+  }
+  if (spec.schemaExport)
+    plan.notes.push(`Kept the export of ${spec.schemaExport} in src/database/schema.ts.`)
+  return plan
+}
+
+async function run(cmd: string[], cwd: string): Promise<boolean> {
+  try {
+    return (await Bun.spawn(cmd, { cwd, stdout: 'ignore', stderr: 'inherit' }).exited) === 0
+  } catch {
+    return false
+  }
+}
+
+function describe(plan: PluginPlan): string[] {
+  const { spec } = plan
+  const lines = [
+    `${plan.action === 'add' ? 'Adding' : 'Removing'} ${spec.name} (${spec.package}): ${spec.summary}`,
+    `  provides   ${spec.provides}`,
+  ]
+  if (plan.action === 'add') {
+    if (spec.adds.routes?.length) lines.push(`  routes     ${spec.adds.routes.join(', ')}`)
+    if (spec.adds.tables?.length) lines.push(`  tables     ${spec.adds.tables.join(', ')}`)
+    if (spec.adds.events?.length) lines.push(`  events     ${spec.adds.events.join(', ')}`)
+    const env = [...(spec.appEnv ?? []).map((e) => e.name), ...(spec.env ?? []).map((e) => e.name)]
+    if (env.length) lines.push(`  env        ${[...new Set(env)].join(', ')}`)
+    if (!spec.adds.routes?.length && !spec.adds.tables?.length && !spec.adds.events?.length)
+      lines.push('  adds no routes, tables or events')
+  }
+  lines.push('Changes:')
+  for (const c of plan.changes) lines.push(`  ${c.file.padEnd(24)} ${c.change}`)
+  return lines
+}
+
+async function execute(ctx: CommandContext, action: 'add' | 'remove') {
+  const name = ctx.args[0]
+  if (!name)
+    throw usage(
+      `name the plugin: tmn ${action} <plugin>. Plugins: ${PLUGINS.map((p) => p.name).join(', ')}.`,
+    )
+  const spec = findPlugin(name)
+  if (!spec)
+    throw new CliError(
+      'UNKNOWN_PLUGIN',
+      `'${name}' is not a plugin tmn knows. Official plugins: ${PLUGINS.map((p) => p.name).join(', ')}.`,
+    )
+  const plan = action === 'add' ? await planAdd(ctx, spec) : await planRemove(ctx, spec)
+  const preview = describe(plan)
+  for (const line of preview) ctx.print(line)
+  for (const note of plan.notes) ctx.print(`Note: ${note}`)
+
+  let apply = ctx.yes
+  if (!apply && ctx.interactive) apply = await ctx.ask.confirm(`\nApply these changes?`, false)
+  const base = {
+    action,
+    plugin: spec.name,
+    package: spec.package,
+    provides: spec.provides,
+    changes: plan.changes,
+    notes: plan.notes,
+  }
+  if (!apply) {
+    ctx.print(`\nNothing was changed. Run it again with --yes to apply.`)
+    return { ...base, applied: false, installed: false }
+  }
+  for (const [path, content] of plan.writes) {
+    await mkdir(dirname(path), { recursive: true })
+    await writeFile(path, content)
+  }
+  let installed = false
+  if (ctx.flags['no-install'] !== true) {
+    ctx.log('bun install ...')
+    installed = await run(['bun', 'install'], ctx.project().root)
+    if (!installed)
+      ctx.log('bun install failed: the files are changed, run it again from the folder.')
+  }
+  ctx.print(
+    `\n${action === 'add' ? 'Added' : 'Removed'} ${spec.name}.${installed || action === 'remove' ? '' : ' Run bun install.'}`,
+  )
+  return { ...base, applied: true, installed }
+}
+
+const FLAGS = {
+  'no-install': { type: 'boolean', description: 'do not run bun install afterwards' },
+} as const
+
+export const addCommand: Command = {
+  name: 'add',
+  summary: 'Add an official plugin to the app',
+  usage: `add <plugin> [--yes] [--no-install] [--json]\n    plugins: ${PLUGINS.map((p) => p.name).join(', ')}`,
+  flags: FLAGS,
+  run: (ctx) => execute(ctx, 'add'),
+}
+
+export const removeCommand: Command = {
+  name: 'remove',
+  summary: 'Remove an official plugin from the app',
+  usage: 'remove <plugin> [--yes] [--force] [--no-install] [--json]',
+  flags: {
+    ...FLAGS,
+    force: { type: 'boolean', description: 'remove it even though other code imports the package' },
+  },
+  run: (ctx) => execute(ctx, 'remove'),
+}

@@ -68,10 +68,10 @@ describe('memoryCache()', () => {
     const counts = await Promise.all([1, 2, 3, 4].map(() => m.increment?.('n', { ttl: 60 })))
     expect(counts).toEqual([1, 2, 3, 4])
     const short = memoryCache()
-    await short.increment?.('n', { ttl: 0.02 })
-    await Bun.sleep(15)
+    await short.increment?.('n', { ttl: 0.2 })
+    await Bun.sleep(40)
     await short.increment?.('n', { ttl: 60 }) // does not extend the first window
-    await Bun.sleep(25)
+    await Bun.sleep(250)
     expect(await short.increment?.('n', { ttl: 60 })).toBe(1)
   })
 })

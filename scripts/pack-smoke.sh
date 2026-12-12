@@ -33,7 +33,9 @@ APP_DIR="$OUT/app/generated-app"
 test -f "$APP_DIR/src/app.ts" && test -f "$APP_DIR/.gitignore" && test -f "$APP_DIR/.env.example"
 (cd "$APP_DIR" && bun ../node_modules/.bin/tmn gen module loans --json | grep -q '"ok":true')
 grep -q '.use(loansRoutes)' "$APP_DIR/src/app.ts"
-echo "  ok: the templates ship in the package, tmn new writes an app and tmn gen edits it"
+(cd "$APP_DIR" && bun ../node_modules/.bin/tmn add redis --yes --no-install --json | grep -q '"applied":true')
+grep -q '.use(redis(' "$APP_DIR/src/app.ts"
+echo "  ok: the templates ship in the package, tmn new writes an app and tmn gen and tmn add edit it"
 
 if [ "$LIB_CHECK" = "--lib-check" ]; then
   echo "→ type-checking WITH lib check (our .d.ts files themselves)"

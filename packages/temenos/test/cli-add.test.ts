@@ -1,0 +1,288 @@
+import { afterAll, describe, expect, it } from 'bun:test'
+import { existsSync } from 'node:fs'
+import { rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { PLUGINS } from '../src/cli/plugins'
+import { GENERATED, read, scaffold, tmn, typecheck } from './helpers/scaffold'
+
+// biome-ignore lint/suspicious/noExplicitAny: tests read arbitrary JSON
+type Json = any
+let counter = 0
+
+afterAll(async () => {
+  await rm(GENERATED, { recursive: true, force: true })
+})
+
+/** A new app with no database, auth or queue, linked to this repository's sources. */
+const bare = (flags: string[] = []) =>
+  scaffold(`add-${++counter}`, [
+    '--database',
+    'none',
+    '--auth',
+    'none',
+    '--queue',
+    'none',
+    ...flags,
+  ])
+
+const run = (dir: string, ...args: string[]) => tmn([...args, '--json'], { cwd: dir })
+const add = (dir: string, name: string, ...flags: string[]) =>
+  run(dir, 'add', name, '--yes', '--no-install', ...flags)
+const out = (r: { out: string }) => JSON.parse(r.out) as Json
+const data = (r: { out: string }) => out(r).data as Json
+const code = (r: { out: string }) => out(r).error?.code as string
+
+const FILES = ['package.json', 'src/app.ts', 'src/config/env.ts', '.env.example']
+const snapshot = async (dir: string) =>
+  Object.fromEntries(await Promise.all(FILES.map(async (f) => [f, await read(dir, f)])))
+
+describe('tmn add: the preview', () => {
+  it('without --yes and without a terminal it shows the change and applies nothing', async () => {
+    const dir = await bare()
+    const before = await snapshot(dir)
+    const r = await run(dir, 'add', 'resend', '--no-install')
+    expect(r.code).toBe(0)
+    const d = data(r)
+    expect(d).toMatchObject({
+      action: 'add',
+      plugin: 'resend',
+      package: '@temenos/resend',
+      provides: 'Mail',
+      applied: false,
+    })
+    expect(d.changes.map((c: Json) => c.file)).toEqual([
+      'package.json',
+      'src/app.ts',
+      'src/config/env.ts',
+      '.env.example',
+    ])
+    expect(await snapshot(dir)).toEqual(before)
+  })
+
+  it('shows what it adds, in text, before asking', async () => {
+    const dir = await bare()
+    const r = await tmn(['add', 'resend', '--no-install'], { cwd: dir })
+    expect(r.out).toContain('Adding resend (@temenos/resend)')
+    expect(r.out).toContain('provides   Mail')
+    expect(r.out).toContain('env        MAIL_FROM, RESEND_API_KEY')
+    expect(r.out).toContain('Nothing was changed. Run it again with --yes')
+  })
+
+  it('asks on a terminal: yes applies, no does not', async () => {
+    const no = await bare()
+    const declined = await tmn(['add', 'redis', '--no-install'], {
+      cwd: no,
+      tty: true,
+      input: ['n'],
+    })
+    expect(declined.out).toContain('Nothing was changed')
+    expect(await read(no, 'package.json')).not.toContain('@temenos/redis')
+    const yes = await bare()
+    await tmn(['add', 'redis', '--no-install'], { cwd: yes, tty: true, input: ['y'] })
+    expect(await read(yes, 'package.json')).toContain('@temenos/redis')
+  })
+
+  it('lists the routes and tables a plugin brings', async () => {
+    const dir = await bare()
+    await add(dir, 'drizzle')
+    const r = await tmn(['add', 'better-auth', '--no-install'], { cwd: dir })
+    expect(r.out).toContain('routes     /api/auth/*')
+    expect(r.out).toContain('tables     user, session, account, verification')
+  })
+})
+
+describe('tmn add', () => {
+  it('wires a plugin in: package, app.ts, env.ts and .env.example', async () => {
+    const dir = await bare()
+    const r = await add(dir, 'resend')
+    expect(data(r)).toMatchObject({ applied: true, installed: false })
+    expect(JSON.parse(await read(dir, 'package.json')).dependencies['@temenos/resend']).toBe('^0')
+    const app = await read(dir, 'src/app.ts')
+    expect(app).toContain("import { resend } from '@temenos/resend'")
+    expect(app).toContain('  .use(resend({ from: env.MAIL_FROM }))')
+    expect(await read(dir, 'src/config/env.ts')).toContain('  MAIL_FROM: t.String(),')
+    const example = await read(dir, '.env.example')
+    expect(example).toContain('RESEND_API_KEY=')
+    expect(example).toContain('MAIL_FROM=')
+  })
+
+  it('puts plugins before the modules, and sentry first', async () => {
+    const dir = await bare()
+    await tmn(['gen', 'module', 'loans', '--json'], { cwd: dir })
+    await add(dir, 'resend')
+    await add(dir, 'redis')
+    await add(dir, 'sentry')
+    const app = await read(dir, 'src/app.ts')
+    const at = (text: string) => app.indexOf(text)
+    expect(at('.use(sentry())')).toBeLessThan(at('.use(resend('))
+    expect(at('.use(resend(')).toBeLessThan(at('.use(redis('))
+    expect(at('.use(redis(')).toBeLessThan(at('.use(loansRoutes)'))
+  })
+
+  it('does not repeat env lines two plugins share', async () => {
+    const dir = await bare()
+    await add(dir, 'bullmq')
+    await add(dir, 'redis').catch(() => undefined)
+    expect((await read(dir, '.env.example')).match(/REDIS_URL=/g)).toHaveLength(1)
+  })
+
+  it.each([
+    ['an unknown plugin', ['nope'], 'UNKNOWN_PLUGIN'],
+    ['no plugin name', [], 'USAGE'],
+  ])('refuses %s', async (_name, args, expected) => {
+    const dir = await bare()
+    expect(code(await run(dir, 'add', ...args, '--yes'))).toBe(expected)
+  })
+
+  it('refuses a plugin that needs another, one that is already there, and a second provider of a contract', async () => {
+    const dir = await bare()
+    const needs = await add(dir, 'pg-boss')
+    expect(code(needs)).toBe('NEEDS_PLUGIN')
+    expect(out(needs).error.message).toContain("run 'tmn add drizzle' first")
+    await add(dir, 'bullmq')
+    expect(code(await add(dir, 'bullmq'))).toBe('ALREADY_ADDED')
+    const conflict = await add(dir, 'drizzle').then(() => add(dir, 'pg-boss'))
+    expect(code(conflict)).toBe('CONFLICT')
+    expect(out(conflict).error.message).toContain('tmn remove bullmq')
+  })
+
+  it('writes nothing when a step is refused', async () => {
+    const dir = await bare()
+    await writeFile(join(dir, 'src/app.ts'), 'export const app = (await import("x")).default\n')
+    const before = await snapshot(dir)
+    expect(code(await add(dir, 'resend'))).toBe('CANNOT_EDIT')
+    expect(await snapshot(dir)).toEqual(before)
+  })
+
+  it('refuses outside a project', async () => {
+    expect(code(await tmn(['add', 'redis', '--yes', '--json'], { cwd: GENERATED }))).toBe(
+      'NO_PROJECT',
+    )
+  })
+
+  it('adds a database: its files, DATABASE_URL, and the plugin', async () => {
+    const dir = await bare()
+    const r = await add(dir, 'drizzle')
+    expect(data(r).changes.map((c: Json) => c.file)).toEqual(
+      expect.arrayContaining([
+        'package.json',
+        'src/app.ts',
+        'src/config/env.ts',
+        '.env.example',
+        'src/database/db.ts',
+        'src/database/schema.ts',
+      ]),
+    )
+    expect(await read(dir, 'src/app.ts')).toContain('.use(drizzle(db))')
+    expect(await read(dir, 'src/app.ts')).toContain("import { db } from './database/db'")
+    expect(await read(dir, '.env.example')).toContain(
+      `DATABASE_URL=postgres://postgres:postgres@localhost:5432/add_${counter}`,
+    )
+    expect(existsSync(join(dir, 'src/database/db.ts'))).toBe(true)
+  })
+
+  it('leaves a file that is already there as it is', async () => {
+    const dir = await bare()
+    await writeFile(join(dir, 'src/database.placeholder'), '')
+    await add(dir, 'drizzle')
+    await writeFile(join(dir, 'src/database/db.ts'), '// mine\n')
+    await run(dir, 'remove', 'drizzle', '--yes', '--no-install')
+    const again = await add(dir, 'drizzle')
+    expect(data(again).notes.join(' ')).toContain('src/database/db.ts already exists')
+    expect(await read(dir, 'src/database/db.ts')).toBe('// mine\n')
+  })
+})
+
+describe('tmn remove', () => {
+  const removable = PLUGINS.filter((p) => !p.needs && p.name !== 'drizzle').map((p) => p.name)
+
+  it.each(removable)(
+    '%s: add then remove gives back the same package.json, app.ts, env.ts and .env.example',
+    async (name) => {
+      const dir = await bare()
+      const before = await snapshot(dir)
+      expect((await add(dir, name)).code).toBe(0)
+      expect(await snapshot(dir)).not.toEqual(before)
+      const removed = await run(dir, 'remove', name, '--yes', '--no-install')
+      expect(removed.code).toBe(0)
+      expect(await snapshot(dir)).toEqual(before)
+    },
+  )
+
+  it('keeps what another plugin still needs (DATABASE_URL, the env import)', async () => {
+    const dir = await bare()
+    await add(dir, 'drizzle')
+    await add(dir, 'pg-boss')
+    await add(dir, 'resend')
+    await run(dir, 'remove', 'resend', '--yes', '--no-install')
+    await run(dir, 'remove', 'pg-boss', '--yes', '--no-install')
+    expect(await read(dir, 'src/config/env.ts')).toContain('DATABASE_URL')
+    expect(await read(dir, 'src/app.ts')).toContain('.use(drizzle(db))')
+    expect(await read(dir, '.env.example')).toContain('DATABASE_URL=')
+    expect(await read(dir, 'src/app.ts')).not.toContain('pgBoss')
+  })
+
+  it('refuses while another plugin needs it, while other code imports it, and when it was never added', async () => {
+    const dir = await bare()
+    await add(dir, 'drizzle')
+    await add(dir, 'pg-boss')
+    const needed = await run(dir, 'remove', 'drizzle', '--yes')
+    expect(code(needed)).toBe('IN_USE')
+    expect(out(needed).error.message).toContain('pg-boss needs drizzle')
+    await add(dir, 'redis')
+    await writeFile(
+      join(dir, 'src/cache-use.ts'),
+      "import { redis } from '@temenos/redis'\nexport const x = redis\n",
+    )
+    const imported = await run(dir, 'remove', 'redis', '--yes', '--no-install')
+    expect(code(imported)).toBe('IN_USE')
+    expect(out(imported).error.message).toContain('src/cache-use.ts')
+    expect(await read(dir, 'src/app.ts')).toContain('redis(')
+    expect((await run(dir, 'remove', 'redis', '--yes', '--no-install', '--force')).code).toBe(0)
+    expect(code(await run(dir, 'remove', 'sentry', '--yes'))).toBe('NOT_ADDED')
+  })
+
+  it('shows the preview first, too', async () => {
+    const dir = await bare()
+    await add(dir, 'redis')
+    const r = await run(dir, 'remove', 'redis', '--no-install')
+    expect(data(r)).toMatchObject({ action: 'remove', applied: false })
+    expect(await read(dir, 'src/app.ts')).toContain('redis(')
+  })
+
+  it('says which files it kept', async () => {
+    const dir = await bare()
+    await add(dir, 'jwt')
+    const r = await run(dir, 'remove', 'jwt', '--yes', '--no-install')
+    expect(data(r).notes.join(' ')).toContain('Kept src/auth/user.ts')
+  })
+})
+
+describe('an app grown with tmn add compiles', () => {
+  it('database, Better Auth, pg-boss, Redis, Resend, S3, MSG91 and Sentry together', async () => {
+    const dir = await bare()
+    for (const name of [
+      'sentry',
+      'drizzle',
+      'better-auth',
+      'pg-boss',
+      'redis',
+      'resend',
+      's3',
+      'msg91',
+    ])
+      expect(code(await add(dir, name)), name).toBeUndefined()
+    await tmn(['gen', 'module', 'loans', '--json'], { cwd: dir })
+    const app = await read(dir, 'src/app.ts')
+    expect(app.indexOf('.use(sentry())')).toBeLessThan(app.indexOf('.use(drizzle(db))'))
+    expect(app.indexOf('.use(msg91())')).toBeLessThan(app.indexOf('.use(loansRoutes)'))
+    const checked = await typecheck(dir)
+    expect(checked.text.trim()).toBe('')
+  }, 90_000)
+
+  it('JWT on its own', async () => {
+    const dir = await bare()
+    await add(dir, 'jwt')
+    expect((await typecheck(dir)).text.trim()).toBe('')
+  }, 60_000)
+})

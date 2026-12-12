@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { SQL } from 'bun'
+import { addCommand, removeCommand } from '../../src/cli/commands/add'
 import { genCommand } from '../../src/cli/commands/gen'
 import { newCommand } from '../../src/cli/commands/new'
 import { runCli } from '../../src/cli/runner'
@@ -26,7 +27,7 @@ export async function tmn(
   for (const line of options.input ?? []) stdin.write(`${line}\n`)
   stdin.end()
   const code = await runCli(argv, {
-    commands: [newCommand, genCommand],
+    commands: [newCommand, genCommand, addCommand, removeCommand],
     version: '0.0.0',
     cwd: options.cwd,
     tty: options.tty ?? false,
@@ -52,6 +53,9 @@ const PATHS = {
   '@temenos/bullmq': 'plugins/bullmq/src/index.ts',
   '@temenos/redis': 'plugins/redis/src/index.ts',
   '@temenos/resend': 'plugins/resend/src/index.ts',
+  '@temenos/msg91': 'plugins/msg91/src/index.ts',
+  '@temenos/s3': 'plugins/s3/src/index.ts',
+  '@temenos/sentry': 'plugins/sentry/src/index.ts',
 }
 
 /** Points a generated app at this repository's sources instead of the npm packages (not published yet). */

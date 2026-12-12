@@ -1,0 +1,215 @@
+import type { UsePosition } from './gen/ast'
+
+/** A line the plugin needs in `src/config/env.ts` (its own variables stay in the plugin). */
+export interface AppEnvEntry {
+  name: string
+  /** The schema written after the name, e.g. `t.String()`. */
+  schema: string
+  /** The value shown in `.env.example`. `{dbname}` is the app name with `_`. */
+  example: string
+}
+
+/** A variable the plugin reads itself; only `.env.example` gets a line. */
+export interface PluginEnvEntry {
+  name: string
+  example: string
+  comment?: string
+}
+
+/** What `tmn add` knows about an official plugin, so it can show the change before making it. */
+export interface PluginSpec {
+  name: string
+  package: string
+  summary: string
+  /** The contract it provides; one provider per contract. */
+  provides: 'Database' | 'Auth' | 'Queue' | 'Cache' | 'Mail' | 'Sms' | 'Storage' | 'ErrorTracker'
+  /** Other plugins that must be added first. */
+  needs?: readonly string[]
+  /** The function the plugin exports, and the expression `.use()`d in `src/app.ts`. */
+  call: string
+  use: string
+  position: UsePosition
+  /** Imports the expression needs; `local` paths are relative to the source folder. */
+  imports?: readonly { from: string; local?: true; names: readonly string[] }[]
+  /** Added to `package.json` dependencies. */
+  dependencies: Readonly<Record<string, string>>
+  appEnv?: readonly AppEnvEntry[]
+  env?: readonly PluginEnvEntry[]
+  /** Folders of `templates/new` whose files are written when they do not exist yet. */
+  templates?: readonly string[]
+  /** A schema file exported from `src/database/schema.ts` (relative to the source folder). */
+  schemaExport?: string
+  /** What it adds to the app, for the preview. */
+  adds: { routes?: readonly string[]; tables?: readonly string[]; events?: readonly string[] }
+}
+
+const ENV = { from: 'config/env', local: true, names: ['env'] } as const
+const DATABASE_URL: AppEnvEntry = {
+  name: 'DATABASE_URL',
+  schema: 't.String()',
+  example: 'postgres://postgres:postgres@localhost:5432/{dbname}',
+}
+const REDIS_URL: PluginEnvEntry = { name: 'REDIS_URL', example: 'redis://localhost:6379' }
+
+export const PLUGINS: readonly PluginSpec[] = [
+  {
+    name: 'drizzle',
+    package: '@temenos/drizzle',
+    summary: 'Postgres through Drizzle: transactions, DB error mapping, resource()',
+    provides: 'Database',
+    call: 'drizzle',
+    use: 'drizzle(db)',
+    // everything except Sentry, which stays first
+    position: {
+      before: ['betterAuth', 'jwt', 'pgBoss', 'bullmq', 'redis', 'resend', 'msg91', 's3'],
+    },
+    imports: [{ from: 'database/db', local: true, names: ['db'] }],
+    dependencies: { '@temenos/drizzle': '^0', 'drizzle-orm': '^0.45' },
+    appEnv: [DATABASE_URL],
+    templates: ['database'],
+    adds: {},
+  },
+  {
+    name: 'better-auth',
+    package: '@temenos/better-auth',
+    summary: 'Better Auth sessions and sign-in routes',
+    provides: 'Auth',
+    needs: ['drizzle'],
+    call: 'betterAuth',
+    use: 'betterAuth(auth)',
+    position: 'before-modules',
+    imports: [{ from: 'auth/auth', local: true, names: ['auth'] }],
+    dependencies: { '@temenos/better-auth': '^0', 'better-auth': '^1.7' },
+    appEnv: [
+      {
+        name: 'BETTER_AUTH_SECRET',
+        schema: 't.String({ minLength: 32, secret: true })',
+        example: '',
+      },
+      {
+        name: 'BETTER_AUTH_URL',
+        schema: "t.String({ default: 'http://localhost:3000' })",
+        example: 'http://localhost:3000',
+      },
+    ],
+    templates: ['auth-better-auth'],
+    schemaExport: 'auth/schema',
+    adds: {
+      routes: ['/api/auth/* (Better Auth: sign-up, sign-in, sessions)'],
+      tables: ['user', 'session', 'account', 'verification'],
+    },
+  },
+  {
+    name: 'jwt',
+    package: '@temenos/jwt',
+    summary: 'Bearer-token authentication (claims become the user)',
+    provides: 'Auth',
+    call: 'jwt',
+    use: 'jwt({ secret: env.JWT_SECRET })',
+    position: 'before-modules',
+    imports: [ENV],
+    dependencies: { '@temenos/jwt': '^0' },
+    appEnv: [
+      { name: 'JWT_SECRET', schema: 't.String({ minLength: 32, secret: true })', example: '' },
+    ],
+    templates: ['auth-jwt'],
+    adds: {},
+  },
+  {
+    name: 'pg-boss',
+    package: '@temenos/pg-boss',
+    summary: 'Durable jobs on your Postgres',
+    provides: 'Queue',
+    needs: ['drizzle'],
+    call: 'pgBoss',
+    use: 'pgBoss({ url: env.DATABASE_URL })',
+    position: 'before-modules',
+    imports: [ENV],
+    dependencies: { '@temenos/pg-boss': '^0' },
+    appEnv: [DATABASE_URL],
+    adds: { tables: ["the 'pgboss' schema, created in your database when the app starts"] },
+  },
+  {
+    name: 'bullmq',
+    package: '@temenos/bullmq',
+    summary: 'Durable jobs on Redis (BullMQ)',
+    provides: 'Queue',
+    call: 'bullmq',
+    use: 'bullmq()',
+    position: 'before-modules',
+    dependencies: { '@temenos/bullmq': '^0' },
+    env: [REDIS_URL],
+    adds: {},
+  },
+  {
+    name: 'redis',
+    package: '@temenos/redis',
+    summary: 'Cache, rate limits and webhook replay shared by every instance',
+    provides: 'Cache',
+    call: 'redis',
+    use: 'redis({ optional: true })',
+    position: 'before-modules',
+    dependencies: { '@temenos/redis': '^0' },
+    env: [{ ...REDIS_URL, comment: 'optional: without it the cache lives in memory' }],
+    adds: {},
+  },
+  {
+    name: 'resend',
+    package: '@temenos/resend',
+    summary: 'Sends mail through Resend',
+    provides: 'Mail',
+    call: 'resend',
+    use: 'resend({ from: env.MAIL_FROM })',
+    position: 'before-modules',
+    imports: [ENV],
+    dependencies: { '@temenos/resend': '^0' },
+    appEnv: [{ name: 'MAIL_FROM', schema: 't.String()', example: '' }],
+    env: [{ name: 'RESEND_API_KEY', example: '' }],
+    adds: {},
+  },
+  {
+    name: 'msg91',
+    package: '@temenos/msg91',
+    summary: 'Sends SMS through MSG91',
+    provides: 'Sms',
+    call: 'msg91',
+    use: 'msg91()',
+    position: 'before-modules',
+    dependencies: { '@temenos/msg91': '^0' },
+    env: [{ name: 'MSG91_AUTH_KEY', example: '' }],
+    adds: {},
+  },
+  {
+    name: 's3',
+    package: '@temenos/s3',
+    summary: 'File storage in an S3-compatible bucket',
+    provides: 'Storage',
+    call: 's3',
+    use: 's3({ bucket: env.S3_BUCKET })',
+    position: 'before-modules',
+    imports: [ENV],
+    dependencies: { '@temenos/s3': '^0' },
+    appEnv: [{ name: 'S3_BUCKET', schema: 't.String()', example: '' }],
+    env: [
+      { name: 'S3_ACCESS_KEY_ID', example: '' },
+      { name: 'S3_SECRET_ACCESS_KEY', example: '' },
+    ],
+    adds: {},
+  },
+  {
+    name: 'sentry',
+    package: '@temenos/sentry',
+    summary: 'Reports unexpected errors, failed jobs and failed listeners to Sentry',
+    provides: 'ErrorTracker',
+    call: 'sentry',
+    use: 'sentry()',
+    position: 'first',
+    dependencies: { '@temenos/sentry': '^0' },
+    env: [{ name: 'SENTRY_DSN', example: '', comment: 'without it nothing is sent' }],
+    adds: {},
+  },
+]
+
+/** The plugin with this name, or with this package name. */
+export const findPlugin = (name: string): PluginSpec | undefined =>
+  PLUGINS.find((p) => p.name === name || p.package === name)
