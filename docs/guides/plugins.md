@@ -77,6 +77,31 @@ unexpected error with the request id.
 - The context passed to the hooks has `name`, `options`, `env`, `logger` (with the plugin name on every
   line), `app` and `provide`.
 
+## Ship a skill for AI agents
+
+A plugin can teach AI coding agents how to use it. Put a skill in the package:
+
+```
+skills/<name>/SKILL.md        (and any files it refers to, such as skills/<name>/references/...)
+```
+
+```markdown
+---
+name: ledger
+description: How to use the ledger plugin in a Temenos app - its options, environment variables and what not to do. Use when an app uses or should use ledger.
+---
+```
+
+- `name` must equal the folder name; the description says what the skill is for and when to use it.
+- Add `"skills"` to `files` in `package.json`, or npm leaves the folder out of the package.
+- `tmn new plugin <name>` creates one to fill in, and `tmn plugin check` validates it.
+- When a user runs `tmn add`, after `bun install`, the skill is copied into the app's `.agents/skills` (and shows through
+  `.claude/skills`); `tmn remove` deletes it again. `tmn ai update` refreshes it when you ship a new version. The app's
+  `temenos.lock.json` records which package owns the skill, so a skill the user wrote themselves is never touched.
+- A skill whose name is one of Temenos's own (`temenos-debug`, ...), another plugin's, or a folder the user already has is
+  skipped, with the reason. Name yours after the plugin.
+- Projects that chose no AI kit (`tmn new --no-ai`) get no skills.
+
 ## Common errors
 
 | Message | Cause | Fix |

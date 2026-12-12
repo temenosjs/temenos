@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
-import { lstat, mkdir, readdir, readFile, symlink, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
+import { LOCK_FILE, lockText, readLock } from './codemods'
 import { CliError } from './errors'
 import { renderTemplate, type TemplateFile } from './templates'
 
@@ -158,4 +159,180 @@ export async function writeAt(root: string, path: string, content: string) {
   const file = join(root, path)
   await mkdir(dirname(file), { recursive: true })
   await writeFile(file, content)
+}
+
+// ---------------------------------------------------------------------------------- skills from plugins
+
+export interface PluginSkill {
+  name: string
+  /** The package that ships it. */
+  package: string
+  /** Every file of the skill folder, as a path under `.agents/skills`. */
+  files: TemplateFile[]
+}
+
+export interface SkippedSkill {
+  skill: string
+  package: string
+  reason: string
+}
+
+/** The `name` and `description` of a SKILL.md front matter, or `undefined` when it has none. */
+export function parseSkill(text: string): { name: string; description: string } | undefined {
+  const head = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1]
+  if (head === undefined) return undefined
+  const field = (key: string) =>
+    new RegExp(`^${key}:\\s*(.+?)\\s*$`, 'm').exec(head)?.[1]?.replace(/^["']|["']$/g, '') ?? ''
+  return { name: field('name'), description: field('description') }
+}
+
+/** The ways a skill folder of a plugin is wrong, as sentences; none when it is fine. */
+export function skillProblems(folder: string, text: string | undefined): string[] {
+  if (text === undefined) return ['it has no SKILL.md']
+  const front = parseSkill(text)
+  if (!front) return ['SKILL.md has no front matter (--- name: ... description: ... ---)']
+  const problems: string[] = []
+  if (!/^[a-z][a-z0-9-]*$/.test(folder))
+    problems.push(`the folder name must be lower-case words joined by '-'`)
+  if (front.name !== folder)
+    problems.push(
+      `the name in SKILL.md is '${front.name}' but the folder is '${folder}': they must match`,
+    )
+  if (front.description.length < 30)
+    problems.push('the description must say in a sentence what the skill is for and when to use it')
+  return problems
+}
+
+async function filesOf(dir: string, prefix: string): Promise<TemplateFile[]> {
+  const out: TemplateFile[] = []
+  for (const entry of (await readdir(dir, { withFileTypes: true })).sort((a, b) =>
+    a.name.localeCompare(b.name),
+  )) {
+    const path = `${prefix}/${entry.name}`
+    if (entry.isDirectory()) out.push(...(await filesOf(join(dir, entry.name), path)))
+    else if (entry.isFile())
+      out.push({ path, content: await readFile(join(dir, entry.name), 'utf8') })
+  }
+  return out
+}
+
+/** The folder of an installed package, looked for in `node_modules` here and in every folder above. */
+function packageDir(root: string, name: string): string | undefined {
+  let dir = root
+  for (;;) {
+    const candidate = join(dir, 'node_modules', name)
+    if (existsSync(join(candidate, 'package.json'))) return candidate
+    const parent = dirname(dir)
+    if (parent === dir) return undefined
+    dir = parent
+  }
+}
+
+/** True when the project has the AI kit (its owner did not pass `--no-ai`). */
+export const hasKit = (root: string) =>
+  existsSync(join(root, SKILLS_DIR)) || existsSync(join(root, 'AGENTS.md'))
+
+/**
+ * The skills shipped by the plugins a project depends on: `@temenos/*` packages and packages with the
+ * `temenos-plugin` keyword, each with `skills/<name>/SKILL.md`. A skill that is invalid, or whose name
+ * belongs to the kit, to another plugin or to the user, is returned in `skipped` with the reason.
+ * `owners` says which skills already on disk came from a plugin (the lock file's record).
+ */
+export async function discoverPluginSkills(
+  root: string,
+  owners: Readonly<Record<string, string>>,
+  only?: string,
+): Promise<{ skills: PluginSkill[]; skipped: SkippedSkill[] }> {
+  let pkg: { dependencies?: object; devDependencies?: object } = {}
+  try {
+    pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
+  } catch {
+    return { skills: [], skipped: [] }
+  }
+  const kit = new Set((await skillFiles()).map((f) => f.path.split('/')[2]))
+  const skills: PluginSkill[] = []
+  const skipped: SkippedSkill[] = []
+  const taken = new Map<string, string>()
+  for (const dep of Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).sort()) {
+    if (only && dep !== only) continue
+    const dir = packageDir(root, dep)
+    if (!dir) continue
+    const info = JSON.parse(await readFile(join(dir, 'package.json'), 'utf8')) as {
+      keywords?: string[]
+    }
+    if (!dep.startsWith('@temenos/') && !info.keywords?.includes('temenos-plugin')) continue
+    const base = join(dir, 'skills')
+    if (!existsSync(base)) continue
+    for (const entry of (await readdir(base, { withFileTypes: true })).filter((e) =>
+      e.isDirectory(),
+    )) {
+      const name = entry.name
+      const skip = (reason: string) => skipped.push({ skill: name, package: dep, reason })
+      const text = await readIfExists(join(base, name, 'SKILL.md'))
+      const problems = skillProblems(name, text)
+      if (problems.length) skip(problems.join('; '))
+      else if (kit.has(name)) skip("the name is one of the kit's own skills")
+      else if (taken.has(name)) skip(`'${taken.get(name)}' ships a skill with this name already`)
+      else if (existsSync(join(root, SKILLS_DIR, name)) && owners[name] !== dep)
+        skip(`${SKILLS_DIR}/${name} already exists and was not installed by a plugin`)
+      else {
+        taken.set(name, dep)
+        skills.push({
+          name,
+          package: dep,
+          files: await filesOf(join(base, name), `${SKILLS_DIR}/${name}`),
+        })
+      }
+    }
+  }
+  return { skills, skipped }
+}
+
+/** `.claude/skills` copies of files, for a project where it is a real folder. */
+export const mirrorOf = (files: readonly TemplateFile[]): TemplateFile[] =>
+  files.map((f) => ({ path: f.path.replace(SKILLS_DIR, CLAUDE_SKILLS), content: f.content }))
+
+/** Records which package owns which skills in `temenos.lock.json`, keeping the codemods already there. */
+export async function saveSkillOwners(root: string, skills: Record<string, string>) {
+  const lock = await readLock(root)
+  await writeFile(join(root, LOCK_FILE), lockText(lock.codemods, skills))
+}
+
+/**
+ * Installs the skills of plugins into a project that has the kit (used by `tmn add`, after the package is
+ * installed). Overwrites the skills the same package installed before; leaves everything else alone.
+ */
+export async function installPluginSkills(root: string, only: string) {
+  if (!hasKit(root)) return { installed: [] as string[], skipped: [] as SkippedSkill[] }
+  const lock = await readLock(root)
+  const { skills, skipped } = await discoverPluginSkills(root, lock.skills, only)
+  if (skills.length === 0) return { installed: [], skipped }
+  const copy = (await claudeState(root)) === 'copy'
+  for (const s of skills)
+    for (const f of copy ? [...s.files, ...mirrorOf(s.files)] : s.files)
+      await writeAt(root, f.path, f.content)
+  await saveSkillOwners(root, {
+    ...lock.skills,
+    ...Object.fromEntries(skills.map((s) => [s.name, s.package])),
+  })
+  return { installed: skills.map((s) => s.name), skipped }
+}
+
+/** Deletes the skills a package installed (used by `tmn remove`). Returns their names. */
+export async function removePluginSkills(root: string, pkg: string): Promise<string[]> {
+  const lock = await readLock(root)
+  const names = Object.entries(lock.skills)
+    .filter(([, owner]) => owner === pkg)
+    .map(([name]) => name)
+    .sort()
+  if (names.length === 0) return []
+  for (const name of names) {
+    await rm(join(root, SKILLS_DIR, name), { recursive: true, force: true })
+    // a real .claude/skills folder holds copies; through a link there is nothing more to delete
+    if ((await claudeState(root)) === 'copy')
+      await rm(join(root, CLAUDE_SKILLS, name), { recursive: true, force: true })
+  }
+  const rest = Object.fromEntries(Object.entries(lock.skills).filter(([, owner]) => owner !== pkg))
+  await saveSkillOwners(root, rest)
+  return names
 }

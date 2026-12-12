@@ -264,6 +264,10 @@ They are the same operation.
 - Only the part of `AGENTS.md` between `<!-- temenos:begin ... -->` and `<!-- temenos:end -->` is Temenos's. Write your
   own rules above or below it: an update never touches them. If your `AGENTS.md` has no such block, one is added at the end.
 - The skills are Temenos's too, and an update overwrites them. To change one, copy it under another name.
+- A plugin can ship skills too (see the plugins guide): the ones in the plugins your project depends on (`@temenos/*` packages and
+  packages with the `temenos-plugin` keyword) are installed with the kit and refreshed by `tmn ai update`. `tmn add` installs a
+  new plugin's skills right after `bun install`, and `tmn remove` deletes them. Which skill came from which package is in
+  `temenos.lock.json`. With `--json`, `skills` lists the plugin skills installed and `skipped` the ones left out and why.
 - Creating files needs no question. An update that would change a file that already exists shows the diff and asks, or
   applies with `--yes`; with `--json` and no `--yes` it only reports (`applied: false`).
 - The stack named in `AGENTS.md` is read from the project's `package.json` and `temenos.config.ts`.

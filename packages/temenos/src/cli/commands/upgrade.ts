@@ -116,7 +116,10 @@ async function runCodemods(ctx: CommandContext, pending: readonly Codemod[], loc
   }
   for (const [file, text] of after) await writeFile(join(root, file), text)
   // a codemod that changed nothing is recorded too: it is done for this project
-  await writeFile(join(root, LOCK_FILE), lockText([...lock, ...pending.map((c) => c.id)]))
+  await writeFile(
+    join(root, LOCK_FILE),
+    lockText([...lock, ...pending.map((c) => c.id)], (await readLock(root)).skills),
+  )
   ctx.print(
     `Applied ${pending.length} codemod${pending.length === 1 ? '' : 's'}. Now run 'tmn doctor' and your tests.`,
   )

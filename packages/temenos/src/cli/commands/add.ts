@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
+import { hasKit, installPluginSkills, removePluginSkills } from '../ai-kit'
 import { CliError } from '../errors'
 import {
   addImport,
@@ -461,7 +462,7 @@ async function execute(ctx: CommandContext, action: 'add' | 'remove') {
   }
   if (!apply) {
     ctx.print(`\nNothing was changed. Run it again with --yes to apply.`)
-    return { ...base, applied: false, installed: false }
+    return { ...base, applied: false, installed: false, skills: [], removedSkills: [] }
   }
   for (const [path, content] of plan.writes) {
     await mkdir(dirname(path), { recursive: true })
@@ -474,10 +475,25 @@ async function execute(ctx: CommandContext, action: 'add' | 'remove') {
     if (!installed)
       ctx.log('bun install failed: the files are changed, run it again from the folder.')
   }
+  const root = ctx.project().root
+  // the package is installed now, so the skills it ships can be copied; removing it takes them away again
+  let skills: string[] = []
+  let removedSkills: string[] = []
+  if (action === 'add') {
+    const found = await installPluginSkills(root, spec.package)
+    skills = found.installed
+    for (const s of found.skipped) ctx.log(`skipped skill ${s.skill}: ${s.reason}`)
+    for (const name of skills) ctx.print(`Installed the skill ${name} (.agents/skills/${name}).`)
+  } else {
+    removedSkills = await removePluginSkills(root, spec.package)
+    for (const name of removedSkills) ctx.print(`Removed the skill ${name}.`)
+  }
   ctx.print(
     `\n${action === 'add' ? 'Added' : 'Removed'} ${spec.name}.${installed || action === 'remove' ? '' : ' Run bun install.'}`,
   )
-  return { ...base, applied: true, installed }
+  if (action === 'add' && !installed && skills.length === 0 && hasKit(root))
+    ctx.print('If the plugin ships skills, run `tmn ai update` after bun install to add them.')
+  return { ...base, applied: true, installed, skills, removedSkills }
 }
 
 const FLAGS = {

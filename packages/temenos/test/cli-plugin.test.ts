@@ -43,6 +43,7 @@ describe('tmn new plugin', () => {
         '.gitignore',
         'README.md',
         'package.json',
+        `skills/${name}/SKILL.md`,
         `src/${name}.routes.ts`,
         `src/${name}.schema.ts`,
         `src/${name}.service.ts`,

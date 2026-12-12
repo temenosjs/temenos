@@ -2490,3 +2490,30 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
 - Not done: refusing `db_migrate` on a non-local `DATABASE_URL` in the server itself (the description and annotation ask the agent
   and client to confirm; the CLI has no such guard either); output paging for a very large `openapi` document; `.mcp.json` written
   by `tmn new` (each agent has its own config file).
+
+## ADR-076: Plugins ship skills; `tmn add` installs them (Phase 7)
+
+- Status: accepted. DESIGN §22 already says "plugins may ship their own skill (`skills/` folder in the plugin package), installed by
+  `tmn add`"; no change to the public API of `temenos`.
+- Decisions:
+  1. **Which packages:** the dependencies of the project that are `@temenos/*` or carry the `temenos-plugin` keyword, with
+     `skills/<name>/SKILL.md` (the whole folder is copied, references included). Found in `node_modules` here or in any folder above
+     (workspaces). Nothing else is read, so an arbitrary dependency cannot put text in front of an agent.
+  2. **Ownership in `temenos.lock.json`**: `{ "codemods": [...], "skills": { "<skill>": "<package>" } }`. It is what lets `tmn remove`
+     delete exactly what a plugin installed, and what separates a plugin's skill from one the user wrote. `readLock`/`lockText` keep
+     both, so `tmn upgrade --codemods` no longer rewrites the file without them.
+  3. **A skill is skipped, with its reason, rather than failing the command** (the plugin is already installed when it is found):
+     invalid front matter or a `name` that differs from the folder; a name that belongs to the kit, to an earlier plugin (the first
+     alphabetically keeps it), or to a folder the user has that no plugin installed. Reported in `skipped` and on stderr.
+  4. **When:** `tmn add` after `bun install` (so the package exists; with `--no-install` it installs what is already there and
+     says to run `tmn ai update`), only for that package and only overwriting what that package installed; `tmn remove` deletes the
+     owned skills; `tmn ai install|update` brings in every plugin's skills and shows changes to existing ones as any update (needs a
+     yes). A project without the kit (`--no-ai`) gets none from `tmn add`.
+  5. **Authors:** `tmn plugin check` has a `skills` check (valid front matter, name = folder, a real description, and `skills` in
+     `files`, which npm would otherwise leave out); `tmn new plugin` ships a skill to fill in.
+- Proof: `test/cli-skills.test.ts` (13 tests): add (all files, link, owner record, preview, package not installed, no kit, real
+  `.claude/skills` folder), remove, discovery rules, install, a changed skill, skipped skills with reasons, name clashes between
+  plugins, and the plugin check on a new plugin and on broken skills; `pack:smoke` checks the plugin template from the tarball.
+- Not done: official `@temenos/*` plugins ship no skills yet (AGENTS.md covers them; a skill per plugin is worth writing from the
+  agent evaluation's findings); `tmn ai update` does not delete the skill of a package that has gone from `package.json`
+  (only `tmn remove` does); `tmn doctor` does not warn about a skill that is out of date.

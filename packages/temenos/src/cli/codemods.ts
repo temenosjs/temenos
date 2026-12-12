@@ -69,25 +69,59 @@ export async function loadCodemods(folder: string): Promise<Codemod[]> {
   return found.sort((a, b) => Bun.semver.order(a.since, b.since) || a.id.localeCompare(b.id))
 }
 
-/** The ids of the codemods already applied to a project (none when it has no lock file). */
-export async function readLock(root: string): Promise<{ exists: boolean; codemods: string[] }> {
+export interface Lock {
+  exists: boolean
+  /** The ids of the codemods already applied (none when there is no lock file). */
+  codemods: string[]
+  /** The skills a plugin installed into `.agents/skills`: skill name -> the package that owns it. */
+  skills: Record<string, string>
+}
+
+/** Reads the lock file of a project. */
+export async function readLock(root: string): Promise<Lock> {
   const file = join(root, LOCK_FILE)
-  if (!existsSync(file)) return { exists: false, codemods: [] }
+  if (!existsSync(file)) return { exists: false, codemods: [], skills: {} }
   try {
-    const lock = JSON.parse(await readFile(file, 'utf8')) as { codemods?: unknown }
-    if (Array.isArray(lock.codemods) && lock.codemods.every((c) => typeof c === 'string'))
-      return { exists: true, codemods: lock.codemods as string[] }
+    const lock = JSON.parse(await readFile(file, 'utf8')) as {
+      codemods?: unknown
+      skills?: unknown
+    }
+    const skills = lock.skills ?? {}
+    const skillsOk =
+      typeof skills === 'object' &&
+      skills !== null &&
+      !Array.isArray(skills) &&
+      Object.values(skills).every((v) => typeof v === 'string')
+    if (
+      Array.isArray(lock.codemods) &&
+      lock.codemods.every((c) => typeof c === 'string') &&
+      skillsOk
+    )
+      return {
+        exists: true,
+        codemods: lock.codemods as string[],
+        skills: skills as Record<string, string>,
+      }
   } catch {
     // reported below
   }
   throw new CliError(
     'LOCK_INVALID',
-    `${LOCK_FILE} is not valid: it must be { "codemods": ["id", ...] }.`,
+    `${LOCK_FILE} is not valid: it must be { "codemods": ["id", ...] } (and may have "skills": { "name": "package" }).`,
   )
 }
 
-export const lockText = (ids: readonly string[]): string =>
-  `${JSON.stringify({ codemods: [...new Set(ids)].sort() }, null, 2)}\n`
+export const lockText = (ids: readonly string[], skills: Record<string, string> = {}): string => {
+  const names = Object.keys(skills).sort()
+  return `${JSON.stringify(
+    {
+      codemods: [...new Set(ids)].sort(),
+      ...(names.length ? { skills: Object.fromEntries(names.map((n) => [n, skills[n]])) } : {}),
+    },
+    null,
+    2,
+  )}\n`
+}
 
 /** The `.ts` files of a project the codemods may change (not dependencies, builds or generated output). */
 export async function projectFiles(root: string): Promise<string[]> {

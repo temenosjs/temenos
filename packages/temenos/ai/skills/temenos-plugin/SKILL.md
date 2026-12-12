@@ -31,7 +31,9 @@ Read the generated `src/index.ts` and the types of `definePlugin` in `node_modul
   `secret: true`.
 - Outbound calls through `http` from `temenos` (timeouts, retries, requestId forwarding).
 - Provide a `health` check if the plugin depends on an external service.
-- Optionally ship a `skills/<name>/SKILL.md` so AI agents in user projects know how to use it.
+- Ship a skill so AI agents in user projects know how to use the plugin: `skills/<plugin name>/SKILL.md` with `name` equal to
+  the folder and a description of when to use it (`tmn new plugin` creates one; fill it in). The name must not be one of the
+  `temenos-*` kit skills. `tmn add` copies it into the user's `.agents/skills`; `tmn plugin check` validates it.
 
 ## 4. Test
 
@@ -47,7 +49,7 @@ Read the generated `src/index.ts` and the types of `definePlugin` in `node_modul
 ## 5. Package (when publishing)
 
 - `package.json`: name `temenos-plugin-<name>` (or `@scope/temenos-plugin-<name>`), keyword
-  `temenos-plugin`, `temenos` and `elysia` as **peerDependencies**, `files: ["dist", "skills"]`.
+  `temenos-plugin`, `temenos` and `elysia` as **peerDependencies**, `files: ["dist", "skills", "README.md"]`.
 - Build JS + `.d.ts`; `npm pack` and install the tarball into a scratch app to verify.
 - Publishing to npm happens only when the user explicitly asks; they run or approve
   `npm publish` themselves.

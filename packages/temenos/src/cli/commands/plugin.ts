@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, relative, resolve } from 'node:path'
+import { skillProblems } from '../ai-kit'
 import { CliError } from '../errors'
 import { camel, pascal, title } from '../gen/names'
 import { inspectApp } from '../inspect/worker'
@@ -41,7 +42,9 @@ export async function newPlugin(ctx: CommandContext, name: string | undefined) {
   const files = (await readTemplate(join(templatesRoot(), 'plugin'), values)).map((f) => ({
     ...f,
     // the template files of the module are called plugin.*; the real ones carry the plugin's name
-    path: f.path.replace(/^src\/plugin\./, `src/${name}.`),
+    path: f.path
+      .replace(/^src\/plugin\./, `src/${name}.`)
+      .replace(/^skills\/plugin\//, `skills/${name}/`),
   }))
   for (const file of files) {
     const target = join(dir, file.path)
@@ -127,6 +130,33 @@ function packageChecks(pkg: Record<string, unknown>): Check[] {
   ]
 }
 
+/** The `skills/` folder, when the plugin ships one: each skill valid, and the folder published. */
+async function skillChecks(dir: string, pkg: Record<string, unknown>): Promise<Check> {
+  const base = join(dir, 'skills')
+  if (!existsSync(base))
+    return {
+      id: 'skills',
+      status: 'ok',
+      message: 'none shipped (optional: skills/<name>/SKILL.md)',
+    }
+  const problems: string[] = []
+  if (!((pkg.files as string[] | undefined) ?? []).includes('skills'))
+    problems.push("'files' must include 'skills', or npm leaves the skills out of the package")
+  const folders = (await readdir(base, { withFileTypes: true })).filter((e) => e.isDirectory())
+  for (const entry of folders)
+    for (const problem of skillProblems(
+      entry.name,
+      await readFile(join(base, entry.name, 'SKILL.md'), 'utf8').catch(() => undefined),
+    ))
+      problems.push(`skills/${entry.name}: ${problem}`)
+  if (folders.length === 0) problems.push('skills/ has no skill folders in it')
+  return verdict(
+    'skills',
+    problems,
+    `${folders.map((f) => f.name).join(', ')}: valid and published`,
+  )
+}
+
 /** `tmn plugin check [dir]`: is this folder a well-formed Temenos plugin package? */
 async function checkPlugin(ctx: CommandContext) {
   const dir = resolve(ctx.cwd, ctx.args[1] ?? '.')
@@ -137,7 +167,7 @@ async function checkPlugin(ctx: CommandContext) {
       `no package.json in ${dir}. Run this inside a plugin folder (see 'tmn new plugin').`,
     )
   const pkg = JSON.parse(await readFile(packageFile, 'utf8')) as Record<string, unknown>
-  const checks: Check[] = packageChecks(pkg)
+  const checks: Check[] = [...packageChecks(pkg), await skillChecks(dir, pkg)]
 
   const entry = join(dir, 'src', 'index.ts')
   let declared: Declared[] = []

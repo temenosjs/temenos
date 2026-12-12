@@ -6,11 +6,15 @@ import {
   claudeCopies,
   claudeState,
   detectValues,
+  discoverPluginSkills,
   linkClaudeSkills,
+  mirrorOf,
   readIfExists,
+  saveSkillOwners,
   skillFiles,
   writeAt,
 } from '../ai-kit'
+import { readLock } from '../codemods'
 import { unifiedDiff } from '../diff'
 import { CliError } from '../errors'
 import type { Command } from '../runner'
@@ -47,6 +51,17 @@ async function sync(ctx: Parameters<Command['run']>[0]) {
   if (claude === 'copy')
     wanted.push(...(await claudeCopies()).map((f) => ({ path: f.path, after: f.content })))
 
+  // the skills plugins ship (the lock file says which skills on disk came from a plugin)
+  const lock = await readLock(root)
+  const found = await discoverPluginSkills(root, lock.skills)
+  const pluginFiles = found.skills.flatMap((s) => s.files)
+  wanted.push(...pluginFiles.map((f) => ({ path: f.path, after: f.content })))
+  if (claude === 'copy')
+    wanted.push(...mirrorOf(pluginFiles).map((f) => ({ path: f.path, after: f.content })))
+  const owners = Object.fromEntries(found.skills.map((s) => [s.name, s.package]))
+  const skills = found.skills.map((s) => s.name)
+  for (const s of found.skipped) ctx.log(`skipped skill ${s.skill} of ${s.package}: ${s.reason}`)
+
   const plan: Planned[] = []
   for (const w of wanted) plan.push({ ...w, before: await readIfExists(`${root}/${w.path}`) })
   const created = plan.filter((p) => p.before === undefined).map((p) => p.path)
@@ -63,13 +78,15 @@ async function sync(ctx: Parameters<Command['run']>[0]) {
   let apply = updated.length === 0 || ctx.yes
   if (!apply && ctx.interactive)
     apply = await ctx.ask.confirm(`\nChange ${updated.length} existing file(s)?`, false)
-  const base = { kit: TEMENOS_VERSION, created, updated, unchanged }
+  const base = { kit: TEMENOS_VERSION, created, updated, unchanged, skills, skipped: found.skipped }
   if (!apply) {
     ctx.print('\nNothing was changed. Run it again with --yes to apply.')
     return { ...base, claude, applied: false }
   }
   for (const p of plan) if (p.before !== p.after) await writeAt(root, p.path, p.after)
   const linked = await linkClaudeSkills(root)
+  if (JSON.stringify({ ...lock.skills, ...owners }) !== JSON.stringify(lock.skills))
+    await saveSkillOwners(root, { ...lock.skills, ...owners })
   ctx.print(
     created.length + updated.length === 0
       ? 'The AI kit is up to date.'

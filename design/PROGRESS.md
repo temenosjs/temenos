@@ -162,7 +162,7 @@ resource, add plugin, migrate, test, build binary, run — all without hand-edit
 - [x] `tmn ai install|update`; `tmn new` installs the kit (`--no-ai` to skip); `.claude/skills`
       link/mirror of `.agents/skills`; `CLAUDE.md` = `@AGENTS.md`
 - [x] `tmn mcp`: MCP server exposing CLI operations as JSON tools (verify the current MCP SDK)
-- [ ] Plugins can ship a `skills/` folder; `tmn add` installs it
+- [x] Plugins can ship a `skills/` folder; `tmn add` installs it
 - [ ] Agent evaluation (see `quality-gates.md` §AI kit): at least two different agents (e.g.
       Claude Code and Codex) build the standard eval app from a description using only the kit
 
@@ -447,3 +447,4 @@ without the user writing code; findings fed back into the skills.
 - 2026-12-12: Phase 7: `llms.txt` / `llms-full.txt` done (ADR-073). Next task: `tmn ai install|update`; `tmn new` installs the kit (`--no-ai` to skip); `.claude/skills` mirror; `CLAUDE.md` = `@AGENTS.md`.
 - 2026-12-12: Phase 7: `tmn ai install|update`, the kit in `tmn new` (`--no-ai`), the `.claude/skills` link and `CLAUDE.md` done (ADR-074). Next task: `tmn mcp` (verify the current MCP SDK first).
 - 2026-12-12: Phase 7: `tmn mcp` done (ADR-075). Next task: plugins can ship a `skills/` folder, installed by `tmn add`.
+- 2026-12-12: Phase 7: plugin-shipped skills done (ADR-076). Next task: the agent evaluation (two different agents build the eval app from a description using only the kit), then the Phase 7 exit review.

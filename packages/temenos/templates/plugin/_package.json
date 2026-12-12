@@ -10,7 +10,7 @@
       "import": "./dist/index.js"
     }
   },
-  "files": ["dist", "README.md"],
+  "files": ["dist", "skills", "README.md"],
   "engines": { "bun": ">=1.2" },
   "sideEffects": false,
   "scripts": {

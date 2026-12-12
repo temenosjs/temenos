@@ -48,6 +48,7 @@ printf '%s\n%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"prot
 test -f "$APP_DIR/drizzle.config.ts" && test -f "$APP_DIR/temenos.lock.json"
 (cd "$APP_DIR" && bun ../node_modules/.bin/tmn upgrade --json | grep -q '"ok":true')
 (cd "$OUT/app" && bun node_modules/.bin/tmn new plugin ledger --no-git --json | grep -q '"ok":true')
+test -f "$OUT/app/temenos-plugin-ledger/skills/ledger/SKILL.md" && grep -q '"skills"' "$OUT/app/temenos-plugin-ledger/package.json"
 test -f "$OUT/app/temenos-plugin-ledger/src/ledger.routes.ts" && test -f "$OUT/app/temenos-plugin-ledger/package.json"
 test -f "$OUT/app/node_modules/temenos/dist/cli/inspect-worker.js"
 # the AI kit and the docs for agents ship, and describe the installed version
