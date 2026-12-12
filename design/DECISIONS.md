@@ -2253,3 +2253,39 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
      `error.details.checks`. `--static` skips loading and `/ready`.
 - Not done: migrations check (needs `tmn db`, next task); the rule "routes() or resource() only in `*.routes.ts`" and "service object in
   `*.service.ts`" (too easy to get wrong without types); env `secret` masking report (nothing in doctor prints env values).
+
+## ADR-067: `tmn db generate|migrate|seed|studio` (Phase 6)
+
+- Status: accepted. No change to the public API of `temenos` or `@temenos/drizzle` (`defineSeed` already returns `{ name, run }`).
+- Verified against the installed packages (drizzle-kit 0.31.11, drizzle-orm 0.45.4), not memory:
+  1. **drizzle-kit has no Bun driver.** Its `migrate`, `push` and `studio` look for `pg`, `postgres`, `@vercel/postgres`,
+     `@neondatabase/serverless` and so on (`checkPackage` in `bin.cjs`); `generate` reads only the schema and needs no connection.
+  2. **drizzle-orm ships `drizzle-orm/bun-sql/migrator`**, which reads drizzle-kit's folder (`meta/_journal.json` and the SQL files)
+     and records in the same table, `drizzle.__drizzle_migrations`.
+- Decisions:
+  1. **generate** and **studio** run the project's own `drizzle-kit` (`bun <node_modules>/drizzle-kit/bin.cjs`, found with
+     `require.resolve('drizzle-kit/package.json')` from the project), so the project chooses the version. `tmn new` and `tmn add drizzle`
+     write `drizzle.config.ts` (schema `src/database/schema.ts`, out `src/database/migrations`, URL from `DATABASE_URL`) and add
+     `drizzle-kit ^0.31` as a **devDependency** (`PluginSpec` gets an optional `devDependencies`; `tmn remove` drops it again).
+  2. **migrate does not use drizzle-kit.** Using it would force every app to install `pg` just to migrate, next to Bun's own client.
+     `tmn db migrate` runs Drizzle's bun-sql migrator in a worker process in the project folder (the same worker as ADR-066, so `.env`
+     is read), with `DATABASE_URL`. The migrations folder is fixed at `<srcDir>/database/migrations`; the config's `out` must match.
+     The worker takes `drizzle-orm` from the project, not from `temenos`.
+  3. **studio** needs `pg` or `postgres` in the project and says so (`MISSING_DRIVER`) instead of letting drizzle-kit fail; it is
+     refused with `--json` and forwards Ctrl+C like `tmn dev`.
+  4. **seed** imports `src/database/seed.ts` (`--file` to change it) in the worker and runs every export that looks like
+     `{ name, run }`. A module's exports come back alphabetically, but seeds depend on each other, so the order is the order of
+     `export const` in the file (read with oxc-parser); exports without a declaration there (re-exports) follow. A failing seed stops the
+     run: `SEED_FAILED`, with `error.details.ran` naming the seeds that finished.
+  5. **generate warns** (stderr, and `warnings` in `--json`) about risky statements in the files it just wrote: DROP TABLE/COLUMN,
+     column type change, SET NOT NULL, ADD COLUMN NOT NULL with no DEFAULT, CREATE INDEX without CONCURRENTLY, RENAME. A line-based
+     scan, so it can miss a statement split over lines; it never blocks. `doctor` runs the same scan over the migrations **not yet
+     applied** (it asks the database, through the worker) or, with `--static`, all of them (DESIGN §11), and reports how many are
+     pending.
+  6. `drizzle.config.ts` joins the generated app's tsconfig `include`.
+- Proof: `test/cli-db.test.ts` (11 tests): `tmn new` output, no config, `generate` writes and then writes nothing, the drop-column
+  warning (also in `doctor --static`), `--custom`, and against real Postgres (a database made and dropped per test) `migrate` once and
+  again, `doctor` pending then applied, seed order and idempotence, a failing seed, a missing `DATABASE_URL` and seed file, and Studio's
+  missing driver.
+- Not done: Drizzle Studio itself is not run in a test (it needs a driver and a browser); `drizzle-kit push`/`check`/`drop` are not
+  exposed; a custom `out` folder; Drizzle v1 (`rc`) when it ships.

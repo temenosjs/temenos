@@ -37,6 +37,7 @@ grep -q '.use(loansRoutes)' "$APP_DIR/src/app.ts"
 grep -q '.use(redis(' "$APP_DIR/src/app.ts"
 (cd "$APP_DIR" && bun ../node_modules/.bin/tmn doctor --static --json | grep -q '"ok":true')
 (cd "$APP_DIR" && bun ../node_modules/.bin/tmn graph --json | grep -q '"ok":true')
+test -f "$APP_DIR/drizzle.config.ts"
 test -f "$OUT/app/node_modules/temenos/dist/cli/inspect-worker.js"
 echo "  ok: the templates ship in the package, tmn new writes an app and tmn gen and tmn add edit it, tmn doctor and tmn graph read it, the inspect worker ships"
 

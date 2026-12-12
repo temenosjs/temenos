@@ -143,8 +143,23 @@ message. The app file must export `app` (setting `app` in `temenos.config.ts`).
 - `app` and `ready`: the app loads (so the environment is valid) and `/ready` answers 200, which checks the database and every plugin.
 
 A failing check makes the command exit 1 with `DOCTOR_FAILED`; with `--json` the error carries every check in
-`error.details.checks` (`{ id, status: 'ok' | 'warn' | 'error' | 'skipped', message }`). Migrations are not checked
-yet: they come with `tmn db`.
+`error.details.checks` (`{ id, status: 'ok' | 'warn' | 'error' | 'skipped', message }`). With a database it also reports migrations not applied yet and risky statements in them (`migrations`).
+
+## `tmn db`
+
+For an app with a database (`tmn new` writes `drizzle.config.ts` and `src/database/seed.ts` and adds `drizzle-kit` as a
+dev dependency; `tmn add drizzle` does the same for an existing app).
+
+| Command | Does |
+|---|---|
+| `tmn db generate [--name <name>] [--custom]` | Compares `src/database/schema.ts` with the migrations and writes the next SQL file into `src/database/migrations/` (`drizzle-kit generate`). It warns about statements that are risky on a live database (dropping or renaming, a new `NOT NULL` column with no default, an index built without `CONCURRENTLY`). `--custom` writes an empty file to fill in by hand |
+| `tmn db migrate` | Applies the migrations that are not applied yet, using `DATABASE_URL` (from `.env` or the environment). It uses Drizzle's own migrator on Bun's built-in client, so no Postgres driver package is needed |
+| `tmn db seed [--file <path>]` | Runs every seed exported from `src/database/seed.ts` (made with `defineSeed` from `@temenos/drizzle`), in the order they are written in the file. Write seeds so a second run changes nothing |
+| `tmn db studio` | Opens Drizzle Studio (`drizzle-kit studio`). Studio cannot use Bun's client, so the project needs `pg` or `postgres` (`bun add -d pg`) |
+
+Review a generated migration before you apply it, and ask before running `migrate` against a database that is not yours alone.
+`tmn doctor` reports migrations that are not applied yet and risky statements in them.
+`tmn db` expects `drizzle.config.ts` to keep `out: './src/database/migrations'`.
 
 ## Flags every command has
 
@@ -196,4 +211,8 @@ Paths are relative to the config file.
 | `APP_FAILED` | `routes`, `openapi` or `doctor` could not load the app | The message is the app's own error, often a missing environment value |
 | `NO_APP` | The app file is missing or does not export `app` | Fix the file or the `app` setting |
 | `DOCTOR_FAILED` | A `tmn doctor` check failed | Read the lines marked `FAIL` |
+| `NO_DB_CONFIG` | `tmn db` in a project without `drizzle.config.ts` | `tmn add drizzle` |
+| `NO_DRIZZLE_KIT` / `MISSING_DRIVER` | drizzle-kit, or the Postgres driver Studio needs, is not installed | `bun add -d drizzle-kit` / `bun add -d pg` |
+| `NO_DATABASE_URL` | `migrate` found no `DATABASE_URL` | Set it in `.env` |
+| `SEED_FAILED` | A seed threw; the message names it and `error.details.ran` lists the seeds that finished | Fix the seed |
 | `USAGE` (exit 2) | Unknown command or flag | `tmn --help` |

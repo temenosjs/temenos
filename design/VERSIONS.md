@@ -15,6 +15,7 @@
 | @elysiajs/openapi | 1.4.17 | 2026-12-09 | installed |
 | @sinclair/typebox | 0.34.52 | 2026-12-09 | latest in 0.34 line; a separate `typebox` 1.4.8 package also exists. Elysia uses `@sinclair/typebox`. Relevant to Spike 6 |
 | drizzle-orm | 0.45.4 | 2026-12-09 | dev dep of temenos + docs; peer `^0.45` of @temenos/drizzle |
+| drizzle-kit | 0.31.11 | 2026-12-12 | dev dep of temenos (tests) and of generated apps (`^0.31`); `latest` tag; a `1.0.0-rc` line exists under `rc` with Drizzle v1. No Bun driver: `generate` needs none, `studio` needs `pg` or `postgres` (ADR-067) |
 | drizzle-typebox | 0.3.3 | 2026-12-10 | installed in `@temenos/drizzle`; still the latest stable, no successor (a `1.0.0-beta` line exists under the `beta` tag with Drizzle v1). Needs `createSchemaFactory({ typeboxInstance: t })` with Elysia's `t` (ADR-028) |
 | better-auth | 1.7.30 | 2026-12-10 | installed in `@temenos/better-auth` as a **peer** (users configure it). Still the latest. `auth.handler(request)`, `auth.api.getSession({ headers })` → `{ user, session }`, `auth.$context.runMigrations()`; works with `bun:sqlite` as the database. `better-auth/test` needs vitest, so tests build a real instance instead |
 | zod | 4.6.7 | 2026-12-09 | not installed yet; Spike 7 |

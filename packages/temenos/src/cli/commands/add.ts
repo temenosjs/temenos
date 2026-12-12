@@ -85,13 +85,22 @@ function wiredPlugins(app: string, source: string): PluginSpec[] {
   return PLUGINS.filter((p) => hasUse(app, source, 'app', p.call))
 }
 
-function editPackage(source: string, edit: (dependencies: Record<string, string>) => void): string {
-  const json = JSON.parse(source) as { dependencies?: Record<string, string> }
+function editPackage(
+  source: string,
+  edit: (dependencies: Record<string, string>, devDependencies: Record<string, string>) => void,
+): string {
+  const json = JSON.parse(source) as {
+    dependencies?: Record<string, string>
+    devDependencies?: Record<string, string>
+  }
   const dependencies = { ...(json.dependencies ?? {}) }
-  edit(dependencies)
-  json.dependencies = Object.fromEntries(
-    Object.entries(dependencies).sort(([a], [b]) => a.localeCompare(b)),
-  )
+  const devDependencies = { ...(json.devDependencies ?? {}) }
+  edit(dependencies, devDependencies)
+  const sort = (o: Record<string, string>) =>
+    Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)))
+  json.dependencies = sort(dependencies)
+  if (Object.keys(devDependencies).length > 0 || json.devDependencies)
+    json.devDependencies = sort(devDependencies)
   return `${JSON.stringify(json, null, 2)}\n`
 }
 
@@ -119,14 +128,16 @@ async function planAdd(ctx: CommandContext, spec: PluginSpec): Promise<PluginPla
   const pkgSource = await readFile(p.packageJson, 'utf8')
   const pkgName = (JSON.parse(pkgSource) as { name?: string }).name ?? 'app'
   const dbname = pkgName.replace(/^@[^/]+\//, '').replaceAll('-', '_')
-  const edited = editPackage(pkgSource, (dependencies) => {
+  const edited = editPackage(pkgSource, (dependencies, devDependencies) => {
     for (const [name, range] of Object.entries(spec.dependencies)) dependencies[name] ??= range
+    for (const [name, range] of Object.entries(spec.devDependencies ?? {}))
+      devDependencies[name] ??= range
   })
   if (edited !== pkgSource) {
     plan.writes.set(p.packageJson, edited)
     plan.changes.push({
       file: 'package.json',
-      change: `add ${Object.entries(spec.dependencies)
+      change: `add ${Object.entries({ ...spec.dependencies, ...spec.devDependencies })
         .map(([n, r]) => `${n} ${r}`)
         .join(', ')}`,
     })
@@ -344,9 +355,15 @@ async function planRemove(ctx: CommandContext, spec: PluginSpec): Promise<Plugin
 
   // package.json: the package, and what only it needed
   const stillNeeded = new Set(others.flatMap((o) => Object.keys(o.dependencies)))
+  const stillNeededDev = new Set(others.flatMap((o) => Object.keys(o.devDependencies ?? {})))
   const pkg = await readFile(p.packageJson, 'utf8')
   const dropped: string[] = []
-  const edited = editPackage(pkg, (dependencies) => {
+  const edited = editPackage(pkg, (dependencies, devDependencies) => {
+    for (const name of Object.keys(spec.devDependencies ?? {})) {
+      if (!(name in devDependencies) || stillNeededDev.has(name)) continue
+      delete devDependencies[name]
+      dropped.push(name)
+    }
     for (const name of Object.keys(spec.dependencies)) {
       if (!(name in dependencies) || stillNeeded.has(name)) continue
       if (name !== spec.package && importers(name).length > 0) continue

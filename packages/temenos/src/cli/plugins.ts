@@ -33,6 +33,8 @@ export interface PluginSpec {
   imports?: readonly { from: string; local?: true; names: readonly string[] }[]
   /** Added to `package.json` dependencies. */
   dependencies: Readonly<Record<string, string>>
+  /** Added to `package.json` devDependencies (tools, not runtime code). */
+  devDependencies?: Readonly<Record<string, string>>
   appEnv?: readonly AppEnvEntry[]
   env?: readonly PluginEnvEntry[]
   /** Folders of `templates/new` whose files are written when they do not exist yet. */
@@ -65,6 +67,7 @@ export const PLUGINS: readonly PluginSpec[] = [
     },
     imports: [{ from: 'database/db', local: true, names: ['db'] }],
     dependencies: { '@temenos/drizzle': '^0', 'drizzle-orm': '^0.45' },
+    devDependencies: { 'drizzle-kit': '^0.31' },
     appEnv: [DATABASE_URL],
     templates: ['database'],
     adds: {},

@@ -22,14 +22,14 @@ function findWorker(): string {
 }
 
 /**
- * Loads the project's app in a separate Bun process started in the project folder (so `.env` is
+ * Loads the project's app (or, for `migrate`, `migrations` and `seed`, the database work) in a separate Bun process started in the project folder (so `.env` is
  * read like `tmn start` does, and the app's own output cannot mix into ours) and returns what the
  * worker found.
  */
 export async function inspectApp<T extends Record<string, unknown>>(
   root: string,
   appFile: string,
-  mode: 'routes' | 'openapi' | 'ready',
+  mode: 'routes' | 'openapi' | 'ready' | 'migrations' | 'migrate' | 'seed',
 ): Promise<T> {
   const child = Bun.spawn([process.execPath, findWorker(), mode, appFile], {
     cwd: root,
@@ -52,6 +52,6 @@ export async function inspectApp<T extends Record<string, unknown>>(
       `the app did not load: ${(err || out).trim().slice(-800) || `exit code ${child.exitCode}`}`,
     )
   const answer = JSON.parse(line.slice(MARK.length)) as { error?: string; message?: string } & T
-  if (answer.error) throw new CliError(answer.error, answer.message ?? answer.error)
+  if (answer.error) throw new CliError(answer.error, answer.message ?? answer.error, 1, answer)
   return answer
 }

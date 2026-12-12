@@ -116,6 +116,8 @@ export function packageJson(name: string, a: NewAnswers): string {
   const sorted = Object.fromEntries(
     Object.entries(dependencies).sort(([x], [y]) => x.localeCompare(y)),
   )
+  const devDependencies: Record<string, string> =
+    a.database !== 'none' ? { 'drizzle-kit': '^0.31' } : {}
   return `${JSON.stringify(
     {
       name,
@@ -128,7 +130,7 @@ export function packageJson(name: string, a: NewAnswers): string {
         typecheck: 'tsc --noEmit',
       },
       dependencies: sorted,
-      devDependencies: { '@types/bun': '^1.4', typescript: '^7' },
+      devDependencies: { '@types/bun': '^1.4', typescript: '^7', ...devDependencies },
     },
     null,
     2,

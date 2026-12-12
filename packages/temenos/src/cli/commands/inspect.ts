@@ -3,6 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, relative, resolve } from 'node:path'
 import type { RouteSummary } from '../../elysia/inspect'
 import { CliError } from '../errors'
+import { migrationFiles, scanMigrations } from '../inspect/migrations'
 import {
   findCycles,
   MODULE_KINDS,
@@ -354,6 +355,52 @@ async function versionChecks(root: string): Promise<Check[]> {
   return checks
 }
 
+async function migrationCheck(root: string, srcDir: string, offline: boolean): Promise<Check> {
+  const folder = join(srcDir, 'database', 'migrations')
+  if (!existsSync(join(root, 'drizzle.config.ts')))
+    return {
+      id: 'migrations',
+      status: 'skipped',
+      message: 'no database set up (no drizzle.config.ts)',
+    }
+  const files = await migrationFiles(folder)
+  let pending: number | undefined
+  let note = ''
+  if (!offline && files.length > 0) {
+    try {
+      pending = (await inspectApp<{ pending: number }>(root, folder, 'migrations')).pending
+    } catch (error) {
+      note = ` (could not read the applied migrations: ${error instanceof Error ? error.message : String(error)})`
+    }
+  }
+  // only what is still to be applied can hurt a live database; without a count, look at all of them
+  const unapplied = pending === undefined ? files : files.slice(files.length - pending)
+  const risky = (await scanMigrations(folder)).filter((w) => unapplied.includes(w.file))
+  if (risky.length)
+    return {
+      id: 'migrations',
+      status: 'warn',
+      message: [
+        `${risky.length} risky statement${risky.length === 1 ? '' : 's'} in ${pending === undefined ? 'the migrations' : 'pending migrations'}${note}:`,
+        ...risky.map((w) => `${w.file}:${w.line} ${w.problem}`),
+      ].join('\n'),
+    }
+  if (pending && pending > 0)
+    return {
+      id: 'migrations',
+      status: 'warn',
+      message: `${pending} migration${pending === 1 ? '' : 's'} not applied yet: run 'tmn db migrate'`,
+    }
+  return {
+    id: 'migrations',
+    status: 'ok',
+    message:
+      files.length === 0
+        ? `no migrations yet: run 'tmn db generate' once the schema has tables${note}`
+        : `${files.length} migration${files.length === 1 ? '' : 's'}${pending === 0 ? ', all applied' : ''}${note}`,
+  }
+}
+
 export const doctorCommand: Command = {
   name: 'doctor',
   summary: 'Check the project: module rules, circular imports, versions, the app itself and /ready',
@@ -370,6 +417,7 @@ export const doctorCommand: Command = {
       ...(await moduleChecks(project.srcDir)),
       ...(await versionChecks(project.root)),
     ]
+    checks.push(await migrationCheck(project.root, project.srcDir, ctx.flags.static === true))
     if (ctx.flags.static === true) {
       checks.push({ id: 'app', status: 'skipped', message: '--static: the app was not loaded' })
     } else if (!existsSync(project.app)) {
