@@ -1,6 +1,6 @@
 # Progress
 
-Current phase: 6 — CLI
+Current phase: 7 — AI kit
 Last updated: 2026-12-12
 
 Task lists and exit criteria come from `.claude/skills/temenos-build/references/phases.md`.
@@ -135,7 +135,7 @@ changes.
 
 ---
 
-## Phase 6 — CLI (`tmn`, `temenos`)
+## Phase 6 — CLI (`tmn`, `temenos`) (closed 2026-12-12)
 
 - [x] CLI skeleton (Bun), reads `temenos.config.ts`, `--json` and non-interactive flags everywhere
 - [x] `tmn new` (prompts + flags), templates, first-run output
@@ -149,7 +149,7 @@ changes.
 - [x] `tmn upgrade [--codemods]` (codemod runner; codemods ship with releases from 0.x on)
 
 **Exit (CLI e2e tests in temp folders):** `bunx temenos new demo --yes …` → gen module, gen
-resource, add plugin, migrate, test, build binary, run — all without hand-editing files.
+resource, add plugin, migrate, test, build binary, run — all without hand-editing files. Met 2026-12-12 (`test/phase6-exit.test.ts`).
 
 ---
 
@@ -442,3 +442,4 @@ without the user writing code; findings fed back into the skills.
 - 2026-12-12: Phase 6: `tmn new plugin`, `tmn plugin check` and plugin-contributed commands done (ADR-069). Next task: `tmn upgrade [--codemods]`.
 - 2026-12-12: Phase 6: `tmn upgrade [--codemods]` done (ADR-070). All Phase 6 tasks are ticked: `/next` runs the phase exit check.
 - 2026-12-12: Phase 6 exit review. New `test/phase6-exit.test.ts` runs the whole criterion on real Postgres in a temp folder, with no hand-edited file: `new --yes` → `gen module` → `gen resource` → `add jwt` → `db generate` → `db migrate` → type-check → the app's own `bun test` → `doctor` → `build --binary` → run the binary (`/health` 200, `/ready` 200, `/books` 401, clean SIGTERM exit). **It found a real defect** (ADR-071): any app with a plugin crashed as a compiled binary, because `version.ts` read `package.json` at run time; fixed with a static JSON import. Gates: typecheck, lint 0 errors, 1252 pass / 0 fail, test:types, build, `pack:smoke --lib-check`. Carried forward: `tmn ai` and the kit are Phase 7; the `wrk` socket re-run of the benchmarks is still open. **Waiting for the owner to confirm closing Phase 6** (then Phase 7: AI kit).
+- 2026-12-12: **Phase 6 closed (owner confirmed). Current phase: 7.** First task: `packages/temenos/ai/` AGENTS.md template and skills, starting from `assets/ai-kit/`.
