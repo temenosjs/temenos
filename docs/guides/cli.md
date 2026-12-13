@@ -84,7 +84,7 @@ bunx tmn remove resend
 ```
 
 `tmn add <plugin>` knows the official plugins: `drizzle`, `better-auth`, `jwt`, `oauth`, `api-keys`, `pg-boss`, `bullmq`, `redis`,
-`memcached`, `cloudflare-kv`, `sqs`, `rabbitmq`, `resend`, `smtp`, `msg91`, `twilio`, `s3`, `gcs`, `azure-blob`, `sentry`. It first prints a preview: what the plugin provides, the routes, tables and
+`memcached`, `cloudflare-kv`, `sqs`, `rabbitmq`, `opentelemetry`, `resend`, `smtp`, `msg91`, `twilio`, `s3`, `gcs`, `azure-blob`, `sentry`. It first prints a preview: what the plugin provides, the routes, tables and
 env variables it brings, and every file it will change. Then:
 
 - on a terminal it asks `y/n`;
@@ -92,7 +92,7 @@ env variables it brings, and every file it will change. Then:
   `applied: false` and the list of changes, so a script or an agent can look first).
 
 What it changes: `package.json` (the package and what it needs, as `^0` for `@temenos/*`), `src/app.ts` (the
-import and the `.use(...)`, placed before your modules; `sentry` goes first), `src/config/env.ts` and
+import and the `.use(...)`, placed before your modules; `sentry` and `opentelemetry` go first), `src/config/env.ts` and
 `.env.example` for the variables the plugin needs, and, for `drizzle`, `better-auth` and `jwt`, the same files
 `tmn new` writes (never over a file that exists). `bun install` runs afterwards unless you pass `--no-install`.
 

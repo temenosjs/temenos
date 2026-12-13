@@ -17,6 +17,7 @@ import {
   Queue,
   Sms,
   Storage,
+  type Tracing,
 } from '../plugins/contracts'
 import { registryOf } from '../plugins/registry'
 import {
@@ -47,6 +48,7 @@ export type Override = OverrideOf<
   | typeof Auth
   | typeof ErrorTracker
   | typeof Database
+  | typeof Tracing
 >
 
 /** Who a test request is logged in as: a user object, or just an id. */

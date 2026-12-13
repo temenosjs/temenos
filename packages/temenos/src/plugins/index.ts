@@ -23,8 +23,14 @@ export {
   type QueueProvider,
   Sms,
   type SmsProvider,
+  type SpanAttributes,
+  type SpanKind,
+  type SpanOptions,
   Storage,
   type StorageProvider,
+  type TraceSpan,
+  Tracing,
+  type TracingProvider,
 } from './contracts'
 export {
   definePlugin,

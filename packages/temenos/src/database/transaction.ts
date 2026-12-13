@@ -10,6 +10,7 @@ import { RequestTimeoutException } from '../errors/exceptions'
 import { afterCommit, persistEvents } from '../events/engine'
 import { Database } from '../plugins/contracts'
 import { currentRegistry, getProvider } from '../plugins/registry'
+import { traced } from '../tracing'
 import { activeTransaction, rawClient, withTransaction } from './database'
 
 /**
@@ -103,7 +104,12 @@ export async function transaction<T>(fn: () => T | Promise<T>): Promise<Awaited<
       throw error
     }
   }
-  return run()
+  return traced(
+    'db.transaction',
+    { kind: 'internal', attributes: { 'db.nested': outer !== null } },
+    run,
+    registry,
+  )
 }
 
 function cancelled(): RequestTimeoutException {

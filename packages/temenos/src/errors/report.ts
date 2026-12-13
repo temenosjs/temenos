@@ -3,6 +3,7 @@ import { logger } from '../logger'
 import { sanitizeError } from '../logger/redact'
 import { ErrorTracker } from '../plugins/contracts'
 import { currentRegistry, getProvider } from '../plugins/registry'
+import { recordRequestError } from '../tracing'
 
 /**
  * Records an unexpected error through the app logger (which adds the request id and removes
@@ -11,6 +12,7 @@ import { currentRegistry, getProvider } from '../plugins/registry'
 export function reportError(error: unknown, status: number): void {
   const err = error instanceof Error ? error : new Error(String(error))
   logger.error('request failed', { status, err })
+  recordRequestError(err)
   const tracker = getProvider(currentRegistry(), ErrorTracker)
   if (!tracker) return
   const context = getContext()

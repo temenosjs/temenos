@@ -1,4 +1,5 @@
 import { getContext } from '../context'
+import { activeTrace } from '../tracing'
 import { type RedactRules, redact, scrubSecrets } from './redact'
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error'
@@ -52,6 +53,7 @@ export function createLogger(
         requestId: context.requestId,
         ...(context.user && { userId: (context.user as { id?: unknown }).id }),
         ...(context.tenantId && { tenantId: context.tenantId }),
+        ...activeTrace(),
       }),
       ...(redact(bindings, rules) as object),
       ...(fields ? (redact(fields, rules) as object) : {}),

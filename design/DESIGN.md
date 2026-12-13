@@ -56,7 +56,7 @@ the code stays plain TypeScript and Elysia stays visible underneath.
 | Background | `event`, `emit`, `on`, `job`, `cron`, `queue` |
 | Services | `mail`, `sms`, `storage`, `cache`, `logger`, `http` |
 | Request context | `currentUser` (the logged-in user or `null`, for public routes and background code) |
-| Plugins | `definePlugin`, `provider` (read a contract's implementation), contract objects (`Mail`, `Sms`, `Storage`, `Cache`, `Queue`, `Auth`, `Database`, `ErrorTracker`); the types a plugin's own declarations must name: `Duration`, `Size`, `CacheOptions`, `ErrorResponses`, `ErrorsInput` |
+| Plugins | `definePlugin`, `provider` (read a contract's implementation), contract objects (`Mail`, `Sms`, `Storage`, `Cache`, `Queue`, `Auth`, `Database`, `ErrorTracker`, `Tracing`); the types a plugin's own declarations must name: `Duration`, `Size`, `CacheOptions`, `ErrorResponses`, `ErrorsInput` |
 | Schemas | `temenos/schemas`: `Phone`, `Email`, `Url`, `IdParam`, `Pagination`, `DateRange`, `Money`, `rupees`, `formatMoney`, `paginated`, `listQuery`, `StoredFile` |
 | Crypto | `temenos/crypto`: `hash`, `verify`, `encrypt`, `decrypt`, `reencrypt` (keys: `ENCRYPTION_KEY`, `ENCRYPTION_KEYS_PREVIOUS`) |
 | Time | `temenos/time`: `localDay`, `localHour`, `formatLocal`, `addMinutes`, `hoursUntil`, `hoursBefore`, `isOnTheHour` |
@@ -433,6 +433,7 @@ export const dailySchedule = cron('daily-schedule', '0 6 * * *', async () => { .
 | `Cache` | `get, set, delete` (+ TTL); optional `increment` | memory (default), Redis | `cache.wrap`, `cache.increment`, shared rate limits and webhook replay store |
 | `Queue` | `add, process, cancel`; optional `schedule` | pg-boss, BullMQ, SQS, RabbitMQ | jobs, cron, retries, outbox delivery |
 | `ErrorTracker` | `capture(error, context)` | Sentry | 500s reported with requestId/user/route |
+| `Tracing` | `startRequest(name, { headers })`, `span(name, options, fn)`, `inject(headers)`, `active()` | OpenTelemetry | server span per request, client span per `http` try (sends `traceparent`), `transaction()` and job spans, `traceId`/`spanId` in log lines; no provider, no cost (ADR-080) |
 | `Database`, `Auth` | see §11, §12 | Drizzle; Better Auth, JWT | see §11, §12 |
 
 Rules: contracts stay **minimal**; later additions are **optional** methods with framework
@@ -482,7 +483,7 @@ confirm route. `files` table records metadata; scheduled orphan cleanup. 413/415
 - JSON logs with `requestId`, method, path, status, duration, user id; PII + secrets redacted.
 - Graceful shutdown: stop accepting, finish in-flight, stop jobs, close plugins in reverse order.
 - `http` client: timeouts, retries with backoff, requestId forwarding; `circuitBreaker(fn, opts)` (ADR-059).
-- Error tracking (Sentry plugin), tracing (OpenTelemetry plugin, later).
+- Error tracking (Sentry plugin), tracing (`Tracing` contract; OpenTelemetry plugin, ADR-080).
 - Maintenance mode (503), runtime log level change (later).
 
 ## 18. OpenAPI and Eden

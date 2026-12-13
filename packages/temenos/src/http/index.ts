@@ -2,6 +2,7 @@ import { getContext } from '../context'
 import { type Duration, toMilliseconds } from '../duration'
 import { TemenosConfigError } from '../errors/config-error'
 import { logger } from '../logger'
+import { injectTrace, traced } from '../tracing'
 import type { CircuitBreaker } from './breaker'
 import { HttpError } from './error'
 
@@ -143,14 +144,33 @@ async function send(
     let response: Response | undefined
     let bytes = new Uint8Array()
     try {
-      response = await globalThis.fetch(target, {
-        method,
-        headers,
-        ...(body !== undefined && { body }),
-        signal: AbortSignal.timeout(timeout),
-        redirect: 'follow',
-      })
-      bytes = new Uint8Array(await response.arrayBuffer())
+      // one span per try, so a retry shows up as its own step; the trace continues in the callee
+      response = await traced(
+        `HTTP ${method}`,
+        {
+          kind: 'client',
+          attributes: {
+            'http.request.method': method,
+            'url.full': shown,
+            'server.address': target.hostname,
+          },
+        },
+        async (span) => {
+          const sent = new Headers(headers)
+          injectTrace(sent)
+          const answer = await globalThis.fetch(target, {
+            method,
+            headers: sent,
+            ...(body !== undefined && { body }),
+            signal: AbortSignal.timeout(timeout),
+            redirect: 'follow',
+          })
+          bytes = new Uint8Array(await answer.arrayBuffer())
+          span.setAttribute('http.response.status_code', answer.status)
+          if (answer.status >= 400) span.recordError(new Error(`HTTP ${answer.status}`))
+          return answer
+        },
+      )
     } catch (cause) {
       const timedOut =
         cause instanceof Error && (cause.name === 'TimeoutError' || cause.name === 'AbortError')

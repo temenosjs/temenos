@@ -3,6 +3,7 @@ import { sanitizeError } from '../logger/redact'
 import { ErrorTracker, type JobRetry, Queue, type QueueProvider } from '../plugins/contracts'
 import { getProvider, type Registry } from '../plugins/registry'
 import { runBound } from '../plugins/run-bound'
+import { traced } from '../tracing'
 
 /** What a job does when `retry` is not given: 3 tries, 10 s then 20 s apart. */
 export const DEFAULT_RETRY: JobRetry = { attempts: 3, backoff: 'exponential', delay: 10 }
@@ -76,9 +77,16 @@ export function jobsOf(registry: Registry): JobsState {
 export async function runJob(registry: Registry, entry: JobEntry, payload: unknown): Promise<void> {
   const log = registry.logger.child({ job: entry.name })
   try {
-    await runBound(registry, {}, async () => {
-      await (entry.handler as (payload: unknown) => unknown)(payload)
-    })
+    await runBound(registry, {}, () =>
+      traced(
+        `job ${entry.name}`,
+        { kind: 'consumer', attributes: { 'job.name': entry.name } },
+        async () => {
+          await (entry.handler as (payload: unknown) => unknown)(payload)
+        },
+        registry,
+      ),
+    )
   } catch (error) {
     const err = error instanceof Error ? error : new Error(String(error))
     log.error('job failed', { err })

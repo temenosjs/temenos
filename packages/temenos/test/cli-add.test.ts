@@ -320,6 +320,15 @@ describe('an app grown with tmn add compiles', () => {
     90_000,
   )
 
+  it('OpenTelemetry on its own, first in the chain', async () => {
+    const dir = await bare()
+    expect(code(await add(dir, 'opentelemetry'))).toBeUndefined()
+    const app = await read(dir, 'src/app.ts')
+    expect(app).toContain('.use(opentelemetry())')
+    expect(await read(dir, '.env.example')).toContain('OTEL_EXPORTER_OTLP_ENDPOINT')
+    expect((await typecheck(dir)).text.trim()).toBe('')
+  }, 60_000)
+
   it('JWT on its own', async () => {
     const dir = await bare()
     await add(dir, 'jwt')

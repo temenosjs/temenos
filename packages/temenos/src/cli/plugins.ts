@@ -22,7 +22,16 @@ export interface PluginSpec {
   package: string
   summary: string
   /** The contract it provides; one provider per contract. */
-  provides: 'Database' | 'Auth' | 'Queue' | 'Cache' | 'Mail' | 'Sms' | 'Storage' | 'ErrorTracker'
+  provides:
+    | 'Database'
+    | 'Auth'
+    | 'Queue'
+    | 'Cache'
+    | 'Mail'
+    | 'Sms'
+    | 'Storage'
+    | 'ErrorTracker'
+    | 'Tracing'
   /** Other plugins that must be added first. */
   needs?: readonly string[]
   /** The function the plugin exports, and the expression `.use()`d in `src/app.ts`. */
@@ -343,6 +352,22 @@ export const PLUGINS: readonly PluginSpec[] = [
     position: 'before-modules',
     dependencies: { '@temenos/memcached': '^0', memjs: '^1.3' },
     env: [{ name: 'MEMCACHED_SERVERS', example: 'localhost:11211' }],
+    adds: {},
+  },
+  {
+    name: 'opentelemetry',
+    package: '@temenos/opentelemetry',
+    summary: 'Traces requests, outgoing calls, transactions and jobs; sends them over OTLP',
+    provides: 'Tracing',
+    call: 'opentelemetry',
+    use: 'opentelemetry()',
+    position: 'first',
+    dependencies: { '@temenos/opentelemetry': '^0' },
+    env: [
+      { name: 'OTEL_SERVICE_NAME', example: 'my-app' },
+      { name: 'OTEL_EXPORTER_OTLP_ENDPOINT', example: 'http://localhost:4318' },
+      { name: 'OTEL_EXPORTER_OTLP_HEADERS', example: '', comment: 'optional: e.g. x-api-key=...' },
+    ],
     adds: {},
   },
   {

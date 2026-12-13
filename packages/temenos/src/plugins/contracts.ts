@@ -251,6 +251,51 @@ export interface AuthProvider {
   cookieBased?: boolean
 }
 
+/** Values a span can carry: text, numbers and booleans. */
+export type SpanAttributes = Record<string, string | number | boolean>
+
+/** What kind of work a span covers. */
+export type SpanKind = 'server' | 'client' | 'internal' | 'consumer'
+
+export interface SpanOptions {
+  /** Default `internal`. */
+  kind?: SpanKind
+  attributes?: SpanAttributes
+}
+
+/** One timed step of a trace. Core ends every span it starts, even when the work throws. */
+export interface TraceSpan {
+  setAttribute(key: string, value: string | number | boolean): void
+  /** Records an exception on the span and marks it failed. */
+  recordError(error: unknown): void
+  /** Changes the name, for when the route is only known after the span started. */
+  rename(name: string): void
+  /** Ends the span. `failed: true` marks it as an error (a 5xx answer, for example). */
+  end(options?: { failed?: boolean }): void
+}
+
+/**
+ * Distributed tracing. Core starts a span for each request, outgoing `http` call, job run and
+ * `transaction()` when a provider is installed, and passes the trace on to the services it calls
+ * (`traceparent`). With no provider nothing is traced and nothing is paid for.
+ */
+export interface TracingProvider {
+  /**
+   * Starts the span of a request: a child of the trace in `headers` (`traceparent`) when there is
+   * one, a new trace otherwise. It becomes the current span for the rest of the request.
+   */
+  startRequest(name: string, options: SpanOptions & { headers: Headers }): TraceSpan
+  /**
+   * Runs `fn` inside a new span that is the current one while it runs. The span ends when `fn`
+   * finishes; a throw is recorded and rethrown.
+   */
+  span<T>(name: string, options: SpanOptions, fn: (span: TraceSpan) => T | Promise<T>): Promise<T>
+  /** Adds the headers that continue the current trace in a service this app calls. */
+  inject(headers: Headers): void
+  /** The ids of the current span, for log lines; `undefined` outside a trace. */
+  active(): { traceId: string; spanId: string } | undefined
+}
+
 export const Mail = contract<MailProvider, 'Mail'>('Mail')
 export const Sms = contract<SmsProvider, 'Sms'>('Sms')
 export const Storage = contract<StorageProvider, 'Storage'>('Storage')
@@ -259,3 +304,4 @@ export const Queue = contract<QueueProvider, 'Queue'>('Queue')
 export const ErrorTracker = contract<ErrorTrackerProvider, 'ErrorTracker'>('ErrorTracker')
 export const Database = contract<DatabaseProvider, 'Database'>('Database')
 export const Auth = contract<AuthProvider, 'Auth'>('Auth')
+export const Tracing = contract<TracingProvider, 'Tracing'>('Tracing')

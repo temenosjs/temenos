@@ -22,7 +22,7 @@ Levels: `debug`, `info`, `warn`, `error`. Set the lowest one written with
 
 ## One line per request
 
-Every response writes `{ msg: 'request', method, path, route, status, durationMs, requestId }`.
+Every response writes `{ msg: 'request', method, path, route, status, durationMs, requestId }`. With a [tracing](tracing.md) plugin installed, lines written inside a trace also carry `traceId` and `spanId`.
 `route` is the pattern (`/loans/:id`), good for grouping. The query string is never logged. 5xx
 responses are logged at `error`, everything else at `info`. An unexpected error also writes
 `request failed` with the full error, so the stack is in the logs even though clients only see a

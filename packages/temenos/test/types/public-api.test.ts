@@ -34,6 +34,7 @@ it('exports exactly the public API (runtime values)', () => {
     'ServiceUnavailableException',
     'Sms',
     'Storage',
+    'Tracing',
     'UnauthorizedException',
     'UnprocessableEntityException',
     'UnsupportedMediaTypeException',

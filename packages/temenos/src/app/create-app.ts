@@ -15,6 +15,7 @@ import { installSignalHandlers } from '../elysia/shutdown'
 import { storageRoute } from '../elysia/storage-route'
 import { resolveTenant } from '../elysia/tenant'
 import { requestTimeout } from '../elysia/timeout'
+import { requestTracing } from '../elysia/tracing'
 import { validationDefaults } from '../elysia/validation'
 import { flaggedKeysOf } from '../logger/flagged'
 import { createLogger } from '../logger/logger'
@@ -53,6 +54,7 @@ export function createApp(options: CreateAppOptions = {}) {
   rateLimiting(app, config)
   idempotency(app)
   const registry = createRegistry(app, logger)
+  requestTracing(app, registry)
   app
     .onRequest(() => {
       const context = getContext()
