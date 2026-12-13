@@ -46,6 +46,15 @@ services:
         ]
       interval: 3s
       retries: 30
+  # storage emulators (tests only): Google Cloud Storage and Azure Blob
+  gcs:
+    image: fsouza/fake-gcs-server:latest
+    command: ["-scheme", "http", "-port", "4443", "-public-host", "localhost:4443"]
+    ports: ["4443:4443"]
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite:latest
+    command: ["azurite-blob", "--blobHost", "0.0.0.0", "--skipApiVersionCheck"]
+    ports: ["10009:10000"]
   redis:
     image: redis:7
     ports: ["6379:6379"]

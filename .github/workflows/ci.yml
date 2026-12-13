@@ -14,7 +14,7 @@ jobs:
       - run: bun install --frozen-lockfile
       # the same services as local development (docker-compose.yml): the tests find them on its ports and
       # skip with a warning when one is missing, so CI must start every one of them
-      - run: docker compose up -d --wait postgres mysql redis wsproxy mongo mongo
+      - run: docker compose up -d --wait postgres mysql redis wsproxy mongo gcs azurite
       - run: bun run typecheck
       - run: bun run lint
       - run: bun test
@@ -31,7 +31,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
       - run: bun install
-      - run: docker compose up -d --wait postgres mysql redis wsproxy mongo
+      - run: docker compose up -d --wait postgres mysql redis wsproxy mongo gcs azurite
       - run: bun add -d elysia@${{ matrix.tag }}
         working-directory: packages/temenos
       - run: bun run typecheck && bun test

@@ -99,6 +99,37 @@ app.use(s3({ bucket: 'library-files', region: 'ap-south-1' }))
 `signedUrl` is a presigned S3 URL. `publicRead: true` gives files stored with `private: false` the
 `public-read` ACL (some services do not support ACLs).
 
+## Google Cloud Storage
+
+```ts
+import { gcs } from '@temenos/gcs'
+
+app.use(gcs({ bucket: 'library-files' })) // GCS_CREDENTIALS = the service account key file's JSON
+```
+
+`@temenos/gcs` talks to the JSON API directly. With `GCS_CREDENTIALS` it signs in as that service account; without
+it, on Cloud Run, GKE or Compute Engine, it uses the workload's own account through the metadata server. Reading,
+writing and deleting work both ways, but **`signedUrl` and `presignUpload` need the key file**: only the key can sign
+a link (V4 signatures, up to 7 days). `publicRead: true` sets the `publicRead` ACL on files stored with
+`private: false`; leave it off for a bucket with uniform bucket-level access, which refuses ACLs. `endpoint` points
+at an emulator. Errors are `GcsError` (`retryable` for 408, 429 and 5xx).
+
+## Azure Blob Storage
+
+```ts
+import { azureBlob } from '@temenos/azure-blob'
+
+app.use(azureBlob({ container: 'library-files' })) // AZURE_STORAGE_ACCOUNT and AZURE_STORAGE_KEY
+```
+
+`@temenos/azure-blob` signs requests with the storage account's key (Shared Key) and makes service SAS links for
+`signedUrl` and `presignUpload`. The container must already exist. A client that uploads to a `presignUpload`
+URL sends a `PUT` with the header `x-ms-blob-type: BlockBlob`. `endpoint` replaces the account's address; use
+`http://127.0.0.1:10000/devstoreaccount1` for the Azurite emulator. Errors are `AzureBlobError` (with Azure's
+`code`; `retryable` for 408, 429 and 5xx).
+
+Tests for both run against emulators: `docker compose up -d gcs azurite`.
+
 ### Large files: direct upload
 
 ```ts

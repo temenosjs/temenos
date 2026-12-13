@@ -21,6 +21,8 @@
       "@temenos/redis": ["../plugins/redis/src/index.ts"],
       "@temenos/sentry": ["../plugins/sentry/src/index.ts"],
       "@temenos/s3": ["../plugins/s3/src/index.ts"],
+      "@temenos/gcs": ["../plugins/gcs/src/index.ts"],
+      "@temenos/azure-blob": ["../plugins/azure-blob/src/index.ts"],
       "@temenos/jwt": ["../plugins/jwt/src/index.ts"],
       "@temenos/drizzle/columns": ["../plugins/drizzle/src/columns/index.ts"]
     }

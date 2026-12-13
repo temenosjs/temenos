@@ -188,7 +188,7 @@ Databases (ADR-078):
 
 Other plugins (ADR-079):
 - [x] Mail: `@temenos/smtp` (nodemailer 10; 10 tests against an in-process SMTP server); SMS: `@temenos/twilio` (HTTP, text or Content templates; 8 tests). `tmn add smtp|twilio`; `tmn new --mail smtp` not done; real SES/Twilio accounts not tested
-- [ ] Storage: `@temenos/gcs`, `@temenos/azure-blob`
+- [x] Storage: `@temenos/gcs` (JSON API, service account or metadata-server token, V4 signed links; 17 tests against fake-gcs-server), `@temenos/azure-blob` (Shared Key, SAS links; 15 tests against Azurite, which checks the signatures). `tmn add gcs|azure-blob`. Real Google and Azure accounts not tested; GCS signed links checked against the documented algorithm only (the emulator does not verify them)
 - [ ] Queue: `@temenos/sqs`, `@temenos/rabbitmq`
 - [ ] Cache: `@temenos/memcached`, `@temenos/cloudflare-kv`
 - [ ] Auth: OAuth-only (Google, GitHub) and API keys, without Better Auth
