@@ -371,6 +371,7 @@ export const db = database(drizzle({ client: new SQL(env.DATABASE_URL), schema }
   wrapped with `database()`, so their writes join an open `transaction()`.
 - `tmn db generate | migrate | seed | studio` delegate to the provider (drizzle-kit).
 - `doctor` warns about dangerous migrations (dropping used columns, locking large tables).
+- Error message translation (ADR-085, approved 2026-12-13): `createApp({ i18n: { default, locales, resolve? } })` translates the `message` of every error response by its `code` (catalog per language, `{placeholders}` from `details`), chosen from `Accept-Language` or `resolve(request, user)`; the response carries `Content-Language` and `Vary`. Error responses only: logs, `details`, `description` and validation field messages stay as written.
 - Multi-tenancy (ADR-078 follow-up, approved 2026-12-12): `createApp({ tenant })` finds the tenant of each request
   (`tenantFromHeader`, `tenantFromSubdomain`, `tenantFromUser`, or a function) and keeps it in the request context;
   `currentTenant()`, `withTenant(id, fn)` (jobs, scripts) and `requireTenant()` read and set it. A tenant id is

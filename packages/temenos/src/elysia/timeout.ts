@@ -55,18 +55,24 @@ export function setRequestTimeout(request: Request, ms: number): void {
   arm(state)
 }
 
-function timeoutResponse(requestId: string | undefined): Response {
+function timeoutResponse(requestId: string | undefined, context?: RequestContext): Response {
+  const written = 'The request took too long'
+  const translated = context?.i18n?.translate('REQUEST_TIMEOUT', written, undefined)
   return new Response(
     JSON.stringify({
       statusCode: 408,
       error: REASON_PHRASES[408],
-      message: 'The request took too long',
+      message: translated?.message ?? written,
       code: 'REQUEST_TIMEOUT',
       requestId,
     }),
     {
       status: 408,
-      headers: { 'content-type': 'application/json', 'x-request-id': requestId ?? '' },
+      headers: {
+        'content-type': 'application/json',
+        'x-request-id': requestId ?? '',
+        ...(translated && { 'content-language': translated.locale, vary: 'Accept-Language' }),
+      },
     },
   )
 }
@@ -101,7 +107,7 @@ requestTimeout.wrap((handle, request) => {
         state.timedOut = true
         if (state.context) cancelRequest(state.context)
         state.onTimeout?.()
-        resolve(timeoutResponse(state.requestId))
+        resolve(timeoutResponse(state.requestId, state.context))
       }
       arm(state)
       result.then(

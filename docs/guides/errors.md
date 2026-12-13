@@ -127,3 +127,4 @@ sent as written and logged too.
 
 - Validate requests
 - Request context (`requestId`)
+- [Translated error messages](./i18n.md)

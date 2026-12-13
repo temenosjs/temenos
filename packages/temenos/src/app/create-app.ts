@@ -17,6 +17,7 @@ import { resolveTenant } from '../elysia/tenant'
 import { requestTimeout } from '../elysia/timeout'
 import { requestTracing } from '../elysia/tracing'
 import { validationDefaults } from '../elysia/validation'
+import { resolveI18n } from '../i18n'
 import { flaggedKeysOf } from '../logger/flagged'
 import { createLogger } from '../logger/logger'
 import { isHiddenKey } from '../logger/redact'
@@ -40,6 +41,13 @@ export function createApp(options: CreateAppOptions = {}) {
   const base = new Elysia().use(requestContext).use(requestTimeout).use(responseDefaults)
   const app = resolveUser(validationDefaults(base)).use(errorHandler)
   if (options.tenant) resolveTenant(app, options.tenant)
+  if (options.i18n) {
+    const i18n = resolveI18n(options.i18n)
+    app.onRequest(({ request }) => {
+      const context = getContext()
+      if (context) context.i18n = i18n.forRequest(request, () => context.user)
+    })
+  }
   const flagged = flaggedKeysOf(app)
   const logger = createLogger({
     level: config.logger.level,

@@ -36,6 +36,7 @@ export {
   type HttpRetry,
   http,
 } from './http'
+export type { I18nOptions } from './i18n'
 export {
   type CronDefinition,
   type CronOptions,

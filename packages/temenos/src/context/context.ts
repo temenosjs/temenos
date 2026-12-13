@@ -43,6 +43,8 @@ export interface RequestContext {
    * outside one. Same scoping as `outbox`.
    */
   commit: Array<() => unknown> | null
+  /** Set when the app has `createApp({ i18n })`: turns an error's message into the request's language. */
+  i18n?: import('../i18n').RequestI18n
 }
 
 export interface ContextInit {

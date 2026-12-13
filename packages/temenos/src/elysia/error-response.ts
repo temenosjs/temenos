@@ -14,7 +14,10 @@ export function errorResponse(
   set: { status?: number | string; headers: Record<string, unknown> },
 ): Response {
   set.status = status
-  const { message, code, ...extra } = body
+  const { message: written, code, ...extra } = body
+  const context = getContext()
+  const translated = context?.i18n?.translate(code, written, extra.details)
+  const message = translated?.message ?? written
   const payload = {
     statusCode: status,
     error: REASON_PHRASES[status] ?? 'Error',
@@ -23,8 +26,17 @@ export function errorResponse(
     requestId: getContext()?.requestId,
     ...extra,
   }
+  const headers = set.headers as Record<string, string>
+  const existingVary = Object.entries(headers).find(([k]) => k.toLowerCase() === 'vary')?.[1]
   return new Response(JSON.stringify(payload), {
     status,
-    headers: { ...(set.headers as Record<string, string>), 'content-type': 'application/json' },
+    headers: {
+      ...headers,
+      'content-type': 'application/json',
+      ...(translated && {
+        'content-language': translated.locale,
+        vary: existingVary ? `${existingVary}, Accept-Language` : 'Accept-Language',
+      }),
+    },
   })
 }

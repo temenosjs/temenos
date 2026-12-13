@@ -1,5 +1,6 @@
 import { type Duration, toMilliseconds } from '../duration'
 import { TemenosConfigError } from '../errors/config-error'
+import type { I18nOptions } from '../i18n'
 import { LEVELS } from '../logger/logger'
 import { type Size, toBytes } from '../size'
 import type { TenantResolver } from '../tenant'
@@ -126,6 +127,12 @@ export interface SecurityOptions {
 
 /** Options of `createApp()`. */
 export interface CreateAppOptions {
+  /**
+   * Translated error messages. The language is chosen from `Accept-Language` (or your `resolve`),
+   * and the error's `message` is looked up by its `code`. See `I18nOptions`.
+   */
+  i18n?: I18nOptions
+
   /**
    * Finds the tenant of each request, for apps that serve several customers from one database
    * (`tenantFromHeader()`, `tenantFromSubdomain()`, `tenantFromUser()`, or your own function).
