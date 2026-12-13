@@ -42,7 +42,16 @@ export const GROUPS: { text: string; pages: string[] }[] = [
   { text: 'Data', pages: ['database', 'columns', 'multi-tenancy'] },
   {
     text: 'Security',
-    pages: ['auth', 'security', 'rate-limiting', 'idempotency', 'limits', 'crypto', 'webhooks'],
+    pages: [
+      'auth',
+      'authorization',
+      'security',
+      'rate-limiting',
+      'idempotency',
+      'limits',
+      'crypto',
+      'webhooks',
+    ],
   },
   { text: 'Background work', pages: ['events', 'jobs', 'realtime'] },
   {
@@ -58,7 +67,10 @@ export const GROUPS: { text: string; pages: string[] }[] = [
       'operations',
       'graceful-shutdown',
       'api-reference',
+      'deployment',
+      'upgrading',
     ],
   },
   { text: 'Testing', pages: ['testing'] },
+  { text: 'More', pages: ['faq'] },
 ]

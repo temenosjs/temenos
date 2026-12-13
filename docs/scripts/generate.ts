@@ -207,6 +207,42 @@ async function pluginPages() {
   )
 }
 
+// ------------------------------------------------------------------ changelog
+
+/** The changes waiting for the first release, from the changesets; a released version's notes come from its CHANGELOG.md. */
+async function changelogPage() {
+  const dir = join(root, '.changeset')
+  const entries: { packages: string[]; bump: string; text: string }[] = []
+  for (const file of (await readdir(dir)).sort()) {
+    if (!file.endsWith('.md') || file === 'README.md') continue
+    const raw = await readFile(join(dir, file), 'utf8')
+    const match = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(raw)
+    if (!match) continue
+    const lines = (match[1] ?? '')
+      .split('\n')
+      .map((l) => /^'?([^':]+)'?:\s*(major|minor|patch)/.exec(l))
+    const packages = lines.flatMap((m) => (m?.[1] ? [m[1]] : []))
+    const bump = lines.find((m) => m)?.[2] ?? 'patch'
+    entries.push({ packages, bump, text: (match[2] ?? '').trim() })
+  }
+  const body = entries.map(
+    (e) =>
+      `- ${e.text.replace(/\n+/g, ' ')} (${e.packages.map((p) => `\`${p}\``).join(', ')}, ${e.bump})`,
+  )
+  await write(
+    'changelog.md',
+    [
+      '# Changelog',
+      '',
+      'Temenos has not had a release yet. These are the changes ready for the first one, taken from the changesets in the repository. After release each version gets its own section, with breaking changes first.',
+      '',
+      '## Unreleased',
+      '',
+      ...body,
+    ].join('\n'),
+  )
+}
+
 // ------------------------------------------------------------------ defaults
 
 function flatten(value: unknown, path: string, rows: [string, string][]) {
@@ -321,5 +357,5 @@ async function errorCodesPage() {
 }
 
 await apiReference()
-await Promise.all([cliPage(), pluginPages(), defaultsPage(), errorCodesPage()])
+await Promise.all([cliPage(), pluginPages(), defaultsPage(), errorCodesPage(), changelogPage()])
 console.log('reference pages written to docs/reference')

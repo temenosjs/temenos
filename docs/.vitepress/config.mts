@@ -59,6 +59,7 @@ const reference: DefaultTheme.SidebarItem[] = [
       { text: 'Error codes', link: '/reference/error-codes' },
       { text: 'Official plugins', link: '/reference/plugins' },
       { text: 'API index', link: '/reference/api/' },
+      { text: 'Changelog', link: '/reference/changelog' },
     ],
   },
 ]
