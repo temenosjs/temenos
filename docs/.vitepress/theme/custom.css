@@ -50,7 +50,13 @@
   --vp-custom-block-tip-bg: var(--t-panel);
   --vp-custom-block-warning-bg: var(--t-warn-bg);
   --vp-custom-block-warning-border: var(--t-warn-border);
-  --vp-home-hero-name-color: var(--t-accent);
+  --vp-nav-height: 72px;
+  /* code group tabs sit on the dark panel too */
+  --vp-code-tab-divider: #262b36;
+  --vp-code-tab-text-color: #a9b0bf;
+  --vp-code-tab-hover-text-color: #e6e8ee;
+  --vp-code-tab-active-text-color: #e6e8ee;
+  --vp-code-tab-active-bar-color: #6f96ff;
   --vp-layout-max-width: 1440px;
 }
 
@@ -72,7 +78,6 @@
 h1,
 h2,
 h3,
-.VPHero .name,
 .VPNavBarTitle .title {
   font-family: "Archivo Variable", Archivo, var(--vp-font-family-base);
   letter-spacing: -0.02em;
@@ -105,16 +110,6 @@ h3,
   font-size: 20px;
   text-transform: lowercase;
 }
-.VPHero .name {
-  font-size: 64px;
-  font-weight: 800;
-  line-height: 1.05;
-}
-.VPHero .text {
-  font-family: "Archivo Variable", Archivo, var(--vp-font-family-base);
-  font-weight: 700;
-}
-
 /* code blocks stay dark in both themes */
 .vp-doc div[class*="language-"] {
   border-radius: 10px;
@@ -238,12 +233,6 @@ h3,
   outline-offset: 2px;
 }
 
-.VPFeatures .VPFeature {
-  border: 1px solid var(--t-border);
-  border-radius: 12px;
-  background: var(--t-bg);
-}
-
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
@@ -309,4 +298,42 @@ h3,
   margin: 0;
   border: none;
   border-radius: 0;
+}
+
+/* header: logo, then links, search, version, theme, GitHub */
+.version-pill {
+  display: none;
+}
+@media (min-width: 768px) {
+  .VPNavBar .content-body .menu {
+    order: 1;
+  }
+  .VPNavBar .content-body .search {
+    flex-grow: 0;
+    order: 2;
+    margin-left: 12px;
+    padding-left: 0;
+  }
+  .version-pill {
+    display: inline-flex;
+    order: 3;
+    align-items: center;
+    height: 28px;
+    margin-left: 12px;
+    padding: 0 10px;
+    border: 1px solid var(--t-border);
+    border-radius: 999px;
+    color: var(--t-muted);
+    font-family: var(--vp-font-family-mono);
+    font-size: 12px;
+  }
+  .version-pill:hover {
+    border-color: var(--t-accent);
+    color: var(--t-accent);
+  }
+  .VPNavBar .content-body .appearance,
+  .VPNavBar .content-body .social-links,
+  .VPNavBar .content-body .extra {
+    order: 4;
+  }
 }

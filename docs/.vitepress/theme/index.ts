@@ -1,15 +1,34 @@
 import type { Theme } from 'vitepress'
 import DefaultTheme from 'vitepress/theme'
-import '@fontsource-variable/archivo'
+import '@fontsource-variable/archivo/wdth.css'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/jetbrains-mono'
 import './custom.css'
+import './chrome.css'
+import './home.css'
+import './plugins.css'
+import './reference.css'
+import { h } from 'vue'
+import InstallBox from './InstallBox.vue'
 import PageMeta from './PageMeta.vue'
+import PluginCatalog from './PluginCatalog.vue'
+import PluginHeader from './PluginHeader.vue'
+import ProviderWall from './ProviderWall.vue'
+import RequestExplorer from './RequestExplorer.vue'
+import TableFilter from './TableFilter.vue'
+import VersionPill from './VersionPill.vue'
 
 export default {
   extends: DefaultTheme,
+  Layout: () => h(DefaultTheme.Layout, null, { 'nav-bar-content-before': () => h(VersionPill) }),
   // "Since x.y" and "Copy page for AI": page-meta.ts puts the tag under each page's lead
   enhanceApp({ app }) {
     app.component('PageMeta', PageMeta)
+    app.component('PluginHeader', PluginHeader)
+    app.component('TableFilter', TableFilter)
+    app.component('PluginCatalog', PluginCatalog)
+    app.component('InstallBox', InstallBox)
+    app.component('ProviderWall', ProviderWall)
+    app.component('RequestExplorer', RequestExplorer)
   },
 } satisfies Theme

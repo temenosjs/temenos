@@ -1,0 +1,81 @@
+[
+  {
+    "label": "Anyone lists the books",
+    "method": "GET",
+    "path": "/books",
+    "who": "visitor",
+    "status": 200,
+    "answer": [{ "id": 1, "title": "Emma", "author": "Jane Austen", "available": true }],
+    "skips": ["login", "role", "validation"]
+  },
+  {
+    "label": "A visitor tries to borrow",
+    "method": "POST",
+    "path": "/books/1/borrow",
+    "who": "visitor",
+    "status": 401,
+    "answer": {
+      "statusCode": 401,
+      "error": "Unauthorized",
+      "message": "Unauthorized",
+      "code": "UNAUTHORIZED"
+    },
+    "stopsAt": "login",
+    "skips": ["role"]
+  },
+  {
+    "label": "A member adds a book",
+    "method": "POST",
+    "path": "/books",
+    "who": "member",
+    "body": { "title": "Persuasion", "author": "Jane Austen" },
+    "status": 403,
+    "answer": {
+      "statusCode": 403,
+      "error": "Forbidden",
+      "message": "Forbidden",
+      "code": "FORBIDDEN"
+    },
+    "stopsAt": "role"
+  },
+  {
+    "label": "An admin forgets the title",
+    "method": "POST",
+    "path": "/books",
+    "who": "admin",
+    "body": { "title": "", "author": "Jane Austen" },
+    "status": 400,
+    "answer": {
+      "statusCode": 400,
+      "error": "Bad Request",
+      "message": "Validation failed",
+      "code": "VALIDATION_FAILED",
+      "fields": [{ "path": "title", "message": "Must be at least 1 characters" }]
+    },
+    "stopsAt": "validation"
+  },
+  {
+    "label": "A member borrows it",
+    "method": "POST",
+    "path": "/books/1/borrow",
+    "who": "member",
+    "status": 201,
+    "answer": { "id": 1, "title": "Emma", "author": "Jane Austen", "available": false },
+    "skips": ["role"]
+  },
+  {
+    "label": "Another member wants it too",
+    "method": "POST",
+    "path": "/books/1/borrow",
+    "who": "member",
+    "status": 409,
+    "answer": {
+      "statusCode": 409,
+      "error": "Conflict",
+      "message": "This book is already on loan",
+      "code": "CONFLICT"
+    },
+    "stopsAt": "rule",
+    "skips": ["role"]
+  }
+]

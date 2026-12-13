@@ -34,7 +34,8 @@ const table = (head: string[], rows: unknown[][]) =>
 
 async function write(name: string, text: string) {
   await mkdir(out, { recursive: true })
-  await writeFile(join(out, name), `${text.trim()}\n`)
+  const page = text.startsWith('---') ? text : `---\npageClass: reference-page\n---\n\n${text}`
+  await writeFile(join(out, name), `${page.trim()}\n`)
 }
 
 // ------------------------------------------------------------------ API reference (TypeDoc)
@@ -81,18 +82,23 @@ async function apiReference() {
     stderr: 'inherit',
   })
   if ((await child.exited) !== 0) throw new Error('typedoc failed')
-  await repositoryPaths(join(out, 'api'))
+  await finishApiPages(join(out, 'api'))
 }
+
+/** "# Function: createApp()" reads better as a small "Function" over the name. */
+const KIND = /^# (Function|Interface|Class|Type Alias|Variable): (.+)$/m
 
 /**
  * "Defined in" links go to the repository, but TypeDoc shows their text relative to the folder of
  * entry files (`../../../packages/...`). Show the path in the repository.
  */
-async function repositoryPaths(api: string) {
+async function finishApiPages(api: string) {
   for await (const file of new Bun.Glob('**/*.md').scan(api)) {
     const path = join(api, file)
-    const text = await readFile(path, 'utf8')
-    if (text.includes('[../../../')) await writeFile(path, text.replaceAll('[../../../', '['))
+    const text = (await readFile(path, 'utf8'))
+      .replaceAll('[../../../', '[')
+      .replace(KIND, '<p class="api-kind">$1</p>\n\n# $2')
+    await writeFile(path, `---\npageClass: api-page\n---\n\n${text}`)
   }
 }
 
@@ -131,6 +137,7 @@ async function cliPage() {
       '# CLI reference',
       '',
       'Every `tmn` command with its flags, generated from the commands themselves. Every command also takes `--json`, `--yes` and `--cwd <dir>`; see the [CLI guide](/guides/cli) for how to use them.',
+      `<nav class="command-index" aria-label="Commands">\n${commands.map((c) => `<a href="#tmn-${c.name}"><code>${c.name}</code><span>${c.summary.replace(/</g, '&lt;')}</span></a>`).join('\n')}\n</nav>`,
       '',
       ...sections,
     ].join('\n\n'),
@@ -149,50 +156,28 @@ async function pluginDetailPages() {
     const body = readme
       .replace(/\]\((?:\.\.\/)+docs\/guides\/([a-z-]+)\.md(#[^)]*)?\)/g, '](/guides/$1$2)')
       .replace(/<(?![/a-zA-Z!])/g, '&lt;')
-    const vars = [...(p.appEnv ?? []), ...(p.env ?? [])]
-    const extra = [
-      '## With `tmn add`',
-      '',
-      `\`tmn add ${p.name}\` installs \`${p.package}\`, adds it to \`src/app.ts\` and writes what it needs to \`.env.example\`. It provides the **${p.provides}** contract: an app has one provider of each contract ([Plugins and contracts](/guides/concepts-plugins)).`,
-      '',
-      ...(vars.length
-        ? [
-            table(
-              ['Variable', 'Notes'],
-              vars.map((e) => [
-                `\`${e.name}\``,
-                'schema' in e
-                  ? 'checked at startup in `src/config/env.ts`'
-                  : (e.comment ?? 'read by the plugin'),
-              ]),
-            ),
-            '',
-          ]
-        : []),
-      '[All official plugins](/reference/plugins) · [Environment variables](/reference/environment)',
-    ].join('\n')
+    // the facts `tmn add` knows sit under the lead, drawn by a component
+    const [title, lead, ...rest] = body.trim().split('\n\n')
     await mkdir(join(out, 'plugins'), { recursive: true })
-    await writeFile(join(out, 'plugins', `${p.name}.md`), `${body.trim()}\n\n${extra}\n`)
+    await writeFile(
+      join(out, 'plugins', `${p.name}.md`),
+      `${['---\npageClass: plugin-page\n---', title, lead, `<PluginHeader name="${p.name}" />`, ...rest].join('\n\n')}\n`,
+    )
   }
 }
 
 async function pluginPages() {
+  // the catalog itself is a component that reads the same list `tmn add` does
   await write(
     'plugins.md',
     [
-      '# Official plugins',
+      '---',
+      'layout: page',
+      'title: Official plugins',
+      'sidebar: false',
+      '---',
       '',
-      'Every plugin `tmn add <name>` can wire into an app. One provider per contract: an app has one database, one auth provider, one queue, one cache and so on.',
-      '',
-      table(
-        ['Plugin', 'Package', 'Provides', 'Summary'],
-        PLUGINS.map((p) => [
-          `[\`${p.name}\`](/reference/plugins/${p.name})`,
-          `\`${p.package}\``,
-          p.provides,
-          p.summary,
-        ]),
-      ),
+      '<PluginCatalog />',
     ].join('\n'),
   )
   await pluginDetailPages()
@@ -216,6 +201,8 @@ async function pluginPages() {
       '# Environment variables',
       '',
       'The variables the official plugins read, written to `.env.example` by `tmn add`. Your own variables are declared with `defineEnv` (see [environment variables](/guides/environment-variables)): the app refuses to start when one is missing or invalid, and `secret: true` values are never logged.',
+      '',
+      '<TableFilter label="Filter variables: redis, stripe, S3…" />',
       '',
       table(['Variable', 'Package', 'Notes', 'Example'], rows),
     ].join('\n'),
@@ -325,6 +312,8 @@ async function defaultsPage() {
       '',
       'What `createApp()` uses when you give no options, read from the code. Change them with the option of the same name (see [create an app](/guides/create-app)). Sizes are in bytes and durations in milliseconds.',
       '',
+      '<TableFilter label="Filter settings: rate, cors, timeout…" />',
+      '',
       table(['Setting', 'Default'], rows),
     ].join('\n'),
   )
@@ -392,6 +381,8 @@ async function errorCodesPage() {
       '# Error codes',
       '',
       'Every error response has a stable `code` next to its `message` (see [errors](/guides/errors)). Clients should branch on `code`, never on the message.',
+      '',
+      '<TableFilter label="Filter codes: 409, webhook, tenant…" />',
       '',
       '## From the status',
       '',

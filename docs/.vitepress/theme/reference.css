@@ -1,0 +1,226 @@
+/* Plugin and reference pages. */
+
+/* a plugin's facts, under its lead */
+.plugin-page .vp-doc h1,
+.api-page .vp-doc h1 {
+  font-family: var(--vp-font-family-mono);
+  font-size: clamp(24px, 4vw, 36px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.plugin-header {
+  margin: 28px 0 40px;
+  border: 1px solid var(--t-border);
+  border-radius: 14px;
+}
+.plugin-header p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.plugin-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 20px;
+}
+.plugin-add p a {
+  margin-right: 4px;
+}
+.plugin-facts {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: start;
+  gap: 8px 40px;
+  margin: 0;
+  padding: 16px 20px;
+  border-top: 1px solid var(--t-border);
+}
+.plugin-facts dt,
+.plugin-page .plugin-header .plugin-label {
+  color: var(--t-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.plugin-facts dd {
+  margin: 4px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.plugin-env {
+  padding: 16px 20px;
+  border-top: 1px solid var(--t-border);
+}
+.vp-doc .plugin-env ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.vp-doc .plugin-env li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 4px 0;
+  font-size: 13px;
+}
+.plugin-env li span {
+  color: var(--t-muted);
+}
+.vp-doc .plugin-header .plugin-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--t-border);
+  border-radius: 0 0 14px 14px;
+  background: var(--t-panel);
+  font-size: 13.5px;
+}
+.plugin-links a {
+  text-decoration: none;
+}
+.plugin-links span {
+  margin-left: auto;
+  color: var(--t-muted);
+}
+.plugin-links .plugin-other {
+  padding: 2px 10px;
+  border: 1px solid var(--t-border);
+  border-radius: 6px;
+  background: var(--t-bg);
+  font-family: var(--vp-font-family-mono);
+  font-size: 12.5px;
+}
+
+/* filtering a long table */
+.table-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 24px 0 8px;
+}
+.table-filter label {
+  flex: 1;
+  max-width: 420px;
+}
+.table-filter input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--t-border);
+  border-radius: 10px;
+  background: var(--t-panel);
+  font-size: 14px;
+}
+.vp-doc .table-filter p {
+  margin: 0;
+  color: var(--t-muted);
+  font-size: 13px;
+}
+
+/* the CLI's commands at a glance */
+.command-index {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
+  margin: 28px 0 0;
+}
+.vp-doc .command-index a {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--t-border);
+  border-radius: 10px;
+  text-decoration: none;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
+}
+.vp-doc .command-index a:hover {
+  border-color: var(--t-accent);
+  background: var(--t-accent-bg);
+}
+.vp-doc .command-index code {
+  align-self: flex-start;
+  padding: 0;
+  background: none;
+  color: var(--t-accent);
+  font-size: 14px;
+  font-weight: 600;
+}
+.command-index span {
+  color: var(--t-muted);
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+/* generated API pages */
+.vp-doc .api-kind {
+  display: inline-block;
+  margin: 0 0 12px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--t-accent-bg);
+  color: var(--t-accent);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.8;
+  text-transform: uppercase;
+}
+/* lists of names: modules, classes, interfaces */
+.api-page .vp-doc h2 + ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+.api-page .vp-doc h2 + ul li {
+  margin: 0;
+}
+.api-page .vp-doc h2 + ul li > a {
+  display: block;
+  padding: 10px 14px;
+  border: 1px solid var(--t-border);
+  border-radius: 8px;
+  font-family: var(--vp-font-family-mono);
+  font-size: 13px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+  transition: border-color 0.15s;
+}
+.api-page .vp-doc h2 + ul li > a:hover {
+  border-color: var(--t-accent);
+}
+.api-page .vp-doc h2 + ul li > a code {
+  padding: 0;
+  background: none;
+}
+
+/* every reference page: a rule over each section */
+.reference-page .vp-doc h2 {
+  padding-top: 32px;
+  border-top: 1px solid var(--t-border);
+}
+
+@media (max-width: 639px) {
+  .plugin-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .plugin-links span {
+    width: 100%;
+    margin-left: 0;
+  }
+}

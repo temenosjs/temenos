@@ -1,19 +1,20 @@
 import { readFileSync } from 'node:fs'
 import { relative, resolve, sep } from 'node:path'
-import type MarkdownIt from 'markdown-it'
+import type { MarkdownRenderer } from 'vitepress'
 import { region } from '../../packages/temenos/scripts/llms'
 
 /**
  * Lets a page show a tested snippet instead of a copy: a fenced block written as
  * `ts include=snippets/<topic>/<file>.ts#<region>` and left empty is filled with that code. The same
- * syntax is read by the `llms.txt` generator, so both show the same text.
+ * syntax is read by the `llms.txt` generator, so both show the same text. A `[label]` before
+ * `include=` names the tab in a `::: code-group` (site pages only, not the guides `llms.txt` reads).
  */
-export function includeSnippets(md: MarkdownIt, docsDir: string) {
+export function includeSnippets(md: MarkdownRenderer, docsDir: string) {
   const root = resolve(docsDir)
   md.core.ruler.push('temenos-include', (state) => {
     for (const token of state.tokens) {
       if (token.type !== 'fence') continue
-      const m = /^(\S*)\s+include=(\S+?)(?:#(\S+))?\s*$/.exec(token.info.trim())
+      const m = /^(\S*(?:\s+\[[^\]]*\])?)\s+include=(\S+?)(?:#(\S+))?\s*$/.exec(token.info.trim())
       if (!m) continue
       const [, lang, path, name] = m as unknown as [string, string, string, string | undefined]
       const file = resolve(root, path)

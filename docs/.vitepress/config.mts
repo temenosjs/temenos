@@ -1,13 +1,18 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { type DefaultTheme, defineConfig } from 'vitepress'
+import { PLUGINS } from '../../packages/temenos/src/cli/plugins'
 import { codeTheme } from './code-theme'
 import { GROUPS } from './guides'
 import { includeSnippets } from './include'
 import { literalInlineCode, placePageMeta, wrapTables } from './markdown'
+import { CONTRACTS } from './theme/contracts'
 
 const docs = resolve(import.meta.dirname, '..')
 const REPO = 'https://github.com/temenosjs/temenos'
+const { version } = JSON.parse(
+  readFileSync(join(docs, '..', 'packages', 'temenos', 'package.json'), 'utf8'),
+) as { version: string }
 
 /** `# Title` of a guide, for the sidebar. */
 function titleOf(slug: string): string {
@@ -30,6 +35,8 @@ function guides(): DefaultTheme.SidebarItem[] {
     )
   return GROUPS.map((g) => ({
     text: g.text,
+    // the group of the page you are on opens by itself
+    collapsed: g.text !== 'Get started',
     items: g.pages.map((slug) => ({ text: titleOf(slug), link: `/guides/${slug}` })),
   }))
 }
@@ -69,16 +76,13 @@ const reference: DefaultTheme.SidebarItem[] = [
 
 /** The official plugins, grouped by the contract they provide. */
 function pluginSidebar(): DefaultTheme.SidebarItem[] {
-  const dir = join(docs, 'reference', 'plugins')
-  if (!existsSync(dir)) return []
   const byContract = new Map<string, DefaultTheme.SidebarItem[]>()
-  for (const file of readdirSync(dir).sort()) {
-    const text = readFileSync(join(dir, file), 'utf8')
-    const title = /^# (.+)$/m.exec(text)?.[1] ?? file
-    const contract = /It provides the \*\*(\w+)\*\* contract/.exec(text)?.[1] ?? 'Other'
-    const list = byContract.get(contract) ?? []
-    list.push({ text: title, link: `/reference/plugins/${file.slice(0, -3)}` })
-    byContract.set(contract, list)
+  for (const { id, label } of CONTRACTS) {
+    const items = PLUGINS.filter((p) => p.provides === id).map((p) => ({
+      text: p.package,
+      link: `/reference/plugins/${p.name}`,
+    }))
+    if (items.length) byContract.set(label, items)
   }
   return [
     { text: 'Official plugins', items: [{ text: 'All plugins', link: '/reference/plugins' }] },
@@ -115,6 +119,8 @@ export default defineConfig({
     },
   },
   themeConfig: {
+    // the header's version pill
+    version: version === '0.0.0' ? 'unreleased' : `v${version}`,
     logo: { light: '/logo.svg', dark: '/logo-dark.svg', alt: 'Temenos' },
     nav: [
       { text: 'Docs', link: '/guides/installation', activeMatch: '^/guides/' },
@@ -127,7 +133,20 @@ export default defineConfig({
       '/reference/plugins': pluginSidebar(),
       '/reference/': reference,
     },
-    search: { provider: 'local' },
+    search: {
+      provider: 'local',
+      options: {
+        translations: { button: { buttonText: 'Search the docs', buttonAriaLabel: 'Search' } },
+        miniSearch: {
+          searchOptions: {
+            fuzzy: 0.2,
+            prefix: true,
+            // there are far more generated API pages than guides: guides come first
+            boostDocument: (id: string) => (id.startsWith('/guides/') ? 4 : 1),
+          },
+        },
+      },
+    },
     socialLinks: [{ icon: 'github', link: REPO }],
     editLink: { pattern: `${REPO}/edit/main/docs/:path`, text: 'Edit this page on GitHub' },
     outline: { level: [2, 3], label: 'On this page' },

@@ -2,7 +2,8 @@
 
 Build the docs site to this design. The visual reference is the "Temenos docs website design"
 canvas (https://claude.ai/artifact/CCTQpzGnVccqG6Uv1tFbPb): docs home, guide page (light + dark),
-phone. Implement it on top of the chosen site generator's theme by overriding its tokens and a
+phone. The home, plugin and reference layouts below were redesigned on 2026-12-13 at the owner's
+request and go beyond the canvas; where they differ, this file wins. Implement it on top of the chosen site generator's theme by overriding its tokens and a
 few components; don't fork the whole theme.
 
 ## Look in one line
@@ -43,14 +44,27 @@ columns — beside the lowercase wordmark "temenos" in Archivo 800. Mark works a
 
 ## Layout
 
-- Header: logo · Docs / Reference / Plugins · search (⌘K) · version pill ·
-  theme toggle · GitHub. Height ~72px, bottom border.
-- Docs pages: three columns — left nav (max 280px, grouped, active item = accent text on
-  accent-bg), content (max 880px), "On this page" (max 260px). Below ~1100px the right column
-  hides; on phones the left nav becomes a menu button and "On this page" becomes a dropdown bar
-  under the header.
-- Home: max content width 1240px; sections separated by generous space (88px) and occasional
-  full-width bands (panel color, or one dark band for the "Get started" pitch).
+- Header: 72px, frosted (the page shows through, blurred), one hairline. Logo left; then links
+  Docs / Reference / Plugins (accent underline on the current one) · search field (⌘K) · version
+  pill · theme toggle · GitHub.
+- Sidebar: page colour with a hairline edge. Guide groups collapse; "Get started" and the group of
+  the current page are open. Active item = accent bar, accent text on accent-bg.
+- Docs pages: three columns — left nav (max 280px), content (max 880px), "On this page" (max
+  260px). Below ~1100px the right column hides; on phones the left nav becomes a menu button.
+- Search: a rounded dialog over a blurred backdrop; each result shows its page and heading; guides
+  rank above the generated API pages.
+- Home: max width 1240px, hairline "precinct walls" left and right with a small corner stone where
+  a section starts; sections 88px apart. In order: centred pitch (display type in Archivo, wider
+  cut) with install box and two buttons; one module's four files in a dark window; the request
+  explorer; feature cards (two wide, one narrow, alternating); providers by contract; one dark
+  "Get started" band.
+- Plugins: a catalog, not a table — headline, search, one filter chip per contract, a row per
+  contract with a card per plugin, and a tray at the bottom with the `tmn add` commands for what
+  was picked (one plugin per contract; needs are added).
+- Plugin page: under the lead, one panel with the add command, contract, package, environment
+  variables, links to API and source, and the other providers of the contract.
+- Reference pages: CLI opens with an index of commands; long tables have a filter field; API pages
+  show the kind ("Function") as a badge over a monospace name, and lists of names as a grid.
 
 ## Components
 
@@ -64,8 +78,12 @@ columns — beside the lowercase wordmark "temenos" in Archivo 800. Mark works a
   markdown), "Edit on GitHub".
 - **Tables**: real `<table>`, panel header row, 1px row lines, radius 10px, monospace for codes.
 - **Prev / Next** cards at the end of every guide.
-- **Install box** on home: monospace command with copy button.
-- **Feature cards** on home: 1px border, radius 12px, monospace API hint above the title.
+- **Install box**: monospace command with a copy button (home, plugin pages).
+- **Feature cards** on home: 1px border, radius 12px, monospace API hint above the title, a link to
+  the guide.
+- **Request explorer** on home: pick a request; five columns (rate limit, login, role, validation,
+  your rule) show where it stops, over the real request and response. The answers are replayed by
+  `docs/snippets/tutorial/home.test.ts`; never write one by hand.
 
 ## Behavior
 

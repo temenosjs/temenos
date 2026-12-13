@@ -1,9 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 import { resolve } from 'node:path'
 import { createMarkdownRenderer } from 'vitepress'
+import { includeSnippets } from '../.vitepress/include'
 import { literalInlineCode, placePageMeta, wrapTables } from '../.vitepress/markdown'
 
 const md = await createMarkdownRenderer(resolve(import.meta.dirname, '..'))
+includeSnippets(md, resolve(import.meta.dirname, '..'))
 placePageMeta(md)
 literalInlineCode(md)
 wrapTables(md)
@@ -39,5 +41,17 @@ describe('markdown the theme would otherwise break', () => {
   test('a table sits in a box that scrolls, so a wide one does not widen the page', () => {
     const html = render('| a |\n|---|\n| 1 |\n', 'reference/cli.md')
     expect(html).toMatch(/^<div class="table-wrap"><table[^>]*>[\s\S]*<\/table>\s*<\/div>/)
+  })
+})
+
+describe('included snippets', () => {
+  test('a tab label stays on the block, so a code group can name the file', () => {
+    const tokens = md.parse(
+      '```ts [books.schema.ts] include=snippets/tutorial/books.schema.ts#schema\n```\n',
+      { relativePath: 'index.md' },
+    )
+    const fence = tokens.find((t) => t.type === 'fence')
+    expect(fence?.info).toBe('ts [books.schema.ts]')
+    expect(fence?.content).toContain('export const Book = t.Object({')
   })
 })
