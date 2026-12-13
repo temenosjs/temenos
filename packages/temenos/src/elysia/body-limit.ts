@@ -19,7 +19,7 @@ function declaredLength(request: Request): number | undefined {
  * Two checks from the same `Content-Length`. Before routing, the request is refused if it is over
  * the largest limit anywhere in the app, so nothing is read for a hopeless body. After routing, the
  * route's own limit is applied exactly. A body with no declared length (chunked) is not counted
- * here; only Bun's own server cap bounds it.
+ * here; the server's own cap (`maxRequestBodySize`, set to twice the largest limit when listening) stops it.
  */
 export function bodyLimits<const App extends AnyElysia>(app: App, config: AppConfig): App {
   const appLimit = config.bodyLimit
@@ -38,16 +38,34 @@ export function bodyLimits<const App extends AnyElysia>(app: App, config: AppCon
     return limit
   }
 
-  /** The largest limit in the app, found once routes are final (the first request). */
-  const largest = (): number => {
-    if (ceiling !== undefined) return ceiling
+  const compute = (): number => {
     let max = appLimit
     for (const r of (app as unknown as { routes: RouteInfo[] }).routes) {
       const limit = r.hooks?.detail?.['x-body-limit']
       if (typeof limit === 'number' && limit > max) max = limit
     }
-    ceiling = max
     return max
+  }
+  /** The largest limit in the app, found once routes are final (the first request). */
+  const largest = (): number => {
+    ceiling ??= compute()
+    return ceiling
+  }
+
+  // A body sent in chunks declares no length, so the checks below cannot see it. The server itself
+  // refuses anything far past the largest limit, whatever the encoding. It is read when the app starts
+  // listening, after every module is mounted, so it already knows each route's own limit.
+  const elysia = app as unknown as { config: { serve?: Record<string, unknown> } }
+  elysia.config.serve ??= {}
+  const serve = elysia.config.serve
+  if (serve.maxRequestBodySize === undefined) {
+    Object.defineProperty(serve, 'maxRequestBodySize', {
+      enumerable: true,
+      configurable: true,
+      // twice the largest limit: a request that declares a length over a limit still reaches the check
+      // above and gets the standard 413 body; the server only stops what is far past it, or undeclared
+      get: () => compute() * 2,
+    })
   }
 
   const tooLarge = (limit: number) =>

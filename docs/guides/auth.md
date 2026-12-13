@@ -112,6 +112,7 @@ and the CSRF checks stay off.
 | `user` is `undefined` in a handler | The route is `public` | Use `currentUser()` |
 | Better Auth's routes 404 | Its `baseURL` path and the plugin's `prefix` differ | Make them match |
 | Every JWT request is `401` | The token is expired, forged, or signed with another secret | A rejected token is nobody by design; check `secret`/`jwks`, `issuer` and `audience` |
+| A valid-looking token is 401 | Tokens are checked strictly: `HS256` for your own secret (a key pair's algorithms for `jwks`; never `none`), and an `exp` claim is required | Issue tokens with an expiry (`sign()` always does) |
 | `jwt() needs a secret or a jwks url` | Neither was given | `secret` for your own tokens, `jwks` for an identity provider |
 
 ## Related

@@ -41,6 +41,20 @@ const defaultUser = (claims: Claims): AuthUser => {
   return { ...rest, id: String(sub ?? '') } as AuthUser
 }
 
+/** Signature algorithms accepted from an identity provider's key pair; never `none`, never a shared-secret one. */
+const KEY_PAIR_ALGORITHMS = [
+  'RS256',
+  'RS384',
+  'RS512',
+  'PS256',
+  'PS384',
+  'PS512',
+  'ES256',
+  'ES384',
+  'ES512',
+  'EdDSA',
+]
+
 function keyFor(options: JwtOptions) {
   if (options.jwks) {
     const remote = createRemoteJWKSet(new URL(options.jwks))
@@ -86,6 +100,9 @@ export function jwt(options: JwtOptions) {
           if (!token) return null
           try {
             const { payload } = await jwtVerify(token, key() as never, {
+              // pinned, so a token cannot choose a weaker algorithm; and it must expire
+              algorithms: options.jwks ? KEY_PAIR_ALGORITHMS : ['HS256'],
+              requiredClaims: ['exp'],
               ...(options.issuer && { issuer: options.issuer }),
               ...(options.audience && { audience: options.audience }),
             })

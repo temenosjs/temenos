@@ -27,8 +27,9 @@ only the response is cut short, so do not rely on the timeout to stop work. Send
 
 ## Good to know
 
-- A body with **no declared length** (chunked transfer) is not counted here; Bun's own server limit
-  (128 MB) is the only cap on it. Normal API clients and every webhook provider send a length.
+- A body with **no declared length** (chunked transfer) cannot be counted before it is read, so the server
+  itself stops it at **twice the largest limit in the app** (2 MB with the default limit, more if a route
+  raises its own) once the app is listening. Normal API clients and every webhook provider send a length.
 - A request you make by hand with `app.handle(new Request(...))` has no `Content-Length` unless you
   add it, so the limit does not apply in that kind of test. Add the header to test it, as above.
 - A limit is not a security boundary against an authenticated user uploading many files: combine it

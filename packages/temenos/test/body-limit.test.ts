@@ -183,3 +183,61 @@ describe('over a real connection', () => {
     }
   })
 })
+
+describe('a body sent in chunks (no Content-Length)', () => {
+  const send = async (port: number, size: number) => {
+    const chunk = new Uint8Array(1024 * 1024).fill(120)
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('{"data":"'))
+        for (let sent = 0; sent < size; sent += chunk.length)
+          controller.enqueue(chunk.subarray(0, Math.min(chunk.length, size - sent)))
+        controller.enqueue(new TextEncoder().encode('"}'))
+        controller.close()
+      },
+    })
+    return fetch(`http://localhost:${port}/up`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: stream,
+      duplex: 'half',
+    } as RequestInit)
+      .then((r) => r.status)
+      .catch(() => 'refused')
+  }
+
+  it('is refused past the largest limit of the app, and a small one still works', async () => {
+    const app = createApp({ ...quiet, bodyLimit: '1mb' }).use(
+      routes('/up').post('/', ({ body }) => ({ size: body.data.length }), {
+        body: t.Object({ data: t.String() }),
+        public: true,
+      }),
+    )
+    app.listen(0)
+    try {
+      const port = app.server?.port as number
+      expect([413, 'refused']).toContain(await send(port, 6 * 1024 * 1024))
+      expect(await send(port, 100)).toBe(201)
+    } finally {
+      await app.stop()
+    }
+  })
+
+  it('a route with a bigger limit raises the cap of the whole server', async () => {
+    const app = createApp({ ...quiet, bodyLimit: '1mb' }).use(
+      routes('/up').post('/', ({ body }) => ({ size: body.data.length }), {
+        body: t.Object({ data: t.String() }),
+        public: true,
+        bodyLimit: '8mb',
+      }),
+    )
+    app.listen(0)
+    try {
+      const port = app.server?.port as number
+      expect(await send(port, 3 * 1024 * 1024)).toBe(201)
+      expect([413, 'refused']).toContain(await send(port, 40 * 1024 * 1024))
+    } finally {
+      await app.stop()
+    }
+  })
+})

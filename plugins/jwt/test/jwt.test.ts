@@ -47,6 +47,21 @@ describe('@temenos/jwt', () => {
       expect((await call('/members/me', expired)).status).toBe(401)
     })
 
+    it('signed with the right secret but another algorithm (HS512)', async () => {
+      const other = await new SignJWT({ sub: 'u-1' })
+        .setProtectedHeader({ alg: 'HS512' })
+        .setExpirationTime('1h')
+        .sign(new TextEncoder().encode(SECRET))
+      expect((await call('/members/me', other)).status).toBe(401)
+    })
+
+    it('a token that never expires (no exp claim)', async () => {
+      const forever = await new SignJWT({ sub: 'u-1' })
+        .setProtectedHeader({ alg: 'HS256' })
+        .sign(new TextEncoder().encode(SECRET))
+      expect((await call('/members/me', forever)).status).toBe(401)
+    })
+
     it('not a token at all', async () => {
       expect((await call('/members/me', 'not-a-jwt')).status).toBe(401)
     })
