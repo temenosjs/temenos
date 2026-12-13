@@ -212,6 +212,38 @@ export const PLUGINS: readonly PluginSpec[] = [
     adds: {},
   },
   {
+    name: 'sqs',
+    package: '@temenos/sqs',
+    summary:
+      'Durable jobs on Amazon SQS (no cancel by key; cron runs on a timer and the database lock)',
+    provides: 'Queue',
+    call: 'sqs',
+    use: 'sqs()',
+    position: 'before-modules',
+    dependencies: { '@temenos/sqs': '^0', '@aws-sdk/client-sqs': '^3' },
+    env: [
+      {
+        name: 'AWS_REGION',
+        example: 'ap-south-1',
+        comment: 'credentials come from the usual AWS places',
+      },
+    ],
+    adds: {},
+  },
+  {
+    name: 'rabbitmq',
+    package: '@temenos/rabbitmq',
+    summary:
+      'Durable jobs on RabbitMQ (no cancel by key; cron runs on a timer and the database lock)',
+    provides: 'Queue',
+    call: 'rabbitmq',
+    use: 'rabbitmq()',
+    position: 'before-modules',
+    dependencies: { '@temenos/rabbitmq': '^0', amqplib: '^2' },
+    env: [{ name: 'RABBITMQ_URL', example: 'amqp://user:password@localhost:5672' }],
+    adds: {},
+  },
+  {
     name: 'redis',
     package: '@temenos/redis',
     summary: 'Cache, rate limits and webhook replay shared by every instance',

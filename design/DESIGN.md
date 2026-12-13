@@ -417,7 +417,7 @@ export const dailySchedule = cron('daily-schedule', '0 6 * * *', async () => { .
   `queue.add` is not part of the caller's DB transaction; start work after a commit from an event
   listener.
 - `cron` runs once across instances: a queue schedule when a Queue provider is installed (exactly once
-  per slot, retried), otherwise a per-instance timer behind a Postgres advisory lock (ADR-048).
+  per slot, retried), otherwise a per-instance timer behind the database lock (ADR-048). A Queue provider may leave `schedule` out (a broker with no scheduler, such as SQS or RabbitMQ): cron then uses the timer and lock as if there were no queue (ADR-079).
 - `mail.queue` / `sms.queue` send in the background with retries (mail 5 tries with one idempotency key, SMS 3 tries); with no
   queue installed they send from memory (ADR-049). Mail templates are `mailTemplate()` objects over
   React Email; with no Mail provider, outside production, `mail.send` prints to the log.
@@ -431,7 +431,7 @@ export const dailySchedule = cron('daily-schedule', '0 6 * * *', async () => { .
 | `Sms` | `send({ to, template, variables })` | MSG91, Twilio | `queue`, dev print, test fake, phone redaction |
 | `Storage` | `put, get, delete, signedUrl, presignUpload` | local (default), S3-compatible (Bun S3) | upload checks, `files` table, orphan cleanup |
 | `Cache` | `get, set, delete` (+ TTL); optional `increment` | memory (default), Redis | `cache.wrap`, `cache.increment`, shared rate limits and webhook replay store |
-| `Queue` | `add, process, schedule, cancel` | pg-boss, BullMQ | jobs, cron, retries, outbox delivery |
+| `Queue` | `add, process, cancel`; optional `schedule` | pg-boss, BullMQ, SQS, RabbitMQ | jobs, cron, retries, outbox delivery |
 | `ErrorTracker` | `capture(error, context)` | Sentry | 500s reported with requestId/user/route |
 | `Database`, `Auth` | see §11, §12 | Drizzle; Better Auth, JWT | see §11, §12 |
 

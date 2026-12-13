@@ -90,6 +90,8 @@ const PATHS = {
   '@temenos/jwt': 'plugins/jwt/src/index.ts',
   '@temenos/pg-boss': 'plugins/pg-boss/src/index.ts',
   '@temenos/bullmq': 'plugins/bullmq/src/index.ts',
+  '@temenos/sqs': 'plugins/sqs/src/index.ts',
+  '@temenos/rabbitmq': 'plugins/rabbitmq/src/index.ts',
   '@temenos/redis': 'plugins/redis/src/index.ts',
   '@temenos/resend': 'plugins/resend/src/index.ts',
   '@temenos/msg91': 'plugins/msg91/src/index.ts',

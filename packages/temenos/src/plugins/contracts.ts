@@ -105,7 +105,11 @@ export interface QueueProvider {
     handler: (payload: unknown) => Promise<void> | void,
     options?: { retry?: JobRetry },
   ): Promise<void>
-  schedule(job: string, cron: string, options?: { timezone?: string }): Promise<void>
+  /**
+   * Runs `job` on a cron expression, once per occurrence across all instances. Optional: a broker with no
+   * scheduler (SQS, RabbitMQ) leaves it out, and `cron()` then runs on a timer behind the database lock.
+   */
+  schedule?(job: string, cron: string, options?: { timezone?: string }): Promise<void>
   /** Removes every waiting job added with this key. A job already running is not stopped. */
   cancel(key: string): Promise<void>
 }

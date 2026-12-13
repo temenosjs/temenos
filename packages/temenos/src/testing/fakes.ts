@@ -43,7 +43,9 @@ export interface QueuedJob {
 }
 
 /** In-memory queue. Jobs are recorded, never run, so a test decides when work happens. */
-export interface FakeQueue extends QueueProvider {
+export interface FakeQueue extends Omit<QueueProvider, 'schedule'> {
+  /** The fake records schedules (see `cron`), so unlike the contract it always has `schedule`. */
+  schedule(...args: Parameters<NonNullable<QueueProvider['schedule']>>): Promise<void>
   /** Jobs added under this name (or object with a `name`), oldest first. */
   scheduled(job: JobRef): QueuedJob[]
   readonly all: QueuedJob[]

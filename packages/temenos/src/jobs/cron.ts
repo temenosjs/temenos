@@ -114,7 +114,8 @@ function arm(registry: Registry, entry: CronEntry, pattern: Cron): void {
 /** Starts a cron that no queue provider schedules: a timer on this instance, behind a lock. */
 async function bindCron(registry: Registry, entry: CronEntry): Promise<void> {
   const queue = getProvider(registry, Queue)
-  if (queue) {
+  // a queue that cannot schedule (no cron in the broker) leaves the cron to the timer and database lock
+  if (queue?.schedule) {
     if (entry.boundTo === queue) return
     entry.boundTo = queue
     // the queue schedules it once per slot across instances, and retries a failed run

@@ -100,6 +100,38 @@ describe('cron with a queue provider', () => {
   })
 })
 
+describe('cron with a queue provider that cannot schedule', () => {
+  it('keeps the timer and the database lock, and never asks the queue to process it', async () => {
+    const processed: string[] = []
+    // no `schedule`: a broker such as SQS or RabbitMQ has no cron
+    const impl: QueueProvider = {
+      add: async () => {},
+      process: async (name) => void processed.push(name),
+      cancel: async () => {},
+    }
+    const queue = definePlugin({
+      name: 'fake-queue',
+      provides: Queue,
+      setup: ({ provide }) => provide(Queue, impl),
+    })()
+    const held = new Set<string>()
+    let ran = 0
+    const app = createApp(quiet)
+      .use(lockingDb(held))
+      .use(queue)
+      .use(
+        cron('every-second', '* * * * * *', async () => {
+          ran++
+        }),
+      )
+    await start(app)
+    await Bun.sleep(1500)
+    expect(ran).toBeGreaterThanOrEqual(1)
+    expect(processed).not.toContain('every-second')
+    await stopCrons(registryOf(app) as never)
+  })
+})
+
 describe('cron without a queue (timer and lock)', () => {
   const tick = '* * * * * *'
 

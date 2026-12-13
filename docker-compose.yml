@@ -55,6 +55,17 @@ services:
     image: mcr.microsoft.com/azure-storage/azurite:latest
     command: ["azurite-blob", "--blobHost", "0.0.0.0", "--skipApiVersionCheck"]
     ports: ["10009:10000"]
+  # queue brokers (tests only)
+  rabbitmq:
+    image: rabbitmq:4
+    ports: ["56729:5672"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 3s
+      retries: 30
+  elasticmq:
+    image: softwaremill/elasticmq-native:latest
+    ports: ["9324:9324"]
   redis:
     image: redis:7
     ports: ["6379:6379"]

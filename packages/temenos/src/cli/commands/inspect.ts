@@ -417,6 +417,10 @@ async function databaseCheck(root: string, srcDir: string): Promise<Check> {
     worse('error')
   } else if (has('@temenos/bullmq')) {
     lines.push('queue: bullmq (Redis), durable')
+  } else if (has('@temenos/sqs') || has('@temenos/rabbitmq')) {
+    lines.push(
+      `queue: ${has('@temenos/sqs') ? 'SQS' : 'RabbitMQ'}, durable; it cannot cancel a job by key, and cron runs on a timer behind the database lock`,
+    )
   } else {
     lines.push(
       'queue: none, so background jobs run in memory and are lost when the app restarts; add bullmq (Redis) to keep them',

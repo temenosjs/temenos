@@ -189,7 +189,7 @@ Databases (ADR-078):
 Other plugins (ADR-079):
 - [x] Mail: `@temenos/smtp` (nodemailer 10; 10 tests against an in-process SMTP server); SMS: `@temenos/twilio` (HTTP, text or Content templates; 8 tests). `tmn add smtp|twilio`; `tmn new --mail smtp` not done; real SES/Twilio accounts not tested
 - [x] Storage: `@temenos/gcs` (JSON API, service account or metadata-server token, V4 signed links; 17 tests against fake-gcs-server), `@temenos/azure-blob` (Shared Key, SAS links; 15 tests against Azurite, which checks the signatures). `tmn add gcs|azure-blob`. Real Google and Azure accounts not tested; GCS signed links checked against the documented algorithm only (the emulator does not verify them)
-- [ ] Queue: `@temenos/sqs`, `@temenos/rabbitmq`
+- [x] Queue: `@temenos/sqs` (AWS SDK; 13 tests against ElasticMQ), `@temenos/rabbitmq` (amqplib 2, delay ladder, reconnect checked by restarting the broker; 11 tests). Owner chose 2026-12-13: `schedule` optional on the Queue contract (cron falls back to timer + database lock), `cancel` throws, tiered wait queues. `tmn add sqs|rabbitmq`. Real AWS not tested
 - [ ] Cache: `@temenos/memcached`, `@temenos/cloudflare-kv`
 - [ ] Auth: OAuth-only (Google, GitHub) and API keys, without Better Auth
 - [ ] Observability: `@temenos/opentelemetry`

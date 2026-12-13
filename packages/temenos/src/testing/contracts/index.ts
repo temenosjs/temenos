@@ -345,7 +345,7 @@ export interface QueueHarness extends ContractHarness<QueueProvider> {
    */
   drain?(job: string): Promise<void> | void
   /** What the provider does. A feature left `false` skips the tests that need it. All default to `true`. */
-  features?: { delay?: boolean; retry?: boolean }
+  features?: { delay?: boolean; retry?: boolean; cancel?: boolean }
 }
 
 /** Queue: jobs run with their payload, wait for a delay, are cancelled by key, and are retried. */
@@ -381,7 +381,12 @@ export function queueContract(name: string, setup: () => Promise<QueueHarness> |
     })
 
     it('cancels waiting jobs by key and leaves the others', async () => {
-      const { provider } = h()
+      const { provider, features } = h()
+      if (features?.cancel === false) {
+        // a broker that cannot find a message by key says so, rather than pretending
+        await expect(provider.cancel('reminder-1')).rejects.toThrow()
+        return
+      }
       const job = unique('cancel')
       const seen: unknown[] = []
       await provider.process(job, (payload) => void seen.push(payload))

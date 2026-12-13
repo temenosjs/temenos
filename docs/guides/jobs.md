@@ -53,6 +53,7 @@ loads. Add it with `.use()`.
 
 - **With a queue plugin** (`@temenos/pg-boss`) the queue schedules it: one run per occurrence,
   retried like a job (3 tries) if it throws.
+- **With a queue plugin that has no scheduler** (`@temenos/sqs`, `@temenos/rabbitmq`) it works as below: the timer and lock.
 - **Without one**, each instance keeps a timer and takes a Postgres advisory lock for the
   occurrence: one instance runs it, the others skip. The lock is kept a few seconds past the
   occurrence so a server whose clock is slightly behind does not run it again, so keep server
@@ -69,6 +70,8 @@ In tests `t.queue.cron` lists the schedules and `await t.queue.run('daily-fines'
 |---|---|---|
 | `@temenos/pg-boss` | your Postgres | Durable, shared by all instances, no Redis |
 | `@temenos/bullmq` | Redis (`REDIS_URL`) | Durable, shared by all instances; for apps that already run Redis |
+| `@temenos/sqs` | AWS (`AWS_REGION`, credentials) | Durable, shared by all instances; for apps on AWS. No cancel by key |
+| `@temenos/rabbitmq` | RabbitMQ (`RABBITMQ_URL`) | Durable, shared by all instances; for apps that already run RabbitMQ. No cancel by key |
 | none | nothing | Jobs run from memory in this process, with retries; lost on a crash. Logs a warning in production. For tests and prototypes |
 
 ```ts
@@ -91,6 +94,33 @@ BullMQ opens its own Redis connections (it needs blocking ones), so it does not 
 cache plugin's. A job's `key` is its id: while a job with that key exists (waiting, delayed or
 running), another `queue.add` with the same key is ignored, and `queue.cancel(key)` removes the one
 waiting. A finished job is not kept, so the key can be used again. Job names may not contain `:`.
+
+### SQS and RabbitMQ
+
+```ts
+import { sqs } from '@temenos/sqs'
+import { rabbitmq } from '@temenos/rabbitmq'
+
+app.use(sqs({ region: 'ap-south-1' })) // credentials from the usual AWS places (environment, role)
+app.use(rabbitmq()) // RABBITMQ_URL; or rabbitmq({ url, prefix, concurrency })
+```
+
+Both are message brokers, so three things work differently from BullMQ and pg-boss:
+
+- **`queue.cancel(key)` throws.** Neither broker can take a waiting message back by key. The error says so; use BullMQ or
+  pg-boss if you need it, or make the job check its own state when it runs. A `key` is accepted and ignored.
+- **`cron()` uses a timer and the database lock** (as with no queue), because neither broker has a scheduler. On SQLite
+  there is no lock, so `tmn doctor` warns that every instance runs every occurrence.
+- **Delay and retries are done by the plugin.** SQS delays up to 15 minutes by itself and sends a longer wait again
+  each time it comes due; RabbitMQ holds a delayed message in a ladder of wait queues (1 s up to 24 h) and a router
+  sends it on when due, accurate to about a second. A failed job is sent again after its backoff; once its attempts
+  are used up it is rejected, so set a dead-letter queue on the broker (SQS `maxReceiveCount`, RabbitMQ
+  dead-letter exchange) to keep it.
+
+SQS creates one queue per job (`<prefix><job>`) when first used; `create: false` requires them to exist. A handler that
+runs longer than `visibilityTimeout` (default 300 s) is run again, so keep jobs safe to repeat. RabbitMQ reconnects
+by itself when the broker restarts, and `/ready` is `503` while it is down. Their tests run against ElasticMQ and a real
+RabbitMQ: `docker compose up -d elasticmq rabbitmq`.
 
 ## In tests
 
