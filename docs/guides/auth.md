@@ -1,7 +1,7 @@
 # Authentication
 
 Temenos does not implement authentication. It defines one contract, and a plugin provides it —
-Better Auth, JWT, or something of your own. Everything else (`user` in handlers, `role`,
+Better Auth, JWT, OAuth sign-in, API keys, or something of your own. Everything else (`user` in handlers, `role`,
 `resource()`'s `access`, `currentUser()`) reads from that one place.
 
 **Every route requires a logged-in user unless it says `public`.** That is the default, and it is
@@ -102,6 +102,80 @@ writes the route and calls `sign()`:
 Bearer tokens are not sent by a browser on its own, so this provider reports `cookieBased: false`
 and the CSRF checks stay off.
 
+## Sign in with Google or GitHub
+
+```bash
+bun add @temenos/oauth      # or: tmn add oauth
+```
+
+```ts
+import { github, google, oauth } from '@temenos/oauth'
+
+app.use(
+  oauth({
+    providers: [google(), github()],
+    // find or create your own member for this person; return null to refuse them (403)
+    onLogin: async (profile) => {
+      const member = await memberService.findOrCreate(profile.provider, profile.id, profile.email)
+      return { id: member.id, role: member.role }
+    },
+  }),
+)
+```
+
+For apps that want social login and nothing else: no password, no Better Auth, no user table in the
+plugin. It serves `GET /auth/google/login`, `GET /auth/github/login` (link people to these; add
+`?redirect=/loans` to send them back to a page of your site), the matching `/callback` routes, and
+`POST /auth/logout`. Register `<your base URL>/auth/<provider>/callback` with the provider.
+
+- **Your user, your table.** `onLogin` receives the provider's `profile` (`provider`, `id`, `email`,
+  `emailVerified`, `name`, `avatar`) and returns the user. Key your members on `provider` + `id`,
+  never on the email alone: only trust an email when `emailVerified` is `true`.
+- **The session is a signed cookie** (`SESSION_SECRET`, 32 characters or more): HMAC-signed,
+  `HttpOnly`, `SameSite=Lax`, `Secure` on an `https` base URL, 7 days by default (`sessionTtl`).
+  It holds the user you returned, so keep that small. It cannot be revoked before it expires; to
+  sign everyone out, change the secret. Because it is a cookie, the CSRF checks apply.
+- Credentials: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`
+  (or `google({ clientId, clientSecret })`). The base URL is `baseUrl`, else `APP_URL`, else the
+  address of the request: set it when the app runs behind a proxy.
+- Google uses OpenID Connect (`openid email profile`); GitHub uses PKCE and the primary verified
+  address from `/user/emails`. A login the person cancels is `401 OAUTH_DENIED`; a state that does not
+  match is `400 OAUTH_STATE_INVALID`; a failed code exchange is `401 OAUTH_EXCHANGE_FAILED`.
+- No access or refresh tokens are kept: the plugin signs people in, it does not call the provider for you.
+
+## API keys
+
+```bash
+tmn add api-keys            # writes the table and three helpers into src/auth/
+```
+
+```ts
+import { apiKeys } from '@temenos/api-keys'
+import { findApiKey } from './auth/api-keys'
+
+app.use(apiKeys({ find: findApiKey }))
+```
+
+For scripts and other services. A caller sends `Authorization: Bearer tmn_…` or `X-API-Key: tmn_…`;
+the key is hashed and looked up, and the record's user is the logged-in user, so `role` routes work.
+`tmn add api-keys` adds an `api_keys` table (Postgres, MySQL or SQLite, to match your Drizzle setup)
+and `src/auth/api-keys.ts`, which you own:
+
+```ts
+const { id, key } = await createApiKey({ userId: 'svc-reports', name: 'nightly report', role: 'member' })
+// show `key` to the person once: only its SHA-256 hash is stored, so it cannot be read back
+await revokeApiKey(id) // refused from the next request
+```
+
+An unknown, revoked or expired key is `401`, and a key that does not start with the prefix (`tmn_`, or
+`apiKeys({ prefix })`) is refused without a database read. A lookup that fails logs nobody in. Keys
+are not cookies, so the CSRF checks stay off. There is one lookup per request: put a short cache in
+front of `findApiKey` if that matters for you.
+
+**One Auth provider per app.** `@temenos/oauth`, `@temenos/api-keys`, Better Auth and JWT each provide
+the same contract, so an app that wants browsers (OAuth) and machines (API keys) at once cannot yet
+install both; write a small provider of your own that tries the cookie and then the key.
+
 ## Common errors
 
 | Symptom | Cause | Fix |
@@ -113,6 +187,8 @@ and the CSRF checks stay off.
 | Better Auth's routes 404 | Its `baseURL` path and the plugin's `prefix` differ | Make them match |
 | Every JWT request is `401` | The token is expired, forged, or signed with another secret | A rejected token is nobody by design; check `secret`/`jwks`, `issuer` and `audience` |
 | A valid-looking token is 401 | Tokens are checked strictly: `HS256` for your own secret (a key pair's algorithms for `jwks`; never `none`), and an `exp` claim is required | Issue tokens with an expiry (`sign()` always does) |
+| `oauth(): google needs GOOGLE_CLIENT_ID…` | A provider has no credentials | Set both variables, or pass `clientId` and `clientSecret` |
+| Google says `redirect_uri_mismatch` | The callback is not registered, or the base URL differs | Register `<base URL>/auth/google/callback`; set `baseUrl` or `APP_URL` behind a proxy |
 | `jwt() needs a secret or a jwks url` | Neither was given | `secret` for your own tokens, `jwks` for an identity provider |
 
 ## Related

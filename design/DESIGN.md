@@ -382,7 +382,7 @@ when roles do not live on the user), `cookieBased: boolean`. A provider serves i
 (a login handler, `/api/auth/*`) through its plugin's `routes` field (§19), which runs at `.use()`
 time — a contract method could not, because a provider registers on the first request (ADR-036).
 Providers: **Better Auth** (`@temenos/better-auth`, mounts its handler at `/api/auth/*`),
-**JWT** (`@temenos/jwt`). [VERIFY Better Auth's current Elysia integration.]
+**JWT** (`@temenos/jwt`), **OAuth sign-in** (`@temenos/oauth`: Google and GitHub, signed-cookie session, the app's `onLogin` makes the user), **API keys** (`@temenos/api-keys`: hashed keys looked up through the app's own `find`; `tmn add api-keys` writes the table). One provider per contract, so these are alternatives. [VERIFY Better Auth's current Elysia integration.]
 
 - `user` is available and typed in every non-public handler (in public handlers it is `undefined` at run time, typed `undefined` in a public module and `never` on a route-level `public` (ADR-045);
   use `currentUser()` for the optional logged-in user, ADR-002); apps extend the type:

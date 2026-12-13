@@ -288,6 +288,38 @@ describe('an app grown with tmn add compiles', () => {
     expect(checked.text.trim()).toBe('')
   }, 90_000)
 
+  it('OAuth on its own', async () => {
+    const dir = await bare()
+    const r = await add(dir, 'oauth')
+    expect(code(r)).toBeUndefined()
+    const app = await read(dir, 'src/app.ts')
+    expect(app).toMatch(/import \{ oauth, github, google \} from '@temenos\/oauth'/)
+    expect(await read(dir, 'src/config/env.ts')).toContain('SESSION_SECRET')
+    expect((await typecheck(dir)).text.trim()).toBe('')
+  }, 60_000)
+
+  it.each(['postgres', 'mysql', 'sqlite'])(
+    'API keys on %s: the table, the helpers and the wiring compile',
+    async (dialect) => {
+      const dir = await bare()
+      expect(
+        code(await add(dir, 'drizzle', ...(dialect === 'postgres' ? [] : ['--database', dialect]))),
+      ).toBeUndefined()
+      expect(code(await add(dir, 'api-keys'))).toBeUndefined()
+      const schema = await read(dir, 'src/auth/api-keys.schema.ts')
+      expect(schema).toContain(
+        { postgres: 'pg-core', mysql: 'mysql-core', sqlite: 'sqlite-core' }[dialect] as string,
+      )
+      expect(await read(dir, 'src/database/schema.ts')).toContain(
+        "export * from '../auth/api-keys.schema'",
+      )
+      expect(await read(dir, 'src/app.ts')).toContain('.use(apiKeys({ find: findApiKey }))')
+      // the scaffold has no mysql2 driver installed, so a MySQL app is not type-checked here
+      if (dialect !== 'mysql') expect((await typecheck(dir)).text.trim()).toBe('')
+    },
+    90_000,
+  )
+
   it('JWT on its own', async () => {
     const dir = await bare()
     await add(dir, 'jwt')

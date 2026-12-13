@@ -83,7 +83,7 @@ bunx tmn add resend --yes     # no question
 bunx tmn remove resend
 ```
 
-`tmn add <plugin>` knows the official plugins: `drizzle`, `better-auth`, `jwt`, `pg-boss`, `bullmq`, `redis`,
+`tmn add <plugin>` knows the official plugins: `drizzle`, `better-auth`, `jwt`, `oauth`, `api-keys`, `pg-boss`, `bullmq`, `redis`,
 `memcached`, `cloudflare-kv`, `sqs`, `rabbitmq`, `resend`, `smtp`, `msg91`, `twilio`, `s3`, `gcs`, `azure-blob`, `sentry`. It first prints a preview: what the plugin provides, the routes, tables and
 env variables it brings, and every file it will change. Then:
 

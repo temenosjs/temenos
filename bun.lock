@@ -70,6 +70,18 @@
         "zod",
       ],
     },
+    "plugins/api-keys": {
+      "name": "@temenos/api-keys",
+      "version": "0.0.0",
+      "devDependencies": {
+        "elysia": "^1.4.32",
+        "temenos": "workspace:*",
+      },
+      "peerDependencies": {
+        "elysia": "^1.4",
+        "temenos": "^0",
+      },
+    },
     "plugins/azure-blob": {
       "name": "@temenos/azure-blob",
       "version": "0.0.0",
@@ -232,6 +244,18 @@
     },
     "plugins/msg91": {
       "name": "@temenos/msg91",
+      "version": "0.0.0",
+      "devDependencies": {
+        "elysia": "^1.4.32",
+        "temenos": "workspace:*",
+      },
+      "peerDependencies": {
+        "elysia": "^1.4",
+        "temenos": "^0",
+      },
+    },
+    "plugins/oauth": {
+      "name": "@temenos/oauth",
       "version": "0.0.0",
       "devDependencies": {
         "elysia": "^1.4.32",
@@ -824,6 +848,8 @@
 
     "@standard-schema/spec": ["@standard-schema/spec@1.1.0", "", {}, "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w=="],
 
+    "@temenos/api-keys": ["@temenos/api-keys@workspace:plugins/api-keys"],
+
     "@temenos/azure-blob": ["@temenos/azure-blob@workspace:plugins/azure-blob"],
 
     "@temenos/better-auth": ["@temenos/better-auth@workspace:plugins/better-auth"],
@@ -845,6 +871,8 @@
     "@temenos/mongodb": ["@temenos/mongodb@workspace:plugins/mongodb"],
 
     "@temenos/msg91": ["@temenos/msg91@workspace:plugins/msg91"],
+
+    "@temenos/oauth": ["@temenos/oauth@workspace:plugins/oauth"],
 
     "@temenos/pg-boss": ["@temenos/pg-boss@workspace:plugins/pg-boss"],
 

@@ -299,6 +299,55 @@ it('creates a book and lists it', async () => {
   })
 })
 
+describe('an app with API keys on sqlite runs', () => {
+  it('add api-keys → db generate → db migrate → a created key logs a caller in, a revoked one does not', async () => {
+    const dir = await scaffold('keys-live', ['--database', 'sqlite', '--auth', 'none', '--yes'])
+    const dbFile = join(dir, 'keys.db')
+    await writeFile(join(dir, '.env'), `DATABASE_URL=file:${dbFile}\n`)
+    const before = process.env.DATABASE_URL
+    process.env.DATABASE_URL = `file:${dbFile}`
+    onTestFinished(() => {
+      if (before === undefined) delete process.env.DATABASE_URL
+      else process.env.DATABASE_URL = before
+    })
+    const step = async (...args: string[]) => {
+      const r = await tmn([...args, '--json'], { cwd: dir })
+      expect(JSON.parse(r.out), `tmn ${args.join(' ')}: ${r.out}${r.err}`).toMatchObject({
+        ok: true,
+      })
+    }
+    await step('add', 'api-keys', '--yes', '--no-install')
+    await step('gen', 'module', 'loans')
+    await step('db', 'generate', '--name', 'init')
+    await step('db', 'migrate')
+    await writeFile(
+      join(dir, 'test/keys.test.ts'),
+      `import { expect, it } from 'bun:test'
+
+process.env.DATABASE_URL = 'file:${dbFile}'
+const { app } = await import('../src/app')
+const { createApiKey, revokeApiKey } = await import('../src/auth/api-keys')
+
+const call = (key?: string) =>
+  app.handle(new Request('http://localhost/loans', { headers: key ? { 'x-api-key': key } : {} }))
+
+it('a key made by createApiKey logs a caller in until it is revoked', async () => {
+  expect((await call()).status).toBe(401)
+  const { id, key } = await createApiKey({ userId: 'svc-1', name: 'nightly', role: 'admin' })
+  expect((await call(key)).status).not.toBe(401)
+  await revokeApiKey(id)
+  expect((await call(key)).status).toBe(401)
+  const expired = await createApiKey({ userId: 'svc-1', name: 'old', expiresAt: new Date(Date.now() - 1000) })
+  expect((await call(expired.key)).status).toBe(401)
+})
+`,
+    )
+    expect((await typecheck(dir)).text.trim()).toBe('')
+    const tests = await exec(['bun', 'test', 'test/keys.test.ts'], dir)
+    expect(tests.code, tests.text).toBe(0)
+  }, 120_000)
+})
+
 describe('a Prisma app', () => {
   it('tmn add prisma writes the client, the schema and the config, and keeps one database provider', async () => {
     const dir = await scaffold('pr-app', [
