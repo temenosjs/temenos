@@ -1,8 +1,10 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { type DefaultTheme, defineConfig } from 'vitepress'
+import { codeTheme } from './code-theme'
 import { GROUPS } from './guides'
 import { includeSnippets } from './include'
+import { literalInlineCode, placePageMeta, wrapTables } from './markdown'
 
 const docs = resolve(import.meta.dirname, '..')
 const REPO = 'https://github.com/temenosjs/temenos'
@@ -91,15 +93,26 @@ export default defineConfig({
   lang: 'en',
   cleanUrls: true,
   lastUpdated: false,
-  srcExclude: ['snippets/**', 'scripts/**', 'node_modules/**', '**/typedoc-sidebar.json'],
+  srcExclude: [
+    'README.md',
+    'snippets/**',
+    'scripts/**',
+    'node_modules/**',
+    '**/typedoc-sidebar.json',
+  ],
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
     ['meta', { name: 'theme-color', content: '#1B4DDB' }],
   ],
   vite: { build: { chunkSizeWarningLimit: 1500 } },
   markdown: {
-    theme: { light: 'github-dark', dark: 'github-dark' },
-    config: (md) => includeSnippets(md, docs),
+    theme: codeTheme,
+    config: (md) => {
+      includeSnippets(md, docs)
+      placePageMeta(md)
+      literalInlineCode(md)
+      wrapTables(md)
+    },
   },
   themeConfig: {
     logo: { light: '/logo.svg', dark: '/logo-dark.svg', alt: 'Temenos' },

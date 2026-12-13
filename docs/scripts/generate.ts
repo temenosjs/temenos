@@ -81,6 +81,19 @@ async function apiReference() {
     stderr: 'inherit',
   })
   if ((await child.exited) !== 0) throw new Error('typedoc failed')
+  await repositoryPaths(join(out, 'api'))
+}
+
+/**
+ * "Defined in" links go to the repository, but TypeDoc shows their text relative to the folder of
+ * entry files (`../../../packages/...`). Show the path in the repository.
+ */
+async function repositoryPaths(api: string) {
+  for await (const file of new Bun.Glob('**/*.md').scan(api)) {
+    const path = join(api, file)
+    const text = await readFile(path, 'utf8')
+    if (text.includes('[../../../')) await writeFile(path, text.replaceAll('[../../../', '['))
+  }
 }
 
 // ------------------------------------------------------------------ CLI
@@ -94,7 +107,8 @@ async function cliPage() {
       c.summary,
       '',
       '```',
-      `tmn ${c.usage ?? c.name}`,
+      // a second form in the same usage is indented by two spaces: give it the command name too
+      `tmn ${c.usage ?? c.name}`.replace(/\n {2}(?=\S)/g, '\ntmn '),
       '```',
       ...(flags.length
         ? [
