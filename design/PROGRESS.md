@@ -187,7 +187,7 @@ Databases (ADR-078):
 - [x] `@temenos/mongodb` (contract only; no `resource()`, migrations or foreign-key errors). `database()` from the package adds the transaction session to collection calls (owner chose 2026-12-13); outbox/files collections; cron lock document; `tmn add mongodb`; 19 plugin tests against a one-node replica set; real Atlas not tested
 
 Other plugins (ADR-079):
-- [ ] Mail: `@temenos/smtp`; SMS: `@temenos/twilio`
+- [x] Mail: `@temenos/smtp` (nodemailer 10; 10 tests against an in-process SMTP server); SMS: `@temenos/twilio` (HTTP, text or Content templates; 8 tests). `tmn add smtp|twilio`; `tmn new --mail smtp` not done; real SES/Twilio accounts not tested
 - [ ] Storage: `@temenos/gcs`, `@temenos/azure-blob`
 - [ ] Queue: `@temenos/sqs`, `@temenos/rabbitmq`
 - [ ] Cache: `@temenos/memcached`, `@temenos/cloudflare-kv`

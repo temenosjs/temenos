@@ -93,6 +93,8 @@ const PATHS = {
   '@temenos/redis': 'plugins/redis/src/index.ts',
   '@temenos/resend': 'plugins/resend/src/index.ts',
   '@temenos/msg91': 'plugins/msg91/src/index.ts',
+  '@temenos/smtp': 'plugins/smtp/src/index.ts',
+  '@temenos/twilio': 'plugins/twilio/src/index.ts',
   '@temenos/s3': 'plugins/s3/src/index.ts',
   '@temenos/sentry': 'plugins/sentry/src/index.ts',
 }

@@ -132,7 +132,7 @@ export const TOOLS: readonly TmnTool[] = [
   ),
   tool(
     'add_plugin',
-    'Add an official plugin (drizzle, better-auth, jwt, pg-boss, bullmq, redis, resend, msg91, s3, sentry): its package, env variables and .use() line. Shows the change unless apply is true; applying also runs bun install.',
+    'Add an official plugin (drizzle, better-auth, jwt, pg-boss, bullmq, redis, resend, smtp, msg91, twilio, s3, sentry, kysely, prisma, mongodb): its package, env variables and .use() line. Shows the change unless apply is true; applying also runs bun install.',
     { plugin: str('The plugin name, for example redis.'), apply: bool(APPLY) },
     {
       title: 'Add a plugin',

@@ -40,6 +40,21 @@ app.use(resend({ from: 'Library <library@example.com>' })) // key in RESEND_API_
 Resend: `from` is the default sender (a domain you verified in Resend), `replyTo` is optional. A
 400-level answer is a permanent failure; a 429 or 5xx is thrown too, so `mail.queue` retries it.
 
+**SMTP** (`@temenos/smtp`, `tmn add smtp`) sends through any mail server with nodemailer: Amazon SES, Mailgun,
+Postmark, Gmail or your own.
+
+```ts
+import { smtp } from '@temenos/smtp'
+
+app.use(smtp({ from: 'Library <library@example.com>' })) // SMTP_URL=smtp://user:pass@host:587
+```
+
+`SMTP_URL` is the connection (`smtps://` for TLS from the start; the password is a secret and never
+logged). `pool: true` keeps connections open for a busy app. A refusal (5xx) or a rejected login throws
+`SmtpError` with `retryable: false`; a 4xx answer or an unreachable server throws it with `retryable: true`,
+and `mail.queue` retries. SMTP has no idempotency: an `idempotencyKey` becomes the `Message-ID`, which lets
+a receiving server drop a duplicate, but a retry after a lost reply can still deliver twice.
+
 ## Development
 
 With no mail plugin and `NODE_ENV` other than `production`, `mail.send` prints the mail (recipient,

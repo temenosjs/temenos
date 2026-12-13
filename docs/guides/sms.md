@@ -32,6 +32,27 @@ Variables are case sensitive: a template with `##title##` takes `{ title: '...' 
 throws `Msg91Error` (`retryable` is true for 429 and 5xx); MSG91 can also refuse with a 200 and
 `type: 'error'`, which is thrown too.
 
+**Twilio** (`@temenos/twilio`, `tmn add twilio`) sends through Twilio's Messages API:
+
+```ts
+import { twilio } from '@temenos/twilio'
+
+app.use(
+  twilio({
+    from: '+15005550006', // or messagingServiceSid: 'MG…'
+    templates: {
+      'due-reminder': 'Return {{title}} by Friday.', // a text with {{variables}}
+      'due-rich': { contentSid: 'HX…' }, // or a Twilio Content template
+    },
+  }),
+) // TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN
+```
+
+A text template is filled from `variables`; a Content template gets them as its `ContentVariables`. A name
+that is not listed is used as a Content SID if it looks like one (`HX` and 32 hex digits) and refused
+otherwise. A refused text throws `TwilioError` with Twilio's `code`; `retryable` is true for 429 and 5xx.
+Twilio has no idempotency header, so a retry after a lost answer can send twice.
+
 ## Development
 
 With no SMS plugin and `NODE_ENV` other than `production`, `sms.send` prints the template and

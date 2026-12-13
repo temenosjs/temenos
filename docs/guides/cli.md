@@ -84,7 +84,7 @@ bunx tmn remove resend
 ```
 
 `tmn add <plugin>` knows the official plugins: `drizzle`, `better-auth`, `jwt`, `pg-boss`, `bullmq`, `redis`,
-`resend`, `msg91`, `s3`, `sentry`. It first prints a preview: what the plugin provides, the routes, tables and
+`resend`, `smtp`, `msg91`, `twilio`, `s3`, `sentry`. It first prints a preview: what the plugin provides, the routes, tables and
 env variables it brings, and every file it will change. Then:
 
 - on a terminal it asks `y/n`;
