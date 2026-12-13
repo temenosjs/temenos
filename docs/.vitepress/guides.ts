@@ -27,6 +27,16 @@ export const GROUPS: { text: string; pages: string[] }[] = [
       'time',
     ],
   },
+  {
+    text: 'Concepts',
+    pages: [
+      'philosophy',
+      'request-lifecycle',
+      'concepts-plugins',
+      'concepts-context',
+      'elysia-underneath',
+    ],
+  },
   { text: 'Errors', pages: ['errors', 'i18n'] },
   { text: 'Data', pages: ['database', 'columns', 'multi-tenancy'] },
   {
