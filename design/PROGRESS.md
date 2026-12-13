@@ -211,7 +211,8 @@ Exit: DESIGN §3/§10/§11/§12 updated, `tmn new` and `tmn doctor` know every p
 - [x] Docs content, plugins (2026-12-13): one page per official plugin, generated from its README and `tmn add` spec (`docs/reference/plugins/<name>`, sidebar by contract), and a Write and publish a plugin walk-through
 - [x] Docs content, operations (2026-12-13): Authorization (tested snippet), Deployment (no Dockerfile or deploy command exists, said so), Upgrading, FAQ, and a generated Changelog (unreleased changesets)
 - [x] Docs content, reference and recipes (2026-12-13): Route options (every macro, from `macros.ts`), MCP tools (generated from the server's tool list), Recipes (two tested: borrow once with an idempotency key, daily overdue digest with cron and mail)
-- [ ] Docs content still missing from the site map (`temenos-docs` skill, `references/structure.md`): site features: response block, "Since x.y" and "Copy page for AI" chips, version switcher
+- [x] Docs site features (2026-12-13): response block (any JSON answer with `statusCode` and `error` gets a "Response · 409 Conflict" header), page chips ("Copy page for AI" copies the guide as markdown written at build time next to the page; "Since x.y" from a `since:` front matter value, no page uses it yet). Not done: version switcher (one version exists; needed with the second release); chips sit above the title because the theme has no slot under it; "Copy page for AI" does not work in `docs:dev` (the markdown is written by the build)
+- [ ] Docs: look at every page in a browser (nobody has yet), fix what looks wrong
 - [ ] `0.1.0` on the `next` tag via `temenos-release` — only with the user's approval
 - [ ] Fix-up `0.x` releases from real usage
 - [ ] API review against DESIGN.md; freeze the plugin API

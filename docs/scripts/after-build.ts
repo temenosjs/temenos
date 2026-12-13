@@ -2,9 +2,9 @@
  * After `vitepress build`: puts `llms.txt` and `llms-full.txt` next to the pages, so an AI agent can
  * read the docs of this version at `<site>/llms.txt`. The same files ship in the npm package.
  */
-import { readdir, readFile } from 'node:fs/promises'
+import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { writeLlms } from '../../packages/temenos/scripts/llms'
+import { inlineIncludes, writeLlms } from '../../packages/temenos/scripts/llms'
 
 const docs = join(import.meta.dir, '..')
 const pkg = JSON.parse(
@@ -18,6 +18,12 @@ for (const name of await readdir(join(dist, 'guides'))) {
     (await readFile(join(dist, 'guides', name), 'utf8')).includes('include=snippets')
   )
     throw new Error(`guides/${name}: a snippet include was not resolved`)
+}
+// the markdown of every guide, snippets filled in, for the "Copy page for AI" button
+for (const name of await readdir(join(docs, 'guides'))) {
+  if (!name.endsWith('.md')) continue
+  const page = await readFile(join(docs, 'guides', name), 'utf8')
+  await writeFile(join(dist, 'guides', name), await inlineIncludes(page, docs))
 }
 await writeLlms(docs, join(docs, '.vitepress', 'dist'), pkg.version)
 console.log('llms.txt and llms-full.txt written to docs/.vitepress/dist')

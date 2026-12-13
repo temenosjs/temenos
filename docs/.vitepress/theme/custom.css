@@ -221,3 +221,61 @@ h3,
     animation: none !important;
   }
 }
+
+/* page meta chips under the title */
+.page-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 20px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--t-border);
+  border-radius: 999px;
+  background: var(--t-panel);
+  color: var(--t-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.chip-since {
+  background: var(--t-accent-bg);
+  border-color: transparent;
+  color: var(--t-accent);
+}
+.chip-button {
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    color 0.15s;
+}
+.chip-button:hover {
+  border-color: var(--t-accent);
+  color: var(--t-accent);
+}
+
+/* response block: a light header over a JSON answer */
+.response-block {
+  margin: 16px 0;
+  border: 1px solid var(--t-border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.response-block .response-head {
+  padding: 8px 16px;
+  background: var(--t-panel);
+  border-bottom: 1px solid var(--t-border);
+  color: var(--t-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.response-block .response-head b {
+  color: var(--t-text);
+}
+.response-block div[class*="language-"] {
+  margin: 0;
+  border-radius: 0;
+}

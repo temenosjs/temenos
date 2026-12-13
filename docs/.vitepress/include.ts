@@ -23,4 +23,18 @@ export function includeSnippets(md: MarkdownIt, docsDir: string) {
       token.content = `${region(path, readFileSync(file, 'utf8'), name)}\n`
     }
   })
+
+  // a JSON answer with `statusCode` and `error` gets a header: "Response · 409 Conflict"
+  const fence = md.renderer.rules.fence
+  md.renderer.rules.fence = (tokens, index, options, env, self) => {
+    const token = tokens[index]
+    const html = fence
+      ? fence(tokens, index, options, env, self)
+      : self.renderToken(tokens, index, options)
+    if (!token || token.info.trim().split(/\s/)[0] !== 'json') return html
+    const status = /"statusCode"\s*:\s*(\d{3})/.exec(token.content)?.[1]
+    const reason = /"error"\s*:\s*"([^"]+)"/.exec(token.content)?.[1]
+    if (!status || !reason) return html
+    return `<div class="response-block"><div class="response-head">Response · <b>${status} ${md.utils.escapeHtml(reason)}</b></div>${html}</div>`
+  }
 }
