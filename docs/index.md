@@ -8,7 +8,7 @@ hero:
   actions:
     - theme: brand
       text: Get started
-      link: /guides/create-app
+      link: /guides/installation
     - theme: alt
       text: Reference
       link: /reference/cli

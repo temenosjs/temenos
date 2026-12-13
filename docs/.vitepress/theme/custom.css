@@ -168,7 +168,9 @@ h3,
   margin-left: -1px;
   border-left: 2px solid transparent;
   border-radius: 0 6px 6px 0;
-  transition: background-color 0.15s, border-color 0.15s;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
 }
 .VPSidebarItem .indicator {
   display: none;

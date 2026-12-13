@@ -1,6 +1,17 @@
 /** The guides, grouped for the sidebar. A guide that is not listed here fails the build. */
 export const GROUPS: { text: string; pages: string[] }[] = [
-  { text: 'Get started', pages: ['create-app', 'cli', 'plugins'] },
+  {
+    text: 'Get started',
+    pages: [
+      'installation',
+      'tutorial',
+      'project-structure',
+      'build-with-ai',
+      'create-app',
+      'cli',
+      'plugins',
+    ],
+  },
   {
     text: 'Routes and requests',
     pages: [

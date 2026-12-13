@@ -83,7 +83,7 @@ export default defineConfig({
   themeConfig: {
     logo: { light: '/logo.svg', dark: '/logo-dark.svg', alt: 'Temenos' },
     nav: [
-      { text: 'Docs', link: '/guides/create-app', activeMatch: '^/guides/' },
+      { text: 'Docs', link: '/guides/installation', activeMatch: '^/guides/' },
       { text: 'Reference', link: '/reference/cli', activeMatch: '^/reference/(?!plugins)' },
       { text: 'Plugins', link: '/reference/plugins' },
     ],
