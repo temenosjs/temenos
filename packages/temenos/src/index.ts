@@ -22,6 +22,7 @@ export type { CacheOptions, ErrorResponses, ErrorsInput } from './elysia/macros'
 export { type DefineEnvOptions, defineEnv, type Env } from './env'
 export * from './errors'
 export { type EventDefinition, emit, event, type ListenerOptions, on } from './events'
+export { defineFlag, type FlagDefinition, flags } from './flags'
 export {
   type CircuitBreaker,
   type CircuitBreakerOptions,

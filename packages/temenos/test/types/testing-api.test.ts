@@ -4,7 +4,7 @@ import * as testing from '../../src/testing'
 import { type Override, testApp, testModule } from '../../src/testing'
 
 it('exports exactly the public testing API (runtime values)', () => {
-  expect(Object.keys(testing).sort()).toEqual(['testApp', 'testModule'])
+  expect(Object.keys(testing).sort()).toEqual(['memoryFlags', 'testApp', 'testModule'])
 })
 
 const app = createApp().use(

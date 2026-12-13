@@ -406,6 +406,25 @@ export interface PaymentsProvider {
   refund(id: string, options: { amount?: number }): Promise<Refund>
 }
 
+/** What a flag can be: on or off, or a string or number (a variant, a limit). */
+export type FlagValue = boolean | string | number
+
+/** Who is asking, so a rollout can treat people differently. Filled from the request when left out. */
+export interface FlagContext {
+  userId?: string
+  tenantId?: string
+  /** Anything else a provider's rules can use (plan, country). */
+  attributes?: Record<string, string | number | boolean>
+}
+
+export interface FlagsProvider {
+  /** The flag's value for this context, or `undefined` when the provider does not know the flag (the declared default is used). */
+  evaluate(
+    name: string,
+    context: FlagContext,
+  ): Promise<FlagValue | undefined> | FlagValue | undefined
+}
+
 export const Mail = contract<MailProvider, 'Mail'>('Mail')
 export const Sms = contract<SmsProvider, 'Sms'>('Sms')
 export const Storage = contract<StorageProvider, 'Storage'>('Storage')
@@ -417,3 +436,4 @@ export const Auth = contract<AuthProvider, 'Auth'>('Auth')
 export const Tracing = contract<TracingProvider, 'Tracing'>('Tracing')
 export const Search = contract<SearchProvider, 'Search'>('Search')
 export const Payments = contract<PaymentsProvider, 'Payments'>('Payments')
+export const Flags = contract<FlagsProvider, 'Flags'>('Flags')

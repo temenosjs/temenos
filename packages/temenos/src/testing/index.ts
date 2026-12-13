@@ -1,3 +1,4 @@
+export { memoryFlags } from '../flags'
 export type {
   FakeCache,
   FakeMail,

@@ -12,6 +12,7 @@ import {
   type Contract,
   type Database,
   type ErrorTracker,
+  type Flags,
   type ImplementationOf,
   Mail,
   type Payments,
@@ -53,6 +54,7 @@ export type Override = OverrideOf<
   | typeof Tracing
   | typeof Search
   | typeof Payments
+  | typeof Flags
 >
 
 /** Who a test request is logged in as: a user object, or just an id. */
