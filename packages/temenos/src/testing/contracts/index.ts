@@ -25,6 +25,8 @@ import type {
   ImplementationOf,
   MailProvider,
   QueueProvider,
+  SearchProvider,
+  SearchRequest,
   SmsProvider,
   StorageProvider,
 } from '../../plugins/contracts'
@@ -196,6 +198,175 @@ export function cacheContract(name: string, setup: ContractSetup<CacheProvider>)
       expect(await provider.increment(key, { ttl: 60 })).toBe(2) // does not extend the first lifetime
       await sleep(2200)
       expect(await provider.increment(key, { ttl: 60 })).toBe(1) // the first window is over
+    })
+  })
+}
+
+const BOOKS = [
+  { id: 'b1', title: 'Dune', author: 'Frank Herbert', genre: 'scifi', year: 1965, available: true },
+  {
+    id: 'b2',
+    title: 'Emma',
+    author: 'Jane Austen',
+    genre: 'classic',
+    year: 1815,
+    available: false,
+  },
+  {
+    id: 'b3',
+    title: 'Neuromancer',
+    author: 'William Gibson',
+    genre: 'scifi',
+    year: 1984,
+    available: true,
+  },
+  {
+    id: 'b4',
+    title: 'Persuasion',
+    author: 'Jane Austen',
+    genre: 'classic',
+    year: 1817,
+    available: true,
+  },
+  {
+    id: 'b5',
+    title: 'Foundation',
+    author: 'Isaac Asimov',
+    genre: 'scifi',
+    year: 1951,
+    available: false,
+  },
+]
+
+/** Search: documents go in, and come out by words, filters, sort, pages and facet counts. */
+export function searchContract(name: string, setup: ContractSetup<SearchProvider>) {
+  suite('Search', name, setup, (h) => {
+    const index = {
+      name: `books-${crypto.randomUUID().slice(0, 8)}`,
+      fields: {
+        title: 'text',
+        author: 'text',
+        genre: 'keyword',
+        year: 'number',
+        available: 'boolean',
+      },
+      sortable: ['year', 'title'],
+    } as const
+    const ask = (request: Partial<SearchRequest> = {}) =>
+      h().provider.query(index as never, {
+        q: '',
+        filter: {},
+        page: 1,
+        limit: 20,
+        facets: [],
+        ...request,
+      })
+    const ids = (r: { hits: { id: string }[] }) => r.hits.map((x) => x.id).sort()
+
+    it('creates the index again without harm, and an empty index has no hits', async () => {
+      await h().provider.ensureIndex(index as never)
+      await h().provider.ensureIndex(index as never)
+      expect(await ask()).toMatchObject({ hits: [], total: 0 })
+    })
+
+    it('stores documents and gives them back whole, extra fields included', async () => {
+      await h().provider.upsert(
+        index as never,
+        [
+          ...BOOKS.map((b) => ({ ...b })),
+          { ...BOOKS[0], id: 'b6', title: 'Dune Messiah', note: 'sequel' },
+        ] as never,
+      )
+      const all = await ask()
+      expect(all.total).toBe(6)
+      expect(all.hits.find((x) => x.id === 'b6')).toMatchObject({
+        title: 'Dune Messiah',
+        note: 'sequel',
+        year: 1965,
+        available: true,
+      })
+    })
+
+    it('finds by words in any text field, ignoring case', async () => {
+      expect(ids(await ask({ q: 'austen' }))).toEqual(['b2', 'b4'])
+      expect(ids(await ask({ q: 'NEUROMANCER' }))).toEqual(['b3'])
+      expect((await ask({ q: 'zzzzqqq' })).total).toBe(0)
+    })
+
+    it('filters by exact value, list, boolean and range, and all together', async () => {
+      expect(ids(await ask({ filter: { genre: 'classic' } }))).toEqual(['b2', 'b4'])
+      expect(ids(await ask({ filter: { genre: ['classic', 'scifi'] } }))).toHaveLength(6)
+      expect(ids(await ask({ filter: { available: false } }))).toEqual(['b2', 'b5'])
+      expect(ids(await ask({ filter: { year: { gte: 1900, lte: 1970 } } }))).toEqual([
+        'b1',
+        'b5',
+        'b6',
+      ])
+      expect(ids(await ask({ filter: { year: { gt: 1965 } } }))).toEqual(['b3'])
+      expect(ids(await ask({ filter: { year: { lt: 1817 } } }))).toEqual(['b2'])
+      expect(ids(await ask({ q: 'jane', filter: { genre: 'classic', available: true } }))).toEqual([
+        'b4',
+      ])
+    })
+
+    it('sorts ascending and descending, by a number and by a sortable text field', async () => {
+      const older = { year: { lt: 1965 } }
+      const order = async (request: Partial<SearchRequest>) =>
+        (await ask(request)).hits.map((x) => x.id)
+      expect(await order({ filter: older, sort: { field: 'year', desc: false } })).toEqual([
+        'b2',
+        'b4',
+        'b5',
+      ])
+      expect(await order({ filter: older, sort: { field: 'year', desc: true } })).toEqual([
+        'b5',
+        'b4',
+        'b2',
+      ])
+      expect(
+        await order({ filter: { genre: 'classic' }, sort: { field: 'title', desc: false } }),
+      ).toEqual(['b2', 'b4'])
+      expect(
+        await order({ filter: { genre: 'classic' }, sort: { field: 'title', desc: true } }),
+      ).toEqual(['b4', 'b2'])
+    })
+
+    it('pages: total counts every match, and pages do not overlap', async () => {
+      const first = await ask({ sort: { field: 'year', desc: true }, page: 1, limit: 4 })
+      const second = await ask({ sort: { field: 'year', desc: true }, page: 2, limit: 4 })
+      expect(first.total).toBe(6)
+      expect(second.total).toBe(6)
+      expect(first.hits).toHaveLength(4)
+      expect(second.hits).toHaveLength(2)
+      expect(new Set([...first.hits, ...second.hits].map((x) => x.id)).size).toBe(6)
+    })
+
+    it('counts matches by a keyword field, over the filtered results', async () => {
+      expect((await ask({ facets: ['genre'] })).facets).toEqual({ genre: { scifi: 4, classic: 2 } })
+      expect((await ask({ facets: ['genre'], filter: { available: true } })).facets).toEqual({
+        genre: { scifi: 3, classic: 1 },
+      })
+    })
+
+    it('replaces a document with the same id (fields it no longer has are gone) and removes by id', async () => {
+      await h().provider.upsert(
+        index as never,
+        [
+          {
+            id: 'b6',
+            title: 'Dune Messiah',
+            author: 'Frank Herbert',
+            genre: 'scifi',
+            year: 1969,
+            available: true,
+          },
+        ] as never,
+      )
+      const replaced = (await ask({ q: 'messiah' })).hits[0] as Record<string, unknown>
+      expect(replaced).toMatchObject({ id: 'b6', year: 1969 })
+      expect(replaced.note).toBeUndefined()
+      await h().provider.remove(index as never, ['b6', 'b2', 'never-there'])
+      expect(ids(await ask())).toEqual(['b1', 'b3', 'b4', 'b5'])
     })
   })
 }

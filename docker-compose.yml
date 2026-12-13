@@ -72,3 +72,13 @@ services:
   memcached:
     image: memcached:1.6
     ports: ["11219:11211"]
+  meilisearch:
+    image: getmeili/meilisearch:latest
+    environment:
+      MEILI_MASTER_KEY: temenos-test-master-key
+      MEILI_NO_ANALYTICS: "true"
+    ports: ["7701:7700"]
+  typesense:
+    image: typesense/typesense:30.2
+    command: --data-dir /tmp --api-key=temenos-test-key
+    ports: ["8109:8108"]

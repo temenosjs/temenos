@@ -88,6 +88,8 @@ const PATHS = {
   '@temenos/prisma': 'plugins/prisma/src/index.ts',
   '@temenos/api-keys': 'plugins/api-keys/src/index.ts',
   '@temenos/opentelemetry': 'plugins/opentelemetry/src/index.ts',
+  '@temenos/meilisearch': 'plugins/meilisearch/src/index.ts',
+  '@temenos/typesense': 'plugins/typesense/src/index.ts',
   '@temenos/oauth': 'plugins/oauth/src/index.ts',
   '@temenos/better-auth': 'plugins/better-auth/src/index.ts',
   '@temenos/jwt': 'plugins/jwt/src/index.ts',

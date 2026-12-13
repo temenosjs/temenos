@@ -296,6 +296,63 @@ export interface TracingProvider {
   active(): { traceId: string; spanId: string } | undefined
 }
 
+/**
+ * How a field of a search index is used. `text` is searched with typo tolerance; `keyword` is an
+ * exact value (a genre, a status) you filter and count by; `number` filters by range and sorts;
+ * `boolean` filters.
+ */
+export type IndexFieldType = 'text' | 'keyword' | 'number' | 'boolean'
+
+/** A search index: its name and which fields are used for what. Make one with `defineIndex()`. */
+export interface IndexDefinition {
+  readonly name: string
+  readonly fields: Readonly<Record<string, IndexFieldType>>
+  /** Fields a query can sort by: every `number` field, plus the ones named in `defineIndex`. */
+  readonly sortable: readonly string[]
+}
+
+/** What goes into an index: an `id` and the fields. Fields not declared in the index are stored and returned, not searched. */
+export type SearchDocument = { id: string } & Record<string, unknown>
+
+/** A value to filter by: equal to it, equal to any of a list, or within a range. */
+export type FilterValue =
+  | string
+  | number
+  | boolean
+  | readonly (string | number)[]
+  | { gt?: number; gte?: number; lt?: number; lte?: number }
+
+/** A search, as the providers get it: every default already filled in and every field checked. */
+export interface SearchRequest {
+  /** The words to look for; empty means everything. */
+  q: string
+  filter: Record<string, FilterValue>
+  sort?: { field: string; desc: boolean }
+  /** 1-based. */
+  page: number
+  limit: number
+  /** `keyword` fields to count the results by. */
+  facets: string[]
+}
+
+export interface SearchResponse<T = SearchDocument> {
+  hits: T[]
+  /** How many documents match (all pages). */
+  total: number
+  /** For each requested facet, how many matches have each value. */
+  facets: Record<string, Record<string, number>>
+}
+
+export interface SearchProvider {
+  /** Creates the index (or brings an existing one in line with `index`). Safe to repeat. */
+  ensureIndex(index: IndexDefinition): Promise<void>
+  /** Adds or replaces documents by `id`. Resolves when they can be searched. */
+  upsert(index: IndexDefinition, documents: SearchDocument[]): Promise<void>
+  /** Removes documents by id; an id that is not there is fine. */
+  remove(index: IndexDefinition, ids: string[]): Promise<void>
+  query(index: IndexDefinition, request: SearchRequest): Promise<SearchResponse>
+}
+
 export const Mail = contract<MailProvider, 'Mail'>('Mail')
 export const Sms = contract<SmsProvider, 'Sms'>('Sms')
 export const Storage = contract<StorageProvider, 'Storage'>('Storage')
@@ -305,3 +362,4 @@ export const ErrorTracker = contract<ErrorTrackerProvider, 'ErrorTracker'>('Erro
 export const Database = contract<DatabaseProvider, 'Database'>('Database')
 export const Auth = contract<AuthProvider, 'Auth'>('Auth')
 export const Tracing = contract<TracingProvider, 'Tracing'>('Tracing')
+export const Search = contract<SearchProvider, 'Search'>('Search')

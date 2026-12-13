@@ -1,0 +1,19 @@
+# @temenos/meilisearch
+
+Full-text search for Temenos in [Meilisearch](https://www.meilisearch.com), through its REST API (no SDK).
+
+```bash
+tmn add meilisearch     # or: bun add @temenos/meilisearch
+```
+
+```ts
+import { meilisearch } from '@temenos/meilisearch'
+
+export const app = createApp().use(meilisearch({ prefix: 'library-' })).use(bookModule)
+```
+
+- `MEILISEARCH_URL` and `MEILISEARCH_API_KEY` (or the `url` option). Options: `prefix`, `wait` (default `true`: a write returns when its task finished), `timeout`.
+- Provides the `Search` contract: `search.query/upsert/remove`, `indexOn`, `removeOn`.
+- Creates each index with searchable, filterable and sortable fields from `defineIndex`.
+
+See the [search guide](../../docs/guides/search.md).

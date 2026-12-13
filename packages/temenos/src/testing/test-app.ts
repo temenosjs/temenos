@@ -15,6 +15,7 @@ import {
   type ImplementationOf,
   Mail,
   Queue,
+  type Search,
   Sms,
   Storage,
   type Tracing,
@@ -49,6 +50,7 @@ export type Override = OverrideOf<
   | typeof ErrorTracker
   | typeof Database
   | typeof Tracing
+  | typeof Search
 >
 
 /** Who a test request is logged in as: a user object, or just an id. */

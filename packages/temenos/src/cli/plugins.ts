@@ -32,6 +32,7 @@ export interface PluginSpec {
     | 'Storage'
     | 'ErrorTracker'
     | 'Tracing'
+    | 'Search'
   /** Other plugins that must be added first. */
   needs?: readonly string[]
   /** The function the plugin exports, and the expression `.use()`d in `src/app.ts`. */
@@ -352,6 +353,40 @@ export const PLUGINS: readonly PluginSpec[] = [
     position: 'before-modules',
     dependencies: { '@temenos/memcached': '^0', memjs: '^1.3' },
     env: [{ name: 'MEMCACHED_SERVERS', example: 'localhost:11211' }],
+    adds: {},
+  },
+  {
+    name: 'meilisearch',
+    package: '@temenos/meilisearch',
+    summary: 'Full-text search in Meilisearch (search.query, indexOn, removeOn)',
+    provides: 'Search',
+    call: 'meilisearch',
+    use: 'meilisearch()',
+    position: 'before-modules',
+    dependencies: { '@temenos/meilisearch': '^0' },
+    env: [
+      { name: 'MEILISEARCH_URL', example: 'http://localhost:7700' },
+      {
+        name: 'MEILISEARCH_API_KEY',
+        example: '',
+        comment: 'the master key or a key with search and write rights',
+      },
+    ],
+    adds: {},
+  },
+  {
+    name: 'typesense',
+    package: '@temenos/typesense',
+    summary: 'Full-text search in Typesense (search.query, indexOn, removeOn)',
+    provides: 'Search',
+    call: 'typesense',
+    use: 'typesense()',
+    position: 'before-modules',
+    dependencies: { '@temenos/typesense': '^0' },
+    env: [
+      { name: 'TYPESENSE_URL', example: 'http://localhost:8108' },
+      { name: 'TYPESENSE_API_KEY', example: '' },
+    ],
     adds: {},
   },
   {

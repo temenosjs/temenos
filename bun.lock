@@ -213,6 +213,18 @@
         "temenos": "^0",
       },
     },
+    "plugins/meilisearch": {
+      "name": "@temenos/meilisearch",
+      "version": "0.0.0",
+      "devDependencies": {
+        "elysia": "^1.4.32",
+        "temenos": "workspace:*",
+      },
+      "peerDependencies": {
+        "elysia": "^1.4",
+        "temenos": "^0",
+      },
+    },
     "plugins/memcached": {
       "name": "@temenos/memcached",
       "version": "0.0.0",
@@ -412,6 +424,18 @@
     },
     "plugins/twilio": {
       "name": "@temenos/twilio",
+      "version": "0.0.0",
+      "devDependencies": {
+        "elysia": "^1.4.32",
+        "temenos": "workspace:*",
+      },
+      "peerDependencies": {
+        "elysia": "^1.4",
+        "temenos": "^0",
+      },
+    },
+    "plugins/typesense": {
+      "name": "@temenos/typesense",
       "version": "0.0.0",
       "devDependencies": {
         "elysia": "^1.4.32",
@@ -903,6 +927,8 @@
 
     "@temenos/kysely": ["@temenos/kysely@workspace:plugins/kysely"],
 
+    "@temenos/meilisearch": ["@temenos/meilisearch@workspace:plugins/meilisearch"],
+
     "@temenos/memcached": ["@temenos/memcached@workspace:plugins/memcached"],
 
     "@temenos/mongodb": ["@temenos/mongodb@workspace:plugins/mongodb"],
@@ -932,6 +958,8 @@
     "@temenos/sqs": ["@temenos/sqs@workspace:plugins/sqs"],
 
     "@temenos/twilio": ["@temenos/twilio@workspace:plugins/twilio"],
+
+    "@temenos/typesense": ["@temenos/typesense@workspace:plugins/typesense"],
 
     "@tokenizer/inflate": ["@tokenizer/inflate@0.6.1", "", { "dependencies": { "debug": "^4.4.3", "strtok3": "^10.8.0", "token-types": "^6.2.0" } }, "sha512-EuqSyHdOXN61cc5/rsW6uUn1TJZJGZr56jlkUbsLwVJ6uHgvwQyFkYfOCf+zzPFAYjftPk1WeJnEhpLVvzbm1A=="],
 

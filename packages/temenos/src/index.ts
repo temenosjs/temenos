@@ -50,6 +50,15 @@ export { type MailTemplate, mail, mailTemplate, type PlainMail, type TemplateMai
 export * from './plugins'
 export { type RoutesOptions, routes } from './routes/routes'
 export { t } from './schemas/t'
+export {
+  defineIndex,
+  type IndexOptions,
+  indexOn,
+  removeOn,
+  type SearchQuery,
+  type SearchResult,
+  search,
+} from './search'
 export type { Size } from './size'
 export { type SmsMessage, sms } from './sms'
 export { type PutOptions, type StoredObject, storage } from './storage'

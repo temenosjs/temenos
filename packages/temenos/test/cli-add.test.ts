@@ -329,6 +329,21 @@ describe('an app grown with tmn add compiles', () => {
     expect((await typecheck(dir)).text.trim()).toBe('')
   }, 60_000)
 
+  it.each(['meilisearch', 'typesense'])(
+    '%s: wired in, one Search provider only',
+    async (name) => {
+      const dir = await bare()
+      expect(code(await add(dir, name))).toBeUndefined()
+      expect(await read(dir, 'src/app.ts')).toContain(`.use(${name}())`)
+      expect(await read(dir, '.env.example')).toContain(
+        name === 'typesense' ? 'TYPESENSE_API_KEY' : 'MEILISEARCH_URL',
+      )
+      expect((await typecheck(dir)).text.trim()).toBe('')
+      expect(code(await add(dir, name === 'typesense' ? 'meilisearch' : 'typesense'))).toBeTruthy()
+    },
+    60_000,
+  )
+
   it('JWT on its own', async () => {
     const dir = await bare()
     await add(dir, 'jwt')
