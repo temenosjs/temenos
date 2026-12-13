@@ -3,7 +3,7 @@ export { type FilesTable, filesTable } from './files'
 export { type FromTableOptions, fromTable } from './from-table'
 export { type OutboxTable, outboxTable } from './outbox'
 export { type ListQueryValues, type Page, type PaginateOptions, paginate } from './paginate'
-export { type DrizzleClient, type DrizzleOptions, drizzle } from './plugin'
+export { type DrizzleClient, type DrizzleOptions, drizzle, type TenantOptions } from './plugin'
 export {
   type AccessRule,
   type Operation,

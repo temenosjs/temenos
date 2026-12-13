@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { TemenosConfigError } from '../errors/config-error'
+import { assertTenantId } from '../tenant/validate'
 
 /**
  * The logged-in user. Apps extend it in their own code:
@@ -127,7 +128,7 @@ export function hasWritten(): boolean {
  * change to the user inside is seen outside too; the replaced fields are untouched afterwards.
  */
 export function withContextOverride<T>(
-  patch: Partial<Pick<RequestContext, 'tx' | 'outbox' | 'commit'>>,
+  patch: Partial<Pick<RequestContext, 'tx' | 'outbox' | 'commit' | 'tenantId'>>,
   fn: () => T,
 ): T {
   const ctx = requireContext('withContextOverride()')
@@ -139,6 +140,20 @@ export function withContextOverride<T>(
 
 export function setUser(user: AuthUser | null): void {
   rootContext(requireContext('setUser()')).user = user
+}
+
+/** The tenant of this request or job, or `null` when it has none. */
+export function currentTenant(): string | null {
+  return storage.getStore()?.tenantId ?? null
+}
+
+/**
+ * Runs `fn` as `tenantId`'s: `currentTenant()` answers it inside, then goes back. For jobs, scripts and
+ * tests; a request gets its tenant from `createApp({ tenant })`. Needs a request or job run (or
+ * `runWithContext`).
+ */
+export function withTenant<T>(tenantId: string, fn: () => T): T {
+  return withContextOverride({ tenantId: assertTenantId(tenantId) }, fn)
 }
 
 export function setTenant(tenantId: string | null): void {

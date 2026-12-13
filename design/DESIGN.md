@@ -367,7 +367,13 @@ export const db = database(drizzle({ client: new SQL(env.DATABASE_URL), schema }
   wrapped with `database()`, so their writes join an open `transaction()`.
 - `tmn db generate | migrate | seed | studio` delegate to the provider (drizzle-kit).
 - `doctor` warns about dangerous migrations (dropping used columns, locking large tables).
-- Multi-tenancy (later): contracts accept an optional `tenantId` from request context from day one.
+- Multi-tenancy (ADR-078 follow-up, approved 2026-12-12): `createApp({ tenant })` finds the tenant of each request
+  (`tenantFromHeader`, `tenantFromSubdomain`, `tenantFromUser`, or a function) and keeps it in the request context;
+  `currentTenant()`, `withTenant(id, fn)` (jobs, scripts) and `requireTenant()` read and set it. A tenant id is
+  letters, digits, `_` and `-`, up to 64 characters (`400 INVALID_TENANT` otherwise). Isolation is the database
+  plugin's: `drizzle(db, { tenant: { rls, schema } })` sets a transaction-local Postgres setting (row-level security,
+  with `tenantId()` and `tenantPolicy()`) and/or `search_path` (schema per tenant) at the start of each tenant's
+  `transaction()`. Without a tenant, or outside `transaction()`, nothing is set and a tenant's tables show no rows.
 
 ## 12. Auth and authorization
 

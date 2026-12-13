@@ -1,6 +1,7 @@
 export {
   type AuthUser,
   type ContextInit,
+  currentTenant,
   currentUser,
   enterContext,
   getContext,
@@ -15,5 +16,6 @@ export {
   setTenant,
   setUser,
   withContextOverride,
+  withTenant,
 } from './context'
 export { generateRequestId, resolveRequestId } from './request-id'

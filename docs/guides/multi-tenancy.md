@@ -1,0 +1,72 @@
+# Multi-tenancy
+
+One app and one database can serve several customers (tenants) whose data must never mix. Temenos finds the
+tenant of each request, and the database plugin makes Postgres enforce the separation, so a forgotten `where`
+cannot leak another tenant's rows.
+
+## Find the tenant
+
+```ts
+import { createApp, tenantFromHeader } from 'temenos'
+
+export const app = createApp({ tenant: tenantFromHeader('x-tenant-id') })
+```
+
+| Resolver | The tenant is |
+|---|---|
+| `tenantFromHeader(name = 'x-tenant-id')` | a request header |
+| `tenantFromSubdomain({ base })` | `acme` in `acme.library.example.com` (with `base: 'library.example.com'`) |
+| `tenantFromUser(field = 'tenantId')` | a field of the logged-in user |
+| your own function | `(request, user) => string \| null`, sync or async |
+
+A tenant id is letters, digits, `_` and `-`, up to 64 characters; anything else is `400 INVALID_TENANT`. A request
+with no tenant carries on without one. `currentTenant()` answers the tenant (or `null`) anywhere in the request,
+`requireTenant()` answers it or throws `400 TENANT_REQUIRED`, and `withTenant('acme', fn)` runs a job or a script as
+a tenant.
+
+Anything a header says is the client's word: with `tenantFromHeader`, add a guard that checks the user belongs
+to that tenant, or use `tenantFromUser` / `tenantFromSubdomain` behind your own login.
+
+## Row-level security (Postgres)
+
+Every table of tenant data gets a `tenantId()` column and a `tenantPolicy()`:
+
+```ts
+import { tenantId, tenantPolicy } from '@temenos/drizzle/columns'
+
+export const loans = pgTable(
+  'loans',
+  { id: serial('id').primaryKey(), tenantId: tenantId(), bookId: integer('book_id').notNull() },
+  () => [tenantPolicy()],
+).enableRLS()
+```
+
+```ts
+app.use(drizzle(db, { tenant: { rls: true } }))
+```
+
+`tmn db generate` writes the table, `ENABLE ROW LEVEL SECURITY` and the policy. At the start of every tenant's
+`transaction()` the plugin sets `app.tenant_id` for that transaction only; the policy shows and accepts only rows
+whose `tenant_id` matches it, and the column fills itself on insert, so your code never writes it.
+
+Three things to get right:
+
+- **Run tenant queries inside `transaction()`.** The setting lives in the transaction. A query outside one, or a
+  request with no tenant, matches no row (and an insert fails): the failure is empty, never someone else's data.
+- **Connect as a role that does not own the tables.** A table's owner and any superuser skip row-level
+  security. Run migrations as the owner and give the app's role `select, insert, update, delete`.
+- Reads that need every tenant's rows (a platform report) use a separate connection or role on purpose.
+
+## Schema per tenant
+
+```ts
+app.use(drizzle(db, { tenant: { schema: (id) => `t_${id}` } }))
+```
+
+Each tenant's transaction runs with `search_path` set to that schema (then `public`), so the same table names
+resolve to the tenant's own tables. Creating a tenant's schema and running migrations in it is yours to do (for
+example in an onboarding job); a tenant with no schema gets an error, not another tenant's data. The name must be a
+plain identifier. Both options can be used together.
+
+Row-level security and schema per tenant are Postgres only; MySQL and SQLite apps keep `currentTenant()` and write
+their own `where`.

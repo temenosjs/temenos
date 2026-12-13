@@ -2,6 +2,7 @@ import { type Duration, toMilliseconds } from '../duration'
 import { TemenosConfigError } from '../errors/config-error'
 import { LEVELS } from '../logger/logger'
 import { type Size, toBytes } from '../size'
+import type { TenantResolver } from '../tenant'
 
 /** `docs` settings of `createApp()`. */
 export interface DocsOptions {
@@ -125,6 +126,12 @@ export interface SecurityOptions {
 
 /** Options of `createApp()`. */
 export interface CreateAppOptions {
+  /**
+   * Finds the tenant of each request, for apps that serve several customers from one database
+   * (`tenantFromHeader()`, `tenantFromSubdomain()`, `tenantFromUser()`, or your own function).
+   * `currentTenant()` then answers it, and a database plugin given `tenant` isolates their data.
+   */
+  tenant?: TenantResolver
   /**
    * IANA timezone of the business, for `temenos/time` and cron schedules.
    * Default `'UTC'`.

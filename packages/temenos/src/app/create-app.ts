@@ -13,6 +13,7 @@ import { responseDefaults } from '../elysia/response'
 import { securityDefaults } from '../elysia/security'
 import { installSignalHandlers } from '../elysia/shutdown'
 import { storageRoute } from '../elysia/storage-route'
+import { resolveTenant } from '../elysia/tenant'
 import { requestTimeout } from '../elysia/timeout'
 import { validationDefaults } from '../elysia/validation'
 import { flaggedKeysOf } from '../logger/flagged'
@@ -37,6 +38,7 @@ export function createApp(options: CreateAppOptions = {}) {
   const config = resolveConfig(options)
   const base = new Elysia().use(requestContext).use(requestTimeout).use(responseDefaults)
   const app = resolveUser(validationDefaults(base)).use(errorHandler)
+  if (options.tenant) resolveTenant(app, options.tenant)
   const flagged = flaggedKeysOf(app)
   const logger = createLogger({
     level: config.logger.level,

@@ -1,6 +1,7 @@
 import { type SQL, sql } from 'drizzle-orm'
-import { cron, Database, definePlugin, provider, storage } from 'temenos'
+import { cron, currentTenant, Database, definePlugin, provider, storage } from 'temenos'
 import { postgresClassifier } from './classify'
+import { TENANT_SETTING } from './columns/tenant'
 import { type FilesTable, filesStore } from './files'
 import { type OutboxTable, outboxStore } from './outbox'
 
@@ -12,6 +13,21 @@ export interface DrizzleClient {
   readonly _?: { readonly fullSchema?: Record<string, unknown> }
 }
 
+/** How `drizzle()` keeps tenants apart: either or both. */
+export interface TenantOptions {
+  /**
+   * Row-level security: each transaction of a tenant's request sets the Postgres setting the policies
+   * read (`app.tenant_id`, or the name given), so tables with `tenantId()` and `tenantPolicy()` show
+   * only that tenant's rows. `true` uses the default setting name.
+   */
+  rls?: boolean | string
+  /**
+   * Schema per tenant: each transaction of a tenant's request runs with `search_path` set to that
+   * tenant's schema (then `public`). Return a plain name such as `` `t_${id}` ``.
+   */
+  schema?: (tenantId: string) => string
+}
+
 /** Options of `drizzle()`. */
 export interface DrizzleOptions {
   /**
@@ -19,6 +35,11 @@ export interface DrizzleOptions {
    * with your data and survive a crash; without it they are delivered from memory only.
    */
   outbox?: OutboxTable
+  /**
+   * Keeps tenants' data apart (needs `createApp({ tenant })`). It takes effect inside `transaction()`:
+   * run a tenant's queries there. Without a tenant nothing is set, so a tenant's tables show no rows.
+   */
+  tenant?: TenantOptions
   /**
    * The table made by `filesTable()`. With it every stored file gets a row (owner, size, type), and
    * files that were stored but never kept are deleted after 24 hours.
@@ -34,6 +55,25 @@ function explainNoTransactions(error: unknown): never {
       { cause: error },
     )
   throw error
+}
+
+const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/
+
+/** Applies the tenant to a transaction that just began; both settings end with the transaction. */
+async function scopeToTenant(tx: DrizzleClient, options: TenantOptions, tenant: string) {
+  if (options.rls) {
+    const setting = options.rls === true ? TENANT_SETTING : options.rls
+    await tx.execute(sql`select set_config(${setting}, ${tenant}, true)`)
+  }
+  if (options.schema) {
+    const name = options.schema(tenant)
+    if (!IDENTIFIER.test(name)) {
+      throw new Error(
+        `drizzle({ tenant: { schema } }) returned "${name}", which is not a plain schema name`,
+      )
+    }
+    await tx.execute(sql.raw(`set local search_path to "${name}", public`))
+  }
 }
 
 /** Files stored but not kept (their transaction rolled back, or `storage.keep` was never called) older than this are deleted. */
@@ -66,10 +106,17 @@ export function drizzle(db: DrizzleClient, options: DrizzleOptions = {}) {
       provide(Database, {
         client: db,
         // a Drizzle transaction's own `.transaction()` opens a savepoint
-        transaction: (fn, outer) =>
-          Promise.resolve(((outer as DrizzleClient | undefined) ?? db).transaction(fn)).catch(
-            explainNoTransactions,
-          ),
+        transaction: (fn, outer) => {
+          const tenant = outer === undefined ? currentTenant() : null
+          const open =
+            tenant !== null && options.tenant
+              ? db.transaction(async (tx) => {
+                  await scopeToTenant(tx as DrizzleClient, options.tenant as TenantOptions, tenant)
+                  return fn(tx)
+                })
+              : ((outer as DrizzleClient | undefined) ?? db).transaction(fn)
+          return Promise.resolve(open).catch(explainNoTransactions)
+        },
         ping,
         // a transaction-level advisory lock: held until `work` ends, released even if it throws
         async tryLock(key, work) {
