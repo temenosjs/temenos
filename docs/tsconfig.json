@@ -35,7 +35,11 @@
       "@temenos/gcs": ["../plugins/gcs/src/index.ts"],
       "@temenos/azure-blob": ["../plugins/azure-blob/src/index.ts"],
       "@temenos/jwt": ["../plugins/jwt/src/index.ts"],
-      "@temenos/drizzle/columns": ["../plugins/drizzle/src/columns/index.ts"]
+      "@temenos/drizzle/columns": ["../plugins/drizzle/src/columns/index.ts"],
+      "@temenos/drizzle/mysql": ["../plugins/drizzle/src/mysql/index.ts"],
+      "@temenos/drizzle/mysql/columns": ["../plugins/drizzle/src/mysql/columns/index.ts"],
+      "@temenos/drizzle/sqlite": ["../plugins/drizzle/src/sqlite/index.ts"],
+      "@temenos/drizzle/sqlite/columns": ["../plugins/drizzle/src/sqlite/columns/index.ts"]
     }
   },
   "include": ["snippets", "scripts"]
