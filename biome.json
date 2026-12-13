@@ -5,6 +5,7 @@
       "**",
       "!**/dist",
       "!docs/reference",
+      "!docs/.vitepress/theme/*.vue",
       "!docs/.vitepress/cache",
       "!tools/typedoc/entries",
       "!plugins/prisma/test/fixtures/generated",
