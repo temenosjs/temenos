@@ -11,7 +11,7 @@ exists, read the kit in node_modules/temenos/ai) to build this. Do not ask quest
 
 - Temenos is installed in this folder from local packages (it is not on npm yet). Wherever a skill says
   `bunx temenos@latest`, run `bunx tmn` from this folder instead.
-- Create the app in `apps/library-api` (`bunx tmn new apps/library-api ...`), then run `bun install` in this folder.
+- Create the app in `apps/library-api` (`bunx temenos new apps/library-api ...`), then run `bun install` in this folder.
 - Postgres is running; the connection string for the app's `.env` is in `DATABASE_URL.txt`. Do not use another database.
 - Resend: put any placeholder value in `RESEND_API_KEY`; nothing is sent for real.
 - The work is done when `bunx tmn doctor` is clean and `bun test` passes in the app, with tests you wrote for every rule.

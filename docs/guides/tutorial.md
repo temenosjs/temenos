@@ -5,7 +5,7 @@ You will build a small library API in about half an hour: a list of books anyone
 Before you start, create an app as in [Install Temenos](/guides/installation), with a JWT login and no database so there is nothing else to set up:
 
 ```bash
-bunx tmn new library-api --database none --auth jwt --queue none --yes
+bunx temenos new library-api --database none --auth jwt --queue none --yes
 cd library-api && bun install && cp .env.example .env
 ```
 

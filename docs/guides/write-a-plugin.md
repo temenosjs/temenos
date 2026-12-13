@@ -5,7 +5,7 @@ Package an integration so any Temenos app can add it with `.use()`: a provider f
 ## 1. Create the package
 
 ```bash
-bunx tmn new plugin fines
+bunx temenos new plugin fines
 cd temenos-plugin-fines
 bun install
 bun test

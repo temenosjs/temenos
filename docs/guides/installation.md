@@ -10,13 +10,13 @@ You need Bun, and one command creates a working app. This page takes you from no
 ## Create the app
 
 ```bash
-bunx tmn new library-api
+bunx temenos new library-api
 ```
 
 On a terminal, `tmn new` asks six questions: database, authentication, background jobs, cache, email and schema library. Add `--yes` to take every default, or pass flags to answer them up front:
 
 ```bash
-bunx tmn new library-api --database postgres --auth jwt --queue none --yes
+bunx temenos new library-api --database postgres --auth jwt --queue none --yes
 ```
 
 The folder name is the app name: lower-case letters, digits and `-`. A folder that already has files in it is refused. [The CLI guide](/guides/cli) lists every choice and flag.

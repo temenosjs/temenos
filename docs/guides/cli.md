@@ -16,9 +16,9 @@ Creates an app: the fixed layout, the plugins you choose wired into `src/app.ts`
 `.env.example`, and a test that boots the app and checks `/health`.
 
 ```bash
-bunx tmn new library-api            # asks, on a terminal
-bunx tmn new library-api --yes      # takes every default, no questions
-bunx tmn new library-api --database postgres --auth jwt --queue none --mail resend --json
+bunx temenos new library-api            # asks, on a terminal
+bunx temenos new library-api --yes      # takes every default, no questions
+bunx temenos new library-api --database postgres --auth jwt --queue none --mail resend --json
 ```
 
 | Question | Flag | Choices (default first) |
