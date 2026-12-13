@@ -393,6 +393,53 @@ async function sharedStateCheck(root: string): Promise<Check> {
   }
 }
 
+/**
+ * Services the code calls that need a provider to do real work: payments always (there is no
+ * stand-in), search and realtime messages only work in this process's memory without one.
+ */
+async function providersCheck(root: string, srcDir: string): Promise<Check> {
+  const pkgFile = join(root, 'package.json')
+  const pkg = existsSync(pkgFile)
+    ? (JSON.parse(await readFile(pkgFile, 'utf8')) as Record<string, Record<string, string>>)
+    : {}
+  const installed = { ...pkg.dependencies, ...pkg.devDependencies }
+  const has = (...names: string[]) => names.some((name) => installed[name])
+  const used = { payments: false, search: false, realtime: false }
+  for (const source of await readSources(srcDir)) {
+    if (source.kind === 'test') continue
+    const text = await readFile(source.file, 'utf8').catch(() => '')
+    if (!/from ['"]temenos['"]/.test(text)) continue
+    if (/\bpayments\s*\.\s*(checkout|get|refund)\s*\(/.test(text)) used.payments = true
+    if (/\bsearch\s*\.\s*(query|upsert|remove)\s*\(|\b(indexOn|removeOn)\s*\(/.test(text))
+      used.search = true
+    if (/\brealtime\s*\.\s*(publish|stream)\s*\(/.test(text)) used.realtime = true
+  }
+  const errors: string[] = []
+  const warnings: string[] = []
+  if (used.payments && !has('@temenos/stripe', '@temenos/razorpay'))
+    errors.push(
+      "the code calls payments.* but no payments plugin is installed: run 'tmn add stripe' or 'tmn add razorpay'",
+    )
+  if (used.search && !has('@temenos/meilisearch', '@temenos/typesense'))
+    warnings.push(
+      "search runs in this process's memory (lost on restart, not shared): run 'tmn add meilisearch' or 'tmn add typesense' for production",
+    )
+  if (used.realtime)
+    warnings.push(
+      'realtime messages are delivered inside one process: with more than one instance a browser hears only what its own instance publishes',
+    )
+  if (errors.length > 0) return { id: 'providers', status: 'error', message: errors.join('; ') }
+  if (warnings.length > 0) return { id: 'providers', status: 'warn', message: warnings.join('; ') }
+  return {
+    id: 'providers',
+    status: used.payments || used.search || used.realtime ? 'ok' : 'skipped',
+    message:
+      used.payments || used.search || used.realtime
+        ? 'every service the code calls has the provider it needs'
+        : 'no payments, search or realtime calls in the code',
+  }
+}
+
 /** The parts of the app that work differently on the database it uses, said plainly (ADR-078). */
 async function databaseCheck(root: string, srcDir: string): Promise<Check> {
   if (usesMongo(root))
@@ -553,6 +600,7 @@ export const doctorCommand: Command = {
     ]
     checks.push(await databaseCheck(project.root, project.srcDir))
     checks.push(await sharedStateCheck(project.root))
+    checks.push(await providersCheck(project.root, project.srcDir))
     checks.push(await migrationCheck(project.root, project.srcDir, ctx.flags.static === true))
     if (ctx.flags.static === true) {
       checks.push({ id: 'app', status: 'skipped', message: '--static: the app was not loaded' })

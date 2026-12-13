@@ -201,6 +201,7 @@ Other plugins (ADR-079):
 
 Per item: verify the library's API against installed types, contract suite, fixture, `tmn add` spec, docs, AI kit, changeset.
 Exit: DESIGN §3/§10/§11/§12 updated, `tmn new` and `tmn doctor` know every provider, all gates green.
+- 2026-12-13: Phase 7b exit check run (ADR-086): DESIGN fixed (§9 i18n, §11 providers, §21), `tmn doctor` `providers` check, `tmn new --auth oauth|api-keys --cache memcached --mail smtp`; every other provider is `tmn add` (owner chose this scope). All gates green. Waiting for the owner to confirm closing Phase 7b.
 
 ## Phase 8 — Docs & release
 

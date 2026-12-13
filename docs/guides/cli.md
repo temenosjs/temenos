@@ -24,10 +24,10 @@ bunx tmn new library-api --database postgres --auth jwt --queue none --mail rese
 | Question | Flag | Choices (default first) |
 |---|---|---|
 | Database | `--database` | `postgres`, `mysql` (MySQL 8+ or MariaDB 10.6+), `sqlite` (all through Drizzle), `none` |
-| Authentication | `--auth` | `better-auth`, `jwt`, `none` |
+| Authentication | `--auth` | `better-auth`, `jwt`, `oauth` (Google, GitHub), `api-keys` (needs a database), `none` |
 | Background jobs | `--queue` | `pg-boss`, `bullmq`, `none` |
-| Cache | `--cache` | `none`, `redis` |
-| Email | `--mail` | `none`, `resend` |
+| Cache | `--cache` | `none`, `redis`, `memcached` |
+| Email | `--mail` | `none`, `resend`, `smtp` |
 | Schema library | `--validation` | `typebox`, `zod` |
 | API reference at `/docs` | `--docs` / `--no-docs` | on |
 | AI kit (see `tmn ai`) | `--no-ai` skips it | installed |
@@ -146,6 +146,8 @@ message. The app file must export `app` (setting `app` in `temenos.config.ts`).
 - `module-imports`: a module imports another module's `*.service.ts` or `*.schema.ts` only, never its routes.
 - `circular-imports`: no loop among the files of `src/` (`import type` is ignored: it leaves no import behind).
 - `elysia-version` and `plugin-versions`: the installed Elysia fits temenos's range, and `@temenos/*` plugins come from the same release.
+- `shared-state`: rate limits, idempotency keys and the cache are shared (Redis or Memcached) or kept per instance.
+- `providers`: the code calls `payments.*` and has no payments plugin (an error), calls `search.*` without Meilisearch or Typesense, or publishes realtime messages (warnings: in-memory or one instance only).
 - `app` and `ready`: the app loads (so the environment is valid) and `/ready` answers 200, which checks the database and every plugin.
 
 A failing check makes the command exit 1 with `DOCTOR_FAILED`; with `--json` the error carries every check in

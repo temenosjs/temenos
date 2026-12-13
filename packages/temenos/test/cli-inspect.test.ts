@@ -214,6 +214,50 @@ describe('tmn doctor', () => {
     })
   })
 
+  it('checks that payments, search and realtime calls have what they need', async () => {
+    const dir = await library()
+    const providers = async () => {
+      const r = await run(dir, 'doctor', '--static')
+      return (r.data ?? r.error.details).checks.find((c: Json) => c.id === 'providers')
+    }
+    expect(await providers()).toMatchObject({ status: 'skipped' })
+    await write(
+      dir,
+      'src/billing.ts',
+      "import { payments } from 'temenos'\nexport const pay = () => payments.checkout({} as never)\n",
+    )
+    expect(await providers()).toMatchObject({
+      status: 'error',
+      message: expect.stringContaining('tmn add stripe'),
+    })
+    await write(dir, 'package.json', JSON.stringify({ dependencies: { '@temenos/razorpay': '*' } }))
+    expect(await providers()).toMatchObject({ status: 'ok' })
+    await write(
+      dir,
+      'src/find.ts',
+      "import { search } from 'temenos'\nexport const find = () => search.query({} as never)\n",
+    )
+    expect(await providers()).toMatchObject({
+      status: 'warn',
+      message: expect.stringContaining('tmn add meilisearch'),
+    })
+    await write(
+      dir,
+      'package.json',
+      JSON.stringify({ dependencies: { '@temenos/razorpay': '*', '@temenos/typesense': '*' } }),
+    )
+    expect(await providers()).toMatchObject({ status: 'ok' })
+    await write(
+      dir,
+      'src/live.ts',
+      "import { realtime } from 'temenos'\nexport const live = () => realtime.publish({} as never, {})\n",
+    )
+    expect(await providers()).toMatchObject({
+      status: 'warn',
+      message: expect.stringContaining('one process'),
+    })
+  })
+
   it('--static reads the source only', async () => {
     const dir = await library()
     await write(dir, 'src/app.ts', `throw new Error('would fail to load')\n`)

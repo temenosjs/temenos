@@ -140,10 +140,10 @@ export async function detectValues(
     appName: pkg.name ?? basename(root),
     temenosVersion,
     database: has('@temenos/drizzle') ? (readDialect(root) ?? 'postgres') : 'none',
-    auth: pick(['better-auth', 'jwt']),
+    auth: pick(['better-auth', 'jwt', 'oauth', 'api-keys']),
     queue: pick(['pg-boss', 'bullmq']),
-    cache: has('@temenos/redis') ? 'redis' : 'none',
-    mail: has('@temenos/resend') ? 'resend' : 'none',
+    cache: has('@temenos/redis') ? 'redis' : has('@temenos/memcached') ? 'memcached' : 'none',
+    mail: has('@temenos/resend') ? 'resend' : has('@temenos/smtp') ? 'smtp' : 'none',
     validation,
   }
 }

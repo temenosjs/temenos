@@ -202,6 +202,62 @@ describe('tmn new', () => {
     expect(await read(join(root, 'no-db'), '.env.example')).not.toContain('DATABASE_URL')
   })
 
+  it('oauth, memcached and smtp are flags too, wired by the same code as tmn add', async () => {
+    const r = await run([
+      'new',
+      'more-choices',
+      '--database',
+      'none',
+      '--auth',
+      'oauth',
+      '--queue',
+      'none',
+      '--cache',
+      'memcached',
+      '--mail',
+      'smtp',
+      '--no-git',
+      '--json',
+    ])
+    expect(r.code).toBe(0)
+    expect(data(r).answers).toMatchObject({ auth: 'oauth', cache: 'memcached', mail: 'smtp' })
+    const dir = join(root, 'more-choices')
+    const app = await read(dir, 'src/app.ts')
+    for (const line of ['.use(oauth(', '.use(memcached())', '.use(smtp('])
+      expect(app).toContain(line)
+    const deps = JSON.parse(await read(dir, 'package.json')).dependencies
+    for (const name of ['@temenos/oauth', '@temenos/memcached', '@temenos/smtp'])
+      expect(deps[name]).toBeDefined()
+    expect(await read(dir, 'AGENTS.md')).toContain('auth oauth')
+  }, 60_000)
+
+  it('api-keys needs a database: it writes the table and wires findApiKey', async () => {
+    const refused = await run([
+      'new',
+      'keys-none',
+      '--database',
+      'none',
+      '--auth',
+      'api-keys',
+      '--json',
+    ])
+    expect(refused.code).toBe(2)
+    const r = await run([
+      'new',
+      'keys-app',
+      '--auth',
+      'api-keys',
+      '--queue',
+      'none',
+      '--no-git',
+      '--json',
+    ])
+    expect(r.code).toBe(0)
+    const dir = join(root, 'keys-app')
+    expect(await read(dir, 'src/app.ts')).toContain('.use(apiKeys({ find: findApiKey }))')
+    expect(existsSync(join(dir, 'src/auth/api-keys.schema.ts'))).toBe(true)
+  }, 60_000)
+
   it('every choice is a flag: jwt, bullmq, redis, resend, zod, no docs', async () => {
     const r = await run([
       'new',
@@ -241,10 +297,10 @@ describe('tmn new', () => {
   })
 
   it('refuses a choice that is not valid, or that needs a database that was turned off', async () => {
-    const bad = await run(['new', 'x1', '--auth', 'oauth', '--json'])
+    const bad = await run(['new', 'x1', '--auth', 'saml', '--json'])
     expect(bad.code).toBe(2)
     expect(JSON.parse(bad.out).error.message).toContain(
-      '--auth must be one of better-auth, jwt, none',
+      '--auth must be one of better-auth, jwt, oauth, api-keys, none',
     )
     const conflict = await run([
       'new',

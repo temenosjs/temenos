@@ -322,6 +322,7 @@ throw LoanError.LIMIT_REACHED('Custom message', { details: { max: 3 } })
 | every route | 500 |
 
 Thrown errors are **not** discovered by scanning code. Modules list them once.
+- Error message translation (ADR-085, approved 2026-12-13): `createApp({ i18n: { default, locales, resolve? } })` translates the `message` of every error response by its `code` (catalog per language, `{placeholders}` from `details`), chosen from `Accept-Language` or `resolve(request, user)`; the response carries `Content-Language` and `Vary`. Error responses only: logs, `details`, `description` and validation field messages stay as written.
 
 ## 10. Validation and transformation
 
@@ -348,7 +349,7 @@ Thrown errors are **not** discovered by scanning code. Modules list them once.
 ## 11. Data
 
 Database plugin contract (`Database`): client, `transaction`, `ping`, error classifier, migrate.
-First provider: **Drizzle** (`@temenos/drizzle`; MySQL and SQLite via `/mysql`, `/sqlite`). Also planned: Prisma, Kysely (ADR-078).
+Providers: **Drizzle** (`@temenos/drizzle`; Postgres, with MySQL and SQLite/Turso via `/mysql`, `/sqlite`; any Drizzle Postgres client, so Neon, Supabase and PlanetScale's Postgres work), **Prisma** (`@temenos/prisma`), **Kysely** (`@temenos/kysely`) and **MongoDB** (`@temenos/mongodb`, contract only: no `resource()`, migrations or foreign-key errors) (ADR-078, ADR-079). Features that need Postgres degrade with a plain message in `tmn doctor`.
 
 ```ts
 // src/database/db.ts
@@ -371,7 +372,6 @@ export const db = database(drizzle({ client: new SQL(env.DATABASE_URL), schema }
   wrapped with `database()`, so their writes join an open `transaction()`.
 - `tmn db generate | migrate | seed | studio` delegate to the provider (drizzle-kit).
 - `doctor` warns about dangerous migrations (dropping used columns, locking large tables).
-- Error message translation (ADR-085, approved 2026-12-13): `createApp({ i18n: { default, locales, resolve? } })` translates the `message` of every error response by its `code` (catalog per language, `{placeholders}` from `details`), chosen from `Accept-Language` or `resolve(request, user)`; the response carries `Content-Language` and `Vary`. Error responses only: logs, `details`, `description` and validation field messages stay as written.
 - Multi-tenancy (ADR-078 follow-up, approved 2026-12-12): `createApp({ tenant })` finds the tenant of each request
   (`tenantFromHeader`, `tenantFromSubdomain`, `tenantFromUser`, or a function) and keeps it in the request context;
   `currentTenant()`, `withTenant(id, fn)` (jobs, scripts) and `requireTenant()` read and set it. A tenant id is
@@ -569,7 +569,7 @@ expect(t.sms.sent).toHaveLength(1); await t.events.flush(); t.queue.scheduled(se
 
 | Command | Purpose |
 |---|---|
-| `tmn new <app>` | prompts: database, auth, queue, cache, mail, validation (typebox/zod), docs |
+| `tmn new <app>` | prompts: database (postgres, mysql, sqlite), auth (better-auth, jwt, oauth, api-keys), queue (pg-boss, bullmq), cache (redis, memcached), mail (resend, smtp), validation (typebox/zod), docs; every other provider is `tmn add <plugin>` (ADR-086) |
 | `tmn gen module <name>` | 4 files + registers in `app.ts` |
 | `tmn gen resource <name>` | 4 files with `resource()` from the table |
 | `tmn gen job\|event\|error\|guard` | adds to the right file |
@@ -577,7 +577,7 @@ expect(t.sms.sent).toHaveLength(1); await t.events.flush(); t.queue.scheduled(se
 | `tmn eject <module>` | resource → plain routes + service |
 | `tmn dev` / `build [--binary]` / `start` / `test` | run, build (`bun build --compile`), test |
 | `tmn routes` | every route: method, path, auth/role, schemas, errors, source (module/plugin/resource) |
-| `tmn doctor` | env, DB, migrations, module rules, Elysia/plugin version compatibility, circular imports |
+| `tmn doctor` | env, DB, migrations, module rules, Elysia/plugin version compatibility, circular imports, shared state (cache), providers for the services the code calls (payments, search, realtime) |
 | `tmn graph` | module/service dependency graph |
 | `tmn openapi` | export spec |
 | `tmn db generate\|migrate\|seed\|studio` | from the database plugin |

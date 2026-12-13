@@ -558,6 +558,43 @@ async function execute(ctx: CommandContext, action: 'add' | 'remove') {
   return { ...base, applied: true, installed, skills, removedSkills }
 }
 
+/**
+ * Adds a plugin to an app `tmn new` has just written, with the code `tmn add` uses. The app's
+ * packages are not installed yet, so its `temenos.config.ts` cannot be loaded: the settings a new
+ * app always has are given directly. Nothing is printed and nothing is installed.
+ */
+export async function addPluginToNewApp(
+  dir: string,
+  plugin: string,
+  validation: 'typebox' | 'zod',
+): Promise<void> {
+  const project = {
+    root: dir,
+    file: join(dir, 'temenos.config.ts'),
+    app: join(dir, 'src', 'app.ts'),
+    entry: join(dir, 'src', 'main.ts'),
+    srcDir: join(dir, 'src'),
+    validation,
+  }
+  const nothing = () => {}
+  await execute(
+    {
+      args: [plugin],
+      flags: { 'no-install': true },
+      cwd: dir,
+      json: true,
+      yes: true,
+      interactive: false,
+      ask: undefined as never,
+      config: project,
+      project: () => project,
+      print: nothing,
+      log: nothing,
+    },
+    'add',
+  )
+}
+
 const FLAGS = {
   database: {
     type: 'string',

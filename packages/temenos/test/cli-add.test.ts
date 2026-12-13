@@ -359,6 +359,25 @@ describe('an app grown with tmn add compiles', () => {
     60_000,
   )
 
+  it('tmn new with api-keys, memcached and smtp type-checks like the same plugins added later', async () => {
+    const dir = await scaffold(`add-${++counter}`, [
+      '--database',
+      'sqlite',
+      '--auth',
+      'api-keys',
+      '--queue',
+      'none',
+      '--cache',
+      'memcached',
+      '--mail',
+      'smtp',
+    ])
+    const app = await read(dir, 'src/app.ts')
+    for (const line of ['.use(apiKeys({ find: findApiKey }))', '.use(memcached())', '.use(smtp('])
+      expect(app).toContain(line)
+    expect((await typecheck(dir)).text.trim()).toBe('')
+  }, 90_000)
+
   it('JWT on its own', async () => {
     const dir = await bare()
     await add(dir, 'jwt')

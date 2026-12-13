@@ -8,15 +8,16 @@ import { CliError } from '../errors'
 import type { Choice } from '../prompts'
 import type { Command, CommandContext } from '../runner'
 import { readTemplate, type TemplateFile, templatesRoot } from '../templates'
+import { addPluginToNewApp } from './add'
 import { newPlugin } from './plugin'
 
 /** What `tmn new` asks, in this order, with the values each question accepts. */
 const QUESTIONS = {
   database: { ask: 'Database?', values: ['postgres', 'mysql', 'sqlite', 'none'] },
-  auth: { ask: 'Authentication?', values: ['better-auth', 'jwt', 'none'] },
+  auth: { ask: 'Authentication?', values: ['better-auth', 'jwt', 'oauth', 'api-keys', 'none'] },
   queue: { ask: 'Background jobs?', values: ['pg-boss', 'bullmq', 'none'] },
-  cache: { ask: 'Cache?', values: ['redis', 'none'] },
-  mail: { ask: 'Email?', values: ['resend', 'none'] },
+  cache: { ask: 'Cache?', values: ['redis', 'memcached', 'none'] },
+  mail: { ask: 'Email?', values: ['resend', 'smtp', 'none'] },
   validation: { ask: 'Schema library?', values: ['typebox', 'zod'] },
 } as const
 
@@ -25,7 +26,7 @@ export type NewAnswers = Record<Key, string> & { docs: 'yes' | 'no' }
 
 /** Choices that cannot work without a database. */
 const NEEDS_DATABASE: Readonly<Record<string, readonly string[]>> = {
-  auth: ['better-auth'],
+  auth: ['better-auth', 'api-keys'],
   queue: ['pg-boss'],
 }
 
@@ -48,10 +49,14 @@ const LABELS: Readonly<Record<string, string>> = {
   sqlite: 'sqlite (Drizzle: bun:sqlite, libsql)',
   'better-auth': 'better-auth (needs a database)',
   jwt: 'jwt (bearer tokens)',
+  oauth: 'oauth (sign in with Google and GitHub)',
+  'api-keys': 'api-keys (for scripts and services, needs a database)',
   'pg-boss': 'pg-boss (on your Postgres, Postgres only)',
   bullmq: 'bullmq (on Redis)',
   redis: 'redis (shared cache and rate limits)',
+  memcached: 'memcached (shared cache and rate limits)',
   resend: 'resend',
+  smtp: 'smtp (any mail server)',
   none: 'none',
 }
 
@@ -170,6 +175,15 @@ export function packageJson(name: string, a: NewAnswers): string {
   )}\n`
 }
 
+/** Choices the app template has no branch for: they are added with `tmn add` after the files are written. */
+export function addedAfter(a: NewAnswers): string[] {
+  return [
+    ...(a.auth === 'oauth' || a.auth === 'api-keys' ? [a.auth] : []),
+    ...(a.cache === 'memcached' ? ['memcached'] : []),
+    ...(a.mail === 'smtp' ? ['smtp'] : []),
+  ]
+}
+
 /** Every file of a new app (not yet written). */
 export async function generateFiles(
   name: string,
@@ -230,16 +244,19 @@ export const newCommand: Command = {
   name: 'new',
   summary: 'Create a new app',
   usage:
-    'new <folder> [--database postgres|mysql|sqlite|none] [--auth better-auth|jwt|none] [--queue pg-boss|bullmq|none]\n' +
-    '        [--cache redis|none] [--mail resend|none] [--validation typebox|zod] [--no-docs]\n' +
+    'new <folder> [--database postgres|mysql|sqlite|none] [--auth better-auth|jwt|oauth|api-keys|none] [--queue pg-boss|bullmq|none]\n' +
+    '        [--cache redis|memcached|none] [--mail resend|smtp|none] [--validation typebox|zod] [--no-docs]\n' +
     '        [--install] [--no-git] [--no-ai] [--yes] [--json]\n' +
     '  new plugin <name> [--install] [--no-git]',
   flags: {
     database: { type: 'string', description: 'postgres (default), mysql, sqlite or none' },
-    auth: { type: 'string', description: 'better-auth (default), jwt or none' },
+    auth: {
+      type: 'string',
+      description: 'better-auth (default), jwt, oauth, api-keys or none',
+    },
     queue: { type: 'string', description: 'pg-boss (default), bullmq or none' },
-    cache: { type: 'string', description: 'redis or none (default)' },
-    mail: { type: 'string', description: 'resend or none (default)' },
+    cache: { type: 'string', description: 'redis, memcached or none (default)' },
+    mail: { type: 'string', description: 'resend, smtp or none (default)' },
     validation: { type: 'string', description: 'typebox (default) or zod' },
     docs: { type: 'boolean', description: 'serve the API reference at /docs (default)' },
     'no-docs': { type: 'boolean', description: 'do not serve the API reference' },
@@ -278,6 +295,17 @@ export const newCommand: Command = {
       await mkdir(dirname(target), { recursive: true })
       await writeFile(target, file.content)
     }
+    // oauth, api-keys, memcached and smtp are wired by the same code as `tmn add`
+    for (const plugin of addedAfter(answers)) {
+      try {
+        await addPluginToNewApp(dir, plugin, answers.validation as 'typebox' | 'zod')
+      } catch (error) {
+        throw new CliError(
+          'ADD_FAILED',
+          `the app was created in ${dir}, but adding ${plugin} failed: run 'tmn add ${plugin}' there. ${error instanceof Error ? error.message : String(error)}`,
+        )
+      }
+    }
     // where links are not allowed `.claude/skills` is a folder of copies
     if (ai && (await linkClaudeSkills(dir)) === 'copy')
       for (const f of await claudeCopies()) await writeAt(dir, f.path, f.content)
@@ -305,6 +333,9 @@ export const newCommand: Command = {
       'bun run dev',
     ]
     ctx.print(`Created ${name} in ${where} (${files.length} files).`)
+    ctx.print(
+      `\nMore providers (storage, search, payments, tracing, other databases and queues...): tmn add <plugin>, see 'tmn add --help'.`,
+    )
     ctx.print(`\nNext:\n${nextSteps.map((step) => `  ${step}`).join('\n')}`)
     return {
       name,
