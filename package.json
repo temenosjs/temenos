@@ -6,6 +6,7 @@
     "packages/*",
     "plugins/*",
     "spikes/*",
+    "tools/*",
     "docs"
   ],
   "scripts": {
@@ -18,7 +19,9 @@
     "pack:check": "bun run --filter '*' pack:check",
     "changeset": "changeset",
     "pack:smoke": "bash scripts/pack-smoke.sh",
-    "eval": "bun scripts/eval.ts"
+    "eval": "bun scripts/eval.ts",
+    "docs:dev": "bun run --filter temenos-docs dev",
+    "docs:build": "bun run --filter temenos-docs build"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",

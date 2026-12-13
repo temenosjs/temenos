@@ -19,7 +19,7 @@ const SUMMARY =
 const INCLUDE = /^```(\w*) include=(\S+?)(?:#(\S+))?\n```$/gm
 
 /** The text of one region of a snippet file (or the whole file), without region markers, dedented. */
-function region(file: string, source: string, name: string | undefined): string {
+export function region(file: string, source: string, name: string | undefined): string {
   let lines = source.replace(/\s+$/, '').split('\n')
   if (name) {
     const start = lines.findIndex((l) => l.trim() === `// #region ${name}`)

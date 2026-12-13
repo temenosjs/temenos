@@ -15,3 +15,9 @@ packages/temenos/llms.txt
 packages/temenos/llms-full.txt
 
 plugins/prisma/test/fixtures/generated/
+
+# docs site: generated from the code on every build
+docs/reference/
+docs/.vitepress/dist/
+docs/.vitepress/cache/
+tools/typedoc/entries/

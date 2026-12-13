@@ -38,5 +38,5 @@
       "@temenos/drizzle/columns": ["../plugins/drizzle/src/columns/index.ts"]
     }
   },
-  "include": ["snippets"]
+  "include": ["snippets", "scripts"]
 }

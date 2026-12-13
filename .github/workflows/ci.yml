@@ -22,6 +22,20 @@ jobs:
       - run: bun run build
       - run: bun run pack:check
       - run: bun run pack:smoke
+  docs:
+    # builds the site (fails on a dead link, a missing snippet or a guide missing from the sidebar)
+    # and keeps the result as an artifact; deploying it is a separate step, after the owner picks a host
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run docs:build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: docs-site
+          path: docs/.vitepress/dist
+          retention-days: 14
   elysia-canary:
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest

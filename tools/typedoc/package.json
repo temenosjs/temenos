@@ -1,0 +1,16 @@
+{
+  "name": "temenos-typedoc",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Builds the API reference from TSDoc. Has its own TypeScript 6.0 (the newest TypeDoc supports): TypeScript 7 has no JavaScript compiler API, so TypeDoc cannot run on the 7.x used by the rest of the repository.",
+  "scripts": {
+    "generate": "typedoc"
+  },
+  "devDependencies": {
+    "typedoc": "^0.28.20",
+    "typedoc-plugin-markdown": "^4.14.1",
+    "typedoc-vitepress-theme": "^1.1.4",
+    "typescript": "~6.0.3"
+  }
+}

@@ -4,6 +4,9 @@
     "includes": [
       "**",
       "!**/dist",
+      "!docs/reference",
+      "!docs/.vitepress/cache",
+      "!tools/typedoc/entries",
       "!plugins/prisma/test/fixtures/generated",
       "!packages/temenos/test/.generated",
       "!**/node_modules",

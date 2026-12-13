@@ -4,7 +4,11 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "tsc --noEmit -p .",
+    "dev": "bun run generate && bun --bun vitepress dev",
+    "generate": "bun scripts/generate.ts",
+    "build": "bun run generate && bun --bun vitepress build && bun scripts/after-build.ts",
+    "preview": "bun --bun vitepress preview"
   },
   "devDependencies": {
     "@libsql/client": "^0.18.0",
@@ -19,6 +23,11 @@
     "@types/react": "^19",
     "drizzle-orm": "^0.45.4",
     "mysql2": "^3.26.6",
-    "react": "^19.3.1"
+    "react": "^19.3.1",
+    "vitepress": "^1.6.4",
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource-variable/archivo": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "vue": "^3.5"
   }
 }
