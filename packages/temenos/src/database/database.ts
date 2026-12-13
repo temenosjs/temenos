@@ -28,6 +28,13 @@ export function withTransaction<T>(client: object, handle: unknown, fn: () => T)
   return withContextOverride({ tx: next }, fn)
 }
 
+/**
+ * Reading this symbol off a `database()` wrapper answers the open transaction handle of the current
+ * request (or `undefined`). It is for database plugins whose client cannot be swapped for a
+ * transaction (MongoDB: the session goes into every call), not part of the public API.
+ */
+const ACTIVE_TRANSACTION = Symbol.for('temenos.activeTransaction')
+
 /** Options of `database()`. */
 export interface DatabaseOptions<Client extends object> {
   /**
@@ -76,6 +83,7 @@ export function database<const Client extends object>(
   const proxy = new Proxy(client, {
     get(target, property) {
       const open = activeTransaction(target)
+      if (property === ACTIVE_TRANSACTION) return open
       const isRead = READS.has(property)
       const source = (open ??
         (replica && isRead && getContext() && !hasWritten() ? replica : target)) as Record<

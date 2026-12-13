@@ -1,0 +1,38 @@
+{
+  "name": "@temenos/mongodb",
+  "version": "0.0.0",
+  "description": "MongoDB database plugin for Temenos: transactions, duplicate-key errors, outbox, cron lock",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "bun": ">=1.2"
+  },
+  "peerDependencies": {
+    "temenos": "^0",
+    "elysia": "^1.4",
+    "mongodb": ">=6"
+  },
+  "sideEffects": false,
+  "license": "MIT",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test:types": "tsc --noEmit -p .",
+    "build": "rm -rf dist && bun build ./src/index.ts --outdir dist --target bun --packages external --tsconfig-override tsconfig.build.json && tsc -p tsconfig.build.json",
+    "pack:check": "npm pack --dry-run"
+  },
+  "devDependencies": {
+    "elysia": "^1.4.32",
+    "mongodb": "^7.0.0",
+    "temenos": "workspace:*"
+  }
+}

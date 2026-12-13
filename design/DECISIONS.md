@@ -2649,3 +2649,13 @@ While the server listens, `unhandledRejection` is logged and sent to `ErrorTrack
 running) and `uncaughtException` is logged, sent, followed by a shutdown of at most 5 s and exit 1.
 Memory fallbacks of the rate limiter and cache warn once in production (`warnPerInstance`), and
 `tmn doctor` has a `shared-state` check.
+
+### ADR-079 progress: MongoDB (2026-12-13)
+Verified against the `mongodb` driver 7.10 (types read, run against a one-node replica set in Docker). Owner chose: `database(client)` wraps collections; outbox and files as collections the plugin creates.
+- **`database()` is the package's own,** not core's, because a Mongo transaction is a `ClientSession` passed in every call, not a client you can swap. It wraps core's `database()` (so open transactions are found the usual way) and makes `collection()` return a proxy that looks up the session **at call time**: a collection made once at the top of a file (the usual way) joins transactions. Session goes in the options argument at the position each method takes it (`OPTIONS_AT`); `db.command` and `db.aggregate` too.
+- **One internal hook in core:** reading `Symbol.for('temenos.activeTransaction')` off a core `database()` wrapper answers the open handle. Not exported, not documented as API; it is how plugins whose client cannot be swapped find the transaction.
+- **No savepoints:** a nested `transaction()` joins the outer one (its rollback is the outer's), and an error in a transaction aborts it on the server. Documented in the guide and the kit. Manual `startTransaction`/`commitTransaction`, not `withTransaction`, which would re-run the callback (and re-emit its events) on a transient error.
+- **Classifier:** codes 11000/11001/12582 → `unique` with `keyPattern` fields and the index name as `constraint`; 121 → `check`. No foreign-key or not-null.
+- **Outbox/files:** documents with `_id` = event id / file key; claim is one atomic `findOneAndUpdate` per event (no skip-locked needed). Indexes are created in `onStart`.
+- **Cron lock:** upsert on `{_id: key, expiresAt < now}`; a held lock makes the upsert hit a duplicate `_id`, which means "someone else has it". Released by deleting its own token; expiry (10 min) frees a lock whose holder died.
+- Not done: a real Atlas run; `tmn new --database mongodb`; the tenant helpers and read replicas for MongoDB; change streams.

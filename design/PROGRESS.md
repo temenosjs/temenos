@@ -184,7 +184,7 @@ Databases (ADR-078):
 - [x] Postgres serverless drivers (Neon, PlanetScale, Supabase) as `@temenos/drizzle` driver options. The plugin takes any Drizzle Postgres client: tested over bun-sql, node-postgres, postgres.js and Neon serverless (local WebSocket proxy); neon-http says why it cannot; no API change. Not tested: the hosted services themselves
 - [x] Read replicas: optional `replica` client on `database()`; reads outside a transaction use it. `database(primary, { replica })`, a request reads the primary after it writes (owner approved the API 2026-12-12); Drizzle and Kysely shapes
 - [x] Multi-tenant helpers (row-level `tenantId` filter, schema-per-tenant). `createApp({ tenant })` + resolvers, `currentTenant()`/`withTenant()`/`requireTenant()`, `drizzle(db, { tenant: { rls, schema } })`, `tenantId()`/`tenantPolicy()`; Postgres row-level security and schema per tenant (owner chose RLS + resolver option 2026-12-13)
-- [ ] `@temenos/mongodb` (contract only; no `resource()`, migrations or foreign-key errors)
+- [x] `@temenos/mongodb` (contract only; no `resource()`, migrations or foreign-key errors). `database()` from the package adds the transaction session to collection calls (owner chose 2026-12-13); outbox/files collections; cron lock document; `tmn add mongodb`; 19 plugin tests against a one-node replica set; real Atlas not tested
 
 Other plugins (ADR-079):
 - [ ] Mail: `@temenos/smtp`; SMS: `@temenos/twilio`

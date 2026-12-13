@@ -294,6 +294,45 @@ createApp().use(kysely(db, { outbox: 'outbox_events' }))
 The files table is the same idea (`kysely(db, { files: 'files' })`); its columns are in
 `plugins/kysely/test/fixtures/library.ts`.
 
+## MongoDB
+
+`@temenos/mongodb` connects a [MongoDB](https://www.mongodb.com) `Db` to the app. It covers the database
+contract only: `transaction()`, `/ready`, duplicate-key errors, the outbox, the files collection and the cron
+lock. You write queries with the MongoDB driver and routes with `routes()`; `resource()`, `paginate()`,
+`tmn gen resource` and `tmn db` do not apply (MongoDB has no schema to migrate).
+
+```bash
+tmn add mongodb --yes     # on an app created with --database none
+```
+
+```ts
+// src/database/db.ts
+import { database } from '@temenos/mongodb' // not the one from 'temenos'
+const client = new MongoClient(env.MONGODB_URL)
+export const db = database(client.db())
+export const books = db.collection<Book>('books')
+
+// src/app.ts
+createApp().use(mongodb(db, { outbox: 'outbox_events' })).use(loanRoutes)
+```
+
+`database()` adds the open transaction's session to every collection call (`find`, `insertOne`, `aggregate`,
+`db.command` and the rest), so a collection made once at the top of a file works in and out of `transaction()`.
+
+How it differs from the SQL databases:
+
+- **Transactions need a replica set** (Atlas has one; locally run `mongod --replSet rs0`). A standalone
+  server refuses them. Collections must exist before a transaction first touches them.
+- **No savepoints.** A `transaction()` inside another joins it, so its rollback is the outer one's. And
+  after an error inside a transaction MongoDB has aborted it: do not catch the error and carry on.
+- **Errors:** a duplicate key is `409 DUPLICATE` naming the fields of the index, never the values; a failed
+  collection validator is `400`. There are no foreign keys and no not-null constraints.
+- **Outbox and files** are collections (`outbox`, `files` options), with their indexes created at start.
+- **Cron lock:** a document with an expiry in `temenos_locks` (`lockTimeoutMs`, default 10 minutes), so one
+  instance runs each occurrence and a crashed one is taken over after the timeout.
+- Tests: `docker compose up -d mongo` starts a one-node replica set on port 27019; the plugin's tests use
+  `TEST_MONGODB_URL` (default `mongodb://localhost:27019/?directConnection=true`).
+
 ## Test it against Postgres
 
 ```bash

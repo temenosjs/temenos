@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, relative, resolve } from 'node:path'
 import type { RouteSummary } from '../../elysia/inspect'
-import { DIALECT_LABELS, readDialect, usesKysely, usesPrisma } from '../dialect'
+import { DIALECT_LABELS, readDialect, usesKysely, usesMongo, usesPrisma } from '../dialect'
 import { CliError } from '../errors'
 import { migrationFiles, scanMigrations } from '../inspect/migrations'
 import {
@@ -221,7 +221,7 @@ async function ownPackage(): Promise<{
 }
 
 const DB_IMPORT =
-  /^(drizzle-orm|drizzle-orm\/.*|@prisma\/.*|kysely|@temenos\/drizzle\/(?!(?:(?:mysql|sqlite)(?:\/columns)?|columns)$).*)$/
+  /^(drizzle-orm|drizzle-orm\/.*|@prisma\/.*|kysely|mongodb|@temenos\/drizzle\/(?!(?:(?:mysql|sqlite)(?:\/columns)?|columns)$).*)$/
 
 async function moduleChecks(srcDir: string): Promise<Check[]> {
   const checks: Check[] = []
@@ -382,6 +382,13 @@ async function sharedStateCheck(root: string): Promise<Check> {
 
 /** The parts of the app that work differently on the database it uses, said plainly (ADR-078). */
 async function databaseCheck(root: string, srcDir: string): Promise<Check> {
+  if (usesMongo(root))
+    return {
+      id: 'database',
+      status: 'ok',
+      message:
+        'MongoDB: transactions need a replica set (Atlas has one), there are no foreign keys, and the cron lock and outbox live in collections; the queue is bullmq (Redis) or in memory',
+    }
   const dialect = readDialect(root)
   if (!dialect) return { id: 'database', status: 'skipped', message: 'no database set up' }
   const pkgFile = join(root, 'package.json')
@@ -447,6 +454,12 @@ async function databaseCheck(root: string, srcDir: string): Promise<Check> {
 
 async function migrationCheck(root: string, srcDir: string, offline: boolean): Promise<Check> {
   const folder = join(srcDir, 'database', 'migrations')
+  if (usesMongo(root))
+    return {
+      id: 'migrations',
+      status: 'skipped',
+      message: 'MongoDB app: there are no migrations',
+    }
   if (usesKysely(root))
     return {
       id: 'migrations',

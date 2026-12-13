@@ -453,6 +453,37 @@ describe('a Kysely app', () => {
     expect(await read(dir, 'src/app.ts')).not.toContain('kysely')
   })
 
+  it('tmn add mongodb writes the client; Drizzle-only commands say so; one provider', async () => {
+    const dir = await scaffold('mongo-app', [
+      '--database',
+      'none',
+      '--auth',
+      'none',
+      '--queue',
+      'none',
+    ])
+    const added = await run(['add', 'mongodb', '--yes', '--no-install', '--json'], dir)
+    expect(added.code, added.out + added.err).toBe(0)
+    expect(await read(dir, 'src/app.ts')).toContain("from '@temenos/mongodb'")
+    expect(await read(dir, 'src/database/db.ts')).toContain("from '@temenos/mongodb'")
+    expect(await read(dir, 'src/config/env.ts')).toContain('MONGODB_URL')
+    const pkg = JSON.parse(await read(dir, 'package.json'))
+    expect(Object.keys(pkg.dependencies)).toEqual(
+      expect.arrayContaining(['@temenos/mongodb', 'mongodb']),
+    )
+    const second = await run(['add', 'kysely', '--yes', '--no-install', '--json'], dir)
+    expect(second.out + second.err).toContain('already provided by mongodb')
+    const resource = await run(['gen', 'resource', 'books', '--json'], dir)
+    expect(resource.out + resource.err).toContain('uses MongoDB')
+    for (const sub of ['generate', 'migrate', 'seed']) {
+      const r = await run(['db', sub, '--json'], dir)
+      expect(r.code).not.toBe(0)
+      expect(r.out + r.err).toContain('no migration tool')
+    }
+    const doctor = await run(['doctor', '--static', '--json'], dir)
+    expect(doctor.out).toContain('replica set')
+  })
+
   it.skipIf(!pgReachable)(
     'add kysely → typecheck → a test through the typed client runs',
     async () => {

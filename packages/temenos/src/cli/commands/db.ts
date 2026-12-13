@@ -2,7 +2,14 @@ import { existsSync } from 'node:fs'
 import { readdir, readFile, rm } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join, relative } from 'node:path'
-import { DIALECT_LABELS, type Dialect, readDialect, usesKysely, usesPrisma } from '../dialect'
+import {
+  DIALECT_LABELS,
+  type Dialect,
+  readDialect,
+  usesKysely,
+  usesMongo,
+  usesPrisma,
+} from '../dialect'
 import { CliError } from '../errors'
 import { migrationFiles, scanMigrations } from '../inspect/migrations'
 import { inspectApp } from '../inspect/worker'
@@ -265,6 +272,11 @@ export const dbCommand: Command = {
         'USAGE',
         `use one of: ${SUBCOMMANDS.map((s) => `tmn db ${s}`).join(', ')}.`,
         2,
+      )
+    if (usesMongo(ctx.project().root))
+      throw new CliError(
+        'NOT_SUPPORTED',
+        "MongoDB has no migration tool of its own and no schema to generate, so 'tmn db' has nothing to run here. Create indexes at startup or from your deploy step.",
       )
     if (usesKysely(ctx.project().root))
       throw new CliError(

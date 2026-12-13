@@ -1,0 +1,30 @@
+# @temenos/mongodb
+
+Connects a [MongoDB](https://www.mongodb.com) database to a Temenos app. It implements the `Database`
+contract, so `transaction()` knows which database to use.
+
+## Install
+
+```bash
+tmn add mongodb
+```
+
+or by hand: `bun add @temenos/mongodb mongodb`.
+
+## What it adds
+
+| | |
+|---|---|
+| Contract | `Database` (client, transactions, `ping`, duplicate-key errors, cron lock, outbox, files) |
+| Errors | duplicate key → `409 DUPLICATE`, failed validator → `400` |
+| Not included | `resource()`, `paginate()`, migrations, foreign keys, savepoints |
+| Needs | a replica set (Atlas has one) for transactions |
+
+```ts
+import { database, mongodb } from '@temenos/mongodb'
+
+export const db = database(new MongoClient(env.MONGODB_URL).db())
+export const app = createApp().use(mongodb(db, { outbox: 'outbox_events' })).use(loanRoutes)
+```
+
+Docs: the database guide.

@@ -117,6 +117,29 @@ export const PLUGINS: readonly PluginSpec[] = [
     adds: {},
   },
   {
+    name: 'mongodb',
+    package: '@temenos/mongodb',
+    summary:
+      'MongoDB: transactions (replica set), duplicate-key errors, outbox, cron lock (no resource() or migrations)',
+    provides: 'Database',
+    call: 'mongodb',
+    use: 'mongodb(db)',
+    position: {
+      before: ['betterAuth', 'jwt', 'pgBoss', 'bullmq', 'redis', 'resend', 'msg91', 's3'],
+    },
+    imports: [{ from: 'database/db', local: true, names: ['db'] }],
+    dependencies: { '@temenos/mongodb': '^0', mongodb: '^7' },
+    appEnv: [
+      {
+        name: 'MONGODB_URL',
+        schema: 't.String()',
+        example: 'mongodb://localhost:27017/{dbname}?replicaSet=rs0',
+      },
+    ],
+    templates: ['database-mongodb'],
+    adds: {},
+  },
+  {
     name: 'better-auth',
     package: '@temenos/better-auth',
     summary: 'Better Auth sessions and sign-in routes',
