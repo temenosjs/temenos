@@ -25,17 +25,28 @@ cd packages/temenos && npm pack --json      # note filename + file list
       exists with `#!/usr/bin/env bun` and is executable
 - [ ] Size reasonable (compare with previous release; investigate > 20% growth)
 
-Scratch install:
+Scratch install. `CORE` and `DRIZZLE` are the absolute paths of the two tarballs, `DB_URL` an empty
+throwaway Postgres database:
 
 ```bash
-tmp=$(mktemp -d) && cd $tmp
-bun init -y && bun add <path>/temenos-x.y.z.tgz <path>/temenos-drizzle-x.y.z.tgz elysia
-bunx tmn new demo --yes --db drizzle --auth none --json   # uses the packed CLI
-cd demo && bun add <tarballs> && tmn gen resource books --json && tmn test && tmn doctor --json
+tmp=$(mktemp -d) && cd "$tmp"
+bun init -y && bun add "$CORE" "$DRIZZLE" elysia
+# `bun run tmn` is the packed CLI; `bunx tmn` without it installed would fetch a stranger's package
+bun run tmn new demo --yes --database postgres --auth none --queue none --json
+cd demo
+# the app depends on the registry versions, which do not exist before the first publish
+bun -e 'const p = await Bun.file("package.json").json()
+p.overrides = { temenos: process.env.CORE, "@temenos/drizzle": process.env.DRIZZLE }
+await Bun.write("package.json", JSON.stringify(p, null, 2))'
+bun install
+bun run tmn gen resource books --json
+sed "s|^DATABASE_URL=.*|DATABASE_URL=$DB_URL|" .env.example > .env
+bun run tmn db generate && bun run tmn db migrate
+bun run typecheck && bun run tmn test && bun run tmn doctor --json && bun run tmn build --binary
 ```
 
 - [ ] Types resolve in the scratch app (`tsc --noEmit`), Eden client typed
-- [ ] `tmn build --binary` works
+- [ ] The last line passes, and `dist/demo` exists
 
 ## After publishing
 
