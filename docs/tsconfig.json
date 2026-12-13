@@ -26,6 +26,8 @@
       "@temenos/opentelemetry": ["../plugins/opentelemetry/src/index.ts"],
       "@temenos/meilisearch": ["../plugins/meilisearch/src/index.ts"],
       "@temenos/typesense": ["../plugins/typesense/src/index.ts"],
+      "@temenos/stripe": ["../plugins/stripe/src/index.ts"],
+      "@temenos/razorpay": ["../plugins/razorpay/src/index.ts"],
       "@temenos/rabbitmq": ["../plugins/rabbitmq/src/index.ts"],
       "@temenos/redis": ["../plugins/redis/src/index.ts"],
       "@temenos/sentry": ["../plugins/sentry/src/index.ts"],

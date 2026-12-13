@@ -59,3 +59,5 @@ let through. Answer a webhook quickly and do slow work in a job.
 | `401 WEBHOOK_EXPIRED` for real deliveries | Your server clock is off | Sync the clock (NTP), or widen `tolerance` |
 | `401 WEBHOOK_REPLAYED` on the provider's retry | The first attempt answered `2xx` | That is a delivery already handled; nothing to fix |
 | App will not start: `the secret is empty` | The environment variable is not set | Set it |
+
+Taking payments? `@temenos/stripe` and `@temenos/razorpay` mount and verify this route for you: see [payments](./payments.md).

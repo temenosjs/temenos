@@ -344,6 +344,21 @@ describe('an app grown with tmn add compiles', () => {
     60_000,
   )
 
+  it.each(['stripe', 'razorpay'])(
+    '%s: wired in, one Payments provider only',
+    async (name) => {
+      const dir = await bare()
+      expect(code(await add(dir, name))).toBeUndefined()
+      expect(await read(dir, 'src/app.ts')).toContain(`.use(${name}())`)
+      expect(await read(dir, '.env.example')).toContain(
+        name === 'stripe' ? 'STRIPE_WEBHOOK_SECRET' : 'RAZORPAY_KEY_SECRET',
+      )
+      expect((await typecheck(dir)).text.trim()).toBe('')
+      expect(code(await add(dir, name === 'stripe' ? 'razorpay' : 'stripe'))).toBeTruthy()
+    },
+    60_000,
+  )
+
   it('JWT on its own', async () => {
     const dir = await bare()
     await add(dir, 'jwt')

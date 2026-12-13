@@ -342,6 +342,18 @@
         "temenos": "^0",
       },
     },
+    "plugins/razorpay": {
+      "name": "@temenos/razorpay",
+      "version": "0.0.0",
+      "devDependencies": {
+        "elysia": "^1.4.32",
+        "temenos": "workspace:*",
+      },
+      "peerDependencies": {
+        "elysia": "^1.4",
+        "temenos": "^0",
+      },
+    },
     "plugins/redis": {
       "name": "@temenos/redis",
       "version": "0.0.0",
@@ -418,6 +430,18 @@
       },
       "peerDependencies": {
         "@aws-sdk/client-sqs": "^3",
+        "elysia": "^1.4",
+        "temenos": "^0",
+      },
+    },
+    "plugins/stripe": {
+      "name": "@temenos/stripe",
+      "version": "0.0.0",
+      "devDependencies": {
+        "elysia": "^1.4.32",
+        "temenos": "workspace:*",
+      },
+      "peerDependencies": {
         "elysia": "^1.4",
         "temenos": "^0",
       },
@@ -945,6 +969,8 @@
 
     "@temenos/rabbitmq": ["@temenos/rabbitmq@workspace:plugins/rabbitmq"],
 
+    "@temenos/razorpay": ["@temenos/razorpay@workspace:plugins/razorpay"],
+
     "@temenos/redis": ["@temenos/redis@workspace:plugins/redis"],
 
     "@temenos/resend": ["@temenos/resend@workspace:plugins/resend"],
@@ -956,6 +982,8 @@
     "@temenos/smtp": ["@temenos/smtp@workspace:plugins/smtp"],
 
     "@temenos/sqs": ["@temenos/sqs@workspace:plugins/sqs"],
+
+    "@temenos/stripe": ["@temenos/stripe@workspace:plugins/stripe"],
 
     "@temenos/twilio": ["@temenos/twilio@workspace:plugins/twilio"],
 

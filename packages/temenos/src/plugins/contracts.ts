@@ -353,6 +353,59 @@ export interface SearchProvider {
   query(index: IndexDefinition, request: SearchRequest): Promise<SearchResponse>
 }
 
+/** What a customer is asked to pay: one amount for one thing, on the provider's hosted page. */
+export interface CheckoutRequest {
+  /** In minor units (paise, cents): `50000` is 500.00 INR. A positive integer. */
+  amount: number
+  /** ISO 4217 code, upper case: `'INR'`, `'USD'`. */
+  currency: string
+  /** Your own id for what is being paid (a fine's id). Comes back on every payment event. 1 to 40 characters. */
+  reference: string
+  /** Shown to the customer on the payment page. */
+  description?: string
+  customerEmail?: string
+  /** Where the customer lands after paying. */
+  successUrl: string
+  /** Where the customer lands when they leave without paying. Razorpay has no such page: ignored there. */
+  cancelUrl: string
+}
+
+/** A started checkout: send the customer to `url`. `id` identifies it in `payments.get()` and `refund()`. */
+export interface Checkout {
+  id: string
+  url: string
+}
+
+/** Where a checkout stands. `paid` is final; `pending` can still become any of the others. */
+export type PaymentState = 'pending' | 'paid' | 'expired' | 'cancelled'
+
+export interface Payment {
+  /** The checkout id. */
+  id: string
+  reference: string
+  state: PaymentState
+  /** What was asked for, in minor units. */
+  amount: number
+  currency: string
+}
+
+export interface Refund {
+  id: string
+  /** `pending` refunds usually complete within days; `failed` ones need a look in the provider's dashboard. */
+  state: 'pending' | 'succeeded' | 'failed'
+  /** In minor units. */
+  amount: number
+  currency: string
+}
+
+export interface PaymentsProvider {
+  checkout(request: CheckoutRequest): Promise<Checkout>
+  /** `null` when the provider does not know the id. */
+  get(id: string): Promise<Payment | null>
+  /** Refunds a paid checkout, all of it or `amount` of it. Throws when it is not paid or already refunded. */
+  refund(id: string, options: { amount?: number }): Promise<Refund>
+}
+
 export const Mail = contract<MailProvider, 'Mail'>('Mail')
 export const Sms = contract<SmsProvider, 'Sms'>('Sms')
 export const Storage = contract<StorageProvider, 'Storage'>('Storage')
@@ -363,3 +416,4 @@ export const Database = contract<DatabaseProvider, 'Database'>('Database')
 export const Auth = contract<AuthProvider, 'Auth'>('Auth')
 export const Tracing = contract<TracingProvider, 'Tracing'>('Tracing')
 export const Search = contract<SearchProvider, 'Search'>('Search')
+export const Payments = contract<PaymentsProvider, 'Payments'>('Payments')

@@ -90,6 +90,8 @@ const PATHS = {
   '@temenos/opentelemetry': 'plugins/opentelemetry/src/index.ts',
   '@temenos/meilisearch': 'plugins/meilisearch/src/index.ts',
   '@temenos/typesense': 'plugins/typesense/src/index.ts',
+  '@temenos/stripe': 'plugins/stripe/src/index.ts',
+  '@temenos/razorpay': 'plugins/razorpay/src/index.ts',
   '@temenos/oauth': 'plugins/oauth/src/index.ts',
   '@temenos/better-auth': 'plugins/better-auth/src/index.ts',
   '@temenos/jwt': 'plugins/jwt/src/index.ts',

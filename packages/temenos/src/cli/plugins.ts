@@ -33,6 +33,7 @@ export interface PluginSpec {
     | 'ErrorTracker'
     | 'Tracing'
     | 'Search'
+    | 'Payments'
   /** Other plugins that must be added first. */
   needs?: readonly string[]
   /** The function the plugin exports, and the expression `.use()`d in `src/app.ts`. */
@@ -386,6 +387,46 @@ export const PLUGINS: readonly PluginSpec[] = [
     env: [
       { name: 'TYPESENSE_URL', example: 'http://localhost:8108' },
       { name: 'TYPESENSE_API_KEY', example: '' },
+    ],
+    adds: {},
+  },
+  {
+    name: 'stripe',
+    package: '@temenos/stripe',
+    summary: 'Payments on Stripe Checkout (payments.checkout, webhook route, payment events)',
+    provides: 'Payments',
+    call: 'stripe',
+    use: 'stripe()',
+    position: 'before-modules',
+    dependencies: { '@temenos/stripe': '^0' },
+    env: [
+      { name: 'STRIPE_SECRET_KEY', example: 'sk_test_...' },
+      {
+        name: 'STRIPE_WEBHOOK_SECRET',
+        example: 'whsec_...',
+        comment: 'the signing secret of the endpoint POST /payments/webhook',
+      },
+    ],
+    adds: {},
+  },
+  {
+    name: 'razorpay',
+    package: '@temenos/razorpay',
+    summary:
+      'Payments on Razorpay Payment Links (payments.checkout, webhook route, payment events)',
+    provides: 'Payments',
+    call: 'razorpay',
+    use: 'razorpay()',
+    position: 'before-modules',
+    dependencies: { '@temenos/razorpay': '^0' },
+    env: [
+      { name: 'RAZORPAY_KEY_ID', example: 'rzp_test_...' },
+      { name: 'RAZORPAY_KEY_SECRET', example: '' },
+      {
+        name: 'RAZORPAY_WEBHOOK_SECRET',
+        example: '',
+        comment: 'the secret set on the webhook POST /payments/webhook',
+      },
     ],
     adds: {},
   },
