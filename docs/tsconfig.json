@@ -19,6 +19,8 @@
       "@temenos/twilio": ["../plugins/twilio/src/index.ts"],
       "@temenos/bullmq": ["../plugins/bullmq/src/index.ts"],
       "@temenos/sqs": ["../plugins/sqs/src/index.ts"],
+      "@temenos/cloudflare-kv": ["../plugins/cloudflare-kv/src/index.ts"],
+      "@temenos/memcached": ["../plugins/memcached/src/index.ts"],
       "@temenos/rabbitmq": ["../plugins/rabbitmq/src/index.ts"],
       "@temenos/redis": ["../plugins/redis/src/index.ts"],
       "@temenos/sentry": ["../plugins/sentry/src/index.ts"],

@@ -46,6 +46,44 @@ With a shared cache installed, two more things hold across instances without any
 - **Webhook replay protection** ([webhooks](webhooks.md)) remembers deliveries in it, so a replay sent
   to another instance is caught. If the cache fails the instance falls back to its own memory.
 
+## Memcached
+
+```ts
+import { memcached } from '@temenos/memcached'
+
+app.use(memcached()) // MEMCACHED_SERVERS, or memcached({ servers: 'cache1:11211,cache2:11211' })
+```
+
+Uses `memjs`. Servers are `[user:pass@]host:port`, comma separated (a user and password turn on SASL;
+keys are spread over the servers by hash). Options: `servers`, `prefix`, `timeout` (ms, default 1000).
+Counters are atomic, so rate limits, idempotency keys and webhook replay protection hold across
+instances, as with Redis. A value's `ttl` is exact to the millisecond (the server's own expiry only
+cleans up, in whole seconds). Memcached evicts when it is full, so a counter can be lost early: a rate
+limit then lets a few extra requests through, never fewer. Memcached keys cannot hold spaces or exceed
+250 bytes; the provider encodes them, and hashes long ones.
+
+## Cloudflare KV
+
+```ts
+import { cloudflareKv } from '@temenos/cloudflare-kv'
+
+app.use(cloudflareKv({ accountId: '…', namespaceId: '…' })) // CLOUDFLARE_API_TOKEN
+```
+
+For an app that runs outside Cloudflare but wants its cache in a KV namespace, through the REST API.
+The token needs the Workers KV Storage read and write permissions. Know what KV is before you pick it:
+
+- **Eventually consistent.** A write or delete can take a minute or more to show in other locations.
+- **One write per second per key**, and the REST API shares Cloudflare's general API rate limit. It
+  suits a low-traffic cache of values that change rarely, not a hot path.
+- **No atomic counter**, so this provider has no `increment`: rate limits, idempotency keys and
+  webhook replay protection stay per instance (the app warns once in production, and `tmn doctor`
+  says so). Run `@temenos/redis` or `@temenos/memcached` next to it if you need them shared.
+- KV refuses an expiry under 60 seconds; a shorter `ttl` still holds exactly, because the value
+  carries its own expiry time.
+
+Options: `accountId`, `namespaceId`, `prefix`, `timeout` (ms, default 5000).
+
 ## Tests
 
 `testApp()` gives every app an in-memory cache: read it with `t.cache`.

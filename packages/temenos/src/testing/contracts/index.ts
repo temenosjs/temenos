@@ -190,10 +190,11 @@ export function cacheContract(name: string, setup: ContractSetup<CacheProvider>)
       const { provider } = h()
       if (!provider.increment) return
       const key = unique('window')
-      expect(await provider.increment(key, { ttl: 1 })).toBe(1)
-      await sleep(600)
+      // 3 s, not 1: a store with a one-second clock (Memcached) may end a window up to a second early
+      expect(await provider.increment(key, { ttl: 3 })).toBe(1)
+      await sleep(1000)
       expect(await provider.increment(key, { ttl: 60 })).toBe(2) // does not extend the first lifetime
-      await sleep(600)
+      await sleep(2200)
       expect(await provider.increment(key, { ttl: 60 })).toBe(1) // the first window is over
     })
   })

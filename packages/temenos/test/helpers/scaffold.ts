@@ -91,6 +91,8 @@ const PATHS = {
   '@temenos/pg-boss': 'plugins/pg-boss/src/index.ts',
   '@temenos/bullmq': 'plugins/bullmq/src/index.ts',
   '@temenos/sqs': 'plugins/sqs/src/index.ts',
+  '@temenos/cloudflare-kv': 'plugins/cloudflare-kv/src/index.ts',
+  '@temenos/memcached': 'plugins/memcached/src/index.ts',
   '@temenos/rabbitmq': 'plugins/rabbitmq/src/index.ts',
   '@temenos/redis': 'plugins/redis/src/index.ts',
   '@temenos/resend': 'plugins/resend/src/index.ts',

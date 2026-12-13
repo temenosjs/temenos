@@ -197,6 +197,21 @@ describe('tmn doctor', () => {
     expect(await warned()).toMatchObject({ status: 'warn' })
     await write(dir, 'package.json', JSON.stringify({ dependencies: { '@temenos/redis': '*' } }))
     expect(await warned()).toMatchObject({ status: 'ok' })
+    await write(
+      dir,
+      'package.json',
+      JSON.stringify({ dependencies: { '@temenos/memcached': '*' } }),
+    )
+    expect(await warned()).toMatchObject({ status: 'ok' })
+    await write(
+      dir,
+      'package.json',
+      JSON.stringify({ dependencies: { '@temenos/cloudflare-kv': '*' } }),
+    )
+    expect(await warned()).toMatchObject({
+      status: 'warn',
+      message: expect.stringContaining('Cloudflare KV'),
+    })
   })
 
   it('--static reads the source only', async () => {

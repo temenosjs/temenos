@@ -366,17 +366,30 @@ async function sharedStateCheck(root: string): Promise<Check> {
   const pkg = existsSync(pkgFile)
     ? (JSON.parse(await readFile(pkgFile, 'utf8')) as Record<string, Record<string, string>>)
     : {}
-  if ('@temenos/redis' in { ...pkg.dependencies, ...pkg.devDependencies })
+  const installed = { ...pkg.dependencies, ...pkg.devDependencies }
+  const shared = installed['@temenos/redis']
+    ? 'Redis'
+    : installed['@temenos/memcached']
+      ? 'Memcached'
+      : undefined
+  if (shared)
     return {
       id: 'shared-state',
       status: 'ok',
-      message: 'rate limits, idempotency keys and the cache are shared through Redis',
+      message: `rate limits, idempotency keys and the cache are shared through ${shared}`,
+    }
+  if (installed['@temenos/cloudflare-kv'])
+    return {
+      id: 'shared-state',
+      status: 'warn',
+      message:
+        'the cache is in Cloudflare KV, which has no atomic counter: rate limits and idempotency keys are still kept in memory, one copy per instance; add @temenos/redis or @temenos/memcached before running more than one',
     }
   return {
     id: 'shared-state',
     status: 'warn',
     message:
-      'rate limits, idempotency keys and the cache are kept in memory, one copy per instance; fine for a single instance, add @temenos/redis before running more',
+      'rate limits, idempotency keys and the cache are kept in memory, one copy per instance; fine for a single instance, add @temenos/redis (or @temenos/memcached) before running more',
   }
 }
 
