@@ -10,6 +10,7 @@ export const GROUPS: { text: string; pages: string[] }[] = [
       'create-app',
       'cli',
       'plugins',
+      'write-a-plugin',
     ],
   },
   {

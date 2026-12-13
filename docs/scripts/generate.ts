@@ -124,6 +124,43 @@ async function cliPage() {
 
 // ------------------------------------------------------------------ plugins and environment
 
+/** One page per official plugin: its README, with links made site-relative, and what `tmn add` writes. */
+async function pluginDetailPages() {
+  for (const p of PLUGINS) {
+    const dir = p.package.replace('@temenos/', '')
+    const readme = await readFile(join(root, 'plugins', dir, 'README.md'), 'utf8')
+    if (!readme.startsWith(`# ${p.package}`))
+      throw new Error(`plugins/${dir}/README.md must start with '# ${p.package}'`)
+    const body = readme
+      .replace(/\]\((?:\.\.\/)+docs\/guides\/([a-z-]+)\.md(#[^)]*)?\)/g, '](/guides/$1$2)')
+      .replace(/<(?![/a-zA-Z!])/g, '&lt;')
+    const vars = [...(p.appEnv ?? []), ...(p.env ?? [])]
+    const extra = [
+      '## With `tmn add`',
+      '',
+      `\`tmn add ${p.name}\` installs \`${p.package}\`, adds it to \`src/app.ts\` and writes what it needs to \`.env.example\`. It provides the **${p.provides}** contract: an app has one provider of each contract ([Plugins and contracts](/guides/concepts-plugins)).`,
+      '',
+      ...(vars.length
+        ? [
+            table(
+              ['Variable', 'Notes'],
+              vars.map((e) => [
+                `\`${e.name}\``,
+                'schema' in e
+                  ? 'checked at startup in `src/config/env.ts`'
+                  : (e.comment ?? 'read by the plugin'),
+              ]),
+            ),
+            '',
+          ]
+        : []),
+      '[All official plugins](/reference/plugins) · [Environment variables](/reference/environment)',
+    ].join('\n')
+    await mkdir(join(out, 'plugins'), { recursive: true })
+    await writeFile(join(out, 'plugins', `${p.name}.md`), `${body.trim()}\n\n${extra}\n`)
+  }
+}
+
 async function pluginPages() {
   await write(
     'plugins.md',
@@ -134,10 +171,16 @@ async function pluginPages() {
       '',
       table(
         ['Plugin', 'Package', 'Provides', 'Summary'],
-        PLUGINS.map((p) => [`\`${p.name}\``, `\`${p.package}\``, p.provides, p.summary]),
+        PLUGINS.map((p) => [
+          `[\`${p.name}\`](/reference/plugins/${p.name})`,
+          `\`${p.package}\``,
+          p.provides,
+          p.summary,
+        ]),
       ),
     ].join('\n'),
   )
+  await pluginDetailPages()
   const rows = PLUGINS.flatMap((p) => [
     ...(p.appEnv ?? []).map((e) => [
       `\`${e.name}\``,

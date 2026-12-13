@@ -63,6 +63,25 @@ const reference: DefaultTheme.SidebarItem[] = [
   },
 ]
 
+/** The official plugins, grouped by the contract they provide. */
+function pluginSidebar(): DefaultTheme.SidebarItem[] {
+  const dir = join(docs, 'reference', 'plugins')
+  if (!existsSync(dir)) return []
+  const byContract = new Map<string, DefaultTheme.SidebarItem[]>()
+  for (const file of readdirSync(dir).sort()) {
+    const text = readFileSync(join(dir, file), 'utf8')
+    const title = /^# (.+)$/m.exec(text)?.[1] ?? file
+    const contract = /It provides the \*\*(\w+)\*\* contract/.exec(text)?.[1] ?? 'Other'
+    const list = byContract.get(contract) ?? []
+    list.push({ text: title, link: `/reference/plugins/${file.slice(0, -3)}` })
+    byContract.set(contract, list)
+  }
+  return [
+    { text: 'Official plugins', items: [{ text: 'All plugins', link: '/reference/plugins' }] },
+    ...[...byContract].map(([text, items]) => ({ text, items })),
+  ]
+}
+
 export default defineConfig({
   title: 'Temenos',
   description:
@@ -90,6 +109,7 @@ export default defineConfig({
     sidebar: {
       '/guides/': guides(),
       '/reference/api/': [...reference, ...apiSidebar()],
+      '/reference/plugins': pluginSidebar(),
       '/reference/': reference,
     },
     search: { provider: 'local' },
