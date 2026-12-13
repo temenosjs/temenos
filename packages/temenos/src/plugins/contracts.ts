@@ -425,6 +425,26 @@ export interface FlagsProvider {
   ): Promise<FlagValue | undefined> | FlagValue | undefined
 }
 
+/** One message on a channel, as providers carry it. `data` is JSON. */
+export interface RealtimeMessage {
+  /** Unique per message; sent to the browser as the SSE `id`. */
+  id: string
+  channel: string
+  data: unknown
+  /** Deliver only to streams of this user and/or tenant. Without it, to every stream of the channel. */
+  to?: { userId?: string; tenantId?: string }
+}
+
+export interface RealtimeProvider {
+  /** Delivers the message to every subscriber of its channel, on every instance. */
+  publish(message: RealtimeMessage): Promise<void>
+  /** Calls `handler` for each message published to `channel` until the returned function is called. */
+  subscribe(
+    channel: string,
+    handler: (message: RealtimeMessage) => void,
+  ): Promise<() => void | Promise<void>> | (() => void | Promise<void>)
+}
+
 export const Mail = contract<MailProvider, 'Mail'>('Mail')
 export const Sms = contract<SmsProvider, 'Sms'>('Sms')
 export const Storage = contract<StorageProvider, 'Storage'>('Storage')
@@ -437,3 +457,4 @@ export const Tracing = contract<TracingProvider, 'Tracing'>('Tracing')
 export const Search = contract<SearchProvider, 'Search'>('Search')
 export const Payments = contract<PaymentsProvider, 'Payments'>('Payments')
 export const Flags = contract<FlagsProvider, 'Flags'>('Flags')
+export const Realtime = contract<RealtimeProvider, 'Realtime'>('Realtime')

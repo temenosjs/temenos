@@ -1,0 +1,224 @@
+import { describe, expect, it } from 'bun:test'
+import {
+  createApp,
+  defineChannel,
+  definePlugin,
+  Realtime,
+  realtime,
+  routes,
+  t,
+  tenantFromHeader,
+} from '../src'
+import { shutdown } from '../src/elysia/shutdown'
+import { TemenosConfigError } from '../src/errors/config-error'
+import { registryOf } from '../src/plugins/registry'
+import { testApp } from '../src/testing'
+
+const quiet = { logger: { level: 'silent' as const } }
+const loanUpdates = defineChannel(
+  'loan-updates',
+  t.Object({ loanId: t.String(), status: t.String() }),
+)
+
+const app = () =>
+  createApp(quiet).use(
+    routes('/loans')
+      .get('/updates', ({ request }) => realtime.stream(loanUpdates, request, { heartbeat: 1 }))
+      .post('/:id/return', async ({ params, query }) => {
+        await realtime.publish(
+          loanUpdates,
+          { loanId: params.id, status: 'returned' },
+          query.to ? { to: { userId: query.to } } : {},
+        )
+        return { ok: true }
+      }),
+  )
+
+/** Reads a stream's text as it arrives. */
+function listen(response: Response) {
+  const reader = (response.body as ReadableStream<Uint8Array>).getReader()
+  const decoder = new TextDecoder()
+  let text = ''
+  let done = false
+  const pump = (async () => {
+    for (;;) {
+      const chunk = await reader.read().catch(() => ({ done: true, value: undefined }))
+      if (chunk.done) {
+        done = true
+        return
+      }
+      text += decoder.decode(chunk.value)
+    }
+  })()
+  return {
+    get text() {
+      return text
+    },
+    get done() {
+      return done
+    },
+    async until(part: string, ms = 1500) {
+      for (let waited = 0; !text.includes(part) && waited < ms; waited += 10) await Bun.sleep(10)
+      return text.includes(part)
+    },
+    cancel: () => reader.cancel(),
+    pump,
+  }
+}
+
+describe('realtime', () => {
+  it('opens an event stream, sends a retry hint, then each published message as an SSE event', async () => {
+    const t1 = await testApp(app())
+    const controller = new AbortController()
+    const res = await t1.request('/loans/updates', { user: 'ada', signal: controller.signal })
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-type')).toContain('text/event-stream')
+    expect(res.headers.get('cache-control')).toContain('no-store')
+    const live = listen(res)
+    expect(await live.until('retry: 3000')).toBe(true)
+    await t1.request('/loans/7/return', { method: 'POST', user: 'ada' })
+    expect(await live.until('"status":"returned"')).toBe(true)
+    expect(live.text).toMatch(
+      /id: [\w-]+\nevent: loan-updates\ndata: \{"loanId":"7","status":"returned"\}\n\n/,
+    )
+    controller.abort()
+    await live.pump
+    expect(live.done).toBe(true)
+  })
+
+  it('a message sent to a user reaches only that user; one without a target reaches everyone', async () => {
+    const t1 = await testApp(app())
+    const ada = listen(await t1.request('/loans/updates', { user: 'ada' }))
+    const bob = listen(await t1.request('/loans/updates', { user: 'bob' }))
+    await ada.until('retry')
+    await bob.until('retry')
+    await t1.request('/loans/1/return?to=ada', { method: 'POST', user: 'ada' })
+    await t1.request('/loans/2/return', { method: 'POST', user: 'ada' })
+    expect(await ada.until('"loanId":"2"')).toBe(true)
+    expect(await bob.until('"loanId":"2"')).toBe(true)
+    expect(ada.text).toContain('"loanId":"1"')
+    expect(bob.text).not.toContain('"loanId":"1"')
+    await ada.cancel()
+    await bob.cancel()
+  })
+
+  it('a tenant target reaches only the streams of that tenant', async () => {
+    const tenanted = createApp({ ...quiet, tenant: tenantFromHeader('x-tenant') }).use(
+      routes('/x', { public: true })
+        .get('/s', ({ request }) => realtime.stream(loanUpdates, request))
+        .post('/send', async ({ query }) => {
+          await realtime.publish(
+            loanUpdates,
+            { loanId: '1', status: 'returned' },
+            { to: { tenantId: query.tenant as string } },
+          )
+          return { ok: true }
+        }),
+    )
+    const t1 = await testApp(tenanted)
+    const a = listen(await t1.request('/x/s', { headers: { 'x-tenant': 'north' } }))
+    const b = listen(await t1.request('/x/s', { headers: { 'x-tenant': 'south' } }))
+    await a.until('retry')
+    await b.until('retry')
+    await t1.request('/x/send?tenant=north', { method: 'POST', headers: { 'x-tenant': 'north' } })
+    expect(await a.until('"loanId":"1"')).toBe(true)
+    await Bun.sleep(50)
+    expect(b.text).not.toContain('"loanId":"1"')
+    await a.cancel()
+    await b.cancel()
+  })
+
+  it('sends keep-alive comments on a quiet stream', async () => {
+    const t1 = await testApp(app())
+    const live = listen(await t1.request('/loans/updates', { user: 'ada' }))
+    expect(await live.until(': keep-alive', 2500)).toBe(true)
+    await live.cancel()
+  })
+
+  it('an installed provider carries the messages, and gets the subscription before the response', async () => {
+    const calls: string[] = []
+    const handlers: ((m: unknown) => void)[] = []
+    const provider = {
+      async publish(message: { channel: string }) {
+        calls.push(`publish ${message.channel}`)
+        for (const h of handlers) h(message)
+      },
+      subscribe(channel: string, handler: (m: never) => void) {
+        calls.push(`subscribe ${channel}`)
+        handlers.push(handler as never)
+        return () => void calls.push('unsubscribe')
+      },
+    }
+    const plugin = definePlugin({
+      name: 'fake-realtime',
+      temenos: '^0',
+      provides: Realtime,
+      setup: ({ provide }) => provide(Realtime, provider as never),
+    })()
+    const t1 = await testApp(app().use(plugin))
+    const live = listen(await t1.request('/loans/updates', { user: 'ada' }))
+    expect(calls).toContain('subscribe loan-updates')
+    await t1.request('/loans/3/return', { method: 'POST', user: 'ada' })
+    expect(await live.until('"loanId":"3"')).toBe(true)
+    await live.cancel()
+    for (let i = 0; i < 50 && !calls.includes('unsubscribe'); i++) await Bun.sleep(10)
+    expect(calls).toContain('unsubscribe')
+  })
+
+  it('a client that disconnects is unsubscribed: later messages go nowhere', async () => {
+    const t1 = await testApp(app())
+    const controller = new AbortController()
+    const live = listen(
+      await t1.request('/loans/updates', { user: 'ada', signal: controller.signal }),
+    )
+    await live.until('retry')
+    controller.abort()
+    await live.pump
+    const status = await t1.request('/loans/4/return', { method: 'POST', user: 'ada' })
+    expect(status.status).toBeLessThan(300)
+    expect(live.text).not.toContain('"loanId":"4"')
+  })
+
+  it('shutdown ends open streams instead of waiting for the time limit', async () => {
+    const open = createApp(quiet)
+      .use(
+        routes('/s', { public: true }).get('/', ({ request }) =>
+          realtime.stream(loanUpdates, request),
+        ),
+      )
+      .listen(0)
+    const live = listen(await fetch(`http://localhost:${open.server?.port}/s`))
+    await live.until('retry')
+    const started = Date.now()
+    expect(await shutdown(open, registryOf(open) as never, 5000)).toBe(true)
+    expect(Date.now() - started).toBeLessThan(3000)
+    await live.pump
+    expect(live.done).toBe(true)
+  })
+})
+
+describe('defineChannel and publish', () => {
+  it('refuses a bad channel name', () => {
+    expect(() => defineChannel('Loan Updates', t.Object({}))).toThrow(TemenosConfigError)
+  })
+
+  it('publish checks the data against the schema, and needs an app', async () => {
+    await expect(realtime.publish(loanUpdates, { loanId: 'x', status: 'y' })).rejects.toThrow(
+      TemenosConfigError,
+    )
+    const t1 = await testApp(
+      createApp(quiet).use(
+        routes('/p', { public: true }).post('/', async () => {
+          try {
+            await realtime.publish(loanUpdates, { loanId: 1 } as never)
+            return { error: null }
+          } catch (error) {
+            return { error: (error as Error).message }
+          }
+        }),
+      ),
+    )
+    const body = (await (await t1.request('/p', { method: 'POST' })).json()) as { error: string }
+    expect(body.error).toContain('does not match')
+  })
+})

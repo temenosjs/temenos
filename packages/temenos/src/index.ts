@@ -50,6 +50,13 @@ export { type Logger, logger } from './logger'
 export { type MailTemplate, mail, mailTemplate, type PlainMail, type TemplateMail } from './mail'
 export { PaymentFailed, PaymentRefunded, PaymentSucceeded, payments } from './payments'
 export * from './plugins'
+export {
+  type ChannelDefinition,
+  defineChannel,
+  type PublishOptions,
+  realtime,
+  type StreamOptions,
+} from './realtime'
 export { type RoutesOptions, routes } from './routes/routes'
 export { t } from './schemas/t'
 export {

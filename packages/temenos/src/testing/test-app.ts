@@ -17,6 +17,7 @@ import {
   Mail,
   type Payments,
   Queue,
+  type Realtime,
   type Search,
   Sms,
   Storage,
@@ -55,6 +56,7 @@ export type Override = OverrideOf<
   | typeof Search
   | typeof Payments
   | typeof Flags
+  | typeof Realtime
 >
 
 /** Who a test request is logged in as: a user object, or just an id. */

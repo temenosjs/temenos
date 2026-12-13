@@ -5,6 +5,7 @@ import { stopJobs } from '../jobs/engine'
 import { sanitizeError } from '../logger/redact'
 import { ErrorTracker } from '../plugins/contracts'
 import { getProvider, type Registry, stopPlugins } from '../plugins/registry'
+import { closeStreams } from '../realtime'
 
 /** Longest a shutdown may take before in-flight requests are cut and the process stops anyway. */
 export const SHUTDOWN_TIMEOUT_MS = 30_000
@@ -39,6 +40,8 @@ export function shutdown(
     const started = Date.now()
     let clean = true
     registry.logger.info('shutting down')
+    // open event streams would otherwise hold the server's stop for the whole time limit
+    closeStreams(registry)
     const server = app.server
     if (server) {
       // Bun's stop() refuses new connections and resolves once in-flight requests are done

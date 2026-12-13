@@ -55,11 +55,12 @@ the code stays plain TypeScript and Elysia stays visible underneath.
 | Data | `database`, `transaction`; `listQuery` (from `temenos/schemas`); `fromTable`, `paginate`, `resource` (from `@temenos/drizzle`) |
 | Background | `event`, `emit`, `on`, `job`, `cron`, `queue` |
 | Search | `defineIndex`, `search` (`query`, `upsert`, `remove`), `indexOn`, `removeOn` |
+| Realtime | `defineChannel`, `realtime` (`publish`, `stream`): Server-Sent Events to browsers |
 | Flags | `defineFlag`, `flags` (`enabled`, `value`); `memoryFlags` from `temenos/testing` |
 | Payments | `payments` (`checkout`, `get`, `refund`), the events `PaymentSucceeded`, `PaymentFailed`, `PaymentRefunded` |
 | Services | `mail`, `sms`, `storage`, `cache`, `search`, `logger`, `http` |
 | Request context | `currentUser` (the logged-in user or `null`, for public routes and background code) |
-| Plugins | `definePlugin`, `provider` (read a contract's implementation), contract objects (`Mail`, `Sms`, `Storage`, `Cache`, `Queue`, `Auth`, `Database`, `ErrorTracker`, `Tracing`, `Search`, `Payments`, `Flags`); the types a plugin's own declarations must name: `Duration`, `Size`, `CacheOptions`, `ErrorResponses`, `ErrorsInput` |
+| Plugins | `definePlugin`, `provider` (read a contract's implementation), contract objects (`Mail`, `Sms`, `Storage`, `Cache`, `Queue`, `Auth`, `Database`, `ErrorTracker`, `Tracing`, `Search`, `Payments`, `Flags`, `Realtime`); the types a plugin's own declarations must name: `Duration`, `Size`, `CacheOptions`, `ErrorResponses`, `ErrorsInput` |
 | Schemas | `temenos/schemas`: `Phone`, `Email`, `Url`, `IdParam`, `Pagination`, `DateRange`, `Money`, `rupees`, `formatMoney`, `paginated`, `listQuery`, `StoredFile` |
 | Crypto | `temenos/crypto`: `hash`, `verify`, `encrypt`, `decrypt`, `reencrypt` (keys: `ENCRYPTION_KEY`, `ENCRYPTION_KEYS_PREVIOUS`) |
 | Time | `temenos/time`: `localDay`, `localHour`, `formatLocal`, `addMinutes`, `hoursUntil`, `hoursBefore`, `isOnTheHour` |
@@ -439,6 +440,7 @@ export const dailySchedule = cron('daily-schedule', '0 6 * * *', async () => { .
 | `Search` | `ensureIndex`, `upsert`, `remove`, `query` (words, filter, sort, page, facets) | memory (default, dev and tests), Meilisearch, Typesense | `defineIndex`, `search`, `indexOn`/`removeOn` fed from events (so from the outbox), one portable filter language (ADR-081) |
 | `Payments` | `checkout` (hosted page), `get`, `refund` | Stripe (Checkout), Razorpay (Payment Links); none by default | `payments`; the plugin mounts a verified webhook route and emits `PaymentSucceeded`/`PaymentFailed`/`PaymentRefunded` (ADR-082) |
 | `Flags` | `evaluate(name, context)` returning a boolean, string, number or nothing | environment variables (default, no plugin), memory (tests) | `defineFlag`, `flags.enabled/value`; unknown or failing means the declared default (ADR-083) |
+| `Realtime` | `publish(message)`, `subscribe(channel, handler)` | in-process (default; one instance), none else yet | `defineChannel`, `realtime.publish/stream`; SSE only, no replay, targeting by user or tenant (ADR-084) |
 | `Tracing` | `startRequest(name, { headers })`, `span(name, options, fn)`, `inject(headers)`, `active()` | OpenTelemetry | server span per request, client span per `http` try (sends `traceparent`), `transaction()` and job spans, `traceId`/`spanId` in log lines; no provider, no cost (ADR-080) |
 | `Database`, `Auth` | see §11, §12 | Drizzle; Better Auth, JWT | see §11, §12 |
 
