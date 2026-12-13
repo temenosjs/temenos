@@ -116,6 +116,20 @@ export function markWrite(): void {
   if (ctx) wrote.add(rootContext(ctx))
 }
 
+/** Requests the timeout already answered: their work must not commit. */
+const cancelled = new WeakSet<RequestContext>()
+
+/** Notes that the request was answered with 408, so a transaction of it rolls back instead of committing. */
+export function cancelRequest(ctx: RequestContext): void {
+  cancelled.add(rootContext(ctx))
+}
+
+/** `true` once the timeout answered this request (its handler may still be running). */
+export function isCancelled(): boolean {
+  const ctx = storage.getStore()
+  return ctx ? cancelled.has(rootContext(ctx)) : false
+}
+
 /** `true` once `markWrite()` ran in this request or job. */
 export function hasWritten(): boolean {
   const ctx = storage.getStore()

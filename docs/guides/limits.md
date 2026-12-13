@@ -25,6 +25,12 @@ Every route has 30 seconds to answer, then the client gets `408` with `code: 'RE
 `timeout: '2m'` changes it for one route. The handler itself cannot be cancelled and keeps running;
 only the response is cut short, so do not rely on the timeout to stop work. Send slow work to a job.
 
+What the timeout does guarantee is that a request answered `408` changes no data afterwards: the
+`transaction()` it had open is rolled back when its callback ends (events included), and it cannot
+open another one (both throw `REQUEST_TIMEOUT`). Writes made outside `transaction()` are not
+covered. To also stop a slow query itself, set `statement_timeout` and
+`idle_in_transaction_session_timeout` on the database role (see [Database](database.md)).
+
 ## Good to know
 
 - A body with **no declared length** (chunked transfer) cannot be counted before it is read, so the server

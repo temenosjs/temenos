@@ -190,6 +190,15 @@ describe('tmn doctor', () => {
     })
   }, 60_000)
 
+  it('warns that state is kept per instance until @temenos/redis is installed', async () => {
+    const dir = await library()
+    const warned = async () =>
+      (await run(dir, 'doctor', '--static')).data.checks.find((c: Json) => c.id === 'shared-state')
+    expect(await warned()).toMatchObject({ status: 'warn' })
+    await write(dir, 'package.json', JSON.stringify({ dependencies: { '@temenos/redis': '*' } }))
+    expect(await warned()).toMatchObject({ status: 'ok' })
+  })
+
   it('--static reads the source only', async () => {
     const dir = await library()
     await write(dir, 'src/app.ts', `throw new Error('would fail to load')\n`)

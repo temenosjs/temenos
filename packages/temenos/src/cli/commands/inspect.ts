@@ -357,6 +357,29 @@ async function versionChecks(root: string): Promise<Check[]> {
   return checks
 }
 
+/**
+ * Rate limits, idempotency keys and the cache live in the process's memory unless a shared cache
+ * (Redis) is installed, so each instance of a scaled-out app would keep its own.
+ */
+async function sharedStateCheck(root: string): Promise<Check> {
+  const pkgFile = join(root, 'package.json')
+  const pkg = existsSync(pkgFile)
+    ? (JSON.parse(await readFile(pkgFile, 'utf8')) as Record<string, Record<string, string>>)
+    : {}
+  if ('@temenos/redis' in { ...pkg.dependencies, ...pkg.devDependencies })
+    return {
+      id: 'shared-state',
+      status: 'ok',
+      message: 'rate limits, idempotency keys and the cache are shared through Redis',
+    }
+  return {
+    id: 'shared-state',
+    status: 'warn',
+    message:
+      'rate limits, idempotency keys and the cache are kept in memory, one copy per instance; fine for a single instance, add @temenos/redis before running more',
+  }
+}
+
 /** The parts of the app that work differently on the database it uses, said plainly (ADR-078). */
 async function databaseCheck(root: string, srcDir: string): Promise<Check> {
   const dialect = readDialect(root)
@@ -499,6 +522,7 @@ export const doctorCommand: Command = {
       ...(await versionChecks(project.root)),
     ]
     checks.push(await databaseCheck(project.root, project.srcDir))
+    checks.push(await sharedStateCheck(project.root))
     checks.push(await migrationCheck(project.root, project.srcDir, ctx.flags.static === true))
     if (ctx.flags.static === true) {
       checks.push({ id: 'app', status: 'skipped', message: '--static: the app was not loaded' })

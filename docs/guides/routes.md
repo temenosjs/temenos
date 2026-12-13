@@ -27,7 +27,7 @@ schemas.
 | `public: true` | No login required |
 | `role: 'admin'` or `['admin', 'librarian']` | `403` unless the user has one of these roles. Roles come from the user's `role` or `roles` field |
 | `errors: LoanError` | Extra errors documented and typed for this route (one `errors()` object or a list) |
-| `timeout: '10s'` | `408` when the route runs longer. Default `30s`. The handler keeps running; only the response is cut short |
+| `timeout: '10s'` | `408` when the route runs longer. Default `30s`. The handler keeps running and only the response is cut short, but its open `transaction()` rolls back |
 | `cache: { maxAge, vary? }` | `Cache-Control` (`public` for anonymous callers, `private` for logged-in ones), `Vary`, an `ETag` and `304` for a matching `If-None-Match`. GET and HEAD only |
 
 Durations are a number of seconds or a string such as `'500ms'`, `'10s'`, `'5m'`, `'2h'`, `'1d'`.

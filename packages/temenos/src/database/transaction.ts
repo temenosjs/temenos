@@ -1,5 +1,12 @@
-import { getContext, markWrite, type PendingEvent, withContextOverride } from '../context'
+import {
+  getContext,
+  isCancelled,
+  markWrite,
+  type PendingEvent,
+  withContextOverride,
+} from '../context'
 import { TemenosConfigError } from '../errors/config-error'
+import { RequestTimeoutException } from '../errors/exceptions'
 import { afterCommit, persistEvents } from '../events/engine'
 import { Database } from '../plugins/contracts'
 import { currentRegistry, getProvider } from '../plugins/registry'
@@ -44,6 +51,8 @@ export async function transaction<T>(fn: () => T | Promise<T>): Promise<Awaited<
       'transaction() needs a database, but no Database provider is installed. Add one in app.ts: app.use(drizzle(db)) with drizzle from @temenos/drizzle (before the modules that use it).',
     )
   }
+  // the client was told 408: work that is still running must not change data behind its back
+  if (isCancelled()) throw cancelled()
   const client = rawClient(provider.client)
   // a read replica may lag: after this the request reads the primary
   markWrite()
@@ -63,6 +72,8 @@ export async function transaction<T>(fn: () => T | Promise<T>): Promise<Awaited<
   const open = () =>
     provider.transaction(async (tx) => {
       const result = await withTransaction(client, tx, async () => fn())
+      // answered 408 while it ran: throwing here rolls the transaction back (events included)
+      if (isCancelled()) throw cancelled()
       // still inside the database transaction: the events commit or roll back with the data
       if (scope === null) await persistEvents(registry, tx, entries)
       return result
@@ -93,6 +104,12 @@ export async function transaction<T>(fn: () => T | Promise<T>): Promise<Awaited<
     }
   }
   return run()
+}
+
+function cancelled(): RequestTimeoutException {
+  return new RequestTimeoutException(
+    'The request already timed out, so its database changes were rolled back',
+  )
 }
 
 /**

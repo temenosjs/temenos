@@ -20,6 +20,17 @@ logged (`shutting down`, `shutdown complete` with `clean: true | false`).
 
 A hook that throws while stopping is logged and does not stop the others.
 
+## Errors nobody caught
+
+While the server runs, Temenos also catches what no code caught, so it is logged with the app's
+logger and sent to the error tracker (Sentry) instead of being printed raw:
+
+- A **rejected promise nobody awaited** (`unhandledRejection`) is logged and reported, and the app
+  keeps running.
+- An **uncaught exception** is logged and reported, then the app shuts down (up to 5 seconds) and
+  the process exits with code `1`. After one, the process cannot be trusted, so let your process
+  manager or orchestrator start a fresh one.
+
 ## Good to know
 
 - Apps served through `app.handle()` (tests) never touch process signals.

@@ -44,6 +44,29 @@ export interface Registry {
     | undefined
   shutdown?: Promise<boolean>
   removeSignals?: (() => void) | undefined
+  /** Warnings already logged (see `warnOnce`). */
+  warned?: Set<string>
+}
+
+/** Logs `message` once per app and key. */
+export function warnOnce(registry: Registry, key: string, message: string): void {
+  registry.warned ??= new Set()
+  if (registry.warned.has(key)) return
+  registry.warned.add(key)
+  registry.logger.warn(message)
+}
+
+/**
+ * In production, says once that something is kept in this process's memory, so with more than one
+ * instance each keeps its own copy. Plugins that share it (Redis) make the warning go away.
+ */
+export function warnPerInstance(registry: Registry, what: string): void {
+  if (process.env.NODE_ENV !== 'production') return
+  warnOnce(
+    registry,
+    `per-instance:${what}`,
+    `${what} are kept in this process's memory, so every instance of the app has its own copy: each client gets its full rate limit on every instance, a cache fills once per instance, and a retried request with an idempotency key can run once per instance. Add a shared cache (@temenos/redis) before running more than one instance.`,
+  )
 }
 
 const registries = new WeakMap<object, Registry>()

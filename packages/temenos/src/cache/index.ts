@@ -1,6 +1,6 @@
 import { TemenosConfigError } from '../errors/config-error'
 import { Cache, type CacheProvider } from '../plugins/contracts'
-import { currentRegistry, getProvider, type Registry } from '../plugins/registry'
+import { currentRegistry, getProvider, type Registry, warnPerInstance } from '../plugins/registry'
 import { memoryCache } from './memory'
 
 export { type MemoryCacheOptions, memoryCache } from './memory'
@@ -13,6 +13,7 @@ export function cacheOf(registry: Registry): CacheProvider {
   if (provider) return provider
   let local = memoryByRegistry.get(registry)
   if (!local) {
+    warnPerInstance(registry, 'Cached values and idempotency keys')
     local = memoryCache()
     memoryByRegistry.set(registry, local)
   }

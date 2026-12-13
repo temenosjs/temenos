@@ -61,6 +61,11 @@ after the other: savepoints share one connection, and run together one's rollbac
 others. Plain queries inside one transaction also share that connection, so don't run them in
 parallel there; `await` them one by one.
 
+A request that was answered `408` (see [Limits](limits.md)) can no longer commit: its open
+`transaction()` rolls back when the callback ends, and a new one throws `REQUEST_TIMEOUT`. A slow
+query itself keeps running in the database, so also set `statement_timeout` and
+`idle_in_transaction_session_timeout` on the role the app connects as.
+
 ## MySQL and MariaDB
 
 The same package serves MySQL 8+ and MariaDB 10.6+. Import the plugin, the tables and the column

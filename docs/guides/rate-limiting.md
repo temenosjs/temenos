@@ -41,7 +41,7 @@ Counting from the right is deliberate: anything left of it was supplied by the c
 
 ## Good to know
 
-- The counters live in this process's memory, so two instances each allow the full budget. Install
+- The counters live in this process's memory, so two instances each allow the full budget (in production the app logs this once, and `tmn doctor` warns). Install
   `@temenos/redis` (see [cache](cache.md)) and they count in Redis, one budget across instances. A
   Redis that is down lets requests through.
 - A request to a path with no route (`404`) is not counted.

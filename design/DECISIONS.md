@@ -2640,3 +2640,12 @@ Public API approved in direction by the owner (scope: row-level and schema per t
 
 ### Audit of production readiness (2026-12-13)
 Requested by the owner. Findings, fixes and open items are in `design/AUDIT.md`. Three were fixed on the spot (chunked bodies bypassed the body limit; CI skipped the database tests; JWT verification pinned no algorithm and accepted tokens without `exp`). The chunked-body cap is twice the largest limit rather than the exact limit so that a request declaring a length over its limit still reaches the check that answers with the standard 413 body (an exact cap made the server answer first with a plain-text 413). Open items O1-O9 are for the owner to order; none changes the public API except a possible `AbortSignal` on routes (O1) and a `--deploy` choice (O3), which need approval first.
+
+Audit follow-up (2026-12-13): O1, O2 and O4 of design/AUDIT.md are fixed without new public API.
+A request the timeout answered is marked cancelled (`cancelRequest`, internal): `transaction()` throws
+`REQUEST_TIMEOUT` instead of opening, and rolls back instead of committing; writes outside
+`transaction()` are not covered, and an `AbortSignal` for routes was not added (it would be public API).
+While the server listens, `unhandledRejection` is logged and sent to `ErrorTracker` (the app keeps
+running) and `uncaughtException` is logged, sent, followed by a shutdown of at most 5 s and exit 1.
+Memory fallbacks of the rate limiter and cache warn once in production (`warnPerInstance`), and
+`tmn doctor` has a `shared-state` check.

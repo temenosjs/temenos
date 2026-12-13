@@ -1,4 +1,5 @@
 import { Elysia } from 'elysia'
+import { cancelRequest, type RequestContext } from '../context'
 import { TemenosConfigError } from '../errors/config-error'
 import { REASON_PHRASES } from '../errors/http-status'
 
@@ -10,6 +11,7 @@ interface State {
   timer: ReturnType<typeof setTimeout> | undefined
   fire: (() => void) | undefined
   requestId?: string
+  context?: RequestContext
   timedOut?: boolean
   onTimeout?: () => void
 }
@@ -20,6 +22,12 @@ const states = new WeakMap<Request, State>()
 export function noteRequestId(request: Request, requestId: string): void {
   const state = states.get(request)
   if (state) state.requestId = requestId
+}
+
+/** Remembers the request's context so the timeout can mark it cancelled (its transactions then roll back). */
+export function noteRequestContext(request: Request, context: RequestContext): void {
+  const state = states.get(request)
+  if (state) state.context = context
 }
 
 /** Calls `fn` if the request is cut short by the timeout (used to log the 408). */
@@ -65,7 +73,8 @@ function timeoutResponse(requestId: string | undefined): Response {
 
 /**
  * Answers 408 when a request runs past its deadline (30 s, or the route's `timeout`). The handler
- * itself cannot be cancelled and keeps running; only the response is cut short.
+ * itself cannot be cancelled and keeps running, but its database transactions no longer commit:
+ * the one open rolls back when its callback ends, and a new one is refused (see `transaction()`).
  *
  * Uses Elysia's `wrap`, the only hook that surrounds the whole request. It is marked private in
  * Elysia, so a regression test guards it and a missing `wrap` fails loudly at startup.
@@ -90,6 +99,7 @@ requestTimeout.wrap((handle, request) => {
     return new Promise((resolve, reject) => {
       state.fire = () => {
         state.timedOut = true
+        if (state.context) cancelRequest(state.context)
         state.onTimeout?.()
         resolve(timeoutResponse(state.requestId))
       }

@@ -4,7 +4,7 @@ import { resolveRateLimit } from '../app/config'
 import { sharedCounterOf } from '../cache'
 import { currentUser } from '../context'
 import { HttpException } from '../errors'
-import { currentRegistry } from '../plugins/registry'
+import { currentRegistry, warnPerInstance } from '../plugins/registry'
 
 type Resolved = { max: number; windowMs: number; by: 'ip' | 'user' }
 type RouteInfo = { method: string; path: string; hooks?: { detail?: Record<string, unknown> } }
@@ -149,6 +149,7 @@ export function rateLimiting<const App extends AnyElysia>(app: App, config: AppC
     const counter = registry && sharedCounterOf(registry)
     if (!counter) {
       // the memory store answers at once
+      if (registry) warnPerInstance(registry, 'Rate limit counters')
       return apply(memory.hit(key, limit.windowMs) as Hit)
     }
     // a shared cache that fails lets the request through: a down Redis must not take the app down

@@ -2,7 +2,9 @@ import type { AnyElysia } from 'elysia'
 import { stopEvents } from '../events/engine'
 import { stopCrons } from '../jobs/cron'
 import { stopJobs } from '../jobs/engine'
-import { type Registry, stopPlugins } from '../plugins/registry'
+import { sanitizeError } from '../logger/redact'
+import { ErrorTracker } from '../plugins/contracts'
+import { getProvider, type Registry, stopPlugins } from '../plugins/registry'
 
 /** Longest a shutdown may take before in-flight requests are cut and the process stops anyway. */
 export const SHUTDOWN_TIMEOUT_MS = 30_000
@@ -72,9 +74,28 @@ export function shutdown(
   return registry.shutdown
 }
 
+/** Longest a shutdown after an uncaught exception may take: the process state is no longer trusted. */
+const CRASH_SHUTDOWN_MS = 5_000
+
+/** Logs an error nobody caught and hands it to the error tracker (which never throws here). */
+function reportEscaped(registry: Registry, message: string, error: unknown): void {
+  const err = error instanceof Error ? error : new Error(String(error))
+  registry.logger.error(message, { err })
+  try {
+    getProvider(registry, ErrorTracker)?.capture(sanitizeError(err), { source: message })
+  } catch (trackerError) {
+    registry.logger.error('error tracker failed', { err: trackerError })
+  }
+}
+
 /**
  * Shuts down on SIGTERM or SIGINT (a second signal exits at once). Installed when the server starts
  * listening, removed when the app stops, so apps served through `handle` never touch process signals.
+ *
+ * It also catches what no code caught. A rejected promise nobody awaited is logged and sent to the
+ * error tracker, and the app keeps running. An uncaught exception is logged and sent too, then the
+ * app shuts down (briefly) and the process exits with code 1: after one, nothing can be trusted, so
+ * the process manager should start a fresh one.
  */
 export function installSignalHandlers(app: AnyElysia, registry: Registry): void {
   if (registry.removeSignals) return
@@ -86,6 +107,14 @@ export function installSignalHandlers(app: AnyElysia, registry: Registry): void 
     registry.logger.info('signal received', { signal })
     void shutdown(app, registry).then((clean) => process.exit(clean ? 0 : 1))
   }
+  const onRejection = (reason: unknown) => reportEscaped(registry, 'unhandled rejection', reason)
+  const onException = (error: unknown) => {
+    reportEscaped(registry, 'uncaught exception', error)
+    if (registry.stopping) process.exit(1)
+    void shutdown(app, registry, CRASH_SHUTDOWN_MS).then(() => process.exit(1))
+  }
+  process.on('unhandledRejection', onRejection)
+  process.on('uncaughtException', onException)
   const signals = ['SIGTERM', 'SIGINT'] as const
   const handlers = signals.map((signal) => {
     const handler = () => onSignal(signal)
@@ -93,6 +122,8 @@ export function installSignalHandlers(app: AnyElysia, registry: Registry): void 
     return [signal, handler] as const
   })
   registry.removeSignals = () => {
+    process.off('unhandledRejection', onRejection)
+    process.off('uncaughtException', onException)
     for (const [signal, handler] of handlers) process.off(signal, handler)
     registry.removeSignals = undefined
   }
