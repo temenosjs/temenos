@@ -56,6 +56,7 @@ const reference: DefaultTheme.SidebarItem[] = [
       { text: 'CLI', link: '/reference/cli' },
       { text: 'Defaults', link: '/reference/defaults' },
       { text: 'Environment variables', link: '/reference/environment' },
+      { text: 'MCP tools', link: '/reference/mcp-tools' },
       { text: 'Error codes', link: '/reference/error-codes' },
       { text: 'Official plugins', link: '/reference/plugins' },
       { text: 'API index', link: '/reference/api/' },

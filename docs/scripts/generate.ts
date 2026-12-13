@@ -8,6 +8,7 @@ import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
 import { resolveConfig } from '../../packages/temenos/src/app/config'
 import { commands } from '../../packages/temenos/src/cli/commands'
+import { TOOLS } from '../../packages/temenos/src/cli/mcp/tools'
 import { PLUGINS } from '../../packages/temenos/src/cli/plugins'
 import { defaultCode } from '../../packages/temenos/src/errors/http-exception'
 import { REASON_PHRASES } from '../../packages/temenos/src/errors/http-status'
@@ -207,6 +208,51 @@ async function pluginPages() {
   )
 }
 
+// ------------------------------------------------------------------ MCP tools
+
+async function mcpPage() {
+  const sections = TOOLS.map((tool) => {
+    const props = Object.entries(tool.inputSchema.properties)
+    const required = new Set(tool.inputSchema.required ?? [])
+    const kind = tool.annotations.readOnlyHint
+      ? 'read-only'
+      : tool.annotations.destructiveHint
+        ? 'changes the project or database (marked destructive)'
+        : 'changes the project'
+    return [
+      `## \`${tool.name}\``,
+      '',
+      tool.description,
+      '',
+      `*${kind}.*`,
+      '',
+      props.length
+        ? table(
+            ['Input', 'Type', 'Required', 'Meaning'],
+            props.map(([name, prop]) => [
+              `\`${name}\``,
+              'enum' in prop && prop.enum
+                ? prop.enum.map((v) => `\`${v}\``).join(' \\| ')
+                : prop.type,
+              required.has(name) ? 'yes' : 'no',
+              prop.description,
+            ]),
+          )
+        : 'No input.',
+    ].join('\n')
+  })
+  await write(
+    'mcp-tools.md',
+    [
+      '# MCP tools',
+      '',
+      'The tools `tmn mcp` offers to an AI agent, generated from the server itself. Each runs the `tmn` command of the same name with `--json` in your project folder and returns its answer. See [Build with AI](/guides/build-with-ai) and [the CLI guide](/guides/cli) for how to connect it.',
+      '',
+      ...sections,
+    ].join('\n\n'),
+  )
+}
+
 // ------------------------------------------------------------------ changelog
 
 /** The changes waiting for the first release, from the changesets; a released version's notes come from its CHANGELOG.md. */
@@ -357,5 +403,12 @@ async function errorCodesPage() {
 }
 
 await apiReference()
-await Promise.all([cliPage(), pluginPages(), defaultsPage(), errorCodesPage(), changelogPage()])
+await Promise.all([
+  cliPage(),
+  pluginPages(),
+  defaultsPage(),
+  errorCodesPage(),
+  changelogPage(),
+  mcpPage(),
+])
 console.log('reference pages written to docs/reference')

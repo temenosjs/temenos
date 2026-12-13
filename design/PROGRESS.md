@@ -210,7 +210,8 @@ Exit: DESIGN §3/§10/§11/§12 updated, `tmn new` and `tmn doctor` know every p
 - [x] Docs content, concepts (2026-12-13): Philosophy, Request lifecycle (order checked against a running app: rate limit, login, role, validation), Plugins and contracts, Transactions and context, Elysia underneath (tested snippet)
 - [x] Docs content, plugins (2026-12-13): one page per official plugin, generated from its README and `tmn add` spec (`docs/reference/plugins/<name>`, sidebar by contract), and a Write and publish a plugin walk-through
 - [x] Docs content, operations (2026-12-13): Authorization (tested snippet), Deployment (no Dockerfile or deploy command exists, said so), Upgrading, FAQ, and a generated Changelog (unreleased changesets)
-- [ ] Docs content still missing from the site map (`temenos-docs` skill, `references/structure.md`): Recipes, Route options and MCP tools reference, site features: response block, "Since x.y" and "Copy page for AI" chips, version switcher
+- [x] Docs content, reference and recipes (2026-12-13): Route options (every macro, from `macros.ts`), MCP tools (generated from the server's tool list), Recipes (two tested: borrow once with an idempotency key, daily overdue digest with cron and mail)
+- [ ] Docs content still missing from the site map (`temenos-docs` skill, `references/structure.md`): site features: response block, "Since x.y" and "Copy page for AI" chips, version switcher
 - [ ] `0.1.0` on the `next` tag via `temenos-release` — only with the user's approval
 - [ ] Fix-up `0.x` releases from real usage
 - [ ] API review against DESIGN.md; freeze the plugin API

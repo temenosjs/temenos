@@ -30,7 +30,7 @@ A good agent run follows this order: `tmn gen module loans` (or `resource` for p
 { "mcpServers": { "temenos": { "command": "bunx", "args": ["tmn", "mcp"] } } }
 ```
 
-The tools are listed in [the CLI guide](/guides/cli).
+Every tool and its inputs are listed in [MCP tools](/reference/mcp-tools).
 
 ## What works well
 

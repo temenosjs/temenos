@@ -26,6 +26,7 @@ export const GROUPS: { text: string; pages: string[] }[] = [
       'services',
       'http',
       'time',
+      'route-options',
     ],
   },
   {
@@ -72,5 +73,5 @@ export const GROUPS: { text: string; pages: string[] }[] = [
     ],
   },
   { text: 'Testing', pages: ['testing'] },
-  { text: 'More', pages: ['faq'] },
+  { text: 'More', pages: ['recipes', 'faq'] },
 ]
