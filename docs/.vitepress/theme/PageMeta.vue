@@ -27,9 +27,9 @@ async function copyPage() {
 </script>
 
 <template>
-  <div v-if="since || canCopy" class="page-meta">
-    <span v-if="since" class="chip chip-since">Since {{ since }}</span>
-    <button v-if="canCopy" type="button" class="chip chip-button" @click="copyPage">
+  <div v-if="since || canCopy" class="mb-5 flex flex-wrap gap-2">
+    <span v-if="since" class="inline-flex min-h-7 items-center rounded-full bg-brand-soft px-2.5 text-xs font-medium text-brand">Since {{ since }}</span>
+    <button v-if="canCopy" type="button" class="inline-flex min-h-7 cursor-pointer items-center rounded-full border border-line bg-panel px-2.5 text-xs font-medium text-muted transition-colors hover:border-brand hover:text-brand" @click="copyPage">
       <span v-if="state === 'idle'">Copy page for AI</span>
       <span v-else-if="state === 'copied'" role="status">Copied as markdown</span>
       <span v-else role="status">Could not copy</span>

@@ -1,9 +1,10 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import tailwindcss from '@tailwindcss/vite'
 import { type DefaultTheme, defineConfig } from 'vitepress'
 import { PLUGINS } from '../../packages/temenos/src/cli/plugins'
 import { codeTheme } from './code-theme'
-import { GROUPS } from './guides'
+import { GROUPS, SIDEBAR_LABELS } from './guides'
 import { includeSnippets } from './include'
 import { literalInlineCode, placePageMeta, wrapTables } from './markdown'
 import { CONTRACTS } from './theme/contracts'
@@ -37,7 +38,10 @@ function guides(): DefaultTheme.SidebarItem[] {
     text: g.text,
     // the group of the page you are on opens by itself
     collapsed: g.text !== 'Get started',
-    items: g.pages.map((slug) => ({ text: titleOf(slug), link: `/guides/${slug}` })),
+    items: g.pages.map((slug) => ({
+      text: SIDEBAR_LABELS[slug] ?? titleOf(slug),
+      link: `/guides/${slug}`,
+    })),
   }))
 }
 
@@ -95,6 +99,8 @@ export default defineConfig({
   description:
     'An opinionated backend framework for Bun and Elysia: a fixed module structure, typed errors, validation, a database layer, background jobs and an AI kit, with less code.',
   lang: 'en',
+  // dark first; the toggle still switches
+  appearance: 'dark',
   cleanUrls: true,
   lastUpdated: false,
   srcExclude: [
@@ -108,7 +114,7 @@ export default defineConfig({
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
     ['meta', { name: 'theme-color', content: '#1B4DDB' }],
   ],
-  vite: { build: { chunkSizeWarningLimit: 1500 } },
+  vite: { plugins: [tailwindcss()], build: { chunkSizeWarningLimit: 1500 } },
   markdown: {
     theme: codeTheme,
     config: (md) => {

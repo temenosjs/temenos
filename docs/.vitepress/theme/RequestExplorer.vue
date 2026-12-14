@@ -46,11 +46,16 @@ function show(value: unknown, indent = ''): string {
         :key="r.label"
         type="button"
         :aria-pressed="i === picked"
+        class="grid min-h-14 grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 rounded-[10px] border border-line px-3.5 py-2.5 text-left transition-colors hover:border-brand aria-pressed:border-brand aria-pressed:bg-brand-soft focus-visible:outline-2 focus-visible:outline-brand"
         @click="picked = i"
       >
-        <span class="explorer-label">{{ r.label }}</span>
-        <span class="explorer-line"><b>{{ r.method }}</b> {{ r.path }}</span>
-        <span class="explorer-status" :data-ok="r.status < 400">{{ r.status }}</span>
+        <span class="text-[13px] font-semibold text-ink">{{ r.label }}</span>
+        <span class="row-start-2 font-mono text-[11.5px] text-muted"><b class="font-semibold">{{ r.method }}</b> {{ r.path }}</span>
+        <span
+          class="row-span-2 self-center font-mono text-[12px] font-semibold"
+          :class="r.status < 400 ? 'text-[#17663a] dark:text-[#9fe3b9]' : 'text-[#a32a2a] dark:text-[#f2a2a2]'"
+          >{{ r.status }}</span
+        >
       </button>
     </div>
 
@@ -63,21 +68,26 @@ function show(value: unknown, indent = ''): string {
       </li>
     </ol>
 
-    <div class="explorer-answer" aria-live="polite">
-      <div class="explorer-head">
+    <div class="overflow-hidden rounded-xl border border-[#262b36] bg-[#0e1116] text-[#e6e8ee]" aria-live="polite">
+      <div class="flex justify-between border-b border-[#262b36] px-5 py-2.5 text-[12px] text-[#a9b0bf]">
         <span>{{ current.who === 'visitor' ? 'Not logged in' : `Logged in: ${current.who}` }}</span>
-        <span class="explorer-status" :data-ok="current.status < 400">{{ current.status }}</span>
+        <span
+          class="font-mono font-semibold"
+          :class="current.status < 400 ? 'text-[#9fe3b9]' : 'text-[#f2a2a2]'"
+          >{{ current.status }}</span
+        >
       </div>
-      <div class="explorer-panes">
-        <div>
-          <h4>Request</h4>
-          <pre><code>{{ current.method }} {{ current.path }}<template v-if="current.body">
+      <div class="grid grid-cols-1 sm:grid-cols-2">
+        <div class="px-5 py-4">
+          <h4 class="m-0 mb-2.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#a9b0bf]">Request</h4>
+          <!-- as tall as the longest answer, so picking a request moves nothing -->
+          <pre class="m-0 overflow-x-auto font-mono text-[12px] leading-[1.6] sm:min-h-[250px]"><code>{{ current.method }} {{ current.path }}<template v-if="current.body">
 
 {{ show(current.body) }}</template></code></pre>
         </div>
-        <div>
-          <h4>Response</h4>
-          <pre><code>{{ show(current.answer) }}</code></pre>
+        <div class="border-t border-[#262b36] px-5 py-4 sm:border-l sm:border-t-0">
+          <h4 class="m-0 mb-2.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#a9b0bf]">Response</h4>
+          <pre class="m-0 overflow-x-auto font-mono text-[12px] leading-[1.6] sm:min-h-[250px]"><code>{{ show(current.answer) }}</code></pre>
         </div>
       </div>
     </div>

@@ -30,32 +30,46 @@ All text pairs meet WCAG AA (4.5:1). Keep it that way when adding colors.
 
 ## Type
 
-- Headings: **Archivo** 700–800, letter-spacing −0.02 to −0.035em, line-height ~1.05–1.1.
-- Body/UI: **Inter** 400/500/600; body 16px, line-height 1.65–1.7; lead paragraphs 18px.
-- Code: **JetBrains Mono** 400/500; 14px in pages (13px in tight cards, 12–12.5px on phones).
-- Scale (desktop): home H1 64px · page H1 46px · H2 27px · H3 21px · body 16 · small 13–14.
-  Phone: H1 34px · H2 22px · body 16.
-- Eyebrows/section labels: 12–13px, 600–700, uppercase, letter-spacing 0.08–0.1em.
+- One family: **Geist Sans** (self-hosted, `@fontsource-variable/geist`) for headings, body, UI and
+  buttons. Code: **Geist Mono** (`@fontsource-variable/geist-mono`).
+- Weights 400, 500, 600. Headings are 600, with letter-spacing -0.02 to -0.035em and line-height
+  1.06-1.3. Use 700 only for small uppercase labels, if at all.
+- Scale (desktop): home H1 up to 56px · page H1 32px · H2 26px · H3 20px · body 15px (line-height
+  1.7) · lead 16px · sidebar and header links 13px · code 13px · metadata 11-12px.
+- Eyebrows/section labels: 11-12px, 600, uppercase, letter-spacing 0.08em.
+- Compact is the goal: no oversized type, 60px header, 64px between home sections.
+
+## Tailwind
+
+Tailwind v4 (`@tailwindcss/vite`) styles the site's own Vue components (`theme/tailwind.css`). It
+loads the theme tokens and utilities only, with no preflight, so VitePress's Markdown styles stay
+intact. Utilities are `important`, because VitePress's CSS is unlayered and would otherwise win.
+Token names: `page`, `panel`, `ink`, `muted`, `line`, `brand`, `brand-soft` (they read the `--t-*`
+variables, so light and dark follow the page). VitePress's own markup (sidebar, search, Markdown,
+code blocks) stays in the small `theme/*.css` files.
+
+The site opens in dark mode (`appearance: 'dark'`); the toggle still switches.
 
 ## Logo
 
 A rounded square outline (ink) holding three vertical bars (accent) — the walled precinct with
-columns — beside the lowercase wordmark "temenos" in Archivo 800. Mark works alone as the favicon.
+columns — beside the lowercase wordmark "temenos" in Geist 600. Mark works alone as the favicon.
 
 ## Layout
 
-- Header: 72px, frosted (the page shows through, blurred), one hairline. Logo left; then links
+- Header: 60px, frosted (the page shows through, blurred), one hairline. Logo left; then links
   Docs / Reference / Plugins (accent underline on the current one) · search field (⌘K) · version
   pill · theme toggle · GitHub.
-- Sidebar: page colour with a hairline edge. Guide groups collapse; "Get started" and the group of
+- Sidebar: page colour with a hairline edge. A long guide title gets a short sidebar name in
+  `SIDEBAR_LABELS` (`docs/.vitepress/guides.ts`); keep every label on one line. Guide groups collapse; "Get started" and the group of
   the current page are open. Active item = accent bar, accent text on accent-bg.
 - Docs pages: three columns — left nav (max 280px), content (max 880px), "On this page" (max
   260px). Below ~1100px the right column hides; on phones the left nav becomes a menu button.
 - Search: a rounded dialog over a blurred backdrop; each result shows its page and heading; guides
   rank above the generated API pages.
 - Home: max width 1240px, hairline "precinct walls" left and right with a small corner stone where
-  a section starts; sections 88px apart. In order: centred pitch (display type in Archivo, wider
-  cut) with install box and two buttons; one module's four files in a dark window; the request
+  a section starts; sections 64px apart. In order: centred pitch (display type in Geist, up to 56px)
+  with install box and two buttons; one module's four files in a dark window; the request
   explorer; feature cards (two wide, one narrow, alternating); providers by contract; one dark
   "Get started" band.
 - Plugins: a catalog, not a table — headline, search, one filter chip per contract, a row per

@@ -18,9 +18,14 @@ async function copy() {
 </script>
 
 <template>
-  <div class="install-box">
-    <code><span aria-hidden="true">$ </span>{{ command }}</code>
-    <button type="button" aria-label="Copy the command" @click="copy">
+  <div class="mx-auto flex min-h-11 max-w-full items-center gap-3 rounded-[10px] border border-line bg-panel py-0.5 pl-4 pr-0.5">
+    <code class="overflow-x-auto whitespace-nowrap bg-transparent p-0 font-mono text-[13px] text-ink"><span class="select-none text-muted" aria-hidden="true">$ </span>{{ command }}</code>
+    <button
+      type="button"
+      aria-label="Copy the command"
+      class="min-h-10 min-w-[68px] flex-none rounded-lg text-[13px] font-semibold text-brand hover:bg-brand-soft focus-visible:outline-2 focus-visible:outline-brand"
+      @click="copy"
+    >
       {{ state === 'idle' ? 'Copy' : state === 'copied' ? 'Copied' : 'Failed' }}
     </button>
     <span class="visually-hidden" role="status">{{ state === 'copied' ? 'Command copied' : '' }}</span>

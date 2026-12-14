@@ -75,3 +75,19 @@ export const GROUPS: { text: string; pages: string[] }[] = [
   { text: 'Testing', pages: ['testing'] },
   { text: 'More', pages: ['recipes', 'faq'] },
 ]
+
+/** A shorter name for the sidebar, where a guide's title is too long to fit on one line. */
+export const SIDEBAR_LABELS: Record<string, string> = {
+  installation: 'Installation',
+  'build-with-ai': 'Build with an AI agent',
+  'write-a-plugin': 'Write a plugin',
+  'request-context': 'The current user',
+  services: 'Services overview',
+  http: 'Calling other services',
+  time: 'Dates and timezones',
+  'concepts-context': 'Transactions and context',
+  i18n: 'Translated errors',
+  storage: 'File storage',
+  operations: 'Health and metrics',
+  faq: 'FAQ',
+}

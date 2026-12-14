@@ -1,17 +1,17 @@
 import type { Theme } from 'vitepress'
 import DefaultTheme from 'vitepress/theme'
-import '@fontsource-variable/archivo/wdth.css'
-import '@fontsource-variable/inter'
-import '@fontsource-variable/jetbrains-mono'
+import '@fontsource-variable/geist'
+import '@fontsource-variable/geist-mono'
+import './tailwind.css'
 import './custom.css'
 import './chrome.css'
 import './home.css'
-import './plugins.css'
 import './reference.css'
 import { h } from 'vue'
 import InstallBox from './InstallBox.vue'
 import PageMeta from './PageMeta.vue'
 import PluginCatalog from './PluginCatalog.vue'
+import PluginFlow from './PluginFlow.vue'
 import PluginHeader from './PluginHeader.vue'
 import ProviderWall from './ProviderWall.vue'
 import RequestExplorer from './RequestExplorer.vue'
@@ -24,6 +24,7 @@ export default {
   // "Since x.y" and "Copy page for AI": page-meta.ts puts the tag under each page's lead
   enhanceApp({ app }) {
     app.component('PageMeta', PageMeta)
+    app.component('PluginFlow', PluginFlow)
     app.component('PluginHeader', PluginHeader)
     app.component('TableFilter', TableFilter)
     app.component('PluginCatalog', PluginCatalog)

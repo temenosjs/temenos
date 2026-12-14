@@ -1,0 +1,23 @@
+/* Tailwind v4 for the site's own components. No preflight: VitePress styles the Markdown, and a
+   reset would undo it. Only the theme tokens and the utilities are loaded. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+/* important: VitePress's own rules are unlayered and would otherwise beat every utility */
+@import "tailwindcss/utilities.css" layer(utilities) important;
+
+/* `dark:` follows VitePress's .dark class, not the OS setting */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* design tokens: Tailwind names that read the site's CSS variables, so light/dark follow the page */
+@theme inline {
+  --font-sans: "Geist Variable", Geist, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --color-page: var(--t-bg);
+  --color-panel: var(--t-panel);
+  --color-ink: var(--t-text);
+  --color-muted: var(--t-muted);
+  --color-line: var(--t-border);
+  --color-brand: var(--t-accent);
+  --color-brand-soft: var(--t-accent-bg);
+  --radius-card: 10px;
+}

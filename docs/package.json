@@ -11,10 +11,12 @@
     "preview": "bun --bun vitepress preview"
   },
   "devDependencies": {
-    "elysia": "^1.4",
     "@elysiajs/eden": "^1.4.9",
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
     "@libsql/client": "^0.18.0",
     "@react-email/render": "^2.3.2",
+    "@tailwindcss/vite": "^4.3.5",
     "@temenosjs/better-auth": "workspace:*",
     "@temenosjs/bullmq": "workspace:*",
     "@temenosjs/drizzle": "workspace:*",
@@ -24,12 +26,11 @@
     "@temenosjs/sentry": "workspace:*",
     "@types/react": "^19",
     "drizzle-orm": "^0.45.4",
+    "elysia": "^1.4",
     "mysql2": "^3.26.6",
     "react": "^19.3.1",
+    "tailwindcss": "^4.3.5",
     "vitepress": "^1.6.4",
-    "@fontsource-variable/inter": "^5.3.2",
-    "@fontsource-variable/archivo": "^5.3.1",
-    "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "vue": "^3.5"
   }
 }

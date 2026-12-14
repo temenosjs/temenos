@@ -9,6 +9,10 @@ with `.use()`, like everything else:
 A plugin is a normal Elysia plugin plus information Temenos reads: its options, the environment
 variables it needs, the contract it implements, and when it starts and stops.
 
+## How a plugin fits in
+
+<PluginFlow />
+
 ## Write a plugin
 
 ```ts include=snippets/plugins/plugin.ts#plugin
