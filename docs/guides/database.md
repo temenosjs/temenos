@@ -175,9 +175,12 @@ export const db = database(drizzle({ client: new Pool({ connectionString: env.DA
   with prepared statements off (`postgres(url, { prepare: false })` for `postgres.js`). The cron lock is a
   transaction-level advisory lock, so it works through the transaction pooler too.
 - **PlanetScale:** the Postgres product is a normal Postgres (use `node-postgres` as above); the MySQL product
-  is `@temenosjs/drizzle/mysql` with `mysql2` over TLS. PlanetScale's HTTP driver is not supported.
+  is `@temenosjs/drizzle/mysql` with `mysql2` over TLS. PlanetScale's HTTP driver is not supported. Remove
+  `sslrootcert=system` from the copied Postgres URL: `node-postgres` reads it as a file name and fails with
+  `ENOENT`; it checks against the system certificates without it.
 - Tests: `docker compose up -d postgres wsproxy` runs the same checks over every driver (the Neon driver talks to
-  a local WebSocket proxy, the way it talks to Neon). The hosted services themselves are not part of the tests.
+  a local WebSocket proxy, the way it talks to Neon). The same checks can run against Neon, Supabase,
+  PlanetScale and Turso themselves when their URLs are set (`plugins/drizzle/test/hosted.test.ts`).
 
 ## Prisma
 
