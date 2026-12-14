@@ -454,3 +454,45 @@ pre {
 .VPNavBarSearch .DocSearch-Button-Placeholder {
   font-size: 13px;
 }
+
+/* phones: smaller type so a line holds more words and code needs less scrolling */
+@media (max-width: 639px) {
+  .vp-doc {
+    font-size: 14.5px;
+    line-height: 1.7;
+  }
+  .vp-doc p,
+  .vp-doc li {
+    line-height: 1.7;
+  }
+  .vp-doc h1 {
+    font-size: 28px;
+  }
+  .vp-doc h2 {
+    font-size: 21px;
+    margin-top: 40px;
+  }
+  .vp-doc h3 {
+    font-size: 17px;
+    margin-top: 28px;
+  }
+  .vp-doc h1 + p {
+    font-size: 15.5px;
+  }
+  .vp-doc [class*="language-"] code {
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  .vp-doc [class*="language-"] pre {
+    padding: 14px 0;
+  }
+  .vp-doc .custom-block {
+    font-size: 14px;
+  }
+  .VPNavBarTitle .title {
+    font-size: 19px;
+  }
+  .VPNavBarTitle .logo {
+    height: 24px;
+  }
+}
