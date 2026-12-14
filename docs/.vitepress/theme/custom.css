@@ -486,6 +486,27 @@ pre {
   .vp-doc [class*="language-"] pre {
     padding: 14px 0;
   }
+  /* code blocks, code groups and response blocks stay inside the page's margins, with corners */
+  .vp-doc div[class*="language-"],
+  .vp-doc .vp-code-group,
+  .vp-doc .response-block {
+    margin-right: 0;
+    margin-left: 0;
+  }
+  .vp-doc div[class*="language-"] {
+    border-radius: 12px;
+  }
+  .vp-doc .vp-code-group .tabs {
+    margin: 0;
+    border-radius: 12px 12px 0 0;
+  }
+  .vp-doc .vp-code-group div[class*="language-"],
+  .vp-doc .response-block div[class*="language-"] {
+    border-radius: 0 0 12px 12px;
+  }
+  .vp-doc .response-block div[class*="language-"] {
+    border-radius: 0;
+  }
   .vp-doc .custom-block {
     font-size: 14px;
   }

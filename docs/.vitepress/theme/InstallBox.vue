@@ -19,7 +19,7 @@ async function copy() {
 
 <template>
   <div class="flex min-h-12 max-w-full items-center gap-3 rounded-xl border border-line bg-panel py-0.5 pl-4 pr-0.5">
-    <code class="overflow-x-auto whitespace-nowrap bg-transparent p-0 font-mono text-[12px] text-ink sm:text-[13px]"><span class="select-none text-muted" aria-hidden="true">$ </span>{{ command }}</code>
+    <code class="overflow-x-auto whitespace-nowrap rounded-none border-0 bg-transparent p-0 font-mono text-[12px] text-ink sm:text-[13px]"><span class="select-none text-muted" aria-hidden="true">$ </span>{{ command }}</code>
     <button
       type="button"
       aria-label="Copy the command"
