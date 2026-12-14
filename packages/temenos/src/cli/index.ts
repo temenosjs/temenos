@@ -1,4 +1,7 @@
-export type { ProjectConfig } from './config'
+export type { ProjectConfig, ResolvedProjectConfig, ToolEntry } from './config'
 export { defineProjectConfig } from './config'
+export { type DescribeEnvOptions, describeEnv, type EnvDescription } from './describe-env'
+export type { EnvSource, EnvVariableInfo } from './env-describe'
 export { CliError } from './errors'
 export { type Command, type CommandContext, defineCommand, type FlagSpec } from './runner'
+export { type DevContext, defineTool, type Tool, type ToolFactory } from './tools'

@@ -13,6 +13,19 @@ export interface ProjectConfig {
   srcDir?: string
   /** Which schema library new code uses. Default `'typebox'`. */
   validation?: 'typebox' | 'zod'
+  /**
+   * Development tools `tmn` loads (ADR-094), by package name, with options as a pair:
+   * `['@temenosjs/devtools']` or `[['@temenosjs/devtools', { port: 4400 }]]`. Never imported by the
+   * app; a tool that is not installed (a production install) is skipped.
+   */
+  tools?: readonly (string | readonly [string, Record<string, unknown>])[]
+}
+
+/** A tool named in `temenos.config.ts`. */
+export interface ToolEntry {
+  /** The package name, e.g. `@temenosjs/devtools`. */
+  readonly package: string
+  readonly options: Readonly<Record<string, unknown>>
 }
 
 /** The settings with defaults applied and paths made absolute. */
@@ -25,6 +38,7 @@ export interface ResolvedProjectConfig {
   readonly entry: string
   readonly srcDir: string
   readonly validation: 'typebox' | 'zod'
+  readonly tools: readonly ToolEntry[]
 }
 
 /**
@@ -37,7 +51,7 @@ export function defineProjectConfig(config: ProjectConfig): ProjectConfig {
 }
 
 export const CONFIG_FILE = 'temenos.config.ts'
-const KEYS = ['app', 'entry', 'srcDir', 'validation'] as const
+const KEYS = ['app', 'entry', 'srcDir', 'validation', 'tools'] as const
 
 function findConfig(from: string): string | undefined {
   let dir = resolve(from)
@@ -78,6 +92,26 @@ function validate(file: string, value: unknown): ProjectConfig {
       file,
       `'validation' must be 'typebox' or 'zod', not ${JSON.stringify(config.validation)}.`,
     )
+  if (config.tools !== undefined) {
+    const ok =
+      Array.isArray(config.tools) &&
+      config.tools.every(
+        (entry) =>
+          (typeof entry === 'string' && entry !== '') ||
+          (Array.isArray(entry) &&
+            entry.length === 2 &&
+            typeof entry[0] === 'string' &&
+            entry[0] !== '' &&
+            entry[1] !== null &&
+            typeof entry[1] === 'object' &&
+            !Array.isArray(entry[1])),
+      )
+    if (!ok)
+      throw invalid(
+        file,
+        "'tools' must be a list of package names or [name, options] pairs, for example ['@temenosjs/devtools'].",
+      )
+  }
   return config as ProjectConfig
 }
 
@@ -113,5 +147,10 @@ export async function loadProjectConfig(cwd: string): Promise<ResolvedProjectCon
     entry: resolve(root, config.entry ?? './src/main.ts'),
     srcDir: resolve(root, config.srcDir ?? './src'),
     validation: config.validation ?? 'typebox',
+    tools: (config.tools ?? []).map((entry) =>
+      typeof entry === 'string'
+        ? { package: entry, options: {} }
+        : { package: entry[0], options: entry[1] },
+    ),
   }
 }

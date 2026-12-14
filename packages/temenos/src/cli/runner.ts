@@ -83,6 +83,11 @@ export interface RunOptions {
    * `tmn` runs in, when the name is not in `commands` or the command list is shown.
    */
   discover?: (cwd: string) => Promise<readonly Command[]>
+  /**
+   * The commands of the project's tools (`tools` in `temenos.config.ts`), asked before `discover`. `missing`
+   * names tools that are listed but not installed.
+   */
+  tools?: (cwd: string) => Promise<{ commands: readonly Command[]; missing: readonly string[] }>
   /** Where answers to questions are read from. Default: the process's stdin. */
   stdin?: NodeJS.ReadableStream
 }
@@ -161,10 +166,23 @@ export async function runCli(argv: readonly string[], options: RunOptions): Prom
     const name = first.positionals[0]
     const cwdFlag = typeof first.values.cwd === 'string' ? first.values.cwd : options.cwd
     let commands = options.commands
-    const withPlugins = async () => {
-      if (commands === options.commands && options.discover)
-        commands = [...commands, ...(await options.discover(cwdFlag))]
+    let missingTools: readonly string[] = []
+    let toolsLoaded = false
+    const withTools = async () => {
+      if (toolsLoaded || !options.tools) return
+      toolsLoaded = true
+      const tools = await options.tools(cwdFlag)
+      missingTools = tools.missing
+      commands = [...commands, ...tools.commands]
     }
+    let discovered = false
+    const withPlugins = async () => {
+      await withTools()
+      if (discovered || !options.discover) return
+      discovered = true
+      commands = [...commands, ...(await options.discover(cwdFlag))]
+    }
+    if (name !== undefined && !commands.some((c) => c.name === name)) await withTools()
     if (name !== undefined && !commands.some((c) => c.name === name)) await withPlugins()
     if (name === undefined || first.values.help === true) await withPlugins()
     if (first.values.version === true) {
@@ -186,7 +204,7 @@ export async function runCli(argv: readonly string[], options: RunOptions): Prom
     if (!command)
       throw new CliError(
         'USAGE',
-        `unknown command '${name}'. Commands: ${commands.map((c) => c.name).join(', ') || '(none yet)'}. Try 'tmn --help'.`,
+        `unknown command '${name}'. Commands: ${commands.map((c) => c.name).join(', ') || '(none yet)'}. Try 'tmn --help'.${missingTools.length ? ` Not installed (listed in 'tools' in temenos.config.ts): ${missingTools.join(', ')}; run 'bun install'.` : ''}`,
         2,
       )
     if (first.values.help === true) {

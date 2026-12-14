@@ -2,8 +2,8 @@ import { Value } from '@sinclair/typebox/value'
 import { type AnyElysia, Elysia, type t } from 'elysia'
 import { TypeCompiler } from 'elysia/type-system'
 import type { Command } from '../cli/runner'
-import { defineEnv, type Env } from '../env'
-import { getEnvMeta } from '../env/define-env'
+import type { Env } from '../env'
+import { defineEnvOf, getEnvMeta } from '../env/define-env'
 import { TemenosConfigError } from '../errors/config-error'
 import type { Logger } from '../logger/logger'
 import { TEMENOS_VERSION } from '../version'
@@ -183,7 +183,9 @@ export function definePlugin<
       definition.options,
       options,
     ) as Schema['static']
-    const env = (definition.env ? defineEnv(definition.env) : {}) as Env<EnvSchema>
+    const env = (
+      definition.env ? defineEnvOf(definition.name, definition.env) : {}
+    ) as Env<EnvSchema>
     const token = {}
 
     const starts = new WeakMap<Registry, Promise<void>>()

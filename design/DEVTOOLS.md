@@ -192,8 +192,8 @@ dashboard for secrets. `tmn env set KEY` with no `=` reads the value from stdin 
 
 ### 5.2 Dashboard
 
-- Started by `tmn dev` through the tool's `dev` hook, on its own port (default 4400; the next free
-  one if taken), printed once as `http://127.0.0.1:4400/<token>/`.
+- Started by `tmn dev` through the tool's `dev` hook, on its own port (default 4400; another free
+  port if taken), printed once as `http://127.0.0.1:4400/<token>/`.
 - One page, no build step, no external assets: the env table grouped by owner, an edit form per
   variable (type-aware: number, boolean, enum select, text; secrets write-only), the validation
   result inline, and a "restarting" banner.

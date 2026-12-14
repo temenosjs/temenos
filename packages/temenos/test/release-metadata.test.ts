@@ -19,9 +19,12 @@ describe('what npm shows and needs for every published package', () => {
       expect(pkg.bugs).toEqual({ url: `${GITHUB}/issues` })
       expect(pkg.keywords).toEqual(
         expect.arrayContaining(
-          directory.startsWith('plugins/')
-            ? ['temenos', 'temenos-plugin', 'bun', 'elysia']
-            : ['temenos', 'framework', 'bun', 'elysia'],
+          // a development tool (ADR-094) is not an Elysia plugin
+          pkg.keywords?.includes('temenos-tool')
+            ? ['temenos', 'temenos-tool', 'bun']
+            : directory.startsWith('plugins/')
+              ? ['temenos', 'temenos-plugin', 'bun', 'elysia']
+              : ['temenos', 'framework', 'bun', 'elysia'],
         ),
       )
       expect(pkg.license).toBe('MIT')

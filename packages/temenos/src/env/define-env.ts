@@ -33,6 +33,24 @@ export function getEnvMeta(env: object): readonly EnvVariableMeta[] {
 
 const OPTIONAL = Symbol.for('TypeBox.Optional')
 
+/** One variable as `describeEnv` sees it, recorded only in collect mode. */
+export interface CollectedEnvVariable {
+  owner: string
+  name: string
+  schema: Record<string | symbol, unknown>
+  problem: string | undefined
+}
+
+/**
+ * Set by the inspect worker (`describeEnv`) before it loads the app: `defineEnv` then records every
+ * variable here and keeps going on a problem instead of printing and exiting. Never set in an app.
+ */
+export const ENV_COLLECTOR = Symbol.for('temenos.env.collect')
+
+function collector(): CollectedEnvVariable[] | undefined {
+  return (globalThis as Record<symbol, CollectedEnvVariable[] | undefined>)[ENV_COLLECTOR]
+}
+
 type AnySchema = Record<string | symbol, unknown>
 
 function problemFor(name: string, schema: AnySchema, raw: string, error: unknown): string {
@@ -65,6 +83,16 @@ export function defineEnv<const Schema extends TProperties>(
   schema: Schema,
   options: DefineEnvOptions = {},
 ): Env<Schema> {
+  return defineEnvOf('app', schema, options)
+}
+
+/** `defineEnv` for an owner other than the app (a plugin's own variables). */
+export function defineEnvOf<const Schema extends TProperties>(
+  owner: string,
+  schema: Schema,
+  options: DefineEnvOptions = {},
+): Env<Schema> {
+  const collected = options.source === undefined ? collector() : undefined
   const source = options.source ?? process.env
   const values: Record<string, unknown> = {}
   const problems: string[] = []
@@ -73,9 +101,11 @@ export function defineEnv<const Schema extends TProperties>(
     const prop = property as unknown as AnySchema
     const raw = source[name] === '' ? undefined : source[name]
 
+    const before = problems.length
     if (raw === undefined) {
       if ('default' in prop) values[name] = prop.default
       else if (!(OPTIONAL in prop)) problems.push(`${name} is required`)
+      collected?.push({ owner, name, schema: prop, problem: problems[before] })
       continue
     }
 
@@ -89,9 +119,10 @@ export function defineEnv<const Schema extends TProperties>(
     } catch (error) {
       problems.push(problemFor(name, prop, raw, error))
     }
+    collected?.push({ owner, name, schema: prop, problem: problems[before] })
   }
 
-  if (problems.length > 0) {
+  if (problems.length > 0 && !collected) {
     const message =
       `Invalid environment variables:\n${problems.map((p) => `  - ${p}`).join('\n')}\n` +
       'Fix them in your .env file or the environment, then start again.'

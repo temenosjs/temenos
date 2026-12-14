@@ -52,3 +52,4 @@ Fix them in your .env file or the environment, then start again.
 
 - Create your app
 - Plugins declare their own variables, checked the same way
+- See and change them while you develop: [the env editor](/guides/devtools)

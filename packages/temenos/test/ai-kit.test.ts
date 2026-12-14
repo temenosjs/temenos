@@ -2,7 +2,7 @@ import { afterAll, describe, expect, it } from 'bun:test'
 import { existsSync, readdirSync } from 'node:fs'
 import { readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import { commands } from '../src/cli/commands'
+import { commands as builtIn } from '../src/cli/commands'
 import * as contracts from '../src/testing/contracts'
 import { GENERATED, tmn } from './helpers/scaffold'
 
@@ -32,6 +32,13 @@ const files = async () =>
 
 const pkg = JSON.parse(await readFile(join(import.meta.dir, '../package.json'), 'utf8'))
 const GLOBAL_FLAGS = ['json', 'yes', 'cwd', 'help', 'version']
+// the official development tools add top-level commands too (ADR-094); a path in a variable, so
+// this package's type-check does not follow it into the tool's own sources
+const DEVTOOLS = '../../../plugins/devtools/src/index'
+const devtools = (
+  (await import(DEVTOOLS)) as { default: (o: object) => { commands?: typeof builtIn } }
+).default
+const commands = [...builtIn, ...(devtools({}).commands ?? [])]
 const flagsOf = (name: string) => Object.keys(commands.find((c) => c.name === name)?.flags ?? {})
 const allFlags = new Set([...GLOBAL_FLAGS, ...commands.flatMap((c) => Object.keys(c.flags ?? {}))])
 

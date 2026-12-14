@@ -17,8 +17,10 @@ import { newCommand } from '../../src/cli/commands/new'
 import { pluginCommand } from '../../src/cli/commands/plugin'
 import { buildCommand, devCommand, startCommand, testCommand } from '../../src/cli/commands/run'
 import { upgradeCommand } from '../../src/cli/commands/upgrade'
+import { loadProjectConfig } from '../../src/cli/config'
 import { discoverPluginCommands } from '../../src/cli/plugin-commands'
 import { runCli } from '../../src/cli/runner'
+import { toolCommands } from '../../src/cli/tools'
 
 export const REPO = join(import.meta.dir, '../../../..')
 export const GENERATED = join(import.meta.dir, '../.generated')
@@ -60,6 +62,31 @@ export async function tmn(
       aiCommand,
     ],
     discover: discoverPluginCommands,
+    tools: (cwd) =>
+      toolCommands(
+        cwd,
+        [
+          'new',
+          'gen',
+          'add',
+          'remove',
+          'dev',
+          'build',
+          'start',
+          'test',
+          'routes',
+          'doctor',
+          'graph',
+          'openapi',
+          'db',
+          'eject',
+          'plugin',
+          'upgrade',
+          'ai',
+          'mcp',
+        ],
+        loadProjectConfig,
+      ),
     version: '0.0.0',
     cwd: options.cwd,
     tty: options.tty ?? false,
@@ -113,6 +140,7 @@ const PATHS = {
   '@temenosjs/gcs': 'plugins/gcs/src/index.ts',
   '@temenosjs/azure-blob': 'plugins/azure-blob/src/index.ts',
   '@temenosjs/sentry': 'plugins/sentry/src/index.ts',
+  '@temenosjs/devtools': 'plugins/devtools/src/index.ts',
 }
 
 /** Points a generated app at this repository's sources instead of the npm packages (not published yet). */

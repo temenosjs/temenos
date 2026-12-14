@@ -7,13 +7,15 @@ import { CliError } from '../errors'
 import {
   addImport,
   addObjectEntry,
+  addTool,
   addUse,
   hasUse,
   removeImport,
   removeObjectEntry,
+  removeTool,
   removeUse,
 } from '../gen/ast'
-import { findPlugin, PLUGINS, type PluginSpec } from '../plugins'
+import { findPlugin, findTool, PLUGINS, type PluginSpec, TOOLS, type ToolSpec } from '../plugins'
 import type { Command, CommandContext } from '../runner'
 import { readTemplate, templatesRoot } from '../templates'
 
@@ -495,17 +497,117 @@ function describe(plan: PluginPlan): string[] {
   return lines
 }
 
+/** Is `.env.local` ignored by git (or, without git, named by `.gitignore`)? */
+async function ignoresEnvLocal(root: string): Promise<boolean> {
+  try {
+    const child = Bun.spawn(['git', 'check-ignore', '-q', '.env.local'], {
+      cwd: root,
+      stdout: 'ignore',
+      stderr: 'ignore',
+    })
+    const code = await child.exited
+    if (code === 0) return true
+    if (code === 1) return false
+  } catch {
+    // no git: read .gitignore below
+  }
+  const lines = (await readFile(join(root, '.gitignore'), 'utf8').catch(() => ''))
+    .split('\n')
+    .map((l) => l.trim())
+  return ['.env.local', '.env.*', '.env*', '*.local', '/.env.local'].some((p) => lines.includes(p))
+}
+
+async function executeTool(ctx: CommandContext, action: 'add' | 'remove', spec: ToolSpec) {
+  const p = ctx.project()
+  const writes = new Map<string, string>()
+  const changes: Change[] = []
+  const notes: string[] = []
+  const pkgFile = join(p.root, 'package.json')
+  const pkgSource = await readFile(pkgFile, 'utf8')
+  const pkg = editPackage(pkgSource, (dependencies, devDependencies) => {
+    if (action === 'add') {
+      delete dependencies[spec.package]
+      devDependencies[spec.package] ??= spec.range
+    } else {
+      delete dependencies[spec.package]
+      delete devDependencies[spec.package]
+    }
+  })
+  if (pkg !== pkgSource) {
+    writes.set(pkgFile, pkg)
+    changes.push({
+      file: 'package.json',
+      change:
+        action === 'add'
+          ? `add ${spec.package} ${spec.range} to devDependencies`
+          : `remove ${spec.package}`,
+    })
+  }
+  const configName = relative(ctx.cwd, p.file)
+  const config = await readFile(p.file, 'utf8')
+  const edited =
+    action === 'add'
+      ? addTool(configName, config, spec.package)
+      : removeTool(configName, config, spec.package)
+  if (edited !== config) {
+    writes.set(p.file, edited)
+    changes.push({
+      file: configName,
+      change: `${action === 'add' ? 'add' : 'remove'} '${spec.package}' ${action === 'add' ? 'to' : 'from'} tools`,
+    })
+  } else if (action === 'add') {
+    throw new CliError('ALREADY_ADDED', `${spec.package} is already in tools in ${configName}.`)
+  }
+  if (action === 'add' && !(await ignoresEnvLocal(p.root))) {
+    const file = join(p.root, '.gitignore')
+    const current = await readFile(file, 'utf8').catch(() => '')
+    writes.set(
+      file,
+      `${current}${current === '' || current.endsWith('\n') ? '' : '\n'}.env.local\n`,
+    )
+    changes.push({ file: '.gitignore', change: 'add .env.local (devtools writes only there)' })
+  }
+  if (action === 'add')
+    notes.push('development only: nothing is added to src/, and tmn build never includes it.')
+
+  ctx.print(
+    `${action === 'add' ? 'Adding' : 'Removing'} ${spec.name} (${spec.package}): ${spec.summary}`,
+  )
+  ctx.print('Changes:')
+  for (const c of changes) ctx.print(`  ${c.file.padEnd(24)} ${c.change}`)
+  for (const note of notes) ctx.print(`Note: ${note}`)
+  let apply = ctx.yes
+  if (!apply && ctx.interactive) apply = await ctx.ask.confirm(`\nApply these changes?`, false)
+  const base = { action, plugin: spec.name, package: spec.package, tool: true, changes, notes }
+  if (!apply) {
+    ctx.print(`\nNothing was changed. Run it again with --yes to apply.`)
+    return { ...base, applied: false, installed: false }
+  }
+  for (const [path, content] of writes) await writeFile(path, content)
+  let installed = false
+  if (ctx.flags['no-install'] !== true) {
+    ctx.log('bun install ...')
+    installed = await run(['bun', 'install'], p.root)
+    if (!installed)
+      ctx.log('bun install failed: the files are changed, run it again from the folder.')
+  }
+  ctx.print(
+    `\n${action === 'add' ? 'Added' : 'Removed'} ${spec.name}.${installed || action === 'remove' ? '' : ' Run bun install.'}`,
+  )
+  return { ...base, applied: true, installed }
+}
+
 async function execute(ctx: CommandContext, action: 'add' | 'remove') {
   const name = ctx.args[0]
-  if (!name)
-    throw usage(
-      `name the plugin: tmn ${action} <plugin>. Plugins: ${PLUGINS.map((p) => p.name).join(', ')}.`,
-    )
+  const known = [...PLUGINS.map((p) => p.name), ...TOOLS.map((t) => t.name)].join(', ')
+  if (!name) throw usage(`name the plugin: tmn ${action} <plugin>. Plugins: ${known}.`)
+  const tool = findTool(name)
+  if (tool) return executeTool(ctx, action, tool)
   const spec = findPlugin(name)
   if (!spec)
     throw new CliError(
       'UNKNOWN_PLUGIN',
-      `'${name}' is not a plugin tmn knows. Official plugins: ${PLUGINS.map((p) => p.name).join(', ')}.`,
+      `'${name}' is not a plugin tmn knows. Official plugins: ${known}.`,
     )
   const plan = action === 'add' ? await planAdd(ctx, spec) : await planRemove(ctx, spec)
   const preview = describe(plan)
@@ -575,6 +677,7 @@ export async function addPluginToNewApp(
     entry: join(dir, 'src', 'main.ts'),
     srcDir: join(dir, 'src'),
     validation,
+    tools: [],
   }
   const nothing = () => {}
   await execute(
@@ -606,7 +709,7 @@ const FLAGS = {
 export const addCommand: Command = {
   name: 'add',
   summary: 'Add an official plugin to the app',
-  usage: `add <plugin> [--database postgres|mysql|sqlite] [--yes] [--no-install] [--json]\n    plugins: ${PLUGINS.map((p) => p.name).join(', ')}`,
+  usage: `add <plugin> [--database postgres|mysql|sqlite] [--yes] [--no-install] [--json]\n    plugins: ${[...PLUGINS, ...TOOLS].map((p) => p.name).join(', ')}`,
   flags: FLAGS,
   run: (ctx) => execute(ctx, 'add'),
 }

@@ -594,3 +594,24 @@ export const PLUGINS: readonly PluginSpec[] = [
 /** The plugin with this name, or with this package name. */
 export const findPlugin = (name: string): PluginSpec | undefined =>
   PLUGINS.find((p) => p.name === name || p.package === name)
+
+/** A development tool `tmn add` knows (ADR-094): a devDependency named in `tools` of `temenos.config.ts`. */
+export interface ToolSpec {
+  name: string
+  package: string
+  summary: string
+  /** The version range added to devDependencies. */
+  range: string
+}
+
+export const TOOLS: readonly ToolSpec[] = [
+  {
+    name: 'devtools',
+    package: '@temenosjs/devtools',
+    summary: 'Development only: `tmn env` and an env editor dashboard served by `tmn dev`',
+    range: '^0.1.0',
+  },
+]
+
+export const findTool = (name: string): ToolSpec | undefined =>
+  TOOLS.find((t) => t.name === name || t.package === name)
