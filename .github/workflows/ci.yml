@@ -41,7 +41,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
-      - run: docker compose up -d --wait postgres redis
+      # the same services as the gates and release.yml (the e2e itself needs Postgres and Redis)
+      - run: docker compose up -d --wait postgres mysql redis wsproxy mongo gcs azurite rabbitmq elasticmq memcached meilisearch typesense
       - run: bun run e2e
   docs:
     # builds the site (fails on a dead link, a missing snippet or a guide missing from the sidebar)
