@@ -266,10 +266,16 @@ async function singleChecks(base: string, production: boolean) {
     r.text,
   )
 
-  // a resource() from @temenosjs/drizzle against Postgres
+  // a resource() from @temenosjs/drizzle against Postgres; `tmn gen resource` keeps writes admin-only
   r = await call(base, '/members', {
     method: 'POST',
     token: member,
+    body: JSON.stringify({ name: 'Ada' }),
+  })
+  check('resource create as a member is 403', r.status === 403, r.status)
+  r = await call(base, '/members', {
+    method: 'POST',
+    token: admin,
     body: JSON.stringify({ name: 'Ada' }),
   })
   check('resource create is 201', r.status === 201 && typeof r.body?.id === 'number', r.text)
@@ -279,7 +285,7 @@ async function singleChecks(base: string, production: boolean) {
   check('resource view by id', r.status === 200 && r.body?.name === 'Ada', r.text)
   r = await call(base, `/members/${id}`, {
     method: 'PATCH',
-    token: member,
+    token: admin,
     body: JSON.stringify({ name: 'Ada L', version }),
   })
   check(
@@ -289,7 +295,7 @@ async function singleChecks(base: string, production: boolean) {
   )
   r = await call(base, `/members/${id}`, {
     method: 'PATCH',
-    token: member,
+    token: admin,
     body: JSON.stringify({ name: 'stale', version }),
   })
   check(
