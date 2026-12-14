@@ -478,9 +478,14 @@ async function multiChecks(base: string, a: Instance, b: Instance) {
     ]
     return { runs: x.runs + y.runs, doubles: x.doubles + y.doubles }
   }
+  const before = await cronState()
   await Bun.sleep(8000)
   const cron = await cronState()
-  check('the cron ran', cron.runs >= 1, cron)
+  // every second for 8 s: about 8 runs (the lock's clock-skew hold must not stretch the interval)
+  check('the cron runs every second across both instances', cron.runs - before.runs >= 6, {
+    before,
+    after: cron,
+  })
   check('no cron occurrence ran on both instances', cron.doubles === 0, cron)
 }
 

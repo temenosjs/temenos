@@ -21,9 +21,8 @@ export const finesService = {
   },
 }
 
-// Asked for every second; the Postgres lock lets one instance run an occurrence and holds it a few
-// seconds past it (clock skew), so runs are seconds apart. A second instance running the same
-// occurrence would count the same second twice.
+// Every second; the Postgres lock lets one instance run each occurrence. A second instance running
+// the same occurrence would count the same second twice.
 export const finesTick = cron('e2e-tick', '* * * * * *', async () => {
   cronRuns++
   const second = Math.floor(Date.now() / 1000)
