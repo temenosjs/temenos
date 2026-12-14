@@ -46,39 +46,48 @@ export async function readDotenvFiles(
 }
 
 // on globalThis: a tool imports `temenos/cli` as its own module copy, and must see the same answer
-const LAUNCH = Symbol.for('temenos.launchEnv')
-const store = globalThis as { [LAUNCH]?: Promise<Record<string, string>> }
+const LOADED = Symbol.for('temenos.dotenvLoaded')
+const store = globalThis as { [LOADED]?: Map<string, Promise<Record<string, string>>> }
+
+/** What the dotenv files of `dir` held the first time this process asked (what Bun loaded at startup). */
+function loadedFrom(dir: string): Promise<Record<string, string>> {
+  store[LOADED] ??= new Map()
+  let loaded = store[LOADED].get(dir)
+  if (!loaded) {
+    loaded = (async () => {
+      // lowest priority first, so the winning file's value is the one kept
+      const merged: Record<string, string> = {}
+      for (const { values } of (await readDotenvFiles(dir, process.env.NODE_ENV)).reverse())
+        Object.assign(merged, values)
+      return merged
+    })()
+    store[LOADED].set(dir, loaded)
+  }
+  return loaded
+}
 
 /**
- * The environment `tmn` was started with, without what Bun loaded into it from dotenv files.
+ * The current environment without what Bun loaded into it from dotenv files.
  *
  * `tmn` is a Bun process, so its `process.env` already holds the project's `.env` values, and a
  * child given that environment sees them as shell variables, which beat the child's own dotenv
  * loading: after `.env.local` changes, a restarted app would keep the old value. A key is dropped
- * when its value equals the value the files give it (the child reads the same files again).
+ * when its value equals the value the files gave it (the child reads the same files again).
  *
- * Computed once per process (shared by every copy of this module), from the files as they were at the first call, which is what Bun
- * loaded at startup; call it early in long-running commands.
+ * The files are read once per folder and process (shared by every copy of this module), at the
+ * first call, which is what Bun loaded at startup: call it early in long-running commands.
  */
-export function launchEnv(root: string): Promise<Record<string, string>> {
-  store[LAUNCH] ??= (async () => {
-    const env: Record<string, string> = {}
-    for (const [key, value] of Object.entries(process.env))
-      if (value !== undefined) env[key] = value
-    const dirs = [...new Set([resolve(process.cwd()), resolve(root)])]
-    for (const dir of dirs) {
-      // lowest priority first, so the winning file's value is the one compared
-      const merged: Record<string, string> = {}
-      for (const { values } of (await readDotenvFiles(dir, process.env.NODE_ENV)).reverse())
-        Object.assign(merged, values)
-      for (const [key, value] of Object.entries(merged)) if (env[key] === value) delete env[key]
-    }
-    return env
-  })()
-  return store[LAUNCH]
+export async function launchEnv(root: string): Promise<Record<string, string>> {
+  const env: Record<string, string> = {}
+  for (const [key, value] of Object.entries(process.env)) if (value !== undefined) env[key] = value
+  for (const dir of new Set([resolve(process.cwd()), resolve(root)])) {
+    const loaded = await loadedFrom(dir)
+    for (const [key, value] of Object.entries(loaded)) if (env[key] === value) delete env[key]
+  }
+  return env
 }
 
-/** For tests: forget the environment computed by `launchEnv`. */
+/** For tests: forget the dotenv files read by `launchEnv`. */
 export function resetLaunchEnv(): void {
-  delete store[LAUNCH]
+  delete store[LOADED]
 }
