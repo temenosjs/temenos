@@ -22,15 +22,15 @@ src/modules/<name>/<name>.routes.ts | .service.ts | .schema.ts | .test.ts
 ```
 - Every module has exactly those 4 files. Create modules with `tmn gen module <name>` or
   `tmn gen resource <name>`; never wire `app.ts` by hand when a command exists.
-- `tmn gen resource` adds the module's tables to `src/database/schema.ts`; `tmn gen module` does not. When a
-  `gen module` module gets a table, add `export * from '../modules/<name>/<name>.schema'` to that file before
-  `tmn db generate`, or the migration silently leaves the table out.
-- `tmn gen resource` starts with `access: { list: 'auth', view: 'auth', create: 'auth', update: 'auth', delete: 'admin' }`
-  (any logged-in user may create and update): set each one to the rule you need.
-- Module dependencies go one way. `tmn doctor` fails on circular file imports; `tmn graph --json` also shows loops
-  between modules (a `fines` table with a foreign key to `loans` while the loans service imports the fines service).
-  Break a loop with an event, or keep both tables in one module. A module may call another module's service inside
-  its own `transaction()`: the call joins it.
+- `tmn gen module` and `tmn gen resource` export the module's schema from `src/database/schema.ts`, which is how
+  `tmn db generate` finds tables. A schema file you create by hand needs that `export * from '...'` line too, or the
+  migration silently leaves its tables out.
+- `tmn gen resource` starts with `access: { list: 'auth', view: 'auth', create: 'admin', update: 'admin', delete: 'admin' }`:
+  open each write deliberately (`'auth'`, a role list, `{ owner: 'memberId' }`).
+- Module dependencies go one way. `tmn doctor` fails on circular file imports and warns (`module-loops`) on loops
+  between modules (a `fines` table with a foreign key to `loans` while the loans service imports the fines service);
+  `tmn graph --json` shows the imports. Test files do not count. Break a loop with an event, or keep both tables in
+  one module. A module may call another module's service inside its own `transaction()`: the call joins it.
 - `*.schema.ts`: Drizzle tables, API schemas, `errors({...})`, `event(...)`.
 - `*.service.ts`: plain object with the logic; `job`/`cron`/`on` definitions.
 - `*.routes.ts`: `routes()` or `resource()` only; handlers call the service.

@@ -59,9 +59,8 @@ Run `tmn db generate` and `tmn db migrate` once the first tables exist.
 
 For each module in dependency order (things others depend on first):
 
-1. Generate: `tmn gen resource <name> --json` (then set its `access`: create and update start as
-   any logged-in user) or `tmn gen module <name> --json` (then export its tables from
-   `src/database/schema.ts` yourself); add `tmn gen job <name> --module <m>`,
+1. Generate: `tmn gen resource <name> --json` (then set its `access`: writes start admin-only)
+   or `tmn gen module <name> --json`; add `tmn gen job <name> --module <m>`,
    `tmn gen event <name> --module <m>` and `tmn gen error <CODE> --module <m> --status 409` as the rules need them.
 2. `*.schema.ts`: table(s) with `timestamps()` (+ `softDelete()`, `version()` where edits can
    race), API schemas via `fromTable` / `t`, `errors({...})` for every business rule, `event(...)`s.
@@ -86,7 +85,7 @@ get their own module. Test each flow end to end (event flushed, job scheduled, m
 tmn doctor --json      # no check with status error (exit 0); report any warn
 tmn test
 tmn routes --json      # sanity-check access on every route
-tmn graph --json       # "cycles": [] (doctor checks file imports, not module loops)
+tmn graph --json       # "cycles": [] (doctor warns on module loops as module-loops)
 ```
 
 Report to the user: what was built (modules, main routes, flows), how to run it

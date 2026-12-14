@@ -110,9 +110,9 @@ describe('tmn openapi', () => {
     expect(r.data).toMatchObject({ output: 'openapi.json' })
     const spec = JSON.parse(await read(dir, 'openapi.json'))
     expect(Object.keys(spec.paths)).toEqual(
-      expect.arrayContaining(['/loans/', '/loans/{id}', '/books/']),
+      expect.arrayContaining(['/loans', '/loans/{id}', '/books']),
     )
-    expect(spec.paths['/loans/'].post.security).toBeDefined()
+    expect(spec.paths['/loans'].post.security).toBeDefined()
   }, 60_000)
 
   it('--out writes where asked', async () => {
@@ -170,6 +170,18 @@ export const loansService = { async list() { await booksService.list(); return [
     expect(r.data.cycles).toHaveLength(1)
     expect([...r.data.cycles[0]].sort()).toEqual(['books', 'loans'])
   })
+
+  it('does not count a test file as a dependency of its module', async () => {
+    const dir = await library()
+    await write(
+      dir,
+      'src/modules/books/books.test.ts',
+      `import { loansService } from '../loans/loans.service'\nexport const used = loansService\n`,
+    )
+    const r = await run(dir, 'graph')
+    expect(r.data.cycles).toEqual([])
+    expect(r.data.modules.find((m: Json) => m.name === 'books').dependsOn).toEqual([])
+  })
 })
 
 describe('tmn doctor', () => {
@@ -185,9 +197,35 @@ describe('tmn doctor', () => {
       'routes-no-database': 'ok',
       'module-imports': 'ok',
       'circular-imports': 'ok',
+      'module-loops': 'ok',
       app: 'ok',
       ready: 'ok',
     })
+  }, 60_000)
+
+  it('warns about a loop between modules that has no circular file import', async () => {
+    const dir = await library()
+    // books.schema -> loans.schema and loans.service -> books.service: no file cycle, but a module loop
+    await write(
+      dir,
+      'src/modules/books/books.schema.ts',
+      `import { t } from 'temenos'\nimport { LoansItem } from '../loans/loans.schema'\nexport const BooksItem = t.Object({ id: t.String(), loan: t.Optional(LoansItem) })\n`,
+    )
+    await write(
+      dir,
+      'src/modules/loans/loans.service.ts',
+      `import { booksService } from '../books/books.service'\nexport const loansService = { booksService, list: () => [] }\n`,
+    )
+    const r = await run(dir, 'doctor', '--static')
+    const check = (r.ok ? r.data : r.error.details).checks.find(
+      (c: Json) => c.id === 'module-loops',
+    )
+    expect(check.status).toBe('warn')
+    expect(check.message).toContain('modules depend on each other')
+    const circular = (r.ok ? r.data : r.error.details).checks.find(
+      (c: Json) => c.id === 'circular-imports',
+    )
+    expect(circular.status).toBe('ok')
   }, 60_000)
 
   it('warns that state is kept per instance until @temenosjs/redis is installed', async () => {

@@ -154,14 +154,36 @@ async function planModule(
         'NO_DATABASE',
         `${relative(ctx.cwd, schemaIndex)} does not exist: 'gen resource' needs an app with a database (tmn new --database postgres, mysql or sqlite).`,
       )
-    const line = `export * from '${importPath(schemaIndex, paths.schema)}'`
-    const current = await read(schemaIndex, plan)
-    if (!current.includes(line))
-      plan.changed.set(schemaIndex, `${current.replace(/\n*$/, '')}\n${line}\n`)
+    await exportFromSchemaIndex(plan, schemaIndex, paths.schema)
     plan.notes.push(
       `Add your columns in ${relative(ctx.cwd, paths.schema)}, then create the table in the database.`,
     )
+    plan.notes.push(
+      `${relative(ctx.cwd, paths.routes)}: list and view need a login, create, update and delete the admin role. Change access to the rule you need.`,
+    )
+  } else {
+    // A Drizzle app finds its tables through src/database/schema.ts. A module's table that is not
+    // exported there is silently left out of the next migration, so register the module up front.
+    const schemaIndex = join(config.srcDir, 'database', 'schema.ts')
+    if (
+      existsSync(schemaIndex) &&
+      !usesPrisma(config.root) &&
+      !usesKysely(config.root) &&
+      !usesMongo(config.root)
+    ) {
+      await exportFromSchemaIndex(plan, schemaIndex, paths.schema)
+      plan.notes.push(
+        `Tables you declare in ${relative(ctx.cwd, paths.schema)} are exported from ${relative(ctx.cwd, schemaIndex)}, so tmn db generate sees them.`,
+      )
+    }
   }
+}
+
+async function exportFromSchemaIndex(plan: Plan, schemaIndex: string, moduleSchema: string) {
+  const line = `export * from '${importPath(schemaIndex, moduleSchema)}'`
+  const current = await read(schemaIndex, plan)
+  if (!current.includes(line))
+    plan.changed.set(schemaIndex, `${current.replace(/\n*$/, '')}\n${line}\n`)
 }
 
 async function planJob(ctx: CommandContext, plan: Plan, name: string) {

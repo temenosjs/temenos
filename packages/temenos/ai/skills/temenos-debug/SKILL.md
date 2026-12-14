@@ -21,7 +21,9 @@ description: Diagnose and fix failures in a Temenos app - failing tests, unexpec
 | App exits 1 at startup naming a plugin | That plugin's `onStart` threw (missing URL, service down) | The logged cause; the plugin's env and service. Never catch it to keep serving |
 | 400 "Request body is required" | The route declares `body`, the client sent none | `body: t.Optional(...)` if the body may be left out |
 | 400 on a `resource()` `PATCH` | Table has `version()`; the body has no `version` | Send the `version` the client read |
-| Migration leaves a table out | The module's schema is not exported from `src/database/schema.ts` | Add `export * from '../modules/<m>/<m>.schema'`, then `tmn db generate` again |
+| Migration leaves a table out | A hand-made schema file is not exported from `src/database/schema.ts` (`tmn gen` adds it) | Add `export * from '../modules/<m>/<m>.schema'`, then `tmn db generate` again |
+| 403 creating a row with a generated `resource()` | Writes start admin-only | Set `access.create` / `update` to the rule you need |
+| doctor `warn module-loops` | Two modules import each other (no file cycle) | Make it one way: an event, or one module owns both tables |
 | Every test after one failure times out | A failed test skipped its `t.stop()`; its transaction holds locks | Stop apps in `afterEach` |
 | Long type error on a list handler | `paginate()` rows untyped against `paginated(Row)` | `paginate<typeof table.$inferSelect>(...)` |
 | 400 `VALIDATION_FAILED` | Input doesn't match schema (see `fields`) | Schema in `*.schema.ts`; transforms (phone/email) |

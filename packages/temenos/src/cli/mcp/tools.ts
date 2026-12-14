@@ -58,7 +58,7 @@ const APPLY =
 export const TOOLS: readonly TmnTool[] = [
   tool(
     'gen_module',
-    "Create a module (routes, service, schema and test files) and wire it into src/app.ts. Use for an entity or capability with its own logic. It does not export the module's tables from src/database/schema.ts: add that line before db_generate when the module gets a table.",
+    'Create a module (routes, service, schema and test files) and wire it into src/app.ts. Use for an entity or capability with its own logic. In a Drizzle app it also exports the module schema from src/database/schema.ts, so tables added later reach db_generate.',
     { name: str(NAME) },
     {
       title: 'Generate a module',
@@ -68,7 +68,7 @@ export const TOOLS: readonly TmnTool[] = [
   ),
   tool(
     'gen_resource',
-    'Create a module for a plain CRUD table: a Drizzle table, and a resource() that serves list, view, create, update and delete. Needs a database. Its access starts with create and update open to any logged-in user and delete for admin: set each to the rule you need.',
+    'Create a module for a plain CRUD table: a Drizzle table, and a resource() that serves list, view, create, update and delete. Needs a database. Its access starts with list and view for any logged-in user and create, update and delete for admin: change each to the rule you need.',
     { name: str(NAME) },
     {
       title: 'Generate a CRUD resource',
@@ -167,7 +167,7 @@ export const TOOLS: readonly TmnTool[] = [
   ),
   tool(
     'graph',
-    'Show which modules depend on which, and any loops between them. doctor fails only on circular file imports, so check this for module loops too.',
+    'Show which modules depend on which (test files do not count), and any loops between them.',
     {},
     {
       title: 'Module graph',

@@ -46,6 +46,15 @@ describe('API reference', () => {
     expect(doc.paths['/loans/catalog'].get.security).toEqual([])
   })
 
+  it('lists a prefix root at the path clients call, without the trailing slash', async () => {
+    const doc = await spec()
+    expect(doc.paths['/loans/']).toBeUndefined()
+    expect(Object.keys(doc.paths['/loans']).sort()).toEqual(['get', 'post'])
+    expect((await app.handle(new Request('http://localhost/loans'))).status).not.toBe(404)
+    // served from the cache the second time, still normalised
+    expect(Object.keys((await spec()).paths)).not.toContain('/loans/')
+  })
+
   it('tags every module route', async () => {
     const doc = await spec()
     expect(doc.paths['/loans/{id}'].get.tags).toEqual(['Loans'])
@@ -56,7 +65,7 @@ describe('API reference', () => {
     const codes = (path: string, method: string) =>
       Object.keys(doc.paths[path][method].responses).sort()
     expect(codes('/loans/{id}', 'get')).toEqual(['200', '401', '404', '409', '500'])
-    expect(codes('/loans/', 'post')).toEqual(['400', '401', '403', '409', '500'])
+    expect(codes('/loans', 'post')).toEqual(['400', '401', '403', '409', '500'])
     expect(codes('/loans/catalog', 'get')).toEqual(['409', '500'])
   })
 
@@ -64,7 +73,7 @@ describe('API reference', () => {
     await spec()
     const doc = await spec()
     expect(Object.keys(doc.paths['/loans/catalog'].get.responses).sort()).toEqual(['409', '500'])
-    expect(Object.keys(doc.paths['/loans/'].get.responses).sort()).toEqual([
+    expect(Object.keys(doc.paths['/loans'].get.responses).sort()).toEqual([
       '200',
       '401',
       '409',
@@ -78,21 +87,20 @@ describe('API reference', () => {
       doc.paths['/loans/{id}'].get.responses['409'].content['application/json'].schema
     expect(JSON.stringify(conflict)).toContain('ALREADY_BORROWED')
     expect(JSON.stringify(conflict)).toContain('LIMIT_REACHED')
-    const invalid = doc.paths['/loans/'].post.responses['400'].content['application/json'].schema
+    const invalid = doc.paths['/loans'].post.responses['400'].content['application/json'].schema
     expect(invalid.properties.code.const).toBe('VALIDATION_FAILED')
     expect(invalid.properties.fields.type).toBe('array')
   })
 
   it('lists the roles a route needs', async () => {
     const doc = await spec()
-    expect(doc.paths['/loans/'].post['x-roles']).toEqual(['admin', 'librarian'])
-    expect(doc.paths['/loans/'].post.responses['403'].description).toContain('admin or librarian')
+    expect(doc.paths['/loans'].post['x-roles']).toEqual(['admin', 'librarian'])
+    expect(doc.paths['/loans'].post.responses['403'].description).toContain('admin or librarian')
   })
 
   it('keeps pii markers on schema fields', async () => {
     const doc = await spec()
-    const props =
-      doc.paths['/loans/'].post.requestBody.content['application/json'].schema.properties
+    const props = doc.paths['/loans'].post.requestBody.content['application/json'].schema.properties
     expect(props.email.pii).toBe(true)
     expect(props.phone.pii).toBe(true)
     expect(props.bookId.pii).toBeUndefined()
@@ -161,7 +169,7 @@ describe('docs options', () => {
       routes('/b', { public: true }).get('/', () => 1),
     )
     const [da, db] = [await spec(a), await spec(b)]
-    expect([da.info.title, Object.keys(da.paths)]).toEqual(['A', ['/a/']])
-    expect([db.info.title, Object.keys(db.paths)]).toEqual(['B', ['/b/']])
+    expect([da.info.title, Object.keys(da.paths)]).toEqual(['A', ['/a']])
+    expect([db.info.title, Object.keys(db.paths)]).toEqual(['B', ['/b']])
   })
 })

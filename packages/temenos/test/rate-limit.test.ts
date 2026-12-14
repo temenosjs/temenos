@@ -135,7 +135,7 @@ describe('the route option', () => {
   it('is written into the OpenAPI operation', async () => {
     const app = build({ trustProxy: true })
     const spec = (await (await get(app, '/docs/json', ip('11.1.1.1'))).json()) as Json
-    expect(spec.paths['/loans/'].post['x-rate-limit']).toEqual({ max: 2, per: '1m' })
+    expect(spec.paths['/loans'].post['x-rate-limit']).toEqual({ max: 2, per: '1m' })
   })
 
   it('rejects a nonsense limit when the route is declared', () => {

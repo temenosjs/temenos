@@ -15,8 +15,8 @@ description: Add or change a feature in an existing Temenos app (Bun + Elysia) t
 
 | The feature is… | Do |
 |---|---|
-| A new entity, mostly CRUD | `tmn gen resource <name>`, then set its `access` (create and update start as any logged-in user) |
-| A new entity or capability with logic | `tmn gen module <name>`; export its tables from `src/database/schema.ts` |
+| A new entity, mostly CRUD | `tmn gen resource <name>`, then set its `access` (writes start admin-only) |
+| A new entity or capability with logic | `tmn gen module <name>` |
 | A change to an existing entity's rules or routes | edit that module's 4 files |
 | A reaction to something another module does | `on(Event, …)` in the reacting module's service |
 | Delayed or scheduled work | `job(...)` + `queue.add` / `cron(...)` in the service |
