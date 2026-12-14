@@ -1,0 +1,20 @@
+name: Feature request
+description: Suggest a feature or a change to the API
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do, and what gets in the way today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How it could work. A code sketch of the API you would like helps.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
