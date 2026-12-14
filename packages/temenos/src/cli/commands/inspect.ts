@@ -194,16 +194,22 @@ interface Check {
   message: string
 }
 
-async function installedVersion(root: string, name: string): Promise<string | undefined> {
+async function installedPackage(
+  root: string,
+  name: string,
+): Promise<{ version?: string; peerDependencies?: Record<string, string> } | undefined> {
   let dir = root
   for (;;) {
     const file = join(dir, 'node_modules', name, 'package.json')
-    if (existsSync(file))
-      return (JSON.parse(await readFile(file, 'utf8')) as { version?: string }).version
+    if (existsSync(file)) return JSON.parse(await readFile(file, 'utf8'))
     const parent = dirname(dir)
     if (parent === dir) return undefined
     dir = parent
   }
+}
+
+async function installedVersion(root: string, name: string): Promise<string | undefined> {
+  return (await installedPackage(root, name))?.version
 }
 
 async function ownPackage(): Promise<{
@@ -327,30 +333,32 @@ async function versionChecks(root: string): Promise<Check[]> {
   const pkg = existsSync(pkgFile)
     ? (JSON.parse(await readFile(pkgFile, 'utf8')) as Record<string, Record<string, string>>)
     : {}
-  const minor = (v: string) => v.split('.').slice(0, 2).join('.')
+  // Plugins are versioned on their own (a release can be temenos 0.2.0 with plugins at 0.1.1), so
+  // a plugin fits when the temenos it declares as a peer matches the one installed.
   const mismatched: string[] = []
   let seen = 0
   for (const name of Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).filter((n) =>
     n.startsWith('@temenosjs/'),
   )) {
-    const version = await installedVersion(root, name)
-    if (!version) continue
+    const plugin = await installedPackage(root, name)
+    if (!plugin?.version) continue
     seen++
-    if (minor(version) !== minor(own.version))
-      mismatched.push(`${name} ${version} (temenos is ${own.version})`)
+    const range = plugin.peerDependencies?.temenos
+    if (range && !Bun.semver.satisfies(own.version, range))
+      mismatched.push(`${name} ${plugin.version} needs temenos ${range}`)
   }
   checks.push(
     mismatched.length
       ? {
           id: 'plugin-versions',
           status: 'warn',
-          message: `plugins from another release: ${mismatched.join(', ')}`,
+          message: `plugins for another temenos release (temenos is ${own.version}): ${mismatched.join(', ')}. Update them together.`,
         }
       : {
           id: 'plugin-versions',
           status: 'ok',
           message: seen
-            ? `${seen} official plugin${seen === 1 ? '' : 's'} match temenos ${own.version}`
+            ? `${seen} official plugin${seen === 1 ? '' : 's'} fit temenos ${own.version}`
             : 'no official plugins installed',
         },
   )
