@@ -1,0 +1,26 @@
+GET /catalog/books -> 200 [ "Dune", "Emma" ]
+POST /loans/loans (b-1) -> 201 {
+  loanId: "l-b-1-m-1",
+  title: "Dune",
+}
+POST /loans/loans (b-2) -> 409 {
+  statusCode: 409,
+  error: "Conflict",
+  message: "Book is on loan",
+  code: "BOOK_UNAVAILABLE",
+  requestId: "xkeu2u5",
+}
+POST /loans/loans (b-404) -> 404 {
+  statusCode: 404,
+  error: "Not Found",
+  message: "Book not found",
+  code: "BOOK_NOT_FOUND",
+  requestId: "xkeu2u8",
+}
+GET /members/members/m-9/standing -> 403 {
+  statusCode: 403,
+  error: "Forbidden",
+  message: "Member is suspended",
+  code: "SUSPENDED",
+  requestId: "xkeu2ub",
+}
