@@ -1,5 +1,14 @@
 # @temenosjs/stripe
 
+## 0.1.1
+
+### Patch Changes
+
+- Updated dependencies [062b536]
+- Updated dependencies [d134faa]
+- Updated dependencies [f62823e]
+  - temenos@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes

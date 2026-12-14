@@ -313,7 +313,7 @@ describe('tmn add devtools', () => {
     expect(r.ok).toBe(true)
     expect(r.data).toMatchObject({ tool: true, applied: true, package: '@temenosjs/devtools' })
     const pkg = JSON.parse(await Bun.file(join(dir, 'package.json')).text())
-    expect(pkg.devDependencies['@temenosjs/devtools']).toBe('^0.1.0')
+    expect(pkg.devDependencies['@temenosjs/devtools']).toBe('^0')
     expect(pkg.dependencies['@temenosjs/devtools']).toBeUndefined()
     expect(await Bun.file(join(dir, 'temenos.config.ts')).text()).toBe(
       `import { defineProjectConfig } from '${SRC}/cli/index'\n\nexport default defineProjectConfig({\n  validation: 'typebox',\n  tools: ['@temenosjs/devtools'],\n})\n`,

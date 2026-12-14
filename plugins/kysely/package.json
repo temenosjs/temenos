@@ -1,6 +1,6 @@
 {
   "name": "@temenosjs/kysely",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Kysely database plugin for Temenos: transactions with savepoints, constraint errors, outbox, cron lock",
   "keywords": [
     "temenos",
@@ -34,7 +34,7 @@
     "bun": ">=1.2"
   },
   "peerDependencies": {
-    "temenos": "^0.1.0",
+    "temenos": "^0.2.0",
     "elysia": "^1.4",
     "kysely": ">=0.28"
   },
