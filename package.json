@@ -19,6 +19,7 @@
     "pack:check": "bun run --filter '*' pack:check",
     "changeset": "changeset",
     "pack:smoke": "bash scripts/pack-smoke.sh",
+    "docker:smoke": "bash scripts/docker-smoke.sh",
     "eval": "bun scripts/eval.ts",
     "docs:dev": "bun run --filter temenos-docs dev",
     "docs:build": "bun run --filter temenos-docs build"

@@ -2789,3 +2789,14 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
 - **Auth:** npm requires 2FA or a granular access token with "bypass 2FA" to publish (npm docs, checked 2026-12-14); CI uses such a token in the `NPM_TOKEN` secret. **Provenance** needs a supported cloud CI, so a publish from a laptop would have none.
 - **Later:** npm trusted publishing (OIDC) replaces the token once the packages exist; it is configured per package.
 - **Changelog:** the 117 development changesets became one; git history keeps them. The docs changelog page now also reads the core's `CHANGELOG.md`.
+
+## ADR-091: `tmn new` writes a Dockerfile (2026-12-14)
+- Status: accepted. Closes AUDIT O3. No public API change: no new flag, two more files in every new app (the audit's "always-on Dockerfile" option, so there is nothing to choose and nothing to forget).
+- **Image:** `oven/bun:1.4-slim` (Debian; checked on Docker Hub 2026-12-14, Bun 1.4.5 inside, a `bun` user with uid 1000). Three stages: `build` (every dependency, `bun run tmn build`), `deps` (`bun install --frozen-lockfile --production`), and the final image with both plus the sources, `NODE_ENV=production`, `USER bun`, `EXPOSE 3000`, `CMD ["bun", "dist/main.js"]`. The sources stay so `bun run tmn db migrate` works in a one-off container (it reads `drizzle.config.ts` and the migrations).
+- **Health:** `HEALTHCHECK` runs `bun -e` with `fetch('/health')` (slim has no curl), on `PORT` or 3000.
+- **Shutdown:** exec-form `CMD`, so bun is PID 1 and gets `SIGTERM`; the guide says to give `docker stop --time 35` because Docker's default wait (10 s) is shorter than the app's 30 s.
+- **SQLite:** `/app/data` is created, owned by `bun` and declared a `VOLUME`; the database file goes there.
+- **Lockfile:** the build uses `--frozen-lockfile`, so a new app must run `bun install` and commit `bun.lock` before `docker build`. Said in the Dockerfile, the README and the guide.
+- **Template file:** `_dockerignore` becomes `.dockerignore`, like `_gitignore`.
+- **Tested:** `test/cli-new.test.ts` checks what each database choice writes; `scripts/docker-smoke.sh` (`bun run docker:smoke`, in CI) packs the packages, writes a SQLite app, adds a resource and its migration, builds the image, migrates inside it, waits for the image's own `HEALTHCHECK`, checks `/ready` and the `bun` user, then `docker stop` and expects exit code 0. Its one change to the generated file is a `COPY vendor vendor` so the unpublished packages install from tarballs.
+- **Not done:** platform configs (Fly, Render, Kubernetes), a `distroless` or `--binary` variant, a CI file in new apps.

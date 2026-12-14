@@ -1,0 +1,16 @@
+node_modules
+dist
+.git
+.env
+.env.*
+!.env.example
+*.log
+# @if database=sqlite
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+# @end
+.claude
+Dockerfile
+.dockerignore
