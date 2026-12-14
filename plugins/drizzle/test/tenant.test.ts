@@ -87,12 +87,13 @@ beforeAll(async () => {
   await admin.unsafe("create role temenos_tenant_app login password 'apppass'")
   await admin`drop table if exists tn_loans`
   await admin.unsafe(`create table tn_loans (
-    id serial primary key, tenant_id text not null default current_setting('app.tenant_id'),
+    id serial primary key,
+    tenant_id text not null default nullif(current_setting('app.tenant_id', true), ''),
     book_id int not null, note text)`)
   await admin.unsafe('alter table tn_loans enable row level security')
   await admin.unsafe(`create policy tenant_isolation on tn_loans for all
-    using (tenant_id = current_setting('app.tenant_id', true))
-    with check (tenant_id = current_setting('app.tenant_id', true))`)
+    using (tenant_id = nullif(current_setting('app.tenant_id', true), ''))
+    with check (tenant_id = nullif(current_setting('app.tenant_id', true), ''))`)
   await admin.unsafe('grant select, insert, update, delete on tn_loans to temenos_tenant_app')
   await admin.unsafe('grant usage, select on all sequences in schema public to temenos_tenant_app')
   // schema per tenant
@@ -183,6 +184,47 @@ describe.skipIf(!reachable)('row-level security per tenant', () => {
 })
 
 const bookIdsOf = (rows: { bookId: number }[]) => rows.map((l) => l.bookId)
+
+// After a transaction that set the tenant, Postgres keeps the setting on that connection as '' (not
+// unset). With one connection every request reuses it, so "no tenant" must still fail closed there.
+describe.skipIf(!reachable)('row-level security on a reused connection', () => {
+  const oneSql = new SQL({ url: APP_URL, max: 1 })
+  const oneDb = database(drizzleClient({ client: oneSql }))
+  const oneRoutes = routes('/loans')
+    .post(
+      '/',
+      ({ body }) =>
+        transaction(async () => {
+          const [row] = await oneDb.insert(loans).values({ bookId: body.bookId }).returning()
+          return row
+        }),
+      { body: t.Object({ bookId: t.Number() }), public: true },
+    )
+    .get('/', () => transaction(() => oneDb.select().from(loans)), { public: true })
+  const app = () =>
+    createApp({ tenant: tenantFromHeader('x-tenant') })
+      .use(drizzle(oneDb, { tenant: { rls: true } }))
+      .use(oneRoutes)
+  afterAll(() => oneSql.close())
+
+  it('a request without a tenant cannot insert after a tenant used the connection', async () => {
+    const a = app()
+    expect((await send(a, 'GET', '/loans', 'acme')).status).toBe(200)
+    expect((await send(a, 'POST', '/loans', undefined, { bookId: 21 })).status).toBe(500)
+    expect(await admin`select count(*)::int as n from tn_loans where book_id = 21`).toEqual([
+      { n: 0 },
+    ])
+  })
+
+  it('a request without a tenant sees no rows after a tenant used the connection', async () => {
+    const a = app()
+    await send(a, 'POST', '/loans', 'acme', { bookId: 22 })
+    // a row with an empty tenant, as an older default could have written it
+    await admin`insert into tn_loans (tenant_id, book_id) values ('', 23)`
+    expect((await send(a, 'GET', '/loans')).data).toEqual([])
+    expect(await oneDb.select().from(loans)).toEqual([])
+  })
+})
 
 describe.skipIf(!reachable)('schema per tenant', () => {
   const shelves = pgTable('shelves', {

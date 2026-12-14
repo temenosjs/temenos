@@ -7,10 +7,12 @@ import { codeTheme } from './code-theme'
 import { GROUPS, SIDEBAR_LABELS } from './guides'
 import { includeSnippets } from './include'
 import { literalInlineCode, placePageMeta, wrapTables } from './markdown'
-import { CONTRACTS } from './theme/contracts'
+import { CONTRACTS, monogram } from './theme/contracts'
 
 const docs = resolve(import.meta.dirname, '..')
 const REPO = 'https://github.com/temenosjs/temenos'
+/** Where the site is served: `/` locally, `/temenos/` on GitHub Pages (set by docs-pages.yml). */
+const base = process.env.DOCS_BASE ?? '/'
 const { version } = JSON.parse(
   readFileSync(join(docs, '..', 'packages', 'temenos', 'package.json'), 'utf8'),
 ) as { version: string }
@@ -81,9 +83,10 @@ const reference: DefaultTheme.SidebarItem[] = [
 /** The official plugins, grouped by the contract they provide. */
 function pluginSidebar(): DefaultTheme.SidebarItem[] {
   const byContract = new Map<string, DefaultTheme.SidebarItem[]>()
-  for (const { id, label } of CONTRACTS) {
+  for (const { id, label, hue } of CONTRACTS) {
+    // the sidebar renders text as HTML: a tinted tile, then the plugin's short name
     const items = PLUGINS.filter((p) => p.provides === id).map((p) => ({
-      text: p.package,
+      text: `<span class="plugin-tile" style="--h:${hue}" aria-hidden="true">${monogram(p.name)}</span>${p.name}`,
       link: `/reference/plugins/${p.name}`,
     }))
     if (items.length) byContract.set(label, items)
@@ -99,6 +102,7 @@ export default defineConfig({
   description:
     'An opinionated backend framework for Bun and Elysia: a fixed module structure, typed errors, validation, a database layer, background jobs and an AI kit, with less code.',
   lang: 'en',
+  base,
   // dark first; the toggle still switches
   appearance: 'dark',
   cleanUrls: true,
@@ -111,8 +115,8 @@ export default defineConfig({
     '**/typedoc-sidebar.json',
   ],
   head: [
-    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
-    ['meta', { name: 'theme-color', content: '#1B4DDB' }],
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: `${base}favicon.svg` }],
+    ['meta', { name: 'theme-color', content: '#0A0C10' }],
   ],
   vite: { plugins: [tailwindcss()], build: { chunkSizeWarningLimit: 1500 } },
   markdown: {

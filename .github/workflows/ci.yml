@@ -33,7 +33,7 @@ jobs:
       - run: bun run docker:smoke
   docs:
     # builds the site (fails on a dead link, a missing snippet or a guide missing from the sidebar)
-    # and keeps the result as an artifact; deploying it is a separate step, after the owner picks a host
+    # and keeps the result as an artifact; docs-pages.yml deploys main to GitHub Pages
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

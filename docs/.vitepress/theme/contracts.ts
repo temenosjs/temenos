@@ -1,14 +1,23 @@
-/** The contracts, in the order an app usually picks them, with what your code calls. */
+/**
+ * The contracts, in the order an app usually picks them, with what your code calls. `hue` tints the
+ * plugin tiles of the contract (catalog, sidebar, plugin pages).
+ */
 export const CONTRACTS = [
-  { id: 'Database', label: 'Database', calls: 'transaction()' },
-  { id: 'Auth', label: 'Auth', calls: 'user' },
-  { id: 'Queue', label: 'Queue', calls: 'queue.add()' },
-  { id: 'Cache', label: 'Cache', calls: 'cache.wrap()' },
-  { id: 'Mail', label: 'Mail', calls: 'mail.send()' },
-  { id: 'Sms', label: 'SMS', calls: 'sms.send()' },
-  { id: 'Storage', label: 'Storage', calls: 'storage.put()' },
-  { id: 'Search', label: 'Search', calls: 'search.query()' },
-  { id: 'Payments', label: 'Payments', calls: 'payments.checkout()' },
-  { id: 'Tracing', label: 'Tracing', calls: 'automatic' },
-  { id: 'ErrorTracker', label: 'Errors', calls: 'automatic' },
+  { id: 'Database', label: 'Data', calls: 'transaction()', hue: 228 },
+  { id: 'Auth', label: 'Auth', calls: 'user', hue: 262 },
+  { id: 'Queue', label: 'Queue', calls: 'queue.add()', hue: 32 },
+  { id: 'Cache', label: 'Cache', calls: 'cache.wrap()', hue: 350 },
+  { id: 'Mail', label: 'Mail', calls: 'mail.send()', hue: 178 },
+  { id: 'Sms', label: 'SMS', calls: 'sms.send()', hue: 142 },
+  { id: 'Storage', label: 'Storage', calls: 'storage.put()', hue: 18 },
+  { id: 'Search', label: 'Search', calls: 'search.query()', hue: 196 },
+  { id: 'Payments', label: 'Payments', calls: 'payments.checkout()', hue: 158 },
+  { id: 'Tracing', label: 'Tracing', calls: 'automatic', hue: 244 },
+  { id: 'ErrorTracker', label: 'Errors', calls: 'automatic', hue: 322 },
 ] as const
+
+/** Two letters for a plugin's tile: "drizzle" → "Dr", "s3" → "S3". */
+export function monogram(name: string): string {
+  const clean = name.replace(/[^a-z0-9]/gi, '')
+  return (clean[0] ?? '').toUpperCase() + (clean[1] ?? '')
+}

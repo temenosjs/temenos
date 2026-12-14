@@ -4,6 +4,15 @@ import { pgPolicy, text } from 'drizzle-orm/pg-core'
 /** The Postgres setting that holds the tenant of the open transaction. */
 export const TENANT_SETTING = 'app.tenant_id'
 
+/**
+ * The tenant of the open transaction, or null when there is none. After a transaction that set the
+ * tenant, Postgres keeps the setting on that connection as '' rather than unset, so '' is read as no
+ * tenant too: a pooled connection never lets a request without a tenant through as tenant ''.
+ */
+function currentTenant(setting: string) {
+  return sql`nullif(current_setting(${sql.raw(`'${assertSetting(setting)}'`)}, true), '')`
+}
+
 function assertSetting(setting: string): string {
   if (!/^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*$/.test(setting)) {
     throw new Error(`"${setting}" is not a setting name like app.tenant_id (lowercase, one dot)`)
@@ -24,9 +33,7 @@ function assertSetting(setting: string): string {
  * ).enableRLS()
  */
 export function tenantId(setting: string = TENANT_SETTING) {
-  return text('tenant_id')
-    .notNull()
-    .default(sql`current_setting(${sql.raw(`'${assertSetting(setting)}'`)})`)
+  return text('tenant_id').notNull().default(currentTenant(setting))
 }
 
 /**
@@ -37,8 +44,7 @@ export function tenantId(setting: string = TENANT_SETTING) {
  * the tables (an owner and a superuser skip row-level security).
  */
 export function tenantPolicy(options: { name?: string; setting?: string } = {}) {
-  const setting = sql.raw(`'${assertSetting(options.setting ?? TENANT_SETTING)}'`)
-  const matches = sql`tenant_id = current_setting(${setting}, true)`
+  const matches = sql`tenant_id = ${currentTenant(options.setting ?? TENANT_SETTING)}`
   return pgPolicy(options.name ?? 'tenant_isolation', {
     as: 'permissive',
     for: 'all',
