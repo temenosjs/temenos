@@ -16,7 +16,7 @@ describe('publishing to npm', () => {
   test('goes to the next tag, with provenance', () => {
     expect(release).toContain('bunx changeset publish --tag next')
     expect(release).toContain('id-token: write')
-    expect(release).toContain("NPM_CONFIG_PROVENANCE: 'true'")
+    expect(release).toContain('NPM_CONFIG_PROVENANCE: "true"')
   })
 
   test('runs every gate of CI first', () => {
