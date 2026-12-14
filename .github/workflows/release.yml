@@ -41,6 +41,8 @@ jobs:
       - run: bun run pack:check
       - run: bun run pack:smoke
       - run: bun run docker:smoke
+      # the packed packages in a new app, run as users run it and checked over a real port
+      - run: bun run e2e
       # a granular access token with "bypass 2FA", in the repository secret NPM_TOKEN
       - run: bunx changeset publish --tag next
         env:

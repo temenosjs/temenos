@@ -34,6 +34,19 @@ jobs:
       - run: bun run pack:smoke
       # builds the Dockerfile `tmn new` writes, migrates, waits for its HEALTHCHECK and stops it
       - run: bun run docker:smoke
+  e2e:
+    # every package packed to a tarball, a new app written by the packed `tmn new` and installed from
+    # them, then run as users run it (bundle, `bun run start`/`dev`, binary, Docker image, two instances
+    # behind a proxy) and checked over a real port; see scripts/e2e.sh
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      # the same services as the gates and release.yml (the e2e itself needs Postgres and Redis)
+      - run: docker compose up -d --wait postgres mysql redis wsproxy mongo gcs azurite rabbitmq elasticmq memcached meilisearch typesense
+      - run: bun run e2e
   docs:
     # builds the site (fails on a dead link, a missing snippet or a guide missing from the sidebar)
     # and keeps the result as an artifact; docs-pages.yml deploys main to GitHub Pages
