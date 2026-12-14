@@ -32,6 +32,7 @@ describe('quote()', () => {
     'plain',
     '',
     'City Library',
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: a literal ${...} that Bun must not expand
     'has $HOME and ${PATH} and $',
     'back\\slash \\$ \\n \\\\',
     "it's",

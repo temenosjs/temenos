@@ -1,7 +1,7 @@
 import { watch } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { defineTool, type Tool, type ToolFactory } from 'temenos/cli'
+import type { Tool } from 'temenos/cli'
 import { startDashboard } from './dashboard'
 import { envCommand } from './env-command'
 import { realSurroundings, refusal, type Surroundings } from './guard'
