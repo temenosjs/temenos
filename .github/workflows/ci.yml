@@ -27,6 +27,9 @@ jobs:
       - run: bun test
       - run: bun run test:types
       - run: bun run build
+      # the public API of every published entry point must match api/*.api.md (ADR-095): a change fails
+      # here until `bun run api:update` is run and the reports are committed with it
+      - run: bun run api:check
       - run: bun run pack:check
       - run: bun run pack:smoke
       # builds the Dockerfile `tmn new` writes, migrates, waits for its HEALTHCHECK and stops it

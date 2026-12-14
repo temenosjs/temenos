@@ -47,6 +47,9 @@ bun run changeset
 
 - The design in `design/DESIGN.md` is the source of truth. The public API is listed in its §3;
   changing it needs a decision record (`design/DECISIONS.md`) and the maintainer's approval.
+- `api/*.api.md` is the exact public API of every published entry point. CI runs `bun run api:check`
+  after `bun run build` and fails when the API changed; if the change is intended, run
+  `bun run api:update` and commit `api/` with it, so the reviewer sees the change.
 - Only `packages/temenos/src/elysia/` touches Elysia internals.
 - No DI containers, decorators or inject lists.
 - Keep `packages/temenos/ai/` (the AI kit shipped to users) in sync with any API change.
