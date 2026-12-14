@@ -12,6 +12,7 @@ import { TOOLS } from '../../packages/temenos/src/cli/mcp/tools'
 import { PLUGINS } from '../../packages/temenos/src/cli/plugins'
 import { defaultCode } from '../../packages/temenos/src/errors/http-exception'
 import { REASON_PHRASES } from '../../packages/temenos/src/errors/http-status'
+import { CONTRACTS, monogram } from '../.vitepress/theme/contracts'
 import { changelogMarkdown, type Pending } from './changelog'
 
 const root = join(import.meta.dir, '..', '..')
@@ -35,7 +36,9 @@ const table = (head: string[], rows: unknown[][]) =>
 
 async function write(name: string, text: string) {
   await mkdir(out, { recursive: true })
-  const page = text.startsWith('---') ? text : `---\npageClass: reference-page\n---\n\n${text}`
+  const page = text.startsWith('---')
+    ? text
+    : `---\npageClass: reference-page\neditLink: false\n---\n\n${text}`
   await writeFile(join(out, name), `${page.trim()}\n`)
 }
 
@@ -84,6 +87,78 @@ async function apiReference() {
   })
   if ((await child.exited) !== 0) throw new Error('typedoc failed')
   await finishApiPages(join(out, 'api'))
+  await apiIndex(
+    files.map((f) =>
+      relative(entries, f)
+        .replace(/\.ts$/, '')
+        .replace(/\/index$/, ''),
+    ),
+  )
+}
+
+/** What each entry point of `temenos` is for, on the API index. */
+const CORE_MODULES: Record<string, string> = {
+  temenos: '`createApp()`, `routes()`, errors, auth, transactions, events and jobs',
+  'temenos/schemas':
+    '`Email`, `Phone`, `Money`, `Pagination`, `listQuery()` and other ready schemas',
+  'temenos/crypto':
+    '`encrypt()` and `decrypt()` with rotating keys, `hash()` and `verify()` for passwords',
+  'temenos/time': "Dates and times in the app's timezone",
+  'temenos/testing':
+    '`testApp()`, `testModule()` and fakes for mail, SMS, storage, cache and queues',
+  'temenos/testing/contracts': 'Shared test suites a provider runs for each contract it implements',
+  'temenos/cli': '`defineCommand()` and `defineProjectConfig()` for your own `tmn` commands',
+}
+
+/** The API index: the core entry points, then each plugin's, grouped by the contract it provides. */
+async function apiIndex(modules: string[]) {
+  const link = (m: string) => `./${m}/`
+  const inline = (text: string) =>
+    text.replace(/`([^`]+)`/g, '<code>$1</code>').replace(/'/g, '&#39;')
+  const core = modules
+    .filter((m) => m.startsWith('temenos'))
+    .sort((a, b) => Object.keys(CORE_MODULES).indexOf(a) - Object.keys(CORE_MODULES).indexOf(b))
+    .map(
+      (m) =>
+        `<a class="api-module core" href="${link(m)}"><span class="api-module-name">${m}</span><span class="api-module-note">${inline(CORE_MODULES[m] ?? '')}</span></a>`,
+    )
+  const groups = CONTRACTS.map((c) => {
+    const cards = PLUGINS.filter((p) => p.provides === c.id).flatMap((p) =>
+      modules
+        .filter((m) => m === p.package || m.startsWith(`${p.package}/`))
+        .map((m) => {
+          const short = m.replace('@temenosjs/', '')
+          const note = m === p.package ? p.summary : `Subpath export of ${p.package}`
+          return `<a class="api-module" href="${link(m)}" style="--h:${c.hue}"><span class="plugin-tile" aria-hidden="true">${monogram(p.name)}</span><span><span class="api-module-name">${short}</span><span class="api-module-note">${inline(note)}</span></span></a>`
+        }),
+    )
+    return cards.length
+      ? `<h3 class="api-group" style="--h:${c.hue}">${c.label}</h3>\n<div class="api-modules">\n${cards.join('\n')}\n</div>`
+      : ''
+  }).filter(Boolean)
+  await writeFile(
+    join(out, 'api', 'index.md'),
+    [
+      '---',
+      'pageClass: api-page api-index-page',
+      'editLink: false',
+      'outline: [2, 3]',
+      '---',
+      '',
+      '# API reference',
+      '',
+      'Every export of `temenos` and the official plugins, generated from the code and its TSDoc comments. Each page shows the signature, the parameters and an example where there is one.',
+      '',
+      '## Core',
+      '',
+      `<div class="api-modules core">\n${core.join('\n')}\n</div>`,
+      '',
+      '## Plugins',
+      '',
+      ...groups,
+      '',
+    ].join('\n'),
+  )
 }
 
 /** "# Function: createApp()" reads better as a small "Function" over the name. */
@@ -99,7 +174,17 @@ async function finishApiPages(api: string) {
     const text = (await readFile(path, 'utf8'))
       .replaceAll('[../../../', '[')
       .replace(KIND, '<p class="api-kind">$1</p>\n\n# $2')
-    await writeFile(path, `---\npageClass: api-page\n---\n\n${text}`)
+      // TypeDoc prints an empty object type over two lines: `{` then `}`
+      .replace(/\{\n\s*\}/g, '{}')
+      .replace(/\\\{\n\\\}/g, '\\{\\}')
+      // the source line: a quiet link with the file and line, not a sentence
+      .replace(
+        /^Defined in: \[(?:packages\/|plugins\/)?([^\]]+)\]\(([^)]+)\)$/gm,
+        '<p class="api-source"><a href="$2" target="_blank" rel="noreferrer">$1</a></p>',
+      )
+      // members are separated by their headings; drop TypeDoc's rules between them
+      .replace(/^\*\*\*\n\n/gm, '')
+    await writeFile(path, `---\npageClass: api-page\neditLink: false\n---\n\n${text}`)
   }
 }
 
@@ -162,7 +247,7 @@ async function pluginDetailPages() {
     await mkdir(join(out, 'plugins'), { recursive: true })
     await writeFile(
       join(out, 'plugins', `${p.name}.md`),
-      `${['---\npageClass: plugin-page\n---', title, lead, `<PluginHeader name="${p.name}" />`, ...rest].join('\n\n')}\n`,
+      `${['---\npageClass: plugin-page\neditLink: false\n---', title, lead, `<PluginHeader name="${p.name}" />`, ...rest].join('\n\n')}\n`,
     )
   }
 }
@@ -399,8 +484,74 @@ async function errorCodesPage() {
   )
 }
 
+// ------------------------------------------------------------------ the reference hub
+
+async function hubPage() {
+  const cards: [string, string, string, string][] = [
+    [
+      './cli',
+      'CLI',
+      `${commands.length} commands`,
+      'Every `tmn` command with its flags and usage.',
+    ],
+    [
+      './api/',
+      'API',
+      'core + plugins',
+      'Every export, with its signature, parameters and examples.',
+    ],
+    [
+      './plugins',
+      'Plugins',
+      `${PLUGINS.length} packages`,
+      'The official plugins, grouped by the contract they provide.',
+    ],
+    ['./defaults', 'Defaults', 'createApp()', 'What an app does before you configure anything.'],
+    ['./environment', 'Environment', 'variables', 'Every variable the app and the plugins read.'],
+    ['./error-codes', 'Error codes', 'HTTP + app', 'The `code` of every error answer, by status.'],
+    [
+      './mcp-tools',
+      'MCP tools',
+      `${TOOLS.length} tools`,
+      'What `tmn mcp` lets an AI agent do in your project.',
+    ],
+    [
+      './changelog',
+      'Changelog',
+      'releases',
+      'What changed in each version, and what is coming next.',
+    ],
+  ]
+  const code = (t: string) => t.replace(/`([^`]+)`/g, '<code>$1</code>')
+  await write(
+    'index.md',
+    [
+      '---',
+      'pageClass: reference-page reference-hub',
+      'aside: false',
+      'outline: false',
+      'prev: false',
+      'next: false',
+      'editLink: false',
+      '---',
+      '',
+      '# Reference',
+      '',
+      '<p class="hub-lead">Generated from the code on every build, so it always matches the version you install.</p>',
+      '',
+      `<nav class="hub-cards" aria-label="Reference">\n${cards
+        .map(
+          ([link, title, meta, text]) =>
+            `<a class="hub-card" href="${link}"><span class="hub-card-meta">${code(meta)}</span><span class="hub-card-title">${title}</span><span class="hub-card-text">${code(text)}</span></a>`,
+        )
+        .join('\n')}\n</nav>`,
+    ].join('\n'),
+  )
+}
+
 await apiReference()
 await Promise.all([
+  hubPage(),
   cliPage(),
   pluginPages(),
   defaultsPage(),
