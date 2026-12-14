@@ -54,16 +54,17 @@ export const memcached = definePlugin({
       const safe = encodeURIComponent(full)
       return safe.length <= MAX_KEY ? safe : `h:${createHash('sha256').update(full).digest('hex')}`
     }
-    const limited = <T>(work: Promise<T>): Promise<T> =>
-      Promise.race([
-        work,
-        new Promise<never>((_, reject) =>
-          setTimeout(
-            () => reject(new Error(`memcached: no answer within ${options.timeout} ms`)),
-            options.timeout,
-          ),
-        ),
-      ])
+    // cleared as soon as memcached answers, so a command does not keep a timer alive for the timeout
+    const limited = <T>(work: Promise<T>): Promise<T> => {
+      let timer: ReturnType<typeof setTimeout> | undefined
+      const late = new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(`memcached: no answer within ${options.timeout} ms`)),
+          options.timeout,
+        )
+      })
+      return Promise.race([work, late]).finally(() => clearTimeout(timer))
+    }
 
     provide(Cache, {
       async get(key) {

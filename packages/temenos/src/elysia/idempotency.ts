@@ -92,12 +92,69 @@ export function idempotency<const App extends AnyElysia>(app: App): App {
     return undefined
   }
 
+  /** Claims the key of a request that carries one, or answers with the remembered response. */
+  const claimKey = async (
+    request: Request,
+    route: string,
+    set: { status?: number | string; headers: Record<string, string> },
+    header: string,
+    context: unknown,
+  ): Promise<unknown> => {
+    if (!KEY_PATTERN.test(header)) {
+      throw new HttpException('Idempotency-Key must be 1 to 255 printable characters', 400, {
+        code: 'INVALID_IDEMPOTENCY_KEY',
+      })
+    }
+    const registry = currentRegistry()
+    if (!registry) return
+    const cache = cacheOf(registry)
+    if (!cache.increment) return // a provider that cannot count cannot claim a key atomically
+
+    const user = currentUser()
+    const scope = sha(`${user?.id ?? 'anonymous'}\n${request.method} ${route}\n${header}`)
+    const claim = `temenos:idem:claim:${scope}`
+    const stored = `temenos:idem:done:${scope}`
+    const hash = sha(JSON.stringify(parsedBody(context) ?? null))
+    try {
+      const done = (await cache.get(stored)) as Stored | undefined
+      if (done) {
+        if (done.hash !== hash) {
+          throw new HttpException(
+            'This Idempotency-Key was already used with a different request',
+            422,
+            { code: 'IDEMPOTENCY_KEY_REUSED' },
+          )
+        }
+        set.status = done.status
+        set.headers['idempotent-replayed'] = 'true'
+        return done.body
+      }
+      const count = await cache.increment(claim, { ttl: CLAIM_SECONDS })
+      if (count > 1) {
+        throw new HttpException(
+          'A request with this Idempotency-Key is still being handled; retry shortly',
+          409,
+          { code: 'IDEMPOTENCY_IN_PROGRESS' },
+        )
+      }
+      claims.set(request, { claim, stored, hash, cache })
+    } catch (error) {
+      if (error instanceof HttpException) throw error
+      // a cache that fails must not fail the request: it runs, unprotected
+      registry.logger.warn('idempotency store failed; the request runs without protection', {
+        err: error,
+      })
+    }
+    return undefined
+  }
+
   return (
     app
       // The hooks name only the context fields they use (no whole `ctx`, no `body`): Elysia reads each
       // hook's source to decide what to parse, and a hook that asked for the body would consume it
       // before a mounted handler could read it.
-      .onBeforeHandle({ as: 'global' }, async function ({
+      // Not `async`: most requests carry no key and leave here without building a promise.
+      .onBeforeHandle({ as: 'global' }, function ({
         request,
         route,
         set,
@@ -110,52 +167,8 @@ export function idempotency<const App extends AnyElysia>(app: App): App {
         if (header === null) return
         const mark = markOf(request.method, route)
         if (!(mark === true || (mark === undefined && request.method === 'POST'))) return
-        if (!KEY_PATTERN.test(header)) {
-          throw new HttpException('Idempotency-Key must be 1 to 255 printable characters', 400, {
-            code: 'INVALID_IDEMPOTENCY_KEY',
-          })
-        }
-        const registry = currentRegistry()
-        if (!registry) return
-        const cache = cacheOf(registry)
-        if (!cache.increment) return // a provider that cannot count cannot claim a key atomically
-
-        const user = currentUser()
-        const scope = sha(`${user?.id ?? 'anonymous'}\n${request.method} ${route}\n${header}`)
-        const claim = `temenos:idem:claim:${scope}`
-        const stored = `temenos:idem:done:${scope}`
         // biome-ignore lint/complexity/noArguments: see `parsedBody`
-        const hash = sha(JSON.stringify(parsedBody(arguments[0]) ?? null))
-        try {
-          const done = (await cache.get(stored)) as Stored | undefined
-          if (done) {
-            if (done.hash !== hash) {
-              throw new HttpException(
-                'This Idempotency-Key was already used with a different request',
-                422,
-                { code: 'IDEMPOTENCY_KEY_REUSED' },
-              )
-            }
-            set.status = done.status
-            set.headers['idempotent-replayed'] = 'true'
-            return done.body
-          }
-          const count = await cache.increment(claim, { ttl: CLAIM_SECONDS })
-          if (count > 1) {
-            throw new HttpException(
-              'A request with this Idempotency-Key is still being handled; retry shortly',
-              409,
-              { code: 'IDEMPOTENCY_IN_PROGRESS' },
-            )
-          }
-          claims.set(request, { claim, stored, hash, cache })
-        } catch (error) {
-          if (error instanceof HttpException) throw error
-          // a cache that fails must not fail the request: it runs, unprotected
-          registry.logger.warn('idempotency store failed; the request runs without protection', {
-            err: error,
-          })
-        }
+        return claimKey(request, route, set, header, arguments[0])
       } as never)
       // Records what the answer was. It must return nothing, and not a promise: a `mapResponse` hook
       // that returns a value replaces the response. The store happens in `onAfterResponse`.
@@ -182,21 +195,20 @@ export function idempotency<const App extends AnyElysia>(app: App): App {
         owned.outcome =
           json === undefined || json.length > MAX_STORED_BYTES ? 'release' : { status, json }
       }) as never)
-      .onAfterResponse({ as: 'global' }, async ({ request }) => {
+      .onAfterResponse({ as: 'global' }, ({ request }) => {
         const owned = claims.get(request)
         if (!owned) return
         claims.delete(request)
         if (owned.outcome && owned.outcome !== 'release') {
-          await remember(owned, owned.outcome.status, owned.outcome.json)
-        } else {
-          await release(owned)
+          return remember(owned, owned.outcome.status, owned.outcome.json)
         }
+        return release(owned)
       })
-      .onError({ as: 'global' }, async ({ request }) => {
+      .onError({ as: 'global' }, ({ request }) => {
         const owned = claims.get(request)
         if (!owned) return
         claims.delete(request)
-        await release(owned)
+        return release(owned)
       }) as unknown as App
   )
 }

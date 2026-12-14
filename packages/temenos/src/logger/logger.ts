@@ -41,6 +41,8 @@ export function createLogger(
   settings: LoggerSettings,
   bindings: Record<string, unknown> = {},
 ): Logger {
+  // a logger without bindings (the app's own, which writes every request line) skips copying them
+  const hasBindings = Object.keys(bindings).length > 0
   const emit = (level: LogLevel, message: string, fields?: Record<string, unknown>) => {
     if (RANK[level] < RANK[settings.level]) return
     const rules: RedactRules = { keys: settings.flaggedKeys(), paths: settings.redact }
@@ -55,7 +57,7 @@ export function createLogger(
         ...(context.tenantId && { tenantId: context.tenantId }),
         ...activeTrace(),
       }),
-      ...(redact(bindings, rules) as object),
+      ...(hasBindings ? (redact(bindings, rules) as object) : {}),
       ...(fields ? (redact(fields, rules) as object) : {}),
     }
     ;(settings.write ?? stdout)(JSON.stringify(record))

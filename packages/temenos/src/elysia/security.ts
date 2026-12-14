@@ -57,13 +57,16 @@ export function securityDefaults<const App extends AnyElysia>(app: App, config: 
     return path === docsPath || path.startsWith(`${docsPath}/`) || path.startsWith(`${docsPath}?`)
   }
 
+  // the API reference is a page with scripts: a strict API CSP would blank it, so its pages get
+  // every header but that one. Only worth checking when the reference is served and a CSP is set.
+  const checkDocs = config.docs.enabled && 'content-security-policy' in headers
+  const docsHeaders = Object.fromEntries(
+    headerEntries.filter(([name]) => name !== 'content-security-policy'),
+  )
+
   app.onRequest(({ request, set }) => {
     const out = set.headers as Record<string, string>
-    for (const [name, value] of headerEntries) {
-      // the API reference is a page with scripts: a strict API CSP would blank it
-      if (name === 'content-security-policy' && onDocs(request.url)) continue
-      out[name] = value
-    }
+    Object.assign(out, checkDocs && onDocs(request.url) ? docsHeaders : headers)
     if (!cors) return
     const origin = request.headers.get('origin')
     Object.assign(out, corsHeaders(origin))

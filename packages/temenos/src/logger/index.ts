@@ -6,16 +6,21 @@ export { createLogger, LEVELS, type Logger, type LogLevelSetting } from './logge
 export { registerSecretValue } from './redact'
 
 const fallback = createLogger({ level: 'info', redact: [], flaggedKeys: () => new Set() })
-const bound = new WeakMap<RequestContext, Logger>()
+/**
+ * The app's logger, kept on the request's own context under a private key. A context made by
+ * `withContextOverride` inherits from the request's, so it finds the same logger. (A `WeakMap` here
+ * cost an entry per request on the hot path.)
+ */
+const LOGGER = Symbol('temenos.logger')
+type Bound = RequestContext & { [LOGGER]?: Logger }
 
 /** Ties the current request to its app's logger, so `logger` in services uses the app's settings. */
 export function bindLogger(context: RequestContext, logger: Logger): void {
-  bound.set(rootContext(context), logger)
+  ;(rootContext(context) as Bound)[LOGGER] = logger
 }
 
 function current(): Logger {
-  const context = getContext()
-  return (context && bound.get(rootContext(context))) ?? fallback
+  return (getContext() as Bound | undefined)?.[LOGGER] ?? fallback
 }
 
 /** A child created outside a request still follows the app that is running when it logs. */

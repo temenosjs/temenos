@@ -38,7 +38,12 @@ const stack =
 
 /** The full app as a user gets it, through createApp() and routes(). */
 const full = () =>
-  createApp({ logger: { level: 'silent' }, docs: { enabled: false } }).use(
+  createApp({
+    logger: { level: 'silent' },
+    docs: { enabled: false },
+    // the default 300 a minute would answer 429 within a second of load
+    security: { rateLimit: { max: 1e9, per: '1h' } },
+  }).use(
     routes('', { public: true })
       .get('/hello/:id', ({ params }) => ({ id: params.id }), { public: true })
       .post('/v', ({ body }) => ({ id: 1, name: body.name }), { ...schema, public: true }),

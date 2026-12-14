@@ -28,7 +28,10 @@ const ALWAYS = new Set([
   'xapikey',
 ])
 
-const normalise = (key: string) => key.toLowerCase().replaceAll('-', '').replaceAll('_', '')
+const normalise = (key: string) => {
+  const lower = key.toLowerCase()
+  return lower.includes('-') || lower.includes('_') ? lower.replace(/[-_]/g, '') : lower
+}
 
 /** Values of `secret: true` environment variables; shared because the environment is process-wide. */
 const secretValues = new Set<string>()
@@ -42,9 +45,9 @@ export function registerSecretValue(value: string): void {
  * Postgres puts row values in its error messages (`Key (email)=(ann@example.com) already exists`,
  * `Failing row contains (1, Ann, ...)`): keep the column, drop the value.
  */
-const ROW_VALUES: [RegExp, string][] = [
-  [/(Key \([^)]*\)=)\([^)]*\)/g, `$1(${REDACTED})`],
-  [/(Failing row contains )\(.*\)/g, `$1(${REDACTED})`],
+const ROW_VALUES: [marker: string, RegExp, string][] = [
+  ['Key (', /(Key \([^)]*\)=)\([^)]*\)/g, `$1(${REDACTED})`],
+  ['Failing row contains (', /(Failing row contains )\(.*\)/g, `$1(${REDACTED})`],
 ]
 
 export function scrubSecrets(text: string): string {
@@ -52,7 +55,9 @@ export function scrubSecrets(text: string): string {
   for (const secret of secretValues) {
     if (result.includes(secret)) result = result.split(secret).join(REDACTED)
   }
-  for (const [pattern, replacement] of ROW_VALUES) result = result.replace(pattern, replacement)
+  // `includes` first: almost no string has the marker, and it is far cheaper than a regex replace
+  for (const [marker, pattern, replacement] of ROW_VALUES)
+    if (result.includes(marker)) result = result.replace(pattern, replacement)
   return result
 }
 
@@ -114,18 +119,35 @@ function pathMatches(entry: readonly string[], path: readonly string[]): boolean
   return entry.length === path.length && entry.every((part, i) => part === '*' || part === path[i])
 }
 
+/** The configured entries, split once per list (the app's list is the same array for every line). */
+const compiledPaths = new WeakMap<
+  readonly string[],
+  { anyDepth: ReadonlySet<string>; exact: readonly (readonly string[])[] }
+>()
+
+function compiled(paths: readonly string[]) {
+  let found = compiledPaths.get(paths)
+  if (!found) {
+    const entries = paths.map((p) => p.split('.'))
+    found = {
+      anyDepth: new Set(
+        entries
+          .filter((e) => e.length === 1 && e[0] !== '*')
+          .map((e) => (e[0] as string).toLowerCase()),
+      ),
+      exact: entries.filter((e) => e.length > 1),
+    }
+    compiledPaths.set(paths, found)
+  }
+  return found
+}
+
 /**
  * Copies `value` for logging with sensitive data replaced by `[REDACTED]`: flagged keys, configured
  * paths, the built-in key list and known secret values. Safe for cycles, errors, dates and bigint.
  */
 export function redact(value: unknown, rules: RedactRules, seen = new WeakSet<object>()): unknown {
-  const entries = rules.paths.map((p) => p.split('.'))
-  const anyDepth = new Set(
-    entries
-      .filter((e) => e.length === 1 && e[0] !== '*')
-      .map((e) => (e[0] as string).toLowerCase()),
-  )
-  const exact = entries.filter((e) => e.length > 1)
+  const { anyDepth, exact } = compiled(rules.paths)
 
   const walk = (node: unknown, path: string[], depth: number): unknown => {
     if (typeof node === 'string') return scrubSecrets(node)
@@ -149,12 +171,13 @@ export function redact(value: unknown, rules: RedactRules, seen = new WeakSet<ob
       const out: Record<string, unknown> = {}
       for (const [key, child] of Object.entries(node)) {
         const lower = key.toLowerCase()
-        const childPath = [...path, key]
+        // the path is only read by `a.b.c` entries; without any, it is not built
+        const childPath = exact.length ? [...path, key] : path
         const hidden =
           ALWAYS.has(normalise(key)) ||
           rules.keys.has(lower) ||
           anyDepth.has(lower) ||
-          exact.some((entry) => pathMatches(entry, childPath))
+          (exact.length > 0 && exact.some((entry) => pathMatches(entry, childPath)))
         out[key] = hidden ? REDACTED : walk(child, childPath, depth + 1)
       }
       return out

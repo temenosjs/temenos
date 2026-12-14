@@ -70,16 +70,18 @@ export const redis = definePlugin({
     booted.set(app, state)
 
     const name = (key: string) => `${options.prefix}${key}`
-    const limited = <T>(work: Promise<T>): Promise<T> =>
-      Promise.race([
-        work,
-        new Promise<never>((_, reject) =>
-          setTimeout(
-            () => reject(new Error(`redis: no answer within ${options.timeout} ms`)),
-            options.timeout,
-          ),
-        ),
-      ])
+    // The timer is cleared as soon as Redis answers: left running, every command kept a timer and a
+    // closure alive for the whole timeout, thousands of them at a few thousand requests per second.
+    const limited = <T>(work: Promise<T>): Promise<T> => {
+      let timer: ReturnType<typeof setTimeout> | undefined
+      const late = new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(`redis: no answer within ${options.timeout} ms`)),
+          options.timeout,
+        )
+      })
+      return Promise.race([work, late]).finally(() => clearTimeout(timer))
+    }
 
     provide(Cache, {
       async get(key) {

@@ -92,7 +92,10 @@ if (typeof requestTimeout.wrap !== 'function') {
   )
 }
 requestTimeout.wrap((handle, request) => {
-  return ((...args: unknown[]) => {
+  const run = handle as (...a: unknown[]) => unknown
+  // Elysia's Bun and web-standard adapters pass the request alone; anything more is passed on as it
+  // came, without a rest array for the usual single argument.
+  return function (this: unknown, first: unknown) {
     const state: State = {
       start: Date.now(),
       ms: DEFAULT_TIMEOUT_MS,
@@ -100,7 +103,8 @@ requestTimeout.wrap((handle, request) => {
       fire: undefined,
     }
     states.set(request, state)
-    const result = (handle as (...a: unknown[]) => unknown)(...args)
+    // biome-ignore lint/complexity/noArguments: avoids an array on every request
+    const result = arguments.length === 1 ? run(first) : run.apply(this, arguments as never)
     if (!(result instanceof Promise)) return result // finished synchronously: no timer needed
     return new Promise((resolve, reject) => {
       state.fire = () => {
@@ -121,5 +125,5 @@ requestTimeout.wrap((handle, request) => {
         },
       )
     })
-  }) as never
+  } as never
 })
