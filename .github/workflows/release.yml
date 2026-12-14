@@ -37,6 +37,7 @@ jobs:
       - run: bun test
       - run: bun run test:types
       - run: bun run build
+      - run: bun run api:check
       - run: bun run pack:check
       - run: bun run pack:smoke
       - run: bun run docker:smoke
