@@ -1,5 +1,3 @@
-import { createRequire } from 'node:module'
-import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { ResolvedProjectConfig, ToolEntry } from './config'
 import { CliError } from './errors'
@@ -74,13 +72,14 @@ export async function loadTools(
   config: ResolvedProjectConfig,
   builtIn: readonly string[],
 ): Promise<LoadedTool[]> {
-  const require = createRequire(join(config.root, 'package.json'))
   const loaded: LoadedTool[] = []
   const owners = new Map<string, string>()
   for (const entry of config.tools) {
     let resolved: string
     try {
-      resolved = require.resolve(entry.package)
+      // Bun's resolver, with the import conditions: a tool published as ESM only (exports with
+      // "import" and no "require", like @temenosjs/devtools) is not found by require.resolve
+      resolved = Bun.resolveSync(entry.package, config.root)
     } catch {
       loaded.push({ entry, missing: true })
       continue
