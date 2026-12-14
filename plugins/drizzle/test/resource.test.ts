@@ -61,9 +61,27 @@ describe.skipIf(!reachable)('resource() on Postgres', () => {
       const [first] = await db.select().from(books)
       const changed = await librarian()
         .res_books({ id: first?.id as number })
-        .patch({ title: 'Gatsby' })
+        .patch({ title: 'Gatsby', version: first?.version as number })
       expect(changed.status).toBe(200)
       expect(changed.data).toMatchObject({ title: 'Gatsby', version: 2 })
+    })
+
+    it('refuses an edit made from a stale copy, and a PATCH without the version it read', async () => {
+      const [first] = await db.select().from(books)
+      const id = first?.id as number
+      const read = first?.version as number
+      // two clients read the same version; the first save wins
+      expect(
+        (await librarian().res_books({ id }).patch({ title: 'Saved', version: read })).status,
+      ).toBe(200)
+      const stale = await librarian().res_books({ id }).patch({ title: 'Stale', version: read })
+      expect(stale.status).toBe(409)
+      expect(stale.error?.value).toMatchObject({ code: 'STALE_VERSION' })
+      const [kept] = await db.select().from(books).where(eq(books.id, id))
+      expect(kept?.title).toBe('Saved')
+      const missing = await librarian().res_books({ id }).patch({ title: 'No version' })
+      expect(missing.status).toBe(400)
+      expect(missing.error?.value).toMatchObject({ code: 'VALIDATION_FAILED' })
     })
 
     it('deletes softly, because the table has softDelete()', async () => {
@@ -148,8 +166,17 @@ describe.skipIf(!reachable)('resource() on Postgres', () => {
     it('{ owner } lets the owner update and stops everyone else', async () => {
       const [mine] = await db.select().from(books).where(eq(books.ownerId, 'lib-1'))
       const id = mine?.id as number
-      expect((await librarian().res_books({ id }).patch({ title: 'Mine' })).status).toBe(200)
-      expect((await other().res_books({ id }).patch({ title: 'Yours' })).status).toBe(403)
+      const version = mine?.version as number
+      expect((await librarian().res_books({ id }).patch({ title: 'Mine', version })).status).toBe(
+        200,
+      )
+      expect(
+        (
+          await other()
+            .res_books({ id })
+            .patch({ title: 'Yours', version: version + 1 })
+        ).status,
+      ).toBe(403)
     })
   })
 

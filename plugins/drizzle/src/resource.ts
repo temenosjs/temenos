@@ -289,11 +289,24 @@ export function resource<const T extends Table, const Options extends ResourceOp
       mode: 'insert',
       omit: [pkKey, ...MANAGED, ...hide, ...owners] as readonly NotInput<T, Options>[],
     })) as InputOf<T, Options, 'insert', 'create'>
+  const versioned = 'version' in columns
+  const derivedUpdate = fromTable(table, {
+    mode: 'update',
+    omit: [pkKey, ...MANAGED, ...hide, ...owners] as readonly NotInput<T, Options>[],
+  }) as unknown as { properties: Record<string, TSchema> }
+  // With version(), a client sends the version it read, so an edit made from a stale copy is a
+  // 409 STALE_VERSION instead of overwriting the change it never saw.
   const Update = (options.input?.update ??
-    fromTable(table, {
-      mode: 'update',
-      omit: [pkKey, ...MANAGED, ...hide, ...owners] as readonly NotInput<T, Options>[],
-    })) as InputOf<T, Options, 'update', 'update'>
+    (versioned
+      ? t.Object({
+          ...derivedUpdate.properties,
+          version: t.Integer({
+            minimum: 1,
+            description:
+              'The version you read. A newer one in the database answers 409 STALE_VERSION.',
+          }),
+        })
+      : derivedUpdate)) as InputOf<T, Options, 'update', 'update'>
 
   const Id = t.Object({
     [pkKey]:
@@ -352,11 +365,13 @@ export function resource<const T extends Table, const Options extends ResourceOp
   const updateHandler = async ({ params, body }: { params: unknown; body: unknown }) => {
     const row = await load(idOf(params as Record<string, unknown>))
     checkRow(access.update, row)
-    const changes = body as Record<string, unknown>
-    if ('version' in columns) {
+    const { version: sent, ...changes } = body as Record<string, unknown>
+    if (versioned) {
+      // the client's version; a custom `input.update` without one falls back to the row just read
+      const version = typeof sent === 'number' ? sent : (row.version as number)
       return (await updateVersioned(
         table as never,
-        { id: row[pkKey] as never, version: row.version as number },
+        { id: row[pkKey] as never, version },
         changes as never,
       )) as never
     }

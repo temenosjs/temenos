@@ -252,7 +252,7 @@ describe.each(KINDS)('@temenosjs/drizzle/sqlite on %s', (kind) => {
     expect(created.data).toMatchObject({ name: 'Ann', version: 1 })
     expect((created.data as { createdAt: unknown }).createdAt).toBeInstanceOf(Date)
     expect((await t1.members({ id }).get()).data).toMatchObject({ email: 'ann@example.com' })
-    expect((await t1.members({ id }).patch({ name: 'Anne' })).data).toMatchObject({
+    expect((await t1.members({ id }).patch({ name: 'Anne', version: 1 })).data).toMatchObject({
       name: 'Anne',
       id,
     })
