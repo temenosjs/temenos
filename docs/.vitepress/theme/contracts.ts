@@ -1,6 +1,6 @@
 /** The contracts, in the order an app usually picks them, with what your code calls. */
 export const CONTRACTS = [
-  { id: 'Database', label: 'Database', calls: 'transaction()' },
+  { id: 'Database', label: 'Data', calls: 'transaction()' },
   { id: 'Auth', label: 'Auth', calls: 'user' },
   { id: 'Queue', label: 'Queue', calls: 'queue.add()' },
   { id: 'Cache', label: 'Cache', calls: 'cache.wrap()' },

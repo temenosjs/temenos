@@ -26,4 +26,11 @@ for (const name of await readdir(join(docs, 'guides'))) {
   await writeFile(join(dist, 'guides', name), await inlineIncludes(page, docs))
 }
 await writeLlms(docs, join(docs, '.vitepress', 'dist'), pkg.version)
+// on a site served under a path (GitHub Pages: /temenos/), the links in llms.txt need that path too
+const base = process.env.DOCS_BASE ?? '/'
+if (base !== '/')
+  for (const name of ['llms.txt', 'llms-full.txt']) {
+    const file = join(dist, name)
+    await writeFile(file, (await readFile(file, 'utf8')).replaceAll('](/', `](${base}`))
+  }
 console.log('llms.txt and llms-full.txt written to docs/.vitepress/dist')

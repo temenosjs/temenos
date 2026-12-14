@@ -104,7 +104,7 @@ one contract, so you can swap it for another provider of the same contract.
 
 | Contract | Plugins |
 |---|---|
-| Database | `@temenosjs/drizzle`, `@temenosjs/prisma`, `@temenosjs/kysely`, `@temenosjs/mongodb` |
+| Data | `@temenosjs/drizzle`, `@temenosjs/prisma`, `@temenosjs/kysely`, `@temenosjs/mongodb` |
 | Auth | `@temenosjs/better-auth`, `@temenosjs/api-keys`, `@temenosjs/oauth`, `@temenosjs/jwt` |
 | Queue | `@temenosjs/pg-boss`, `@temenosjs/bullmq`, `@temenosjs/sqs`, `@temenosjs/rabbitmq` |
 | Cache | `@temenosjs/cloudflare-kv`, `@temenosjs/memcached`, `@temenosjs/redis` |
