@@ -57,11 +57,11 @@ The site opens in dark mode (`appearance: 'dark'`); the toggle still switches.
 
 ## Logo
 
-From the owner's sketch (2026-12-14): a horizontal lintel over three strokes, one leaning down-left
-and two leaning down-right, the last of them doubled, like a temple front. Lintel and first two
-strokes in ink, the doubled stroke in the accent; round caps on a 48 grid. Files: `docs/public/logo.svg`
-(light), `logo-dark.svg` (dark), `favicon.svg` (the mark, white on a near-black rounded tile). The
-wordmark is the site title "temenos", lowercase, in Bricolage Grotesque 650.
+From the owner's sketch (2026-12-14): a slanted T joined with an M. A horizontal bar (the T's top)
+over an M whose first leg leans like the T's stem; the M is one stroke in ink and its last leg is in
+the accent. Round caps and joins on a 48 grid. Files: `docs/public/logo.svg` (light), `logo-dark.svg`
+(dark), `favicon.svg` (the mark, white on a near-black rounded tile). The wordmark is the site title
+"temenos", lowercase, in Bricolage Grotesque 650.
 
 ## Layout
 
