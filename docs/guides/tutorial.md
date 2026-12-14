@@ -89,7 +89,7 @@ A request without a login is `401 UNAUTHORIZED`, and a member who adds a book is
 ```ts include=snippets/tutorial/books.test.ts#test
 ```
 
-Run it with `bun run test`. `t.as('member-1')` logs in as a member without a token; `t.as({ id, role })` sets the role.
+Run it with `bun run test`. `t.as('member-1')` logs in as a member without a token; `t.as({ id, role })` sets the role (with Better Auth pass a whole user, `email` and `name` too: see [Testing](/guides/testing)).
 
 ## 8. Call it from a frontend
 

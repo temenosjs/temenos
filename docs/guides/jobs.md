@@ -128,7 +128,9 @@ RabbitMQ: `docker compose up -d elasticmq rabbitmq`.
 when work happens.
 
 ```ts
+await t.events.flush() // when an on() listener adds the job, after the commit
 expect(t.queue.scheduled(sendReminder)).toHaveLength(1)
+// each entry: { job, payload, options: { at, delay, key } }
 await t.queue.run(sendReminder) // runs the handler with each recorded payload
 ```
 

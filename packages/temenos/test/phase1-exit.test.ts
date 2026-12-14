@@ -159,15 +159,15 @@ describe('Phase 1 exit: the fixture app (members + loans + a plugin)', () => {
       expect(spec.info.title).toBe('Library API')
       expect(Object.keys(spec.paths)).toEqual(
         expect.arrayContaining([
-          '/members/',
+          '/members',
           '/members/{id}',
-          '/loans/',
+          '/loans',
           '/loans/{id}',
-          '/sms-outbox/',
+          '/sms-outbox',
         ]),
       )
       expect(spec.components.securitySchemes.bearerAuth).toBeDefined()
-      const create = spec.paths['/loans/'].post
+      const create = spec.paths['/loans'].post
       expect(create.tags).toEqual(['Loans'])
       expect(create.security).toEqual([{ bearerAuth: [] }])
       expect(Object.keys(create.responses)).toEqual(
