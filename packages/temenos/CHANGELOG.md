@@ -9,6 +9,7 @@
 
 ### Patch Changes
 
+- A route with a `params` schema (including every `resource()` view, update and delete) answered `500` when the app was served by `listen()` on Bun 1.4: Bun's router gives path params that Elysia's schema defaults cannot redefine (elysiajs/elysia#2045). The params are now copied into a plain object before validation. Tests that call `app.handle()` never went through Bun's router, so they did not see it.
 - The published build now reads `NODE_ENV` when the app runs. `bun build` had replaced `process.env.NODE_ENV` with `"development"`, so in 0.1.0 every production behaviour was off in the package: error responses carried stacks, `/docs` stayed on, the CORS `'*'` with credentials check, the HSTS header and the refusal of fake mail, SMS and storage never applied. `tmn build` keeps it a run-time lookup in the app's bundle too, and `tmn build --binary` runs as production unless the host sets `NODE_ENV`.
 - 062b536: Faster request path, with no change in behaviour: requests without an `Idempotency-Key` and apps without an auth provider no longer build a promise per request; request logs redact and scrub less work per line; security headers are copied in one step; the logger and plugin registry are kept on the request context instead of a `WeakMap` entry per request. About 14% more requests per second on a GET and 18% on a validated POST over a socket. The Redis and memcached caches now clear each command's timeout timer as soon as the command answers.
 

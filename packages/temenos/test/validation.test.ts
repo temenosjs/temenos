@@ -268,3 +268,33 @@ describe('VALIDATION_FAILED', () => {
     expect(r.body).toMatchObject({ email: 'ann@x.com', phone: '+919876543210', count: 3 })
   })
 })
+
+describe('path params over a real connection', () => {
+  // Bun's router gives params that Elysia cannot redefine (elysiajs/elysia#2045): every route with
+  // a `params` schema answered 500 when served, while app.handle() in tests passed
+  it('coerces and validates params of a served route', async () => {
+    const app = createApp({ logger: { level: 'silent' } })
+      .get('/books/:id', ({ params }) => ({ id: params.id }), {
+        public: true,
+        params: t.Object({ id: t.Numeric({ minimum: 1 }) }),
+      })
+      .get('/members/:memberId/loans/:loanId', ({ params }) => params, {
+        public: true,
+        params: t.Object({ memberId: t.String(), loanId: t.Numeric() }),
+      })
+      .listen(0)
+    try {
+      const base = `http://localhost:${app.server?.port}`
+      const one = await fetch(`${base}/books/7`)
+      expect(one.status).toBe(200)
+      expect(await one.json()).toEqual({ id: 7 })
+      const two = await fetch(`${base}/members/ann/loans/3`)
+      expect(await two.json()).toEqual({ memberId: 'ann', loanId: 3 })
+      const bad = await fetch(`${base}/books/0`)
+      expect(bad.status).toBe(400)
+      expect(((await bad.json()) as { code: string }).code).toBe('VALIDATION_FAILED')
+    } finally {
+      await app.stop(true)
+    }
+  })
+})
