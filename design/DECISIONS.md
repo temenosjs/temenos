@@ -2800,3 +2800,27 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
 - **Template file:** `_dockerignore` becomes `.dockerignore`, like `_gitignore`.
 - **Tested:** `test/cli-new.test.ts` checks what each database choice writes; `scripts/docker-smoke.sh` (`bun run docker:smoke`, in CI) packs the packages, writes a SQLite app, adds a resource and its migration, builds the image, migrates inside it, waits for the image's own `HEALTHCHECK`, checks `/ready` and the `bun` user, then `docker stop` and expects exit code 0. Its one change to the generated file is a `COPY vendor vendor` so the unpublished packages install from tarballs.
 - **Not done:** platform configs (Fly, Render, Kubernetes), a `distroless` or `--binary` variant, a CI file in new apps.
+
+## ADR-092: Microservices support (1.x) (2026-12-14)
+- Status: proposed. Nothing is built; M0 starts only after `temenos@1.0.0` is published and the owner has answered the four decisions below.
+- **Design:** `design/MICROSERVICES.md`, an additive extension of DESIGN.md for systems of several Temenos services. No 1.0 API changes signature. Phases M0–M7 are in PROGRESS.md.
+- **Principles (§1):** modular monolith first, with `tmn extract` to move a module out when there is a reason; a service is a normal Temenos app (same 4-file modules, `routes`, `errors`, `emit`, `on`, `job`); same code, different transport (`emit`/`on` in-process in a monolith, over a broker between services); typed across boundaries (Eden for HTTP, a shared contracts package for events and commands, breaking changes caught in CI); reliable by default (outbox, inbox, retries with backoff, DLQ, timeouts, circuit breakers, trace propagation, no configuration); everything as plugins and CLI, core gains only small additive APIs; no platform lock-in (Compose, VMs or Kubernetes, no mesh).
+- **API additions (§16), all additive:**
+  - `temenos`: `event(..., { version })`; `command`, `send`, `handle`; `defineSaga`; `readModel`.
+  - `temenos/services`: `service<App>(name)` (location from env/workspace, timeout, retries, circuit breaker, bulkhead, service token, propagation).
+  - `temenos/workspace`: `defineWorkspace`.
+  - `temenos/testing`: `testSystem`, broker/service/saga fakes, fault helpers, broker contract suite.
+  - Contracts: `Broker`, `Tracer`.
+  - Plugins: new `@temenosjs/broker-postgres`, `@temenosjs/nats`, `@temenosjs/gateway`, later `@temenosjs/kafka`; extended `@temenosjs/opentelemetry`, later `@temenosjs/rabbitmq`.
+  - `emit`, `on`, `job`, `queue`, `routes`, `errors` keep their 1.0 signatures. CLI additions are in §15.
+- **Reconciled with the repository (owner asked, 2026-12-14; the design file is updated):**
+  - Plugin names use the `@temenosjs/*` scope (ADR-089), not `@temenos/*`.
+  - Tracing reuses `@temenosjs/opentelemetry`: it gains the `Tracer` contract and broker message spans instead of a new `otel` package.
+  - The later RabbitMQ broker extends `@temenosjs/rabbitmq` (today a `Queue` provider) to implement `Broker` too, instead of a second package.
+  - No devtools plugin exists, so the devtools tabs are dropped from 1.x (M6 is now "Gateway and testing") and a devtools UI is listed as out of scope; `tmn dlq`, `tmn sagas`, `/metrics` and the local tracing UI cover inspection.
+- **Owner decisions (§19), open:**
+  1. First production broker: NATS JetStream (the design's recommendation), or Kafka/RabbitMQ first?
+  2. Ship the gateway plugin in the first microservices release, or later?
+  3. Kubernetes generator in M7, or Compose only at first?
+  4. Default numbers: HTTP call timeout 3 s, bulkhead 100 concurrent calls per target, 5 message retries with exponential backoff before the DLQ, Postgres broker retention 7 days. Accept or change?
+- **Out of scope (§17):** service mesh, discovery systems, an event-sourcing framework, 2PC, gRPC, a deploy tool, GraphQL federation, a devtools UI.
