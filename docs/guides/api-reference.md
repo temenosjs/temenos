@@ -28,6 +28,7 @@ The reference is served unless `NODE_ENV` is `production`. To publish it in prod
 | `body`, `query` or `params` schema | `400` `VALIDATION_FAILED` with its `fields` list |
 | A `:param` in the path | `404` |
 | Module or route `errors` | Those statuses, with the exact `code` values |
+| `.get('/')` under a `routes('/books')` prefix | The path `/books`, as clients call it and `tmn routes` shows it (no trailing slash) |
 | Every route | `500` |
 | Fields marked `pii: true` | Kept as `pii: true` in the schema |
 

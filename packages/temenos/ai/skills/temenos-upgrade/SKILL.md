@@ -13,7 +13,10 @@ description: Upgrade a project to a newer version of Temenos and its plugins saf
    (or `npm view temenos dist-tags`).
 3. **Read the release notes** between the installed and target versions (the package's
    `CHANGELOG.md` after install, or the docs site's upgrade guide). List breaking changes for
-   the user before changing code if any exist.
+   the user before changing code if any exist. Behaviour changes to look for, from 0.1 to 0.2:
+   a `resource()` `PATCH` on a table with `version()` now requires the `version` the client read
+   (`400` without it), so update clients and tests; a plugin that fails to start now stops the
+   process with exit code 1 instead of leaving a server that answers 500.
 4. **Update together:** `bun update temenos @temenosjs/<plugin> ...` for every Temenos package in
    `package.json` (official plugins move with core). Update `elysia` only within the range
    Temenos declares as a peer dependency.

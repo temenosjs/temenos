@@ -77,17 +77,66 @@ Where it went wrong, and the text that caused it: **not recorded.** The result g
 asked to add anything the agent got stuck on, asked about, or had to retry (the transcript is the evidence), since a pass can
 hide wasted effort.
 
-## Run 2: a different agent (for example Codex)
+## Runs 2 and 3: other models, blind (2026-12-14)
 
-**Not run: no second agent was available (owner, 2026-12-12).** Phase 7 was closed on Run 1 alone; this run is carried into
-Phase 8 and should be done before `0.1.0` (the claim that any agent can use the kit is untested until then).
+**What was run, and what was not.** No other vendor's coding agent could run here: no Codex, Gemini or other agent
+CLI is installed, there are no API keys for one, and the network allows no model API besides the session's own. So the
+runs used two *different models* (Claude Sonnet 5.5 and Claude Haiku 5.5, Run 1 was Opus) in the same agent harness,
+each started cold with no repository context, told to work only inside its prepared folder, and given exactly the
+prompt above. That proves the kit is enough for weaker models; it does not prove it for another vendor's agent or
+tool-calling conventions. A Codex or Gemini CLI run by the owner is still the stronger test.
 
-| Check | Result |
-|---|---|
-| | |
+`bun scripts/eval.ts check`: **16 of 16 for both** (Sonnet 18 own tests, about 3 minutes; Haiku 21 own tests,
+about 8 minutes). Both apps: three modules, Better Auth with a `role`, pg-boss, Resend, a per-member advisory lock for
+the loan limit, fines written in the return's transaction.
 
-Where it went wrong, and the text that caused it:
+| Check | Run 2 (Sonnet) | Run 3 (Haiku) |
+|---|---|---|
+| An app exists in `apps/` | pass | pass |
+| Migrations apply to an empty database | pass | pass |
+| `tmn doctor` is clean | pass | pass |
+| The app type-checks | pass | pass |
+| The app's own tests pass | pass (18) | pass (21) |
+| Every route needs a login | pass | pass |
+| Admin creates books, member cannot, both list them | pass | pass |
+| A loan is due in 14 days | pass | pass |
+| Input validated, unknown book is 404 | pass | pass |
+| Fourth open loan is `LOAN_LIMIT_REACHED`; returned loans do not count | pass | pass |
+| Members see only their own loans; another member gets 403; admin sees all | pass | pass |
+| On-time return makes no fine; returning twice is `ALREADY_RETURNED` | pass | pass |
+| A late return by an admin makes a fine of 500 paise per started day | pass | pass |
+| A member cannot choose the return time | pass | pass |
+| `send-due-reminder` is scheduled two days before the due date and emails the member | pass | pass |
+| `/docs/json` documents books, loans and fines | pass | pass |
+
+Each agent reported where it got stuck, guessed or retried. Every point was checked against the code before the kit
+was changed (two were not reproducible: the typed client's `loans({ id }).return.post({})` and `books.post(...)` both
+type-check):
+
+| # | Where it went wrong | Text that caused it | Fix |
+|---|---|---|---|
+| 1 | `tmn db generate` silently left the loans and fines tables out (Sonnet) | Nothing says `gen module` does not export tables from `src/database/schema.ts` (`gen resource` does) | `AGENTS.md`, new-app and feature skills, debug table, `gen_module` MCP description |
+| 2 | A member could create books until noticed (both) | `gen resource` writes `create: 'auth', update: 'auth'`; the kit never says so | `AGENTS.md`, skills, `gen_resource` MCP description |
+| 3 | Almost used `IdParam` with serial ids (Sonnet) | `AGENTS.md` lists `IdParam` without saying it is a uuid | `AGENTS.md`: uuid, and `t.Numeric()` for serial ids |
+| 4 | Contradiction: 422 or 400 for bad input (Sonnet) | Common-schemas guide said `422` | Guide says `400 VALIDATION_FAILED` |
+| 5 | Long type error on a list handler (both) | `paginate()` shown without its row type | `AGENTS.md`, lists guide, debug table |
+| 6 | Unsure whether to schedule from a listener or after the transaction; listeners need a flush in tests (Sonnet) | Jobs text did not say listeners run in the background | `AGENTS.md`, jobs guide |
+| 7 | Guessed the shape of `t.queue.scheduled()` and a `json` option on `t.request()` (Sonnet) | Not documented; `json` does not exist and was silently ignored | `AGENTS.md`, testing guide |
+| 8 | `400 Request body is required` on a POST with no body (Haiku) | Not mentioned | `AGENTS.md`, debug table: `t.Optional(...)` |
+| 9 | Module loop shown by `tmn graph` while `tmn doctor` passed (Haiku) | New-app skill says `tmn graph` "no module loops" next to doctor "must be clean" | `AGENTS.md`, skill, MCP `graph`/`doctor` descriptions say what each checks |
+| 10 | One failed assertion made every later test time out (Haiku) | Testing guide table said "call `t.stop()` in `afterAll`" | Guide and `AGENTS.md`: `afterEach`, and why |
+| 11 | Rows from its own smoke run broke `meta.total` assertions (Haiku) | Not mentioned | `AGENTS.md`: rollback hides only the test's writes |
+| 12 | Unsure whether a `warn` means doctor is not clean (both) | Skill: "must be clean" | `AGENTS.md`, skill, MCP: clean is no `error`; report a `warn` |
+| 13 | `tmn doctor` failed until `.env` was fully filled (Sonnet) | Skill only said `cp .env.example .env` | New-app skill lists what to fill, and `tmn env --json` |
+| 14 | Skill says "ask once", the task says do not ask (both) | New-app skill step 1 | Skill: when you cannot ask, decide and say so |
+| 15 | Tutorial shows `t.as({ id, role })` (Haiku) | Fails to type-check with Better Auth | Tutorial points to the full-user rule |
+
+Not changed (framework behaviour, left for the owner, see "Still open" in the example-service notes): `gen resource`'s
+default `access`, `gen module` not exporting tables, `tmn doctor` not failing on module loops, `/docs/json` listing
+`/books/` with a trailing slash.
 
 ## Findings fed back
 
-Run 1 needed none: the kit as it stood after Run 0's fixes was enough for Claude Code to pass every check. Run 2 (a different agent) is the one that can still show gaps.
+Run 1 needed none. Runs 2 and 3 passed every check but showed 15 places where the kit was silent or wrong; the
+table above lists them and the fix for each (the same change also covers the 0.2.0 behaviour changes: a `resource()`
+`PATCH` needs `version`, and a plugin that fails to start exits 1). A run with another vendor's agent is still open.

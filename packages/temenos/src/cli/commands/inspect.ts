@@ -117,7 +117,8 @@ export function buildGraph(sources: readonly SourceFile[], names: readonly strin
   const byFile = new Map(sources.map((s) => [s.file, s]))
   const modules = names.map((name) => {
     const found = new Map<string, Set<string>>()
-    for (const source of sources.filter((s) => s.module === name)) {
+    // a test may import any module it exercises: that is not a dependency of the module itself
+    for (const source of sources.filter((s) => s.module === name && s.kind !== 'test')) {
       for (const ref of source.imports) {
         const target = ref.target ? byFile.get(ref.target) : undefined
         if (!target?.module || target.module === name) continue
@@ -302,6 +303,26 @@ async function moduleChecks(srcDir: string): Promise<Check[]> {
           message: cycles.map((c) => `circular import: ${c}`).join('\n'),
         }
       : { id: 'circular-imports', status: 'ok', message: 'no circular imports' },
+  )
+  // Loops between modules (loans imports fines, fines imports loans) without a file-level cycle
+  // still tie the two together: neither can change or be split out alone. A warning, not an error:
+  // it is a design smell, not a failure at run time.
+  const loops = buildGraph(
+    sources,
+    modules.map((m) => m.name),
+  ).cycles
+  checks.push(
+    loops.length
+      ? {
+          id: 'module-loops',
+          status: 'warn',
+          message: `${loops
+            .map((loop) => `modules depend on each other: ${[...loop, loop[0]].join(' -> ')}`)
+            .join(
+              '\n',
+            )}\nmake the dependency go one way: react with an event (emit/on), or keep the tables in one module (tmn graph shows the imports)`,
+        }
+      : { id: 'module-loops', status: 'ok', message: 'no loops between modules' },
   )
   return checks
 }
