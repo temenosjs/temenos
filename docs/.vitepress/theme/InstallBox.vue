@@ -18,7 +18,7 @@ async function copy() {
 </script>
 
 <template>
-  <div class="mx-auto flex min-h-11 max-w-full items-center gap-3 rounded-[10px] border border-line bg-panel py-0.5 pl-4 pr-0.5">
+  <div class="flex min-h-12 max-w-full items-center gap-3 rounded-xl border border-line bg-panel py-0.5 pl-4 pr-0.5">
     <code class="overflow-x-auto whitespace-nowrap bg-transparent p-0 font-mono text-[13px] text-ink"><span class="select-none text-muted" aria-hidden="true">$ </span>{{ command }}</code>
     <button
       type="button"

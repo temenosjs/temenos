@@ -1,13 +1,15 @@
 import type { Theme } from 'vitepress'
 import DefaultTheme from 'vitepress/theme'
-import '@fontsource-variable/geist'
-import '@fontsource-variable/geist-mono'
+import '@fontsource-variable/inter'
+import '@fontsource-variable/bricolage-grotesque'
+import '@fontsource-variable/jetbrains-mono'
 import './tailwind.css'
 import './custom.css'
 import './chrome.css'
 import './home.css'
 import './reference.css'
 import { h } from 'vue'
+import HomeFacts from './HomeFacts.vue'
 import InstallBox from './InstallBox.vue'
 import PageMeta from './PageMeta.vue'
 import PluginCatalog from './PluginCatalog.vue'
@@ -29,6 +31,7 @@ export default {
     app.component('TableFilter', TableFilter)
     app.component('PluginCatalog', PluginCatalog)
     app.component('InstallBox', InstallBox)
+    app.component('HomeFacts', HomeFacts)
     app.component('ProviderWall', ProviderWall)
     app.component('RequestExplorer', RequestExplorer)
   },
