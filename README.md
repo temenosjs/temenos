@@ -1,0 +1,150 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/public/logo-dark.svg">
+    <img alt="temenos" src="docs/public/logo.svg" width="88" height="88">
+  </picture>
+</p>
+
+<h1 align="center">temenos</h1>
+
+<p align="center">
+  <strong>Write the rule. The rest is decided.</strong><br>
+  An opinionated backend framework for Bun, built on Elysia, with a fixed module structure.
+</p>
+
+<p align="center">
+  <a href="https://www.npmjs.com/package/temenos"><img alt="npm" src="https://img.shields.io/npm/v/temenos?color=2952f5&label=npm"></a>
+  <a href="https://github.com/temenosjs/temenos/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/temenosjs/temenos/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-2952f5"></a>
+  <img alt="Bun 1.2 or newer" src="https://img.shields.io/badge/bun-%E2%89%A51.2-0a0c10?logo=bun">
+</p>
+
+---
+
+Login, roles, validation, typed errors, background jobs and an AI kit are already in place, so the
+code you write is the code only you can write. Every module is the same four files in every app,
+so people and coding agents find things where they expect them.
+
+## Quick start
+
+You need [Bun](https://bun.sh) 1.2 or newer.
+
+```bash
+bunx temenos new library-api
+cd library-api
+bun install
+cp .env.example .env    # then fill in the values it lists
+bun run dev
+```
+
+Open `http://localhost:3000/health` and you get `{ "status": "ok" }`. The API reference is served
+at `http://localhost:3000/docs` in development.
+
+`tmn new` asks for a database, authentication, background jobs, a cache, email and a schema
+library. Add `--yes` to take every default, or answer up front:
+
+```bash
+bunx temenos new library-api --database postgres --auth jwt --queue none --yes
+```
+
+## One module, four files
+
+```ts
+// src/modules/books/books.routes.ts
+export const bookRoutes = routes('/books', { tag: 'Books' })
+  .get('/', () => bookService.list(), { public: true, response: t.Array(Book) })
+  .post('/', ({ body }) => bookService.add(body), {
+    role: 'admin',
+    body: NewBook,
+    response: Book,
+  })
+  .post('/:id/borrow', ({ params }) => bookService.borrow(params.id), {
+    params: t.Object({ id: t.Numeric() }),
+    response: Book,
+  })
+```
+
+```ts
+// src/modules/books/books.service.ts: the rule, with no HTTP in it
+borrow(id: number): BookRow {
+  const book = rows.get(id)
+  if (!book) throw new NotFoundException(`Book ${id} not found`)
+  if (!book.available) throw new ConflictException('This book is already on loan')
+  book.available = false
+  return book
+}
+```
+
+Next to them sit `books.schema.ts` (what a book looks like) and `books.test.ts`. Rate limits,
+login, the `admin` role and body validation run before your rule. A second member who tries to
+borrow the same book gets a typed answer:
+
+```json
+{ "statusCode": 409, "error": "Conflict", "message": "This book is already on loan", "code": "CONFLICT" }
+```
+
+[Your first API](docs/guides/tutorial.md) builds this module step by step in about half an hour.
+
+## What you get
+
+| | |
+|---|---|
+| **Four files per module** | `routes · service · schema · test`, the same in every app. |
+| **Typed errors** | Every error has a stable code and a typed response, so clients branch on the code. |
+| **Safe by default** | Security headers, CSRF checks, rate limits and request size limits are on until you turn them off. |
+| **Background work that survives** | Events leave through an outbox after the transaction commits. Jobs retry. Cron runs once across instances. |
+| **Tests that need no setup** | `testApp(app)` logs in as anyone with one call, uses fakes for mail, storage and queues, and rolls the database back after each test. |
+| **Built for AI agents** | Every app comes with an `AGENTS.md`, skills, `llms.txt` and an MCP server (`tmn mcp`). |
+| **Providers, not lock-in** | Your modules talk to a contract. Changing the service behind it changes one line. |
+
+## Official plugins
+
+Add one with `bun run tmn add <name>`, for example `bun run tmn add drizzle`. Each plugin provides
+one contract, so you can swap it for another provider of the same contract.
+
+| Contract | Plugins |
+|---|---|
+| Database | `@temenosjs/drizzle`, `@temenosjs/prisma`, `@temenosjs/kysely`, `@temenosjs/mongodb` |
+| Auth | `@temenosjs/better-auth`, `@temenosjs/api-keys`, `@temenosjs/oauth`, `@temenosjs/jwt` |
+| Queue | `@temenosjs/pg-boss`, `@temenosjs/bullmq`, `@temenosjs/sqs`, `@temenosjs/rabbitmq` |
+| Cache | `@temenosjs/cloudflare-kv`, `@temenosjs/memcached`, `@temenosjs/redis` |
+| Mail | `@temenosjs/resend`, `@temenosjs/smtp` |
+| SMS | `@temenosjs/twilio`, `@temenosjs/msg91` |
+| Storage | `@temenosjs/s3`, `@temenosjs/gcs`, `@temenosjs/azure-blob` |
+| Search | `@temenosjs/meilisearch`, `@temenosjs/typesense` |
+| Payments | `@temenosjs/stripe`, `@temenosjs/razorpay` |
+| Tracing | `@temenosjs/opentelemetry` |
+| Errors | `@temenosjs/sentry` |
+
+## Documentation
+
+The docs live in [`docs/`](docs) and build into a site with `bun run docs:dev`.
+
+- Get started: [Installation](docs/guides/installation.md) · [Your first API](docs/guides/tutorial.md) · [Project structure](docs/guides/project-structure.md) · [Build with AI](docs/guides/build-with-ai.md)
+- Core: [Routes](docs/guides/routes.md) · [Validation](docs/guides/validation.md) · [Errors](docs/guides/errors.md) · [Database](docs/guides/database.md) · [Auth](docs/guides/auth.md) · [Events](docs/guides/events.md) · [Jobs](docs/guides/jobs.md) · [Testing](docs/guides/testing.md)
+- Production: [Security](docs/guides/security.md) · [Deployment](docs/guides/deployment.md) · [Environment variables](docs/guides/environment-variables.md) · [Upgrading](docs/guides/upgrading.md)
+- Why it works this way: [Philosophy](docs/guides/philosophy.md) · [Elysia underneath](docs/guides/elysia-underneath.md)
+
+## Repository
+
+| Path | What is there |
+|---|---|
+| `packages/temenos` | The framework and the `tmn` CLI, published as [`temenos`](https://www.npmjs.com/package/temenos) |
+| `plugins/*` | The official plugins, published as `@temenosjs/*` |
+| `docs` | The documentation site and its tested code samples |
+| `design` | The design, decisions (ADRs) and progress |
+
+```bash
+bun install
+docker compose up -d    # Postgres and Redis for the end-to-end tests
+bun run typecheck && bun run lint && bun test
+```
+
+## Contributing
+
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for how changes land, the checks
+to run and the project rules. To report a vulnerability, see [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE)
