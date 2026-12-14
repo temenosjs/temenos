@@ -18,6 +18,7 @@ library-api/
 ├── test/app.test.ts       boots the app and checks /health
 ├── temenos.config.ts      settings for the tmn command
 ├── .env.example           the variables to copy to .env
+├── Dockerfile             the production image (.dockerignore next to it)
 ├── AGENTS.md, CLAUDE.md   instructions for coding agents (the AI kit)
 └── package.json
 ```

@@ -13,7 +13,8 @@ lists the ones your version has.
 ## `tmn new <folder>`
 
 Creates an app: the fixed layout, the plugins you choose wired into `src/app.ts`, an env schema, a
-`.env.example`, and a test that boots the app and checks `/health`.
+`.env.example`, a test that boots the app and checks `/health`, and a `Dockerfile` with its `.dockerignore`
+([Deploy to production](/guides/deployment#docker)).
 
 ```bash
 bunx temenos new library-api            # asks, on a terminal

@@ -2789,3 +2789,38 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
 - **Auth:** npm requires 2FA or a granular access token with "bypass 2FA" to publish (npm docs, checked 2026-12-14); CI uses such a token in the `NPM_TOKEN` secret. **Provenance** needs a supported cloud CI, so a publish from a laptop would have none.
 - **Later:** npm trusted publishing (OIDC) replaces the token once the packages exist; it is configured per package.
 - **Changelog:** the 117 development changesets became one; git history keeps them. The docs changelog page now also reads the core's `CHANGELOG.md`.
+
+## ADR-091: `tmn new` writes a Dockerfile (2026-12-14)
+- Status: accepted. Closes AUDIT O3. No public API change: no new flag, two more files in every new app (the audit's "always-on Dockerfile" option, so there is nothing to choose and nothing to forget).
+- **Image:** `oven/bun:1.4-slim` (Debian; checked on Docker Hub 2026-12-14, Bun 1.4.5 inside, a `bun` user with uid 1000). Three stages: `build` (every dependency, `bun run tmn build`), `deps` (`bun install --frozen-lockfile --production`), and the final image with both plus the sources, `NODE_ENV=production`, `USER bun`, `EXPOSE 3000`, `CMD ["bun", "dist/main.js"]`. The sources stay so `bun run tmn db migrate` works in a one-off container (it reads `drizzle.config.ts` and the migrations).
+- **Health:** `HEALTHCHECK` runs `bun -e` with `fetch('/health')` (slim has no curl), on `PORT` or 3000.
+- **Shutdown:** exec-form `CMD`, so bun is PID 1 and gets `SIGTERM`; the guide says to give `docker stop --time 35` because Docker's default wait (10 s) is shorter than the app's 30 s.
+- **SQLite:** `/app/data` is created, owned by `bun` and declared a `VOLUME`; the database file goes there.
+- **Lockfile:** the build uses `--frozen-lockfile`, so a new app must run `bun install` and commit `bun.lock` before `docker build`. Said in the Dockerfile, the README and the guide.
+- **Template file:** `_dockerignore` becomes `.dockerignore`, like `_gitignore`.
+- **Tested:** `test/cli-new.test.ts` checks what each database choice writes; `scripts/docker-smoke.sh` (`bun run docker:smoke`, in CI) packs the packages, writes a SQLite app, adds a resource and its migration, builds the image, migrates inside it, waits for the image's own `HEALTHCHECK`, checks `/ready` and the `bun` user, then `docker stop` and expects exit code 0. Its one change to the generated file is a `COPY vendor vendor` so the unpublished packages install from tarballs.
+- **Not done:** platform configs (Fly, Render, Kubernetes), a `distroless` or `--binary` variant, a CI file in new apps.
+
+## ADR-092: Microservices support (1.x) (2026-12-14)
+- Status: proposed. Nothing is built; M0 starts only after `temenos@1.0.0` is published and the owner has answered the four decisions below.
+- **Design:** `design/MICROSERVICES.md`, an additive extension of DESIGN.md for systems of several Temenos services. No 1.0 API changes signature. Phases M0–M7 are in PROGRESS.md.
+- **Principles (§1):** modular monolith first, with `tmn extract` to move a module out when there is a reason; a service is a normal Temenos app (same 4-file modules, `routes`, `errors`, `emit`, `on`, `job`); same code, different transport (`emit`/`on` in-process in a monolith, over a broker between services); typed across boundaries (Eden for HTTP, a shared contracts package for events and commands, breaking changes caught in CI); reliable by default (outbox, inbox, retries with backoff, DLQ, timeouts, circuit breakers, trace propagation, no configuration); everything as plugins and CLI, core gains only small additive APIs; no platform lock-in (Compose, VMs or Kubernetes, no mesh).
+- **API additions (§16), all additive:**
+  - `temenos`: `event(..., { version })`; `command`, `send`, `handle`; `defineSaga`; `readModel`.
+  - `temenos/services`: `service<App>(name)` (location from env/workspace, timeout, retries, circuit breaker, bulkhead, service token, propagation).
+  - `temenos/workspace`: `defineWorkspace`.
+  - `temenos/testing`: `testSystem`, broker/service/saga fakes, fault helpers, broker contract suite.
+  - Contracts: `Broker`, `Tracer`.
+  - Plugins: new `@temenosjs/broker-postgres`, `@temenosjs/nats`, `@temenosjs/gateway`, later `@temenosjs/kafka`; extended `@temenosjs/opentelemetry`, later `@temenosjs/rabbitmq`.
+  - `emit`, `on`, `job`, `queue`, `routes`, `errors` keep their 1.0 signatures. CLI additions are in §15.
+- **Reconciled with the repository (owner asked, 2026-12-14; the design file is updated):**
+  - Plugin names use the `@temenosjs/*` scope (ADR-089), not `@temenos/*`.
+  - Tracing reuses `@temenosjs/opentelemetry`: it gains the `Tracer` contract and broker message spans instead of a new `otel` package.
+  - The later RabbitMQ broker extends `@temenosjs/rabbitmq` (today a `Queue` provider) to implement `Broker` too, instead of a second package.
+  - No devtools plugin exists, so the devtools tabs are dropped from 1.x (M6 is now "Gateway and testing") and a devtools UI is listed as out of scope; `tmn dlq`, `tmn sagas`, `/metrics` and the local tracing UI cover inspection.
+- **Owner decisions (§19), open:**
+  1. First production broker: NATS JetStream (the design's recommendation), or Kafka/RabbitMQ first?
+  2. Ship the gateway plugin in the first microservices release, or later?
+  3. Kubernetes generator in M7, or Compose only at first?
+  4. Default numbers: HTTP call timeout 3 s, bulkhead 100 concurrent calls per target, 5 message retries with exponential backoff before the DLQ, Postgres broker retention 7 days. Accept or change?
+- **Out of scope (§17):** service mesh, discovery systems, an event-sourcing framework, 2PC, gRPC, a deploy tool, GraphQL federation, a devtools UI.
