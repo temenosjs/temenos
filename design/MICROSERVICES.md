@@ -1,0 +1,454 @@
+# Temenos Microservices — Design (1.x)
+
+> Extension of `design/DESIGN.md` for building systems of several Temenos services, from local
+> development to production. Additive only: no breaking change to 1.0 APIs. Items marked
+> **[VERIFY]** must be confirmed with a spike before building on them. Examples use the library
+> domain (catalog, members, loans, notifications, billing). Never mention or compare with other
+> frameworks in code, docs or examples.
+
+---
+
+## 1. Principles
+
+1. **Modular monolith first.** One Temenos app with clean modules is the default. A module
+   becomes a service only when there's a reason (independent scaling, team ownership, different
+   release pace). `tmn extract` makes that move mechanical (§14).
+2. **A service is a normal Temenos app.** Same 4-file modules, same `routes`, `errors`, `emit`,
+   `on`, `job`. Developers learn almost nothing new.
+3. **Same code, different transport.** `emit`/`on` work in-process in a monolith and over a
+   message broker between services — the call sites don't change.
+4. **Typed across service boundaries.** HTTP calls are typed through Eden; events and commands
+   are typed through a shared contracts package; breaking changes are caught in CI.
+5. **Reliable by default.** Outbox for publishing, inbox for de-duplication, retries with
+   backoff, dead-letter queues, timeouts, circuit breakers, trace propagation — all on without
+   configuration.
+6. **Everything as plugins and CLI.** Brokers, tracing and the gateway are plugins behind
+   contracts. Core gains only small, additive APIs (§16).
+7. **No platform lock-in.** Runs with Docker Compose, plain VMs or Kubernetes. No service mesh,
+   no specific cloud required.
+
+## 2. System layout
+
+A system is a Bun workspace (monorepo) with one folder per service and a shared contracts package:
+
+```
+library-system/
+├── temenos.workspace.ts        services, shared infra, dev settings
+├── package.json                workspaces: ["services/*", "packages/*"]
+├── packages/
+│   └── contracts/              shared, versioned: events, commands, service API types
+│       ├── src/events/         loans.events.ts, members.events.ts …
+│       ├── src/commands/       billing.commands.ts …
+│       └── src/index.ts
+├── services/
+│   ├── catalog/                a normal Temenos app (src/modules/books …)
+│   ├── members/
+│   ├── loans/
+│   ├── billing/
+│   ├── notifications/
+│   └── gateway/                optional edge service (§8)
+├── infra/                      generated: compose.yml, k8s/ (§13)
+└── AGENTS.md                   system-level rules for AI agents
+```
+
+```ts
+// temenos.workspace.ts
+export default defineWorkspace({
+  name: 'library-system',
+  services: {
+    catalog:       { path: 'services/catalog',       port: 3001 },
+    members:       { path: 'services/members',       port: 3002 },
+    loans:         { path: 'services/loans',         port: 3003 },
+    billing:       { path: 'services/billing',       port: 3004 },
+    notifications: { path: 'services/notifications', port: 3005 },
+    gateway:       { path: 'services/gateway',       port: 3000 },
+  },
+  broker: 'nats',                      // which broker plugin the system uses (§5)
+  database: 'per-service',             // each service gets its own database (§6)
+})
+```
+
+## 3. Synchronous calls (HTTP)
+
+Use for queries that need an answer now ("is this book available?"). Not for things that can
+happen later — use events or commands for those.
+
+```ts
+// services/loans/src/modules/loans/loans.service.ts
+import { service } from 'temenos/services'
+import type { App as CatalogApp } from '@library/catalog'
+
+const catalog = service<CatalogApp>('catalog')       // typed Eden client, URL from env/workspace
+
+const { data: book, error } = await catalog.books({ id: input.bookId }).get()
+if (error?.value.code === 'NOT_FOUND') throw LoanError.BOOK_NOT_FOUND()
+```
+
+`service(name)` gives, by default:
+- **Location**: `CATALOG_URL` env (validated at startup); in dev, from `temenos.workspace.ts`;
+  in Kubernetes, the service's DNS name. No discovery system needed.
+- **Timeouts** (default 3 s), **retries** with backoff + jitter for safe methods (GET/HEAD and
+  POST with `Idempotency-Key`), **circuit breaker** per target service.
+- **Propagation**: `requestId`, trace context and the acting user (as a signed claim, §7).
+- **Service authentication**: a short-lived service token on every call (§7).
+- **Typed errors**: the callee's error codes are typed in `error.value.code`.
+- **Bulkhead**: max concurrent calls per target (default 100) so one slow service can't exhaust
+  the caller.
+
+Internal-only routes: `routes('/internal/…', { internal: true })` accepts only service tokens and
+is hidden from public docs and the gateway.
+
+gRPC: not planned. Revisit only with measured need.
+
+## 4. Asynchronous messaging
+
+### 4.1 Events (publish/subscribe — "something happened")
+
+Defined once in the contracts package, versioned:
+
+```ts
+// packages/contracts/src/events/loans.events.ts
+export const LoanCreated = event('loans.loan-created', t.Object({
+  loanId: t.String(), memberId: t.String(), bookId: t.String(), dueAt: t.Date(),
+}), { version: 1 })
+```
+
+```ts
+// services/loans — publishing (unchanged API)
+await transaction(async () => {
+  const [loan] = await db.insert(loans).values(...).returning()
+  emit(LoanCreated, { loanId: loan.id, memberId, bookId, dueAt: loan.dueAt })
+})
+
+// services/notifications — subscribing (unchanged API)
+on(LoanCreated, async ({ memberId, dueAt }) => {
+  await mail.queue({ to: await memberEmail(memberId), template: LoanConfirmation, props: { dueAt } })
+})
+```
+
+What the framework does underneath:
+- **Outbox**: `emit` inside a transaction writes to the service's outbox table; a relay publishes
+  to the broker after commit. Nothing is published for rolled-back work.
+- **At-least-once delivery** to every subscribing service (one consumer group per service; each
+  message handled by one instance of that service).
+- **Inbox (de-duplication)**: each consumer records processed message ids, so a redelivered
+  message isn't handled twice. Handler + inbox record run in one transaction.
+- **Retries** with exponential backoff (default 5 attempts), then the **dead-letter queue** (§9).
+- **Ordering**: per `key` (default: the first id field, e.g. `loanId`) when the broker supports it.
+- **Envelope**: id, type, version, occurredAt, source service, requestId, trace context, actor.
+- Events not exported from `packages/contracts` stay in-process (module-internal events).
+
+### 4.2 Commands (point-to-point — "please do this")
+
+```ts
+// packages/contracts/src/commands/billing.commands.ts
+export const ChargeLateFine = command('billing.charge-late-fine', t.Object({
+  memberId: t.String(), loanId: t.String(), amount: Money(),
+}), { owner: 'billing', version: 1 })
+
+// services/loans
+await send(ChargeLateFine, { memberId, loanId, amount: rupees(50) })   // via outbox
+
+// services/billing
+handle(ChargeLateFine, async (cmd) => { ... })                          // exactly one handler
+```
+
+Same reliability as events (outbox, inbox, retries, DLQ). `tmn doctor` checks each command has
+exactly one handler in the system, in its `owner` service.
+
+### 4.3 Choosing
+
+| Need | Use |
+|---|---|
+| Answer needed now | HTTP (`service()`) |
+| Tell others something happened | Event (`emit` / `on`) |
+| Ask one service to do something, result not needed now | Command (`send` / `handle`) |
+| Multi-service workflow with undo on failure | Saga (§6.3) |
+| Background work inside one service | Job (`job` / `queue`) — unchanged |
+
+## 5. Broker plugins
+
+**Broker contract:** `publish(envelope)`, `subscribe(topic, group, handler, { prefetch })`,
+`ack/nack`, `deadLetter`, `ping`, capabilities (`ordering`, `delay`, `retention`).
+All providers pass the shared broker contract suite (`temenos/testing/contracts`).
+
+| Plugin | When | Notes |
+|---|---|---|
+| `@temenos/broker-postgres` | Small systems, local dev, tests | No new infrastructure: uses Postgres (pg-boss/LISTEN-NOTIFY based) [VERIFY throughput] |
+| `@temenos/nats` | **Default for production** | NATS JetStream: durable streams, consumer groups, ordering by subject, light to run [VERIFY APIs] |
+| `@temenos/kafka` | High-volume event streams, long retention | Later |
+| `@temenos/rabbitmq` | Teams already on RabbitMQ | Later |
+
+Switching brokers changes one line in `temenos.workspace.ts` and each service's `app.ts` plugin,
+never handler code.
+
+## 6. Data
+
+### 6.1 Database per service
+- Each service owns its tables and migrations. No service reads another service's database —
+  `tmn doctor` fails if a service imports another service's `*.schema.ts` tables.
+- Shared code is only `packages/contracts` (types, schemas) and libraries — never tables.
+
+### 6.2 Data other services need
+- **Ask** via HTTP when the data must be current.
+- **Copy** via events when it's read often: a local read model kept up to date by `on(...)`
+  (e.g. `loans` keeps `book_titles` from `catalog.book-updated`). Read models are marked with
+  `readModel()` so tools know they're derived and can be rebuilt (`tmn replay`, §9).
+
+### 6.3 Sagas (multi-service workflows)
+
+Default is choreography (services react to each other's events). When a workflow needs
+explicit steps and undo, use an orchestrated saga:
+
+```ts
+// services/loans/src/modules/loans/loans.service.ts
+export const BorrowSaga = defineSaga('borrow-book', {
+  input: t.Object({ memberId: t.String(), bookId: t.String() }),
+  steps: [
+    { name: 'check-member', run: ({ memberId }) => members.standing(memberId) },
+    { name: 'reserve-copy', run: (i) => send(ReserveCopy, i), undo: (i) => send(ReleaseCopy, i), waitFor: CopyReserved },
+    { name: 'create-loan',  run: (i) => loanService.create(i), undo: (i, r) => loanService.cancel(r.loanId) },
+  ],
+  timeout: '2m',
+})
+await BorrowSaga.start({ memberId, bookId })
+```
+
+- State persisted in the owning service's `sagas` table; survives restarts.
+- On failure or timeout, completed steps' `undo` run in reverse order.
+- Each step is idempotent (step id + saga id), retried with backoff.
+- `tmn sagas list|show <id>` and a devtools tab for running/failed sagas.
+
+### 6.4 Migrations across services
+- Each service migrates independently, as a job before its rollout (§13).
+- Changes that affect other services follow **expand → migrate → contract**: add new fields /
+  event versions first, move consumers, then remove the old ones.
+
+## 7. Identity and security
+
+- **Users** log in at one service (identity, e.g. `members` with Better Auth) or at the gateway.
+  Other services verify user JWTs with the identity service's public keys (JWKS, cached).
+- **Acting user propagation**: `service()` calls and message envelopes carry the acting user as
+  a signed claim; the receiving service gets the same typed `user` in handlers.
+- **Service-to-service authentication**: each service has an identity; calls carry a short-lived
+  signed token (audience = target service, expiry ≤ 5 min). Keys from env/secret store, rotation
+  supported. Internal routes require it. mTLS supported when the platform provides it, not required.
+- **Authorization stays with the data owner**: the service owning the data checks permissions;
+  callers can't bypass it.
+- **Broker security**: per-service broker credentials, publish/subscribe permissions limited to
+  that service's own topics and its subscriptions (generated by `tmn gen infra`).
+- **PII in messages**: `pii: true` fields are redacted in message logs and DLQ views; optional
+  payload encryption for `encrypt: true` fields.
+
+## 8. Gateway (optional)
+
+`@temenos/gateway`: a Temenos service at the edge.
+
+```ts
+createApp()
+  .use(gateway({
+    routes: {
+      '/catalog/*': 'catalog',
+      '/loans/*':   'loans',
+      '/members/*': 'members',
+    },
+    auth: 'verify',          // verify user tokens once at the edge, forward the claim
+    rateLimit: { max: 120, per: '1m', by: 'user' },
+  }))
+```
+
+- One public entry point, CORS and rate limits in one place, internal routes never exposed.
+- **Combined API docs**: merges every service's OpenAPI into one `/docs`.
+- **Combined typed client**: the frontend gets one Eden-style client over all services
+  [VERIFY type composition across services].
+- Systems may skip the gateway and expose services directly, or use any reverse proxy.
+
+## 9. Operations and resilience
+
+- **Tracing**: `@temenos/otel` (OpenTelemetry) — traces span HTTP calls, broker messages,
+  jobs, DB queries; trace context in message headers. Logs include `traceId`.
+- **Health**: `/ready` includes the broker connection and outbox backlog;
+  `/metrics` adds outbox lag, consumer lag, DLQ size, retry counts, circuit breaker state.
+- **Dead-letter queue**: `tmn dlq list|show|retry|discard` and a devtools tab; alerts via metrics.
+- **Replay**: `tmn replay <event> --since <time> --to <service>` rebuilds read models
+  (needs broker retention; Postgres broker keeps 7 days by default).
+- **Backpressure**: per-consumer `prefetch` and concurrency limits; consumers pause when the
+  service's DB pool is saturated.
+- **Graceful shutdown**: stop taking HTTP and new messages, finish in-flight work, flush the
+  outbox relay, then close plugins.
+- **Failure defaults**: broker down → outbox keeps writing (nothing lost), relay retries;
+  dependency service down → circuit opens, callers get `503 SERVICE_UNAVAILABLE` quickly.
+
+## 10. Local development
+
+```bash
+tmn dev --all              # starts infra (compose) + every service with hot reload
+tmn dev loans catalog      # only some services; others proxied or stubbed
+```
+
+- One terminal with logs from all services, colored and prefixed by service, filterable by
+  `requestId`/`traceId`.
+- Infra via generated `infra/compose.yml`: Postgres (one database per service in one
+  container), the chosen broker, Redis if used, a local tracing UI.
+- `broker: 'postgres'` works locally with no extra container.
+- If `@temenos/devtools` is installed: tabs for messages (published/consumed/DLQ), sagas,
+  traces, env per service. Local-only safeguards as in devtools.
+
+## 11. Testing
+
+| Level | Tool |
+|---|---|
+| One service | `testApp(app, { broker: 'memory' })` — `t.broker.published(LoanCreated)`, `t.broker.deliver(event)`, `t.commands.sent(ChargeLateFine)` |
+| Calls to other services | `service()` clients replaced with typed fakes: `t.services.catalog.books.get.returns({...})` |
+| Contracts | `tmn contracts check`: compares `packages/contracts` with the last released version and fails on breaking changes (removed/renamed fields, type changes, required field added) |
+| Several services together | `testSystem(['catalog','loans','notifications'], { broker: 'memory' })` boots services in one process with an in-memory broker and per-service test databases |
+| Sagas | `t.sagas.run(BorrowSaga, input)` with step-level fault injection |
+| Failures | Fault helpers: broker down, service slow/down, duplicate delivery, out-of-order delivery |
+
+Every feature in this document is proven with test fixtures inside the test suite (no example
+apps).
+
+## 12. Contracts and versioning
+
+- `packages/contracts` is versioned (Changesets) and released with the system.
+- **Compatible changes** (minor): add optional fields, add events/commands.
+- **Breaking changes**: publish a new version (`{ version: 2 }`) alongside the old; consumers
+  move; the old version is removed after a deprecation window. Publishers can emit both versions
+  during migration (`emit` with `alsoAs: 1` mapping).
+- `tmn contracts check` runs in CI; `tmn contracts graph` shows who publishes/consumes what.
+- HTTP API changes between services are caught at compile time through Eden types, plus
+  `tmn doctor` warnings for routes called by other services (`internal` routes inventory).
+
+## 13. Deployment
+
+```bash
+tmn build --all --binary        # one binary per service
+tmn gen infra --target compose  # production compose file
+tmn gen infra --target k8s      # Deployment, Service, HPA, probes, ConfigMap/Secret refs, migration Job
+```
+
+- Probes from `/health` (liveness) and `/ready` (readiness); resources and replicas configurable
+  per service in `temenos.workspace.ts`.
+- Env per service generated from each service's env schema; secrets referenced, never written.
+- Migrations run as a pre-deploy job per service.
+- Rolling deploys are safe because of: graceful shutdown, outbox/inbox, versioned contracts,
+  expand → contract migrations.
+- `tmn deploy` is out of scope: output works with any CI/CD.
+
+## 14. Extracting a module into a service
+
+```bash
+tmn extract loans --to services/loans
+```
+
+1. **Check**: `tmn doctor` boundary rules pass for the module (no other module reads its tables
+   or imports its internals). Otherwise, list what must change first and stop.
+2. **Create** a new service app with the module's 4 files, tables and migrations.
+3. **Replace calls**: other modules' direct calls to `loanService` become `service('loans')`
+   HTTP calls (internal routes generated) or commands; in-process events used across the boundary
+   move to `packages/contracts` and travel over the broker.
+4. **Leave a bridge** in the monolith (optional) so old callers keep working during migration.
+5. **Data**: generate a data migration plan (copy tables to the new database, cut-over steps).
+   Data moves are reviewed and run by a person — never automatically.
+6. **Report** what changed and what needs manual review.
+
+## 15. CLI additions
+
+`tmn new system <name>` · `tmn gen service <name>` · `tmn dev --all|<services>` · `tmn build --all`
+· `tmn extract <module> --to <path>` · `tmn contracts check|graph` · `tmn dlq list|show|retry|discard`
+· `tmn replay` · `tmn sagas list|show` · `tmn gen infra --target compose|k8s` · `tmn doctor --system`.
+All support `--json`. The AI kit gains a `temenos-microservices` skill (when to split, how to
+add events/commands/sagas, how to extract).
+
+## 16. API additions (all additive, ADR required)
+
+| Where | Additions |
+|---|---|
+| `temenos` | `event(..., { version })` option; `command`, `send`, `handle`; `defineSaga`; `readModel` |
+| `temenos/services` | `service<App>(name)` |
+| `temenos/workspace` | `defineWorkspace` |
+| `temenos/testing` | `testSystem`, broker/service/saga fakes, fault helpers, broker contract suite |
+| Contracts | `Broker`, `Tracer` |
+| Plugins | `@temenos/broker-postgres`, `@temenos/nats`, `@temenos/otel`, `@temenos/gateway`; later `@temenos/kafka`, `@temenos/rabbitmq` |
+
+`emit`, `on`, `job`, `queue`, `routes`, `errors` keep their 1.0 signatures.
+
+## 17. Out of scope
+
+Service mesh implementation, service discovery systems (env/DNS is enough), event sourcing
+framework, distributed transactions (2PC), gRPC, a deploy tool, GraphQL federation.
+
+## 18. Phases
+
+Same workflow as the core build: tests first, fixtures only, quality gates, changesets, ADRs.
+
+**M0 — Spikes**
+- [ ] Eden types across workspace packages (service A imports B's `App` type): type-check time and correctness
+- [ ] NATS JetStream semantics vs the Broker contract (consumer groups, ack, redelivery, ordering, DLQ) [VERIFY]
+- [ ] Postgres broker throughput and latency on the benchmark machine
+- [ ] Outbox relay design: polling vs LISTEN/NOTIFY; publish latency; behavior when the broker is down
+- [ ] Trace context through HTTP and message headers with OpenTelemetry on Bun [VERIFY]
+- [ ] Saga state persistence and resume after crash
+- [ ] Gateway: combining several services' Eden types into one client [VERIFY]
+- [ ] ADR per spike; update this document (owner approval for API changes)
+**Exit:** every [VERIFY] resolved.
+
+**M1 — Workspace and typed HTTP**
+- [ ] `defineWorkspace`, `tmn new system`, `tmn gen service`
+- [ ] `service<App>()` with location from env/workspace, timeouts, retries, circuit breaker, bulkhead
+- [ ] Service identity + service tokens; `internal: true` routes
+- [ ] Propagation: requestId, acting user, trace context
+- [ ] `tmn dev --all` with combined logs
+- [ ] `tmn doctor --system`: cross-service table imports, internal routes inventory
+**Exit (fixtures):** two-service fixture system; typed call, typed error, timeout, open circuit,
+rejected call without a service token, acting user visible in the callee.
+
+**M2 — Broker, outbox, inbox**
+- [ ] Broker contract + contract suite; in-memory broker for tests
+- [ ] `@temenos/broker-postgres`, then `@temenos/nats`
+- [ ] Outbox table + relay; inbox de-duplication; retries; DLQ; envelope; ordering keys
+- [ ] `emit`/`on` routed to the broker for events exported from contracts
+- [ ] `tmn dlq …`; metrics: outbox lag, consumer lag, DLQ size
+**Exit:** no publish on rollback; duplicate delivery handled once; broker outage loses nothing;
+poison message lands in DLQ and can be retried; both brokers pass the contract suite.
+
+**M3 — Contracts and commands**
+- [ ] `packages/contracts` template; event `version`; `command`/`send`/`handle`
+- [ ] `tmn contracts check|graph`; dual-version publishing
+- [ ] doctor: one handler per command, in its owner service
+**Exit:** CI fails on a breaking contract change; v1 → v2 migration fixture passes.
+
+**M4 — Sagas and read models**
+- [ ] `defineSaga` with steps, waitFor, undo, timeout, persistence, resume
+- [ ] `readModel` + `tmn replay`
+- [ ] `tmn sagas …`
+**Exit:** saga fixture compensates on failure and timeout, resumes after crash; read model rebuilt by replay.
+
+**M5 — Security and observability**
+- [ ] JWKS user verification across services; acting-user claims in messages
+- [ ] Broker credentials/permissions generation
+- [ ] `@temenos/otel`: traces across HTTP, broker, jobs, DB; `traceId` in logs
+- [ ] Message log redaction; optional payload encryption
+**Exit:** one trace covers gateway → loans → broker → notifications; a service can't publish to
+another service's topic; PII absent from message logs.
+
+**M6 — Gateway, testing, devtools**
+- [ ] `@temenos/gateway`: routing, auth at edge, rate limits, merged OpenAPI, combined client
+- [ ] `testSystem`, service fakes, saga runner, fault helpers
+- [ ] Devtools tabs (if `@temenos/devtools` exists): messages, DLQ, sagas, traces
+**Exit:** fixture system tested end to end in one process; fault tests pass.
+
+**M7 — Deployment, extraction, docs, release**
+- [ ] `tmn build --all`, `tmn gen infra --target compose|k8s` (probes, HPA, migration jobs, secret refs)
+- [ ] `tmn extract` with boundary checks, bridge and data migration plan
+- [ ] Docs: "Splitting into services" guide, messaging, sagas, contracts, deployment; AI kit skill
+- [ ] Release as 1.x minor with the owner's approval
+**Exit:** fixture monolith → `tmn extract` → two services → generated compose stack runs and
+passes the system tests; docs and AI kit updated.
+
+## 19. Decisions for the owner
+
+1. First production broker: **NATS JetStream** (recommended) — or Kafka/RabbitMQ first?
+2. Ship `@temenos/gateway` in the first microservices release, or later?
+3. Kubernetes generator in M7, or compose only at first?
+4. Default retry/timeout numbers above — accept or change?

@@ -2789,3 +2789,26 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
 - **Auth:** npm requires 2FA or a granular access token with "bypass 2FA" to publish (npm docs, checked 2026-12-14); CI uses such a token in the `NPM_TOKEN` secret. **Provenance** needs a supported cloud CI, so a publish from a laptop would have none.
 - **Later:** npm trusted publishing (OIDC) replaces the token once the packages exist; it is configured per package.
 - **Changelog:** the 117 development changesets became one; git history keeps them. The docs changelog page now also reads the core's `CHANGELOG.md`.
+
+## ADR-091: Microservices support (1.x) (2026-12-14)
+- Status: proposed. Nothing is built; M0 starts only after `temenos@1.0.0` is published and the owner has answered the four decisions below.
+- **Design:** `design/MICROSERVICES.md`, an additive extension of DESIGN.md for systems of several Temenos services. No 1.0 API changes signature. Phases M0–M7 are in PROGRESS.md.
+- **Principles (§1):** modular monolith first, with `tmn extract` to move a module out when there is a reason; a service is a normal Temenos app (same 4-file modules, `routes`, `errors`, `emit`, `on`, `job`); same code, different transport (`emit`/`on` in-process in a monolith, over a broker between services); typed across boundaries (Eden for HTTP, a shared contracts package for events and commands, breaking changes caught in CI); reliable by default (outbox, inbox, retries with backoff, DLQ, timeouts, circuit breakers, trace propagation, no configuration); everything as plugins and CLI, core gains only small additive APIs; no platform lock-in (Compose, VMs or Kubernetes, no mesh).
+- **API additions (§16), all additive:**
+  - `temenos`: `event(..., { version })`; `command`, `send`, `handle`; `defineSaga`; `readModel`.
+  - `temenos/services`: `service<App>(name)` (location from env/workspace, timeout, retries, circuit breaker, bulkhead, service token, propagation).
+  - `temenos/workspace`: `defineWorkspace`.
+  - `temenos/testing`: `testSystem`, broker/service/saga fakes, fault helpers, broker contract suite.
+  - Contracts: `Broker`, `Tracer`.
+  - Plugins: broker-postgres, nats, otel, gateway; later kafka, rabbitmq.
+  - `emit`, `on`, `job`, `queue`, `routes`, `errors` keep their 1.0 signatures. CLI additions are in §15.
+- **To reconcile before M0 (not changed in the design file):**
+  - The design names plugins `@temenos/*`; official plugins are `@temenosjs/*` since ADR-089.
+  - `@temenosjs/opentelemetry` and `@temenosjs/rabbitmq` (a queue provider) already exist. The design's `otel` plugin and later `rabbitmq` broker should extend or sit beside them rather than add a second package of the same purpose; to be decided in M0.
+  - `@temenos/devtools` (M6) does not exist; its tabs stay conditional.
+- **Owner decisions (§19), open:**
+  1. First production broker: NATS JetStream (the design's recommendation), or Kafka/RabbitMQ first?
+  2. Ship the gateway plugin in the first microservices release, or later?
+  3. Kubernetes generator in M7, or Compose only at first?
+  4. Default numbers: HTTP call timeout 3 s, bulkhead 100 concurrent calls per target, 5 message retries with exponential backoff before the DLQ, Postgres broker retention 7 days. Accept or change?
+- **Out of scope (§17):** service mesh, discovery systems, an event-sourcing framework, 2PC, gRPC, a deploy tool, GraphQL federation.

@@ -220,6 +220,76 @@ Exit: DESIGN §3/§10/§11/§12 updated, `tmn new` and `tmn doctor` know every p
 
 **Exit:** `temenos@1.0.0` on npm, docs live, AI kit matches the released API.
 
+## Microservices (1.x) — after 1.0 (ADR-091, proposed)
+
+Design: `design/MICROSERVICES.md` (§18 phases, §19 owner decisions). All additive to 1.0.
+**Do not start M0 until `temenos@1.0.0` is published and the owner has answered the four §19 decisions.**
+Same workflow as the core build: tests first, fixtures only, quality gates, changesets, ADRs.
+
+**M0 — Spikes**
+- [ ] Eden types across workspace packages (service A imports B's `App` type): type-check time and correctness
+- [ ] NATS JetStream semantics vs the Broker contract (consumer groups, ack, redelivery, ordering, DLQ) [VERIFY]
+- [ ] Postgres broker throughput and latency on the benchmark machine
+- [ ] Outbox relay design: polling vs LISTEN/NOTIFY; publish latency; behavior when the broker is down
+- [ ] Trace context through HTTP and message headers with OpenTelemetry on Bun [VERIFY]
+- [ ] Saga state persistence and resume after crash
+- [ ] Gateway: combining several services' Eden types into one client [VERIFY]
+- [ ] ADR per spike; update this document (owner approval for API changes)
+**Exit:** every [VERIFY] resolved.
+
+**M1 — Workspace and typed HTTP**
+- [ ] `defineWorkspace`, `tmn new system`, `tmn gen service`
+- [ ] `service<App>()` with location from env/workspace, timeouts, retries, circuit breaker, bulkhead
+- [ ] Service identity + service tokens; `internal: true` routes
+- [ ] Propagation: requestId, acting user, trace context
+- [ ] `tmn dev --all` with combined logs
+- [ ] `tmn doctor --system`: cross-service table imports, internal routes inventory
+**Exit (fixtures):** two-service fixture system; typed call, typed error, timeout, open circuit,
+rejected call without a service token, acting user visible in the callee.
+
+**M2 — Broker, outbox, inbox**
+- [ ] Broker contract + contract suite; in-memory broker for tests
+- [ ] `@temenos/broker-postgres`, then `@temenos/nats`
+- [ ] Outbox table + relay; inbox de-duplication; retries; DLQ; envelope; ordering keys
+- [ ] `emit`/`on` routed to the broker for events exported from contracts
+- [ ] `tmn dlq …`; metrics: outbox lag, consumer lag, DLQ size
+**Exit:** no publish on rollback; duplicate delivery handled once; broker outage loses nothing;
+poison message lands in DLQ and can be retried; both brokers pass the contract suite.
+
+**M3 — Contracts and commands**
+- [ ] `packages/contracts` template; event `version`; `command`/`send`/`handle`
+- [ ] `tmn contracts check|graph`; dual-version publishing
+- [ ] doctor: one handler per command, in its owner service
+**Exit:** CI fails on a breaking contract change; v1 → v2 migration fixture passes.
+
+**M4 — Sagas and read models**
+- [ ] `defineSaga` with steps, waitFor, undo, timeout, persistence, resume
+- [ ] `readModel` + `tmn replay`
+- [ ] `tmn sagas …`
+**Exit:** saga fixture compensates on failure and timeout, resumes after crash; read model rebuilt by replay.
+
+**M5 — Security and observability**
+- [ ] JWKS user verification across services; acting-user claims in messages
+- [ ] Broker credentials/permissions generation
+- [ ] `@temenos/otel`: traces across HTTP, broker, jobs, DB; `traceId` in logs
+- [ ] Message log redaction; optional payload encryption
+**Exit:** one trace covers gateway → loans → broker → notifications; a service can't publish to
+another service's topic; PII absent from message logs.
+
+**M6 — Gateway, testing, devtools**
+- [ ] `@temenos/gateway`: routing, auth at edge, rate limits, merged OpenAPI, combined client
+- [ ] `testSystem`, service fakes, saga runner, fault helpers
+- [ ] Devtools tabs (if `@temenos/devtools` exists): messages, DLQ, sagas, traces
+**Exit:** fixture system tested end to end in one process; fault tests pass.
+
+**M7 — Deployment, extraction, docs, release**
+- [ ] `tmn build --all`, `tmn gen infra --target compose|k8s` (probes, HPA, migration jobs, secret refs)
+- [ ] `tmn extract` with boundary checks, bridge and data migration plan
+- [ ] Docs: "Splitting into services" guide, messaging, sagas, contracts, deployment; AI kit skill
+- [ ] Release as 1.x minor with the owner's approval
+**Exit:** fixture monolith → `tmn extract` → two services → generated compose stack runs and
+passes the system tests; docs and AI kit updated.
+
 ## Notes
 - 2026-12-09: Starter pack created. Next task: repo setup (`.claude/skills/temenos-build/references/repo-setup.md`).
 - 2026-12-09: Repo setup done: Bun workspaces, tsc 7 + Biome 2, Changesets (config written by hand, `changeset init` hangs non-interactively), docker-compose, CI, AI kit seeded. Next: record versions in VERSIONS.md.
@@ -490,3 +560,4 @@ Exit: DESIGN §3/§10/§11/§12 updated, `tmn new` and `tmn doctor` know every p
 - 2026-12-12: Phase 7: agent evaluation harness built (ADR-077), **task left unchecked**: the two agent runs need the owner (no agent CLI on this machine). `bun scripts/eval.ts prepare|check|clean`, prompt with API contract and acceptance tests in `packages/temenos/ai/eval/`, results to record in `design/AI-EVAL.md`. A dry run building the app from the kit found and fixed two framework defects (generated apps lacked `@elysiajs/eden`; jobs and listeners did not join a rollback test's transaction) and three kit gaps (full `AuthUser` in `t.as`, create the test app in the test body, stop apps after each test); the harness passes 16/16 on that solution. Next: the owner runs the two agents, then `/next` records the results and runs the Phase 7 exit review.
 - 2026-12-12: Phase 7: agent evaluation Run 1 (Claude Code, run by the owner): **16/16**, no kit change needed (design/AI-EVAL.md). Task stays unchecked until a second, different agent has run, or the owner decides one run is enough.
 - 2026-12-12: **Phase 7 closed (owner's decision, on one agent run).** Current phase: 8. Carried forward: the second agent evaluation (so "works with any agent" is unproven beyond Claude Code); official `@temenos/*` plugins ship no skills; `tmn ai update` does not remove skills of a package taken out by hand; `tmn doctor` does not flag an out-of-date kit; `db_migrate` over MCP has no non-local guard; the `wrk` benchmark re-run. First task: the docs site per the `temenos-docs` skill.
+- 2026-12-14: Added the Microservices (1.x) section (M0–M7 from `design/MICROSERVICES.md`) and ADR-091 (proposed). Blocked until 1.0 is published and the owner answers the four §19 decisions. Next task is unchanged: `0.1.0` on `next`.
