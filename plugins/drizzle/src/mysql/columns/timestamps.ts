@@ -8,7 +8,7 @@ import { datetime } from 'drizzle-orm/mysql-core'
  *
  * @example
  * import { int, mysqlTable, varchar } from 'drizzle-orm/mysql-core'
- * import { timestamps } from '@temenos/drizzle/mysql/columns'
+ * import { timestamps } from '@temenosjs/drizzle/mysql/columns'
  *
  * export const books = mysqlTable('books', {
  *   id: int('id').autoincrement().primaryKey(),

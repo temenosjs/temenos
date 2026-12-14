@@ -22,7 +22,7 @@ describe('state kept per instance', () => {
     for (let i = 0; i < 3; i++) await app.handle(new Request('http://localhost/x/ping'))
     const said = warn.mock.calls.map((c) => String(c[0])).filter((m) => m.includes('Rate limit'))
     expect(said).toHaveLength(1)
-    expect(said[0]).toContain('@temenos/redis')
+    expect(said[0]).toContain('@temenosjs/redis')
   })
 
   it('outside production it says nothing', async () => {

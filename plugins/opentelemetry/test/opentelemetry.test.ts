@@ -16,7 +16,7 @@ const CLIENT = 2
 const CONSUMER = 4
 const parentOf = (span: ReadableSpan) => span.parentSpanContext?.spanId
 
-describe('@temenos/opentelemetry', () => {
+describe('@temenosjs/opentelemetry', () => {
   it('a request is a server span in the caller trace, named after the route, with status and resource', async () => {
     const exporter = new InMemorySpanExporter()
     const app = createApp(quiet)

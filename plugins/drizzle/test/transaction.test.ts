@@ -35,7 +35,7 @@ const available = async () =>
 const loanCount = async () => Number((await client`select count(*) as n from tx_loans`)[0].n)
 
 describe.skipIf(!reachable)(
-  'transaction() with @temenos/drizzle on Postgres (library fixture)',
+  'transaction() with @temenosjs/drizzle on Postgres (library fixture)',
   () => {
     beforeEach(resetTables)
 

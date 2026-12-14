@@ -24,7 +24,7 @@ const open = (extra: Record<string, unknown> = {}) =>
   )
 const unique = (name: string) => `${name}-${crypto.randomUUID().slice(0, 8)}`
 
-describe.skipIf(!reachable)('@temenos/sqs', () => {
+describe.skipIf(!reachable)('@temenosjs/sqs', () => {
   it('cancel says SQS cannot, and names the queues that can; there is no scheduler', async () => {
     const { provider, stop } = await open()
     await expect(provider.cancel('k')).rejects.toThrow('cannot find a waiting message by key')
@@ -135,7 +135,7 @@ describe('names and backoff', () => {
 })
 
 if (reachable) {
-  queueContract('@temenos/sqs', async () => {
+  queueContract('@temenosjs/sqs', async () => {
     const { provider, stop } = await open()
     return { provider, stop, features: { cancel: false } }
   })

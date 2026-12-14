@@ -1,30 +1,30 @@
 import { createApp } from 'temenos'
 // @if database=postgres
-import { drizzle } from '@temenos/drizzle'
+import { drizzle } from '@temenosjs/drizzle'
 // @end
 // @if database=mysql
-import { drizzle } from '@temenos/drizzle/mysql'
+import { drizzle } from '@temenosjs/drizzle/mysql'
 // @end
 // @if database=sqlite
-import { drizzle } from '@temenos/drizzle/sqlite'
+import { drizzle } from '@temenosjs/drizzle/sqlite'
 // @end
 // @if auth=better-auth
-import { betterAuth } from '@temenos/better-auth'
+import { betterAuth } from '@temenosjs/better-auth'
 // @end
 // @if auth=jwt
-import { jwt } from '@temenos/jwt'
+import { jwt } from '@temenosjs/jwt'
 // @end
 // @if queue=pg-boss
-import { pgBoss } from '@temenos/pg-boss'
+import { pgBoss } from '@temenosjs/pg-boss'
 // @end
 // @if queue=bullmq
-import { bullmq } from '@temenos/bullmq'
+import { bullmq } from '@temenosjs/bullmq'
 // @end
 // @if cache=redis
-import { redis } from '@temenos/redis'
+import { redis } from '@temenosjs/redis'
 // @end
 // @if mail=resend
-import { resend } from '@temenos/resend'
+import { resend } from '@temenosjs/resend'
 // @end
 // @if auth=better-auth
 import { auth } from './auth/auth'

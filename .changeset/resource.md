@@ -1,5 +1,5 @@
 ---
-'@temenos/drizzle': minor
+'@temenosjs/drizzle': minor
 ---
 
 `resource(table, options)` generates `GET /`, `GET /:id`, `POST /`, `PATCH /:id` and `DELETE /:id`

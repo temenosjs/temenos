@@ -48,7 +48,7 @@ function toSmtpError(error: unknown): SmtpError {
  *
  * @example
  * // src/app.ts
- * import { smtp } from '@temenos/smtp'
+ * import { smtp } from '@temenosjs/smtp'
  *
  * export const app = createApp().use(smtp({ from: 'Library <library@example.com>' })).use(loanModule)
  */

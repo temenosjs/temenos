@@ -35,7 +35,7 @@ Validation runs first, so a request that is refused for a bad body does not use 
 
 ## Where it is kept
 
-In the app's [cache](cache.md). With `@temenos/redis` every instance honours one key. With no cache
+In the app's [cache](cache.md). With `@temenosjs/redis` every instance honours one key. With no cache
 plugin each instance keeps its own memory: two instances behind a load balancer can both run a retry
 that lands on the other one. A cache that fails lets the request run without protection (it is logged).
 

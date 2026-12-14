@@ -1,5 +1,5 @@
 {
-  "name": "@temenos/opentelemetry",
+  "name": "@temenosjs/opentelemetry",
   "version": "0.0.0",
   "description": "OpenTelemetry tracing for Temenos",
   "keywords": [

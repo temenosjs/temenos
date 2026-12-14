@@ -2,7 +2,7 @@
 
 Ask the user once (one question, with these defaults pre-filled):
 - Repo location/name (default: `temenos`, GitHub `<user>/temenos`)
-- npm scope created? (`@temenos` org on npmjs.com) — if not, remind them; don't block on it
+- npm scope created? (`@temenosjs` org on npmjs.com) — if not, remind them; don't block on it
 
 Then:
 

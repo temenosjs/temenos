@@ -31,7 +31,7 @@ const app = createApp({ logger: { level: 'silent' } })
 const call = (path: string, headers: Record<string, string> = {}, method = 'GET') =>
   app.handle(new Request(`http://localhost${path}`, { method, headers }))
 
-describe('@temenos/api-keys', () => {
+describe('@temenosjs/api-keys', () => {
   it('generates a prefixed key and a hash that is not the key', () => {
     const { key, hash } = generateApiKey()
     expect(key).toMatch(/^tmn_[A-Za-z0-9_-]{43}$/)

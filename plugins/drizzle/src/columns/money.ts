@@ -6,7 +6,7 @@ import { bigint } from 'drizzle-orm/pg-core'
  *
  * @example
  * import { pgTable, serial } from 'drizzle-orm/pg-core'
- * import { money } from '@temenos/drizzle/columns'
+ * import { money } from '@temenosjs/drizzle/columns'
  * import { rupees } from 'temenos/schemas'
  *
  * export const fines = pgTable('fines', {

@@ -15,7 +15,7 @@ interface Entry {
 /**
  * A cache in this process's memory: bounded, with entries that expire. It is what `cache` uses when
  * no cache plugin is installed. Each instance of an app has its own, so it does not share anything
- * between instances (use `@temenos/redis` for that).
+ * between instances (use `@temenosjs/redis` for that).
  */
 export function memoryCache(options: MemoryCacheOptions = {}): CacheProvider & { clear(): void } {
   const max = Math.max(1, options.maxEntries ?? 10_000)

@@ -1,5 +1,5 @@
 {
-  "name": "@temenos/meilisearch",
+  "name": "@temenosjs/meilisearch",
   "version": "0.0.0",
   "description": "Meilisearch search provider for Temenos",
   "keywords": [

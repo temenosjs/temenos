@@ -6,18 +6,18 @@ How to move an app to a new Temenos release, with the least surprise. Temenos us
 
 ```bash
 bun outdated                                  # what is newer
-bun update temenos @temenos/drizzle ...       # the packages you use, together
+bun update temenos @temenosjs/drizzle ...       # the packages you use, together
 bunx tmn upgrade                              # what the release needs; changes nothing
 bunx tmn upgrade --codemods                   # shows the diff of the pending codemods, then applies on yes
 bunx tmn doctor
 bun test
 ```
 
-Update `temenos` and every `@temenos/*` package in one command: `tmn doctor` (`plugin-versions`) reports a plugin that comes from a different release.
+Update `temenos` and every `@temenosjs/*` package in one command: `tmn doctor` (`plugin-versions`) reports a plugin that comes from a different release.
 
 ## What `tmn upgrade` shows
 
-- the installed and wanted version of `temenos` and each `@temenos/*` package;
+- the installed and wanted version of `temenos` and each `@temenosjs/*` package;
 - the codemods that are still pending;
 - the steps to take.
 
@@ -54,7 +54,7 @@ The [Changelog](/reference/changelog) lists every release: what was added, what 
 
 | Message | Cause | Fix |
 |---|---|---|
-| `plugin-versions` warns | A `@temenos/*` plugin is from another release than `temenos` | Update them together |
+| `plugin-versions` warns | A `@temenosjs/*` plugin is from another release than `temenos` | Update them together |
 | Every codemod shows as pending | `temenos.lock.json` is missing or not committed | Run `tmn upgrade --codemods`; codemods leave up-to-date code alone, then commit the lock file |
 | A codemod fails | The file is in a shape the codemod cannot edit | Nothing was changed; make the edit by hand as the release notes say |
 

@@ -1,11 +1,11 @@
 // @if database=postgres
-import { resource } from '@temenos/drizzle'
+import { resource } from '@temenosjs/drizzle'
 // @end
 // @if database=mysql
-import { resource } from '@temenos/drizzle/mysql'
+import { resource } from '@temenosjs/drizzle/mysql'
 // @end
 // @if database=sqlite
-import { resource } from '@temenos/drizzle/sqlite'
+import { resource } from '@temenosjs/drizzle/sqlite'
 // @end
 import { {{camel}} } from './{{name}}.schema'
 

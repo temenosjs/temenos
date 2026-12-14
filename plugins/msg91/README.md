@@ -1,13 +1,13 @@
-# @temenos/msg91
+# @temenosjs/msg91
 
 Sends Temenos `sms` through [MSG91](https://msg91.com)'s Flow API.
 
 ```bash
-bun add @temenos/msg91
+bun add @temenosjs/msg91
 ```
 
 ```ts
-import { msg91 } from '@temenos/msg91'
+import { msg91 } from '@temenosjs/msg91'
 
 export const app = createApp().use(msg91({ templates: { 'due-reminder': '64f0c0ffee...' } })).use(loanModule)
 ```

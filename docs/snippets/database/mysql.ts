@@ -1,5 +1,5 @@
-import { drizzle, filesTable, outboxTable } from '@temenos/drizzle/mysql'
-import { timestamps } from '@temenos/drizzle/mysql/columns'
+import { drizzle, filesTable, outboxTable } from '@temenosjs/drizzle/mysql'
+import { timestamps } from '@temenosjs/drizzle/mysql/columns'
 import { int, mysqlTable, varchar } from 'drizzle-orm/mysql-core'
 import { drizzle as drizzleClient } from 'drizzle-orm/mysql2'
 import { createPool } from 'mysql2/promise'

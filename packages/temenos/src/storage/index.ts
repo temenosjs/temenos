@@ -23,7 +23,7 @@ function signingSecret(): string {
   if (configured) return configured
   if (process.env.NODE_ENV === 'production') {
     throw new TemenosConfigError(
-      'The local storage provider signs private links with a secret: set STORAGE_SECRET (any long random string) or use a storage plugin such as @temenos/s3.',
+      'The local storage provider signs private links with a secret: set STORAGE_SECRET (any long random string) or use a storage plugin such as @temenosjs/s3.',
     )
   }
   devSecret ??= crypto.randomUUID() // links stop working when the process restarts: fine in development
@@ -311,7 +311,7 @@ export const storage = {
     const provider = providerFor('presignUpload')
     if (!provider.presignUpload) {
       throw new TemenosConfigError(
-        'storage.presignUpload() needs a storage provider that supports direct uploads, such as @temenos/s3. The local provider does not: upload through a route with storage.put().',
+        'storage.presignUpload() needs a storage provider that supports direct uploads, such as @temenosjs/s3. The local provider does not: upload through a route with storage.put().',
       )
     }
     const extension = options.contentType ? extensionFor(options.contentType) : undefined

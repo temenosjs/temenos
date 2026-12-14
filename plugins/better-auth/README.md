@@ -1,9 +1,9 @@
-# @temenos/better-auth
+# @temenosjs/better-auth
 
 Better Auth for Temenos: serves its handler and makes its session the app's logged-in `user`.
 
 ```bash
-bun add @temenos/better-auth better-auth
+bun add @temenosjs/better-auth better-auth
 ```
 
 ```ts
@@ -12,7 +12,7 @@ import { betterAuth as createAuth } from 'better-auth'
 export const auth = createAuth({ database: pool, emailAndPassword: { enabled: true } })
 
 // src/app.ts
-import { betterAuth } from '@temenos/better-auth'
+import { betterAuth } from '@temenosjs/better-auth'
 export const app = createApp().use(betterAuth(auth)).use(memberRoutes)
 ```
 

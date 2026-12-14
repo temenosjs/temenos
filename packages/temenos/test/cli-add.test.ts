@@ -46,7 +46,7 @@ describe('tmn add: the preview', () => {
     expect(d).toMatchObject({
       action: 'add',
       plugin: 'resend',
-      package: '@temenos/resend',
+      package: '@temenosjs/resend',
       provides: 'Mail',
       applied: false,
     })
@@ -62,7 +62,7 @@ describe('tmn add: the preview', () => {
   it('shows what it adds, in text, before asking', async () => {
     const dir = await bare()
     const r = await tmn(['add', 'resend', '--no-install'], { cwd: dir })
-    expect(r.out).toContain('Adding resend (@temenos/resend)')
+    expect(r.out).toContain('Adding resend (@temenosjs/resend)')
     expect(r.out).toContain('provides   Mail')
     expect(r.out).toContain('env        MAIL_FROM, RESEND_API_KEY')
     expect(r.out).toContain('Nothing was changed. Run it again with --yes')
@@ -76,10 +76,10 @@ describe('tmn add: the preview', () => {
       input: ['n'],
     })
     expect(declined.out).toContain('Nothing was changed')
-    expect(await read(no, 'package.json')).not.toContain('@temenos/redis')
+    expect(await read(no, 'package.json')).not.toContain('@temenosjs/redis')
     const yes = await bare()
     await tmn(['add', 'redis', '--no-install'], { cwd: yes, tty: true, input: ['y'] })
-    expect(await read(yes, 'package.json')).toContain('@temenos/redis')
+    expect(await read(yes, 'package.json')).toContain('@temenosjs/redis')
   })
 
   it('lists the routes and tables a plugin brings', async () => {
@@ -96,9 +96,9 @@ describe('tmn add', () => {
     const dir = await bare()
     const r = await add(dir, 'resend')
     expect(data(r)).toMatchObject({ applied: true, installed: false })
-    expect(JSON.parse(await read(dir, 'package.json')).dependencies['@temenos/resend']).toBe('^0')
+    expect(JSON.parse(await read(dir, 'package.json')).dependencies['@temenosjs/resend']).toBe('^0')
     const app = await read(dir, 'src/app.ts')
-    expect(app).toContain("import { resend } from '@temenos/resend'")
+    expect(app).toContain("import { resend } from '@temenosjs/resend'")
     expect(app).toContain('  .use(resend({ from: env.MAIL_FROM }))')
     expect(await read(dir, 'src/config/env.ts')).toContain('  MAIL_FROM: t.String(),')
     const example = await read(dir, '.env.example')
@@ -240,7 +240,7 @@ describe('tmn remove', () => {
     await add(dir, 'redis')
     await writeFile(
       join(dir, 'src/cache-use.ts'),
-      "import { redis } from '@temenos/redis'\nexport const x = redis\n",
+      "import { redis } from '@temenosjs/redis'\nexport const x = redis\n",
     )
     const imported = await run(dir, 'remove', 'redis', '--yes', '--no-install')
     expect(code(imported)).toBe('IN_USE')
@@ -293,7 +293,7 @@ describe('an app grown with tmn add compiles', () => {
     const r = await add(dir, 'oauth')
     expect(code(r)).toBeUndefined()
     const app = await read(dir, 'src/app.ts')
-    expect(app).toMatch(/import \{ oauth, github, google \} from '@temenos\/oauth'/)
+    expect(app).toMatch(/import \{ oauth, github, google \} from '@temenosjs\/oauth'/)
     expect(await read(dir, 'src/config/env.ts')).toContain('SESSION_SECRET')
     expect((await typecheck(dir)).text.trim()).toBe('')
   }, 60_000)

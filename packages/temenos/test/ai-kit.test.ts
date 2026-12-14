@@ -106,13 +106,13 @@ describe('the AI kit', () => {
       expect(seen.has(c), c).toBe(true)
   })
 
-  it('names only @temenos packages, temenos subpaths and contract suites that exist', async () => {
+  it('names only @temenosjs packages, temenos subpaths and contract suites that exist', async () => {
     const plugins = readdirSync(join(REPO, 'plugins'))
     const subpaths = Object.keys(pkg.exports).map((k) => k.replace(/^\./, 'temenos'))
     const suites = Object.keys(contracts)
     for (const [file, text] of await files()) {
-      for (const m of text.matchAll(/@temenos\/([a-z0-9-]+)/g))
-        expect(plugins, `${file}: @temenos/${m[1]}`).toContain(m[1] as string)
+      for (const m of text.matchAll(/@temenosjs\/([a-z0-9-]+)/g))
+        expect(plugins, `${file}: @temenosjs/${m[1]}`).toContain(m[1] as string)
       for (const m of text.matchAll(/['`](temenos\/[a-z][a-z/]*)['`]/g))
         expect(subpaths, `${file}: ${m[1]}`).toContain(m[1] as string)
       for (const m of text.matchAll(/\b([a-z]\w*Contract)\(/g))

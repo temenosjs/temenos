@@ -1,5 +1,5 @@
 {
-  "name": "@temenos/jwt",
+  "name": "@temenosjs/jwt",
   "version": "0.0.0",
   "description": "JWT authentication plugin for Temenos",
   "keywords": [

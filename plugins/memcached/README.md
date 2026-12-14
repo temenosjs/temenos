@@ -1,13 +1,13 @@
-# @temenos/memcached
+# @temenosjs/memcached
 
 Keeps the Temenos `cache` in [Memcached](https://memcached.org), shared by every instance. Uses `memjs`.
 
 ```bash
-bun add @temenos/memcached
+bun add @temenosjs/memcached
 ```
 
 ```ts
-import { memcached } from '@temenos/memcached'
+import { memcached } from '@temenosjs/memcached'
 
 export const app = createApp().use(memcached()).use(loanModule)
 ```

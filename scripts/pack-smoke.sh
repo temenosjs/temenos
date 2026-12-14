@@ -20,7 +20,7 @@ echo "→ packing"
 (cd packages/temenos && bun pm pack --destination "$OUT" >/dev/null)
 (cd plugins/drizzle && bun pm pack --destination "$OUT" >/dev/null)
 mv "$OUT"/temenos-[0-9]*.tgz "$OUT/temenos.tgz"
-mv "$OUT"/temenos-drizzle-*.tgz "$OUT/temenos-drizzle.tgz"
+mv "$OUT"/temenosjs-drizzle-*.tgz "$OUT/temenos-drizzle.tgz"
 
 echo "→ installing into a project outside the workspace"
 cp -r "$ROOT/scripts/pack-smoke" "$OUT/app"
@@ -61,7 +61,7 @@ echo "  ok: the templates ship in the package, tmn new writes an app and tmn gen
 
 if [ "$LIB_CHECK" = "--lib-check" ]; then
   echo "→ type-checking WITH lib check (our .d.ts files themselves)"
-  errors=$(cd "$OUT/app" && bunx tsc --noEmit -p . 2>&1 | grep -E 'node_modules/(temenos|@temenos)' || true)
+  errors=$(cd "$OUT/app" && bunx tsc --noEmit -p . 2>&1 | grep -E 'node_modules/(temenos|@temenosjs)' || true)
   if [ -n "$errors" ]; then
     echo "$errors"
     echo "  FAIL: the .d.ts files Temenos ships do not compile under skipLibCheck: false."

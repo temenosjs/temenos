@@ -15,7 +15,7 @@ and `db.transaction()` all work and are fully typed.
 Then connect it to the app in `app.ts` with the Drizzle plugin, before the modules that use it:
 
 ```bash
-bun add @temenos/drizzle
+bun add @temenosjs/drizzle
 ```
 
 ```ts include=snippets/transactions/loans.ts#app
@@ -73,7 +73,7 @@ helpers from the `/mysql` entry points; `db`, `transaction()`, `resource()`, `pa
 `defineFactory()` and `defineSeed()` work as they do on Postgres.
 
 ```bash
-bun add @temenos/drizzle drizzle-orm mysql2
+bun add @temenosjs/drizzle drizzle-orm mysql2
 ```
 
 ```ts include=snippets/database/mysql.ts#schema
@@ -92,7 +92,7 @@ What differs from Postgres:
 - Cron jobs use `GET_LOCK`, held on one connection until the job ends.
 - Errors map as on Postgres: unique → `409 DUPLICATE`, foreign key → `409 REFERENCE_ERROR`,
   not-null/check → `400`, with the field named by your schema's property.
-- The queue is not pg-boss: use `@temenos/bullmq` (Redis) or the in-memory queue.
+- The queue is not pg-boss: use `@temenosjs/bullmq` (Redis) or the in-memory queue.
 
 ```bash
 docker compose up -d mysql   # MySQL 8.4 on localhost:13069
@@ -102,7 +102,7 @@ Tests read `TEST_MYSQL_URL` (default `mysql://temenos:temenos@127.0.0.1:13069/te
 
 ## SQLite and libsql (Turso)
 
-`@temenos/drizzle/sqlite` is the same plugin for SQLite: `bun:sqlite` (`drizzle-orm/bun-sqlite`) and
+`@temenosjs/drizzle/sqlite` is the same plugin for SQLite: `bun:sqlite` (`drizzle-orm/bun-sqlite`) and
 libsql, local or Turso (`drizzle-orm/libsql`, with `@libsql/client`). `db`, `transaction()`,
 `resource()`, `paginate()`, `defineFactory()` and `defineSeed()` work as they do on Postgres.
 
@@ -122,13 +122,13 @@ What differs from Postgres:
   process. Reads are not affected. Do writes inside `transaction()`. A remote Turso server has no such limit.
 - **No cron lock.** SQLite has no lock shared between processes, so the plugin provides none: a cron
   job runs on every instance, and a warning says so at the first one. Run one instance, or add
-  `@temenos/bullmq` to schedule through Redis.
+  `@temenosjs/bullmq` to schedule through Redis.
 - Foreign keys are switched on for you (SQLite ignores them otherwise).
 - Times are whole milliseconds since the epoch, so they round-trip exactly and need no time zone.
 - A foreign key error names no field (SQLite does not say which column), and cannot tell a missing
   parent from a parent still in use; unique and not-null errors name the field as on Postgres.
 - Search uses `LIKE`, which is case-insensitive for ASCII text only.
-- The queue is not pg-boss: use `@temenos/bullmq` or the in-memory queue.
+- The queue is not pg-boss: use `@temenosjs/bullmq` or the in-memory queue.
 
 ## Read replicas
 
@@ -175,13 +175,13 @@ export const db = database(drizzle({ client: new Pool({ connectionString: env.DA
   with prepared statements off (`postgres(url, { prepare: false })` for `postgres.js`). The cron lock is a
   transaction-level advisory lock, so it works through the transaction pooler too.
 - **PlanetScale:** the Postgres product is a normal Postgres (use `node-postgres` as above); the MySQL product
-  is `@temenos/drizzle/mysql` with `mysql2` over TLS. PlanetScale's HTTP driver is not supported.
+  is `@temenosjs/drizzle/mysql` with `mysql2` over TLS. PlanetScale's HTTP driver is not supported.
 - Tests: `docker compose up -d postgres wsproxy` runs the same checks over every driver (the Neon driver talks to
   a local WebSocket proxy, the way it talks to Neon). The hosted services themselves are not part of the tests.
 
 ## Prisma
 
-`@temenos/prisma` connects a Prisma client (Prisma 7 with a driver adapter) to the app. It covers the
+`@temenosjs/prisma` connects a Prisma client (Prisma 7 with a driver adapter) to the app. It covers the
 database contract only: `transaction()` (nested ones are savepoints), `/ready`, constraint errors, the
 outbox, the files table and the cron lock. You write queries with Prisma and routes with `routes()`;
 `resource()`, the column helpers and `paginate()` are Drizzle's and are not available. Postgres only for now.
@@ -250,7 +250,7 @@ throwaway `temenos_prisma_test` database next to it.
 
 ## Kysely
 
-`@temenos/kysely` connects a [Kysely](https://kysely.dev) instance to the app. It covers the database
+`@temenosjs/kysely` connects a [Kysely](https://kysely.dev) instance to the app. It covers the database
 contract only, like the Prisma plugin: `transaction()` (nested ones are savepoints), `/ready`, constraint errors,
 the outbox, the files table and the cron lock. You write queries with Kysely and routes with `routes()`.
 Postgres only for now.
@@ -296,7 +296,7 @@ The files table is the same idea (`kysely(db, { files: 'files' })`); its columns
 
 ## MongoDB
 
-`@temenos/mongodb` connects a [MongoDB](https://www.mongodb.com) `Db` to the app. It covers the database
+`@temenosjs/mongodb` connects a [MongoDB](https://www.mongodb.com) `Db` to the app. It covers the database
 contract only: `transaction()`, `/ready`, duplicate-key errors, the outbox, the files collection and the cron
 lock. You write queries with the MongoDB driver and routes with `routes()`; `resource()`, `paginate()`,
 `tmn gen resource` and `tmn db` do not apply (MongoDB has no schema to migrate).
@@ -307,7 +307,7 @@ tmn add mongodb --yes     # on an app created with --database none
 
 ```ts
 // src/database/db.ts
-import { database } from '@temenos/mongodb' // not the one from 'temenos'
+import { database } from '@temenosjs/mongodb' // not the one from 'temenos'
 const client = new MongoClient(env.MONGODB_URL)
 export const db = database(client.db())
 export const books = db.collection<Book>('books')
@@ -355,6 +355,6 @@ skip, with a message, when it is not reachable.
 ## Related
 
 - Column helpers (`timestamps`, `softDelete`, `version`, `money`, `encrypted`, `audited`)
-- Plugins (`@temenos/drizzle`)
+- Plugins (`@temenosjs/drizzle`)
 - Request context
 - Testing (`temenos/testing`)

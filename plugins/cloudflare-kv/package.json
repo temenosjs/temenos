@@ -1,5 +1,5 @@
 {
-  "name": "@temenos/cloudflare-kv",
+  "name": "@temenosjs/cloudflare-kv",
   "version": "0.0.0",
   "description": "Cloudflare KV cache provider for Temenos",
   "keywords": [

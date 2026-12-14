@@ -1,5 +1,5 @@
 {
-  "name": "@temenos/better-auth",
+  "name": "@temenosjs/better-auth",
   "version": "0.0.0",
   "description": "Better Auth authentication plugin for Temenos",
   "keywords": [

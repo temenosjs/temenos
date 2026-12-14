@@ -1,5 +1,5 @@
 {
-  "name": "@temenos/gcs",
+  "name": "@temenosjs/gcs",
   "version": "0.0.0",
   "description": "Google Cloud Storage file storage for Temenos",
   "keywords": [

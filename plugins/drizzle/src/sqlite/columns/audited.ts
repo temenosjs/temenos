@@ -8,7 +8,7 @@ import { currentUser } from 'temenos'
  *
  * @example
  * import { integer, sqliteTable } from 'drizzle-orm/sqlite-core'
- * import { audited, timestamps } from '@temenos/drizzle/sqlite/columns'
+ * import { audited, timestamps } from '@temenosjs/drizzle/sqlite/columns'
  *
  * export const loans = sqliteTable('loans', {
  *   id: integer('id').primaryKey({ autoIncrement: true }),

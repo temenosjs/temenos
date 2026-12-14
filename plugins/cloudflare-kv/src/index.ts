@@ -25,15 +25,15 @@ const MIN_TTL = 60
  * locations), limited to one write per second to the same key, and the REST API shares Cloudflare's
  * general API rate limits. It suits a low-traffic cache of values that change rarely. It has no
  * atomic counter, so this provider has no `increment`: rate limits, idempotency and webhook replay
- * protection stay per instance (the app warns about that in production). Use `@temenos/redis` or
- * `@temenos/memcached` when you need shared counters.
+ * protection stay per instance (the app warns about that in production). Use `@temenosjs/redis` or
+ * `@temenosjs/memcached` when you need shared counters.
  *
  * Values are stored as JSON with their own expiry time, so a `ttl` below the 60 second KV minimum
  * still holds exactly.
  *
  * @example
  * // src/app.ts
- * import { cloudflareKv } from '@temenos/cloudflare-kv'
+ * import { cloudflareKv } from '@temenosjs/cloudflare-kv'
  *
  * export const app = createApp()
  *   .use(cloudflareKv({ accountId: 'a1b2…', namespaceId: 'c3d4…' }))

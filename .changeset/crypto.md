@@ -1,6 +1,6 @@
 ---
 'temenos': minor
-'@temenos/drizzle': minor
+'@temenosjs/drizzle': minor
 ---
 
 New `temenos/crypto`: `hash()` and `verify()` for passwords (argon2id), `encrypt()`, `decrypt()` and

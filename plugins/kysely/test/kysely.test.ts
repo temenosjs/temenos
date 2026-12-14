@@ -38,7 +38,7 @@ const count = async (table: 'ky_members' | 'ky_loans') =>
     (await db.selectFrom(table).select(sql<string>`count(*)`.as('n')).executeTakeFirstOrThrow()).n,
   )
 
-describe.skipIf(!reachable)('@temenos/kysely: errors', () => {
+describe.skipIf(!reachable)('@temenosjs/kysely: errors', () => {
   beforeEach(resetTables)
 
   it('a duplicate email: 409 DUPLICATE naming the column, never the value', async () => {
@@ -114,7 +114,7 @@ describe.skipIf(!reachable)('@temenos/kysely: errors', () => {
   })
 })
 
-describe.skipIf(!reachable)('@temenos/kysely: transactions', () => {
+describe.skipIf(!reachable)('@temenosjs/kysely: transactions', () => {
   beforeEach(resetTables)
 
   it('db follows the open transaction, and a throw rolls everything back', async () => {
@@ -170,7 +170,7 @@ describe.skipIf(!reachable)('@temenos/kysely: transactions', () => {
   })
 })
 
-describe.skipIf(!reachable)('@temenos/kysely: cron lock', () => {
+describe.skipIf(!reachable)('@temenosjs/kysely: cron lock', () => {
   it('lets one holder run while another asks, and frees the lock afterwards', async () => {
     const { tryLock } = await providerOf()
     if (!tryLock) throw new Error('no tryLock')
@@ -199,7 +199,7 @@ describe.skipIf(!reachable)('@temenos/kysely: cron lock', () => {
   })
 })
 
-describe.skipIf(!reachable)('@temenos/kysely: outbox', () => {
+describe.skipIf(!reachable)('@temenosjs/kysely: outbox', () => {
   beforeEach(resetTables)
   const entry = (id: string) => ({
     id,
@@ -295,7 +295,7 @@ describe.skipIf(!reachable)('@temenos/kysely: outbox', () => {
   })
 })
 
-describe.skipIf(!reachable)('@temenos/kysely: files', () => {
+describe.skipIf(!reachable)('@temenosjs/kysely: files', () => {
   beforeEach(resetTables)
   it('records pending, confirms, lists the old unkept ones and removes', async () => {
     const files = filesStore(client, 'ky_files')

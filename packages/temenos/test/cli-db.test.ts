@@ -155,7 +155,7 @@ describe.skipIf(!databaseReachable)('tmn db migrate and seed (real Postgres)', (
     await write(
       dir,
       'src/database/seed.ts',
-      `import { defineSeed } from '@temenos/drizzle'
+      `import { defineSeed } from '@temenosjs/drizzle'
 import { books } from './schema'
 import { db } from './db'
 export const seedBooks = defineSeed('books', async () => {
@@ -174,7 +174,7 @@ export const second = defineSeed('second', async () => {})
     await write(
       dir,
       'src/database/seed.ts',
-      `import { defineSeed } from '@temenos/drizzle'
+      `import { defineSeed } from '@temenosjs/drizzle'
 export const ok = defineSeed('fine', async () => {})
 export const bad = defineSeed('broken', async () => { throw new Error('no genre table') })
 `,

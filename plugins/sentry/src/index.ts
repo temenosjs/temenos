@@ -23,7 +23,7 @@ export interface SentryOptions {
  *
  * @example
  * // src/app.ts
- * import { sentry } from '@temenos/sentry'
+ * import { sentry } from '@temenosjs/sentry'
  *
  * export const app = createApp().use(sentry({ release: env.GIT_SHA })).use(loanModule) // SENTRY_DSN
  */

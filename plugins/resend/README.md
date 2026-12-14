@@ -1,13 +1,13 @@
-# @temenos/resend
+# @temenosjs/resend
 
 Sends Temenos `mail` through [Resend](https://resend.com), using its HTTP API (no SDK).
 
 ```bash
-bun add @temenos/resend
+bun add @temenosjs/resend
 ```
 
 ```ts
-import { resend } from '@temenos/resend'
+import { resend } from '@temenosjs/resend'
 
 export const app = createApp().use(resend({ from: 'Library <library@example.com>' })).use(loanModule)
 ```

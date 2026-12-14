@@ -33,7 +33,7 @@ Add the outbox table to your schema, generate a migration, and pass the table to
 
 ```ts
 // src/database/schema.ts
-import { outboxTable } from '@temenos/drizzle'
+import { outboxTable } from '@temenosjs/drizzle'
 export const outboxEvents = outboxTable() // table 'outbox_events'
 
 // src/app.ts

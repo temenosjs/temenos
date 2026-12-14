@@ -52,7 +52,7 @@ const b64 = (bytes: Buffer) => bytes.toString('base64url')
  *
  * @example
  * // src/app.ts
- * import { github, google, oauth } from '@temenos/oauth'
+ * import { github, google, oauth } from '@temenosjs/oauth'
  *
  * export const app = createApp()
  *   .use(oauth({

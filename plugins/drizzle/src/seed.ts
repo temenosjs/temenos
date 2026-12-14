@@ -13,7 +13,7 @@ export interface Seed {
  * `transaction()` like any other code.
  *
  * @example
- * import { defineSeed } from '@temenos/drizzle'
+ * import { defineSeed } from '@temenosjs/drizzle'
  *
  * export const seedGenres = defineSeed('genres', async () => {
  *   await db.insert(genres).values([{ name: 'Fiction' }, { name: 'History' }]).onConflictDoNothing()

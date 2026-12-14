@@ -34,7 +34,7 @@ const events = (): any[] =>
 
 const quiet = { logger: { level: 'silent' as const } }
 
-describe('@temenos/sentry', () => {
+describe('@temenosjs/sentry', () => {
   it('reports a 500 with the request id and user id', async () => {
     const app = createApp(quiet)
       .use(sentry())
@@ -89,7 +89,7 @@ describe('@temenos/sentry', () => {
   })
 })
 
-errorTrackerContract('@temenos/sentry', async () => {
+errorTrackerContract('@temenosjs/sentry', async () => {
   const { provider, stop } = await startProvider(sentry(), ErrorTracker)
   return { provider, stop }
 })

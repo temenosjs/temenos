@@ -2775,3 +2775,10 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
 - **Rehearsed in a throwaway clone:** version, build, `npm pack` of all 29, contents checked, the checklist's scratch app (database, tests, doctor, compiled binary), and all 29 installed together with every entry point imported and type-checked.
 - **The `@temenos` scope is not ours** (2026-12-14, `npm org ls temenos` from the owner's login): its only member is `temenos`, which reads as another person's user account, so the plugins cannot be published under it unless the owner also holds that account. `@temenosjs` (the GitHub organisation's name) was not found on npm. A new scope renames every plugin import and needs the owner's approval. The unscoped `temenos` name has no package.
 - **Open:** the scope; 2FA (off on the publishing account); whether the repository goes public; no release workflow yet; whether the first changelog keeps the development changesets or says "first release".
+
+## ADR-089: Official plugins are `@temenosjs/*` (2026-12-14)
+- Status: accepted (the owner's decision, 2026-12-14).
+- **Why:** the `@temenos` scope on npm belongs to another account (ADR-088), so nothing can be published under it. `temenosjs` is the GitHub organisation's name and no such scope was found on npm.
+- **Change:** the 28 official plugins are `@temenosjs/<name>`: package names, imports, `tmn add`/`new`/`doctor`/`upgrade`, plugin skills discovery, changesets, docs and the AI kit. The core stays `temenos`, community plugins stay `temenos-plugin-*`, the folders do not move. Nothing had been published, so there is no upgrade path to provide.
+- **Earlier records** (this file, PROGRESS, AUDIT) keep the old names: they are what was true then.
+- **Still needed:** the owner creates the `temenosjs` organisation on npm. Until then the name is not reserved.

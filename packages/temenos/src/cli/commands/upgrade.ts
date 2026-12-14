@@ -41,7 +41,7 @@ async function temenosPackages(root: string): Promise<Package[]> {
   >
   const all = { ...pkg.dependencies, ...pkg.devDependencies }
   return Object.entries(all)
-    .filter(([name]) => name === 'temenos' || name.startsWith('@temenos/'))
+    .filter(([name]) => name === 'temenos' || name.startsWith('@temenosjs/'))
     .sort(([a], [b]) => (a === 'temenos' ? -1 : b === 'temenos' ? 1 : a.localeCompare(b)))
     .map(([name, range]) => ({
       name,

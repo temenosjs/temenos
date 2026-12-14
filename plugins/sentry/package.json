@@ -1,5 +1,5 @@
 {
-  "name": "@temenos/sentry",
+  "name": "@temenosjs/sentry",
   "version": "0.0.0",
   "description": "Sentry error tracking provider for Temenos",
   "keywords": [

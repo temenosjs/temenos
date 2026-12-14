@@ -44,7 +44,7 @@ const send = async (
 }
 const form = () => new URLSearchParams(calls[0]?.init.body as URLSearchParams)
 
-describe('@temenos/twilio', () => {
+describe('@temenosjs/twilio', () => {
   it('posts a form to the account, with basic auth, filling a text template', async () => {
     const result = await send({
       to: '+919876543210',
@@ -115,7 +115,7 @@ describe('@temenos/twilio', () => {
   })
 })
 
-smsContract('@temenos/twilio', async () => {
+smsContract('@temenosjs/twilio', async () => {
   const { provider, stop } = await startProvider(
     twilio({
       ...options,

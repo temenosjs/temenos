@@ -42,7 +42,7 @@ const idOf = (key: string) => `k-${key.replaceAll('%', '%25').replaceAll(':', '%
  *
  * @example
  * // src/app.ts
- * import { bullmq } from '@temenos/bullmq'
+ * import { bullmq } from '@temenosjs/bullmq'
  *
  * export const app = createApp().use(bullmq()).use(loanModule) // REDIS_URL
  */

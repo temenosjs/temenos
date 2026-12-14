@@ -74,7 +74,7 @@ const run = async (app: { handle: (r: Request) => Promise<Response> }) =>
     error?: string
   }>
 
-describe('@temenos/s3 (against an in-memory S3)', () => {
+describe('@temenosjs/s3 (against an in-memory S3)', () => {
   it('stores through storage.put with the checked type, and reads and deletes it', async () => {
     const app = appWith({}, async () => {
       const stored = await storage.put(PNG, { folder: 'covers', allow: ['image/png'] })
@@ -140,7 +140,7 @@ describe('@temenos/s3 (against an in-memory S3)', () => {
   })
 })
 
-storageContract('@temenos/s3 (in-memory S3)', async () => {
+storageContract('@temenosjs/s3 (in-memory S3)', async () => {
   const { provider, stop } = await startProvider(
     s3({ bucket: 'library', endpoint: `http://localhost:${server.port}`, publicRead: true }),
     Storage,

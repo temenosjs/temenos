@@ -1,7 +1,7 @@
 ---
-'@temenos/redis': minor
-'@temenos/pg-boss': minor
-'@temenos/bullmq': minor
+'@temenosjs/redis': minor
+'@temenosjs/pg-boss': minor
+'@temenosjs/bullmq': minor
 ---
 
 Health checks for `/ready`.

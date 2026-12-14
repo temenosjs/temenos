@@ -91,7 +91,7 @@ env variables it brings, and every file it will change. Then:
 - without a terminal, or with `--json`, it applies nothing unless you pass `--yes` (the answer has
   `applied: false` and the list of changes, so a script or an agent can look first).
 
-What it changes: `package.json` (the package and what it needs, as `^0` for `@temenos/*`), `src/app.ts` (the
+What it changes: `package.json` (the package and what it needs, as `^0` for `@temenosjs/*`), `src/app.ts` (the
 import and the `.use(...)`, placed before your modules; `sentry` and `opentelemetry` go first), `src/config/env.ts` and
 `.env.example` for the variables the plugin needs, and, for `drizzle`, `better-auth` and `jwt`, the same files
 `tmn new` writes (never over a file that exists). `bun install` runs afterwards unless you pass `--no-install`.
@@ -145,7 +145,7 @@ message. The app file must export `app` (setting `app` in `temenos.config.ts`).
 - `routes-no-database`: no routes file imports `drizzle-orm`, `database/` or `db.ts`.
 - `module-imports`: a module imports another module's `*.service.ts` or `*.schema.ts` only, never its routes.
 - `circular-imports`: no loop among the files of `src/` (`import type` is ignored: it leaves no import behind).
-- `elysia-version` and `plugin-versions`: the installed Elysia fits temenos's range, and `@temenos/*` plugins come from the same release.
+- `elysia-version` and `plugin-versions`: the installed Elysia fits temenos's range, and `@temenosjs/*` plugins come from the same release.
 - `shared-state`: rate limits, idempotency keys and the cache are shared (Redis or Memcached) or kept per instance.
 - `providers`: the code calls `payments.*` and has no payments plugin (an error), calls `search.*` without Meilisearch or Typesense, or publishes realtime messages (warnings: in-memory or one instance only).
 - `app` and `ready`: the app loads (so the environment is valid) and `/ready` answers 200, which checks the database and every plugin.
@@ -162,7 +162,7 @@ dev dependency; `tmn add drizzle` does the same for an existing app).
 |---|---|
 | `tmn db generate [--name <name>] [--custom]` | Compares `src/database/schema.ts` with the migrations and writes the next SQL file into `src/database/migrations/` (`drizzle-kit generate`). It warns about statements that are risky on a live database (dropping or renaming, a new `NOT NULL` column with no default, an index built without `CONCURRENTLY`). `--custom` writes an empty file to fill in by hand |
 | `tmn db migrate` | Applies the migrations that are not applied yet, using `DATABASE_URL` (from `.env` or the environment). It uses Drizzle's own migrator on Bun's built-in client, so no Postgres driver package is needed |
-| `tmn db seed [--file <path>]` | Runs every seed exported from `src/database/seed.ts` (made with `defineSeed` from `@temenos/drizzle`), in the order they are written in the file. Write seeds so a second run changes nothing |
+| `tmn db seed [--file <path>]` | Runs every seed exported from `src/database/seed.ts` (made with `defineSeed` from `@temenosjs/drizzle`), in the order they are written in the file. Write seeds so a second run changes nothing |
 | `tmn db studio` | Opens Drizzle Studio (`drizzle-kit studio`). Studio cannot use Bun's client, so the project needs `pg` or `postgres` (`bun add -d pg`) |
 
 Review a generated migration before you apply it, and ask before running `migrate` against a database that is not yours alone.
@@ -238,7 +238,7 @@ A plugin whose name is also a built-in command (`db`, `gen`, ...) is not reachab
 
 | Command | Does |
 |---|---|
-| `tmn upgrade` | Shows the installed and wanted version of `temenos` and every `@temenos/*` package, the codemods that are still pending, and the steps to take. It changes nothing |
+| `tmn upgrade` | Shows the installed and wanted version of `temenos` and every `@temenosjs/*` package, the codemods that are still pending, and the steps to take. It changes nothing |
 | `tmn upgrade --codemods [--yes]` | Runs the pending codemods over the project's `.ts` files and shows the diff first. Applies it with `--yes` (or when you answer yes); a codemod that fails changes no file |
 
 A codemod is a change a release asks of your code, such as a renamed function or a moved import, written once by the
@@ -247,7 +247,7 @@ release that introduced them. The ids of the ones already applied are in `temeno
 `tmn new` writes it with every codemod the release has, because a new app is already up to date; an older project without the
 file counts every codemod as pending, and codemods are written to do nothing on code that is already up to date.
 
-The usual upgrade: `bun update temenos @temenos/drizzle ...`, `tmn upgrade --codemods`, `tmn doctor`, `bun test`.
+The usual upgrade: `bun update temenos @temenosjs/drizzle ...`, `tmn upgrade --codemods`, `tmn doctor`, `bun test`.
 `tmn upgrade` makes no network request; it does not look for newer versions, so ask the package manager (`bun outdated`).
 
 `--from <folder>` reads codemods from a folder instead of the installed package. It is how a codemod is tried before it ships:
@@ -270,7 +270,7 @@ They are the same operation.
 - Only the part of `AGENTS.md` between `<!-- temenos:begin ... -->` and `<!-- temenos:end -->` is Temenos's. Write your
   own rules above or below it: an update never touches them. If your `AGENTS.md` has no such block, one is added at the end.
 - The skills are Temenos's too, and an update overwrites them. To change one, copy it under another name.
-- A plugin can ship skills too (see the plugins guide): the ones in the plugins your project depends on (`@temenos/*` packages and
+- A plugin can ship skills too (see the plugins guide): the ones in the plugins your project depends on (`@temenosjs/*` packages and
   packages with the `temenos-plugin` keyword) are installed with the kit and refreshed by `tmn ai update`. `tmn add` installs a
   new plugin's skills right after `bun install`, and `tmn remove` deletes them. Which skill came from which package is in
   `temenos.lock.json`. With `--json`, `skills` lists the plugin skills installed and `skipped` the ones left out and why.

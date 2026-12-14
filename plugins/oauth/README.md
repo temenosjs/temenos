@@ -1,13 +1,13 @@
-# @temenos/oauth
+# @temenosjs/oauth
 
 Sign in with Google or GitHub, and keep people signed in with a signed cookie. No password, no user table in the plugin.
 
 ```bash
-bun add @temenos/oauth      # or: tmn add oauth
+bun add @temenosjs/oauth      # or: tmn add oauth
 ```
 
 ```ts
-import { github, google, oauth } from '@temenos/oauth'
+import { github, google, oauth } from '@temenosjs/oauth'
 
 export const app = createApp()
   .use(oauth({

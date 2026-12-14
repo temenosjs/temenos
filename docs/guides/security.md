@@ -43,7 +43,7 @@ allowed origin, or it is refused `403 CSRF_REJECTED`. Allowed: the API's own ori
 - Judged on `Origin`, else `Referer`. With neither, the request passes unless the browser marks it
   `Sec-Fetch-Site: cross-site` or `same-site`.
 - Requests without a cookie, safe methods (`GET`, `HEAD`, `OPTIONS`), and bearer-token providers
-  such as `@temenos/jwt` are never checked.
+  such as `@temenosjs/jwt` are never checked.
 - A route a server calls on its own, such as a webhook, opts out with `csrf: false`; the whole app
   with `security: { csrf: false }`.
 

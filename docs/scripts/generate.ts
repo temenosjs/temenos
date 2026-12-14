@@ -40,7 +40,7 @@ async function write(name: string, text: string) {
 
 // ------------------------------------------------------------------ API reference (TypeDoc)
 
-/** One re-export file per documented entry point, so modules are named `temenos/schemas`, `@temenos/stripe`. */
+/** One re-export file per documented entry point, so modules are named `temenos/schemas`, `@temenosjs/stripe`. */
 async function apiReference() {
   const tool = join(root, 'tools', 'typedoc')
   const entries = join(tool, 'entries')
@@ -72,7 +72,7 @@ async function apiReference() {
       const sub = key === '.' ? '' : key.slice(2)
       const target = join(dir, 'src', sub, 'index.ts')
       if (!existsSync(target)) continue
-      await add(sub === '' ? `@temenos/${name}/index` : `@temenos/${name}/${sub}`, target)
+      await add(sub === '' ? `@temenosjs/${name}/index` : `@temenosjs/${name}/${sub}`, target)
     }
   }
   await rm(join(out, 'api'), { recursive: true, force: true })
@@ -149,7 +149,7 @@ async function cliPage() {
 /** One page per official plugin: its README, with links made site-relative, and what `tmn add` writes. */
 async function pluginDetailPages() {
   for (const p of PLUGINS) {
-    const dir = p.package.replace('@temenos/', '')
+    const dir = p.package.replace('@temenosjs/', '')
     const readme = await readFile(join(root, 'plugins', dir, 'README.md'), 'utf8')
     if (!readme.startsWith(`# ${p.package}`))
       throw new Error(`plugins/${dir}/README.md must start with '# ${p.package}'`)

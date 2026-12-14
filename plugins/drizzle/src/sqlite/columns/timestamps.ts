@@ -10,7 +10,7 @@ const now = sql`(cast(unixepoch('subsec') * 1000 as integer))`
  *
  * @example
  * import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
- * import { timestamps } from '@temenos/drizzle/sqlite/columns'
+ * import { timestamps } from '@temenosjs/drizzle/sqlite/columns'
  *
  * export const books = sqliteTable('books', {
  *   id: integer('id').primaryKey({ autoIncrement: true }),

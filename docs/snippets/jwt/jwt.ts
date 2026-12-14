@@ -1,4 +1,4 @@
-import { jwt, sign } from '@temenos/jwt'
+import { jwt, sign } from '@temenosjs/jwt'
 import { createApp, routes, t } from 'temenos'
 
 const SECRET = 'a-very-long-test-secret-value-0123456789'

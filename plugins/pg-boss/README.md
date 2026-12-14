@@ -1,13 +1,13 @@
-# @temenos/pg-boss
+# @temenosjs/pg-boss
 
 A durable job queue on your Postgres, for Temenos `job()` and `queue`. No Redis.
 
 ```bash
-bun add @temenos/pg-boss
+bun add @temenosjs/pg-boss
 ```
 
 ```ts
-import { pgBoss } from '@temenos/pg-boss'
+import { pgBoss } from '@temenosjs/pg-boss'
 
 export const app = createApp().use(pgBoss({ url: env.DATABASE_URL })).use(loanModule)
 ```

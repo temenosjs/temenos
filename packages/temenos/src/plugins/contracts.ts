@@ -177,7 +177,7 @@ export interface FileRecord {
   readonly owner: { readonly type: string; readonly id: string } | null
 }
 
-/** The `files` metadata table of a database provider (`@temenos/drizzle`'s `filesTable()`). */
+/** The `files` metadata table of a database provider (`@temenosjs/drizzle`'s `filesTable()`). */
 export interface FilesStore {
   /** Writes a *pending* row, outside any transaction of the caller. */
   record(file: FileRecord): Promise<void>

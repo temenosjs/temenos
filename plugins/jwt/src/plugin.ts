@@ -79,7 +79,7 @@ function keyFor(options: JwtOptions) {
  *
  * @example
  * // src/app.ts
- * import { jwt } from '@temenos/jwt'
+ * import { jwt } from '@temenosjs/jwt'
  * export const app = createApp().use(jwt({ secret: env.JWT_SECRET })).use(memberRoutes)
  *
  * // an identity provider instead
@@ -132,7 +132,7 @@ export interface SignOptions {
  * `claims` is carried as-is, so a `role` claim becomes the role Temenos checks.
  *
  * @example
- * import { sign } from '@temenos/jwt'
+ * import { sign } from '@temenosjs/jwt'
  *
  * export const authRoutes = routes('/auth', { public: true }).post('/login', async ({ body }) => {
  *   const member = await memberService.verify(body.email, body.password)

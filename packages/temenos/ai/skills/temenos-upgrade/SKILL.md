@@ -1,6 +1,6 @@
 ---
 name: temenos-upgrade
-description: Upgrade a project to a newer version of Temenos and its plugins safely - read release notes, update packages, run provided codemods, refresh the AI kit, fix breaking changes and verify with doctor and tests. Use when a user asks to upgrade Temenos, an @temenos plugin, or Elysia in a Temenos app.
+description: Upgrade a project to a newer version of Temenos and its plugins safely - read release notes, update packages, run provided codemods, refresh the AI kit, fix breaking changes and verify with doctor and tests. Use when a user asks to upgrade Temenos, an @temenosjs plugin, or Elysia in a Temenos app.
 ---
 
 # Upgrade Temenos
@@ -8,13 +8,13 @@ description: Upgrade a project to a newer version of Temenos and its plugins saf
 1. **Check the current state:** `tmn doctor --json` and `tmn test`. If tests already fail, tell the
    user and fix or confirm before upgrading.
 2. **See what the project has:** `tmn upgrade --json` reports the installed and wanted versions of
-   `temenos` and every `@temenos/*` package, the codemods still pending, and the steps. It changes
+   `temenos` and every `@temenosjs/*` package, the codemods still pending, and the steps. It changes
    nothing and makes no network request. To see newer releases run `bun outdated`
    (or `npm view temenos dist-tags`).
 3. **Read the release notes** between the installed and target versions (the package's
    `CHANGELOG.md` after install, or the docs site's upgrade guide). List breaking changes for
    the user before changing code if any exist.
-4. **Update together:** `bun update temenos @temenos/<plugin> ...` for every Temenos package in
+4. **Update together:** `bun update temenos @temenosjs/<plugin> ...` for every Temenos package in
    `package.json` (official plugins move with core). Update `elysia` only within the range
    Temenos declares as a peer dependency.
 5. **Run codemods:** `tmn upgrade --codemods` prints a diff of every file it would change and

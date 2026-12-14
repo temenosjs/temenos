@@ -1,4 +1,4 @@
-# @temenos/smtp
+# @temenosjs/smtp
 
 Sends Temenos mail through any SMTP server (Amazon SES, Mailgun, Postmark, Gmail, your own) with
 [nodemailer](https://nodemailer.com). It implements the `Mail` contract.
@@ -9,10 +9,10 @@ Sends Temenos mail through any SMTP server (Amazon SES, Mailgun, Postmark, Gmail
 tmn add smtp
 ```
 
-or by hand: `bun add @temenos/smtp nodemailer` and `bun add -d @types/nodemailer`.
+or by hand: `bun add @temenosjs/smtp nodemailer` and `bun add -d @types/nodemailer`.
 
 ```ts
-import { smtp } from '@temenos/smtp'
+import { smtp } from '@temenosjs/smtp'
 
 export const app = createApp().use(smtp({ from: 'Library <library@example.com>' })).use(loanModule)
 ```

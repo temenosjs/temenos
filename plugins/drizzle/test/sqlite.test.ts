@@ -16,7 +16,7 @@ const providerOf = async (
   return provider
 }
 
-describe.each(KINDS)('@temenos/drizzle/sqlite on %s', (kind) => {
+describe.each(KINDS)('@temenosjs/drizzle/sqlite on %s', (kind) => {
   const concurrent = kind !== 'bun-memory' // one connection: transactions run one at a time
   const total = async (db: Awaited<ReturnType<typeof makeSqlite>>['db']) =>
     Number((await db.select({ n: count() }).from(members))[0]?.n)

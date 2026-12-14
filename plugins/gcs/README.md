@@ -1,4 +1,4 @@
-# @temenos/gcs
+# @temenosjs/gcs
 
 Stores Temenos files in a [Google Cloud Storage](https://cloud.google.com/storage) bucket through its JSON API
 (no SDK). It implements the `Storage` contract.
@@ -10,7 +10,7 @@ tmn add gcs
 ```
 
 ```ts
-import { gcs } from '@temenos/gcs'
+import { gcs } from '@temenosjs/gcs'
 
 export const app = createApp().use(gcs({ bucket: 'library-files' })).use(loanModule)
 ```

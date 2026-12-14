@@ -11,7 +11,7 @@ const reachable = await fetch(`${URL}/health`, { signal: AbortSignal.timeout(100
 )
 if (reachable) process.env.MEILISEARCH_API_KEY = KEY
 
-describe.skipIf(!reachable)('@temenos/meilisearch against a real Meilisearch', () => {
+describe.skipIf(!reachable)('@temenosjs/meilisearch against a real Meilisearch', () => {
   searchContract('meilisearch', () =>
     startProvider(
       meilisearch({ url: URL, prefix: `t${Math.random().toString(36).slice(2, 7)}-` }),

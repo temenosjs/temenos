@@ -47,7 +47,7 @@ let through. Answer a webhook quickly and do slow work in a job.
 ## Good to know
 
 - Remembered deliveries are kept in memory, per process and per route. With two instances a replay
-  that reaches the other one is not caught, unless `@temenos/redis` is installed (see [cache](cache.md)):
+  that reaches the other one is not caught, unless `@temenosjs/redis` is installed (see [cache](cache.md)):
   then deliveries are remembered there. A Redis that is down falls back to the instance's memory.
 - The raw body is read before validation. A valid signature on invalid JSON is `400`.
 
@@ -60,4 +60,4 @@ let through. Answer a webhook quickly and do slow work in a job.
 | `401 WEBHOOK_REPLAYED` on the provider's retry | The first attempt answered `2xx` | That is a delivery already handled; nothing to fix |
 | App will not start: `the secret is empty` | The environment variable is not set | Set it |
 
-Taking payments? `@temenos/stripe` and `@temenos/razorpay` mount and verify this route for you: see [payments](./payments.md).
+Taking payments? `@temenosjs/stripe` and `@temenosjs/razorpay` mount and verify this route for you: see [payments](./payments.md).

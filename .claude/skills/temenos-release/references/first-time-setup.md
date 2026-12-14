@@ -4,9 +4,9 @@ Do these with the user; steps marked (user) need their accounts and can't be don
 
 ## 1. Names
 
-- Check availability: `npm view temenos` (E404 = free), `npm view @temenos/drizzle`.
-- (user) Create the npm organization `temenos` on npmjs.com (gives the `@temenos` scope).
-  If taken, discuss alternatives (e.g. `@temenosjs`) and record an ADR; update all package names.
+- Check availability: `npm view temenos` (E404 = free), `npm view @temenosjs/drizzle`.
+- (user) Create the npm organization `temenosjs` on npmjs.com (gives the `@temenosjs` scope).
+  The `@temenos` scope belongs to another account, which is why the plugins are under `@temenosjs` (ADR-089).
 - Reserve the unscoped name early with a placeholder **only if the user approves**:
   `temenos@0.0.0` containing a README ("in development") — publishing rules above apply.
 - (user) GitHub org/repo; optional docs domain.
@@ -30,7 +30,7 @@ packages are private by default without `access: public`).
 bunx changeset init
 ```
 `.changeset/config.json`: `"access": "public"`, `"baseBranch": "main"`, link `temenos` and
-`@temenos/*` with `fixed` or `linked` groups per the versioning policy (core + official plugins
+`@temenosjs/*` with `fixed` or `linked` groups per the versioning policy (core + official plugins
 share majors).
 
 ## 5. CI release workflow (`.github/workflows/release.yml`)

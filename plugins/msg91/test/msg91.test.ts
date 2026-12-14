@@ -37,7 +37,7 @@ const send = async (message: Parameters<typeof sms.send>[0]) => {
   return outcome
 }
 
-describe('@temenos/msg91', () => {
+describe('@temenosjs/msg91', () => {
   it('posts a flow with the mapped template id, the number without +, and the variables', async () => {
     const result = await send({
       to: '+919876543210',
@@ -74,7 +74,7 @@ describe('@temenos/msg91', () => {
   })
 })
 
-smsContract('@temenos/msg91', async () => {
+smsContract('@temenosjs/msg91', async () => {
   const { provider, stop } = await startProvider(
     msg91({ templates: { 'due-reminder': 'tpl_123' } }),
     Sms,

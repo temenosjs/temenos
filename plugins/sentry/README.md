@@ -1,14 +1,14 @@
-# @temenos/sentry
+# @temenosjs/sentry
 
 Sends unexpected errors to Sentry: every 500, a failed job and a failed event listener, with the
 request id (tag) and the user id.
 
 ```bash
-bun add @temenos/sentry
+bun add @temenosjs/sentry
 ```
 
 ```ts
-import { sentry } from '@temenos/sentry'
+import { sentry } from '@temenosjs/sentry'
 
 export const app = createApp().use(sentry({ release: env.GIT_SHA })).use(loanModule) // SENTRY_DSN
 ```

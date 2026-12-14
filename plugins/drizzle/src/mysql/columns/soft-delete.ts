@@ -7,7 +7,7 @@ import { datetime } from 'drizzle-orm/mysql-core'
  *
  * @example
  * import { int, mysqlTable, varchar } from 'drizzle-orm/mysql-core'
- * import { softDelete } from '@temenos/drizzle/mysql/columns'
+ * import { softDelete } from '@temenosjs/drizzle/mysql/columns'
  *
  * export const members = mysqlTable('members', {
  *   id: int('id').autoincrement().primaryKey(),

@@ -159,7 +159,7 @@ let cronId = 0
  * Runs `handler` on a schedule, once across all instances of the app. Add the result with `.use()`.
  * The expression has 5 fields (minute hour day month weekday), or 6 with seconds first.
  *
- * With a queue plugin (`@temenos/pg-boss`) the queue schedules it, so each occurrence runs once and
+ * With a queue plugin (`@temenosjs/pg-boss`) the queue schedules it, so each occurrence runs once and
  * a failure is retried. Without one, every instance keeps its own timer and takes a Postgres
  * advisory lock for the occurrence: one runs it and the others skip, as long as their clocks agree
  * to within a few seconds. A run longer than the interval makes the next occurrence skip.

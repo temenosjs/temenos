@@ -208,7 +208,7 @@ async function seed(ctx: CommandContext) {
   if (usesPrisma(root))
     throw new CliError(
       'NOT_SUPPORTED',
-      "'tmn db seed' runs defineSeed() seeds from @temenos/drizzle. With Prisma, write a script that uses your client and run it with 'bun run'.",
+      "'tmn db seed' runs defineSeed() seeds from @temenosjs/drizzle. With Prisma, write a script that uses your client and run it with 'bun run'.",
     )
   const file =
     typeof ctx.flags.file === 'string'
@@ -217,7 +217,7 @@ async function seed(ctx: CommandContext) {
   if (!existsSync(file))
     throw new CliError(
       'NO_SEED',
-      `${relative(root, file)} does not exist. Create it and export seeds made with defineSeed() from '@temenos/drizzle'.`,
+      `${relative(root, file)} does not exist. Create it and export seeds made with defineSeed() from '@temenosjs/drizzle'.`,
     )
   const result = await inspectApp<{ ran: string[] }>(root, file, 'seed')
   ctx.print(

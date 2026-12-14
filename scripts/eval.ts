@@ -20,7 +20,7 @@ const ADMIN_URL =
 const withDatabase = (name: string) => ADMIN_URL.replace(/\/[^/]+$/, `/${name}`)
 const PACKAGES = [
   ['temenos', 'packages/temenos'],
-  ...readdirSync(join(REPO, 'plugins')).map((p) => [`@temenos/${p}`, `plugins/${p}`] as const),
+  ...readdirSync(join(REPO, 'plugins')).map((p) => [`@temenosjs/${p}`, `plugins/${p}`] as const),
 ] as const
 
 async function sh(cmd: string[], cwd: string, env: Record<string, string> = {}) {
@@ -62,7 +62,7 @@ async function prepare(dir: string) {
     const packed = await sh(['bun', 'pm', 'pack', '--destination', scratch], join(REPO, path))
     if (packed.code !== 0) throw new Error(`pack ${name} failed:\n${packed.text}`)
     const file = readdirSync(scratch).find((f) => f.endsWith('.tgz')) as string
-    const target = `${name.replace('@temenos/', 'temenos-').replace(/^temenos$/, 'temenos-core')}.tgz`
+    const target = `${name.replace('@temenosjs/', 'temenos-').replace(/^temenos$/, 'temenos-core')}.tgz`
     await cp(join(scratch, file), join(tarballs, target))
     await rm(scratch, { recursive: true })
     overrides[name] = `file:./tarballs/${target}`

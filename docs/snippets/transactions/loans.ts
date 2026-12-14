@@ -1,4 +1,4 @@
-import { drizzle } from '@temenos/drizzle'
+import { drizzle } from '@temenosjs/drizzle'
 import { SQL } from 'bun'
 import { and, eq } from 'drizzle-orm'
 import { drizzle as drizzleClient } from 'drizzle-orm/bun-sql'

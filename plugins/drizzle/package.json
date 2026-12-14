@@ -1,5 +1,5 @@
 {
-  "name": "@temenos/drizzle",
+  "name": "@temenosjs/drizzle",
   "version": "0.0.0",
   "description": "Drizzle ORM database plugin for Temenos",
   "keywords": [

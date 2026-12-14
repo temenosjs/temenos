@@ -77,7 +77,7 @@ docker compose up -d   # Postgres + Redis for e2e fixtures
 ```markdown
 ---
 "temenos": minor
-"@temenos/drizzle": patch
+"@temenosjs/drizzle": patch
 ---
 
 Add `errors({...})` with typed codes in Eden clients and automatic OpenAPI documentation.

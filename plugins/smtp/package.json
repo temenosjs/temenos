@@ -1,5 +1,5 @@
 {
-  "name": "@temenos/smtp",
+  "name": "@temenosjs/smtp",
   "version": "0.0.0",
   "description": "SMTP email provider for Temenos (any mail server)",
   "keywords": [

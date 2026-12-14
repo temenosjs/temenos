@@ -9,7 +9,7 @@ import { currentUser } from 'temenos'
  *
  * @example
  * import { int, mysqlTable, varchar } from 'drizzle-orm/mysql-core'
- * import { audited, timestamps } from '@temenos/drizzle/mysql/columns'
+ * import { audited, timestamps } from '@temenosjs/drizzle/mysql/columns'
  *
  * export const loans = mysqlTable('loans', {
  *   id: int('id').autoincrement().primaryKey(),

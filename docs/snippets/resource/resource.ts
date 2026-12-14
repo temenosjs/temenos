@@ -1,5 +1,5 @@
-import { drizzle, resource } from '@temenos/drizzle'
-import { softDelete, timestamps, version } from '@temenos/drizzle/columns'
+import { drizzle, resource } from '@temenosjs/drizzle'
+import { softDelete, timestamps, version } from '@temenosjs/drizzle/columns'
 import { SQL } from 'bun'
 import { drizzle as drizzleClient } from 'drizzle-orm/bun-sql'
 import { boolean, integer, pgTable, serial, text } from 'drizzle-orm/pg-core'

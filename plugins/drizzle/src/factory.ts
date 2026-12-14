@@ -64,7 +64,7 @@ export interface Factory<Row> {
  * which is how `testApp({ database: 'rollback' })` undoes them.
  *
  * @example
- * import { defineFactory } from '@temenos/drizzle'
+ * import { defineFactory } from '@temenosjs/drizzle'
  *
  * export const memberFactory = defineFactory(db, members, ({ seq, fake }) => ({
  *   email: fake.email(),

@@ -1,5 +1,5 @@
 {
-  "name": "@temenos/sqs",
+  "name": "@temenosjs/sqs",
   "version": "0.0.0",
   "description": "Amazon SQS queue provider for Temenos",
   "keywords": [

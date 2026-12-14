@@ -39,7 +39,7 @@ export function usesMongo(root: string): boolean {
     const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
       dependencies?: Record<string, string>
     }
-    return '@temenos/mongodb' in (pkg.dependencies ?? {})
+    return '@temenosjs/mongodb' in (pkg.dependencies ?? {})
   } catch {
     return false
   }
@@ -51,7 +51,7 @@ export function usesKysely(root: string): boolean {
     const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
       dependencies?: Record<string, string>
     }
-    return '@temenos/kysely' in (pkg.dependencies ?? {})
+    return '@temenosjs/kysely' in (pkg.dependencies ?? {})
   } catch {
     return false
   }

@@ -21,7 +21,7 @@ if (!reachable) console.warn('RabbitMQ tests skipped: run `docker compose up -d 
 const prefix = `t${Date.now().toString(36)}`
 const open = () => startProvider(rabbitmq({ url: URL, prefix, concurrency: 5 }), Queue)
 
-describe.skipIf(!reachable)('@temenos/rabbitmq', () => {
+describe.skipIf(!reachable)('@temenosjs/rabbitmq', () => {
   it('cancel says RabbitMQ cannot, and names the queues that can', async () => {
     const { provider, stop } = await open()
     await expect(provider.cancel('k')).rejects.toThrow('cannot take a waiting message back')
@@ -103,7 +103,7 @@ describe('delay ladder', () => {
 })
 
 if (reachable) {
-  queueContract('@temenos/rabbitmq', async () => {
+  queueContract('@temenosjs/rabbitmq', async () => {
     const { provider, stop } = await open()
     return { provider, stop, features: { cancel: false } }
   })

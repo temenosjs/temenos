@@ -50,7 +50,7 @@
 
 - Files: kebab-case. Exports: camelCase functions, PascalCase types/schemas/contracts.
 - Error codes: SCREAMING_SNAKE_CASE. Event names: `module.thing.happened` (dot.case).
-- Plugin packages: `@temenos/<name>`; plugin `name` field = `<name>`.
+- Plugin packages: `@temenosjs/<name>`; plugin `name` field = `<name>`.
 
 ## Package.json (core)
 

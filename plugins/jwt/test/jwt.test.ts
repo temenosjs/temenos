@@ -14,7 +14,7 @@ const call = (path: string, token?: string) =>
 const token = (claims: Record<string, unknown>, secret = SECRET) =>
   sign({ sub: 'u-1', ...claims } as never, { secret })
 
-describe('@temenos/jwt', () => {
+describe('@temenosjs/jwt', () => {
   it('a signed token logs the user in', async () => {
     const res = await call('/members/me', await token({}))
     expect(res.status).toBe(200)

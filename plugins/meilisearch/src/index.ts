@@ -61,7 +61,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
  *
  * @example
  * // src/app.ts
- * import { meilisearch } from '@temenos/meilisearch'
+ * import { meilisearch } from '@temenosjs/meilisearch'
  *
  * export const app = createApp().use(meilisearch({ prefix: 'library-' })).use(bookModule)
  */

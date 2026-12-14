@@ -132,18 +132,18 @@ export function packageJson(name: string, a: NewAnswers): string {
     '@sinclair/typebox': '^0.34',
   }
   if (a.database !== 'none') {
-    dependencies['@temenos/drizzle'] = PACKAGE_VERSION
+    dependencies['@temenosjs/drizzle'] = PACKAGE_VERSION
     dependencies['drizzle-orm'] = '^0.45'
   }
   if (a.database === 'mysql') dependencies.mysql2 = '^3'
   if (a.auth === 'better-auth') {
-    dependencies['@temenos/better-auth'] = PACKAGE_VERSION
+    dependencies['@temenosjs/better-auth'] = PACKAGE_VERSION
     dependencies['better-auth'] = '^1.7'
   }
-  if (a.auth === 'jwt') dependencies['@temenos/jwt'] = PACKAGE_VERSION
-  if (a.queue !== 'none') dependencies[`@temenos/${a.queue}`] = PACKAGE_VERSION
-  if (a.cache === 'redis') dependencies['@temenos/redis'] = PACKAGE_VERSION
-  if (a.mail === 'resend') dependencies['@temenos/resend'] = PACKAGE_VERSION
+  if (a.auth === 'jwt') dependencies['@temenosjs/jwt'] = PACKAGE_VERSION
+  if (a.queue !== 'none') dependencies[`@temenosjs/${a.queue}`] = PACKAGE_VERSION
+  if (a.cache === 'redis') dependencies['@temenosjs/redis'] = PACKAGE_VERSION
+  if (a.mail === 'resend') dependencies['@temenosjs/resend'] = PACKAGE_VERSION
   if (a.validation === 'zod') dependencies.zod = '^4'
   const sorted = Object.fromEntries(
     Object.entries(dependencies).sort(([x], [y]) => x.localeCompare(y)),

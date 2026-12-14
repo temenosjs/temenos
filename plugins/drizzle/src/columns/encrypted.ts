@@ -11,7 +11,7 @@ import { decrypt, encrypt } from 'temenos/crypto'
  *
  * @example
  * import { pgTable, serial, text } from 'drizzle-orm/pg-core'
- * import { encrypted } from '@temenos/drizzle/columns'
+ * import { encrypted } from '@temenosjs/drizzle/columns'
  *
  * export const members = pgTable('members', {
  *   id: serial('id').primaryKey(),

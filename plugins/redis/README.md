@@ -1,13 +1,13 @@
-# @temenos/redis
+# @temenosjs/redis
 
 Keeps the Temenos cache in Redis, shared by every instance of your app.
 
 ```bash
-bun add @temenos/redis
+bun add @temenosjs/redis
 ```
 
 ```ts
-import { redis } from '@temenos/redis'
+import { redis } from '@temenosjs/redis'
 
 export const app = createApp().use(redis({ optional: true })).use(loanModule)
 ```

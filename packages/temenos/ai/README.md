@@ -23,7 +23,7 @@ Rules for every file here:
 - Never publish, deploy, drop data or run destructive migrations without the user's confirmation.
 - Examples use books, members, loans and fines.
 
-`test/ai-kit.test.ts` keeps the kit honest: every `tmn` command and flag, `@temenos/*` package,
+`test/ai-kit.test.ts` keeps the kit honest: every `tmn` command and flag, `@temenosjs/*` package,
 `temenos/...` import path and contract suite the kit names must exist, and the `tmn new` line of
 the new-app skill is run. Change the API, change the kit, and that test tells you what you missed.
 `llms.txt` and `llms-full.txt` sit next to this folder in the package: generated from `docs/guides` at build time by

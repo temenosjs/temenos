@@ -28,7 +28,7 @@ const providerOf = async () => {
   return provider
 }
 
-describe.skipIf(!reachable)('@temenos/drizzle/mysql: errors', () => {
+describe.skipIf(!reachable)('@temenosjs/drizzle/mysql: errors', () => {
   beforeEach(resetTables)
 
   it('a duplicate email: 409 DUPLICATE naming the field, never the value', async () => {
@@ -88,7 +88,7 @@ describe.skipIf(!reachable)('@temenos/drizzle/mysql: errors', () => {
   })
 })
 
-describe.skipIf(!reachable)('@temenos/drizzle/mysql: transactions', () => {
+describe.skipIf(!reachable)('@temenosjs/drizzle/mysql: transactions', () => {
   beforeEach(resetTables)
   const count = async () =>
     Number(
@@ -126,7 +126,7 @@ describe.skipIf(!reachable)('@temenos/drizzle/mysql: transactions', () => {
   })
 })
 
-describe.skipIf(!reachable)('@temenos/drizzle/mysql: tryLock', () => {
+describe.skipIf(!reachable)('@temenosjs/drizzle/mysql: tryLock', () => {
   it('lets one holder run while another asks, then frees the lock', async () => {
     const { tryLock } = await providerOf()
     if (!tryLock) throw new Error('no tryLock')
@@ -155,7 +155,7 @@ describe.skipIf(!reachable)('@temenos/drizzle/mysql: tryLock', () => {
   })
 })
 
-describe.skipIf(!reachable)('@temenos/drizzle/mysql: outbox and files', () => {
+describe.skipIf(!reachable)('@temenosjs/drizzle/mysql: outbox and files', () => {
   beforeEach(resetTables)
 
   it('stores, claims, retries, completes and fails entries', async () => {
@@ -242,7 +242,7 @@ describe.skipIf(!reachable)('@temenos/drizzle/mysql: outbox and files', () => {
   })
 })
 
-describe.skipIf(!reachable)('@temenos/drizzle/mysql: resource() and columns', () => {
+describe.skipIf(!reachable)('@temenosjs/drizzle/mysql: resource() and columns', () => {
   beforeEach(resetTables)
 
   it('creates, reads, updates (version and updatedAt), lists with search, soft-deletes', async () => {

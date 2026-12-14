@@ -126,7 +126,7 @@ const caught = (work: () => PromiseLike<unknown>) =>
   )
 
 for (const driver of drivers) {
-  describe.skipIf(!reachable || !!driver.skip)(`@temenos/drizzle over ${driver.name}`, () => {
+  describe.skipIf(!reachable || !!driver.skip)(`@temenosjs/drizzle over ${driver.name}`, () => {
     const { db, close } = driver.make()
     const app = createApp().use(drizzle(db, { outbox }))
     const provider = async () => {

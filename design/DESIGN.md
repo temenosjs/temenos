@@ -16,7 +16,7 @@ structure and production defaults (errors, validation, auth, docs, security, job
 the code stays plain TypeScript and Elysia stays visible underneath.
 
 - Name: **Temenos** (Greek: the walled precinct around a temple — the structure built around Elysia).
-- npm: `temenos` (core + CLI), `@temenos/*` (official plugins), `temenos-plugin-*` (community).
+- npm: `temenos` (core + CLI), `@temenosjs/*` (official plugins), `temenos-plugin-*` (community).
 - CLI binaries: `temenos` and `tmn`.
 - Runtime: **Bun only** (`engines.bun >= 1.2`). Node support is out of scope until requested.
 - License: **MIT**.
@@ -45,14 +45,14 @@ the code stays plain TypeScript and Elysia stays visible underneath.
 | Group | Exports (from `temenos` unless noted) |
 |---|---|
 | App | `createApp`, `env` (`defineEnv`) |
-| HTTP | `routes`, `t` (Elysia's `t` + extras); `verifyWebhook` (the `webhook` route option); `resource` (from `@temenos/drizzle`) |
+| HTTP | `routes`, `t` (Elysia's `t` + extras); `verifyWebhook` (the `webhook` route option); `resource` (from `@temenosjs/drizzle`) |
 | Errors | `errors`, `HttpException`, all built-in exceptions, `HttpStatus` |
-| Events | `event`, `emit`, `on`; `outboxTable` (from `@temenos/drizzle`) |
+| Events | `event`, `emit`, `on`; `outboxTable` (from `@temenosjs/drizzle`) |
 | Jobs | `job`, `queue` (`add`, `cancel`), `cron` |
 | Mail | `mail` (`send`, `queue`), `mailTemplate` |
 | SMS | `sms` (`send`, `queue`) |
-| Files | `storage` (`put`, `keep`, `get`, `delete`, `signedUrl`, `presignUpload`); `filesTable` (from `@temenos/drizzle`) |
-| Data | `database`, `transaction`; `listQuery` (from `temenos/schemas`); `fromTable`, `paginate`, `resource` (from `@temenos/drizzle`) |
+| Files | `storage` (`put`, `keep`, `get`, `delete`, `signedUrl`, `presignUpload`); `filesTable` (from `@temenosjs/drizzle`) |
+| Data | `database`, `transaction`; `listQuery` (from `temenos/schemas`); `fromTable`, `paginate`, `resource` (from `@temenosjs/drizzle`) |
 | Background | `event`, `emit`, `on`, `job`, `cron`, `queue` |
 | Search | `defineIndex`, `search` (`query`, `upsert`, `remove`), `indexOn`, `removeOn` |
 | Realtime | `defineChannel`, `realtime` (`publish`, `stream`): Server-Sent Events to browsers |
@@ -64,7 +64,7 @@ the code stays plain TypeScript and Elysia stays visible underneath.
 | Schemas | `temenos/schemas`: `Phone`, `Email`, `Url`, `IdParam`, `Pagination`, `DateRange`, `Money`, `rupees`, `formatMoney`, `paginated`, `listQuery`, `StoredFile` |
 | Crypto | `temenos/crypto`: `hash`, `verify`, `encrypt`, `decrypt`, `reencrypt` (keys: `ENCRYPTION_KEY`, `ENCRYPTION_KEYS_PREVIOUS`) |
 | Time | `temenos/time`: `localDay`, `localHour`, `formatLocal`, `addMinutes`, `hoursUntil`, `hoursBefore`, `isOnTheHour` |
-| Testing | `temenos/testing`: `testApp`, `testModule`, `testPlugin`; `defineFactory`, `defineSeed` (from `@temenos/drizzle`) |
+| Testing | `temenos/testing`: `testApp`, `testModule`, `testPlugin`; `defineFactory`, `defineSeed` (from `@temenosjs/drizzle`) |
 | CLI config | `temenos/cli`: `defineProjectConfig` |
 
 Anything not in this table is internal. Adding a public export requires an ADR.
@@ -208,7 +208,7 @@ Plus every normal Elysia option (`body`, `query`, `params`, `response`, `detail`
 
 ### `resource(table, options)`
 
-CRUD in one call, from `@temenos/drizzle` (it queries a Drizzle table, so it is not in core —
+CRUD in one call, from `@temenosjs/drizzle` (it queries a Drizzle table, so it is not in core —
 ADR-028, ADR-031). Lives in `*.routes.ts`.
 
 ```ts
@@ -339,7 +339,7 @@ Thrown errors are **not** discovered by scanning code. Modules list them once.
   rules, errors reported in `fields`),
   `listQuery(schema, { filter, sort, search, range })` (allowlisted `?filter[x]=`, `?sort=-createdAt`),
   `paginated(schema)` → `{ data, meta: { page, limit, total, totalPages } }`.
-  `fromTable(table, { mode, omit, overrides })` (via `drizzle-typebox`) is in `@temenos/drizzle`:
+  `fromTable(table, { mode, omit, overrides })` (via `drizzle-typebox`) is in `@temenosjs/drizzle`:
   core stays free of any ORM (ADR-024, ADR-028).
 - Schema flags: `pii: true` (redact in logs/error reports, include in data export/deletion),
   `encrypt: true` (encrypted at rest via `encrypted()` column), `secret: true` (env).
@@ -349,7 +349,7 @@ Thrown errors are **not** discovered by scanning code. Modules list them once.
 ## 11. Data
 
 Database plugin contract (`Database`): client, `transaction`, `ping`, error classifier, migrate.
-Providers: **Drizzle** (`@temenos/drizzle`; Postgres, with MySQL and SQLite/Turso via `/mysql`, `/sqlite`; any Drizzle Postgres client, so Neon, Supabase and PlanetScale's Postgres work), **Prisma** (`@temenos/prisma`), **Kysely** (`@temenos/kysely`) and **MongoDB** (`@temenos/mongodb`, contract only: no `resource()`, migrations or foreign-key errors) (ADR-078, ADR-079). Features that need Postgres degrade with a plain message in `tmn doctor`.
+Providers: **Drizzle** (`@temenosjs/drizzle`; Postgres, with MySQL and SQLite/Turso via `/mysql`, `/sqlite`; any Drizzle Postgres client, so Neon, Supabase and PlanetScale's Postgres work), **Prisma** (`@temenosjs/prisma`), **Kysely** (`@temenosjs/kysely`) and **MongoDB** (`@temenosjs/mongodb`, contract only: no `resource()`, migrations or foreign-key errors) (ADR-078, ADR-079). Features that need Postgres degrade with a plain message in `tmn doctor`.
 
 ```ts
 // src/database/db.ts
@@ -359,15 +359,15 @@ export const db = database(drizzle({ client: new SQL(env.DATABASE_URL), schema }
 - `database()` makes `db` **transaction-aware**: inside `transaction()`, `db` uses the transaction.
 - `database(primary, { replica })` (ADR-078, approved 2026-12-12) adds a read replica: outside `transaction()`, queries that only read (`select`, `selectDistinct`, `$count`, `query`, `selectFrom`) use `replica` until the request has written (any other call, or `transaction()`), then the primary; no request context means always the primary.
 - `transaction(fn)` nests safely (savepoints) and integrates with the outbox.
-- Column helpers (`@temenos/drizzle/columns`): `timestamps()`, `softDelete()` (auto-filtered),
+- Column helpers (`@temenosjs/drizzle/columns`): `timestamps()`, `softDelete()` (auto-filtered),
   `version()` (optimistic locking), `money()`, `encrypted()`, `audited(table)`.
 - `updateVersioned(table, row, changes)` → `409 STALE_VERSION` on concurrent change (from
-  `@temenos/drizzle/columns`; resolves the app's database with `provider(Database)`).
+  `@temenosjs/drizzle/columns`; resolves the app's database with `provider(Database)`).
 - `notDeleted(table)` filters a hand-written query of a `softDelete()` table; `resource()` and
   `paginate()` filter on their own.
-- `paginate(table, query, { where, filter, sort, search, range })` (from `@temenos/drizzle`) applies
+- `paginate(table, query, { where, filter, sort, search, range })` (from `@temenosjs/drizzle`) applies
   what `listQuery` accepted, hides `softDelete()` rows, and returns the `paginated()` body.
-- Seeds: `defineSeed`; test factories: `defineFactory` — both from `@temenos/drizzle`, which is
+- Seeds: `defineSeed`; test factories: `defineFactory` — both from `@temenosjs/drizzle`, which is
   where code that queries a Drizzle table belongs (ADR-028, ADR-032). Both take the `db` you
   wrapped with `database()`, so their writes join an open `transaction()`.
 - `tmn db generate | migrate | seed | studio` delegate to the provider (drizzle-kit).
@@ -386,8 +386,8 @@ Auth contract (`Auth`): `getSession(request) → { user, session? } | null`, `ro
 when roles do not live on the user), `cookieBased: boolean`. A provider serves its own routes
 (a login handler, `/api/auth/*`) through its plugin's `routes` field (§19), which runs at `.use()`
 time — a contract method could not, because a provider registers on the first request (ADR-036).
-Providers: **Better Auth** (`@temenos/better-auth`, mounts its handler at `/api/auth/*`),
-**JWT** (`@temenos/jwt`), **OAuth sign-in** (`@temenos/oauth`: Google and GitHub, signed-cookie session, the app's `onLogin` makes the user), **API keys** (`@temenos/api-keys`: hashed keys looked up through the app's own `find`; `tmn add api-keys` writes the table). One provider per contract, so these are alternatives. [VERIFY Better Auth's current Elysia integration.]
+Providers: **Better Auth** (`@temenosjs/better-auth`, mounts its handler at `/api/auth/*`),
+**JWT** (`@temenosjs/jwt`), **OAuth sign-in** (`@temenosjs/oauth`: Google and GitHub, signed-cookie session, the app's `onLogin` makes the user), **API keys** (`@temenosjs/api-keys`: hashed keys looked up through the app's own `find`; `tmn add api-keys` writes the table). One provider per contract, so these are alternatives. [VERIFY Better Auth's current Elysia integration.]
 
 - `user` is available and typed in every non-public handler (in public handlers it is `undefined` at run time, typed `undefined` in a public module and `never` on a route-level `public` (ADR-045);
   use `currentUser()` for the optional logged-in user, ADR-002); apps extend the type:
@@ -629,7 +629,7 @@ Rules for the kit:
 ## 23. Packaging (npm)
 
 - Monorepo, Bun workspaces. Packages: `temenos` (core + CLI + subpath exports),
-  `@temenos/<plugin>` for each official plugin.
+  `@temenosjs/<plugin>` for each official plugin.
 - Publish built JS (`bun build --target bun --format esm`) + `.d.ts` (`tsc --emitDeclarationOnly`
   or a library bundler) — not raw `.ts`.
 - `exports` map with `types` first; `files: ["dist"]`; `engines.bun`; `bin: { tmn, temenos }`.

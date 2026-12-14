@@ -49,7 +49,7 @@ async function fail(response: Response, what: string): Promise<never> {
  *
  * @example
  * // src/app.ts
- * import { gcs } from '@temenos/gcs'
+ * import { gcs } from '@temenosjs/gcs'
  *
  * export const app = createApp().use(gcs({ bucket: 'library-files' })).use(loanModule)
  */

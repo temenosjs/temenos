@@ -65,7 +65,7 @@ afterEach(async () => {
 })
 afterAll(() => admin.close())
 
-describe.skipIf(!reachable)('@temenos/redis against a real Redis', () => {
+describe.skipIf(!reachable)('@temenosjs/redis against a real Redis', () => {
   it('stores JSON with a ttl, reads it back, deletes it', async () => {
     const { get } = await start({}, (a) =>
       a.use(
@@ -259,13 +259,13 @@ describe('when Redis is not reachable', () => {
 })
 
 if (reachable) {
-  cacheContract('@temenos/redis', async () => {
+  cacheContract('@temenosjs/redis', async () => {
     const { provider, stop } = await startProvider(redis({ url: URL, prefix: PREFIX }), Cache)
     return { provider, stop }
   })
 }
 
-describe.skipIf(!reachable)('@temenos/redis in /ready', () => {
+describe.skipIf(!reachable)('@temenosjs/redis in /ready', () => {
   it('is listed as healthy while Redis answers', async () => {
     const app = createApp(quiet).use(redis({ url: URL, prefix: PREFIX }))
     const res = await app.handle(new Request('http://localhost/ready'))

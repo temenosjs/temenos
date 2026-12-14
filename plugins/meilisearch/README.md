@@ -1,13 +1,13 @@
-# @temenos/meilisearch
+# @temenosjs/meilisearch
 
 Full-text search for Temenos in [Meilisearch](https://www.meilisearch.com), through its REST API (no SDK).
 
 ```bash
-tmn add meilisearch     # or: bun add @temenos/meilisearch
+tmn add meilisearch     # or: bun add @temenosjs/meilisearch
 ```
 
 ```ts
-import { meilisearch } from '@temenos/meilisearch'
+import { meilisearch } from '@temenosjs/meilisearch'
 
 export const app = createApp().use(meilisearch({ prefix: 'library-' })).use(bookModule)
 ```

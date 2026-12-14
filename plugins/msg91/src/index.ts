@@ -24,7 +24,7 @@ export class Msg91Error extends Error {
  *
  * @example
  * // src/app.ts
- * import { msg91 } from '@temenos/msg91'
+ * import { msg91 } from '@temenosjs/msg91'
  *
  * export const app = createApp()
  *   .use(msg91({ templates: { 'due-reminder': '64f0c0ffee...' } }))

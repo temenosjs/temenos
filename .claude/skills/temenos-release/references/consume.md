@@ -11,7 +11,7 @@ The AI kit is installed by default; from then on, agents in that project follow 
 ## Existing project (moving onto Temenos)
 
 1. Ask which project and confirm it's under version control with a clean tree; work on a branch.
-2. `bun add temenos@<version> @temenos/<plugins>@<version>` (match versions);
+2. `bun add temenos@<version> @temenosjs/<plugins>@<version>` (match versions);
    `elysia` within Temenos's peer range.
 3. `tmn ai install` to add `AGENTS.md`, skills and `llms.txt` references.
 4. Migrate incrementally, one module at a time, following the project structure

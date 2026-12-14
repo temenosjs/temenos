@@ -1,13 +1,13 @@
-# @temenos/stripe
+# @temenosjs/stripe
 
 Take payments for Temenos with Stripe Checkout, on the provider's hosted page, through its REST API (no SDK).
 
 ```bash
-tmn add stripe     # or: bun add @temenos/stripe
+tmn add stripe     # or: bun add @temenosjs/stripe
 ```
 
 ```ts
-import { stripe } from '@temenos/stripe'
+import { stripe } from '@temenosjs/stripe'
 
 export const app = createApp().use(stripe()).use(fineModule)
 ```

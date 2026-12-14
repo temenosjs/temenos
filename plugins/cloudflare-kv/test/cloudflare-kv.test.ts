@@ -86,7 +86,7 @@ const make = (extra: Record<string, unknown> = {}) =>
     ...extra,
   })
 
-describe('@temenos/cloudflare-kv against a stand-in for the KV REST API', () => {
+describe('@temenosjs/cloudflare-kv against a stand-in for the KV REST API', () => {
   cacheContract('cloudflare-kv', () => startProvider(make(), Cache))
 
   it('has no increment: KV has no atomic operations', async () => {

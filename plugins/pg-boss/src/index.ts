@@ -39,7 +39,7 @@ const sendOptions = (retry: JobRetry | undefined) =>
  *
  * @example
  * // src/app.ts
- * import { pgBoss } from '@temenos/pg-boss'
+ * import { pgBoss } from '@temenosjs/pg-boss'
  *
  * export const app = createApp().use(pgBoss({ url: env.DATABASE_URL })).use(loanModule)
  */

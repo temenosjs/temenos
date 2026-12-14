@@ -129,7 +129,7 @@ export function addInMemory(
   if (!state.warnedMemory && process.env.NODE_ENV === 'production') {
     state.warnedMemory = true
     registry.logger.warn(
-      'jobs run from memory only: one that has not run before a crash or restart is lost. Add a queue plugin (for example @temenos/pg-boss) to make jobs durable.',
+      'jobs run from memory only: one that has not run before a crash or restart is lost. Add a queue plugin (for example @temenosjs/pg-boss) to make jobs durable.',
     )
   }
   const attempt = (n: number, wait: number) => {

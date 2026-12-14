@@ -339,9 +339,9 @@ function build(
   const serviceImports: [string, string[]][] = [
     ['drizzle-orm', table.softDelete ? ['and', 'eq'] : ['eq']],
     ['temenos', temenosNames],
-    ['@temenos/drizzle', wanted('list') ? ['paginate', 'type ListQueryValues', 'type Page'] : []],
+    ['@temenosjs/drizzle', wanted('list') ? ['paginate', 'type ListQueryValues', 'type Page'] : []],
     [
-      '@temenos/drizzle/columns',
+      '@temenosjs/drizzle/columns',
       [
         ...(table.softDelete ? ['notDeleted'] : []),
         ...(wanted('update') && table.version ? ['updateVersioned'] : []),
@@ -536,7 +536,7 @@ async function planModule(ctx: CommandContext, name: string): Promise<Plan> {
   const files = new Map<string, string>()
   // schema
   let schema = await readFile(paths.schema, 'utf8')
-  schema = addImport(rel(paths.schema), schema, '@temenos/drizzle', ['fromTable'])
+  schema = addImport(rel(paths.schema), schema, '@temenosjs/drizzle', ['fromTable'])
   schema = `${schema.replace(/\n*$/, '')}\n\n// Ejected from resource(): the schemas it built from the table, now yours to edit.\n${pieces.schema}\n`
   files.set(paths.schema, schema)
   // service
@@ -561,7 +561,7 @@ async function planModule(ctx: CommandContext, name: string): Promise<Plan> {
   let source = routesSource
   const rest = source.slice(spec.call.end)
   source = `${source.slice(0, spec.call.start)}${pieces.routes}${rest.startsWith('.') ? '\n  ' : ''}${rest}`
-  source = removeImport(rel(paths.routes), source, '@temenos/drizzle', ['resource'])
+  source = removeImport(rel(paths.routes), source, '@temenosjs/drizzle', ['resource'])
   const stillUsed = new RegExp(`\\b${spec.table}\\b`).test(source.replace(/^import .*$/gm, ''))
   if (!stillUsed) source = removeImport(rel(paths.routes), source, `./${name}.schema`, [spec.table])
   for (const [from, names] of pieces.routeImports)

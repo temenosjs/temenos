@@ -1,5 +1,5 @@
 ---
-'@temenos/drizzle': patch
+'@temenosjs/drizzle': patch
 ---
 
 `paginate`'s options accept an explicit `undefined` for `filter`, `sort`, `search` and `range`, and

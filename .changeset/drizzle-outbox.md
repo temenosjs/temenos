@@ -1,5 +1,5 @@
 ---
-'@temenos/drizzle': minor
+'@temenosjs/drizzle': minor
 ---
 
 New `outboxTable()` and `drizzle(db, { outbox })`: events emitted inside `transaction()` are stored

@@ -44,7 +44,7 @@ async function fail(response: Response, what: string): Promise<never> {
  *
  * @example
  * // src/app.ts
- * import { azureBlob } from '@temenos/azure-blob'
+ * import { azureBlob } from '@temenosjs/azure-blob'
  *
  * export const app = createApp().use(azureBlob({ container: 'library-files' })).use(loanModule)
  */

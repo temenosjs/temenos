@@ -1,5 +1,5 @@
 {
-  "name": "@temenos/stripe",
+  "name": "@temenosjs/stripe",
   "version": "0.0.0",
   "description": "Stripe Checkout payments for Temenos",
   "keywords": [

@@ -1,4 +1,4 @@
-# @temenos/rabbitmq
+# @temenosjs/rabbitmq
 
 Runs Temenos `job()`s on [RabbitMQ](https://www.rabbitmq.com). It implements the `Queue` contract.
 
@@ -9,7 +9,7 @@ tmn add rabbitmq
 ```
 
 ```ts
-import { rabbitmq } from '@temenos/rabbitmq'
+import { rabbitmq } from '@temenosjs/rabbitmq'
 
 export const app = createApp().use(rabbitmq()).use(loanModule) // RABBITMQ_URL
 ```

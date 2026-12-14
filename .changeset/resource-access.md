@@ -1,5 +1,5 @@
 ---
-'@temenos/drizzle': patch
+'@temenosjs/drizzle': patch
 ---
 
 `resource()` now refuses an `{ owner }` column the table does not have when the app starts, for

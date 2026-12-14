@@ -26,7 +26,7 @@ description: Add or change a feature in an existing Temenos app (Bun + Elysia) t
 ## 3. Implement in this order
 
 1. **Schema** (`*.schema.ts`): columns/tables, input/output schemas, new `errors` entries
-   (one per rule the user can hit), new events. Use the helpers from `@temenos/drizzle/columns`
+   (one per rule the user can hit), new events. Use the helpers from `@temenosjs/drizzle/columns`
    rather than hand-rolling columns: `...timestamps()`, `...softDelete()`, `...version()`,
    `...audited(users)`, `money(...)`, `encrypted(...)`. Rows two people may edit at once get
    `...version()` and are written with `updateVersioned()`.

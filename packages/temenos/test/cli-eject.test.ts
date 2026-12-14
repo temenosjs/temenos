@@ -35,7 +35,7 @@ const run = async (dir: string, ...args: string[]) =>
   JSON.parse((await tmn([...args, '--json'], { cwd: dir })).out) as Json
 const write = (dir: string, path: string, text: string) => writeFile(join(dir, path), text)
 
-const SCHEMA = `import { softDelete, timestamps, version } from '@temenos/drizzle/columns'
+const SCHEMA = `import { softDelete, timestamps, version } from '@temenosjs/drizzle/columns'
 import { pgTable, serial, text } from 'drizzle-orm/pg-core'
 
 export const loans = pgTable('loans', {
@@ -49,7 +49,7 @@ export const loans = pgTable('loans', {
   ...version(),
 })
 `
-const ROUTES = `import { resource } from '@temenos/drizzle'
+const ROUTES = `import { resource } from '@temenosjs/drizzle'
 import { t } from 'temenos'
 import { loans } from './loans.schema'
 

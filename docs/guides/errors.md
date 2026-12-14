@@ -90,7 +90,7 @@ Unexpected errors (every `500`, a failed job, a failed event listener) go to the
 one is installed, with the request id and the user id:
 
 ```ts
-import { sentry } from '@temenos/sentry'
+import { sentry } from '@temenosjs/sentry'
 
 app.use(sentry({ release: env.GIT_SHA })) // SENTRY_DSN; add it first
 ```

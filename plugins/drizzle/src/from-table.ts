@@ -34,7 +34,7 @@ function customColumnSchema(column: unknown): TSchema | undefined {
  * stored as text, and as `t.Any()` otherwise — give those an `overrides` entry.
  *
  * @example
- * import { fromTable } from '@temenos/drizzle'
+ * import { fromTable } from '@temenosjs/drizzle'
  *
  * const Book = fromTable(books)
  * const BookCreate = fromTable(books, {

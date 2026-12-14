@@ -14,7 +14,7 @@ probe.close()
 
 const prefix = () => `t${Math.random().toString(36).slice(2, 8)}:`
 
-describe.skipIf(!reachable)('@temenos/memcached against a real Memcached', () => {
+describe.skipIf(!reachable)('@temenosjs/memcached against a real Memcached', () => {
   cacheContract('memcached', () =>
     startProvider(memcached({ servers: SERVERS, prefix: prefix() }), Cache),
   )

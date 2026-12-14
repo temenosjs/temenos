@@ -6,7 +6,7 @@ import { int } from 'drizzle-orm/mysql-core'
  *
  * @example
  * import { int, mysqlTable, varchar } from 'drizzle-orm/mysql-core'
- * import { version } from '@temenos/drizzle/mysql/columns'
+ * import { version } from '@temenosjs/drizzle/mysql/columns'
  *
  * export const books = mysqlTable('books', {
  *   id: int('id').autoincrement().primaryKey(),

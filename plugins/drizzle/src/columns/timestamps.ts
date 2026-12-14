@@ -7,7 +7,7 @@ import { timestamp } from 'drizzle-orm/pg-core'
  *
  * @example
  * import { pgTable, serial, text } from 'drizzle-orm/pg-core'
- * import { timestamps } from '@temenos/drizzle/columns'
+ * import { timestamps } from '@temenosjs/drizzle/columns'
  *
  * export const books = pgTable('books', {
  *   id: serial('id').primaryKey(),

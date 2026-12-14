@@ -4,7 +4,7 @@ import { app, auth, migrate, signUp } from './fixtures/library'
 const call = (path: string, cookie?: string) =>
   app.handle(new Request(`http://localhost${path}`, { headers: cookie ? { cookie } : {} }))
 
-describe('@temenos/better-auth', () => {
+describe('@temenosjs/better-auth', () => {
   let cookie = ''
   beforeAll(async () => {
     await migrate()

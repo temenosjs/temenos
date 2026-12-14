@@ -7,7 +7,7 @@ import { integer } from 'drizzle-orm/pg-core'
  *
  * @example
  * import { pgTable, serial, text } from 'drizzle-orm/pg-core'
- * import { version } from '@temenos/drizzle/columns'
+ * import { version } from '@temenosjs/drizzle/columns'
  *
  * export const books = pgTable('books', {
  *   id: serial('id').primaryKey(),

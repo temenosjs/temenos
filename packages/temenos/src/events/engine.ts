@@ -114,7 +114,7 @@ function deliverFromMemory(registry: Registry, entries: readonly PendingEvent[])
   if (!state.warnedMemory && process.env.NODE_ENV === 'production') {
     state.warnedMemory = true
     registry.logger.warn(
-      'events are delivered from memory only: one that is not delivered before a crash or restart is lost, and a failed listener is not retried. Add an outbox table (outboxTable() from @temenos/drizzle) to make events durable.',
+      'events are delivered from memory only: one that is not delivered before a crash or restart is lost, and a failed listener is not retried. Add an outbox table (outboxTable() from @temenosjs/drizzle) to make events durable.',
     )
   }
   for (const entry of entries) track(state, runListeners(registry, entry, []))

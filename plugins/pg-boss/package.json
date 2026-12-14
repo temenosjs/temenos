@@ -1,5 +1,5 @@
 {
-  "name": "@temenos/pg-boss",
+  "name": "@temenosjs/pg-boss",
   "version": "0.0.0",
   "description": "Postgres job queue (pg-boss) provider for Temenos",
   "keywords": [

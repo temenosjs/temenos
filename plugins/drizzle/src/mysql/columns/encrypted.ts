@@ -9,7 +9,7 @@ import { decrypt, encrypt } from 'temenos/crypto'
  *
  * @example
  * import { int, mysqlTable, varchar } from 'drizzle-orm/mysql-core'
- * import { encrypted } from '@temenos/drizzle/mysql/columns'
+ * import { encrypted } from '@temenosjs/drizzle/mysql/columns'
  *
  * export const members = mysqlTable('members', {
  *   id: int('id').autoincrement().primaryKey(),

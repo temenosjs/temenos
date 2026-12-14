@@ -26,7 +26,7 @@ export interface BetterAuthInstance {
  * export const auth = createAuth({ database: pool, emailAndPassword: { enabled: true } })
  *
  * // src/app.ts
- * import { betterAuth } from '@temenos/better-auth'
+ * import { betterAuth } from '@temenosjs/better-auth'
  * export const app = createApp().use(betterAuth(auth)).use(memberRoutes)
  */
 export function betterAuth(auth: BetterAuthInstance, options: { prefix?: string } = {}) {

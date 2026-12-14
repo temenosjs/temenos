@@ -7,7 +7,7 @@ import { integer } from 'drizzle-orm/sqlite-core'
  *
  * @example
  * import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
- * import { softDelete } from '@temenos/drizzle/sqlite/columns'
+ * import { softDelete } from '@temenosjs/drizzle/sqlite/columns'
  *
  * export const members = sqliteTable('members', {
  *   id: integer('id').primaryKey({ autoIncrement: true }),

@@ -70,7 +70,7 @@ function fieldsOf(index: IndexDefinition): Field[] {
  *
  * @example
  * // src/app.ts
- * import { typesense } from '@temenos/typesense'
+ * import { typesense } from '@temenosjs/typesense'
  *
  * export const app = createApp().use(typesense({ prefix: 'library-' })).use(bookModule)
  */

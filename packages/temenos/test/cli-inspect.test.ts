@@ -190,23 +190,23 @@ describe('tmn doctor', () => {
     })
   }, 60_000)
 
-  it('warns that state is kept per instance until @temenos/redis is installed', async () => {
+  it('warns that state is kept per instance until @temenosjs/redis is installed', async () => {
     const dir = await library()
     const warned = async () =>
       (await run(dir, 'doctor', '--static')).data.checks.find((c: Json) => c.id === 'shared-state')
     expect(await warned()).toMatchObject({ status: 'warn' })
-    await write(dir, 'package.json', JSON.stringify({ dependencies: { '@temenos/redis': '*' } }))
+    await write(dir, 'package.json', JSON.stringify({ dependencies: { '@temenosjs/redis': '*' } }))
     expect(await warned()).toMatchObject({ status: 'ok' })
     await write(
       dir,
       'package.json',
-      JSON.stringify({ dependencies: { '@temenos/memcached': '*' } }),
+      JSON.stringify({ dependencies: { '@temenosjs/memcached': '*' } }),
     )
     expect(await warned()).toMatchObject({ status: 'ok' })
     await write(
       dir,
       'package.json',
-      JSON.stringify({ dependencies: { '@temenos/cloudflare-kv': '*' } }),
+      JSON.stringify({ dependencies: { '@temenosjs/cloudflare-kv': '*' } }),
     )
     expect(await warned()).toMatchObject({
       status: 'warn',
@@ -230,7 +230,11 @@ describe('tmn doctor', () => {
       status: 'error',
       message: expect.stringContaining('tmn add stripe'),
     })
-    await write(dir, 'package.json', JSON.stringify({ dependencies: { '@temenos/razorpay': '*' } }))
+    await write(
+      dir,
+      'package.json',
+      JSON.stringify({ dependencies: { '@temenosjs/razorpay': '*' } }),
+    )
     expect(await providers()).toMatchObject({ status: 'ok' })
     await write(
       dir,
@@ -244,7 +248,7 @@ describe('tmn doctor', () => {
     await write(
       dir,
       'package.json',
-      JSON.stringify({ dependencies: { '@temenos/razorpay': '*', '@temenos/typesense': '*' } }),
+      JSON.stringify({ dependencies: { '@temenosjs/razorpay': '*', '@temenosjs/typesense': '*' } }),
     )
     expect(await providers()).toMatchObject({ status: 'ok' })
     await write(

@@ -16,7 +16,7 @@ structure and production defaults (errors, validation, auth, docs, security, job
 the code stays plain TypeScript and Elysia stays visible underneath.
 
 - Name: **Temenos** (Greek: the walled precinct around a temple — the structure built around Elysia).
-- npm: `temenos` (core + CLI), `@temenos/*` (official plugins), `temenos-plugin-*` (community).
+- npm: `temenos` (core + CLI), `@temenosjs/*` (official plugins), `temenos-plugin-*` (community).
 - CLI binaries: `temenos` and `tmn`.
 - Runtime: **Bun only** (`engines.bun >= 1.2`). Node support is out of scope until requested.
 - License: **MIT**.
@@ -325,7 +325,7 @@ Thrown errors are **not** discovered by scanning code. Modules list them once.
 ## 11. Data
 
 Database plugin contract (`Database`): client, `transaction`, `ping`, error classifier, migrate.
-First provider: **Drizzle** (`@temenos/drizzle`). Later: Prisma, Kysely.
+First provider: **Drizzle** (`@temenosjs/drizzle`). Later: Prisma, Kysely.
 
 ```ts
 // src/database/db.ts
@@ -334,7 +334,7 @@ export const db = database(drizzle({ client: new SQL(env.DATABASE_URL), schema }
 
 - `database()` makes `db` **transaction-aware**: inside `transaction()`, `db` uses the transaction.
 - `transaction(fn)` nests safely (savepoints) and integrates with the outbox.
-- Column helpers (`@temenos/drizzle/columns`): `timestamps()`, `softDelete()` (auto-filtered),
+- Column helpers (`@temenosjs/drizzle/columns`): `timestamps()`, `softDelete()` (auto-filtered),
   `version()` (optimistic locking), `money()`, `encrypted()`, `audited(table)`.
 - `updateVersioned(table, row, changes)` → `409 STALE_VERSION` on concurrent change.
 - `paginate(table, query, { where })` applies listQuery filters/sort/search/pagination.
@@ -347,8 +347,8 @@ export const db = database(drizzle({ client: new SQL(env.DATABASE_URL), schema }
 
 Auth contract (`Auth`): `getSession(request) → { user, session } | null`, `roles(user)`,
 `mount` (auth routes), `cookieBased: boolean`.
-Providers: **Better Auth** (`@temenos/better-auth`, mounts its handler at `/api/auth/*`),
-**JWT** (`@temenos/jwt`). [VERIFY Better Auth's current Elysia integration.]
+Providers: **Better Auth** (`@temenosjs/better-auth`, mounts its handler at `/api/auth/*`),
+**JWT** (`@temenosjs/jwt`). [VERIFY Better Auth's current Elysia integration.]
 
 - `user` is available and typed in every non-public handler (in public handlers it is `undefined`;
   use `currentUser()` for the optional logged-in user, ADR-002); apps extend the type:
@@ -558,7 +558,7 @@ Rules for the kit:
 ## 23. Packaging (npm)
 
 - Monorepo, Bun workspaces. Packages: `temenos` (core + CLI + subpath exports),
-  `@temenos/<plugin>` for each official plugin.
+  `@temenosjs/<plugin>` for each official plugin.
 - Publish built JS (`bun build --target bun --format esm`) + `.d.ts` (`tsc --emitDeclarationOnly`
   or a library bundler) — not raw `.ts`.
 - `exports` map with `types` first; `files: ["dist"]`; `engines.bun`; `bin: { tmn, temenos }`.

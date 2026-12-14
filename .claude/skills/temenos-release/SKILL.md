@@ -1,6 +1,6 @@
 ---
 name: temenos-release
-description: Release the Temenos framework and its @temenos plugins to npm - reserving names, versioning with Changesets, building, verifying tarballs, prerelease and stable publishing with provenance, post-release checks, and installing the published packages into the user's own project. Use when asked to publish, release, cut a version, set up npm publishing, or switch a project to the published Temenos packages.
+description: Release the Temenos framework and its @temenosjs plugins to npm - reserving names, versioning with Changesets, building, verifying tarballs, prerelease and stable publishing with provenance, post-release checks, and installing the published packages into the user's own project. Use when asked to publish, release, cut a version, set up npm publishing, or switch a project to the published Temenos packages.
 ---
 
 # Releasing Temenos

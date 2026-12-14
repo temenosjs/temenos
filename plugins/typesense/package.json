@@ -1,5 +1,5 @@
 {
-  "name": "@temenos/typesense",
+  "name": "@temenosjs/typesense",
   "version": "0.0.0",
   "description": "Typesense search provider for Temenos",
   "keywords": [

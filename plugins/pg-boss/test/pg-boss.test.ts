@@ -68,7 +68,7 @@ afterAll(async () => {
   await client.close()
 })
 
-describe.skipIf(!reachable)('@temenos/pg-boss on Postgres', () => {
+describe.skipIf(!reachable)('@temenosjs/pg-boss on Postgres', () => {
   it('runs a job added from a route, once', async () => {
     const seen: number[] = []
     const { post } = start((p) => void seen.push(p.n))
@@ -137,7 +137,7 @@ describe.skipIf(!reachable)('@temenos/pg-boss on Postgres', () => {
 })
 
 if (reachable) {
-  queueContract('@temenos/pg-boss', async () => {
+  queueContract('@temenosjs/pg-boss', async () => {
     const { provider, stop } = await startProvider(
       pgBoss({ url: URL, schema: `${SCHEMA}_contract`, pollSeconds: 0.5 }),
       Queue,
@@ -152,7 +152,7 @@ if (reachable) {
   })
 }
 
-describe.skipIf(!reachable)('@temenos/pg-boss in /ready', () => {
+describe.skipIf(!reachable)('@temenosjs/pg-boss in /ready', () => {
   it('is listed as healthy while Postgres answers', async () => {
     const app = createApp(quiet).use(
       pgBoss({ url: URL, schema: `${SCHEMA}_ready`, pollSeconds: 0.5 }),

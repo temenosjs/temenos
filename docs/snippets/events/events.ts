@@ -1,4 +1,4 @@
-import { drizzle, outboxTable } from '@temenos/drizzle'
+import { drizzle, outboxTable } from '@temenosjs/drizzle'
 import { SQL } from 'bun'
 import { drizzle as drizzleClient } from 'drizzle-orm/bun-sql'
 import { createApp, database, emit, event, on, routes, t, transaction } from 'temenos'

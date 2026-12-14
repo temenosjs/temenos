@@ -1,13 +1,13 @@
-# @temenos/jwt
+# @temenosjs/jwt
 
 Bearer-token authentication for Temenos. A verified token's claims become the logged-in user.
 
 ```bash
-bun add @temenos/jwt
+bun add @temenosjs/jwt
 ```
 
 ```ts
-import { jwt } from '@temenos/jwt'
+import { jwt } from '@temenosjs/jwt'
 
 // tokens this app signs itself
 export const app = createApp().use(jwt({ secret: env.JWT_SECRET })).use(memberRoutes)

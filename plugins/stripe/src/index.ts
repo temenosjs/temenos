@@ -82,7 +82,7 @@ const toState = (session: Session): Payment['state'] =>
  *
  * @example
  * // src/app.ts
- * import { stripe } from '@temenos/stripe'
+ * import { stripe } from '@temenosjs/stripe'
  *
  * export const app = createApp().use(stripe()).use(fineModule)
  */

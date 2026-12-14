@@ -8,7 +8,7 @@ import { timestamp } from 'drizzle-orm/pg-core'
  *
  * @example
  * import { pgTable, serial, text } from 'drizzle-orm/pg-core'
- * import { softDelete } from '@temenos/drizzle/columns'
+ * import { softDelete } from '@temenosjs/drizzle/columns'
  *
  * export const members = pgTable('members', {
  *   id: serial('id').primaryKey(),
@@ -36,7 +36,7 @@ export function softDeleteColumn(table: Table): object | undefined {
  *
  * @example
  * import { and, eq } from 'drizzle-orm'
- * import { notDeleted } from '@temenos/drizzle/columns'
+ * import { notDeleted } from '@temenosjs/drizzle/columns'
  *
  * await db.select().from(members).where(and(eq(members.name, name), notDeleted(members)))
  */

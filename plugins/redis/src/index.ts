@@ -39,7 +39,7 @@ const booted = new WeakMap<object, Booted>()
  *
  * @example
  * // src/app.ts
- * import { redis } from '@temenos/redis'
+ * import { redis } from '@temenosjs/redis'
  *
  * export const app = createApp().use(redis({ optional: true })).use(loanModule)
  */

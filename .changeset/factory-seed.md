@@ -1,5 +1,5 @@
 ---
-'@temenos/drizzle': minor
+'@temenosjs/drizzle': minor
 ---
 
 `defineFactory(db, table, builder)` makes test rows — `create`, `createMany`, `build` and `reload`

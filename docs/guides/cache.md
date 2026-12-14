@@ -1,7 +1,7 @@
 # Cache
 
 `cache` keeps values you would rather not compute again, and counts things. It needs no plugin: with
-none, each instance of your app keeps a bounded cache in its own memory. Add `@temenos/redis` and every
+none, each instance of your app keeps a bounded cache in its own memory. Add `@temenosjs/redis` and every
 instance shares one.
 
 ```ts include=snippets/cache/cache.ts#wrap
@@ -28,7 +28,7 @@ throws, because a made-up count would be wrong.
 ## Redis
 
 ```ts
-import { redis } from '@temenos/redis'
+import { redis } from '@temenosjs/redis'
 
 app.use(redis({ optional: true })) // REDIS_URL, or redis({ url })
 ```
@@ -49,7 +49,7 @@ With a shared cache installed, two more things hold across instances without any
 ## Memcached
 
 ```ts
-import { memcached } from '@temenos/memcached'
+import { memcached } from '@temenosjs/memcached'
 
 app.use(memcached()) // MEMCACHED_SERVERS, or memcached({ servers: 'cache1:11211,cache2:11211' })
 ```
@@ -65,7 +65,7 @@ limit then lets a few extra requests through, never fewer. Memcached keys cannot
 ## Cloudflare KV
 
 ```ts
-import { cloudflareKv } from '@temenos/cloudflare-kv'
+import { cloudflareKv } from '@temenosjs/cloudflare-kv'
 
 app.use(cloudflareKv({ accountId: '…', namespaceId: '…' })) // CLOUDFLARE_API_TOKEN
 ```
@@ -78,7 +78,7 @@ The token needs the Workers KV Storage read and write permissions. Know what KV 
   suits a low-traffic cache of values that change rarely, not a hot path.
 - **No atomic counter**, so this provider has no `increment`: rate limits, idempotency keys and
   webhook replay protection stay per instance (the app warns once in production, and `tmn doctor`
-  says so). Run `@temenos/redis` or `@temenos/memcached` next to it if you need them shared.
+  says so). Run `@temenosjs/redis` or `@temenosjs/memcached` next to it if you need them shared.
 - KV refuses an expiry under 60 seconds; a shorter `ttl` still holds exactly, because the value
   carries its own expiry time.
 

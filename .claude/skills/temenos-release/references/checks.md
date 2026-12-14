@@ -36,7 +36,7 @@ bun run tmn new demo --yes --database postgres --auth none --queue none --json
 cd demo
 # the app depends on the registry versions, which do not exist before the first publish
 bun -e 'const p = await Bun.file("package.json").json()
-p.overrides = { temenos: process.env.CORE, "@temenos/drizzle": process.env.DRIZZLE }
+p.overrides = { temenos: process.env.CORE, "@temenosjs/drizzle": process.env.DRIZZLE }
 await Bun.write("package.json", JSON.stringify(p, null, 2))'
 bun install
 bun run tmn gen resource books --json

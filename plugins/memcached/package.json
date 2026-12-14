@@ -1,5 +1,5 @@
 {
-  "name": "@temenos/memcached",
+  "name": "@temenosjs/memcached",
   "version": "0.0.0",
   "description": "Memcached cache provider for Temenos",
   "keywords": [

@@ -44,7 +44,7 @@ const open = (options: { container?: string } = {}) =>
   )
 const BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])
 
-describe.skipIf(!reachable)('@temenos/azure-blob', () => {
+describe.skipIf(!reachable)('@temenosjs/azure-blob', () => {
   it('keeps the content type; names with slashes and odd characters round trip', async () => {
     const { provider, stop } = await open()
     const key = "covers/Dune & (1965) it's #1.png"
@@ -151,7 +151,7 @@ describe.skipIf(!reachable)('shared access signatures, checked by the emulator',
 })
 
 if (reachable) {
-  storageContract('@temenos/azure-blob', async () => {
+  storageContract('@temenosjs/azure-blob', async () => {
     const { provider, stop } = await open()
     return { provider, stop }
   })

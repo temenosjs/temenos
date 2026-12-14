@@ -6,7 +6,7 @@ import { bigint } from 'drizzle-orm/mysql-core'
  *
  * @example
  * import { int, mysqlTable } from 'drizzle-orm/mysql-core'
- * import { money } from '@temenos/drizzle/mysql/columns'
+ * import { money } from '@temenosjs/drizzle/mysql/columns'
  *
  * export const fines = mysqlTable('fines', {
  *   id: int('id').autoincrement().primaryKey(),

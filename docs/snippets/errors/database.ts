@@ -1,4 +1,4 @@
-import { drizzle } from '@temenos/drizzle'
+import { drizzle } from '@temenosjs/drizzle'
 import { SQL } from 'bun'
 import { drizzle as drizzleClient } from 'drizzle-orm/bun-sql'
 import { integer, pgTable, serial, text, unique } from 'drizzle-orm/pg-core'

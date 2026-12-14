@@ -5,22 +5,22 @@
 | bun | 1.4.5 | 2026-12-09 | engines `>=1.2` |
 | typescript | 7.0.2 | 2026-12-09 | native compiler; `tsc` works for typecheck and `.d.ts` emit |
 | @types/bun | 1.4.5 | 2026-12-09 | |
-| Bun `RedisClient` (in bun) | 1.4.5 | 2026-12-11 | used by `@temenos/redis`; checked in `bun-types`: `get`, `set` (`PX`), `del`, `send` (for `EVAL`), `connect`, `close`; `enableOfflineQueue`, `connectionTimeout`. Tested against redis:7 |
-| bullmq | 6.7.13 | 2026-12-11 | dependency of `@temenos/bullmq` with `ioredis` 6.1.1 (workers need `maxRetriesPerRequest: null`); types read from `node_modules`: custom job ids may not be integers or contain `:`, queue names may not contain `:`; `upsertJobScheduler` for cron. Tested on redis:7 |
-| @sentry/bun | 11.27.0 | 2026-12-11 | dependency of `@temenos/sentry`; `init`, `withScope`, `captureException`, `flush`, `getClient` (read from its types); no `sendDefaultPii` option in this version |
+| Bun `RedisClient` (in bun) | 1.4.5 | 2026-12-11 | used by `@temenosjs/redis`; checked in `bun-types`: `get`, `set` (`PX`), `del`, `send` (for `EVAL`), `connect`, `close`; `enableOfflineQueue`, `connectionTimeout`. Tested against redis:7 |
+| bullmq | 6.7.13 | 2026-12-11 | dependency of `@temenosjs/bullmq` with `ioredis` 6.1.1 (workers need `maxRetriesPerRequest: null`); types read from `node_modules`: custom job ids may not be integers or contain `:`, queue names may not contain `:`; `upsertJobScheduler` for cron. Tested on redis:7 |
+| @sentry/bun | 11.27.0 | 2026-12-11 | dependency of `@temenosjs/sentry`; `init`, `withScope`, `captureException`, `flush`, `getClient` (read from its types); no `sendDefaultPii` option in this version |
 | @biomejs/biome | 2.6.10 | 2026-12-09 | markdown files excluded from lint |
 | @changesets/cli | 3.1.0 | 2026-12-09 | `changeset init` hangs non-interactively; config written by hand |
 | elysia | 1.4.32 | 2026-12-09 | installed; peer range `^1.4`; depends on `@sinclair/typebox >=0.34 <1` |
 | @elysiajs/eden | 1.4.9 | 2026-12-09 | installed |
 | @elysiajs/openapi | 1.4.17 | 2026-12-09 | installed |
 | @sinclair/typebox | 0.34.52 | 2026-12-09 | latest in 0.34 line; a separate `typebox` 1.4.8 package also exists. Elysia uses `@sinclair/typebox`. Relevant to Spike 6 |
-| drizzle-orm | 0.45.4 | 2026-12-09 | dev dep of temenos + docs; peer `^0.45` of @temenos/drizzle |
+| drizzle-orm | 0.45.4 | 2026-12-09 | dev dep of temenos + docs; peer `^0.45` of @temenosjs/drizzle |
 | drizzle-kit | 0.31.11 | 2026-12-12 | dev dep of temenos (tests) and of generated apps (`^0.31`); `latest` tag; a `1.0.0-rc` line exists under `rc` with Drizzle v1. No Bun driver: `generate` needs none, `studio` needs `pg` or `postgres` (ADR-067) |
-| drizzle-typebox | 0.3.3 | 2026-12-10 | installed in `@temenos/drizzle`; still the latest stable, no successor (a `1.0.0-beta` line exists under the `beta` tag with Drizzle v1). Needs `createSchemaFactory({ typeboxInstance: t })` with Elysia's `t` (ADR-028) |
-| better-auth | 1.7.30 | 2026-12-10 | installed in `@temenos/better-auth` as a **peer** (users configure it). Still the latest. `auth.handler(request)`, `auth.api.getSession({ headers })` → `{ user, session }`, `auth.$context.runMigrations()`; works with `bun:sqlite` as the database. `better-auth/test` needs vitest, so tests build a real instance instead |
+| drizzle-typebox | 0.3.3 | 2026-12-10 | installed in `@temenosjs/drizzle`; still the latest stable, no successor (a `1.0.0-beta` line exists under the `beta` tag with Drizzle v1). Needs `createSchemaFactory({ typeboxInstance: t })` with Elysia's `t` (ADR-028) |
+| better-auth | 1.7.30 | 2026-12-10 | installed in `@temenosjs/better-auth` as a **peer** (users configure it). Still the latest. `auth.handler(request)`, `auth.api.getSession({ headers })` → `{ user, session }`, `auth.$context.runMigrations()`; works with `bun:sqlite` as the database. `better-auth/test` needs vitest, so tests build a real instance instead |
 | zod | 4.6.7 | 2026-12-09 | not installed yet; Spike 7 |
 | croner | 11.1.0 | 2026-12-11 | in `temenos` dependencies; types read from node_modules |
 | @react-email/render | 2.3.2 | 2026-12-11 | optional peer of `temenos` (+ react 19.3.1); `render(el, { plainText })` run and checked |
-| pg-boss | 12.41.0 | 2026-12-09 | installed in `@temenos/pg-boss`; types read from `node_modules` (2026-12-11) |
-| jose | 6.3.1 | 2026-12-10 | dependency of `@temenos/jwt`; zero dependencies of its own, typed. `jwtVerify`, `SignJWT`, `createRemoteJWKSet` |
+| pg-boss | 12.41.0 | 2026-12-09 | installed in `@temenosjs/pg-boss`; types read from `node_modules` (2026-12-11) |
+| jose | 6.3.1 | 2026-12-10 | dependency of `@temenosjs/jwt`; zero dependencies of its own, typed. `jwtVerify`, `SignJWT`, `createRemoteJWKSet` |
 | oxc-parser | 0.162.0 | 2026-12-12 | dependency of `temenos` (the CLI's `tmn gen` edits `app.ts` on its syntax tree); MIT, native binding per platform; `parseSync(file, source, { lang: 'ts' })` returns an ESTree-shaped `program` with `start`/`end` offsets (checked with non-ASCII text). TypeScript 7 has no JS compiler API. A 0.152.0 install was replaced by the latest on the owner's note |

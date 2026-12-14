@@ -86,7 +86,7 @@ const summary = (link: PaymentLink) => ({
  *
  * @example
  * // src/app.ts
- * import { razorpay } from '@temenos/razorpay'
+ * import { razorpay } from '@temenosjs/razorpay'
  *
  * export const app = createApp().use(razorpay()).use(fineModule)
  */

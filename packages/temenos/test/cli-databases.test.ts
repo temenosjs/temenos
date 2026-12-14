@@ -26,8 +26,8 @@ const app = (name: string) => join(GENERATED, name)
 
 describe('tmn new --database mysql|sqlite', () => {
   it.each([
-    ['mysql', '@temenos/drizzle/mysql', "dialect: 'mysql'", 'drizzle-orm/mysql2'],
-    ['sqlite', '@temenos/drizzle/sqlite', "dialect: 'sqlite'", 'drizzle-orm/bun-sqlite'],
+    ['mysql', '@temenosjs/drizzle/mysql', "dialect: 'mysql'", 'drizzle-orm/mysql2'],
+    ['sqlite', '@temenosjs/drizzle/sqlite', "dialect: 'sqlite'", 'drizzle-orm/bun-sqlite'],
   ])(
     '%s: the plugin, the client, drizzle-kit and the environment follow the database',
     async (db, plugin, kit, client) => {
@@ -39,7 +39,7 @@ describe('tmn new --database mysql|sqlite', () => {
       expect(await read(dir, 'drizzle.config.ts')).toContain(kit)
       expect(readDialect(dir)).toBe(db as 'mysql' | 'sqlite')
       const pkg = JSON.parse(await read(dir, 'package.json'))
-      expect(Object.keys(pkg.dependencies)).toContain('@temenos/drizzle')
+      expect(Object.keys(pkg.dependencies)).toContain('@temenosjs/drizzle')
       expect('mysql2' in pkg.dependencies).toBe(db === 'mysql')
       expect(await read(dir, '.env.example')).toContain(
         db === 'mysql' ? 'DATABASE_URL=mysql://' : 'DATABASE_URL=file:./',
@@ -110,7 +110,7 @@ describe('tmn add and tmn gen follow the database', () => {
       dir,
     )
     expect(added.code, added.out + added.err).toBe(0)
-    expect(await read(dir, 'src/app.ts')).toContain("from '@temenos/drizzle/sqlite'")
+    expect(await read(dir, 'src/app.ts')).toContain("from '@temenosjs/drizzle/sqlite'")
     expect(await read(dir, '.env.example')).toContain('DATABASE_URL=file:./grow.db')
     expect(readDialect(dir)).toBe('sqlite')
     const auth = await run(['add', 'better-auth', '--yes', '--no-install', '--json'], dir)
@@ -142,8 +142,8 @@ describe('tmn add and tmn gen follow the database', () => {
   })
 
   it.each([
-    ['mysql', 'mysqlTable', '@temenos/drizzle/mysql'],
-    ['sqlite', 'sqliteTable', '@temenos/drizzle/sqlite'],
+    ['mysql', 'mysqlTable', '@temenosjs/drizzle/mysql'],
+    ['sqlite', 'sqliteTable', '@temenosjs/drizzle/sqlite'],
   ])(
     "gen resource on a %s app writes that database's table and import",
     async (db, table, plugin) => {
@@ -225,7 +225,7 @@ describe('tmn doctor explains what differs on the database', () => {
     const dir = app('mysql-app')
     expect((await doctor(dir)).message).toContain('GET_LOCK')
     const pkg = JSON.parse(await read(dir, 'package.json'))
-    pkg.dependencies['@temenos/pg-boss'] = '^0'
+    pkg.dependencies['@temenosjs/pg-boss'] = '^0'
     await writeFile(join(dir, 'package.json'), JSON.stringify(pkg))
     const bad = await doctor(dir)
     expect(bad.status).toBe('error')
@@ -360,14 +360,14 @@ describe('a Prisma app', () => {
     ])
     const added = await run(['add', 'prisma', '--yes', '--no-install', '--json'], dir)
     expect(added.code, added.out + added.err).toBe(0)
-    expect(await read(dir, 'src/app.ts')).toContain("from '@temenos/prisma'")
+    expect(await read(dir, 'src/app.ts')).toContain("from '@temenosjs/prisma'")
     expect(await read(dir, 'src/database/db.ts')).toContain('PrismaPg')
     expect(await read(dir, 'prisma/schema.prisma')).toContain('prisma-client')
     expect(await read(dir, 'prisma.config.ts')).toContain('DATABASE_URL')
     expect(await read(dir, '.gitignore')).toContain('/src/database/generated')
     const pkg = JSON.parse(await read(dir, 'package.json'))
     expect(Object.keys(pkg.dependencies)).toEqual(
-      expect.arrayContaining(['@temenos/prisma', '@prisma/client', '@prisma/adapter-pg']),
+      expect.arrayContaining(['@temenosjs/prisma', '@prisma/client', '@prisma/adapter-pg']),
     )
     expect(Object.keys(pkg.devDependencies)).toContain('prisma')
     // one provider per contract, and what only works with Drizzle says so
@@ -482,12 +482,12 @@ describe('a Kysely app', () => {
     ])
     const added = await run(['add', 'kysely', '--yes', '--no-install', '--json'], dir)
     expect(added.code, added.out + added.err).toBe(0)
-    expect(await read(dir, 'src/app.ts')).toContain("from '@temenos/kysely'")
+    expect(await read(dir, 'src/app.ts')).toContain("from '@temenosjs/kysely'")
     expect(await read(dir, 'src/database/db.ts')).toContain('PostgresDialect')
     expect(await read(dir, 'src/database/types.ts')).toContain('export interface DB')
     const pkg = JSON.parse(await read(dir, 'package.json'))
     expect(Object.keys(pkg.dependencies)).toEqual(
-      expect.arrayContaining(['@temenos/kysely', 'kysely', 'pg']),
+      expect.arrayContaining(['@temenosjs/kysely', 'kysely', 'pg']),
     )
     const second = await run(['add', 'prisma', '--yes', '--no-install', '--json'], dir)
     expect(second.out + second.err).toContain('already provided by kysely')
@@ -513,12 +513,12 @@ describe('a Kysely app', () => {
     ])
     const added = await run(['add', 'mongodb', '--yes', '--no-install', '--json'], dir)
     expect(added.code, added.out + added.err).toBe(0)
-    expect(await read(dir, 'src/app.ts')).toContain("from '@temenos/mongodb'")
-    expect(await read(dir, 'src/database/db.ts')).toContain("from '@temenos/mongodb'")
+    expect(await read(dir, 'src/app.ts')).toContain("from '@temenosjs/mongodb'")
+    expect(await read(dir, 'src/database/db.ts')).toContain("from '@temenosjs/mongodb'")
     expect(await read(dir, 'src/config/env.ts')).toContain('MONGODB_URL')
     const pkg = JSON.parse(await read(dir, 'package.json'))
     expect(Object.keys(pkg.dependencies)).toEqual(
-      expect.arrayContaining(['@temenos/mongodb', 'mongodb']),
+      expect.arrayContaining(['@temenosjs/mongodb', 'mongodb']),
     )
     const second = await run(['add', 'kysely', '--yes', '--no-install', '--json'], dir)
     expect(second.out + second.err).toContain('already provided by mongodb')

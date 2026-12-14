@@ -36,7 +36,7 @@ const caught = (work: () => Promise<unknown>) =>
     (e: unknown) => e,
   )
 
-describe.skipIf(!reachable)('@temenos/mongodb: errors', () => {
+describe.skipIf(!reachable)('@temenosjs/mongodb: errors', () => {
   beforeEach(resetCollections)
 
   it('a duplicate email: 409 DUPLICATE naming the field, never the value', async () => {
@@ -75,7 +75,7 @@ describe.skipIf(!reachable)('@temenos/mongodb: errors', () => {
   })
 })
 
-describe.skipIf(!reachable)('@temenos/mongodb: transactions', () => {
+describe.skipIf(!reachable)('@temenosjs/mongodb: transactions', () => {
   beforeEach(resetCollections)
 
   it('collections made at the top of a file follow the open transaction, and a throw rolls back', async () => {
@@ -161,7 +161,7 @@ describe.skipIf(!reachable)('@temenos/mongodb: transactions', () => {
   })
 })
 
-describe.skipIf(!reachable)('@temenos/mongodb: cron lock', () => {
+describe.skipIf(!reachable)('@temenosjs/mongodb: cron lock', () => {
   beforeEach(resetCollections)
 
   it('lets one holder run while another asks, and frees the lock afterwards', async () => {
@@ -201,7 +201,7 @@ describe.skipIf(!reachable)('@temenos/mongodb: cron lock', () => {
   })
 })
 
-describe.skipIf(!reachable)('@temenos/mongodb: outbox', () => {
+describe.skipIf(!reachable)('@temenosjs/mongodb: outbox', () => {
   beforeEach(resetCollections)
   const entry = (id: string) => ({
     id,
@@ -288,7 +288,7 @@ describe.skipIf(!reachable)('@temenos/mongodb: outbox', () => {
   })
 })
 
-describe.skipIf(!reachable)('@temenos/mongodb: files', () => {
+describe.skipIf(!reachable)('@temenosjs/mongodb: files', () => {
   beforeEach(resetCollections)
   it('records pending, confirms, lists the old unkept ones and removes', async () => {
     const files = filesStore(raw(), 'files')

@@ -1,5 +1,5 @@
 {
-  "name": "@temenos/razorpay",
+  "name": "@temenosjs/razorpay",
   "version": "0.0.0",
   "description": "Razorpay Payment Links payments for Temenos",
   "keywords": [

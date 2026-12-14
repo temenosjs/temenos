@@ -1,4 +1,4 @@
-# @temenos/drizzle
+# @temenosjs/drizzle
 
 Connects a [Drizzle ORM](https://orm.drizzle.team) database to a Temenos app. It implements the
 `Database` contract, so `transaction()` knows which database to use.
@@ -6,7 +6,7 @@ Connects a [Drizzle ORM](https://orm.drizzle.team) database to a Temenos app. It
 ## Install
 
 ```bash
-bun add @temenos/drizzle drizzle-orm
+bun add @temenosjs/drizzle drizzle-orm
 ```
 
 ## What it adds
@@ -19,11 +19,11 @@ bun add @temenos/drizzle drizzle-orm
 
 ## Other databases
 
-`@temenos/drizzle/mysql` (and `/mysql/columns`) is the same plugin for MySQL 8+ and MariaDB 10.6+:
+`@temenosjs/drizzle/mysql` (and `/mysql/columns`) is the same plugin for MySQL 8+ and MariaDB 10.6+:
 `drizzle`, `outboxTable`, `filesTable`, the column helpers, and the same `resource()`, `paginate()`
 and test helpers. See the database guide.
 
-`@temenos/drizzle/sqlite` (and `/sqlite/columns`) does the same for SQLite: `bun:sqlite` and libsql / Turso.
+`@temenosjs/drizzle/sqlite` (and `/sqlite/columns`) does the same for SQLite: `bun:sqlite` and libsql / Turso.
 It has no cron lock (one instance, or a queue plugin).
 
 ## Options
@@ -44,7 +44,7 @@ import * as schema from './schema'
 export const db = database(drizzleClient({ client: new SQL(env.DATABASE_URL), schema }))
 
 // src/app.ts
-import { drizzle } from '@temenos/drizzle'
+import { drizzle } from '@temenosjs/drizzle'
 import { createApp } from 'temenos'
 import { db } from './database/db'
 

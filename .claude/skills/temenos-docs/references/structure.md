@@ -45,7 +45,7 @@ Concepts (explanation: why it works this way)
   Elysia underneath          what's plain Elysia, using any Elysia plugin, upgrade policy
 
 Plugins
-  Official plugins           one page per @temenos/* plugin (template: plugin page)
+  Official plugins           one page per @temenosjs/* plugin (template: plugin page)
   Writing a plugin           definePlugin, providers, testing, publishing, shipping a skill
   Community plugins          how to list one (keyword temenos-plugin)
 

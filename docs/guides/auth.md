@@ -57,7 +57,7 @@ ForbiddenException()` — or `access: { update: { owner: 'memberId' } }` on a `r
 ## Better Auth
 
 ```bash
-bun add @temenos/better-auth better-auth
+bun add @temenosjs/better-auth better-auth
 ```
 
 ```ts
@@ -66,7 +66,7 @@ import { betterAuth as createAuth } from 'better-auth'
 export const auth = createAuth({ database: pool, emailAndPassword: { enabled: true } })
 
 // src/app.ts
-import { betterAuth } from '@temenos/better-auth'
+import { betterAuth } from '@temenosjs/better-auth'
 export const app = createApp().use(betterAuth(auth)).use(memberRoutes)
 ```
 
@@ -80,7 +80,7 @@ user object, so Better Auth's admin plugin works with no extra wiring.
 ## JWT
 
 ```bash
-bun add @temenos/jwt
+bun add @temenosjs/jwt
 ```
 
 ```ts include=snippets/jwt/jwt.ts#app
@@ -105,11 +105,11 @@ and the CSRF checks stay off.
 ## Sign in with Google or GitHub
 
 ```bash
-bun add @temenos/oauth      # or: tmn add oauth
+bun add @temenosjs/oauth      # or: tmn add oauth
 ```
 
 ```ts
-import { github, google, oauth } from '@temenos/oauth'
+import { github, google, oauth } from '@temenosjs/oauth'
 
 app.use(
   oauth({
@@ -150,7 +150,7 @@ tmn add api-keys            # writes the table and three helpers into src/auth/
 ```
 
 ```ts
-import { apiKeys } from '@temenos/api-keys'
+import { apiKeys } from '@temenosjs/api-keys'
 import { findApiKey } from './auth/api-keys'
 
 app.use(apiKeys({ find: findApiKey }))
@@ -172,7 +172,7 @@ An unknown, revoked or expired key is `401`, and a key that does not start with 
 are not cookies, so the CSRF checks stay off. There is one lookup per request: put a short cache in
 front of `findApiKey` if that matters for you.
 
-**One Auth provider per app.** `@temenos/oauth`, `@temenos/api-keys`, Better Auth and JWT each provide
+**One Auth provider per app.** `@temenosjs/oauth`, `@temenosjs/api-keys`, Better Auth and JWT each provide
 the same contract, so an app that wants browsers (OAuth) and machines (API keys) at once cannot yet
 install both; write a small provider of your own that tries the cookie and then the key.
 

@@ -19,7 +19,7 @@ const clients = new WeakMap<object, memjs.Client>()
  *
  * @example
  * // src/app.ts
- * import { memcached } from '@temenos/memcached'
+ * import { memcached } from '@temenosjs/memcached'
  *
  * export const app = createApp().use(memcached({ prefix: 'library:' })).use(loanModule)
  */

@@ -88,7 +88,7 @@ const ORPHAN_AFTER_MS = 24 * 60 * 60 * 1000
  * export const db = database(drizzle({ client: new SQL(env.DATABASE_URL), schema }))
  *
  * // src/app.ts
- * import { drizzle } from '@temenos/drizzle'
+ * import { drizzle } from '@temenosjs/drizzle'
  * export const app = createApp().use(drizzle(db)).use(loanRoutes)
  */
 export function drizzle(db: DrizzleClient, options: DrizzleOptions = {}) {

@@ -32,7 +32,7 @@ to that tenant, or use `tenantFromUser` / `tenantFromSubdomain` behind your own 
 Every table of tenant data gets a `tenantId()` column and a `tenantPolicy()`:
 
 ```ts
-import { tenantId, tenantPolicy } from '@temenos/drizzle/columns'
+import { tenantId, tenantPolicy } from '@temenosjs/drizzle/columns'
 
 export const loans = pgTable(
   'loans',

@@ -46,7 +46,7 @@ const send = async (body: () => Promise<unknown>) => {
   return outcome
 }
 
-describe('@temenos/resend', () => {
+describe('@temenosjs/resend', () => {
   it('posts to the Resend API with the key, default sender and reply-to, and returns the id', async () => {
     const result = await send(() =>
       mail.send({ to: 'asha@example.com', template: Due, props: { title: 'Emma' } }),
@@ -94,7 +94,7 @@ describe('@temenos/resend', () => {
   })
 })
 
-mailContract('@temenos/resend', async () => {
+mailContract('@temenosjs/resend', async () => {
   const { provider, stop } = await startProvider(
     resend({ from: 'Library <library@example.com>' }),
     Mail,

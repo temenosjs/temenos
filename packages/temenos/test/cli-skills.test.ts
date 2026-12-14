@@ -60,12 +60,12 @@ const lock = async (dir: string) => JSON.parse(await read(dir, 'temenos.lock.jso
 describe('tmn add installs the skills a plugin ships', () => {
   it('copies every file of the skill, shows it through .claude/skills, and records who owns it', async () => {
     const dir = await app()
-    await install(dir, '@temenos/redis', { 'redis-cache': skill('redis-cache') })
-    await mkdir(join(dir, 'node_modules/@temenos/redis/skills/redis-cache/references'), {
+    await install(dir, '@temenosjs/redis', { 'redis-cache': skill('redis-cache') })
+    await mkdir(join(dir, 'node_modules/@temenosjs/redis/skills/redis-cache/references'), {
       recursive: true,
     })
     await writeFile(
-      join(dir, 'node_modules/@temenos/redis/skills/redis-cache/references/keys.md'),
+      join(dir, 'node_modules/@temenosjs/redis/skills/redis-cache/references/keys.md'),
       'Keys.\n',
     )
     const r = await run(dir, 'add', 'redis', '--yes', '--no-install')
@@ -74,13 +74,13 @@ describe('tmn add installs the skills a plugin ships', () => {
     expect(await read(dir, '.agents/skills/redis-cache/SKILL.md')).toContain('name: redis-cache')
     expect(await read(dir, '.agents/skills/redis-cache/references/keys.md')).toBe('Keys.\n')
     expect(existsSync(join(dir, '.claude/skills/redis-cache/SKILL.md'))).toBe(true) // through the link
-    expect((await lock(dir)).skills).toEqual({ 'redis-cache': '@temenos/redis' })
+    expect((await lock(dir)).skills).toEqual({ 'redis-cache': '@temenosjs/redis' })
     expect((await lock(dir)).codemods).toBeDefined()
   })
 
   it('a preview installs nothing', async () => {
     const dir = await app()
-    await install(dir, '@temenos/redis', { 'redis-cache': skill('redis-cache') })
+    await install(dir, '@temenosjs/redis', { 'redis-cache': skill('redis-cache') })
     const r = await run(dir, 'add', 'redis', '--no-install')
     expect(r.data.applied).toBe(false)
     expect(existsSync(join(dir, '.agents/skills/redis-cache'))).toBe(false)
@@ -90,7 +90,7 @@ describe('tmn add installs the skills a plugin ships', () => {
     const dir = await app()
     const r = await run(dir, 'add', 'redis', '--yes', '--no-install')
     expect(r.data.skills).toEqual([])
-    await install(dir, '@temenos/redis', { 'redis-cache': skill('redis-cache') })
+    await install(dir, '@temenosjs/redis', { 'redis-cache': skill('redis-cache') })
     // `tmn add redis` changed the stack AGENTS.md names, so this update also changes that file: it needs a yes
     const u = await run(dir, 'ai', 'update', '--yes')
     expect(u.data.created).toContain('.agents/skills/redis-cache/SKILL.md')
@@ -100,7 +100,7 @@ describe('tmn add installs the skills a plugin ships', () => {
 
   it('skips the skills when the project has no AI kit, because it chose none', async () => {
     const dir = await app(['--no-ai'])
-    await install(dir, '@temenos/redis', { 'redis-cache': skill('redis-cache') })
+    await install(dir, '@temenosjs/redis', { 'redis-cache': skill('redis-cache') })
     const r = await run(dir, 'add', 'redis', '--yes', '--no-install')
     expect(r.data.skills).toEqual([])
     expect(existsSync(join(dir, '.agents'))).toBe(false)
@@ -110,7 +110,7 @@ describe('tmn add installs the skills a plugin ships', () => {
     const dir = await app(['--no-ai'])
     await mkdir(join(dir, '.claude/skills/mine'), { recursive: true })
     await run(dir, 'ai', 'install')
-    await install(dir, '@temenos/redis', { 'redis-cache': skill('redis-cache') })
+    await install(dir, '@temenosjs/redis', { 'redis-cache': skill('redis-cache') })
     await run(dir, 'add', 'redis', '--yes', '--no-install')
     expect(lstatSync(join(dir, '.claude/skills')).isSymbolicLink()).toBe(false)
     expect(await read(dir, '.claude/skills/redis-cache/SKILL.md')).toBe(
@@ -122,7 +122,7 @@ describe('tmn add installs the skills a plugin ships', () => {
 describe('tmn remove takes them away again', () => {
   it('deletes the skills the plugin installed and nothing else', async () => {
     const dir = await app()
-    await install(dir, '@temenos/redis', { 'redis-cache': skill('redis-cache') })
+    await install(dir, '@temenosjs/redis', { 'redis-cache': skill('redis-cache') })
     await run(dir, 'add', 'redis', '--yes', '--no-install')
     await mkdir(join(dir, '.agents/skills/mine'), { recursive: true })
     await writeFile(join(dir, '.agents/skills/mine/SKILL.md'), 'mine\n')
@@ -136,11 +136,11 @@ describe('tmn remove takes them away again', () => {
 })
 
 describe('tmn ai update and the plugins in the project', () => {
-  it('takes skills from @temenos packages and from packages with the temenos-plugin keyword, and from no other', async () => {
+  it('takes skills from @temenosjs packages and from packages with the temenos-plugin keyword, and from no other', async () => {
     const dir = await app()
     await install(dir, 'temenos-plugin-ledger', { ledger: skill('ledger') }, { keyword: true })
     await install(dir, 'left-pad', { 'left-pad': skill('left-pad') })
-    await install(dir, '@temenos/stray', { stray: skill('stray') }, { dependency: false })
+    await install(dir, '@temenosjs/stray', { stray: skill('stray') }, { dependency: false })
     const r = await run(dir, 'ai', 'update')
     expect(r.data.skills).toEqual(['ledger'])
     expect((await lock(dir)).skills).toEqual({ ledger: 'temenos-plugin-ledger' })

@@ -64,7 +64,7 @@ provider, and passing behavior tests for every Phase 1 default.
 
 ---
 
-## Phase 2 — Data (`@temenos/drizzle` + core)
+## Phase 2 — Data (`@temenosjs/drizzle` + core)
 
 - [ ] `database()` wrapper: transaction-aware `db` via context
 - [ ] `transaction()` with nesting (savepoints)
@@ -86,8 +86,8 @@ rows hidden; rollback isolation between tests.
 ## Phase 3 — Auth & security
 
 - [ ] Auth contract finalized; `AuthUser` interface augmentation
-- [ ] `@temenos/better-auth`: mount handler, session → `user`, roles, `cookieBased`
-- [ ] `@temenos/jwt`
+- [ ] `@temenosjs/better-auth`: mount handler, session → `user`, roles, `cookieBased`
+- [ ] `@temenosjs/jwt`
 - [ ] `role` macro; `resource()` `access` incl. `owner` and functions
 - [ ] Security headers, CORS (+ production safety check), CSRF for cookie sessions
 - [ ] Rate limiting (memory store; Redis store in Phase 4), `trustProxy`
@@ -103,15 +103,15 @@ cookie POST, 429 on rate limit, 401 on forged/replayed webhook, encrypted column
 ## Phase 4 — Background & services
 
 - [ ] `event`, `emit`, `on`; outbox + delivery after commit
-- [ ] Queue contract; `@temenos/pg-boss`; `job`, `queue.add/cancel`, retries, `key`
+- [ ] Queue contract; `@temenosjs/pg-boss`; `job`, `queue.add/cancel`, retries, `key`
 - [ ] `cron` with distributed lock (Postgres advisory lock)
-- [ ] Mail contract; `@temenos/resend`; React Email templates; `mail.queue`; dev preview/print
-- [ ] SMS contract; `@temenos/msg91`; `sms.queue`
-- [ ] Storage contract; local provider; `@temenos/s3` (Bun S3); upload checks; `files` table;
+- [ ] Mail contract; `@temenosjs/resend`; React Email templates; `mail.queue`; dev preview/print
+- [ ] SMS contract; `@temenosjs/msg91`; `sms.queue`
+- [ ] Storage contract; local provider; `@temenosjs/s3` (Bun S3); upload checks; `files` table;
       `presignUpload`; orphan cleanup
-- [ ] Cache contract; memory provider; `@temenos/redis` (cache, rate-limit store, locks, pub/sub)
+- [ ] Cache contract; memory provider; `@temenosjs/redis` (cache, rate-limit store, locks, pub/sub)
 - [ ] Contract test suites (`temenos/testing/contracts`) run by every provider
-- [ ] `@temenos/bullmq`, `@temenos/sentry` providers
+- [ ] `@temenosjs/bullmq`, `@temenosjs/sentry` providers
 
 **Exit (fixtures):** event not delivered when the transaction rolls back; job retried; cron runs
 once with two app instances; mail/SMS/storage pass contract suites; Redis on/off with no app code

@@ -70,7 +70,7 @@ export function queueName(prefix: string, job: string): string {
  *
  * @example
  * // src/app.ts
- * import { sqs } from '@temenos/sqs'
+ * import { sqs } from '@temenosjs/sqs'
  *
  * export const app = createApp().use(sqs({ region: 'ap-south-1' })).use(loanModule)
  */
@@ -255,7 +255,7 @@ export const sqs = definePlugin({
       },
       async cancel() {
         throw new Error(
-          'queue.cancel() is not supported by @temenos/sqs: SQS cannot find a waiting message by key. Use @temenos/bullmq or @temenos/pg-boss, or make the job check its own state when it runs.',
+          'queue.cancel() is not supported by @temenosjs/sqs: SQS cannot find a waiting message by key. Use @temenosjs/bullmq or @temenosjs/pg-boss, or make the job check its own state when it runs.',
         )
       },
     })

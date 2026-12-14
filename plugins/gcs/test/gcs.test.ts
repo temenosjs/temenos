@@ -74,7 +74,7 @@ const open = () =>
 const BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])
 const decode = (part: string) => JSON.parse(Buffer.from(part, 'base64url').toString('utf8'))
 
-describe.skipIf(!reachable)('@temenos/gcs', () => {
+describe.skipIf(!reachable)('@temenosjs/gcs', () => {
   it('asks for a token with a JWT signed by the service account, once, and sends it as a Bearer', async () => {
     assertions.length = 0
     const { provider, stop } = await open()
@@ -253,7 +253,7 @@ describe('credentials', () => {
 })
 
 if (reachable) {
-  storageContract('@temenos/gcs', async () => {
+  storageContract('@temenosjs/gcs', async () => {
     const { provider, stop } = await open()
     return { provider, stop }
   })

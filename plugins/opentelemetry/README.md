@@ -1,13 +1,13 @@
-# @temenos/opentelemetry
+# @temenosjs/opentelemetry
 
 Traces a Temenos app with OpenTelemetry and sends the spans over OTLP/HTTP (Jaeger, Grafana Tempo, Honeycomb, any collector).
 
 ```bash
-tmn add opentelemetry     # or: bun add @temenos/opentelemetry
+tmn add opentelemetry     # or: bun add @temenosjs/opentelemetry
 ```
 
 ```ts
-import { opentelemetry } from '@temenos/opentelemetry'
+import { opentelemetry } from '@temenosjs/opentelemetry'
 
 export const app = createApp().use(opentelemetry({ serviceName: 'library-api' })).use(loanModule)
 ```

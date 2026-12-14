@@ -1,4 +1,4 @@
-import { defineFactory, defineSeed, drizzle } from '@temenos/drizzle'
+import { defineFactory, defineSeed, drizzle } from '@temenosjs/drizzle'
 import { SQL } from 'bun'
 import { drizzle as drizzleClient } from 'drizzle-orm/bun-sql'
 import { pgTable, serial, text } from 'drizzle-orm/pg-core'

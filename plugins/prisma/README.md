@@ -1,4 +1,4 @@
-# @temenos/prisma
+# @temenosjs/prisma
 
 Connects a [Prisma](https://www.prisma.io) client (Prisma 7, with a driver adapter) to a Temenos app. It
 implements the `Database` contract, so `transaction()` knows which database to use.
@@ -9,7 +9,7 @@ implements the `Database` contract, so `transaction()` knows which database to u
 tmn add prisma
 ```
 
-or by hand: `bun add @temenos/prisma @prisma/client @prisma/adapter-pg` and `bun add -d prisma`.
+or by hand: `bun add @temenosjs/prisma @prisma/client @prisma/adapter-pg` and `bun add -d prisma`.
 
 ## What it adds
 
@@ -17,7 +17,7 @@ or by hand: `bun add @temenos/prisma @prisma/client @prisma/adapter-pg` and `bun
 |---|---|
 | Contract | `Database` (client, transactions with savepoints, `ping`, constraint errors, cron lock, outbox, files) |
 | Errors | unique → `409 DUPLICATE`, foreign key → `409 REFERENCE_ERROR`, not-null/check → `400` |
-| Not included | `resource()`, column helpers, `paginate()`, factories and seeds (those are `@temenos/drizzle`) |
+| Not included | `resource()`, column helpers, `paginate()`, factories and seeds (those are `@temenosjs/drizzle`) |
 | Database | Postgres |
 
 ```ts

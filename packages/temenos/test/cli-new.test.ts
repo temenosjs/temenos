@@ -179,9 +179,9 @@ describe('tmn new', () => {
     const pkg = JSON.parse(await read(join(root, 'default-app'), 'package.json'))
     expect(Object.keys(pkg.dependencies)).toEqual([
       '@sinclair/typebox',
-      '@temenos/better-auth',
-      '@temenos/drizzle',
-      '@temenos/pg-boss',
+      '@temenosjs/better-auth',
+      '@temenosjs/drizzle',
+      '@temenosjs/pg-boss',
       'better-auth',
       'drizzle-orm',
       'elysia',
@@ -226,7 +226,7 @@ describe('tmn new', () => {
     for (const line of ['.use(oauth(', '.use(memcached())', '.use(smtp('])
       expect(app).toContain(line)
     const deps = JSON.parse(await read(dir, 'package.json')).dependencies
-    for (const name of ['@temenos/oauth', '@temenos/memcached', '@temenos/smtp'])
+    for (const name of ['@temenosjs/oauth', '@temenosjs/memcached', '@temenosjs/smtp'])
       expect(deps[name]).toBeDefined()
     expect(await read(dir, 'AGENTS.md')).toContain('auth oauth')
   }, 60_000)

@@ -1,5 +1,5 @@
 {
-  "name": "@temenos/redis",
+  "name": "@temenosjs/redis",
   "version": "0.0.0",
   "description": "Redis cache provider for Temenos: shared cache, rate limits and webhook replay protection",
   "keywords": [

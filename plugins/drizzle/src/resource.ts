@@ -249,7 +249,7 @@ const db = () => provider(Database).client as CrudClient
  * write the module with `routes()` instead.
  *
  * @example
- * import { resource } from '@temenos/drizzle'
+ * import { resource } from '@temenosjs/drizzle'
  *
  * export const bookRoutes = resource(books, {
  *   access: { list: 'auth', view: 'auth', create: 'admin', update: 'admin', delete: 'admin' },

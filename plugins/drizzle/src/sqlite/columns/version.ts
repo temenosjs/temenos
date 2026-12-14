@@ -6,7 +6,7 @@ import { integer } from 'drizzle-orm/sqlite-core'
  *
  * @example
  * import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
- * import { version } from '@temenos/drizzle/sqlite/columns'
+ * import { version } from '@temenosjs/drizzle/sqlite/columns'
  *
  * export const books = sqliteTable('books', {
  *   id: integer('id').primaryKey({ autoIncrement: true }),

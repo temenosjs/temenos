@@ -1,5 +1,5 @@
 ---
-'@temenos/better-auth': minor
+'@temenosjs/better-auth': minor
 ---
 
 New package: `betterAuth(auth)` serves Better Auth under `/api/auth` and makes its session the

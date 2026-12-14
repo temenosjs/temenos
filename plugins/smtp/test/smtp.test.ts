@@ -27,7 +27,7 @@ const send = async (
   }
 }
 
-describe('@temenos/smtp', () => {
+describe('@temenosjs/smtp', () => {
   it('sends over SMTP with the login from SMTP_URL, the default sender and an html/text body', async () => {
     const result = await send({
       to: 'asha@example.com',
@@ -112,7 +112,7 @@ describe('@temenos/smtp', () => {
   })
 })
 
-mailContract('@temenos/smtp', async () => {
+mailContract('@temenosjs/smtp', async () => {
   const { provider, stop } = await startProvider(
     smtp({ from: 'Library <library@example.com>' }),
     Mail,

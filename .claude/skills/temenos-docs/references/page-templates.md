@@ -61,7 +61,7 @@ Defines typed errors for a module.
 ## Plugin page
 
 ```markdown
-# @temenos/<name>
+# @temenosjs/<name>
 
 <What it provides: contract it implements and/or features it adds.>
 

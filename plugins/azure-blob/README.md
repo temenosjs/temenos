@@ -1,4 +1,4 @@
-# @temenos/azure-blob
+# @temenosjs/azure-blob
 
 Stores Temenos files in an [Azure Blob Storage](https://azure.microsoft.com/products/storage/blobs) container through
 its REST API (no SDK). It implements the `Storage` contract.
@@ -10,7 +10,7 @@ tmn add azure-blob
 ```
 
 ```ts
-import { azureBlob } from '@temenos/azure-blob'
+import { azureBlob } from '@temenosjs/azure-blob'
 
 export const app = createApp().use(azureBlob({ container: 'library-files' })).use(loanModule)
 ```

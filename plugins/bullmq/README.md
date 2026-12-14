@@ -1,13 +1,13 @@
-# @temenos/bullmq
+# @temenosjs/bullmq
 
 A durable job queue on Redis (BullMQ) for Temenos `job()` and `queue`.
 
 ```bash
-bun add @temenos/bullmq
+bun add @temenosjs/bullmq
 ```
 
 ```ts
-import { bullmq } from '@temenos/bullmq'
+import { bullmq } from '@temenosjs/bullmq'
 
 export const app = createApp().use(bullmq()).use(loanModule) // REDIS_URL
 ```

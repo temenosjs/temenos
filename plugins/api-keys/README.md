@@ -1,4 +1,4 @@
-# @temenos/api-keys
+# @temenosjs/api-keys
 
 API key authentication for scripts and services. Only a SHA-256 hash of a key is stored.
 
@@ -7,7 +7,7 @@ tmn add api-keys    # adds the api_keys table and src/auth/api-keys.ts (createAp
 ```
 
 ```ts
-import { apiKeys } from '@temenos/api-keys'
+import { apiKeys } from '@temenosjs/api-keys'
 import { findApiKey } from './auth/api-keys'
 
 export const app = createApp().use(apiKeys({ find: findApiKey })).use(loanModule)

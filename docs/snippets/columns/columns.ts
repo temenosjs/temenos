@@ -1,4 +1,4 @@
-import { drizzle } from '@temenos/drizzle'
+import { drizzle } from '@temenosjs/drizzle'
 import {
   audited,
   encrypted,
@@ -8,7 +8,7 @@ import {
   timestamps,
   updateVersioned,
   version,
-} from '@temenos/drizzle/columns'
+} from '@temenosjs/drizzle/columns'
 import { SQL } from 'bun'
 import { eq } from 'drizzle-orm'
 import { drizzle as drizzleClient } from 'drizzle-orm/bun-sql'

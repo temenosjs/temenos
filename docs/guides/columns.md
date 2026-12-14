@@ -1,12 +1,12 @@
 # Column helpers
 
-`@temenos/drizzle/columns` holds the columns almost every table ends up needing. They are plain
+`@temenosjs/drizzle/columns` holds the columns almost every table ends up needing. They are plain
 Drizzle column builders: spread them into a table and write normal Drizzle everywhere else.
 
 ```ts
 import {
   audited, encrypted, money, softDelete, timestamps, version,
-} from '@temenos/drizzle/columns'
+} from '@temenosjs/drizzle/columns'
 ```
 
 ```ts include=snippets/columns/columns.ts#schema

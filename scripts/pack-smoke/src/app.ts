@@ -1,8 +1,15 @@
 // A consumer of the published tarballs: every subpath, and a typed client across the boundary.
 import { treaty } from '@elysiajs/eden'
-// @temenos/drizzle
-import { defineFactory, defineSeed, drizzle, fromTable, paginate, resource } from '@temenos/drizzle'
-// @temenos/drizzle/columns
+// @temenosjs/drizzle
+import {
+  defineFactory,
+  defineSeed,
+  drizzle,
+  fromTable,
+  paginate,
+  resource,
+} from '@temenosjs/drizzle'
+// @temenosjs/drizzle/columns
 import {
   audited,
   encrypted,
@@ -12,7 +19,7 @@ import {
   timestamps,
   updateVersioned,
   version,
-} from '@temenos/drizzle/columns'
+} from '@temenosjs/drizzle/columns'
 import { SQL } from 'bun'
 import { drizzle as drizzleClient } from 'drizzle-orm/bun-sql'
 import { boolean, integer, pgTable, serial, text } from 'drizzle-orm/pg-core'

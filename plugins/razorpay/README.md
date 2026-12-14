@@ -1,13 +1,13 @@
-# @temenos/razorpay
+# @temenosjs/razorpay
 
 Take payments for Temenos with Razorpay Payment Links, on the provider's hosted page, through its REST API (no SDK).
 
 ```bash
-tmn add razorpay     # or: bun add @temenos/razorpay
+tmn add razorpay     # or: bun add @temenosjs/razorpay
 ```
 
 ```ts
-import { razorpay } from '@temenos/razorpay'
+import { razorpay } from '@temenosjs/razorpay'
 
 export const app = createApp().use(razorpay()).use(fineModule)
 ```

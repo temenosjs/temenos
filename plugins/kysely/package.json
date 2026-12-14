@@ -1,5 +1,5 @@
 {
-  "name": "@temenos/kysely",
+  "name": "@temenosjs/kysely",
   "version": "0.0.0",
   "description": "Kysely database plugin for Temenos: transactions with savepoints, constraint errors, outbox, cron lock",
   "keywords": [

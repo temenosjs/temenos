@@ -25,7 +25,7 @@ const caught = (work: () => Promise<unknown>) =>
     (e: unknown) => e,
   )
 
-describe.skipIf(!reachable)('@temenos/prisma: errors', () => {
+describe.skipIf(!reachable)('@temenosjs/prisma: errors', () => {
   beforeEach(resetTables)
   // Prisma queries are lazy: they run only when awaited
   afterEach(async () => {
@@ -116,7 +116,7 @@ describe.skipIf(!reachable)('@temenos/prisma: errors', () => {
   })
 })
 
-describe.skipIf(!reachable)('@temenos/prisma: transactions', () => {
+describe.skipIf(!reachable)('@temenosjs/prisma: transactions', () => {
   beforeEach(resetTables)
 
   it('db follows the open transaction, and a throw rolls everything back', async () => {
@@ -175,7 +175,7 @@ describe.skipIf(!reachable)('@temenos/prisma: transactions', () => {
   })
 })
 
-describe.skipIf(!reachable)('@temenos/prisma: cron lock', () => {
+describe.skipIf(!reachable)('@temenosjs/prisma: cron lock', () => {
   it('lets one holder run while another asks, and frees the lock afterwards', async () => {
     const { tryLock } = await providerOf()
     if (!tryLock) throw new Error('no tryLock')
@@ -204,7 +204,7 @@ describe.skipIf(!reachable)('@temenos/prisma: cron lock', () => {
   })
 })
 
-describe.skipIf(!reachable)('@temenos/prisma: outbox', () => {
+describe.skipIf(!reachable)('@temenosjs/prisma: outbox', () => {
   beforeEach(resetTables)
   const entry = (id: string) => ({
     id,
@@ -298,7 +298,7 @@ describe.skipIf(!reachable)('@temenos/prisma: outbox', () => {
   })
 })
 
-describe.skipIf(!reachable)('@temenos/prisma: files', () => {
+describe.skipIf(!reachable)('@temenosjs/prisma: files', () => {
   beforeEach(resetTables)
   it('records pending, confirms, lists the old unkept ones and removes', async () => {
     const files = filesStore(client, 'files')

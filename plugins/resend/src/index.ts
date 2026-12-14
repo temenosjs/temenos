@@ -22,7 +22,7 @@ export class ResendError extends Error {
  *
  * @example
  * // src/app.ts
- * import { resend } from '@temenos/resend'
+ * import { resend } from '@temenosjs/resend'
  *
  * export const app = createApp().use(resend({ from: 'Library <library@example.com>' })).use(loanModule)
  */

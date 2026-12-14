@@ -221,7 +221,7 @@ async function ownPackage(): Promise<{
 }
 
 const DB_IMPORT =
-  /^(drizzle-orm|drizzle-orm\/.*|@prisma\/.*|kysely|mongodb|@temenos\/drizzle\/(?!(?:(?:mysql|sqlite)(?:\/columns)?|columns)$).*)$/
+  /^(drizzle-orm|drizzle-orm\/.*|@prisma\/.*|kysely|mongodb|@temenosjs\/drizzle\/(?!(?:(?:mysql|sqlite)(?:\/columns)?|columns)$).*)$/
 
 async function moduleChecks(srcDir: string): Promise<Check[]> {
   const checks: Check[] = []
@@ -331,7 +331,7 @@ async function versionChecks(root: string): Promise<Check[]> {
   const mismatched: string[] = []
   let seen = 0
   for (const name of Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).filter((n) =>
-    n.startsWith('@temenos/'),
+    n.startsWith('@temenosjs/'),
   )) {
     const version = await installedVersion(root, name)
     if (!version) continue
@@ -367,9 +367,9 @@ async function sharedStateCheck(root: string): Promise<Check> {
     ? (JSON.parse(await readFile(pkgFile, 'utf8')) as Record<string, Record<string, string>>)
     : {}
   const installed = { ...pkg.dependencies, ...pkg.devDependencies }
-  const shared = installed['@temenos/redis']
+  const shared = installed['@temenosjs/redis']
     ? 'Redis'
-    : installed['@temenos/memcached']
+    : installed['@temenosjs/memcached']
       ? 'Memcached'
       : undefined
   if (shared)
@@ -378,18 +378,18 @@ async function sharedStateCheck(root: string): Promise<Check> {
       status: 'ok',
       message: `rate limits, idempotency keys and the cache are shared through ${shared}`,
     }
-  if (installed['@temenos/cloudflare-kv'])
+  if (installed['@temenosjs/cloudflare-kv'])
     return {
       id: 'shared-state',
       status: 'warn',
       message:
-        'the cache is in Cloudflare KV, which has no atomic counter: rate limits and idempotency keys are still kept in memory, one copy per instance; add @temenos/redis or @temenos/memcached before running more than one',
+        'the cache is in Cloudflare KV, which has no atomic counter: rate limits and idempotency keys are still kept in memory, one copy per instance; add @temenosjs/redis or @temenosjs/memcached before running more than one',
     }
   return {
     id: 'shared-state',
     status: 'warn',
     message:
-      'rate limits, idempotency keys and the cache are kept in memory, one copy per instance; fine for a single instance, add @temenos/redis (or @temenos/memcached) before running more',
+      'rate limits, idempotency keys and the cache are kept in memory, one copy per instance; fine for a single instance, add @temenosjs/redis (or @temenosjs/memcached) before running more',
   }
 }
 
@@ -416,11 +416,11 @@ async function providersCheck(root: string, srcDir: string): Promise<Check> {
   }
   const errors: string[] = []
   const warnings: string[] = []
-  if (used.payments && !has('@temenos/stripe', '@temenos/razorpay'))
+  if (used.payments && !has('@temenosjs/stripe', '@temenosjs/razorpay'))
     errors.push(
       "the code calls payments.* but no payments plugin is installed: run 'tmn add stripe' or 'tmn add razorpay'",
     )
-  if (used.search && !has('@temenos/meilisearch', '@temenos/typesense'))
+  if (used.search && !has('@temenosjs/meilisearch', '@temenosjs/typesense'))
     warnings.push(
       "search runs in this process's memory (lost on restart, not shared): run 'tmn add meilisearch' or 'tmn add typesense' for production",
     )
@@ -470,16 +470,16 @@ async function databaseCheck(root: string, srcDir: string): Promise<Check> {
   }
 
   // queue
-  if (has('@temenos/pg-boss')) {
+  if (has('@temenosjs/pg-boss')) {
     lines.push(
       `queue: pg-boss keeps its jobs in Postgres and cannot run on ${label}: use bullmq (Redis)`,
     )
     worse('error')
-  } else if (has('@temenos/bullmq')) {
+  } else if (has('@temenosjs/bullmq')) {
     lines.push('queue: bullmq (Redis), durable')
-  } else if (has('@temenos/sqs') || has('@temenos/rabbitmq')) {
+  } else if (has('@temenosjs/sqs') || has('@temenosjs/rabbitmq')) {
     lines.push(
-      `queue: ${has('@temenos/sqs') ? 'SQS' : 'RabbitMQ'}, durable; it cannot cancel a job by key, and cron runs on a timer behind the database lock`,
+      `queue: ${has('@temenosjs/sqs') ? 'SQS' : 'RabbitMQ'}, durable; it cannot cancel a job by key, and cron runs on a timer behind the database lock`,
     )
   } else {
     lines.push(
@@ -495,7 +495,7 @@ async function databaseCheck(root: string, srcDir: string): Promise<Check> {
     let usesCron = false
     for (const source of await readSources(srcDir))
       if (/\bcron\(/.test(await readFile(source.file, 'utf8'))) usesCron = true
-    if (has('@temenos/bullmq')) {
+    if (has('@temenosjs/bullmq')) {
       lines.push('cron: scheduled through bullmq, so each occurrence runs once')
     } else if (usesCron) {
       lines.push(

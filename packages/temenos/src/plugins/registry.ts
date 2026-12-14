@@ -65,7 +65,7 @@ export function warnPerInstance(registry: Registry, what: string): void {
   warnOnce(
     registry,
     `per-instance:${what}`,
-    `${what} are kept in this process's memory, so every instance of the app has its own copy: each client gets its full rate limit on every instance, a cache fills once per instance, and a retried request with an idempotency key can run once per instance. Add a shared cache (@temenos/redis) before running more than one instance.`,
+    `${what} are kept in this process's memory, so every instance of the app has its own copy: each client gets its full rate limit on every instance, a cache fills once per instance, and a retried request with an idempotency key can run once per instance. Add a shared cache (@temenosjs/redis) before running more than one instance.`,
   )
 }
 

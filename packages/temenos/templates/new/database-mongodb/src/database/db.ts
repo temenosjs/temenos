@@ -1,4 +1,4 @@
-import { database } from '@temenos/mongodb'
+import { database } from '@temenosjs/mongodb'
 import { MongoClient } from 'mongodb'
 import { env } from '../config/env'
 

@@ -135,15 +135,15 @@ export async function detectValues(
     // a project without a readable package.json still gets a kit
   }
   const has = (name: string) => name in (pkg.dependencies ?? {})
-  const pick = (options: readonly string[]) => options.find((o) => has(`@temenos/${o}`)) ?? 'none'
+  const pick = (options: readonly string[]) => options.find((o) => has(`@temenosjs/${o}`)) ?? 'none'
   return {
     appName: pkg.name ?? basename(root),
     temenosVersion,
-    database: has('@temenos/drizzle') ? (readDialect(root) ?? 'postgres') : 'none',
+    database: has('@temenosjs/drizzle') ? (readDialect(root) ?? 'postgres') : 'none',
     auth: pick(['better-auth', 'jwt', 'oauth', 'api-keys']),
     queue: pick(['pg-boss', 'bullmq']),
-    cache: has('@temenos/redis') ? 'redis' : has('@temenos/memcached') ? 'memcached' : 'none',
-    mail: has('@temenos/resend') ? 'resend' : has('@temenos/smtp') ? 'smtp' : 'none',
+    cache: has('@temenosjs/redis') ? 'redis' : has('@temenosjs/memcached') ? 'memcached' : 'none',
+    mail: has('@temenosjs/resend') ? 'resend' : has('@temenosjs/smtp') ? 'smtp' : 'none',
     validation,
   }
 }
@@ -234,7 +234,7 @@ export const hasKit = (root: string) =>
   existsSync(join(root, SKILLS_DIR)) || existsSync(join(root, 'AGENTS.md'))
 
 /**
- * The skills shipped by the plugins a project depends on: `@temenos/*` packages and packages with the
+ * The skills shipped by the plugins a project depends on: `@temenosjs/*` packages and packages with the
  * `temenos-plugin` keyword, each with `skills/<name>/SKILL.md`. A skill that is invalid, or whose name
  * belongs to the kit, to another plugin or to the user, is returned in `skipped` with the reason.
  * `owners` says which skills already on disk came from a plugin (the lock file's record).
@@ -261,7 +261,7 @@ export async function discoverPluginSkills(
     const info = JSON.parse(await readFile(join(dir, 'package.json'), 'utf8')) as {
       keywords?: string[]
     }
-    if (!dep.startsWith('@temenos/') && !info.keywords?.includes('temenos-plugin')) continue
+    if (!dep.startsWith('@temenosjs/') && !info.keywords?.includes('temenos-plugin')) continue
     const base = join(dir, 'skills')
     if (!existsSync(base)) continue
     for (const entry of (await readdir(base, { withFileTypes: true })).filter((e) =>

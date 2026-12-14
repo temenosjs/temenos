@@ -114,7 +114,7 @@ function serial() {
  * export const db = database(drizzle(new Database('app.db'), { schema }))
  *
  * // src/app.ts
- * import { drizzle } from '@temenos/drizzle/sqlite'
+ * import { drizzle } from '@temenosjs/drizzle/sqlite'
  * export const app = createApp().use(drizzle(db)).use(loanRoutes)
  */
 export function drizzle(db: DrizzleClient, options: DrizzleOptions = {}) {

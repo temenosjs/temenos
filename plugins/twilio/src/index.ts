@@ -30,7 +30,7 @@ const CONTENT_SID = /^HX[0-9a-fA-F]{32}$/
  *
  * @example
  * // src/app.ts
- * import { twilio } from '@temenos/twilio'
+ * import { twilio } from '@temenosjs/twilio'
  *
  * export const app = createApp()
  *   .use(twilio({ from: '+15005550006', templates: { 'due-reminder': 'Return {{title}} by Friday.' } }))

@@ -1,4 +1,4 @@
-# @temenos/twilio
+# @temenosjs/twilio
 
 Sends Temenos SMS through [Twilio](https://www.twilio.com)'s Messages API (no SDK). It implements the `Sms`
 contract.
@@ -10,7 +10,7 @@ tmn add twilio
 ```
 
 ```ts
-import { twilio } from '@temenos/twilio'
+import { twilio } from '@temenosjs/twilio'
 
 export const app = createApp()
   .use(twilio({ from: '+15005550006', templates: { 'due-reminder': 'Return {{title}} by Friday.' } }))

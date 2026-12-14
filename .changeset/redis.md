@@ -1,5 +1,5 @@
 ---
-'@temenos/redis': minor
+'@temenosjs/redis': minor
 ---
 
 New plugin: a Redis cache for `cache`, shared by every instance, which also makes rate limits and

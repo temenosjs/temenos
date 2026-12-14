@@ -53,11 +53,11 @@ const keyOf = (request: Request): string | undefined => {
  * user, so `role` routes work. No routes are mounted: you create and revoke keys in your own code.
  * A key is not a cookie, so the CSRF checks do not apply.
  *
- * One Auth provider per app: this replaces `@temenos/oauth` or `@temenos/jwt` rather than joining them.
+ * One Auth provider per app: this replaces `@temenosjs/oauth` or `@temenosjs/jwt` rather than joining them.
  *
  * @example
  * // src/app.ts (`tmn add api-keys` writes findApiKey, createApiKey and revokeApiKey)
- * import { apiKeys } from '@temenos/api-keys'
+ * import { apiKeys } from '@temenosjs/api-keys'
  * import { findApiKey } from './auth/api-keys'
  *
  * export const app = createApp().use(apiKeys({ find: findApiKey })).use(loanModule)

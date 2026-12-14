@@ -55,7 +55,7 @@ afterEach(async () => {
 })
 afterAll(() => admin.close())
 
-describe.skipIf(!reachable)('@temenos/bullmq on Redis', () => {
+describe.skipIf(!reachable)('@temenosjs/bullmq on Redis', () => {
   it('runs a job added from a route', async () => {
     const seen: number[] = []
     const { post } = start((p) => void seen.push(p.n))
@@ -110,13 +110,13 @@ describe.skipIf(!reachable)('@temenos/bullmq on Redis', () => {
 })
 
 if (reachable) {
-  queueContract('@temenos/bullmq', async () => {
+  queueContract('@temenosjs/bullmq', async () => {
     const { provider, stop } = await startProvider(bullmq({ url: URL, prefix: PREFIX }), Queue)
     return { provider, stop }
   })
 }
 
-describe.skipIf(!reachable)('@temenos/bullmq in /ready', () => {
+describe.skipIf(!reachable)('@temenosjs/bullmq in /ready', () => {
   it('is listed as healthy while Redis answers', async () => {
     const app = createApp(quiet).use(bullmq({ url: URL, prefix: PREFIX }))
     const res = await app.handle(new Request('http://localhost/ready'))

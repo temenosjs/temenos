@@ -86,7 +86,7 @@ async function copy() {
         <li v-for="p in group.plugins" :key="p.name" :data-chosen="chosen.includes(p.name)">
           <h3>
             <a :href="withBase(`/reference/plugins/${p.name}`)">
-              <span>@temenos/</span>{{ p.name }}
+              <span>@temenosjs/</span>{{ p.name }}
             </a>
           </h3>
           <p>{{ p.summary }}</p>

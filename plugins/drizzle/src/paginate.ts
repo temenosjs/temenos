@@ -102,7 +102,7 @@ function conditions(
  *
  * @example
  * import { listQuery, paginated } from 'temenos/schemas'
- * import { fromTable, paginate } from '@temenos/drizzle'
+ * import { fromTable, paginate } from '@temenosjs/drizzle'
  *
  * const Book = fromTable(books)
  * const browsing = { filter: ['year'], sort: ['title'], search: ['title', 'author'] } as const

@@ -41,7 +41,7 @@ const ORPHAN_AFTER_MS = 24 * 60 * 60 * 1000
  * export const db = database(new Kysely<DB>({ dialect: new PostgresDialect({ pool: new Pool({ connectionString: env.DATABASE_URL }) }) }))
  *
  * // src/app.ts
- * import { kysely } from '@temenos/kysely'
+ * import { kysely } from '@temenosjs/kysely'
  * export const app = createApp().use(kysely(db)).use(loanRoutes)
  */
 export function kysely(db: KyselyLike & Executor, options: KyselyOptions = {}) {

@@ -11,7 +11,7 @@ import { currentUser } from 'temenos'
  *
  * @example
  * import { pgTable, serial, text } from 'drizzle-orm/pg-core'
- * import { audited, timestamps } from '@temenos/drizzle/columns'
+ * import { audited, timestamps } from '@temenosjs/drizzle/columns'
  * import { users } from './auth.schema'
  *
  * export const loans = pgTable('loans', {

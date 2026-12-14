@@ -1,4 +1,4 @@
-import { generateApiKey } from '@temenos/api-keys'
+import { generateApiKey } from '@temenosjs/api-keys'
 import { eq } from 'drizzle-orm'
 import { db } from '../database/db'
 import { apiKeys } from './api-keys.schema'

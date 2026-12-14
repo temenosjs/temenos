@@ -43,7 +43,7 @@ const LOCKS = 'temenos_locks'
  * export const db = database(client.db())
  *
  * // src/app.ts
- * import { mongodb } from '@temenos/mongodb'
+ * import { mongodb } from '@temenosjs/mongodb'
  * export const app = createApp().use(mongodb(db, { outbox: 'outbox_events' })).use(loanRoutes)
  */
 export function mongodb(db: Db, options: MongoOptions = {}) {

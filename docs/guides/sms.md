@@ -22,7 +22,7 @@ format with a `+` (`+919876543210`); the `Phone()` schema normalizes a field to 
 ## Providers
 
 ```ts
-import { msg91 } from '@temenos/msg91'
+import { msg91 } from '@temenosjs/msg91'
 
 app.use(msg91({ templates: { 'due-reminder': '64f0c0ffee...' } })) // key in MSG91_AUTH_KEY
 ```
@@ -32,10 +32,10 @@ Variables are case sensitive: a template with `##title##` takes `{ title: '...' 
 throws `Msg91Error` (`retryable` is true for 429 and 5xx); MSG91 can also refuse with a 200 and
 `type: 'error'`, which is thrown too.
 
-**Twilio** (`@temenos/twilio`, `tmn add twilio`) sends through Twilio's Messages API:
+**Twilio** (`@temenosjs/twilio`, `tmn add twilio`) sends through Twilio's Messages API:
 
 ```ts
-import { twilio } from '@temenos/twilio'
+import { twilio } from '@temenosjs/twilio'
 
 app.use(
   twilio({

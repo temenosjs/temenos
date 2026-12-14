@@ -102,7 +102,7 @@ const providers = new WeakMap<object, TracerProvider>()
  *
  * @example
  * // src/app.ts
- * import { opentelemetry } from '@temenos/opentelemetry'
+ * import { opentelemetry } from '@temenosjs/opentelemetry'
  *
  * export const app = createApp()
  *   .use(opentelemetry({ serviceName: 'library-api' })) // OTEL_EXPORTER_OTLP_ENDPOINT says where
@@ -158,7 +158,7 @@ export function opentelemetry(options: OpenTelemetryOptions = {}) {
         ],
       })
       providers.set(app, provider)
-      tracer = provider.getTracer('@temenos/opentelemetry')
+      tracer = provider.getTracer('@temenosjs/opentelemetry')
       const tr = tracer
 
       provide(Tracing, {

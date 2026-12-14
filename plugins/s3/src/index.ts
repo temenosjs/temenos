@@ -13,7 +13,7 @@ import { definePlugin, Storage, t } from 'temenos'
  *
  * @example
  * // src/app.ts
- * import { s3 } from '@temenos/s3'
+ * import { s3 } from '@temenosjs/s3'
  *
  * export const app = createApp().use(s3({ bucket: 'library-files', region: 'ap-south-1' })).use(loanModule)
  */

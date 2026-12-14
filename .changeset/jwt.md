@@ -1,5 +1,5 @@
 ---
-'@temenos/jwt': minor
+'@temenosjs/jwt': minor
 ---
 
 New package: `jwt({ secret })` or `jwt({ jwks })` verifies a bearer token and makes its claims the

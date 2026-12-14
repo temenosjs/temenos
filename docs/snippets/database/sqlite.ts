@@ -1,6 +1,6 @@
 import { Database } from 'bun:sqlite'
-import { drizzle, filesTable, outboxTable } from '@temenos/drizzle/sqlite'
-import { timestamps } from '@temenos/drizzle/sqlite/columns'
+import { drizzle, filesTable, outboxTable } from '@temenosjs/drizzle/sqlite'
+import { timestamps } from '@temenosjs/drizzle/sqlite/columns'
 import { drizzle as drizzleClient } from 'drizzle-orm/bun-sqlite'
 import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 import { createApp, database } from 'temenos'

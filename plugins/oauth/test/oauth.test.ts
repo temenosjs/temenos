@@ -131,7 +131,7 @@ async function signIn(app: ReturnType<typeof build>, name: string, code = 'good'
   return { login, target, callback }
 }
 
-describe('@temenos/oauth against stand-ins for Google and GitHub', () => {
+describe('@temenosjs/oauth against stand-ins for Google and GitHub', () => {
   it('the login link goes to the provider with state, scopes and the callback address', async () => {
     const { login, target } = await signIn(build(), 'google')
     expect(login.status).toBe(302)

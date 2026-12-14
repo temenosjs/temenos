@@ -41,7 +41,7 @@ const lockName = (key: string) =>
  * export const db = database(drizzle({ client: pool, schema, mode: 'default' }))
  *
  * // src/app.ts
- * import { drizzle } from '@temenos/drizzle/mysql'
+ * import { drizzle } from '@temenosjs/drizzle/mysql'
  * export const app = createApp().use(drizzle(db)).use(loanRoutes)
  */
 export function drizzle(db: DrizzleClient, options: DrizzleOptions = {}) {

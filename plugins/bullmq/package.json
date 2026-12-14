@@ -1,5 +1,5 @@
 {
-  "name": "@temenos/bullmq",
+  "name": "@temenosjs/bullmq",
   "version": "0.0.0",
   "description": "Redis job queue (BullMQ) provider for Temenos",
   "keywords": [

@@ -1,5 +1,5 @@
 ---
-'@temenos/drizzle': minor
+'@temenosjs/drizzle': minor
 ---
 
 `fromTable(table, { mode, omit, overrides })` builds a schema from a Drizzle table (via

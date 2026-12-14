@@ -9,7 +9,7 @@ import { decrypt, encrypt } from 'temenos/crypto'
  *
  * @example
  * import { integer, sqliteTable } from 'drizzle-orm/sqlite-core'
- * import { encrypted } from '@temenos/drizzle/sqlite/columns'
+ * import { encrypted } from '@temenosjs/drizzle/sqlite/columns'
  *
  * export const members = sqliteTable('members', {
  *   id: integer('id').primaryKey({ autoIncrement: true }),

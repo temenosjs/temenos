@@ -16,7 +16,7 @@ export type VersionedTable = Table & { id: AnyColumn; version: AnyColumn }
  * `transaction()` when there is one.
  *
  * @example
- * import { updateVersioned } from '@temenos/drizzle/columns'
+ * import { updateVersioned } from '@temenosjs/drizzle/columns'
  *
  * export const bookService = {
  *   async rename(id: number, title: string) {

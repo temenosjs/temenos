@@ -1,4 +1,4 @@
-# @temenos/sqs
+# @temenosjs/sqs
 
 Runs Temenos `job()`s on [Amazon SQS](https://aws.amazon.com/sqs/). It implements the `Queue` contract.
 
@@ -9,7 +9,7 @@ tmn add sqs
 ```
 
 ```ts
-import { sqs } from '@temenos/sqs'
+import { sqs } from '@temenosjs/sqs'
 
 export const app = createApp().use(sqs({ region: 'ap-south-1' })).use(loanModule)
 ```

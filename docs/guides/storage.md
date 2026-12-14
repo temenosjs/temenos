@@ -1,7 +1,7 @@
 # File storage and uploads
 
 `storage` keeps files. With no storage plugin it uses the local disk, so development needs no
-setup; add `@temenos/s3` to keep files in a bucket.
+setup; add `@temenosjs/s3` to keep files in a bucket.
 
 ## Upload a file
 
@@ -29,7 +29,7 @@ bytes itself, finds the real type, and applies `allow` and `maxSize` wherever th
 
 ```ts
 // src/database/schema.ts
-import { filesTable } from '@temenos/drizzle'
+import { filesTable } from '@temenosjs/drizzle'
 export const files = filesTable() // generate a migration for it
 
 // src/app.ts
@@ -89,7 +89,7 @@ The local provider is for a single server: with several instances they need shar
 ## S3 and compatible services
 
 ```ts
-import { s3 } from '@temenos/s3'
+import { s3 } from '@temenosjs/s3'
 
 app.use(s3({ bucket: 'library-files', region: 'ap-south-1' }))
 // S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY in the environment
@@ -102,12 +102,12 @@ app.use(s3({ bucket: 'library-files', region: 'ap-south-1' }))
 ## Google Cloud Storage
 
 ```ts
-import { gcs } from '@temenos/gcs'
+import { gcs } from '@temenosjs/gcs'
 
 app.use(gcs({ bucket: 'library-files' })) // GCS_CREDENTIALS = the service account key file's JSON
 ```
 
-`@temenos/gcs` talks to the JSON API directly. With `GCS_CREDENTIALS` it signs in as that service account; without
+`@temenosjs/gcs` talks to the JSON API directly. With `GCS_CREDENTIALS` it signs in as that service account; without
 it, on Cloud Run, GKE or Compute Engine, it uses the workload's own account through the metadata server. Reading,
 writing and deleting work both ways, but **`signedUrl` and `presignUpload` need the key file**: only the key can sign
 a link (V4 signatures, up to 7 days). `publicRead: true` sets the `publicRead` ACL on files stored with
@@ -117,12 +117,12 @@ at an emulator. Errors are `GcsError` (`retryable` for 408, 429 and 5xx).
 ## Azure Blob Storage
 
 ```ts
-import { azureBlob } from '@temenos/azure-blob'
+import { azureBlob } from '@temenosjs/azure-blob'
 
 app.use(azureBlob({ container: 'library-files' })) // AZURE_STORAGE_ACCOUNT and AZURE_STORAGE_KEY
 ```
 
-`@temenos/azure-blob` signs requests with the storage account's key (Shared Key) and makes service SAS links for
+`@temenosjs/azure-blob` signs requests with the storage account's key (Shared Key) and makes service SAS links for
 `signedUrl` and `presignUpload`. The container must already exist. A client that uploads to a `presignUpload`
 URL sends a `PUT` with the header `x-ms-blob-type: BlockBlob`. `endpoint` replaces the account's address; use
 `http://127.0.0.1:10000/devstoreaccount1` for the Azurite emulator. Errors are `AzureBlobError` (with Azure's

@@ -49,7 +49,7 @@ export async function transaction<T>(fn: () => T | Promise<T>): Promise<Awaited<
   const provider = getProvider(registry, Database)
   if (!provider) {
     throw new TemenosConfigError(
-      'transaction() needs a database, but no Database provider is installed. Add one in app.ts: app.use(drizzle(db)) with drizzle from @temenos/drizzle (before the modules that use it).',
+      'transaction() needs a database, but no Database provider is installed. Add one in app.ts: app.use(drizzle(db)) with drizzle from @temenosjs/drizzle (before the modules that use it).',
     )
   }
   // the client was told 408: work that is still running must not change data behind its back

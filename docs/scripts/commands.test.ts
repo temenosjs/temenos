@@ -15,3 +15,14 @@ test('nothing a reader can copy creates an app with `bunx tmn`', async () => {
   }
   expect(unsafe.sort()).toEqual([])
 })
+
+// the `@temenos` scope on npm is somebody else's: a reader who installs from it gets their packages
+test('nothing names a package in the old `@temenos` scope', async () => {
+  const stale: string[] = []
+  for (const pattern of ['docs/*.md', 'docs/guides/*.md', 'packages/temenos/ai/**/*.md']) {
+    for await (const file of new Bun.Glob(pattern).scan({ cwd: root, dot: true })) {
+      if (/@temenos(?![a-z0-9-])/.test(await Bun.file(join(root, file)).text())) stale.push(file)
+    }
+  }
+  expect(stale.sort()).toEqual([])
+})

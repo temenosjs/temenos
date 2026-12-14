@@ -50,7 +50,7 @@ const ORPHAN_AFTER_MS = 24 * 60 * 60 * 1000
  * export const db = database(new PrismaClient({ adapter: new PrismaPg({ connectionString: env.DATABASE_URL }) }))
  *
  * // src/app.ts
- * import { prisma } from '@temenos/prisma'
+ * import { prisma } from '@temenosjs/prisma'
  * export const app = createApp().use(prisma(db)).use(loanRoutes)
  */
 export function prisma(client: PrismaClientLike, options: PrismaOptions = {}) {

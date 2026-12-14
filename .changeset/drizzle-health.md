@@ -1,5 +1,5 @@
 ---
-'@temenos/drizzle': patch
+'@temenosjs/drizzle': patch
 ---
 
 The plugin now declares a `health` check — one `select 1` — so a readiness check can tell whether

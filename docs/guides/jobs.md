@@ -51,9 +51,9 @@ The expression has 5 fields (minute, hour, day, month, weekday), or 6 with secon
 time zone is an IANA name and defaults to UTC. A bad expression or time zone fails when the file
 loads. Add it with `.use()`.
 
-- **With a queue plugin** (`@temenos/pg-boss`) the queue schedules it: one run per occurrence,
+- **With a queue plugin** (`@temenosjs/pg-boss`) the queue schedules it: one run per occurrence,
   retried like a job (3 tries) if it throws.
-- **With a queue plugin that has no scheduler** (`@temenos/sqs`, `@temenos/rabbitmq`) it works as below: the timer and lock.
+- **With a queue plugin that has no scheduler** (`@temenosjs/sqs`, `@temenosjs/rabbitmq`) it works as below: the timer and lock.
 - **Without one**, each instance keeps a timer and takes a Postgres advisory lock for the
   occurrence: one instance runs it, the others skip. The lock is kept a few seconds past the
   occurrence so a server whose clock is slightly behind does not run it again, so keep server
@@ -68,15 +68,15 @@ In tests `t.queue.cron` lists the schedules and `await t.queue.run('daily-fines'
 
 | Provider | What it needs | Notes |
 |---|---|---|
-| `@temenos/pg-boss` | your Postgres | Durable, shared by all instances, no Redis |
-| `@temenos/bullmq` | Redis (`REDIS_URL`) | Durable, shared by all instances; for apps that already run Redis |
-| `@temenos/sqs` | AWS (`AWS_REGION`, credentials) | Durable, shared by all instances; for apps on AWS. No cancel by key |
-| `@temenos/rabbitmq` | RabbitMQ (`RABBITMQ_URL`) | Durable, shared by all instances; for apps that already run RabbitMQ. No cancel by key |
+| `@temenosjs/pg-boss` | your Postgres | Durable, shared by all instances, no Redis |
+| `@temenosjs/bullmq` | Redis (`REDIS_URL`) | Durable, shared by all instances; for apps that already run Redis |
+| `@temenosjs/sqs` | AWS (`AWS_REGION`, credentials) | Durable, shared by all instances; for apps on AWS. No cancel by key |
+| `@temenosjs/rabbitmq` | RabbitMQ (`RABBITMQ_URL`) | Durable, shared by all instances; for apps that already run RabbitMQ. No cancel by key |
 | none | nothing | Jobs run from memory in this process, with retries; lost on a crash. Logs a warning in production. For tests and prototypes |
 
 ```ts
 // src/app.ts
-import { pgBoss } from '@temenos/pg-boss'
+import { pgBoss } from '@temenosjs/pg-boss'
 
 export const app = createApp().use(pgBoss({ url: env.DATABASE_URL })).use(loanModule)
 ```
@@ -85,7 +85,7 @@ Add the queue plugin **before** the modules that define jobs. pg-boss opens its 
 connection pool and creates its tables in its own schema (`pgboss`) when the app starts.
 
 ```ts
-import { bullmq } from '@temenos/bullmq'
+import { bullmq } from '@temenosjs/bullmq'
 
 app.use(bullmq()) // REDIS_URL; or bullmq({ url, prefix, concurrency })
 ```
@@ -98,8 +98,8 @@ waiting. A finished job is not kept, so the key can be used again. Job names may
 ### SQS and RabbitMQ
 
 ```ts
-import { sqs } from '@temenos/sqs'
-import { rabbitmq } from '@temenos/rabbitmq'
+import { sqs } from '@temenosjs/sqs'
+import { rabbitmq } from '@temenosjs/rabbitmq'
 
 app.use(sqs({ region: 'ap-south-1' })) // credentials from the usual AWS places (environment, role)
 app.use(rabbitmq()) // RABBITMQ_URL; or rabbitmq({ url, prefix, concurrency })

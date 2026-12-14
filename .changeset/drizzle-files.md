@@ -1,5 +1,5 @@
 ---
-'@temenos/drizzle': minor
+'@temenosjs/drizzle': minor
 ---
 
 New `filesTable()` and `drizzle(db, { files })`: every stored file gets a row (key, size, type, owner,

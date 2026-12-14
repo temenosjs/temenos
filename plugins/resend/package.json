@@ -1,5 +1,5 @@
 {
-  "name": "@temenos/resend",
+  "name": "@temenosjs/resend",
   "version": "0.0.0",
   "description": "Resend email provider for Temenos",
   "keywords": [

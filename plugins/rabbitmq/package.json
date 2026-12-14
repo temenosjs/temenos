@@ -1,5 +1,5 @@
 {
-  "name": "@temenos/rabbitmq",
+  "name": "@temenosjs/rabbitmq",
   "version": "0.0.0",
   "description": "RabbitMQ queue provider for Temenos",
   "keywords": [

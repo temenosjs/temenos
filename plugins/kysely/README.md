@@ -1,4 +1,4 @@
-# @temenos/kysely
+# @temenosjs/kysely
 
 Connects a [Kysely](https://kysely.dev) instance to a Temenos app. It implements the `Database` contract,
 so `transaction()` knows which database to use.
@@ -9,7 +9,7 @@ so `transaction()` knows which database to use.
 tmn add kysely
 ```
 
-or by hand: `bun add @temenos/kysely kysely pg` and `bun add -d @types/pg`.
+or by hand: `bun add @temenosjs/kysely kysely pg` and `bun add -d @types/pg`.
 
 ## What it adds
 

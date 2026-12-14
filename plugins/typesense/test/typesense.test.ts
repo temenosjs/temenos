@@ -12,7 +12,7 @@ const reachable = await fetch(`${URL}/health`, { signal: AbortSignal.timeout(100
 if (reachable) process.env.TYPESENSE_API_KEY = KEY
 const prefix = () => `t${Math.random().toString(36).slice(2, 7)}-`
 
-describe.skipIf(!reachable)('@temenos/typesense against a real Typesense', () => {
+describe.skipIf(!reachable)('@temenosjs/typesense against a real Typesense', () => {
   searchContract('typesense', () =>
     startProvider(typesense({ url: URL, prefix: prefix() }), Search),
   )

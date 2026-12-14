@@ -10,6 +10,9 @@ describe('what npm shows and needs for every published package', () => {
   for (const directory of DIRS) {
     test(directory, () => {
       const pkg = JSON.parse(readFileSync(join(REPO, directory, 'package.json'), 'utf8'))
+      // the `@temenos` scope on npm belongs to someone else (ADR-089)
+      const name = directory.startsWith('plugins/') ? `@temenosjs/${directory.slice(8)}` : 'temenos'
+      expect(pkg.name).toBe(name)
       // a scoped package is private on npm unless it says otherwise
       expect(pkg.publishConfig).toEqual({ access: 'public' })
       expect(pkg.repository).toEqual({ type: 'git', url: `git+${GITHUB}.git`, directory })

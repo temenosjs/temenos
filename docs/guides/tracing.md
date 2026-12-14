@@ -4,11 +4,11 @@ With a tracing plugin installed, Temenos records where each request spends its t
 trace on to the services it calls. You write nothing in your modules.
 
 ```bash
-tmn add opentelemetry     # or: bun add @temenos/opentelemetry
+tmn add opentelemetry     # or: bun add @temenosjs/opentelemetry
 ```
 
 ```ts
-import { opentelemetry } from '@temenos/opentelemetry'
+import { opentelemetry } from '@temenosjs/opentelemetry'
 
 export const app = createApp()
   .use(opentelemetry({ serviceName: 'library-api' })) // add it first, so nothing runs before it
@@ -32,7 +32,7 @@ request), and the trace across a queue.
 
 ## OpenTelemetry
 
-`@temenos/opentelemetry` sends spans over OTLP/HTTP to any collector or backend that accepts it
+`@temenosjs/opentelemetry` sends spans over OTLP/HTTP to any collector or backend that accepts it
 (Jaeger, Grafana Tempo, Honeycomb, the OpenTelemetry Collector). Settings come from the standard
 variables, or from the options:
 

@@ -1,13 +1,13 @@
-# @temenos/typesense
+# @temenosjs/typesense
 
 Full-text search for Temenos in [Typesense](https://typesense.org), through its REST API (no SDK).
 
 ```bash
-tmn add typesense     # or: bun add @temenos/typesense
+tmn add typesense     # or: bun add @temenosjs/typesense
 ```
 
 ```ts
-import { typesense } from '@temenos/typesense'
+import { typesense } from '@temenosjs/typesense'
 
 export const app = createApp().use(typesense({ prefix: 'library-' })).use(bookModule)
 ```

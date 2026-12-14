@@ -79,10 +79,10 @@ process creates it in the engine with the right settings.
 ## Providers
 
 ```ts
-import { meilisearch } from '@temenos/meilisearch'
+import { meilisearch } from '@temenosjs/meilisearch'
 app.use(meilisearch({ prefix: 'library-' })) // MEILISEARCH_URL, MEILISEARCH_API_KEY
 
-import { typesense } from '@temenos/typesense'
+import { typesense } from '@temenosjs/typesense'
 app.use(typesense({ prefix: 'library-' })) // TYPESENSE_URL, TYPESENSE_API_KEY
 ```
 
