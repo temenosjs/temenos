@@ -293,7 +293,7 @@ tmn dev loans catalog      # only some services; others proxied or stubbed
   container), the chosen broker, Redis if used, a local tracing UI.
 - `broker: 'postgres'` works locally with no extra container.
 - Inspecting messages, DLQ and sagas locally is done with `tmn dlq`, `tmn sagas` and the local
-  tracing UI. A devtools UI is not part of 1.x (no devtools plugin exists; see §17).
+  tracing UI. A devtools UI is not part of 1.x (see §17); `@temenosjs/devtools` could host one later (`design/DEVTOOLS.md` §6).
 
 ## 11. Testing
 
@@ -378,7 +378,7 @@ add events/commands/sagas, how to extract).
 
 Service mesh implementation, service discovery systems (env/DNS is enough), event sourcing
 framework, distributed transactions (2PC), gRPC, a deploy tool, GraphQL federation, a devtools
-UI (no devtools plugin exists; would need its own design and ADR).
+UI (a later `@temenosjs/devtools` panel, `design/DEVTOOLS.md` §6, with its own ADR).
 
 ## 18. Phases
 
