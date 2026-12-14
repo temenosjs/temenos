@@ -147,8 +147,10 @@ describe('tmn new', () => {
     })
     expect(d.files).toEqual(
       expect.arrayContaining([
+        '.dockerignore',
         '.env.example',
         '.gitignore',
+        'Dockerfile',
         'package.json',
         'README.md',
         'temenos.config.ts',
@@ -391,6 +393,63 @@ describe('tmn new', () => {
 })
 
 // ---- the generated apps themselves: type-check them and run their own test -------------------------------
+
+describe('the Dockerfile of a new app', () => {
+  // `bun run docker:smoke` builds and runs it for real; these check what each choice writes
+  const dockerfile = async (name: string, flags: string[]) => {
+    const r = await run(['new', name, ...flags, '--no-git', '--no-ai', '--json'])
+    expect(r.code).toBe(0)
+    expect(data(r).files).toEqual(expect.arrayContaining(['Dockerfile', '.dockerignore']))
+    return {
+      file: await read(join(root, name), 'Dockerfile'),
+      ignore: await read(join(root, name), '.dockerignore'),
+    }
+  }
+
+  it('builds the bundle, runs it as the bun user with a health check, and names the app', async () => {
+    const { file, ignore } = await dockerfile('docker-default', [])
+    expect(file).not.toContain('@if')
+    expect(file).toContain('docker build -t docker-default .')
+    expect(file).toContain('RUN bun install --frozen-lockfile --production')
+    expect(file).toContain('RUN bun run tmn build')
+    expect(file).toContain('ENV NODE_ENV=production')
+    expect(file).toContain('USER bun')
+    expect(file).toContain('HEALTHCHECK')
+    expect(file).toContain("'/health'")
+    // `tmn build` writes dist/<entry name>.js; the template's entry is src/main.ts
+    expect(file).toContain('CMD ["bun", "dist/main.js"]')
+    expect(await read(join(root, 'docker-default'), 'src/main.ts')).toContain('listen')
+    expect(file).toContain('bun run tmn db migrate')
+    expect(file).not.toContain('VOLUME')
+    // secrets and local builds stay out of the image
+    for (const line of ['node_modules', 'dist', '.env', '.env.*', '!.env.example', '.git'])
+      expect(ignore.split('\n')).toContain(line)
+    expect(ignore).not.toContain('@if')
+  })
+
+  it('with SQLite keeps the database file on a volume the app can write', async () => {
+    const { file, ignore } = await dockerfile('docker-sqlite', [
+      '--database',
+      'sqlite',
+      '--auth',
+      'none',
+      '--queue',
+      'none',
+    ])
+    expect(file).toContain('RUN mkdir -p data && chown bun:bun data')
+    expect(file).toContain('VOLUME /app/data')
+    expect(file).toContain('DATABASE_URL=file:/app/data/docker_sqlite.db')
+    expect(file.indexOf('chown bun:bun data')).toBeLessThan(file.indexOf('USER bun'))
+    expect(ignore).toContain('*.db')
+  })
+
+  it('with no database has no migrate step', async () => {
+    const { file, ignore } = await dockerfile('docker-no-db', ['--database', 'none'])
+    expect(file).not.toContain('db migrate')
+    expect(file).not.toContain('VOLUME')
+    expect(ignore).not.toContain('*.db')
+  })
+})
 
 const APPS = [
   { name: 'gen-default', flags: [], needsDatabase: true },

@@ -22,6 +22,8 @@ jobs:
       - run: bun run build
       - run: bun run pack:check
       - run: bun run pack:smoke
+      # builds the Dockerfile `tmn new` writes, migrates, waits for its HEALTHCHECK and stops it
+      - run: bun run docker:smoke
   docs:
     # builds the site (fails on a dead link, a missing snippet or a guide missing from the sidebar)
     # and keeps the result as an artifact; deploying it is a separate step, after the owner picks a host

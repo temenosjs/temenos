@@ -33,6 +33,7 @@ jobs:
       - run: bun run build
       - run: bun run pack:check
       - run: bun run pack:smoke
+      - run: bun run docker:smoke
       # a granular access token with "bypass 2FA", in the repository secret NPM_TOKEN
       - run: bunx changeset publish --tag next
         env:

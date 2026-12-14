@@ -31,6 +31,7 @@ echo "→ running the packed CLI: tmn new, tmn gen"
 (cd "$OUT/app" && bun node_modules/.bin/tmn new generated-app --no-git --json | grep -q '"ok":true')
 APP_DIR="$OUT/app/generated-app"
 test -f "$APP_DIR/src/app.ts" && test -f "$APP_DIR/.gitignore" && test -f "$APP_DIR/.env.example"
+test -f "$APP_DIR/Dockerfile" && test -f "$APP_DIR/.dockerignore"
 (cd "$APP_DIR" && bun ../node_modules/.bin/tmn gen module loans --json | grep -q '"ok":true')
 grep -q '.use(loansRoutes)' "$APP_DIR/src/app.ts"
 (cd "$APP_DIR" && bun ../node_modules/.bin/tmn add redis --yes --no-install --json | grep -q '"applied":true')
