@@ -21,8 +21,11 @@ The table drives everything else:
 
 - `...timestamps()` → `createdAt` and `updatedAt` are set for you and never accepted as input.
 - `...softDelete()` → `DELETE` sets `deletedAt` instead of removing the row, and the list hides it.
-- `...version()` → `PATCH` goes through `updateVersioned()`, so a concurrent edit gets
-  `409 STALE_VERSION` instead of overwriting.
+- `...version()` → the `PATCH` body must carry the `version` the client read, and the write goes
+  through `updateVersioned()`: an edit made from a copy someone else has changed since gets
+  `409 STALE_VERSION` instead of overwriting their change. A `PATCH` without `version` is `400`.
+  With your own `input.update` that has no `version` field, the stored version is used, which only
+  guards against a write in the same moment.
 
 ```ts include=snippets/resource/resource.ts#schema
 ```
@@ -91,6 +94,8 @@ Responses, path parameters and every route you add yourself are fully typed.
 |---|---|---|
 | `resource() needs a primary key` | The table has none | Add one, or use `routes()` |
 | `access.list cannot be a function` | A per-row check on a paginated list | Use `{ owner: 'column' }` or a role |
+| `400` on `PATCH`, `version` is required | The table has `version()` | Send the `version` from the row you read |
+| `409 STALE_VERSION` on `PATCH` | The row changed since the client read it | Read it again and retry with the new `version` |
 | `403` on your own row | The owner column is not the one in `access` | Point `{ owner }` at the column holding the user id |
 | A client sends the owner column and it is ignored | That is deliberate | The server fills it from the logged-in user |
 | `404` on a route you expected | `operations` left it out | Add it, or drop `operations` |

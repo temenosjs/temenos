@@ -112,10 +112,14 @@ it('creates with 201 for the logged-in user, never taking the owner from the bod
 
 it('updates for the owner and raises the version', async () => {
   const [row] = await db.select().from(loans).where(eq(loans.title, 'Dune'))
-  const changed = await mine().loans({ id: row?.id as number }).patch({ title: 'Dune II' })
+  const id = row?.id as number
+  const changed = await mine().loans({ id }).patch({ title: 'Dune II', version: 1 })
   expect(changed.status).toBe(200)
   expect(changed.data).toMatchObject({ title: 'Dune II', version: 2 })
-  expect((await other().loans({ id: row?.id as number }).patch({ title: 'x' })).status).toBe(403)
+  // an edit from the copy read before that change is refused
+  const stale = await mine().loans({ id }).patch({ title: 'Dune (old copy)', version: 1 })
+  expect(stale.status).toBe(409)
+  expect((await other().loans({ id }).patch({ title: 'x', version: 2 })).status).toBe(403)
 })
 
 it('deletes softly, and only for an admin', async () => {

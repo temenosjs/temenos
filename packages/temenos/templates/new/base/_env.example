@@ -21,6 +21,7 @@ BETTER_AUTH_URL=http://localhost:3000
 JWT_SECRET=
 # @end
 # @if redis=yes
+# optional: without it the cache, rate limits and idempotency keys live in this process's memory
 REDIS_URL=redis://localhost:6379
 # @end
 # @if mail=resend

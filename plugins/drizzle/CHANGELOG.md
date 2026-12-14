@@ -1,6 +1,10 @@
 # @temenosjs/drizzle
 
-## 0.1.1
+## 0.2.0
+
+### Minor Changes
+
+- `resource()` on a table with `version()`: the `PATCH` body requires the `version` the client read, and an edit made from a stale copy answers `409 STALE_VERSION`. Before, the version just loaded from the database was used, so concurrent edits from different requests overwrote each other. `tmn eject` writes the same.
 
 ### Patch Changes
 

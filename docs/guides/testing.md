@@ -81,6 +81,11 @@ Seeds are the data an app needs before it is useful. Write them so running one t
   declares without `?` must be there. With Better Auth that is `email` and `name` as well as `id` and `role`, so
   write one helper for the test users.
 
+- The typed client (Eden) turns a string that looks like a date or a time in a response into a `Date`,
+  although its type says `string`. A `dueOn` sent as `'2026-12-28'` arrives as a `Date`. Compare with
+  `new Date(...)`, or read the JSON from `t.request()` when you need the text as sent. A frontend that
+  uses Eden gets the same.
+
 ## Common errors
 
 | Symptom | Cause | Fix |

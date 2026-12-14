@@ -4,6 +4,7 @@
 
 ### Patch Changes
 
+- `redis({ optional: true })` with no `REDIS_URL` falls back to an in-memory cache with a warning, as it does when Redis is unreachable. Before, it threw when the app started, which left every request failing.
 - 062b536: Faster request path, with no change in behaviour: requests without an `Idempotency-Key` and apps without an auth provider no longer build a promise per request; request logs redact and scrub less work per line; security headers are copied in one step; the logger and plugin registry are kept on the request context instead of a `WeakMap` entry per request. About 14% more requests per second on a GET and 18% on a validated POST over a socket. The Redis and memcached caches now clear each command's timeout timer as soon as the command answers.
 - Updated dependencies [062b536]
 - Updated dependencies [d134faa]

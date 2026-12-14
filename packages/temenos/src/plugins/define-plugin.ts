@@ -2,6 +2,7 @@ import { Value } from '@sinclair/typebox/value'
 import { type AnyElysia, Elysia, type t } from 'elysia'
 import { TypeCompiler } from 'elysia/type-system'
 import type { Command } from '../cli/runner'
+import { failedToStart } from '../elysia/shutdown'
 import type { Env } from '../env'
 import { defineEnvOf, getEnvMeta } from '../env/define-env'
 import { TemenosConfigError } from '../errors/config-error'
@@ -258,7 +259,12 @@ export function definePlugin<
       })
       .onStart(async (app) => {
         const registry = registryOf(app)
-        if (registry) await start(registry)
+        if (!registry) return
+        // listen() does not wait for this hook, so a failure here would otherwise be an unhandled
+        // rejection behind a server that answers 500 to everything
+        await start(registry).catch((error) =>
+          failedToStart(registry.app, registry, definition.name, error),
+        )
       })
 
     // The CLI reads the commands of the plugins an app uses from the app's store, without starting it.

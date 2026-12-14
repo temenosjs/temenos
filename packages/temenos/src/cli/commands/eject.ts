@@ -252,7 +252,10 @@ function build(
   lines.push(
     spec.input.update
       ? `export const ${Update} = ${spec.input.update}`
-      : `export const ${Update} = fromTable(${T}, { mode: 'update', omit: ${list(omitInput)} })`,
+      : table.version
+        ? // the client sends the version it read: a stale copy is a 409 STALE_VERSION
+          `export const ${Update} = t.Intersect([\n  fromTable(${T}, { mode: 'update', omit: ${list(omitInput)} }),\n  t.Object({ version: t.Integer({ minimum: 1 }) }),\n])`
+        : `export const ${Update} = fromTable(${T}, { mode: 'update', omit: ${list(omitInput)} })`,
   )
   const schema = lines.join('\n')
 
@@ -313,7 +316,7 @@ function build(
   }
   if (wanted('update')) {
     const write = table.version
-      ? `    return updateVersioned(${T}, { id: row.id, version: row.version }, body)\n`
+      ? `    const { version, ...changes } = body as typeof body & { version?: number }\n    return updateVersioned(${T}, { id: row.id, version: version ?? row.version }, changes)\n`
       : `    const [next] = await db.update(${T}).set(body).where(live(row.${pk.key})).returning()\n    if (!next) throw new NotFoundException()\n    return next\n`
     methods.push(
       `  async update(id: ${idType}, body: Static<typeof ${Update}>${userParam('update')}) {\n    const row = await load(id)\n${check('update')}${write}  },`,
@@ -537,6 +540,8 @@ async function planModule(ctx: CommandContext, name: string): Promise<Plan> {
   // schema
   let schema = await readFile(paths.schema, 'utf8')
   schema = addImport(rel(paths.schema), schema, '@temenosjs/drizzle', ['fromTable'])
+  if (pieces.schema.includes('t.Intersect('))
+    schema = addImport(rel(paths.schema), schema, 'temenos', ['t'])
   schema = `${schema.replace(/\n*$/, '')}\n\n// Ejected from resource(): the schemas it built from the table, now yours to edit.\n${pieces.schema}\n`
   files.set(paths.schema, schema)
   // service

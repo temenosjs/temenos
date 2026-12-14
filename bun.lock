@@ -157,7 +157,7 @@
     },
     "plugins/drizzle": {
       "name": "@temenosjs/drizzle",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "dependencies": {
         "drizzle-typebox": "^0.3.3",
       },

@@ -506,6 +506,10 @@ describe('the Better Auth tables in a generated app', () => {
     const tables = getAuthTables(
       betterAuth({
         emailAndPassword: { enabled: true },
+        // as the template's auth.ts declares it
+        user: {
+          additionalFields: { role: { type: 'string', defaultValue: 'member', input: false } },
+        },
         secret: 'x'.repeat(40),
         baseURL: 'http://localhost',
       }).options,

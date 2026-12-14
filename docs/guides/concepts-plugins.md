@@ -33,7 +33,7 @@ createApp()
   .use(loanRoutes)         // your module
 ```
 
-Start order is `.use()` order; stop runs in reverse. A plugin starts on `listen` or on the first request, and its options and environment variables are checked then: a wrong option stops startup with its name.
+Start order is `.use()` order; stop runs in reverse. A plugin starts on `listen` or on the first request, and its options and environment variables are checked then: a wrong option stops startup with its name, and a plugin that cannot start makes the process exit with code `1`.
 
 ## Rules that keep this predictable
 

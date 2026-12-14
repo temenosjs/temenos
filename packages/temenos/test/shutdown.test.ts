@@ -214,6 +214,23 @@ describe('a real process', () => {
   }, 15_000)
 })
 
+describe('a plugin that cannot start', () => {
+  it('stops the plugins that started and exits 1 with the plugin named, instead of serving 500s', async () => {
+    const child = Bun.spawn(['bun', 'test/fixtures/failing-plugin-app/main.ts'], {
+      cwd: `${import.meta.dir}/..`,
+      stdout: 'pipe',
+      stderr: 'pipe',
+    })
+    const code = await Promise.race([child.exited, Bun.sleep(10_000).then(() => 'still running')])
+    if (code === 'still running') child.kill('SIGKILL')
+    expect(code).toBe(1)
+    const out = await new Response(child.stdout).text()
+    expect(out).toContain("plugin 'loan-cache' failed to start; stopping the app")
+    expect(out).toContain('LOAN_CACHE_URL')
+    expect(out).toContain('shelves:stop')
+  }, 15_000)
+})
+
 describe('errors nobody caught', () => {
   const tracked = () => {
     const captured: unknown[] = []

@@ -254,7 +254,7 @@ describe.skipIf(!reachable)('@temenosjs/drizzle/mysql: resource() and columns', 
     expect((created.data as { createdAt: unknown }).createdAt).toBeInstanceOf(Date)
 
     expect((await t1.members({ id }).get()).data).toMatchObject({ email: 'ann@example.com' })
-    const patched = await t1.members({ id }).patch({ name: 'Anne' })
+    const patched = await t1.members({ id }).patch({ name: 'Anne', version: 1 })
     expect(patched.data).toMatchObject({ name: 'Anne', id })
 
     await t1.members.post({ email: 'bob@example.com', name: 'Bob' })

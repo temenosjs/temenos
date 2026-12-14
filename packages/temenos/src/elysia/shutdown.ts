@@ -92,6 +92,22 @@ function reportEscaped(registry: Registry, message: string, error: unknown): voi
 }
 
 /**
+ * A plugin that cannot start when the server starts listening (a missing setting, a database that
+ * refuses the connection) leaves an app that would answer 500 to every request, `/health`
+ * included. Startup fails instead, the way a bad environment does: the error is logged and sent
+ * to the error tracker, the app shuts down briefly and the process exits with code 1.
+ */
+export function failedToStart(
+  app: AnyElysia,
+  registry: Registry,
+  plugin: string,
+  error: unknown,
+): Promise<never> {
+  reportEscaped(registry, `plugin '${plugin}' failed to start; stopping the app`, error)
+  return shutdown(app, registry, CRASH_SHUTDOWN_MS).then(() => process.exit(1))
+}
+
+/**
  * Shuts down on SIGTERM or SIGINT (a second signal exits at once). Installed when the server starts
  * listening, removed when the app stops, so apps served through `handle` never touch process signals.
  *

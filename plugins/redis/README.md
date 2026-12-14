@@ -18,7 +18,7 @@ export const app = createApp().use(redis({ optional: true })).use(loanModule)
   across instances. Without it, each instance counts on its own.
 - A Redis that fails never fails a request: the cache answers as a miss, a rate limit lets the request
   through, a webhook is checked against the instance's own memory. The failure is logged.
-- `optional: true`: an app that cannot reach Redis at start logs a warning and uses an in-memory cache.
+- `optional: true`: an app that cannot reach Redis at start, or has no `REDIS_URL`, logs a warning and uses an in-memory cache.
 
 Uses Bun's built-in Redis client; no dependency.
 
