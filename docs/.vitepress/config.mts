@@ -61,13 +61,63 @@ function apiSidebar(): DefaultTheme.SidebarItem[] {
     }),
     ...(item.items && { items: item.items.map(fix), collapsed: true }),
   })
-  return (JSON.parse(readFileSync(file, 'utf8')) as DefaultTheme.SidebarItem[]).map(fix)
+  const modules = (JSON.parse(readFileSync(file, 'utf8')) as DefaultTheme.SidebarItem[]).map(fix)
+
+  // core: the root module's exports grouped by kind, then each subpath as its own entry
+  const KINDS: [string, string][] = [
+    ['functions', 'Functions'],
+    ['classes', 'Classes'],
+    ['interfaces', 'Interfaces'],
+    ['type-aliases', 'Types'],
+    ['variables', 'Values'],
+  ]
+  const root = modules.find((m) => m.text === 'temenos')
+  const core: DefaultTheme.SidebarItem[] = []
+  if (root) {
+    const all = root.items ?? []
+    const subpaths = all.filter((i) => i.items)
+    const byKind = KINDS.map(([dir, text]) => ({
+      text,
+      collapsed: true,
+      items: all.filter((i) => !i.items && i.link?.includes(`/temenos/${dir}/`)),
+    })).filter((g) => g.items.length > 0)
+    core.push({ text: 'temenos', link: root.link, collapsed: false, items: byKind })
+    for (const sub of subpaths) core.push({ ...sub, text: `temenos/${sub.text}` })
+  }
+
+  // plugins: in contract order, each wearing its tile and short name
+  const tile = (name: string) => {
+    const pkg = name.split('/')[0] ?? name
+    const hue =
+      CONTRACTS.find((c) => c.id === PLUGINS.find((p) => p.name === pkg)?.provides)?.hue ?? 228
+    return `<span class="plugin-tile" style="--h:${hue}" aria-hidden="true">${monogram(pkg)}</span>${name}`
+  }
+  const order = (name: string) => {
+    const pkg = name.split('/')[0]
+    const plugin = PLUGINS.find((p) => p.name === pkg)
+    const contract = CONTRACTS.findIndex((c) => c.id === plugin?.provides)
+    return [contract < 0 ? 99 : contract, plugin ? PLUGINS.indexOf(plugin) : 99, name] as const
+  }
+  const plugins = modules
+    .filter((m) => m.text?.startsWith('@temenosjs/'))
+    .map((m) => ({ ...m, text: (m.text ?? '').replace('@temenosjs/', '') }))
+    .sort((a, b) => {
+      const [x, y] = [order(a.text), order(b.text)]
+      return x[0] - y[0] || x[1] - y[1] || x[2].localeCompare(y[2])
+    })
+    .map((m) => ({ ...m, text: tile(m.text) }))
+
+  return [
+    { text: 'Core', items: core },
+    { text: 'Plugins', items: plugins },
+  ]
 }
 
 const reference: DefaultTheme.SidebarItem[] = [
   {
     text: 'Reference',
     items: [
+      { text: 'Overview', link: '/reference/' },
       { text: 'CLI', link: '/reference/cli' },
       { text: 'Defaults', link: '/reference/defaults' },
       { text: 'Environment variables', link: '/reference/environment' },
@@ -134,12 +184,12 @@ export default defineConfig({
     logo: { light: '/logo.svg', dark: '/logo-dark.svg', alt: 'Temenos' },
     nav: [
       { text: 'Docs', link: '/guides/installation', activeMatch: '^/guides/' },
-      { text: 'Reference', link: '/reference/cli', activeMatch: '^/reference/(?!plugins)' },
+      { text: 'Reference', link: '/reference/', activeMatch: '^/reference/(?!plugins)' },
       { text: 'Plugins', link: '/reference/plugins' },
     ],
     sidebar: {
       '/guides/': guides(),
-      '/reference/api/': [...reference, ...apiSidebar()],
+      '/reference/api/': [{ ...reference[0], collapsed: true }, ...apiSidebar()],
       '/reference/plugins': pluginSidebar(),
       '/reference/': reference,
     },
