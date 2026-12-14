@@ -12,6 +12,7 @@ import { TOOLS } from '../../packages/temenos/src/cli/mcp/tools'
 import { PLUGINS } from '../../packages/temenos/src/cli/plugins'
 import { defaultCode } from '../../packages/temenos/src/errors/http-exception'
 import { REASON_PHRASES } from '../../packages/temenos/src/errors/http-status'
+import { changelogMarkdown, type Pending } from './changelog'
 
 const root = join(import.meta.dir, '..', '..')
 const docs = join(root, 'docs')
@@ -256,10 +257,9 @@ async function mcpPage() {
 
 // ------------------------------------------------------------------ changelog
 
-/** The changes waiting for the first release, from the changesets; a released version's notes come from its CHANGELOG.md. */
 async function changelogPage() {
   const dir = join(root, '.changeset')
-  const entries: { packages: string[]; bump: string; text: string }[] = []
+  const entries: Pending[] = []
   for (const file of (await readdir(dir)).sort()) {
     if (!file.endsWith('.md') || file === 'README.md') continue
     const raw = await readFile(join(dir, file), 'utf8')
@@ -272,22 +272,10 @@ async function changelogPage() {
     const bump = lines.find((m) => m)?.[2] ?? 'patch'
     entries.push({ packages, bump, text: (match[2] ?? '').trim() })
   }
-  const body = entries.map(
-    (e) =>
-      `- ${e.text.replace(/\n+/g, ' ')} (${e.packages.map((p) => `\`${p}\``).join(', ')}, ${e.bump})`,
+  const released = await readFile(join(root, 'packages/temenos/CHANGELOG.md'), 'utf8').catch(
+    () => '',
   )
-  await write(
-    'changelog.md',
-    [
-      '# Changelog',
-      '',
-      'Temenos has not had a release yet. These are the changes ready for the first one, taken from the changesets in the repository. After release each version gets its own section, with breaking changes first.',
-      '',
-      '## Unreleased',
-      '',
-      ...body,
-    ].join('\n'),
-  )
+  await write('changelog.md', changelogMarkdown(entries, released))
 }
 
 // ------------------------------------------------------------------ defaults
