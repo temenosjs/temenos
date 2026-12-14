@@ -1,6 +1,6 @@
 {
   "name": "@temenosjs/msg91",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "MSG91 SMS provider for Temenos",
   "keywords": [
     "temenos",
@@ -34,7 +34,7 @@
     "bun": ">=1.2"
   },
   "peerDependencies": {
-    "temenos": "^0",
+    "temenos": "^0.1.0",
     "elysia": "^1.4"
   },
   "sideEffects": false,
