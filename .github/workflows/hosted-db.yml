@@ -1,0 +1,26 @@
+name: hosted-databases
+
+# Runs plugins/drizzle/test/hosted.test.ts against the real hosted services (design/HOSTED-TESTS.md).
+# Started by hand: each service's block runs only when its secret is set, and is skipped otherwise.
+on:
+  workflow_dispatch:
+
+concurrency: hosted-databases
+
+jobs:
+  drizzle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun test plugins/drizzle/test/hosted.test.ts
+        env:
+          TEST_NEON_URL: ${{ secrets.TEST_NEON_URL }}
+          TEST_SUPABASE_URL: ${{ secrets.TEST_SUPABASE_URL }}
+          TEST_SUPABASE_POOLER_URL: ${{ secrets.TEST_SUPABASE_POOLER_URL }}
+          TEST_PLANETSCALE_PG_URL: ${{ secrets.TEST_PLANETSCALE_PG_URL }}
+          TEST_PLANETSCALE_PG_POOLER_URL: ${{ secrets.TEST_PLANETSCALE_PG_POOLER_URL }}
+          TEST_PLANETSCALE_MYSQL_URL: ${{ secrets.TEST_PLANETSCALE_MYSQL_URL }}
+          TEST_TURSO_URL: ${{ secrets.TEST_TURSO_URL }}
+          TEST_TURSO_AUTH_TOKEN: ${{ secrets.TEST_TURSO_AUTH_TOKEN }}
