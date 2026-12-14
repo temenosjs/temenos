@@ -122,8 +122,9 @@ needs. It leaves files you may have edited (`src/database/db.ts`, `src/auth/`) a
 `dev` and `start` pass Ctrl+C and the stop signal on to the app, so its graceful shutdown runs, and they exit
 with the app's exit code. They run until stopped, so `--json` is refused for them. With `--json`, `build`
 answers `{ entry, output, binary, bytes }` and `test` collects Bun's output into the answer (a failing test run
-is `COMMAND_FAILED`). The environment is read as usual: `.env` for `dev` and `start`, the host's variables for a
-binary (a binary does not read the project's `.env`).
+is `COMMAND_FAILED`). The environment is read as usual: `.env` for `dev` and `start`, the host's variables and a
+`.env` in the folder it starts from for a binary (the project's `.env` is not built into it). A binary runs with
+`NODE_ENV=production` unless the host sets `NODE_ENV`.
 
 ## `tmn routes`, `doctor`, `graph`, `openapi`
 

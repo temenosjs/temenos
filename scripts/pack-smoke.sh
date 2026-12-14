@@ -15,6 +15,7 @@ trap 'rm -rf "$OUT"' EXIT
 
 echo "→ building"
 bun run build >/dev/null
+bun scripts/check-dist-env.ts
 
 echo "→ packing"
 (cd packages/temenos && bun pm pack --destination "$OUT" >/dev/null)

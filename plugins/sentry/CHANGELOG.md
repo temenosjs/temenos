@@ -4,6 +4,7 @@
 
 ### Patch Changes
 
+- The published build reads `NODE_ENV` when the app runs (it had been fixed to `"development"` at build time), so a missing DSN in production is reported again and the default `environment` is the real one.
 - Updated dependencies [062b536]
 - Updated dependencies [d134faa]
 - Updated dependencies [f62823e]

@@ -37,6 +37,9 @@ describe('tmn build', () => {
     expect(existsSync(join(dir, 'dist/main.js'))).toBe(true)
     // packages stay out of the bundle (here `temenos` is a path to the repository sources, so it is inlined)
     expect(await read(dir, 'dist/main.js')).toContain('from "elysia"')
+    // NODE_ENV stays a run-time lookup: Bun would otherwise bake in "development" and every
+    // production check (error stacks, /docs, CORS) would be off in the bundle
+    expect(await read(dir, 'dist/main.js')).toContain('process.env.NODE_ENV')
   }, 60_000)
 
   it('refuses a missing entry, and flags that only make sense with --binary', async () => {
@@ -160,15 +163,44 @@ describe('tmn build --binary', () => {
       env: { PATH: '/usr/bin:/bin', PORT: String(port), NODE_ENV: 'production' },
     })
     let health: Response | undefined
+    let docs: Response | undefined
     try {
       health = await waitForServer(`http://localhost:${port}/health`, 30_000)
+      docs = await fetch(`http://localhost:${port}/docs`)
     } finally {
       child.kill('SIGTERM')
     }
     const code = await child.exited
     expect(await new Response(child.stderr).text()).not.toContain('error')
     expect(health?.status).toBe(200)
+    // NODE_ENV=production is read at run time, so the API reference is off
+    expect(docs?.status).toBe(404)
     expect(code).toBe(0)
+  }, 180_000)
+
+  it('runs as production when the host sets no NODE_ENV, and follows NODE_ENV when it is set', async () => {
+    const dir = await bare()
+    const r = await json(dir, 'build', '--binary')
+    expect(r.ok).toBe(true)
+    const binary = join(dir, r.data.output)
+    const docsStatus = async (env: Record<string, string>) => {
+      const port = freePort()
+      const child = Bun.spawn([binary], {
+        cwd: GENERATED,
+        stdout: 'pipe',
+        stderr: 'pipe',
+        env: { PATH: '/usr/bin:/bin', PORT: String(port), ...env },
+      })
+      try {
+        await waitForServer(`http://localhost:${port}/health`, 30_000)
+        return (await fetch(`http://localhost:${port}/docs`)).status
+      } finally {
+        child.kill('SIGTERM')
+        await child.exited
+      }
+    }
+    expect(await docsStatus({})).toBe(404)
+    expect(await docsStatus({ NODE_ENV: 'development' })).toBe(200)
   }, 180_000)
 
   it('--outfile and --target go to bun; a target that does not exist fails clearly', async () => {
