@@ -9,7 +9,7 @@ it('documents tags, security and the automatic error responses', async () => {
   }
   expect(spec.info.title).toBe('Library API')
   expect(spec.paths['/loans/{id}']?.get?.tags).toEqual(['Loans'])
-  expect(Object.keys(spec.paths['/loans/']?.post?.responses ?? {}).sort()).toEqual([
+  expect(Object.keys(spec.paths['/loans']?.post?.responses ?? {}).sort()).toEqual([
     '400',
     '401',
     '403',

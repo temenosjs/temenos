@@ -15,7 +15,7 @@ description: Add or change a feature in an existing Temenos app (Bun + Elysia) t
 
 | The feature is… | Do |
 |---|---|
-| A new entity, mostly CRUD | `tmn gen resource <name>` |
+| A new entity, mostly CRUD | `tmn gen resource <name>`, then set its `access` (writes start admin-only) |
 | A new entity or capability with logic | `tmn gen module <name>` |
 | A change to an existing entity's rules or routes | edit that module's 4 files |
 | A reaction to something another module does | `on(Event, …)` in the reacting module's service |
@@ -29,7 +29,8 @@ description: Add or change a feature in an existing Temenos app (Bun + Elysia) t
    (one per rule the user can hit), new events. Use the helpers from `@temenosjs/drizzle/columns`
    rather than hand-rolling columns: `...timestamps()`, `...softDelete()`, `...version()`,
    `...audited(users)`, `money(...)`, `encrypted(...)`. Rows two people may edit at once get
-   `...version()` and are written with `updateVersioned()`.
+   `...version()` and are written with `updateVersioned()`; with `version()` a `resource()` `PATCH`
+   body must carry the `version` the client read.
 2. **Migration**: `tmn db generate` (review the SQL; flag anything destructive to the user),
    `tmn db migrate` on the local database.
 3. **Service** (`*.service.ts`): logic; `transaction()` around multi-step writes; throw errors;
@@ -39,7 +40,8 @@ description: Add or change a feature in an existing Temenos app (Bun + Elysia) t
    CRUD table use `resource(table, { access, hide, filter, sort, search })` instead of writing
    the five routes by hand, and add anything extra to the instance it returns.
 5. **Tests** (`*.test.ts`): happy path, each error code, auth (401/403), and side effects
-   (`t.events.flush()`, `t.queue.scheduled(job)`, `t.mail.sent`).
+   (`await t.events.flush()` first, then `t.queue.scheduled(job)`, `t.mail.sent`). Stop each test
+   app in `afterEach`.
 
 ## 4. Verify
 

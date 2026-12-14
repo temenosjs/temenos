@@ -1,7 +1,7 @@
 # Validate common fields
 
 `temenos/schemas` has ready-made schemas for the fields almost every API has. They clean the
-value (trim, lowercase, normalize) and reject bad input with a `422` that names the field.
+value (trim, lowercase, normalize) and reject bad input with a `400` `VALIDATION_FAILED` that names the field.
 
 ## Quick start
 

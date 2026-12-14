@@ -59,8 +59,8 @@ Adds to an existing app, in the places the module rules put things. Run it insid
 
 | Command | Does |
 |---|---|
-| `tmn gen module <name>` | The four files in `src/modules/<name>/` and `.use(<name>Routes)` in `src/app.ts` |
-| `tmn gen resource <name>` | The same four files with a Drizzle table and a `resource()` (needs a database); the table is exported from `src/database/schema.ts` |
+| `tmn gen module <name>` | The four files in `src/modules/<name>/` and `.use(<name>Routes)` in `src/app.ts`; in a Drizzle app the schema file is exported from `src/database/schema.ts`, so tables you add to it reach `tmn db generate` |
+| `tmn gen resource <name>` | The same four files with a Drizzle table and a `resource()` (needs a database); the table is exported from `src/database/schema.ts`. `access` starts with list and view for any login and every write for `admin`: open writes deliberately |
 | `tmn gen job <name> --module <m>` | A `job()` at the end of the module's service file, `.use()`d by the module's routes |
 | `tmn gen event <name> --module <m>` | An `event()` in the module's schema file (`loan.created` → `LoanCreated`) |
 | `tmn gen error <CODE> --module <m> [--status 409] [--message "..."]` | An entry in the module's `errors({ ... })`, created the first time |
@@ -134,7 +134,7 @@ These read the project; none of them changes it (except `openapi`, which writes 
 |---|---|
 | `tmn routes [--all] [--tag <name>]` | A table of every route: method, path, who may call it (`public`, `login`, `role admin,member`), which inputs it validates, and the documented error statuses. `--all` adds the hidden routes (`/health`, `/ready`, the API reference); `--tag` shows one module |
 | `tmn openapi [--out <file>]` | Writes the OpenAPI document to `openapi.json` (or `--out`). The API reference must be on: with `docs: { enabled: false }` it answers `DOCS_DISABLED` |
-| `tmn graph [--mermaid]` | Which module imports which (read from the source), and any loop between modules. `--mermaid` prints a flowchart |
+| `tmn graph [--mermaid]` | Which module imports which (read from the source; test files do not count), and any loop between modules. `--mermaid` prints a flowchart |
 | `tmn doctor [--static]` | Checks the module rules, circular imports, the Elysia version and the official plugins' versions, then loads the app and calls `/ready`. `--static` reads the source only |
 
 `routes` and `openapi` load your app in a separate Bun process started in the project folder, so `.env` is
@@ -147,6 +147,7 @@ message. The app file must export `app` (setting `app` in `temenos.config.ts`).
 - `routes-no-database`: no routes file imports `drizzle-orm`, `database/` or `db.ts`.
 - `module-imports`: a module imports another module's `*.service.ts` or `*.schema.ts` only, never its routes.
 - `circular-imports`: no loop among the files of `src/` (`import type` is ignored: it leaves no import behind).
+- `module-loops` (a warning): no two modules depend on each other, even without a file-level loop, for example `fines.schema` importing `loans.schema` while `loans.service` imports `fines.service`. Make the dependency go one way: react with an event, or keep the tables in one module.
 - `elysia-version` and `plugin-versions`: the installed Elysia fits temenos's range, and each `@temenosjs/*` plugin's `temenos` peer range includes the installed `temenos`.
 - `shared-state`: rate limits, idempotency keys and the cache are shared (Redis or Memcached) or kept per instance.
 - `providers`: the code calls `payments.*` and has no payments plugin (an error), calls `search.*` without Meilisearch or Typesense, or publishes realtime messages (warnings: in-memory or one instance only).

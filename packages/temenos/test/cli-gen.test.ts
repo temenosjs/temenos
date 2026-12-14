@@ -214,6 +214,7 @@ describe('tmn gen module', () => {
       'src/modules/loans/loans.service.ts',
       'src/modules/loans/loans.test.ts',
     ])
+    // no database in this app, so there is no schema index to register in
     expect(d.changed).toEqual(['src/app.ts'])
     const app = await read(dir, 'src/app.ts')
     expect(app).toContain("import { loansRoutes } from './modules/loans/loans.routes'")
@@ -370,8 +371,13 @@ describe('what the generators write compiles and passes', () => {
 
   it('on the default app (Postgres, Better Auth): adds a resource, type-checks, and its tests pass', async () => {
     const app = await everything('gen-kinds-default', [], true)
-    expect(await read(app, 'src/database/schema.ts')).toContain(
-      "export * from '../modules/books/books.schema'",
+    const schemaIndex = await read(app, 'src/database/schema.ts')
+    expect(schemaIndex).toContain("export * from '../modules/books/books.schema'")
+    // a plain module is registered too, so a table added to it later reaches tmn db generate
+    expect(schemaIndex).toContain("export * from '../modules/loans/loans.schema'")
+    // writes start admin-only: nobody gets create or update by accident
+    expect(await read(app, 'src/modules/books/books.routes.ts')).toContain(
+      "access: { list: 'auth', view: 'auth', create: 'admin', update: 'admin', delete: 'admin' }",
     )
     expect(await read(app, 'src/app.ts')).toContain('.use(booksRoutes)')
     const checked = await typecheck(app)

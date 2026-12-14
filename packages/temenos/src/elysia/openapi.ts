@@ -143,6 +143,36 @@ export function apiReference<const App extends AnyElysia>(app: App, docs: AppCon
     mapJsonSchema: { zod: mapZod },
     references,
   })
+  // The document lists each route once, at the path clients call: `.get('/')` under a prefix is
+  // served at `/books` as well as `/books/`, and `tmn routes` shows `/books`, so the document does too
+  // (a client generator or a contract test that reads `/books/` would call a path nobody documents).
+  const spec = (
+    plugin as unknown as { routes: { method: string; path: string; handler: Handler }[] }
+  ).routes.find((r) => r.method === 'GET' && r.path === `${docs.path}/json`)
+  if (spec) {
+    const original = spec.handler
+    const seen = new WeakSet<object>()
+    spec.handler = function openAPISchema(...args: unknown[]) {
+      const doc = original(...args) as { paths?: Record<string, Record<string, unknown>> }
+      if (doc && typeof doc === 'object' && !seen.has(doc)) {
+        if (doc.paths) doc.paths = withoutTrailingSlash(doc.paths)
+        seen.add(doc)
+      }
+      return doc
+    }
+  }
   // typed as the app itself: the reference routes are not part of the API types Eden sees
   return app.use(plugin as unknown as AnyElysia) as unknown as App
+}
+
+type Handler = (...args: unknown[]) => unknown
+
+/** `/books/` becomes `/books`; where both exist their methods merge, the one without the slash wins. */
+export function withoutTrailingSlash<T>(paths: Record<string, Record<string, T>>) {
+  const out: Record<string, Record<string, T>> = {}
+  for (const [path, methods] of Object.entries(paths)) {
+    const key = path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path
+    out[key] = key === path ? { ...out[key], ...methods } : { ...methods, ...out[key] }
+  }
+  return out
 }

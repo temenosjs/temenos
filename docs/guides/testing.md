@@ -20,13 +20,13 @@ typed client, so a test reads like a user story and sends nothing real.
 | `testApp(app, { overrides? })` | wraps an app made by `createApp()` |
 | `testModule(routes, { user?, overrides? })` | the same for one `routes()` module, no full app needed |
 | `t.client` | typed client, nobody logged in (or the `user` given to `testModule`) |
-| `t.as(user)` | typed client logged in as `'member-1'` or `{ id, role }` (no real login) |
-| `t.request(path, init?)` | a raw request; add `user` to log in; returns a `Response` |
+| `t.as(user)` | typed client logged in as `'member-1'` or a whole `AuthUser` such as `{ id, role }` (no real login; see below) |
+| `t.request(path, init?)` | a raw request: a standard `RequestInit` (`method`, `headers`, `body: JSON.stringify(...)`) plus `user` to log in; returns a `Response` |
 | `t.mail.sent`, `t.sms.sent` | messages that would have been sent |
 | `t.storage.files` | stored files by key |
 | `t.cache` | an in-memory cache (`get`, `set` with ttl, `delete`) |
-| `t.queue.scheduled(job)` | jobs added for that name; `t.queue.run(job)` runs their handler now |
-| `t.stop()` | stops plugins that started on the first request (call it in `afterAll`) |
+| `t.queue.scheduled(job)` | jobs added for that name, each `{ job, payload, options: { at, delay, key } }`; `t.queue.run(job)` runs their handler now |
+| `t.stop()` | stops plugins and ends the rollback transaction (call it in `afterEach`, so a failed test cannot leave its transaction open) |
 
 Each `testApp()` has its own fakes. A fake replaces a real provider plugin too, so tests never send
 real email even if the app installs a mail plugin.
