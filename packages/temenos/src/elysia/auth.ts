@@ -1,5 +1,5 @@
 import type { AnyElysia } from 'elysia'
-import { getAuthProvider } from '../auth/provider'
+import { type AuthProvider, getAuthProvider } from '../auth/provider'
 import { type AuthUser, setUser } from '../context'
 import { UnauthorizedException } from '../errors'
 
@@ -10,11 +10,17 @@ type RouteInfo = { method: string; path: string; hooks?: { detail?: { security?:
  * no session) and keeps it in the request context for `currentUser()`. Part of `createApp()`.
  */
 export function resolveUser<const App extends AnyElysia>(app: App): App {
-  return app.derive({ as: 'global' }, async ({ request }) => {
-    const session = await getAuthProvider(app)?.getSession(request)
+  const withSession = async (provider: AuthProvider, request: Request) => {
+    const session = await provider.getSession(request)
     const user = session?.user ?? null
     if (user) setUser(user)
     return { user: user as unknown as AuthUser }
+  }
+  // Not `async`: an app without an auth provider answers at once, without building a promise.
+  return app.derive({ as: 'global' }, ({ request }) => {
+    const provider = getAuthProvider(app)
+    if (!provider) return { user: null as unknown as AuthUser }
+    return withSession(provider, request)
   }) as unknown as App
 }
 

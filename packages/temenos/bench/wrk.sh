@@ -18,14 +18,14 @@ trap 'rm -f "$POST_LUA"' EXIT
 run_one() {  # layer, kind -> "rps p50"
   local layer=$1 kind=$2 path=/hello/7 args=()
   [ "$kind" = post ] && path=/v && args=(-s "$POST_LUA")
-  LAYER=$layer PORT=$PORT taskset -c 0 bun bench/layer-server.ts >/dev/null 2>&1 &
+  LAYER=$layer PORT=$PORT taskset -c "${SERVER_CPUS:-0}" bun bench/layer-server.ts >/dev/null 2>&1 &
   local pid=$!
   for _ in $(seq 1 40); do
     curl -fsS "http://localhost:$PORT/hello/1" >/dev/null 2>&1 && break
     sleep 0.25
   done
   local out
-  out=$(taskset -c 2-7 "$WRK" -t4 -c64 -d"${SECS}s" --latency "${args[@]}" "http://localhost:$PORT$path" 2>/dev/null)
+  out=$(taskset -c "${WRK_CPUS:-2-7}" "$WRK" -t"${WRK_THREADS:-4}" -c64 -d"${SECS}s" --latency "${args[@]}" "http://localhost:$PORT$path" 2>/dev/null)
   kill $pid 2>/dev/null; wait $pid 2>/dev/null
   # a layer that answers non-2xx is a broken measurement, not a fast one
   if grep -q 'Non-2xx or 3xx' <<<"$out"; then echo "0 broken"; return; fi

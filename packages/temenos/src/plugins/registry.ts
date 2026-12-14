@@ -91,17 +91,21 @@ export function registryOf(app: object): Registry | undefined {
   return registries.get(app)
 }
 
-const bound = new WeakMap<RequestContext, Registry>()
+/**
+ * The app's registry, kept on the request's own context under a private key (like the logger). A
+ * context made by `withContextOverride` inherits from the request's, so it finds the same registry.
+ */
+const REGISTRY = Symbol('temenos.registry')
+type Bound = RequestContext & { [REGISTRY]?: Registry }
 
 /** Ties the current request to its app's registry (like the logger), so services find providers. */
 export function bindRegistry(context: RequestContext, registry: Registry): void {
-  bound.set(rootContext(context), registry)
+  ;(rootContext(context) as Bound)[REGISTRY] = registry
 }
 
 /** The registry of the app that is handling the current request or job. */
 export function currentRegistry(): Registry | undefined {
-  const context = getContext()
-  return context ? bound.get(rootContext(context)) : undefined
+  return (getContext() as Bound | undefined)?.[REGISTRY]
 }
 
 /** Registers the implementation of a contract. Only one provider per contract. */

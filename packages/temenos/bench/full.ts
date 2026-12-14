@@ -56,7 +56,12 @@ for (const [label, make] of [
     let best = 0
     for (let r = 0; r < 5; r++) {
       const s = performance.now()
-      for (let i = 0; i < n; i++) await app.handle(make())
+      for (let i = 0; i < n; i++) {
+        await app.handle(make())
+        // Elysia runs onAfterResponse hooks (request logging) from setImmediate: without a turn of
+        // the event loop they would never run inside the timed loop, and their cost would be missed
+        if (i % 32 === 31) await new Promise((r) => setImmediate(r))
+      }
       best = Math.max(best, n / ((performance.now() - s) / 1000))
     }
     const us = 1e6 / best

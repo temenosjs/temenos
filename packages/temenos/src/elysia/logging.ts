@@ -17,26 +17,26 @@ function pathOf(url: string): string {
 }
 
 /**
+ * Positions of the hidden parameters of a route (`/reset/:token` → `[2]`), or `null` when it has none.
+ * Worked out once per route: most routes have none and log the path as it is.
+ */
+function hiddenPositions(route: string, isHidden: (name: string) => boolean): number[] | null {
+  if (!route.includes(':')) return null
+  const positions: number[] = []
+  route.split('/').forEach((part, i) => {
+    if (part.startsWith(':') && isHidden(part.slice(1).replace(/\?$/, ''))) positions.push(i)
+  })
+  return positions.length ? positions : null
+}
+
+/**
  * The path with the value of every hidden route parameter replaced: `/reset/abc123` on the route
  * `/reset/:token` is logged as `/reset/[REDACTED]`. The route pattern is logged next to it anyway.
  */
-function hideParams(
-  path: string,
-  route: string | undefined,
-  params: Record<string, string> | undefined,
-  isHidden: (name: string) => boolean,
-): string {
-  if (!route || !params || !route.includes(':')) return path
-  const pattern = route.split('/')
+function hideParams(path: string, positions: number[] | null): string {
+  if (!positions) return path
   const parts = path.split('/')
-  pattern.forEach((part, i) => {
-    if (
-      part.startsWith(':') &&
-      isHidden(part.slice(1).replace(/\?$/, '')) &&
-      parts[i] !== undefined
-    )
-      parts[i] = '[REDACTED]'
-  })
+  for (const i of positions) if (parts[i] !== undefined) parts[i] = '[REDACTED]'
   return parts.join('/')
 }
 
@@ -52,6 +52,23 @@ export function requestLogging<const App extends AnyElysia>(
   isHidden: (name: string) => boolean = () => false,
 ): App {
   const starts = new WeakMap<Request, number>()
+  const hidden = new Map<string, number[] | null>()
+  let routeCount = -1
+  const positionsOf = (route: string | undefined, params: unknown): number[] | null => {
+    if (!route || !params) return null
+    // a route added later can flag a parameter name as hidden: start over when the routes change
+    const count = (app as unknown as { routes: unknown[] }).routes.length
+    if (count !== routeCount) {
+      hidden.clear()
+      routeCount = count
+    }
+    let positions = hidden.get(route)
+    if (positions === undefined) {
+      positions = hiddenPositions(route, isHidden)
+      hidden.set(route, positions)
+    }
+    return positions
+  }
   return app
     .onRequest(({ request }) => {
       const context = getContext()
@@ -81,7 +98,7 @@ export function requestLogging<const App extends AnyElysia>(
       const started = starts.get(request)
       logger[status >= 500 ? 'error' : 'info']('request', {
         method: request.method,
-        path: hideParams(pathOf(request.url), route, params, isHidden),
+        path: hideParams(pathOf(request.url), positionsOf(route, params)),
         ...(route && { route }),
         status,
         ...(started !== undefined && {

@@ -200,3 +200,46 @@ and it was **slower**: 15.1 against 17.4 µs per request in process with 32 in f
 Bun's per-request timers are cheaper than adding to and deleting from a `Set`; what the profile charged to the
 file is mostly the wrapper promise and the `WeakMap` entry, which a shared timer does not remove. The code
 stays as it was. A profile's share for a file is a place to look, not a prediction of what removing it saves.
+
+## 2026-12-14, `wrk` re-run of the full app, and a faster request path
+
+`wrk` 4.2.0 built from source into `/tmp`. A different box from the sections above: **4 cores**, Bun 1.4.4,
+Elysia 1.4.32. Server on core 0, `wrk -t3 -c64` on cores 1-3 (`SERVER_CPUS=0 WRK_CPUS=1-3 WRK_THREADS=3
+bench/wrk.sh`). Variants interleaved, best of 3 rounds × 5 s. Same empty routes as `bench/layer-server.ts`.
+"Before" is `main` at `59b7d90`; "after" is this change. With three cores for `wrk` the generator is
+close to its limit on plain Elysia, so the plain figure is a floor, and run-to-run noise is about ±10 %.
+
+| App | GET rps (µs) before | GET rps (µs) after | POST rps (µs) before | POST rps (µs) after |
+|---|---|---|---|---|
+| plain Elysia | 146.5k (6.8) | — | 77.7k (12.9) | — |
+| `createApp()` defaults, logs off | 42.6k (23.5) | **48.7k (20.5)** | 34.9k (28.7) | **41.1k (24.4)** |
+| `createApp()` defaults, `info` logs to `/dev/null` | 35.6k (28.1) | **40.1k (24.9)** | 29.6k (33.7) | **32.0k (31.2)** |
+| minimal: rate limit, headers, CSRF, ops routes off | 56.5k (17.7) | 56.8k (17.6) | 41.4k (24.2) | 45.1k (22.2) |
+
+What this says:
+- **The full app costs about 14 µs per request over plain Elysia on an empty GET over a socket**, not the
+  "about 6 to 7 µs" estimated on 2026-12-12 from in-process numbers. In-process figures understate the
+  socket cost, and `bench/full.ts` never ran the `onAfterResponse` hooks inside its timed loop (Elysia runs
+  them from `setImmediate`), so request logging was not measured at all. Both benches now yield to the
+  event loop every 32 requests.
+- **Request logging at `info` costs about 4 µs per request** (JSON line, redaction, one `stdout` write per
+  line). Every benchmark before this one ran with logs off, which a production app does not.
+- The always-on layers (request context, timeout, validation and response defaults, user resolution, error
+  mapping, idempotency check) are about 11 µs of the 14; the switchable defaults (rate limit, security
+  headers, CSRF) about 3 µs. Over budget (< 10 µs, DESIGN §26.5) on an empty handler.
+- `security.rateLimit` must be raised for a load test: at the default 300 a minute, `full` answered 429
+  within a second, which `bench/wrk.sh` reports as `0 broken`. `bench/layer-server.ts` now sets 1e9 an hour.
+
+Fixed in this pass (no behaviour change, all tests pass): the auth `derive` and the idempotency
+`onBeforeHandle`/`onAfterResponse` hooks were `async` functions, building a promise for every request; they
+now return at once when there is no provider or no `Idempotency-Key`. The logger and the plugin registry are
+kept on the request context under private symbols instead of a `WeakMap` entry per request. Request logs work
+out the hidden route parameters once per route, `redact()` splits the configured paths once per list,
+`scrubSecrets()` runs its row-value regexes only when the marker text is present, and the app logger (no
+bindings) skips redacting an empty object. Security headers are copied with one `Object.assign`. The
+timeout's `wrap` no longer builds a rest array per request. In `@temenosjs/redis` and `@temenosjs/memcached`,
+each command's timeout timer was never cleared, so every cache command (and so every rate-limited request
+with Redis) kept a timer alive for the full timeout; it is now cleared when the command answers.
+
+Measured but not changed: a valid HS256 bearer token through `@temenosjs/jwt` adds about 7 µs per request
+(in process), because the token is verified on every request.
