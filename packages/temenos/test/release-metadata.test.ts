@@ -22,6 +22,8 @@ describe('what npm shows and needs for every published package', () => {
         ),
       )
       expect(pkg.license).toBe('MIT')
+      // npm does not add the changelog by itself, and upgrade notes live there
+      expect(pkg.files).toContain('CHANGELOG.md')
     })
   }
 })

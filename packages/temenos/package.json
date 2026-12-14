@@ -62,6 +62,7 @@
     "llms.txt",
     "llms-full.txt",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "engines": {
