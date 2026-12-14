@@ -609,7 +609,7 @@ export const TOOLS: readonly ToolSpec[] = [
     name: 'devtools',
     package: '@temenosjs/devtools',
     summary: 'Development only: `tmn env` and an env editor dashboard served by `tmn dev`',
-    range: '^0.1.0',
+    range: '^0',
   },
 ]
 

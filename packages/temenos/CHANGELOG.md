@@ -1,5 +1,16 @@
 # temenos
 
+## 0.2.0
+
+### Minor Changes
+
+- d134faa: `tmn new` writes a `Dockerfile` and a `.dockerignore`: a multi-stage build on `oven/bun:1.4-slim` that bundles the app with `tmn build`, installs only production dependencies, runs as the `bun` user with `NODE_ENV=production`, checks `/health` in a `HEALTHCHECK`, and lets `docker stop` reach the app's graceful shutdown. With SQLite it keeps the database file on a volume. `tmn db migrate` runs inside the image.
+- f62823e: Development tools (ADR-093, ADR-094). `temenos/cli` exports `describeEnv(cwd, { values })`, which lists every environment variable of the app and its plugins with owner, type, default, source and whether a start would accept it (secret values never leave the inspecting process; an invalid environment is reported instead of exiting), and `defineTool` for packages named in the new `tools` setting of `temenos.config.ts`: their commands are top-level (`tmn env`), and `tmn dev` runs their `dev` hook with `restart()`. `tmn add devtools` adds `@temenosjs/devtools`. `tmn dev` and the commands that load the app no longer pass the dotenv values `tmn` itself loaded to the app as shell variables, so a changed `.env.local` is read again when the app restarts.
+
+### Patch Changes
+
+- 062b536: Faster request path, with no change in behaviour: requests without an `Idempotency-Key` and apps without an auth provider no longer build a promise per request; request logs redact and scrub less work per line; security headers are copied in one step; the logger and plugin registry are kept on the request context instead of a `WeakMap` entry per request. About 14% more requests per second on a GET and 18% on a validated POST over a socket. The Redis and memcached caches now clear each command's timeout timer as soon as the command answers.
+
 ## 0.1.0
 
 ### Minor Changes
