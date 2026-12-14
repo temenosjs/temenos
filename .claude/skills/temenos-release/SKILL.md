@@ -36,8 +36,9 @@ Works with any coding agent; the repo's `AGENTS.md` points here.
    tests. This catches missing files and broken `exports` before users do.
 5. **Ask for approval** with a short summary: packages + versions, dist-tag, notable changes,
    checks passed. Wait for a clear yes.
-6. **Publish:** preferably by pushing the version commit + tag so the CI release workflow
-   publishes with provenance (`references/first-time-setup.md` §CI). Locally only if the user
+6. **Publish:** preferably by starting the `release` workflow on `main` (GitHub Actions, or
+   `gh workflow run release.yml`): it runs the gates and publishes to `next` with provenance
+   (`references/first-time-setup.md` §CI). Locally only if the user
    asks: `bunx changeset publish` (npm 2FA prompt is for the user).
 7. **Post-release** (`references/checks.md` §After): verify on npm, install from the registry
    into a scratch app, smoke-test, check docs deployed, announce text drafted for the user.

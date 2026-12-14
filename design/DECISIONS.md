@@ -2782,3 +2782,10 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
 - **Change:** the 28 official plugins are `@temenosjs/<name>`: package names, imports, `tmn add`/`new`/`doctor`/`upgrade`, plugin skills discovery, changesets, docs and the AI kit. The core stays `temenos`, community plugins stay `temenos-plugin-*`, the folders do not move. Nothing had been published, so there is no upgrade path to provide.
 - **Earlier records** (this file, PROGRESS, AUDIT) keep the old names: they are what was true then.
 - **Still needed:** the owner creates the `temenosjs` organisation on npm. Until then the name is not reserved.
+
+## ADR-090: The first release is published by a manual GitHub Actions workflow (2026-12-14)
+- Status: accepted (the owner took the recommendations: `0.1.0` under `next`, public repository, one "first release" note).
+- **Workflow:** `.github/workflows/release.yml`, `workflow_dispatch` only, on `main`; CI's gates, then `changeset publish --tag next`, then the tags are pushed. A test holds those properties.
+- **Auth:** npm requires 2FA or a granular access token with "bypass 2FA" to publish (npm docs, checked 2026-12-14); CI uses such a token in the `NPM_TOKEN` secret. **Provenance** needs a supported cloud CI, so a publish from a laptop would have none.
+- **Later:** npm trusted publishing (OIDC) replaces the token once the packages exist; it is configured per package.
+- **Changelog:** the 117 development changesets became one; git history keeps them. The docs changelog page now also reads the core's `CHANGELOG.md`.
