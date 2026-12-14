@@ -2,6 +2,21 @@
   "name": "@temenos/mongodb",
   "version": "0.0.0",
   "description": "MongoDB database plugin for Temenos: transactions, duplicate-key errors, outbox, cron lock",
+  "keywords": [
+    "temenos",
+    "temenos-plugin",
+    "bun",
+    "elysia",
+    "mongodb"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/temenosjs/temenos.git",
+    "directory": "plugins/mongodb"
+  },
+  "bugs": {
+    "url": "https://github.com/temenosjs/temenos/issues"
+  },
   "type": "module",
   "exports": {
     ".": {
@@ -24,6 +39,9 @@
   },
   "sideEffects": false,
   "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
     "test:types": "tsc --noEmit -p .",

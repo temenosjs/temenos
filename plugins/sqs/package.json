@@ -2,6 +2,21 @@
   "name": "@temenos/sqs",
   "version": "0.0.0",
   "description": "Amazon SQS queue provider for Temenos",
+  "keywords": [
+    "temenos",
+    "temenos-plugin",
+    "bun",
+    "elysia",
+    "sqs"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/temenosjs/temenos.git",
+    "directory": "plugins/sqs"
+  },
+  "bugs": {
+    "url": "https://github.com/temenosjs/temenos/issues"
+  },
   "type": "module",
   "exports": {
     ".": {
@@ -24,6 +39,9 @@
   },
   "sideEffects": false,
   "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
     "test:types": "tsc --noEmit -p .",

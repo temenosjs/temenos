@@ -2,6 +2,21 @@
   "name": "@temenos/msg91",
   "version": "0.0.0",
   "description": "MSG91 SMS provider for Temenos",
+  "keywords": [
+    "temenos",
+    "temenos-plugin",
+    "bun",
+    "elysia",
+    "msg91"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/temenosjs/temenos.git",
+    "directory": "plugins/msg91"
+  },
+  "bugs": {
+    "url": "https://github.com/temenosjs/temenos/issues"
+  },
   "type": "module",
   "exports": {
     ".": {
@@ -23,6 +38,9 @@
   },
   "sideEffects": false,
   "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
     "test:types": "tsc --noEmit -p .",

@@ -2,6 +2,21 @@
   "name": "@temenos/s3",
   "version": "0.0.0",
   "description": "S3-compatible file storage provider (Bun S3) for Temenos",
+  "keywords": [
+    "temenos",
+    "temenos-plugin",
+    "bun",
+    "elysia",
+    "s3"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/temenosjs/temenos.git",
+    "directory": "plugins/s3"
+  },
+  "bugs": {
+    "url": "https://github.com/temenosjs/temenos/issues"
+  },
   "type": "module",
   "exports": {
     ".": {
@@ -23,6 +38,9 @@
   },
   "sideEffects": false,
   "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
     "test:types": "tsc --noEmit -p .",

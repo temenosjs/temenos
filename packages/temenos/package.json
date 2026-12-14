@@ -2,6 +2,22 @@
   "name": "temenos",
   "version": "0.0.0",
   "description": "Opinionated backend framework for Bun + Elysia",
+  "keywords": [
+    "temenos",
+    "framework",
+    "backend",
+    "bun",
+    "elysia",
+    "typescript"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/temenosjs/temenos.git",
+    "directory": "packages/temenos"
+  },
+  "bugs": {
+    "url": "https://github.com/temenosjs/temenos/issues"
+  },
   "type": "module",
   "exports": {
     ".": {
@@ -61,6 +77,9 @@
   },
   "sideEffects": false,
   "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
     "test:types": "tsc --noEmit -p . && tsc --noEmit -p test/types/augmentation",

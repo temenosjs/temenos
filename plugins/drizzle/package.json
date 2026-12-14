@@ -2,6 +2,21 @@
   "name": "@temenos/drizzle",
   "version": "0.0.0",
   "description": "Drizzle ORM database plugin for Temenos",
+  "keywords": [
+    "temenos",
+    "temenos-plugin",
+    "bun",
+    "elysia",
+    "drizzle"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/temenosjs/temenos.git",
+    "directory": "plugins/drizzle"
+  },
+  "bugs": {
+    "url": "https://github.com/temenosjs/temenos/issues"
+  },
   "type": "module",
   "exports": {
     ".": {
@@ -47,6 +62,9 @@
   },
   "sideEffects": false,
   "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
     "build": "rm -rf dist && bun build ./src/index.ts ./src/columns/index.ts ./src/mysql/index.ts ./src/mysql/columns/index.ts ./src/sqlite/index.ts ./src/sqlite/columns/index.ts --outdir dist --target bun --packages external --tsconfig-override tsconfig.build.json && tsc -p tsconfig.build.json",
