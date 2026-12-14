@@ -174,10 +174,10 @@ All providers pass the shared broker contract suite (`temenos/testing/contracts`
 
 | Plugin | When | Notes |
 |---|---|---|
-| `@temenos/broker-postgres` | Small systems, local dev, tests | No new infrastructure: uses Postgres (pg-boss/LISTEN-NOTIFY based) [VERIFY throughput] |
-| `@temenos/nats` | **Default for production** | NATS JetStream: durable streams, consumer groups, ordering by subject, light to run [VERIFY APIs] |
-| `@temenos/kafka` | High-volume event streams, long retention | Later |
-| `@temenos/rabbitmq` | Teams already on RabbitMQ | Later |
+| `@temenosjs/broker-postgres` | Small systems, local dev, tests | No new infrastructure: uses Postgres (pg-boss/LISTEN-NOTIFY based) [VERIFY throughput] |
+| `@temenosjs/nats` | **Default for production** | NATS JetStream: durable streams, consumer groups, ordering by subject, light to run [VERIFY APIs] |
+| `@temenosjs/kafka` | High-volume event streams, long retention | Later |
+| `@temenosjs/rabbitmq` | Teams already on RabbitMQ | Later: the existing plugin (today a `Queue` provider) also implements `Broker`; no second RabbitMQ package |
 
 Switching brokers changes one line in `temenos.workspace.ts` and each service's `app.ts` plugin,
 never handler code.
@@ -217,7 +217,7 @@ await BorrowSaga.start({ memberId, bookId })
 - State persisted in the owning service's `sagas` table; survives restarts.
 - On failure or timeout, completed steps' `undo` run in reverse order.
 - Each step is idempotent (step id + saga id), retried with backoff.
-- `tmn sagas list|show <id>` and a devtools tab for running/failed sagas.
+- `tmn sagas list|show <id>` for running/failed sagas.
 
 ### 6.4 Migrations across services
 - Each service migrates independently, as a job before its rollout (§13).
@@ -242,7 +242,7 @@ await BorrowSaga.start({ memberId, bookId })
 
 ## 8. Gateway (optional)
 
-`@temenos/gateway`: a Temenos service at the edge.
+`@temenosjs/gateway`: a Temenos service at the edge.
 
 ```ts
 createApp()
@@ -265,11 +265,12 @@ createApp()
 
 ## 9. Operations and resilience
 
-- **Tracing**: `@temenos/otel` (OpenTelemetry) — traces span HTTP calls, broker messages,
-  jobs, DB queries; trace context in message headers. Logs include `traceId`.
+- **Tracing**: the existing `@temenosjs/opentelemetry` plugin, extended to implement the new
+  `Tracer` contract and to trace broker messages (it already traces requests, `http` calls,
+  transactions and jobs) — trace context in message headers. Logs include `traceId`.
 - **Health**: `/ready` includes the broker connection and outbox backlog;
   `/metrics` adds outbox lag, consumer lag, DLQ size, retry counts, circuit breaker state.
-- **Dead-letter queue**: `tmn dlq list|show|retry|discard` and a devtools tab; alerts via metrics.
+- **Dead-letter queue**: `tmn dlq list|show|retry|discard`; alerts via metrics.
 - **Replay**: `tmn replay <event> --since <time> --to <service>` rebuilds read models
   (needs broker retention; Postgres broker keeps 7 days by default).
 - **Backpressure**: per-consumer `prefetch` and concurrency limits; consumers pause when the
@@ -291,8 +292,8 @@ tmn dev loans catalog      # only some services; others proxied or stubbed
 - Infra via generated `infra/compose.yml`: Postgres (one database per service in one
   container), the chosen broker, Redis if used, a local tracing UI.
 - `broker: 'postgres'` works locally with no extra container.
-- If `@temenos/devtools` is installed: tabs for messages (published/consumed/DLQ), sagas,
-  traces, env per service. Local-only safeguards as in devtools.
+- Inspecting messages, DLQ and sagas locally is done with `tmn dlq`, `tmn sagas` and the local
+  tracing UI. A devtools UI is not part of 1.x (no devtools plugin exists; see §17).
 
 ## 11. Testing
 
@@ -369,14 +370,15 @@ add events/commands/sagas, how to extract).
 | `temenos/workspace` | `defineWorkspace` |
 | `temenos/testing` | `testSystem`, broker/service/saga fakes, fault helpers, broker contract suite |
 | Contracts | `Broker`, `Tracer` |
-| Plugins | `@temenos/broker-postgres`, `@temenos/nats`, `@temenos/otel`, `@temenos/gateway`; later `@temenos/kafka`, `@temenos/rabbitmq` |
+| Plugins | new: `@temenosjs/broker-postgres`, `@temenosjs/nats`, `@temenosjs/gateway`; later `@temenosjs/kafka`. Extended: `@temenosjs/opentelemetry` (`Tracer`, broker spans); later `@temenosjs/rabbitmq` (`Broker`) |
 
 `emit`, `on`, `job`, `queue`, `routes`, `errors` keep their 1.0 signatures.
 
 ## 17. Out of scope
 
 Service mesh implementation, service discovery systems (env/DNS is enough), event sourcing
-framework, distributed transactions (2PC), gRPC, a deploy tool, GraphQL federation.
+framework, distributed transactions (2PC), gRPC, a deploy tool, GraphQL federation, a devtools
+UI (no devtools plugin exists; would need its own design and ADR).
 
 ## 18. Phases
 
@@ -405,7 +407,7 @@ rejected call without a service token, acting user visible in the callee.
 
 **M2 — Broker, outbox, inbox**
 - [ ] Broker contract + contract suite; in-memory broker for tests
-- [ ] `@temenos/broker-postgres`, then `@temenos/nats`
+- [ ] `@temenosjs/broker-postgres`, then `@temenosjs/nats`
 - [ ] Outbox table + relay; inbox de-duplication; retries; DLQ; envelope; ordering keys
 - [ ] `emit`/`on` routed to the broker for events exported from contracts
 - [ ] `tmn dlq …`; metrics: outbox lag, consumer lag, DLQ size
@@ -427,15 +429,14 @@ poison message lands in DLQ and can be retried; both brokers pass the contract s
 **M5 — Security and observability**
 - [ ] JWKS user verification across services; acting-user claims in messages
 - [ ] Broker credentials/permissions generation
-- [ ] `@temenos/otel`: traces across HTTP, broker, jobs, DB; `traceId` in logs
+- [ ] `@temenosjs/opentelemetry` implements `Tracer`: traces across HTTP, broker, jobs, DB; `traceId` in logs
 - [ ] Message log redaction; optional payload encryption
 **Exit:** one trace covers gateway → loans → broker → notifications; a service can't publish to
 another service's topic; PII absent from message logs.
 
-**M6 — Gateway, testing, devtools**
-- [ ] `@temenos/gateway`: routing, auth at edge, rate limits, merged OpenAPI, combined client
+**M6 — Gateway and testing**
+- [ ] `@temenosjs/gateway`: routing, auth at edge, rate limits, merged OpenAPI, combined client
 - [ ] `testSystem`, service fakes, saga runner, fault helpers
-- [ ] Devtools tabs (if `@temenos/devtools` exists): messages, DLQ, sagas, traces
 **Exit:** fixture system tested end to end in one process; fault tests pass.
 
 **M7 — Deployment, extraction, docs, release**
@@ -449,6 +450,6 @@ passes the system tests; docs and AI kit updated.
 ## 19. Decisions for the owner
 
 1. First production broker: **NATS JetStream** (recommended) — or Kafka/RabbitMQ first?
-2. Ship `@temenos/gateway` in the first microservices release, or later?
+2. Ship `@temenosjs/gateway` in the first microservices release, or later?
 3. Kubernetes generator in M7, or compose only at first?
 4. Default retry/timeout numbers above — accept or change?

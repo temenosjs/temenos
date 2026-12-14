@@ -249,7 +249,7 @@ rejected call without a service token, acting user visible in the callee.
 
 **M2 — Broker, outbox, inbox**
 - [ ] Broker contract + contract suite; in-memory broker for tests
-- [ ] `@temenos/broker-postgres`, then `@temenos/nats`
+- [ ] `@temenosjs/broker-postgres`, then `@temenosjs/nats`
 - [ ] Outbox table + relay; inbox de-duplication; retries; DLQ; envelope; ordering keys
 - [ ] `emit`/`on` routed to the broker for events exported from contracts
 - [ ] `tmn dlq …`; metrics: outbox lag, consumer lag, DLQ size
@@ -271,15 +271,14 @@ poison message lands in DLQ and can be retried; both brokers pass the contract s
 **M5 — Security and observability**
 - [ ] JWKS user verification across services; acting-user claims in messages
 - [ ] Broker credentials/permissions generation
-- [ ] `@temenos/otel`: traces across HTTP, broker, jobs, DB; `traceId` in logs
+- [ ] `@temenosjs/opentelemetry` implements `Tracer`: traces across HTTP, broker, jobs, DB; `traceId` in logs
 - [ ] Message log redaction; optional payload encryption
 **Exit:** one trace covers gateway → loans → broker → notifications; a service can't publish to
 another service's topic; PII absent from message logs.
 
-**M6 — Gateway, testing, devtools**
-- [ ] `@temenos/gateway`: routing, auth at edge, rate limits, merged OpenAPI, combined client
+**M6 — Gateway and testing**
+- [ ] `@temenosjs/gateway`: routing, auth at edge, rate limits, merged OpenAPI, combined client
 - [ ] `testSystem`, service fakes, saga runner, fault helpers
-- [ ] Devtools tabs (if `@temenos/devtools` exists): messages, DLQ, sagas, traces
 **Exit:** fixture system tested end to end in one process; fault tests pass.
 
 **M7 — Deployment, extraction, docs, release**

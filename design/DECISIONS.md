@@ -2800,15 +2800,16 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
   - `temenos/workspace`: `defineWorkspace`.
   - `temenos/testing`: `testSystem`, broker/service/saga fakes, fault helpers, broker contract suite.
   - Contracts: `Broker`, `Tracer`.
-  - Plugins: broker-postgres, nats, otel, gateway; later kafka, rabbitmq.
+  - Plugins: new `@temenosjs/broker-postgres`, `@temenosjs/nats`, `@temenosjs/gateway`, later `@temenosjs/kafka`; extended `@temenosjs/opentelemetry`, later `@temenosjs/rabbitmq`.
   - `emit`, `on`, `job`, `queue`, `routes`, `errors` keep their 1.0 signatures. CLI additions are in §15.
-- **To reconcile before M0 (not changed in the design file):**
-  - The design names plugins `@temenos/*`; official plugins are `@temenosjs/*` since ADR-089.
-  - `@temenosjs/opentelemetry` and `@temenosjs/rabbitmq` (a queue provider) already exist. The design's `otel` plugin and later `rabbitmq` broker should extend or sit beside them rather than add a second package of the same purpose; to be decided in M0.
-  - `@temenos/devtools` (M6) does not exist; its tabs stay conditional.
+- **Reconciled with the repository (owner asked, 2026-12-14; the design file is updated):**
+  - Plugin names use the `@temenosjs/*` scope (ADR-089), not `@temenos/*`.
+  - Tracing reuses `@temenosjs/opentelemetry`: it gains the `Tracer` contract and broker message spans instead of a new `otel` package.
+  - The later RabbitMQ broker extends `@temenosjs/rabbitmq` (today a `Queue` provider) to implement `Broker` too, instead of a second package.
+  - No devtools plugin exists, so the devtools tabs are dropped from 1.x (M6 is now "Gateway and testing") and a devtools UI is listed as out of scope; `tmn dlq`, `tmn sagas`, `/metrics` and the local tracing UI cover inspection.
 - **Owner decisions (§19), open:**
   1. First production broker: NATS JetStream (the design's recommendation), or Kafka/RabbitMQ first?
   2. Ship the gateway plugin in the first microservices release, or later?
   3. Kubernetes generator in M7, or Compose only at first?
   4. Default numbers: HTTP call timeout 3 s, bulkhead 100 concurrent calls per target, 5 message retries with exponential backoff before the DLQ, Postgres broker retention 7 days. Accept or change?
-- **Out of scope (§17):** service mesh, discovery systems, an event-sourcing framework, 2PC, gRPC, a deploy tool, GraphQL federation.
+- **Out of scope (§17):** service mesh, discovery systems, an event-sourcing framework, 2PC, gRPC, a deploy tool, GraphQL federation, a devtools UI.
