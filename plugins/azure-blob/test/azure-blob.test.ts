@@ -100,7 +100,9 @@ describe.skipIf(!reachable)('shared access signatures, checked by the emulator',
     const response = await fetch(link)
     expect(response.status).toBe(200)
     expect([...new Uint8Array(await response.arrayBuffer())]).toEqual([...BYTES])
-    expect((await fetch(link.replace(/sig=./, 'sig=A'))).status).toBe(403)
+    // a different first character: a fixed one would leave a signature that already starts with it intact
+    const tampered = link.replace(/sig=(.)/, (_, c) => `sig=${c === 'A' ? 'B' : 'A'}`)
+    expect((await fetch(tampered)).status).toBe(403)
     // a read link cannot write
     expect(
       (await fetch(link, { method: 'PUT', headers: { 'x-ms-blob-type': 'BlockBlob' }, body: 'x' }))
