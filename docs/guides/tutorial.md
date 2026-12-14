@@ -98,7 +98,7 @@ Run it with `bun run test`. `t.as('member-1')` logs in as a member without a tok
 ```ts include=snippets/tutorial/client.ts#client
 ```
 
-`data` is `Book[]` and `error` carries the error codes the routes document. `@elysiajs/eden` must be installed in the frontend (`bun add @elysiajs/eden`). The API reference at `/docs` is described in [API reference](/guides/api-reference).
+`data` is `Book[]` and `error` carries the error codes the routes document. Eden turns strings that look like dates into `Date` objects, although the type says `string`. `@elysiajs/eden` must be installed in the frontend (`bun add @elysiajs/eden`). The API reference at `/docs` is described in [API reference](/guides/api-reference).
 
 ## Check your work
 

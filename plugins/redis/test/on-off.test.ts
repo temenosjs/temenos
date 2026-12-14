@@ -32,6 +32,18 @@ const variants: [string, (a: AnyElysia) => AnyElysia][] = [
     'redis optional and unreachable',
     (a) => a.use(redis({ url: 'redis://localhost:1', optional: true, timeout: 100 })),
   ],
+  [
+    'redis optional with no REDIS_URL',
+    (a) => {
+      const saved = process.env.REDIS_URL
+      delete process.env.REDIS_URL
+      try {
+        return a.use(redis({ optional: true }))
+      } finally {
+        if (saved !== undefined) process.env.REDIS_URL = saved
+      }
+    },
+  ],
 ]
 
 describe('Redis on or off: the app code does not change', () => {

@@ -75,7 +75,15 @@ the usual choice is to keep `betterAuth` for the plugin and alias Better Auth's 
 
 It serves Better Auth's routes under `/api/auth` (pass `{ prefix }` to move them; it must match
 Better Auth's `baseURL` path), and its session becomes the logged-in `user`. Roles come from the
-user object, so Better Auth's admin plugin works with no extra wiring.
+user object. An app made by `tmn new --auth better-auth` has a `role` column on `user` (default
+`member`) and declares it in Better Auth's `user.additionalFields` with `input: false`, so a client
+cannot choose its own role. Make someone an admin in the database:
+
+```sql
+update "user" set role = 'admin' where email = 'librarian@example.com';
+```
+
+Better Auth's admin plugin uses the same `role` field, so it works with no extra wiring.
 
 ## JWT
 

@@ -18,4 +18,6 @@ const cache = definePlugin({
 createApp({ logger: { level: 'error' } })
   .use(shelves())
   .use(cache())
-  .listen(0, (server) => say(`listening:${server.port}`))
+  .listen(0, (server) => {
+    say(`listening:${server.port}`)
+  })

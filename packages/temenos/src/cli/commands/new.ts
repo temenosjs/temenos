@@ -156,8 +156,11 @@ export function packageJson(name: string, a: NewAnswers): string {
       private: true,
       type: 'module',
       scripts: {
-        dev: 'bun --watch src/main.ts',
-        start: 'bun src/main.ts',
+        // through tmn, so dev runs with NODE_ENV=development and the project's tools, and start
+        // runs the built bundle with NODE_ENV=production
+        dev: 'tmn dev',
+        build: 'tmn build',
+        start: 'tmn start',
         test: 'bun test',
         typecheck: 'tsc --noEmit',
       },

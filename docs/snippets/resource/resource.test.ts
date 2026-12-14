@@ -54,7 +54,7 @@ it.skipIf(!reachable)('the generated routes behave as the guide says', async () 
   ).toBe(200)
   // an edit made from the copy read before that change is refused
   const stale = await member.guide_res_books({ id: mine }).patch({ title: 'Orlando', version: 1 })
-  expect((stale.error?.value as Json).code).toBe('STALE_VERSION')
+  expect(stale.error?.value).toMatchObject({ code: 'STALE_VERSION' })
   const stranger = testApp(app).as('member-2')
   expect(
     (await stranger.guide_res_books({ id: mine }).patch({ title: 'Mine now', version: 2 })).status,

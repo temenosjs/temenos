@@ -17,6 +17,8 @@ declare module 'temenos' {
 export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: 'sqlite', schema }),
   emailAndPassword: { enabled: true },
+  // the role every handler's `user` carries; a client can never set it (input: false)
+  user: { additionalFields: { role: { type: 'string', defaultValue: 'member', input: false } } },
   secret: env.BETTER_AUTH_SECRET,
   baseURL: env.BETTER_AUTH_URL,
 })

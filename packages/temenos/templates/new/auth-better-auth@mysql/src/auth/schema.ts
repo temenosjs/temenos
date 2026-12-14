@@ -9,6 +9,8 @@ export const user = mysqlTable('user', {
   email: varchar('email', { length: 255 }).notNull().unique(),
   emailVerified: boolean('email_verified').notNull().default(false),
   image: text('image'),
+  // 'member' for everyone who signs up; promote an admin in the database
+  role: varchar('role', { length: 20 }).notNull().default('member'),
   createdAt: datetime('created_at', { fsp: 3 }).notNull().$defaultFn(now),
   updatedAt: datetime('updated_at', { fsp: 3 }).notNull().$defaultFn(now).$onUpdate(now),
 })

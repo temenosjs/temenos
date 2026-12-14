@@ -36,8 +36,8 @@ app.use(redis({ optional: true })) // REDIS_URL, or redis({ url })
 Options: `url` (default `REDIS_URL`), `optional`, `prefix` (to share one Redis between apps) and
 `timeout` (ms a command may take, default 1000).
 
-`optional: true` lets the app start when Redis cannot be reached: it logs a warning and uses an
-in-memory cache until it restarts. Without it, the app does not start.
+`optional: true` lets the app start when Redis cannot be reached or `REDIS_URL` is not set: it logs a
+warning and uses an in-memory cache until it restarts. Without it, the app does not start.
 
 With a shared cache installed, two more things hold across instances without any change to your code:
 

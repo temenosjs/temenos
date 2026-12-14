@@ -23,7 +23,7 @@ return n`
 
 interface Booted {
   client: RedisClient
-  /** Set when `optional` and Redis could not be reached at start. */
+  /** Set when `optional` and Redis has no URL or could not be reached at start. */
   fallback?: ReturnType<typeof memoryCache>
 }
 
@@ -54,11 +54,17 @@ export const redis = definePlugin({
     timeout: t.Number({ default: 1000, minimum: 10 }),
   }),
   env: { REDIS_URL: t.Optional(t.String({ minLength: 1 })) },
-  setup: ({ provide, options, env, app }) => {
+  setup: ({ provide, options, env, app, logger }) => {
     const url = options.url ?? env.REDIS_URL
+    if (!url && options.optional) {
+      logger.warn('REDIS_URL is not set; using an in-memory cache. Set it to share the cache.')
+      const fallback = memoryCache()
+      provide(Cache, fallback)
+      return
+    }
     if (!url) {
       throw new Error(
-        'redis(): no connection string. Pass redis({ url }) or set the REDIS_URL environment variable.',
+        'redis(): no connection string. Pass redis({ url }) or set the REDIS_URL environment variable, or use redis({ optional: true }) to fall back to memory.',
       )
     }
     // commands fail at once while Redis is away, instead of queueing until it comes back

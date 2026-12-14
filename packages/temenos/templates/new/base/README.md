@@ -1,6 +1,6 @@
 # {{title}}
 
-A [Temenos](https://github.com) app: Bun, Elysia and a fixed module layout.
+A [Temenos](https://temenosjs.github.io/temenos/) app: Bun, Elysia and a fixed module layout.
 
 ## Start
 
@@ -14,8 +14,9 @@ bun run dev            # http://localhost:3000, API reference at /docs
 
 | | |
 |---|---|
-| `bun run dev` | run with reload |
-| `bun run start` | run |
+| `bun run dev` | run with reload (`tmn dev`, `NODE_ENV=development`) |
+| `bun run build` | bundle into `dist/` (`tmn build`) |
+| `bun run start` | run the bundle for production (`tmn start`, `NODE_ENV=production`) |
 | `bun test` | run the tests |
 | `bun run typecheck` | check the types |
 
