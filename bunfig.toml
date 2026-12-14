@@ -1,2 +1,3 @@
 [test]
-preload = []
+# fails the run when REQUIRE_SERVICES=1 (CI) and a docker-compose service is down; a no-op otherwise
+preload = ["./scripts/require-services.ts"]

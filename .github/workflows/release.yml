@@ -14,6 +14,8 @@ jobs:
     permissions:
       contents: write # push the version tags
       id-token: write # sign the provenance statement
+    env:
+      REQUIRE_SERVICES: "1" # a test whose service is down fails instead of skipping (scripts/require-services.ts)
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -23,6 +25,10 @@ jobs:
           node-version: 22
           registry-url: "https://registry.npmjs.org"
       - run: bun install --frozen-lockfile
+      # the same audit as CI: runtime dependencies must be clean, the whole tree is only reported
+      - run: bun audit --production
+      - run: bun audit
+        continue-on-error: true
       # the same services as local development (docker-compose.yml): the tests find them on its ports and
       # skip with a warning when one is missing, so CI must start every one of them
       - run: docker compose up -d --wait postgres mysql redis wsproxy mongo gcs azurite rabbitmq elasticmq memcached meilisearch typesense
