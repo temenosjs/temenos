@@ -647,8 +647,9 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
      isolated (tests). Internal helpers `activeTransaction` / `withTransaction`; `transaction()` uses them.
   3. Verified with Drizzle 0.45.4 + Bun's `SQL` (`drizzle-orm/bun-sql`) against Postgres 17: rollback
      undoes writes, commit persists, inner failure rolls back to the savepoint only.
-  4. Test database: `docker-compose.yml` Postgres is published on **54329** (5432 and 5433 are taken on
-     the dev machine); `TEST_DATABASE_URL` overrides; DB tests skip with a warning when unreachable.
+  4. Test database: `docker-compose.yml` Postgres is published on **15429** (5432 and 5433 are taken on
+     the dev machine; it was 54329 until 2026-12-14). Test ports stay below 32768, outside Linux's ephemeral
+     range: a port inside it can be held by an outgoing connection, which failed a CI run. `TEST_DATABASE_URL` overrides; DB tests skip with a warning when unreachable.
      On this machine `docker compose` needs a `DOCKER_CONFIG` without the missing `docker-credential-desktop` helper.
   5. `drizzle-orm` is a devDependency of `temenos` (tests) and of the docs package, not a dependency
      or peer: core never imports it.
@@ -2617,7 +2618,7 @@ Verified against Kysely 0.29.9 with `pg`.
 
 ### ADR-078 progress: serverless and hosted Postgres (2026-12-12)
 - **No new API and no new entry point.** The plugin only needs `transaction()` and `execute()` from the Drizzle client and reads the `pg` error fields, so any Drizzle Postgres driver works. Verified, with the same four checks (transactions and savepoints, constraint classification naming schema properties, cron lock, outbox claim), over `bun-sql`, `node-postgres`, `postgres.js` and `neon-serverless`.
-- **Neon is tested through Neon's own wire path** (its serverless driver over a WebSocket proxy: `ghcr.io/neondatabase/wsproxy`, compose service `wsproxy`, port 54330) against the local Postgres, not against Neon's service. `neon-http` has no interactive transactions (`No transactions support in neon-http driver`): `transaction()` rethrows that with the driver to use instead.
+- **Neon is tested through Neon's own wire path** (its serverless driver over a WebSocket proxy: `ghcr.io/neondatabase/wsproxy`, compose service `wsproxy`, port 15430) against the local Postgres, not against Neon's service. `neon-http` has no interactive transactions (`No transactions support in neon-http driver`): `transaction()` rethrows that with the driver to use instead.
 - **Supabase** and the Postgres flavour of **PlanetScale** are plain Postgres (node-postgres); the transaction pooler needs prepared statements off, and the cron lock is a transaction-level advisory lock, so it works through it. PlanetScale MySQL is `@temenos/drizzle/mysql`; its HTTP driver is not supported (not verified).
 - Not done: runs against the hosted services (need accounts), a `tmn new --driver` choice (the template stays on Bun's `SQL`).
 

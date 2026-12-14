@@ -9,7 +9,7 @@ import { testApp } from 'temenos/testing'
 import { drizzle } from '../src'
 
 const SERVER =
-  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:54329/temenos_test'
+  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:15429/temenos_test'
 const REPLICA_DB = 'temenos_replica_test'
 const replicaUrl = SERVER.replace(/\/[^/?]+(\?|$)/, `/${REPLICA_DB}$1`)
 

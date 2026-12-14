@@ -95,10 +95,10 @@ What differs from Postgres:
 - The queue is not pg-boss: use `@temenos/bullmq` (Redis) or the in-memory queue.
 
 ```bash
-docker compose up -d mysql   # MySQL 8.4 on localhost:33069
+docker compose up -d mysql   # MySQL 8.4 on localhost:13069
 ```
 
-Tests read `TEST_MYSQL_URL` (default `mysql://temenos:temenos@127.0.0.1:33069/temenos_test`).
+Tests read `TEST_MYSQL_URL` (default `mysql://temenos:temenos@127.0.0.1:13069/temenos_test`).
 
 ## SQLite and libsql (Turso)
 
@@ -336,10 +336,10 @@ How it differs from the SQL databases:
 ## Test it against Postgres
 
 ```bash
-docker compose up -d postgres   # Postgres 17 on localhost:54329
+docker compose up -d postgres   # Postgres 17 on localhost:15429
 ```
 
-Tests read `TEST_DATABASE_URL` (default `postgres://temenos:temenos@localhost:54329/temenos_test`) and
+Tests read `TEST_DATABASE_URL` (default `postgres://temenos:temenos@localhost:15429/temenos_test`) and
 skip, with a message, when it is not reachable.
 
 ## Common errors

@@ -387,7 +387,7 @@ describe('a Prisma app', () => {
 })
 
 const PG_SERVER =
-  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:54329/temenos_test'
+  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:15429/temenos_test'
 const pgReachable = await new SQL(PG_SERVER).unsafe('select 1').then(
   () => true,
   () => false,

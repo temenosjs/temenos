@@ -10,7 +10,7 @@ import { drizzle } from '../../../plugins/drizzle/src'
 import { createApp, database, routes, transaction } from '../src'
 
 const URL =
-  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:54329/temenos_test'
+  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:15429/temenos_test'
 const client = new SQL({ url: URL, max: 10 })
 const books = pgTable('bench_books', {
   id: serial('id').primaryKey(),

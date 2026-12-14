@@ -4,7 +4,7 @@ import { testApp } from 'temenos/testing'
 import { app, client } from './lists'
 
 const url =
-  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:54329/temenos_test'
+  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:15429/temenos_test'
 const reachable = await new SQL(url)`select 1`.then(
   () => true,
   () => false,

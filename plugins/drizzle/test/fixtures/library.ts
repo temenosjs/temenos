@@ -7,7 +7,7 @@ import { createApp, database, errors, routes, t, transaction } from 'temenos'
 import { drizzle } from '../../src'
 
 export const TEST_DATABASE_URL =
-  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:54329/temenos_test'
+  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:15429/temenos_test'
 
 // src/database/db.ts
 export const client = new SQL(TEST_DATABASE_URL)

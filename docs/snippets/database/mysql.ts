@@ -18,7 +18,7 @@ export const files = filesTable()
 // #region db
 // src/database/db.ts
 const pool = createPool(
-  process.env.DATABASE_URL ?? 'mysql://temenos:temenos@localhost:33069/temenos_test',
+  process.env.DATABASE_URL ?? 'mysql://temenos:temenos@localhost:13069/temenos_test',
 )
 export const db = database(drizzleClient({ client: pool, schema: { books }, mode: 'default' }))
 

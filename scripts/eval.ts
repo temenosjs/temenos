@@ -16,7 +16,7 @@ import { SQL } from 'bun'
 
 const REPO = resolve(import.meta.dir, '..')
 const ADMIN_URL =
-  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:54329/temenos_test'
+  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:15429/temenos_test'
 const withDatabase = (name: string) => ADMIN_URL.replace(/\/[^/]+$/, `/${name}`)
 const PACKAGES = [
   ['temenos', 'packages/temenos'],

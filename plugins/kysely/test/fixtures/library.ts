@@ -5,7 +5,7 @@ import { createApp, database, emit, event, on, routes, t, transaction } from 'te
 import { kysely } from '../../src'
 
 export const URL =
-  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:54329/temenos_test'
+  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:15429/temenos_test'
 
 export interface DB {
   ky_members: { id: Generated<number>; email: string; name: string }

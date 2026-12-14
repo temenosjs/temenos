@@ -7,7 +7,7 @@ services:
       POSTGRES_USER: temenos
       POSTGRES_PASSWORD: temenos
       POSTGRES_DB: temenos_test
-    ports: ["54329:5432"]
+    ports: ["15429:5432"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U temenos"]
       interval: 2s
@@ -18,7 +18,7 @@ services:
     environment:
       APPEND_PORT: "postgres:5432"
       ALLOW_ADDR_REGEX: ".*"
-    ports: ["54330:80"]
+    ports: ["15430:80"]
     depends_on: [postgres]
   mysql:
     image: mysql:8.4
@@ -28,7 +28,7 @@ services:
       MYSQL_USER: temenos
       MYSQL_PASSWORD: temenos
       MYSQL_DATABASE: temenos_test
-    ports: ["33069:3306"]
+    ports: ["13069:3306"]
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -ptemenos"]
       interval: 3s
@@ -58,7 +58,7 @@ services:
   # queue brokers (tests only)
   rabbitmq:
     image: rabbitmq:4
-    ports: ["56729:5672"]
+    ports: ["15679:5672"]
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 3s

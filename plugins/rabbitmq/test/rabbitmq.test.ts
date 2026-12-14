@@ -4,10 +4,10 @@ import { queueContract, startProvider } from 'temenos/testing/contracts'
 import { rabbitmq, retryDelayMs, TIERS } from '../src'
 
 // These talk to a real RabbitMQ (`docker compose up -d rabbitmq`).
-const URL = process.env.TEST_RABBITMQ_URL ?? 'amqp://guest:guest@localhost:56729'
+const URL = process.env.TEST_RABBITMQ_URL ?? 'amqp://guest:guest@localhost:15679'
 const reachable = await Bun.connect({
   hostname: 'localhost',
-  port: 56729,
+  port: 15679,
   socket: { data() {} },
 }).then(
   (socket) => {

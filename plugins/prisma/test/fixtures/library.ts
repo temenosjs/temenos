@@ -6,7 +6,7 @@ import { createApp, database, emit, event, on, routes, t, transaction } from 'te
 import { prisma } from '../../src'
 
 const SERVER =
-  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:54329/temenos_test'
+  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:15429/temenos_test'
 const DATABASE = 'temenos_prisma_test'
 const here = import.meta.dir
 export const URL = SERVER.replace(/\/[^/?]+(\?|$)/, `/${DATABASE}$1`)

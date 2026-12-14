@@ -42,7 +42,7 @@ export const members = pgTable('guide_col_members', {
 // #endregion schema
 
 const client = new SQL(
-  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:54329/temenos_test',
+  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:15429/temenos_test',
 )
 export const db = database(drizzleClient({ client, schema: { librarians, books, members } }))
 

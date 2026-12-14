@@ -10,7 +10,7 @@ import { drizzle, filesTable } from '../src'
 import { filesStore } from '../src/files'
 
 const URL =
-  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:54329/temenos_test'
+  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:15429/temenos_test'
 const client = new SQL(URL)
 const reachable = await client`select 1`.then(
   () => true,

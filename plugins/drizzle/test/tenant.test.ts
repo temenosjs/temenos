@@ -31,7 +31,7 @@ async function send(app: Handler, method: string, path: string, tenant?: string,
 }
 
 const ADMIN_URL =
-  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:54329/temenos_test'
+  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:15429/temenos_test'
 const APP_URL = ADMIN_URL.replace(/\/\/[^@]+@/, '//temenos_tenant_app:apppass@')
 
 const admin = new SQL(ADMIN_URL)

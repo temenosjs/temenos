@@ -8,7 +8,7 @@ import { drizzle, filesTable, outboxTable, resource } from '../../src/mysql'
 import { softDelete, timestamps, version } from '../../src/mysql/columns'
 
 export const MYSQL_URL =
-  process.env.TEST_MYSQL_URL ?? 'mysql://temenos:temenos@127.0.0.1:33069/temenos_test'
+  process.env.TEST_MYSQL_URL ?? 'mysql://temenos:temenos@127.0.0.1:13069/temenos_test'
 
 // the test database is local with a throwaway password; the driver refuses the key exchange otherwise
 export const pool = createPool({

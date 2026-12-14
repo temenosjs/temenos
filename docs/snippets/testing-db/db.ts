@@ -11,7 +11,7 @@ export const members = pgTable('guide_test_members', {
 })
 
 const client = new SQL(
-  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:54329/temenos_test',
+  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:15429/temenos_test',
   { max: 2 },
 )
 export const db = database(drizzleClient({ client, schema: { members } }))

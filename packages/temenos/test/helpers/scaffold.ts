@@ -153,7 +153,7 @@ export const typecheck = (dir: string) =>
   exec(['bun', '--bun', join(REPO, 'node_modules/typescript/bin/tsc'), '--noEmit', '-p', '.'], dir)
 
 export const DATABASE_URL =
-  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:54329/temenos_test'
+  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:15429/temenos_test'
 export const databaseReachable = await new SQL(DATABASE_URL)`select 1`.then(
   () => true,
   () => false,

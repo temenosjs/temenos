@@ -19,8 +19,8 @@ import { drizzle, outboxTable } from '../src'
 import { outboxStore } from '../src/outbox'
 
 const URL =
-  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:54329/temenos_test'
-const WS_PROXY = process.env.TEST_WSPROXY ?? 'localhost:54330/v1'
+  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:15429/temenos_test'
+const WS_PROXY = process.env.TEST_WSPROXY ?? 'localhost:15430/v1'
 
 const members = pgTable('drv_members', {
   id: serial('id').primaryKey(),

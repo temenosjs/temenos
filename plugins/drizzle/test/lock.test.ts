@@ -6,7 +6,7 @@ import { getProvider, registryOf } from '../../../packages/temenos/src/plugins/r
 import { drizzle } from '../src'
 
 const URL =
-  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:54329/temenos_test'
+  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:15429/temenos_test'
 const client = new SQL(URL)
 const reachable = await client`select 1`.then(
   () => true,

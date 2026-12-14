@@ -5,7 +5,7 @@ import { queueContract, startProvider } from 'temenos/testing/contracts'
 import { pgBoss } from '../src'
 
 const URL =
-  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:54329/temenos_test'
+  process.env.TEST_DATABASE_URL ?? 'postgres://temenos:temenos@localhost:15429/temenos_test'
 const SCHEMA = 'pgboss_plugin_test'
 const client = new SQL(URL)
 const reachable = await client`select 1`.then(
