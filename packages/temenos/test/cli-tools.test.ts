@@ -201,6 +201,20 @@ describe('project tools (temenos.config.ts tools)', () => {
     expect(help.out).toContain('greet')
   }, 30_000)
 
+  it('loads a tool installed as an ESM-only package (exports with "import" only)', async () => {
+    const dir = await app({
+      'node_modules/@temenosjs/loan-desk/package.json': JSON.stringify({
+        name: '@temenosjs/loan-desk',
+        type: 'module',
+        exports: { '.': { import: './dist/index.ts' } },
+      }),
+      'node_modules/@temenosjs/loan-desk/dist/index.ts': TOOL('loan-desk', 'desk'),
+      'temenos.config.ts': "export default { tools: ['@temenosjs/loan-desk'] }\n",
+    })
+    const r = JSON.parse((await tmn(['desk', 'member-1', '--json'], { cwd: dir })).out)
+    expect(r).toEqual({ ok: true, data: { greeting: 'hello', args: ['member-1'] } })
+  }, 30_000)
+
   it('skips a tool that is not installed, and says so for an unknown command', async () => {
     const dir = await app({
       'temenos.config.ts': "export default { tools: ['@temenosjs/not-installed'] }\n",

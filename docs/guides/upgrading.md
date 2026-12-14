@@ -13,7 +13,7 @@ bunx tmn doctor
 bun test
 ```
 
-Update `temenos` and every `@temenosjs/*` package in one command: `tmn doctor` (`plugin-versions`) reports a plugin that comes from a different release.
+Update `temenos` and every `@temenosjs/*` package in one command: `tmn doctor` (`plugin-versions`) reports a plugin made for a different `temenos` release (its `temenos` peer range does not include the installed one). Plugins have their own version numbers, so `@temenosjs/drizzle` 0.1.1 next to `temenos` 0.2.0 is normal.
 
 ## What `tmn upgrade` shows
 
@@ -54,7 +54,7 @@ The [Changelog](/reference/changelog) lists every release: what was added, what 
 
 | Message | Cause | Fix |
 |---|---|---|
-| `plugin-versions` warns | A `@temenosjs/*` plugin is from another release than `temenos` | Update them together |
+| `plugin-versions` warns | A `@temenosjs/*` plugin was made for another `temenos` release | Update them together |
 | Every codemod shows as pending | `temenos.lock.json` is missing or not committed | Run `tmn upgrade --codemods`; codemods leave up-to-date code alone, then commit the lock file |
 | A codemod fails | The file is in a shape the codemod cannot edit | Nothing was changed; make the edit by hand as the release notes say |
 

@@ -68,7 +68,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
-    "build": "rm -rf dist && bun build ./src/index.ts ./src/columns/index.ts ./src/mysql/index.ts ./src/mysql/columns/index.ts ./src/sqlite/index.ts ./src/sqlite/columns/index.ts --outdir dist --target bun --packages external --tsconfig-override tsconfig.build.json && tsc -p tsconfig.build.json",
+    "build": "rm -rf dist && bun build ./src/index.ts ./src/columns/index.ts ./src/mysql/index.ts ./src/mysql/columns/index.ts ./src/sqlite/index.ts ./src/sqlite/columns/index.ts --outdir dist --target bun --define process.env.NODE_ENV=process.env.NODE_ENV --packages external --tsconfig-override tsconfig.build.json && tsc -p tsconfig.build.json",
     "pack:check": "npm pack --dry-run",
     "test:types": "tsc --noEmit -p ."
   },

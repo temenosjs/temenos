@@ -115,7 +115,12 @@ export function validationDefaults<const App extends Elysia>(app: App): App {
         const nested = nestedQuery.get(key)
         if (nested?.size && c.query !== undefined) c.query = foldBracketKeys(c.query, nested)
         for (const [part, schema] of schemas) {
-          if (c[part] !== undefined) c[part] = trimBySchema(schema, c[part])
+          if (c[part] === undefined) continue
+          // Bun's router hands Elysia path params whose properties cannot be redefined, and
+          // Elysia's schema defaults redefine them: every route with a `params` schema answered
+          // 500 when served over a socket (elysiajs/elysia#2045). A plain copy has none of that.
+          if (part === 'params') c.params = { ...(c.params as object) }
+          c[part] = trimBySchema(schema, c[part])
         }
       })
       // Name every context property this handler uses. A rest spread (`...request`) that is then

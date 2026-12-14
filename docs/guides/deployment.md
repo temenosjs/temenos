@@ -10,7 +10,7 @@ bun run tmn build --binary     # one executable, dist/<app name>
 ```
 
 - The bundle needs Bun and `bun install --production` on the server. Run it with `bun run tmn start`; it sets `NODE_ENV=production`. `start` does not rebuild, so build again after changing code.
-- The binary needs neither Bun nor `node_modules` on the server. Add `--target bun-linux-x64` (or another Bun target) to build for a different platform. A binary does not read the project's `.env`: the host's environment variables are all it sees.
+- The binary needs neither Bun nor `node_modules` on the server. Add `--target bun-linux-x64` (or another Bun target) to build for a different platform. It runs with `NODE_ENV=production` unless the host sets `NODE_ENV`. It reads the host's environment variables and a `.env` file in the folder it is started from, if there is one; the project's `.env` is not built into it.
 
 ## Configure
 

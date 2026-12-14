@@ -262,6 +262,39 @@ describe('tmn doctor', () => {
     })
   })
 
+  it('plugin-versions: a plugin fits when its temenos peer range takes the installed temenos', async () => {
+    const dir = await bare()
+    const own = JSON.parse(await Bun.file(join(import.meta.dir, '../package.json')).text()).version
+    const [major, minor] = own.split('.')
+    const plugin = async (name: string, version: string, temenos: string) => {
+      const folder = join(dir, 'node_modules/@temenosjs', name)
+      await Bun.write(
+        join(folder, 'package.json'),
+        JSON.stringify({ name: `@temenosjs/${name}`, version, peerDependencies: { temenos } }),
+      )
+    }
+    // a plugin's own version differs from temenos's (a release patch-bumps plugins); that is fine
+    await plugin('loans-a', '0.0.9', `^${major}.${minor}.0`)
+    await plugin('loans-b', '0.0.9', '^0.0.1')
+    const pkg = JSON.parse(await read(dir, 'package.json'))
+    pkg.dependencies['@temenosjs/loans-a'] = '^0'
+    await write(dir, 'package.json', JSON.stringify(pkg))
+    const check = async () =>
+      (await run(dir, 'doctor', '--static')).data.checks.find(
+        (c: Json) => c.id === 'plugin-versions',
+      )
+    expect(await check()).toMatchObject({
+      status: 'ok',
+      message: expect.stringContaining('1 official plugin'),
+    })
+    pkg.dependencies['@temenosjs/loans-b'] = '^0'
+    await write(dir, 'package.json', JSON.stringify(pkg))
+    expect(await check()).toMatchObject({
+      status: 'warn',
+      message: expect.stringContaining('@temenosjs/loans-b 0.0.9 needs temenos ^0.0.1'),
+    })
+  })
+
   it('--static reads the source only', async () => {
     const dir = await library()
     await write(dir, 'src/app.ts', `throw new Error('would fail to load')\n`)

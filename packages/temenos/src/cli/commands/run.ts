@@ -225,7 +225,9 @@ export const buildCommand: Command = {
     const binary = ctx.flags.binary === true
     if (!binary && (ctx.flags.target !== undefined || ctx.flags.outfile !== undefined))
       throw new CliError('USAGE', '--target and --outfile are for --binary.', 2)
-    const cmd = [bun(), 'build', entry]
+    // Bun replaces `process.env.NODE_ENV` with "development" when it bundles, which would freeze every
+    // production check (error stacks, /docs, CORS) in the bundle. Keep it a run-time lookup.
+    const cmd = [bun(), 'build', entry, '--define', 'process.env.NODE_ENV=process.env.NODE_ENV']
     let output: string
     if (binary) {
       const pkg = JSON.parse(
@@ -237,7 +239,14 @@ export const buildCommand: Command = {
           ? join(ctx.cwd, ctx.flags.outfile)
           : join(root, 'dist', name)
       await mkdir(dirname(output), { recursive: true })
-      cmd.push('--compile', '--outfile', output)
+      // a binary is for production, like `tmn start`: NODE_ENV is production unless the host sets it
+      cmd.push(
+        '--compile',
+        '--outfile',
+        output,
+        '--banner',
+        'process.env.NODE_ENV ??= "production";',
+      )
       if (typeof ctx.flags.target === 'string') cmd.push(`--target=${ctx.flags.target}`)
     } else {
       output = bundleOf(root, entry)
