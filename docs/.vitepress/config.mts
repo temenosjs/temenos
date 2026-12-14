@@ -7,7 +7,7 @@ import { codeTheme } from './code-theme'
 import { GROUPS, SIDEBAR_LABELS } from './guides'
 import { includeSnippets } from './include'
 import { literalInlineCode, placePageMeta, wrapTables } from './markdown'
-import { CONTRACTS } from './theme/contracts'
+import { CONTRACTS, monogram } from './theme/contracts'
 
 const docs = resolve(import.meta.dirname, '..')
 const REPO = 'https://github.com/temenosjs/temenos'
@@ -83,9 +83,10 @@ const reference: DefaultTheme.SidebarItem[] = [
 /** The official plugins, grouped by the contract they provide. */
 function pluginSidebar(): DefaultTheme.SidebarItem[] {
   const byContract = new Map<string, DefaultTheme.SidebarItem[]>()
-  for (const { id, label } of CONTRACTS) {
+  for (const { id, label, hue } of CONTRACTS) {
+    // the sidebar renders text as HTML: a tinted tile, then the plugin's short name
     const items = PLUGINS.filter((p) => p.provides === id).map((p) => ({
-      text: p.package,
+      text: `<span class="plugin-tile" style="--h:${hue}" aria-hidden="true">${monogram(p.name)}</span>${p.name}`,
       link: `/reference/plugins/${p.name}`,
     }))
     if (items.length) byContract.set(label, items)

@@ -17,7 +17,7 @@ const groups = computed(() => {
       <dt>{{ group.text }}</dt>
       <dd>
         <a v-for="item in group.items" :key="item.text" :href="withBase(item.link ?? '')">
-          {{ item.text?.replace('@temenosjs/', '') }}
+          {{ item.link?.split('/').pop() }}
         </a>
       </dd>
     </div>

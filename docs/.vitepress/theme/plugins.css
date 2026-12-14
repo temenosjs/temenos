@@ -1,0 +1,566 @@
+/* Plugins: the tinted tile every plugin wears (sidebar, catalog, plugin page), the catalog and the
+   plugin page's header. `--h` is the hue of the plugin's contract (contracts.ts). */
+
+.plugin-tile {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 10px;
+  border-radius: 6px;
+  background: linear-gradient(
+    140deg,
+    hsl(var(--h, 228) 78% 52%),
+    hsl(calc(var(--h, 228) + 28) 72% 38%)
+  );
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25);
+  color: #fff;
+  font-family: var(--t-font-display);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  vertical-align: -5px;
+}
+.plugin-tile-lg {
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  border-radius: 11px;
+  font-size: 15px;
+}
+.plugin-tile-xl {
+  width: 52px;
+  height: 52px;
+  margin: 0;
+  border-radius: 14px;
+  font-size: 19px;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.25),
+    0 10px 24px -10px hsl(var(--h) 80% 50%);
+}
+
+/* the plugin sidebar: tile + short name */
+.VPSidebarItem .text:has(> .plugin-tile) {
+  display: flex;
+  align-items: center;
+}
+.VPSidebarItem.is-active .plugin-tile {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.25),
+    0 0 0 2px var(--t-bg),
+    0 0 0 3.5px hsl(var(--h) 78% 55%);
+}
+
+/* the catalog lives in a doc page with the plugin sidebar: give it the whole content column */
+.plugin-catalog-page .VPDoc .container,
+.plugin-catalog-page .VPDoc .content-container,
+.plugin-catalog-page .VPDoc .content {
+  max-width: 1120px !important;
+}
+.vp-doc .catalog :where(p, h1, h2, h3, ul, li) {
+  margin: 0;
+  padding: 0;
+}
+.vp-doc .catalog ul {
+  list-style: none;
+}
+.vp-doc .catalog a {
+  color: inherit;
+  font-weight: inherit;
+  text-decoration: none;
+}
+.catalog {
+  padding-bottom: 96px;
+}
+
+.catalog-hero {
+  position: relative;
+  margin-bottom: 40px;
+  padding: 36px 36px 28px;
+  overflow: hidden;
+  border: 1px solid var(--t-border);
+  border-radius: 20px;
+  background:
+    radial-gradient(
+      50% 90% at 100% 0%,
+      color-mix(in srgb, var(--t-accent) 16%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      40% 80% at 0% 100%,
+      color-mix(in srgb, var(--t-accent-2) 10%, transparent),
+      transparent 70%
+    ),
+    var(--t-panel);
+}
+.catalog-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(color-mix(in srgb, var(--t-text) 4%, transparent) 1px, transparent 1px) 0 0 /
+    40px 40px,
+    linear-gradient(90deg, color-mix(in srgb, var(--t-text) 4%, transparent) 1px, transparent 1px) 0
+    0 / 40px 40px;
+  mask-image: radial-gradient(70% 100% at 90% 0%, #000, transparent 75%);
+}
+.catalog-hero > * {
+  position: relative;
+  z-index: 1;
+}
+.vp-doc .catalog .catalog-eyebrow {
+  margin-bottom: 14px;
+  color: var(--t-accent);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.vp-doc .catalog-hero h1 {
+  font-family: var(--t-font-display);
+  font-size: clamp(32px, 4.4vw, 50px);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -0.045em;
+}
+.catalog .hero-accent {
+  background: linear-gradient(100deg, var(--t-accent) 10%, var(--t-accent-2) 95%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+.vp-doc .catalog .catalog-lead {
+  max-width: 620px;
+  margin-top: 16px;
+  color: var(--t-muted);
+  font-size: 16px;
+  line-height: 1.65;
+}
+.catalog-tools {
+  display: flex;
+  gap: 10px;
+  margin-top: 28px;
+}
+.catalog-search {
+  position: relative;
+  flex: 1;
+}
+.catalog-search svg {
+  position: absolute;
+  top: 50%;
+  left: 16px;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: var(--t-muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+  transform: translateY(-50%);
+}
+.catalog-search input,
+.catalog-sort select {
+  width: 100%;
+  height: 50px;
+  border: 1px solid var(--t-border);
+  border-radius: 14px;
+  background: var(--t-bg);
+  color: var(--t-text);
+  font-size: 15px;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.catalog-search input {
+  padding: 0 16px 0 46px;
+}
+.catalog-sort select {
+  padding: 0 14px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.catalog-search input:focus,
+.catalog-sort select:focus {
+  border-color: var(--t-accent);
+  outline: none;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--t-accent) 18%, transparent);
+}
+.catalog-search input::placeholder {
+  color: var(--t-muted);
+}
+.catalog-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.catalog-chips button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 13px;
+  border: 1px solid var(--t-border);
+  border-radius: 999px;
+  background: var(--t-bg);
+  color: var(--t-muted);
+  font-size: 13px;
+  font-weight: 550;
+  transition:
+    border-color 0.15s,
+    color 0.15s,
+    background-color 0.15s;
+}
+.catalog-chips button i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: hsl(var(--h) 75% 55%);
+}
+.catalog-chips button span {
+  opacity: 0.6;
+  font-variant-numeric: tabular-nums;
+}
+.catalog-chips button:hover {
+  border-color: var(--t-accent);
+  color: var(--t-text);
+}
+.catalog-chips button[aria-pressed="true"] {
+  border-color: var(--t-accent);
+  background: var(--t-accent-bg);
+  color: var(--t-accent);
+}
+.catalog-chips .catalog-clear {
+  border-style: dashed;
+}
+
+.catalog-group {
+  margin-top: 44px;
+}
+.catalog-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  margin-bottom: 16px;
+}
+.vp-doc .catalog-group-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: none;
+  font-family: var(--t-font-display);
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+.vp-doc .catalog-group-head h2::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: hsl(var(--h) 75% 55%);
+  box-shadow: 0 0 12px hsl(var(--h) 80% 55% / 0.7);
+}
+.catalog-calls {
+  color: var(--t-muted);
+  font-size: 13px;
+}
+.vp-doc .catalog-calls code {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--t-text);
+  font-size: 12.5px;
+}
+
+.catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.catalog-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  border: 1px solid var(--t-border);
+  border-radius: 18px;
+  background:
+    radial-gradient(70% 60% at 100% 0%, hsl(var(--h) 80% 55% / 0.09), transparent 70%), var(--t-bg);
+  transition:
+    border-color 0.2s,
+    transform 0.2s,
+    box-shadow 0.2s;
+}
+.vp-doc .catalog .catalog-card {
+  padding: 20px;
+}
+.catalog-card:hover {
+  border-color: hsl(var(--h) 70% 55% / 0.7);
+  box-shadow: 0 22px 44px -28px hsl(var(--h) 80% 50% / 0.7);
+  transform: translateY(-3px);
+}
+.catalog-card[data-chosen="true"] {
+  border-color: var(--t-accent);
+  box-shadow: 0 0 0 1px var(--t-accent);
+}
+.catalog-card-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+/* the whole card opens the plugin's page */
+.catalog-card-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.catalog-name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.catalog-name strong {
+  font-family: var(--t-font-display);
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+.catalog-name small {
+  overflow: hidden;
+  color: var(--t-muted);
+  font-family: var(--vp-font-family-mono);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.catalog-tag {
+  align-self: flex-start;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: hsl(var(--h) 80% 55% / 0.12);
+  color: hsl(var(--h) 70% 38%);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.dark .catalog-tag {
+  color: hsl(var(--h) 85% 78%);
+}
+.vp-doc .catalog .catalog-summary {
+  flex: 1;
+  margin: 16px 0 0;
+  color: var(--t-muted);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+.vp-doc .catalog .catalog-needs {
+  margin-top: 10px;
+  color: var(--t-muted);
+  font-size: 12px;
+}
+.catalog-actions {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  gap: 8px;
+  margin-top: 18px;
+}
+.catalog-copy,
+.catalog-pick {
+  min-height: 36px;
+  border: 1px solid var(--t-border);
+  border-radius: 10px;
+  font-size: 12px;
+  transition:
+    border-color 0.15s,
+    color 0.15s,
+    background-color 0.15s;
+}
+.catalog-copy {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 10px;
+  overflow: hidden;
+  background: var(--t-panel);
+  color: var(--t-text);
+  font-family: var(--vp-font-family-mono);
+  text-align: left;
+  white-space: nowrap;
+}
+.catalog-copy > span {
+  color: var(--t-muted);
+}
+.catalog-copy > b {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 400;
+  text-overflow: ellipsis;
+}
+.catalog-copy em {
+  display: grid;
+  margin-left: auto;
+  padding-left: 8px;
+  color: var(--t-accent);
+}
+.catalog-copy em svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.catalog-pick {
+  flex: none;
+  width: 36px;
+  padding: 0;
+  font-size: 16px;
+  background: var(--t-bg);
+  color: var(--t-muted);
+  font-weight: 600;
+}
+.catalog-copy:hover,
+.catalog-pick:hover {
+  border-color: var(--t-accent);
+}
+.catalog-pick[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--t-accent-bg);
+  color: var(--t-accent);
+}
+
+.catalog-empty {
+  padding: 56px 24px;
+  border: 1px dashed var(--t-border);
+  border-radius: 18px;
+  color: var(--t-muted);
+  text-align: center;
+}
+.catalog-empty button,
+.vp-doc .catalog .catalog-empty a {
+  color: var(--t-accent);
+  text-decoration: underline;
+}
+
+.catalog-tray {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  left: 16px;
+  z-index: 30;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  border: 1px solid var(--t-border);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--t-panel) 88%, transparent);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 30px 60px -20px rgb(10 12 16 / 0.5);
+}
+.catalog-tray-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.catalog-tray-head span {
+  color: var(--t-muted);
+}
+.catalog-tray-head .ghost {
+  margin-left: auto;
+  padding: 6px 10px;
+  color: var(--t-muted);
+}
+.catalog-tray-head .primary {
+  padding: 7px 14px;
+  border-radius: 10px;
+  background: var(--t-accent);
+  color: var(--vp-button-brand-text, #fff);
+  font-weight: 600;
+}
+.vp-doc .catalog-tray pre {
+  margin: 12px 0 0;
+  padding: 12px;
+  overflow-x: auto;
+  border: 1px solid var(--t-border);
+  border-radius: 10px;
+  background: var(--t-bg);
+}
+.vp-doc .catalog-tray code {
+  border: none;
+  background: none;
+  padding: 0;
+  font-size: 12px;
+}
+
+/* the plugin page: one card under the lead, tinted with the contract's hue */
+.plugin-header {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  background:
+    radial-gradient(60% 120% at 100% 0%, hsl(var(--h) 80% 55% / 0.1), transparent 70%), var(--t-bg);
+}
+.plugin-header::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 3px;
+  background: linear-gradient(90deg, hsl(var(--h) 80% 55%), hsl(calc(var(--h) + 40) 80% 55%));
+}
+.plugin-add {
+  padding: 24px;
+}
+.plugin-facts {
+  padding: 18px 24px;
+}
+.plugin-env {
+  padding: 18px 24px;
+}
+.vp-doc .plugin-header .plugin-links {
+  padding: 14px 24px;
+  border-radius: 0 0 18px 18px;
+}
+
+@media (max-width: 1099px) {
+  .catalog-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 639px) {
+  .catalog-hero {
+    padding: 24px 18px 20px;
+    border-radius: 16px;
+  }
+  .catalog-tools {
+    flex-direction: column;
+  }
+  .catalog-search input,
+  .catalog-sort select {
+    height: 46px;
+  }
+  .catalog-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .plugin-add {
+    padding: 18px;
+  }
+  .plugin-tile-xl {
+    width: 44px;
+    height: 44px;
+    font-size: 16px;
+  }
+}

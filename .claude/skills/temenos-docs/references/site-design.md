@@ -82,11 +82,17 @@ the accent. Round caps and joins on a 48 grid. Files: `docs/public/logo.svg` (li
   request explorer; feature cards with line icons (two wide, one narrow, alternating); providers
   by contract; one rounded dark "Get started" band with the mark large and faint behind it. Below
   1100px the hero stacks and centres.
-- Plugins: a catalog, not a table — headline, search, one filter chip per contract, a row per
-  contract with a card per plugin, and a tray at the bottom with the `tmn add` commands for what
-  was picked (one plugin per contract; needs are added).
-- Plugin page: under the lead, one panel with the add command, contract, package, environment
-  variables, links to API and source, and the other providers of the contract.
+- Plugins: every plugin wears a tile, two letters on a gradient in its contract's hue (`hue` in
+  `theme/contracts.ts`), in the sidebar, the catalog and its page. The sidebar lists plugins by
+  their short names under their contract ("Data", not "Database"; the contract id stays
+  `Database`). The catalog is a doc page with that sidebar: a hero panel (headline, lead, a large
+  search, sort, one coloured chip per contract), then a section per contract with three cards a row
+  (tile, name, package, tag, summary, copy-the-command chip, "+" to add to the stack), and a
+  frosted tray at the bottom with the `tmn add` commands for what was picked (one plugin per
+  contract; needs are added).
+- Plugin page: under the lead, one card with a top stripe in the contract's hue: the tile and the
+  add command, contract, package, environment variables, links to API and source, and the other
+  providers of the contract.
 - Reference pages: CLI opens with an index of commands; long tables have a filter field; API pages
   show the kind ("Function") as a badge over a monospace name, and lists of names as a grid.
 
