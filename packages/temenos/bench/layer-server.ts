@@ -39,7 +39,7 @@ const stack =
 /** The full app as a user gets it, through createApp() and routes(). */
 const full = () =>
   createApp({
-    logger: { level: 'silent' },
+    logger: { level: (process.env.LOG_LEVEL ?? 'silent') as 'silent' },
     docs: { enabled: false },
     // the default 300 a minute would answer 429 within a second of load
     security: { rateLimit: { max: 1e9, per: '1h' } },
