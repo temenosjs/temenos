@@ -77,6 +77,9 @@ unexpected error with the request id.
   provides a contract before a plugin that needs it.
 - Start happens once per app, when the server starts listening or on the first request, whichever
   comes first.
+- When `setup` or `onStart` throws as the server starts listening, the error is logged with the plugin's
+  name, the plugins that already started are stopped, and the process exits with code `1`. An app never
+  keeps serving with a plugin missing. Served through `handle()` (tests), the request fails instead.
 - When the app stops, `onStop` runs in reverse order. A hook that throws is logged and the rest still run.
 - The context passed to the hooks has `name`, `options`, `env`, `logger` (with the plugin name on every
   line), `app` and `provide`.
