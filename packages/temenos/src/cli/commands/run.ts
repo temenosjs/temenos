@@ -1,8 +1,10 @@
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, stat } from 'node:fs/promises'
 import { basename, dirname, join, relative } from 'node:path'
+import { launchEnv } from '../dotenv'
 import { CliError } from '../errors'
 import type { Command, CommandContext } from '../runner'
+import { loadTools } from '../tools'
 
 /** Forwards Ctrl+C and a stop request to the child, so the app's own graceful shutdown runs. */
 function forwardSignals(child: { kill(signal?: number | NodeJS.Signals): void }): () => void {
@@ -88,13 +90,90 @@ export const devCommand: Command = {
   async run(ctx) {
     noJson(ctx, 'dev')
     const entry = requireEntry(ctx)
-    const result = await runProgram(
-      ctx,
-      [bun(), '--watch', entry],
-      { NODE_ENV: process.env.NODE_ENV ?? 'development' },
-      { forward: true },
+    const config = ctx.project()
+    // first, before anything can change a dotenv file: what tmn's own Bun loaded from them
+    const base = await launchEnv(config.root)
+    const env = { ...base, NODE_ENV: process.env.NODE_ENV ?? 'development' }
+    const spawn = () =>
+      Bun.spawn([bun(), '--watch', entry], {
+        cwd: config.root,
+        env,
+        stdin: 'inherit',
+        stdout: 'inherit',
+        stderr: 'inherit',
+      })
+
+    let child = spawn()
+    let stopping = false
+    let restarting: Promise<void> | undefined
+    const signals = (['SIGINT', 'SIGTERM'] as const).map((signal) => {
+      const handler = () => {
+        stopping = true
+        child.kill(signal)
+      }
+      process.on(signal, handler)
+      return [signal, handler] as const
+    })
+
+    const restart = (reason: string): Promise<void> => {
+      if (stopping) return Promise.resolve()
+      restarting ??= (async () => {
+        ctx.log(`Restarting the app: ${reason}`)
+        const old = child
+        old.kill('SIGTERM')
+        await old.exited
+        if (!stopping) child = spawn()
+      })().finally(() => {
+        restarting = undefined
+      })
+      return restarting
+    }
+
+    const cleanups: (() => unknown)[] = []
+    // imported here: the command list imports this file
+    const { commands } = await import('../commands')
+    const tools = await loadTools(
+      config,
+      commands.map((c) => c.name),
     )
-    if (result.exitCode !== 0) throw failed('the app', result)
+    for (const { entry: toolEntry, tool } of tools) {
+      if (!tool) {
+        ctx.log(
+          `${toolEntry.package} is listed in 'tools' in temenos.config.ts but is not installed; skipped.`,
+        )
+        continue
+      }
+      if (!tool.dev) continue
+      const log = (text: string) => ctx.log(`[${tool.name}] ${text}`)
+      try {
+        const cleanup = await tool.dev({ root: config.root, config, restart, log })
+        if (typeof cleanup === 'function') cleanups.push(cleanup)
+      } catch (error) {
+        log(`failed to start: ${error instanceof Error ? error.message : String(error)}`)
+      }
+    }
+
+    let exitCode = 0
+    try {
+      for (;;) {
+        const current = child
+        exitCode = await current.exited
+        if (stopping) break
+        if (restarting) await restarting
+        if (child !== current) continue
+        break
+      }
+    } finally {
+      for (const [signal, handler] of signals) process.off(signal, handler)
+      for (const cleanup of cleanups.reverse()) {
+        try {
+          await cleanup()
+        } catch {
+          // a tool failing to stop must not hide the app's exit code
+        }
+      }
+    }
+    if (exitCode !== 0 && !stopping) throw failed('the app', { exitCode, output: '' })
   },
 }
 

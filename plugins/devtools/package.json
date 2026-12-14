@@ -1,0 +1,54 @@
+{
+  "name": "@temenosjs/devtools",
+  "version": "0.0.0",
+  "description": "Development-only env editor for Temenos: tmn env and a local dashboard under tmn dev",
+  "keywords": [
+    "temenos",
+    "temenos-tool",
+    "bun",
+    "devtools",
+    "env",
+    "dotenv"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/temenosjs/temenos.git",
+    "directory": "plugins/devtools"
+  },
+  "bugs": {
+    "url": "https://github.com/temenosjs/temenos/issues"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "bun": ">=1.2"
+  },
+  "peerDependencies": {
+    "temenos": "^0.2.0"
+  },
+  "sideEffects": false,
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test:types": "tsc --noEmit -p .",
+    "build": "rm -rf dist && bun build ./src/index.ts --outdir dist --target bun --packages external --tsconfig-override tsconfig.build.json && tsc -p tsconfig.build.json",
+    "pack:check": "npm pack --dry-run"
+  },
+  "devDependencies": {
+    "temenos": "workspace:*"
+  }
+}

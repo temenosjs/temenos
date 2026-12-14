@@ -9,6 +9,7 @@ export const GROUPS: { text: string; pages: string[] }[] = [
       'build-with-ai',
       'create-app',
       'cli',
+      'devtools',
       'plugins',
       'write-a-plugin',
     ],

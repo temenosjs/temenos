@@ -65,7 +65,7 @@ the code stays plain TypeScript and Elysia stays visible underneath.
 | Crypto | `temenos/crypto`: `hash`, `verify`, `encrypt`, `decrypt`, `reencrypt` (keys: `ENCRYPTION_KEY`, `ENCRYPTION_KEYS_PREVIOUS`) |
 | Time | `temenos/time`: `localDay`, `localHour`, `formatLocal`, `addMinutes`, `hoursUntil`, `hoursBefore`, `isOnTheHour` |
 | Testing | `temenos/testing`: `testApp`, `testModule`, `testPlugin`; `defineFactory`, `defineSeed` (from `@temenosjs/drizzle`) |
-| CLI config | `temenos/cli`: `defineProjectConfig` |
+| CLI config | `temenos/cli`: `defineProjectConfig`, `defineCommand`; for development tools `defineTool` and `describeEnv` (ADR-093, ADR-094) |
 
 Anything not in this table is internal. Adding a public export requires an ADR.
 
@@ -586,6 +586,11 @@ expect(t.sms.sent).toHaveLength(1); await t.events.flush(); t.queue.scheduled(se
 | `tmn upgrade [--codemods]` | apply codemods shipped with a release (shows a diff first) |
 | `tmn ai install` / `tmn ai update` | add or refresh the AI kit (§22) in a project |
 | `tmn mcp` | start the Temenos MCP server for AI agents (§22) |
+| `tmn env [set\|unset]` | from `@temenosjs/devtools` (`tmn add devtools`, development only): every env variable with owner, type, source; edits go to `.env.local` (`design/DEVTOOLS.md`) |
+
+Development tools (ADR-094) are listed in `tools` of `temenos.config.ts` by package name, never in
+app code; `tmn` imports them only for their own commands and `tmn dev`, which runs their `dev` hook
+and gives it `restart()`.
 
 Every command supports `--json` output and non-interactive flags, so AI agents and scripts
 can drive it without prompts.

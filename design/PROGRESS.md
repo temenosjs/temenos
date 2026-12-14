@@ -296,21 +296,21 @@ added with `tmn add devtools`. The core additions land before the 1.0 freeze (`t
 Same workflow as the core build: tests first, fixtures only, quality gates, changesets, docs, AI kit.
 
 **D0 — Core additions**
-- [ ] `defineEnv` collect mode + owner; inspect worker `env` mode; `describeEnv(cwd, { values })` in `temenos/cli` (ADR-093)
-- [ ] Dotenv sources read by Bun (`bun --env-file`); strip dotenv-loaded keys before `tmn` spawns a child
-- [ ] `tools` in `temenos.config.ts`, `defineTool`, lazy load, top-level tool commands, clash check (ADR-094)
-- [ ] `tmn dev` runs tool `dev` hooks with `DevContext.restart()`; graceful stop and respawn
-- [ ] DESIGN §3/§21, docs, AI kit and type tests updated; changeset (`temenos` minor)
+- [x] `defineEnv` collect mode + owner; inspect worker `env` mode; `describeEnv(cwd, { values })` in `temenos/cli` (ADR-093)
+- [x] Dotenv sources read by Bun (`bun --env-file`); strip dotenv-loaded keys before `tmn` spawns a child
+- [x] `tools` in `temenos.config.ts`, `defineTool`, lazy load, top-level tool commands, clash check (ADR-094)
+- [x] `tmn dev` runs tool `dev` hooks with `DevContext.restart()`; graceful stop and respawn
+- [x] DESIGN §3/§21, docs, AI kit and type tests updated; changeset (`temenos` minor)
 
 **D1 — devtools v0.1: env editor**
-- [ ] Package skeleton `plugins/devtools` (`@temenosjs/devtools`, dev-only, default export is the tool)
-- [ ] Safeguards module: refuse in production, CI and containers (`TMN_DEVTOOLS_ALLOW_CONTAINER=1` for dev containers only)
-- [ ] `.env.local` writer: gitignore check, atomic `0600` write, Bun-compatible quoting (round-trip test), keeps other lines
-- [ ] `tmn env` table, `--json` (secrets masked), `tmn env set KEY=VALUE`, `tmn env unset KEY`, value from stdin
-- [ ] Dashboard from the `dev` hook: 127.0.0.1 only, own port, random URL token, Host + Origin checks, CSP, no secret ever sent
-- [ ] Restart: `.env.local` change → `ctx.restart()`
-- [ ] `tmn add devtools`: devDependency, `tools` entry in `temenos.config.ts`, `.gitignore` check
-- [ ] Docs page, plugin README, AI kit mention; changeset (`@temenosjs/devtools` 0.1.0)
+- [x] Package skeleton `plugins/devtools` (`@temenosjs/devtools`, dev-only, default export is the tool)
+- [x] Safeguards module: refuse in production, CI and containers (`TMN_DEVTOOLS_ALLOW_CONTAINER=1` for dev containers only)
+- [x] `.env.local` writer: gitignore check, atomic `0600` write, Bun-compatible quoting (round-trip test), keeps other lines
+- [x] `tmn env` table, `--json` (secrets masked), `tmn env set KEY=VALUE`, `tmn env unset KEY`, value from stdin
+- [x] Dashboard from the `dev` hook: 127.0.0.1 only, own port, random URL token, Host + Origin checks, CSP, no secret ever sent
+- [x] Restart: `.env.local` change → `ctx.restart()`
+- [x] `tmn add devtools`: devDependency, `tools` entry in `temenos.config.ts`, `.gitignore` check
+- [x] Docs page, plugin README, AI kit mention; changeset (`@temenosjs/devtools` 0.1.0)
 **Exit:** every safeguard in DEVTOOLS.md §5.4 has a passing test; a fixture app under `tmn dev`
 restarts with an edited value; a `tmn build` bundle contains no devtools code.
 
@@ -593,3 +593,4 @@ restarts with an edited value; a `tmn build` bundle contains no devtools code.
 - 2026-12-14: Added the Microservices (1.x) section (M0–M7 from `design/MICROSERVICES.md`) and ADR-092 (proposed). Blocked until 1.0 is published and the owner answers the four §19 decisions. Next task is unchanged: `0.1.0` on `next`.
 - 2026-12-14: `wrk` re-run of the full app done (design/BENCHMARKS.md, 2026-12-14): the full app costs about 14 µs over plain Elysia on an empty GET over a socket, over the < 10 µs budget; `info` request logs add about 4 µs more. Low-risk fixes gave +14 % GET and +18 % POST; the Redis and memcached plugins no longer leave a timer per command. Larger changes (route-time hooks, buffered log writes, JWT verify cache) are proposals for the owner.
 - 2026-12-14: Devtools capability report (`design/DEVTOOLS.md`): env introspection partial, top-level commands and `tmn dev` hooks missing, no restart. ADR-093 (`describeEnv`) and ADR-094 (project tools), accepted for 0.2.0, before the 1.0 freeze. Added the Devtools section (D0–D2).
+- 2026-12-14: Devtools D0 and D1 done: `describeEnv`, project `tools` with `defineTool` and `tmn dev` restart (ADR-093/094) in `temenos`; `@temenosjs/devtools` v0.1 (`tmn env`, `.env.local` writer, dashboard, safeguards). Every safeguard in DEVTOOLS.md §5.4 has a test; `plugins/devtools/test/dev-e2e.test.ts` edits a value through the dashboard of a real `tmn dev` and sees the restarted app serve it; a `tmn build` bundle has no devtools code. Found and fixed on the way: `tmn` passed the dotenv values it loaded itself to the app as shell variables, so a restarted app kept old values. Next: D2 release.

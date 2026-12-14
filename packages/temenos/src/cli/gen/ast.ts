@@ -320,3 +320,94 @@ export function addObjectEntry(
     throw cannot(file, `the object of '${name}' is written on one line`, byHand)
   return `${source.slice(0, last.end)}${comma}${source.slice(last.end, at)}\n${indent}${key}: ${value},${source.slice(at)}`
 }
+
+/** The object of `export default defineProjectConfig({ ... })` or `export default { ... }`. */
+function configObject(body: Node[]): Node | undefined {
+  const exported = body.find((s) => s.type === 'ExportDefaultDeclaration')
+  let value = exported?.declaration as Node | undefined
+  if (value?.type === 'CallExpression') value = (value.arguments as Node[])[0]
+  return value?.type === 'ObjectExpression' ? value : undefined
+}
+
+const toolName = (element: Node): string | undefined => {
+  if (element.type === 'Literal' && typeof element.value === 'string') return element.value
+  if (element.type === 'ArrayExpression') {
+    const first = (element.elements as Node[])[0]
+    if (first?.type === 'Literal' && typeof first.value === 'string') return first.value
+  }
+  return undefined
+}
+
+/** True when `temenos.config.ts` lists the tool package in `tools`. */
+export function hasTool(file: string, source: string, pkg: string): boolean {
+  const object = configObject(parse(file, source, `tools: ['${pkg}']`))
+  const tools = (object?.properties as Node[] | undefined)?.find(
+    (p) => (p.key as Node | undefined)?.name === 'tools',
+  )?.value as Node | undefined
+  return (
+    tools?.type === 'ArrayExpression' && (tools.elements as Node[]).some((e) => toolName(e) === pkg)
+  )
+}
+
+/** Adds `'pkg'` to `tools` in `temenos.config.ts` (creating the key). Unchanged when it is there. */
+export function addTool(file: string, source: string, pkg: string): string {
+  const byHand = `tools: ['${pkg}'] in the default export`
+  const object = configObject(parse(file, source, byHand))
+  if (!object)
+    throw cannot(
+      file,
+      'the default export is not defineProjectConfig({ ... }) or an object',
+      byHand,
+    )
+  const properties = object.properties as Node[]
+  const tools = properties.find((p) => (p.key as Node | undefined)?.name === 'tools')
+  if (tools) {
+    const array = tools.value as Node
+    if (array.type !== 'ArrayExpression') throw cannot(file, "'tools' is not a list", byHand)
+    const elements = array.elements as Node[]
+    if (elements.some((e) => toolName(e) === pkg)) return source
+    const last = elements.at(-1)
+    if (!last) return `${source.slice(0, array.start)}['${pkg}']${source.slice(array.end)}`
+    return `${source.slice(0, last.end)}, '${pkg}'${source.slice(last.end)}`
+  }
+  const last = properties.at(-1)
+  if (!last) {
+    const indent = lineIndent(source, object.start)
+    return `${source.slice(0, object.start)}{\n${indent}  tools: ['${pkg}'],\n${indent}}${source.slice(object.end)}`
+  }
+  const after = source.slice(last.end).match(/^\s*,/)
+  const at = last.end + (after ? after[0].length : 0)
+  const indent = lineIndent(source, last.start)
+  if (!source.slice(object.start, last.start).includes('\n'))
+    return `${source.slice(0, last.end)}${after ? '' : ','}${source.slice(last.end, at)} tools: ['${pkg}']${source.slice(at)}`
+  return `${source.slice(0, last.end)}${after ? '' : ','}${source.slice(last.end, at)}\n${indent}tools: ['${pkg}'],${source.slice(at)}`
+}
+
+/** Takes the tool package out of `tools` in `temenos.config.ts`. Unchanged when it is not there. */
+export function removeTool(file: string, source: string, pkg: string): string {
+  const object = configObject(parse(file, source, `remove '${pkg}' from tools`))
+  const tools = (object?.properties as Node[] | undefined)?.find(
+    (p) => (p.key as Node | undefined)?.name === 'tools',
+  )
+  const array = tools?.value as Node | undefined
+  if (!tools || array?.type !== 'ArrayExpression') return source
+  const elements = array.elements as Node[]
+  const index = elements.findIndex((e) => toolName(e) === pkg)
+  if (index < 0) return source
+  if (elements.length === 1) {
+    // the whole `tools: [...]` entry goes
+    const lineStart = source.lastIndexOf('\n', tools.start - 1) + 1
+    const afterComma = source.slice(tools.end).match(/^\s*,?[ \t]*\n?/)
+    const end = tools.end + (afterComma ? afterComma[0].length : 0)
+    const alone = source.slice(lineStart, tools.start).trim() === ''
+    return alone
+      ? source.slice(0, lineStart) + source.slice(end)
+      : source.slice(0, tools.start) + source.slice(end).replace(/^\s*/, '')
+  }
+  const element = elements[index] as Node
+  const next = elements[index + 1]
+  const previous = elements[index - 1]
+  return next
+    ? source.slice(0, element.start) + source.slice(next.start)
+    : source.slice(0, (previous as Node).end) + source.slice(element.end)
+}

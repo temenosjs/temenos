@@ -6,7 +6,9 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseSync } from 'oxc-parser'
 import { describeRoutes, specPathOf } from '../elysia/inspect'
+import { type CollectedEnvVariable, ENV_COLLECTOR } from '../env/define-env'
 import { readDialect } from './dialect'
+import { describeVariable } from './env-describe'
 
 const [mode, file] = process.argv.slice(2)
 const MARK = '\u0001tmn'
@@ -224,6 +226,19 @@ if (mode === 'seed') {
   } catch (error) {
     emit({ error: 'SEED_FAILED', message: failure(error) })
   }
+}
+
+if (mode === 'env') {
+  // `describeEnv`: every variable `defineEnv` and the plugins declare, collected instead of exiting
+  const collected: CollectedEnvVariable[] = []
+  ;(globalThis as Record<symbol, unknown>)[ENV_COLLECTOR] = collected
+  let error: string | undefined
+  try {
+    await import(pathToFileURL(file as string).href)
+  } catch (e) {
+    error = failure(e)
+  }
+  emit({ loaded: error === undefined, failure: error, variables: collected.map(describeVariable) })
 }
 
 if (mode === 'plugin') {

@@ -145,6 +145,16 @@
         "temenos": "^0.1.0",
       },
     },
+    "plugins/devtools": {
+      "name": "@temenosjs/devtools",
+      "version": "0.0.0",
+      "devDependencies": {
+        "temenos": "workspace:*",
+      },
+      "peerDependencies": {
+        "temenos": "^0.2.0",
+      },
+    },
     "plugins/drizzle": {
       "name": "@temenosjs/drizzle",
       "version": "0.1.0",
@@ -1129,6 +1139,8 @@
     "@temenosjs/bullmq": ["@temenosjs/bullmq@workspace:plugins/bullmq"],
 
     "@temenosjs/cloudflare-kv": ["@temenosjs/cloudflare-kv@workspace:plugins/cloudflare-kv"],
+
+    "@temenosjs/devtools": ["@temenosjs/devtools@workspace:plugins/devtools"],
 
     "@temenosjs/drizzle": ["@temenosjs/drizzle@workspace:plugins/drizzle"],
 

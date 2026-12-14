@@ -19,9 +19,12 @@ function firstMessage(compiled: ReturnType<typeof TypeCompiler.Compile>, value: 
  * const origins = t.CommaList(t.String({ format: 'uri' }))
  * const ids = t.CommaList(t.Numeric())
  */
+/** Marks a `t.CommaList` schema, so tools can say "list" (`describeEnv`). */
+export const COMMA_LIST = Symbol.for('temenos.commaList')
+
 function CommaList<const Item extends TSchema>(item: Item, options?: ArrayOptions) {
   const compiled = TypeCompiler.Compile(item)
-  return elysiaT
+  const schema = elysiaT
     .Transform(elysiaT.String(options as never))
     .Decode((value): Item['static'][] =>
       value
@@ -35,6 +38,8 @@ function CommaList<const Item extends TSchema>(item: Item, options?: ArrayOption
         }),
     )
     .Encode((items) => items.join(','))
+  Object.defineProperty(schema, COMMA_LIST, { value: true })
+  return schema
 }
 
 /**
