@@ -265,8 +265,8 @@ createApp()
 
 ## 9. Operations and resilience
 
-- **Tracing**: the existing `@temenosjs/opentelemetry` plugin, extended to implement the new
-  `Tracer` contract and to trace broker messages (it already traces requests, `http` calls,
+- **Tracing**: the existing `@temenosjs/opentelemetry` plugin, extended to trace broker messages
+  through the existing `Tracing` contract (optional members only; API-REVIEW §9) (it already traces requests, `http` calls,
   transactions and jobs) — trace context in message headers. Logs include `traceId`.
 - **Health**: `/ready` includes the broker connection and outbox backlog;
   `/metrics` adds outbox lag, consumer lag, DLQ size, retry counts, circuit breaker state.
@@ -369,8 +369,8 @@ add events/commands/sagas, how to extract).
 | `temenos/services` | `service<App>(name)` |
 | `temenos/workspace` | `defineWorkspace` |
 | `temenos/testing` | `testSystem`, broker/service/saga fakes, fault helpers, broker contract suite |
-| Contracts | `Broker`, `Tracer` |
-| Plugins | new: `@temenosjs/broker-postgres`, `@temenosjs/nats`, `@temenosjs/gateway`; later `@temenosjs/kafka`. Extended: `@temenosjs/opentelemetry` (`Tracer`, broker spans); later `@temenosjs/rabbitmq` (`Broker`) |
+| Contracts | `Broker`; optional members on `Tracing` (not a second tracing contract, API-REVIEW §9) |
+| Plugins | new: `@temenosjs/broker-postgres`, `@temenosjs/nats`, `@temenosjs/gateway`; later `@temenosjs/kafka`. Extended: `@temenosjs/opentelemetry` (broker spans); later `@temenosjs/rabbitmq` (`Broker`) |
 
 `emit`, `on`, `job`, `queue`, `routes`, `errors` keep their 1.0 signatures.
 
@@ -429,7 +429,7 @@ poison message lands in DLQ and can be retried; both brokers pass the contract s
 **M5 — Security and observability**
 - [ ] JWKS user verification across services; acting-user claims in messages
 - [ ] Broker credentials/permissions generation
-- [ ] `@temenosjs/opentelemetry` implements `Tracer`: traces across HTTP, broker, jobs, DB; `traceId` in logs
+- [ ] `@temenosjs/opentelemetry` traces through `Tracing`: traces across HTTP, broker, jobs, DB; `traceId` in logs
 - [ ] Message log redaction; optional payload encryption
 **Exit:** one trace covers gateway → loans → broker → notifications; a service can't publish to
 another service's topic; PII absent from message logs.

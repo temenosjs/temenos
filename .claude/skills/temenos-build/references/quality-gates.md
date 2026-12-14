@@ -8,6 +8,7 @@ bun run lint          # biome check
 bun test              # unit + e2e (needs docker compose up)
 bun run test:types    # type tests
 bun run build         # all packages
+bun run api:check     # public API equals api/*.api.md (ADR-095); `bun run api:update` to accept a change
 bun run pack:check    # npm pack --dry-run per package: only dist/ + README + LICENSE
 ```
 

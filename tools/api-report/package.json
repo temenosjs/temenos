@@ -1,0 +1,14 @@
+{
+  "name": "temenos-api-report",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Writes the public API of every published package to api/*.api.md and fails CI when it changed without the reports being updated. Has its own TypeScript 6.0 (inside API Extractor): TypeScript 7 has no JavaScript compiler API.",
+  "scripts": {
+    "check": "bun index.ts",
+    "update": "bun index.ts --update"
+  },
+  "devDependencies": {
+    "@microsoft/api-extractor": "7.61.0"
+  }
+}
