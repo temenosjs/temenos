@@ -1,7 +1,7 @@
 // A small library app on MongoDB, written the way a user would: db.ts, services, routes.
 import { MongoClient } from 'mongodb'
 import { createApp, emit, event, on, routes, t, transaction } from 'temenos'
-import { database, mongodb } from '../../src'
+import { mongoDatabase, mongodb } from '../../src'
 
 export const URL =
   process.env.TEST_MONGODB_URL ?? 'mongodb://localhost:27019/?directConnection=true'
@@ -16,7 +16,7 @@ export interface Loan {
 }
 
 export const client = new MongoClient(URL, { serverSelectionTimeoutMS: 1500 })
-export const db = database(client.db('temenos_mongo_test'))
+export const db = mongoDatabase(client.db('temenos_mongo_test'))
 // made once at the top of a file, as users do: it must still join transactions
 export const members = db.collection<Member>('members')
 export const loans = db.collection<Loan>('loans')

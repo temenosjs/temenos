@@ -53,26 +53,6 @@ export class AzureBlobError extends Error {
     readonly status: number;
 }
 
-// Warning: (ae-forgotten-export) The symbol "Account" needs to be exported by the entry point index.d.ts
-//
-// @public
-export function sasUrl(account: Account, options: {
-    url: URL;
-    container: string;
-    name: string;
-    permissions: 'r' | 'cw';
-    expiresIn: number;
-    now?: Date;
-}): string;
-
-// @public
-export function sharedKey(account: Account, request: {
-    method: string;
-    url: URL;
-    headers: Record<string, string>;
-    contentLength: number;
-}): string;
-
 // (No @packageDocumentation comment for this package)
 
 ```

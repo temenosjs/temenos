@@ -1,8 +1,8 @@
 import { beforeAll, describe, expect, it } from 'bun:test'
 import { Storage } from 'temenos'
 import { startProvider, storageContract } from 'temenos/testing/contracts'
-import { AzureBlobError, azureBlob, sasUrl, sharedKey } from '../src'
-import { API_VERSION } from '../src/sign'
+import { AzureBlobError, azureBlob } from '../src'
+import { API_VERSION, sasUrl, sharedKey } from '../src/sign'
 
 // These talk to Azurite, Microsoft's storage emulator (`docker compose up -d azurite`): it checks Shared
 // Key signatures and SAS links, so a wrong signature fails here.

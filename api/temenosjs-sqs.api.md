@@ -5,14 +5,7 @@
 ```ts
 
 import { default as default_2 } from 'elysia';
-import { JobRetry } from 'temenos';
 import { PluginMeta } from 'temenos';
-
-// @public
-export function queueName(prefix: string, job: string): string;
-
-// @public
-export function retryDelayMs(retry: JobRetry, attempt: number): number;
 
 // @public
 export const sqs: (options?: Partial<{

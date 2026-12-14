@@ -23,7 +23,7 @@ bytes itself, finds the real type, and applies `allow` and `maxSize` wherever th
 - The key is random (`covers/<uuid>.png`): users never choose a path. Keep it; it is the only
   handle to the file. `storage.put` returns `{ key, size, contentType }`.
 - Files are **private** by default. `signedUrl(key, { expiresIn })` gives a link that works for
-  that long (900 s by default); `{ private: false }` makes a public file whose link does not expire.
+  that long (seconds or a duration such as `'1h'`; 900 s by default); `{ private: false }` makes a public file whose link does not expire.
 
 ## Remember files: the `files` table
 

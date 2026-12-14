@@ -19,16 +19,25 @@ export interface WebhookOptions {
   tolerance?: Duration
 }
 
-/** What `verifyWebhook` returns: pass it as a route's `webhook` option. */
+declare const guardBrand: unique symbol
+
+/**
+ * What `verifyWebhook` returns: pass it as a route's `webhook` option. Only `verifyWebhook` makes
+ * one; how it checks a delivery is internal.
+ */
 export interface WebhookGuard {
   readonly provider: WebhookProvider
   /** @internal */
+  readonly [guardBrand]: true
+}
+
+/** The guard as the `webhook` route option uses it. @internal */
+export interface WebhookVerifier extends WebhookGuard {
   readonly check: (
     headers: Headers,
     body: Uint8Array,
     shared?: ReplayStore,
   ) => string | Promise<string>
-  /** @internal */
   readonly release: (key: string, shared?: ReplayStore) => void | Promise<void>
 }
 
@@ -164,7 +173,8 @@ const toSecret = (text: string): Secret => ({
  * (the same delivery again). A delivery whose handler then fails is not remembered, so the
  * provider's retry gets through.
  *
- * `secret` may be a list, to accept the old and new secret while one is being rotated.
+ * `secret` may be a list, to accept the old and new secret while one is being rotated. It may also
+ * be a function, read on the first delivery, for a plugin that learns its secret when it starts.
  *
  * @example
  * import { env, routes, t, verifyWebhook } from 'temenos'
@@ -176,7 +186,7 @@ const toSecret = (text: string): Secret => ({
  */
 export function verifyWebhook(
   provider: WebhookProvider,
-  secret: string | readonly string[],
+  secret: string | readonly string[] | (() => string | readonly string[]),
   options: WebhookOptions = {},
 ): WebhookGuard {
   if (!PROVIDERS.includes(provider)) {
@@ -184,17 +194,25 @@ export function verifyWebhook(
       `verifyWebhook('${String(provider)}'): unknown provider. Use one of: ${PROVIDERS.join(', ')}.`,
     )
   }
-  const list = typeof secret === 'string' ? [secret] : secret
-  if (
-    !Array.isArray(list) ||
-    list.length === 0 ||
-    list.some((s) => typeof s !== 'string' || s === '')
-  ) {
-    throw new TemenosConfigError(
-      `verifyWebhook('${provider}'): the secret is empty. Is the environment variable set? Pass the signing secret, or a list of them while rotating.`,
-    )
+  const load = (value: string | readonly string[]): Secret[] => {
+    const list = typeof value === 'string' ? [value] : value
+    if (
+      !Array.isArray(list) ||
+      list.length === 0 ||
+      list.some((s) => typeof s !== 'string' || s === '')
+    ) {
+      throw new TemenosConfigError(
+        `verifyWebhook('${provider}'): the secret is empty. Is the environment variable set? Pass the signing secret, or a list of them while rotating.`,
+      )
+    }
+    return list.map(toSecret)
   }
-  const secrets = list.map(toSecret)
+  // a function is read on the first delivery: a plugin knows its secret only once it has started
+  let loaded = typeof secret === 'function' ? undefined : load(secret)
+  const secretsNow = () => {
+    loaded ??= load((secret as () => string | readonly string[])())
+    return loaded
+  }
   const defaultWindow: Duration = timestamped(provider) ? '5m' : '24h'
   const windowMs = toMilliseconds(
     options.tolerance ?? defaultWindow,
@@ -210,7 +228,7 @@ export function verifyWebhook(
   const seen = new Map<string, number>()
   let nextSweep = 0
 
-  return {
+  const verifier: Omit<WebhookVerifier, typeof guardBrand> = {
     provider,
     async release(key, shared) {
       seen.delete(key)
@@ -220,7 +238,7 @@ export function verifyWebhook(
       const claim = claimOf(provider, headers)
       if (!claim) fail('INVALID_SIGNATURE', 'Missing or malformed webhook signature')
       let matched: string | undefined
-      for (const s of secrets) {
+      for (const s of secretsNow()) {
         const expected = claim.expected(s, body)
         matched = claim.signatures.find((given) => same(given, expected))
         if (matched) break
@@ -261,4 +279,5 @@ export function verifyWebhook(
         )
     },
   }
+  return verifier as WebhookVerifier
 }

@@ -67,14 +67,14 @@ function lazyCollection(
  *
  * @example
  * const client = new MongoClient(env.MONGODB_URL)
- * export const db = database(client.db())
+ * export const db = mongoDatabase(client.db())
  * const members = db.collection<Member>('members')
  *
  * await transaction(async () => {
  *   await members.insertOne({ name: 'Ann' }) // runs in the transaction
  * })
  */
-export function database(db: Db): Db {
+export function mongoDatabase(db: Db): Db {
   const existing = (db as unknown as Record<symbol, unknown>)[CORE]
   if (existing) return db
   const core = coreDatabase(db)

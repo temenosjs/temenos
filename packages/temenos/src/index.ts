@@ -1,4 +1,7 @@
 // Public API: exactly DESIGN §3. Everything else is internal.
+
+// The type of a schema's value (`Static<typeof Book>`), so app code needs no direct TypeBox import.
+export type { Static } from '@sinclair/typebox'
 export {
   type CorsOptions,
   type CreateAppOptions,
@@ -15,7 +18,7 @@ export {
 } from './app'
 export { cache, type MemoryCacheOptions, memoryCache } from './cache'
 export { type AuthUser, currentTenant, currentUser, withTenant } from './context'
-export { database, transaction } from './database'
+export { type DatabaseOptions, database, transaction } from './database'
 // Types a plugin's own declarations have to name when it builds routes with `routes()` (ADR-031).
 export type { Duration } from './duration'
 export type { CacheOptions, ErrorResponses, ErrorsInput } from './elysia/macros'
@@ -27,7 +30,9 @@ export {
   type CircuitBreaker,
   type CircuitBreakerOptions,
   CircuitOpenError,
+  type CircuitState,
   circuitBreaker,
+  type HttpClient,
   type HttpClientOptions,
   HttpError,
   type HttpErrorReason,
@@ -43,12 +48,20 @@ export {
   cron,
   type JobDefinition,
   type JobOptions,
+  type JobRetryOptions,
   job,
   type QueueAddOptions,
   queue,
 } from './jobs'
 export { type Logger, logger } from './logger'
-export { type MailTemplate, mail, mailTemplate, type PlainMail, type TemplateMail } from './mail'
+export {
+  type MailAddressing,
+  type MailTemplate,
+  mail,
+  mailTemplate,
+  type PlainMail,
+  type TemplateMail,
+} from './mail'
 export { PaymentFailed, PaymentRefunded, PaymentSucceeded, payments } from './payments'
 export * from './plugins'
 export {

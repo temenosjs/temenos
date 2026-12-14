@@ -159,6 +159,19 @@ describe('the cache service with no plugin', () => {
     expect((await call('/c/throws')).body.error).toBe('boom')
   })
 
+  it('takes a Duration string as ttl (0.3.0)', async () => {
+    const app = createApp(quiet).use(
+      routes('/c', { public: true }).get(
+        '/',
+        probe(async () => {
+          await cache.set('d', 'kept', { ttl: '10m' })
+          return [await cache.get('d'), await cache.increment('n', { ttl: '1m' })]
+        }),
+      ),
+    )
+    expect((await (await inApp(app))('/c')).body.ok).toEqual(['kept', 1])
+  })
+
   it('explains a ttl that is not above zero', async () => {
     const app = createApp(quiet).use(
       routes('/c', { public: true }).get(
@@ -166,7 +179,7 @@ describe('the cache service with no plugin', () => {
         probe(() => cache.increment('k', { ttl: 0 })),
       ),
     )
-    expect((await (await inApp(app))('/c')).body.error).toContain('ttl must be a number of seconds')
+    expect((await (await inApp(app))('/c')).body.error).toContain('ttl must be above zero')
   })
 
   it('explains a call outside a request', async () => {

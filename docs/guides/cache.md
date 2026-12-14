@@ -8,7 +8,8 @@ instance shares one.
 ```
 
 - `cache.get(key)` returns the value, or `undefined`.
-- `cache.set(key, value, { ttl })` stores a JSON value; `ttl` is in seconds. With no `ttl` the value
+- `cache.set(key, value, { ttl })` stores a JSON value; `ttl` is a number of seconds or a duration
+  string such as `'10m'`. With no `ttl` the value
   stays until deleted (or, in memory, until it is the oldest and the cache is full).
 - `cache.delete(key)`.
 - `cache.wrap(key, compute, { ttl })` returns the stored value, or runs `compute`, stores what it

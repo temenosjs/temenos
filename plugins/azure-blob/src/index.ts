@@ -1,8 +1,6 @@
 import { definePlugin, Storage, t } from 'temenos'
 import { type Account, API_VERSION, encodePath, sasUrl, sharedKey } from './sign'
 
-export { sasUrl, sharedKey } from './sign'
-
 /** Thrown when Azure Blob Storage refuses a request. `retryable` is true for 408, 429 and 5xx. */
 export class AzureBlobError extends Error {
   constructor(

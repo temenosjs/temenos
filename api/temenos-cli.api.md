@@ -29,7 +29,6 @@ export interface Command {
 // @public
 export interface CommandContext {
     readonly args: readonly string[];
-    // Warning: (ae-forgotten-export) The symbol "Prompter" needs to be exported by the entry point index.d.ts
     readonly ask: Prompter;
     readonly config: ResolvedProjectConfig;
     readonly cwd: string;
@@ -116,6 +115,14 @@ export interface ProjectConfig {
     srcDir?: string;
     tools?: readonly (string | readonly [string, Record<string, unknown>])[];
     validation?: 'typebox' | 'zod';
+}
+
+// @public
+export interface Prompter {
+    close(): void;
+    confirm(question: string, fallback: boolean): Promise<boolean>;
+    // Warning: (ae-forgotten-export) The symbol "Choice" needs to be exported by the entry point index.d.ts
+    select<T extends string>(question: string, choices: readonly Choice<T>[], fallback: T): Promise<T>;
 }
 
 // @public
