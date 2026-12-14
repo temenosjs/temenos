@@ -79,8 +79,10 @@ export interface TemplateFile {
 }
 
 // npm drops files called .gitignore from a package, so the templates spell the leading dot as an underscore
+// (the other dot files too, so none of them can be lost or read as this repository's own)
 const RENAMED: Readonly<Record<string, string>> = {
   _gitignore: '.gitignore',
+  _dockerignore: '.dockerignore',
   '_env.example': '.env.example',
   // a template test is not called *.test.ts, or `bun test` in this repository would run it
   'app.test.template.ts': 'app.test.ts',

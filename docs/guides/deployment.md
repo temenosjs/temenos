@@ -60,9 +60,30 @@ bun run test
 bun run tmn routes            # who can call what
 ```
 
+## Docker
+
+`tmn new` writes a `Dockerfile` and a `.dockerignore`. The image bundles the app with `tmn build`, installs only the production dependencies, sets `NODE_ENV=production` and runs as the unprivileged `bun` user on `oven/bun:1.4-slim`.
+
+```bash
+bun install                                       # writes bun.lock: the image installs from it, so commit it
+docker build -t library-api .
+docker run --rm --env-file .env library-api bun run tmn db migrate
+docker run -d --env-file .env -p 3000:3000 library-api
+docker stop --time 35 <container>                 # SIGTERM; longer than the 30 s shutdown
+```
+
+- **Environment.** Nothing from `.env` is copied into the image (`.dockerignore` keeps it out). Pass variables at run time with `--env-file` or `-e`, or from the platform's secret store. Inside a container `localhost` is the container itself, so point `DATABASE_URL` and `REDIS_URL` at the database's real host.
+- **Health.** The image's `HEALTHCHECK` calls `/health` every 30 seconds. Platforms that ignore it (Kubernetes, most hosted runners) should probe `/health` and `/ready` themselves, as in the table above.
+- **Shutdown.** `bun` is the container's first process, so `docker stop` sends `SIGTERM` straight to the app. Docker's own wait is 10 seconds; pass `--time 35` (Compose: `stop_grace_period: 35s`) so the 30 second graceful shutdown can finish.
+- **Migrations.** The sources stay in the image next to the bundle, so `bun run tmn db migrate` works in a one-off container before the new version starts.
+- **SQLite.** The image has a `/app/data` volume the app can write: set `DATABASE_URL=file:/app/data/<name>.db` and mount a volume there, or every new container starts with an empty database. One instance only.
+- **Another port.** Set `PORT`; the health check reads it. Change `EXPOSE` too if your platform uses it.
+
+The file is yours to change: another base image, `tmn build --binary` on a `distroless` image, or extra system packages.
+
 ## What is not here yet
 
-`tmn new` does not write a Dockerfile or a platform config, and there is no deploy command. Use the host's own build step with the commands above.
+There is no platform config (Fly, Render, Kubernetes manifests) and no deploy command. Use the host's own build step with the image or the commands above.
 
 ## Related
 

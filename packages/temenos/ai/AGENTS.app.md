@@ -100,7 +100,7 @@ src/modules/<name>/<name>.routes.ts | .service.ts | .schema.ts | .test.ts
 
 ## Commands
 tmn dev · tmn test · tmn routes · tmn doctor · tmn db generate · tmn db migrate · tmn build
-(`tmn build --binary` for one executable)
+(`tmn build --binary` for one executable; the app's `Dockerfile` runs `tmn build` and `bun dist/main.js`)
 Every command accepts `--json` and non-interactive flags.
 
 ## Always ask the user before

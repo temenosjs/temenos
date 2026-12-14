@@ -19,6 +19,15 @@ bun run dev            # http://localhost:3000, API reference at /docs
 | `bun test` | run the tests |
 | `bun run typecheck` | check the types |
 
+## Docker
+
+```bash
+docker build -t {{name}} .     # needs bun.lock: run bun install first and commit it
+docker run --env-file .env -p 3000:3000 {{name}}
+```
+
+Pass every variable at run time; `.env` is not copied into the image. The `Dockerfile` explains the rest.
+
 ## Layout
 
 Every feature is a module in `src/modules/<name>/` with exactly four files: `<name>.routes.ts`,

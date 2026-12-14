@@ -8,10 +8,17 @@ on:
 jobs:
   gates:
     runs-on: ubuntu-latest
+    env:
+      REQUIRE_SERVICES: "1" # a test whose service is down fails instead of skipping (scripts/require-services.ts)
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
+      # runtime dependencies of the published packages must have no known advisory
+      - run: bun audit --production
+      # the whole tree (docs site, CLIs, dev tools) is reported but does not fail the build (design/AUDIT.md O6)
+      - run: bun audit
+        continue-on-error: true
       # the same services as local development (docker-compose.yml): the tests find them on its ports and
       # skip with a warning when one is missing, so CI must start every one of them
       - run: docker compose up -d --wait postgres mysql redis wsproxy mongo gcs azurite rabbitmq elasticmq memcached meilisearch typesense
@@ -22,6 +29,8 @@ jobs:
       - run: bun run build
       - run: bun run pack:check
       - run: bun run pack:smoke
+      # builds the Dockerfile `tmn new` writes, migrates, waits for its HEALTHCHECK and stops it
+      - run: bun run docker:smoke
   docs:
     # builds the site (fails on a dead link, a missing snippet or a guide missing from the sidebar)
     # and keeps the result as an artifact; deploying it is a separate step, after the owner picks a host
@@ -41,6 +50,8 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix: { tag: [latest, next] }
+    env:
+      REQUIRE_SERVICES: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
