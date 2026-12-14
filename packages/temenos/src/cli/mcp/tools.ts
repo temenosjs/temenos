@@ -1,3 +1,4 @@
+import { PLUGINS, TOOLS as PROJECT_TOOLS } from '../plugins'
 import type { McpProperty, McpTool } from './protocol'
 
 /** A tool is a name, a schema, and the `tmn` command line it runs (always with `--json`, in the project folder). */
@@ -57,7 +58,7 @@ const APPLY =
 export const TOOLS: readonly TmnTool[] = [
   tool(
     'gen_module',
-    'Create a module (routes, service, schema and test files) and wire it into src/app.ts. Use for an entity or capability with its own logic.',
+    "Create a module (routes, service, schema and test files) and wire it into src/app.ts. Use for an entity or capability with its own logic. It does not export the module's tables from src/database/schema.ts: add that line before db_generate when the module gets a table.",
     { name: str(NAME) },
     {
       title: 'Generate a module',
@@ -67,7 +68,7 @@ export const TOOLS: readonly TmnTool[] = [
   ),
   tool(
     'gen_resource',
-    'Create a module for a plain CRUD table: a Drizzle table, and a resource() that serves list, view, create, update and delete. Needs a database.',
+    'Create a module for a plain CRUD table: a Drizzle table, and a resource() that serves list, view, create, update and delete. Needs a database. Its access starts with create and update open to any logged-in user and delete for admin: set each to the rule you need.',
     { name: str(NAME) },
     {
       title: 'Generate a CRUD resource',
@@ -132,7 +133,7 @@ export const TOOLS: readonly TmnTool[] = [
   ),
   tool(
     'add_plugin',
-    'Add an official plugin (drizzle, better-auth, jwt, pg-boss, bullmq, redis, resend, smtp, msg91, twilio, s3, sentry, kysely, prisma, mongodb): its package, env variables and .use() line. Shows the change unless apply is true; applying also runs bun install.',
+    `Add an official plugin (${PLUGINS.map((p) => p.name).join(', ')}): its package, env variables and .use() line; or a development tool (${PROJECT_TOOLS.map((p) => p.name).join(', ')}), listed in tools of temenos.config.ts. Shows the change unless apply is true; applying also runs bun install.`,
     { plugin: str('The plugin name, for example redis.'), apply: bool(APPLY) },
     {
       title: 'Add a plugin',
@@ -166,7 +167,7 @@ export const TOOLS: readonly TmnTool[] = [
   ),
   tool(
     'graph',
-    'Show which modules depend on which, and any loops between them.',
+    'Show which modules depend on which, and any loops between them. doctor fails only on circular file imports, so check this for module loops too.',
     {},
     {
       title: 'Module graph',
@@ -176,7 +177,7 @@ export const TOOLS: readonly TmnTool[] = [
   ),
   tool(
     'doctor',
-    'Check the project: environment, database, migrations, module rules and version compatibility. Run it before saying work is done; a failure lists every check in error.details.checks.',
+    'Check the project: environment, database, migrations, module rules and version compatibility. It loads the app, so .env must be valid. Run it before saying work is done: it passes when no check is error; report any warn. A failure lists every check in error.details.checks.',
     { static: bool('Only the checks that need no running database.') },
     {
       title: 'Check the project',

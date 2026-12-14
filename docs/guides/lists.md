@@ -62,6 +62,10 @@ Runs exactly what `listQuery` accepted. Give it the same lists — the pattern a
 | `where` | Your own condition, `and`-ed with everything else (the current user's rows, a tenant) |
 | `filter`, `sort`, `search`, `range` | The same lists you gave `listQuery` |
 
+With `response: paginated(Row)` on the route, give `paginate` the row type,
+`paginate<typeof books.$inferSelect>(books, query, options)`: untyped rows end in a long type error
+on the handler that does not name `paginate`.
+
 Rows marked by `softDelete()` are left out without being asked. The total comes from one
 `count(*)` with the same conditions, so `meta.total` matches the filters the client sent.
 

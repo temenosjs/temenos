@@ -17,7 +17,8 @@ Collect, in one message, only what you can't reasonably assume:
 - Preferences: database (default Postgres + Drizzle), auth (default Better Auth),
   queue (default pg-boss), mail provider, validation (default TypeBox), timezone/currency
 
-If the user wants you to decide, use the defaults and say which ones you used.
+If the user wants you to decide, or you cannot ask (told not to, or running unattended), use the defaults
+and the most likely reading of the description, and say which ones you used.
 
 ## 2. Plan (show the user before building)
 
@@ -48,15 +49,19 @@ A flag you leave out takes its default; say which defaults you used.
 Then read `AGENTS.md` and `node_modules/temenos/llms.txt`. From here on, the installed version is
 the source of truth; if anything below disagrees with it, follow the installed version.
 
-Fill `.env` with local values (`DATABASE_URL` for a Postgres you can reach; the app does not
-start one for you). Ask the user for real secrets only when needed (never invent API keys).
+Fill `.env` with local values before any `tmn` command that loads the app (`tmn doctor` does):
+`DATABASE_URL` for a Postgres you can reach (the app does not start one for you), a random
+`BETTER_AUTH_SECRET` of 32+ characters, `MAIL_FROM`, and a placeholder `RESEND_API_KEY` in development.
+With `@temenosjs/devtools` (`tmn add devtools --yes`), `tmn env --json` lists what is missing or invalid. Ask the user for real secrets only when needed (never invent API keys).
 Run `tmn db generate` and `tmn db migrate` once the first tables exist.
 
 ## 4. Build module by module
 
 For each module in dependency order (things others depend on first):
 
-1. Generate: `tmn gen resource <name> --json` or `tmn gen module <name> --json`; add `tmn gen job <name> --module <m>`,
+1. Generate: `tmn gen resource <name> --json` (then set its `access`: create and update start as
+   any logged-in user) or `tmn gen module <name> --json` (then export its tables from
+   `src/database/schema.ts` yourself); add `tmn gen job <name> --module <m>`,
    `tmn gen event <name> --module <m>` and `tmn gen error <CODE> --module <m> --status 409` as the rules need them.
 2. `*.schema.ts`: table(s) with `timestamps()` (+ `softDelete()`, `version()` where edits can
    race), API schemas via `fromTable` / `t`, `errors({...})` for every business rule, `event(...)`s.
@@ -78,10 +83,10 @@ get their own module. Test each flow end to end (event flushed, job scheduled, m
 ## 6. Finish
 
 ```bash
-tmn doctor --json      # must be clean
+tmn doctor --json      # no check with status error (exit 0); report any warn
 tmn test
 tmn routes --json      # sanity-check access on every route
-tmn graph --json       # no module loops
+tmn graph --json       # "cycles": [] (doctor checks file imports, not module loops)
 ```
 
 Report to the user: what was built (modules, main routes, flows), how to run it
