@@ -16,4 +16,4 @@ export const app = createApp().use(msg91({ templates: { 'due-reminder': '64f0c0f
 - The text and sender id belong to the registered template; a message gives the template and its variables.
 - A refused text throws `Msg91Error` (`status`, `retryable`).
 
-See the [SMS guide](../../docs/guides/sms.md).
+See the [SMS guide](https://temenosjs.github.io/temenos/guides/sms).

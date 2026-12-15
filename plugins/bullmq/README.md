@@ -17,4 +17,4 @@ export const app = createApp().use(bullmq()).use(loanModule) // REDIS_URL
 - A job's `key` is its BullMQ id: a repeated `add` with a key that still exists is ignored; `cancel(key)` removes the waiting job.
 - Add it before the modules that define jobs.
 
-See the [jobs guide](../../docs/guides/jobs.md).
+See the [jobs guide](https://temenosjs.github.io/temenos/guides/jobs).

@@ -16,4 +16,4 @@ export const app = createApp().use(apiKeys({ find: findApiKey })).use(loanModule
 - Callers send `Authorization: Bearer tmn_…` or `X-API-Key: tmn_…`.
 - `generateApiKey()` and `hashApiKey()` are exported for your own storage; `find(hash)` answers `{ user, expiresAt? }` or `null`.
 
-See the [auth guide](../../docs/guides/auth.md).
+See the [auth guide](https://temenosjs.github.io/temenos/guides/auth).

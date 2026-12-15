@@ -16,4 +16,4 @@ export const app = createApp().use(typesense({ prefix: 'library-' })).use(bookMo
 - Provides the `Search` contract: `search.query/upsert/remove`, `indexOn`, `removeOn`.
 - Creates each collection from `defineIndex` (every field optional); new fields are added on the next start.
 
-See the [search guide](../../docs/guides/search.md).
+See the [search guide](https://temenosjs.github.io/temenos/guides/search).

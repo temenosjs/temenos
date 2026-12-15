@@ -17,4 +17,4 @@ export const app = createApp().use(razorpay()).use(fineModule)
 - Send the endpoint `payment_link.paid`, `payment_link.expired`, `payment_link.cancelled` and `refund.processed`. Each link needs its own `reference`; there is no cancel page.
 - Tested against a stand-in server written from Razorpay's documentation, not a real account.
 
-See the [payments guide](../../docs/guides/payments.md).
+See the [payments guide](https://temenosjs.github.io/temenos/guides/payments).

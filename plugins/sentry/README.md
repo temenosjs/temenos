@@ -17,4 +17,4 @@ export const app = createApp().use(sentry({ release: env.GIT_SHA })).use(loanMod
 - With no DSN nothing is sent. Add the plugin first.
 - Client errors (4xx) are not reported. Tracing is not turned on.
 
-See the [errors guide](../../docs/guides/errors.md).
+See the [errors guide](https://temenosjs.github.io/temenos/guides/errors).

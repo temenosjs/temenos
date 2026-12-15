@@ -24,4 +24,4 @@ Both packages export `betterAuth`, so alias one of them on import.
 - Roles come from the user object, so Better Auth's admin plugin works with no extra wiring.
 - Reports `cookieBased: true`, which is what turns the CSRF checks on.
 
-See the [authentication guide](../../docs/guides/auth.md).
+See the [authentication guide](https://temenosjs.github.io/temenos/guides/auth).

@@ -17,4 +17,4 @@ export const app = createApp().use(memcached()).use(loanModule)
 - `cache.increment` is atomic, so rate limits, idempotency keys and webhook replay protection hold across instances.
 - A `ttl` on a value is exact to the millisecond; a counter window follows the server clock, which ticks once a second, so it can end up to a second early. A failing server is a cache miss, never an error (except `increment`).
 
-See the [cache guide](../../docs/guides/cache.md).
+See the [cache guide](https://temenosjs.github.io/temenos/guides/cache).

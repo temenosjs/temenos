@@ -22,4 +22,4 @@ export const app = createApp().use(redis({ optional: true })).use(loanModule)
 
 Uses Bun's built-in Redis client; no dependency.
 
-See the [cache guide](../../docs/guides/cache.md).
+See the [cache guide](https://temenosjs.github.io/temenos/guides/cache).

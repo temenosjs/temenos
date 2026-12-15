@@ -17,4 +17,4 @@ export const app = createApp().use(stripe()).use(fineModule)
 - Send the endpoint `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired` and `refund.created`.
 - Tested against a stand-in server written from Stripe's documentation, not a real account.
 
-See the [payments guide](../../docs/guides/payments.md).
+See the [payments guide](https://temenosjs.github.io/temenos/guides/payments).

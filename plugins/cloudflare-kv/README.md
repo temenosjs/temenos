@@ -17,4 +17,4 @@ export const app = createApp().use(cloudflareKv({ accountId: '…', namespaceId:
 - KV is eventually consistent and allows one write per second per key: use it for a low-traffic cache of values that change rarely.
 - No atomic counter, so there is no `increment`: rate limits and webhook replay protection stay per instance. Use `@temenosjs/redis` or `@temenosjs/memcached` for those.
 
-See the [cache guide](../../docs/guides/cache.md).
+See the [cache guide](https://temenosjs.github.io/temenos/guides/cache).

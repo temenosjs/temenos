@@ -16,4 +16,4 @@ export const app = createApp().use(opentelemetry({ serviceName: 'library-api' })
 - Settings: `OTEL_SERVICE_NAME`, `OTEL_EXPORTER_OTLP_ENDPOINT` (or `_TRACES_ENDPOINT`), `OTEL_EXPORTER_OTLP_HEADERS`, or the options `serviceName`, `endpoint`, `headers`, `sampleRate`, `serviceVersion`, `exporter`.
 - No global SDK is registered, so it coexists with one your app already runs.
 
-See the [tracing guide](../../docs/guides/tracing.md).
+See the [tracing guide](https://temenosjs.github.io/temenos/guides/tracing).
