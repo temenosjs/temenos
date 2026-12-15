@@ -4,7 +4,6 @@
 
 ```ts
 
-import type { DatabaseViolation } from 'temenos';
 import { default as default_2 } from 'elysia';
 import { PluginMeta } from 'temenos';
 import { RawBuilder } from 'kysely';
@@ -42,9 +41,6 @@ response: {};
 }> & {
     readonly pluginMeta: PluginMeta;
 };
-
-// @public
-export function kyselyClassifier(error: unknown): DatabaseViolation | undefined;
 
 // @public
 export interface KyselyLike {

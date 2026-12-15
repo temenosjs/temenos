@@ -5,7 +5,6 @@
 ```ts
 
 import type { ClientSession } from 'mongodb';
-import type { DatabaseViolation } from 'temenos';
 import type { Db } from 'mongodb';
 import { default as default_2 } from 'elysia';
 import { PluginMeta } from 'temenos';
@@ -13,10 +12,7 @@ import { PluginMeta } from 'temenos';
 export { ClientSession }
 
 // @public
-export function database(db: Db): Db;
-
-// @public
-export function mongoClassifier(error: unknown): DatabaseViolation | undefined;
+export function mongoDatabase(db: Db): Db;
 
 // @public
 export function mongodb(db: Db, options?: MongoOptions): default_2<"", {

@@ -5,7 +5,6 @@
 ```ts
 
 import { default as default_2 } from 'elysia';
-import { JobRetry } from 'temenos';
 import { PluginMeta } from 'temenos';
 
 // @public
@@ -43,12 +42,6 @@ response: {};
 }> & {
     readonly pluginMeta: PluginMeta;
 };
-
-// @public
-export function retryDelayMs(retry: JobRetry, attempt: number): number;
-
-// @public
-export const TIERS: number[];
 
 // (No @packageDocumentation comment for this package)
 

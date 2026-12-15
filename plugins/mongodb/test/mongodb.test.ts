@@ -2,7 +2,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { Database, emit, transaction } from 'temenos'
 import { testApp } from 'temenos/testing'
 import { getProvider, registryOf } from '../../../packages/temenos/src/plugins/registry'
-import { database, mongoClassifier } from '../src'
+import { mongoDatabase } from '../src'
+import { mongoClassifier } from '../src/classify'
 import { filesStore, outboxStore } from '../src/stores'
 import {
   app,
@@ -141,7 +142,7 @@ describe.skipIf(!reachable)('@temenosjs/mongodb: transactions', () => {
   it('outside transaction() the wrapper behaves like the plain Db', async () => {
     await members.insertOne({ email: 'plain@example.com', name: 'P' })
     expect(await raw().collection('members').countDocuments()).toBe(1)
-    expect(database(db)).toBe(db)
+    expect(mongoDatabase(db)).toBe(db)
   })
 
   it('testApp rollback mode undoes a request', async () => {

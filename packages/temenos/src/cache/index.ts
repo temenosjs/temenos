@@ -1,9 +1,14 @@
+import { type Duration, toSeconds } from '../duration'
 import { TemenosConfigError } from '../errors/config-error'
 import { Cache, type CacheProvider } from '../plugins/contracts'
 import { currentRegistry, getProvider, type Registry, warnPerInstance } from '../plugins/registry'
 import { memoryCache } from './memory'
 
 export { type MemoryCacheOptions, memoryCache } from './memory'
+
+/** `{ ttl }` in seconds for a provider, from a `Duration`. */
+const ttlOf = (options: { ttl?: Duration } | undefined, what: string) =>
+  options?.ttl === undefined ? undefined : { ttl: toSeconds(options.ttl, `cache ${what} ttl`) }
 
 const memoryByRegistry = new WeakMap<Registry, ReturnType<typeof memoryCache>>()
 
@@ -73,11 +78,15 @@ export const cache = {
       return value === null ? undefined : (value as T | undefined)
     })
   },
-  /** Stores a JSON value. `ttl` is in seconds; with none it stays until deleted or evicted. */
-  async set(key: string, value: unknown, options?: { ttl?: number }): Promise<void> {
+  /**
+   * Stores a JSON value. `ttl` is a `Duration` (a number is seconds, or `'10m'`); with none it stays
+   * until deleted or evicted.
+   */
+  async set(key: string, value: unknown, options?: { ttl?: Duration }): Promise<void> {
     const registry = registryFor('set')
+    const ttl = ttlOf(options, 'set')
     await tolerate(registry, `set('${key}')`, undefined, () =>
-      cacheOf(registry).set(key, value, options),
+      cacheOf(registry).set(key, value, ttl),
     )
   },
   async delete(key: string): Promise<void> {
@@ -86,10 +95,10 @@ export const cache = {
   },
   /**
    * Adds one to a counter and returns the new count, atomically. The first call sets the counter's
-   * time to live (`ttl`, seconds); later calls do not extend it. Unlike the other methods this
+   * time to live (`ttl`, a `Duration`: seconds or `'1m'`); later calls do not extend it. Unlike the other methods this
    * throws when the cache fails, because a made-up count would be wrong.
    */
-  async increment(key: string, options: { ttl: number }): Promise<number> {
+  async increment(key: string, options: { ttl: Duration }): Promise<number> {
     const registry = registryFor('increment')
     const provider = cacheOf(registry)
     if (!provider.increment) {
@@ -98,12 +107,13 @@ export const cache = {
         `The Cache provider '${owner}' does not implement cache.increment(). Use a provider that does, or avoid that method.`,
       )
     }
-    if (!(options?.ttl > 0)) {
+    const ttl = options?.ttl === undefined ? 0 : toSeconds(options.ttl, 'cache increment ttl')
+    if (!(ttl > 0)) {
       throw new TemenosConfigError(
-        `cache.increment('${key}'): ttl must be a number of seconds above zero.`,
+        `cache.increment('${key}'): ttl must be above zero (seconds, or a duration like '1m').`,
       )
     }
-    return provider.increment(key, options)
+    return provider.increment(key, { ttl })
   },
   /**
    * The value stored under `key`; when there is none, runs `compute`, stores its result and returns
@@ -112,9 +122,10 @@ export const cache = {
   async wrap<T>(
     key: string,
     compute: () => T | Promise<T>,
-    options?: { ttl?: number },
+    options?: { ttl?: Duration },
   ): Promise<T> {
     const registry = registryFor('wrap')
+    const ttl = ttlOf(options, 'wrap')
     const hit = await tolerate(registry, `get('${key}')`, undefined, async () => {
       const value = await cacheOf(registry).get(key)
       return value === null ? undefined : value
@@ -123,7 +134,7 @@ export const cache = {
     const value = await compute()
     if (value !== undefined) {
       await tolerate(registry, `set('${key}')`, undefined, () =>
-        cacheOf(registry).set(key, value, options),
+        cacheOf(registry).set(key, value, ttl),
       )
     }
     return value

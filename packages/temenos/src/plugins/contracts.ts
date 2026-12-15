@@ -22,24 +22,27 @@ const contract = <Implementation, const Name extends string>(
   version: 1,
 })
 
+/** What a mail provider is asked to send: the rendered message, after templates have run. */
+export interface MailMessage {
+  to: string | readonly string[]
+  subject: string
+  html?: string
+  text?: string
+  from?: string
+  replyTo?: string
+  /** Same value on every retry of one queued mail; a provider that supports it prevents duplicates. */
+  idempotencyKey?: string
+  template?: string
+  props?: Record<string, unknown>
+}
+
 export interface MailProvider {
   /**
    * Sends one email. The framework has already rendered any template: a provider gets `html` and/or
    * `text`. `template` and `props` are only informational (they let a test fake assert on them).
    * Throw to report a failure; `mail.queue` retries it.
    */
-  send(message: {
-    to: string | readonly string[]
-    subject: string
-    html?: string
-    text?: string
-    from?: string
-    replyTo?: string
-    /** Same value on every retry of one queued mail; a provider that supports it prevents duplicates. */
-    idempotencyKey?: string
-    template?: string
-    props?: Record<string, unknown>
-  }): Promise<{ id?: string } | undefined>
+  send(message: MailMessage): Promise<{ id?: string } | undefined>
 }
 
 export interface SmsProvider {
@@ -417,6 +420,12 @@ export interface FlagContext {
   attributes?: Record<string, string | number | boolean>
 }
 
+/**
+ * Evaluates flags for `flags.*`.
+ *
+ * @experimental The provider contract may change in a 1.x minor until a provider package ships
+ * (API-REVIEW §8). `flags.*` and `realtime.*` in app code are stable.
+ */
 export interface FlagsProvider {
   /** The flag's value for this context, or `undefined` when the provider does not know the flag (the declared default is used). */
   evaluate(
@@ -435,6 +444,12 @@ export interface RealtimeMessage {
   to?: { userId?: string; tenantId?: string }
 }
 
+/**
+ * Carries `realtime.publish` messages to every instance's streams.
+ *
+ * @experimental The provider contract may change in a 1.x minor until a provider package ships
+ * (API-REVIEW §8). `flags.*` and `realtime.*` in app code are stable.
+ */
 export interface RealtimeProvider {
   /** Delivers the message to every subscriber of its channel, on every instance. */
   publish(message: RealtimeMessage): Promise<void>
@@ -456,5 +471,7 @@ export const Auth = contract<AuthProvider, 'Auth'>('Auth')
 export const Tracing = contract<TracingProvider, 'Tracing'>('Tracing')
 export const Search = contract<SearchProvider, 'Search'>('Search')
 export const Payments = contract<PaymentsProvider, 'Payments'>('Payments')
+/** @experimental See `FlagsProvider`. */
 export const Flags = contract<FlagsProvider, 'Flags'>('Flags')
+/** @experimental See `RealtimeProvider`. */
 export const Realtime = contract<RealtimeProvider, 'Realtime'>('Realtime')

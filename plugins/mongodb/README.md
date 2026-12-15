@@ -21,9 +21,9 @@ or by hand: `bun add @temenosjs/mongodb mongodb`.
 | Needs | a replica set (Atlas has one) for transactions |
 
 ```ts
-import { database, mongodb } from '@temenosjs/mongodb'
+import { mongoDatabase, mongodb } from '@temenosjs/mongodb'
 
-export const db = database(new MongoClient(env.MONGODB_URL).db())
+export const db = mongoDatabase(new MongoClient(env.MONGODB_URL).db())
 export const app = createApp().use(mongodb(db, { outbox: 'outbox_events' })).use(loanRoutes)
 ```
 

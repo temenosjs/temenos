@@ -51,17 +51,18 @@ export function mailTemplate<const Schema extends TSchema>(
   return Object.freeze({ name, ...definition })
 }
 
-interface Addressing {
+/** Who a mail goes to, and who it is from. */
+export interface MailAddressing {
   to: string | readonly string[]
   from?: string
   replyTo?: string
 }
 
 /** A message with its own subject and content. */
-export type PlainMail = Addressing & { subject: string; html?: string; text?: string }
+export type PlainMail = MailAddressing & { subject: string; html?: string; text?: string }
 
 /** A message made from a template; `subject` overrides the template's. */
-export type TemplateMail<Schema extends TSchema = TSchema> = Addressing & {
+export type TemplateMail<Schema extends TSchema = TSchema> = MailAddressing & {
   template: MailTemplate<Schema>
   props: Static<Schema>
   subject?: string

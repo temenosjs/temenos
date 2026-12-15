@@ -14,6 +14,7 @@ import {
 } from './engine'
 
 export { type CronDefinition, type CronOptions, cron } from './cron'
+export type { JobRetryOptions } from './engine'
 export { settleJobs, stopJobs } from './engine'
 
 let jobId = 0
