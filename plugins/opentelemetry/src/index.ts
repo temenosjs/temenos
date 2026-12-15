@@ -1,13 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import {
-  type Context,
-  ROOT_CONTEXT,
-  type Span,
-  SpanKind,
-  SpanStatusCode,
-  trace,
-} from '@opentelemetry/api'
-import { W3CTraceContextPropagator } from '@opentelemetry/core'
+import type { Context } from '@opentelemetry/api'
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http'
 import { resourceFromAttributes } from '@opentelemetry/resources'
 import {
@@ -18,7 +10,8 @@ import {
   TraceIdRatioBasedSampler,
   TracerProvider,
 } from '@opentelemetry/sdk-trace'
-import { definePlugin, type SpanKind as TemenosSpanKind, type TraceSpan, Tracing, t } from 'temenos'
+import { definePlugin, Tracing, t } from 'temenos'
+import { tracingProvider } from './provider'
 
 export interface OpenTelemetryOptions {
   /** `service.name` on every span. Default: `OTEL_SERVICE_NAME`, else `temenos-app`. */
@@ -42,22 +35,6 @@ export interface OpenTelemetryOptions {
   exporter?: SpanExporter
 }
 
-const KINDS: Record<TemenosSpanKind, SpanKind> = {
-  server: SpanKind.SERVER,
-  client: SpanKind.CLIENT,
-  internal: SpanKind.INTERNAL,
-  consumer: SpanKind.CONSUMER,
-}
-
-const propagator = new W3CTraceContextPropagator()
-const readHeaders = {
-  get: (carrier: Headers, key: string) => carrier.get(key) ?? undefined,
-  keys: (carrier: Headers) => [...carrier.keys()],
-}
-const writeHeaders = {
-  set: (carrier: Headers, key: string, value: string) => carrier.set(key, value),
-}
-
 /** `key=value,key=value`, values percent-encoded (the OpenTelemetry convention). */
 function parseHeaders(text: string | undefined): Record<string, string> {
   const headers: Record<string, string> = {}
@@ -68,22 +45,6 @@ function parseHeaders(text: string | undefined): Record<string, string> {
   }
   return headers
 }
-
-const wrap = (span: Span): TraceSpan => ({
-  setAttribute: (key, value) => void span.setAttribute(key, value),
-  recordError(error) {
-    span.recordException(error instanceof Error ? error : String(error))
-    span.setStatus({
-      code: SpanStatusCode.ERROR,
-      message: error instanceof Error ? error.message : String(error),
-    })
-  },
-  rename: (name) => void span.updateName(name),
-  end(options) {
-    if (options?.failed) span.setStatus({ code: SpanStatusCode.ERROR })
-    span.end()
-  },
-})
 
 const providers = new WeakMap<object, TracerProvider>()
 
@@ -110,8 +71,6 @@ const providers = new WeakMap<object, TracerProvider>()
  */
 export function opentelemetry(options: OpenTelemetryOptions = {}) {
   const storage = new AsyncLocalStorage<Context>()
-  const current = () => storage.getStore() ?? ROOT_CONTEXT
-  let tracer: ReturnType<TracerProvider['getTracer']> | undefined
 
   return definePlugin({
     name: 'opentelemetry',
@@ -158,51 +117,7 @@ export function opentelemetry(options: OpenTelemetryOptions = {}) {
         ],
       })
       providers.set(app, provider)
-      tracer = provider.getTracer('@temenosjs/opentelemetry')
-      const tr = tracer
-
-      provide(Tracing, {
-        startRequest(name, o) {
-          const parent = propagator.extract(ROOT_CONTEXT, o.headers, readHeaders)
-          const span = tr.startSpan(
-            name,
-            { kind: KINDS[o.kind ?? 'server'], ...(o.attributes && { attributes: o.attributes }) },
-            parent,
-          )
-          // the rest of this request runs inside the span
-          storage.enterWith(trace.setSpan(parent, span))
-          return wrap(span)
-        },
-        async span(name, o, fn) {
-          const parent = current()
-          const span = tr.startSpan(
-            name,
-            {
-              kind: KINDS[o.kind ?? 'internal'],
-              ...(o.attributes && { attributes: o.attributes }),
-            },
-            parent,
-          )
-          const handle = wrap(span)
-          try {
-            return await storage.run(trace.setSpan(parent, span), () => fn(handle))
-          } catch (error) {
-            handle.recordError(error)
-            throw error
-          } finally {
-            handle.end()
-          }
-        },
-        inject(headers) {
-          propagator.inject(current(), headers, writeHeaders)
-        },
-        active() {
-          const context = trace.getSpan(current())?.spanContext()
-          return context && trace.isSpanContextValid(context)
-            ? { traceId: context.traceId, spanId: context.spanId }
-            : undefined
-        },
-      })
+      provide(Tracing, tracingProvider(provider.getTracer('@temenosjs/opentelemetry'), storage))
     },
     // spans still waiting in the batch are sent before the app exits
     onStop: async ({ app }) => {

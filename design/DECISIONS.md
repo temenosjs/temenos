@@ -2803,7 +2803,7 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
 - **Not done:** platform configs (Fly, Render, Kubernetes), a `distroless` or `--binary` variant, a CI file in new apps.
 
 ## ADR-092: Microservices support (1.x) (2026-12-14)
-- Status: proposed. Nothing is built; M0 starts only after `temenos@1.0.0` is published and the owner has answered the four decisions below.
+- Status: accepted (owner, 2026-12-15: "go with those"). M0 spikes ran early as research (ADR-097 to ADR-103); M1 onward starts only after `temenos@1.0.0` is published.
 - **Design:** `design/MICROSERVICES.md`, an additive extension of DESIGN.md for systems of several Temenos services. No 1.0 API changes signature. Phases M0–M7 are in PROGRESS.md.
 - **Principles (§1):** modular monolith first, with `tmn extract` to move a module out when there is a reason; a service is a normal Temenos app (same 4-file modules, `routes`, `errors`, `emit`, `on`, `job`); same code, different transport (`emit`/`on` in-process in a monolith, over a broker between services); typed across boundaries (Eden for HTTP, a shared contracts package for events and commands, breaking changes caught in CI); reliable by default (outbox, inbox, retries with backoff, DLQ, timeouts, circuit breakers, trace propagation, no configuration); everything as plugins and CLI, core gains only small additive APIs; no platform lock-in (Compose, VMs or Kubernetes, no mesh).
 - **API additions (§16), all additive:**
@@ -2819,11 +2819,11 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
   - Tracing reuses `@temenosjs/opentelemetry`: it gains the `Tracer` contract and broker message spans instead of a new `otel` package.
   - The later RabbitMQ broker extends `@temenosjs/rabbitmq` (today a `Queue` provider) to implement `Broker` too, instead of a second package.
   - No devtools plugin exists, so the devtools tabs are dropped from 1.x (M6 is now "Gateway and testing") and a devtools UI is listed as out of scope; `tmn dlq`, `tmn sagas`, `/metrics` and the local tracing UI cover inspection.
-- **Owner decisions (§19), open:**
-  1. First production broker: NATS JetStream (the design's recommendation), or Kafka/RabbitMQ first?
-  2. Ship the gateway plugin in the first microservices release, or later?
-  3. Kubernetes generator in M7, or Compose only at first?
-  4. Default numbers: HTTP call timeout 3 s, bulkhead 100 concurrent calls per target, 5 message retries with exponential backoff before the DLQ, Postgres broker retention 7 days. Accept or change?
+- **Owner decisions (§19), answered 2026-12-15:**
+  1. First production broker: NATS JetStream.
+  2. The gateway plugin ships later, not in the first microservices release.
+  3. Compose only in M7; the Kubernetes generator comes in a later 1.x.
+  4. Default numbers kept: HTTP call timeout 3 s, bulkhead 100 concurrent calls per target, 5 message retries with exponential backoff before the DLQ, Postgres broker retention 7 days.
 - **Out of scope (§17):** service mesh, discovery systems, an event-sourcing framework, 2PC, gRPC, a deploy tool, GraphQL federation, a devtools UI.
 
 ## ADR-093: `describeEnv()` for tools (2026-12-14)
@@ -2856,45 +2856,47 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
 - **Microservices:** every §16 addition stays additive. The planned `Tracer` contract becomes optional members on `Tracing`, so the 1.x line does not ship two tracing contracts.
 
 ## ADR-097: M0 spike 1, Eden types across services; export `ErrorBody` (2026-12-14)
-- Status: proposed. Spike run early as research (owner, 2026-12-14); the public API part needs the owner's approval. Report: `design/MICROSERVICES-M0.md` §1, code `spikes/ms-catalog`, `ms-members`, `ms-loans`, `ms-eden-scale`.
+- Status: accepted (owner, 2026-12-15: "go with those"). Spike run early as research (owner, 2026-12-14). Report: `design/MICROSERVICES-M0.md` §1, code `spikes/ms-catalog`, `ms-members`, `ms-loans`, `ms-eden-scale`.
 - **Context:** MICROSERVICES §3 relies on one service importing another's `App` type.
 - **Finding:** in a Bun workspace, a service package whose `exports` point at `src/app.ts` gives exact Eden types across packages, error codes included (0.2 s for 3 services; about 3.5–4 ms of check time per route consumed). Declaration emit fails (TS2883) for any exported `routes()` using `errors`, because `ErrorBody` is reachable but not exported. A single `.use()` chain of more than about 80 modules fails with TS2589; grouping modules fixes it.
 - **Options:** A) export `ErrorBody` from `temenos`; B) keep services source-only and never emit declarations; C) annotate route types by hand.
-- **Decision (proposed):** A, a type-only addition (could ride with the 0.3.0 API changes, ADR-096). `tmn new system` writes source `exports` for service packages. Docs show module grouping; `tmn doctor` warns above 60 `.use()` calls on one chain.
+- **Decision:** A, a type-only addition (could ride with the 0.3.0 API changes, ADR-096). `tmn new system` writes source `exports` for service packages. Docs show module grouping; `tmn doctor` warns above 60 `.use()` calls on one chain.
 - **Consequences:** plugin builds with `declaration: true` and routes that use `errors` work; services can publish client types outside the workspace.
+- **Done (2026-12-15):** `ErrorBody` exported from `temenos` (type only), in the release after 0.3.0. The `ae-forgotten-export` warning for it is gone from `api/temenos.api.md`. `tmn new system`, the docs on grouping and the doctor warning come with M1.
 
 ## ADR-098: M0 spike 2, NATS JetStream implements `Broker` (2026-12-14)
-- Status: proposed. Report §2, code `spikes/ms-nats` (20/20 checks on NATS 2.15.3).
+- Status: accepted (owner, 2026-12-15: "go with those"). Report §2, code `spikes/ms-nats` (20/20 checks on NATS 2.15.3).
 - **Finding:** every contract member maps (table in the report). The consumer `backoff` setting applies only to ack timeouts, not to `nak()`. Per-key order needs subject partitions. Scheduled messages give `delay`.
-- **Decision (proposed):** `@temenosjs/nats` uses one durable pull consumer per service group; retries are client-side exponential delays through `nak(ms)`; after the last attempt, publish to a `DLQ` stream and `term()`, with the `MAX_DELIVERIES` advisory as a backstop; `msgID` = envelope id; ordering is opt-in per event through a partitioned stream (`{{partition(n, …)}}`) with one consumer per partition and `max_ack_pending: 1`. Minimum NATS server 2.12.
+- **Decision:** `@temenosjs/nats` uses one durable pull consumer per service group; retries are client-side exponential delays through `nak(ms)`; after the last attempt, publish to a `DLQ` stream and `term()`, with the `MAX_DELIVERIES` advisory as a backstop; `msgID` = envelope id; ordering is opt-in per event through a partitioned stream (`{{partition(n, …)}}`) with one consumer per partition and `max_ack_pending: 1`. Minimum NATS server 2.12.
 - **Consequences:** MICROSERVICES §4.1 ordering becomes opt-in (`ordered: true`) instead of on by default for every event; the default is parallel, unordered delivery.
 
 ## ADR-099: M0 spike 3, Postgres broker on its own tables, not pg-boss (2026-12-14)
-- Status: proposed. Report §3, code `spikes/ms-pgbroker/src/bench.ts`.
+- Status: accepted (owner, 2026-12-15: "go with those"). Report §3, code `spikes/ms-pgbroker/src/bench.ts`.
 - **Finding:** a table broker (delivery row per group, `FOR UPDATE SKIP LOCKED`, `LISTEN/NOTIFY`) did 4,900 deliveries/s unbatched and 43,000/s with batched inserts, p99 17 ms at 1,000 events/s. pg-boss 12 publish/subscribe: 274 publishes/s, 823 deliveries/s, p50 8 ms.
-- **Decision (proposed):** build `@temenosjs/broker-postgres` on its own tables; retention through a messages table partitioned by day. pg-boss stays the `Queue` provider. Position it for small systems (about 1,000 events/s); NATS above that.
+- **Decision:** build `@temenosjs/broker-postgres` on its own tables; retention through a messages table partitioned by day. pg-boss stays the `Queue` provider. Position it for small systems (about 1,000 events/s); NATS above that.
 - **Consequences:** MICROSERVICES §5 note changes from "pg-boss/LISTEN-NOTIFY based" to "own tables, LISTEN/NOTIFY". M2 still measures table bloat over hours, per-key ordering, and LISTEN in each supported driver.
 
 ## ADR-100: M0 spike 4, outbox relay: LISTEN/NOTIFY, one active relay (2026-12-14)
-- Status: proposed. Report §4, code `spikes/ms-pgbroker/src/outbox.ts`.
+- Status: accepted (owner, 2026-12-15: "go with those"). Report §4, code `spikes/ms-pgbroker/src/outbox.ts`.
 - **Finding:** commit-to-broker p50 2 ms with `pg_notify` in the transaction (polling at 100 ms: 58 ms; at 1 s: 556 ms). No loss during a broker outage; a relay crash between publish and mark-sent is absorbed by broker de-duplication. Per-key order holds only with one active relay and writers serialized per key.
-- **Decision (proposed):** `emit` inside a transaction inserts the outbox row and calls `pg_notify`; the relay LISTENs on a dedicated connection, polls every 5 s as a backstop, claims 100 rows with `SKIP LOCKED`, publishes with the row's UUID as the message id, and holds a Postgres advisory lock so one instance relays at a time.
+- **Decision:** `emit` inside a transaction inserts the outbox row and calls `pg_notify`; the relay LISTENs on a dedicated connection, polls every 5 s as a backstop, claims 100 rows with `SKIP LOCKED`, publishes with the row's UUID as the message id, and holds a Postgres advisory lock so one instance relays at a time.
 - **Consequences:** docs say per-key order is kept for writes the application serializes (same aggregate). `/ready` and `/metrics` report the backlog; shutdown flushes the relay.
 
 ## ADR-101: M0 spike 5, trace context through messages; `SpanOptions.headers` (2026-12-14)
-- Status: proposed; the contract change needs the owner's approval. Report §5, code `spikes/ms-otel`.
+- Status: accepted (owner, 2026-12-15: "go with those"). Report §5, code `spikes/ms-otel`.
 - **Finding:** `AsyncLocalStorage` holds the OpenTelemetry context across every async boundary tested on Bun, and one trace spans HTTP → outbox → NATS → consumer → HTTP. `enterWith` (used by `Tracing.startRequest`) leaks a message's trace into the next messages when called per message in a consumer loop.
 - **Options:** A) optional `headers?: Headers` on `SpanOptions`: `span()` then takes its parent from them (run-scoped, no leak); B) a new optional `startConsumer` member; C) reset the plugin's storage from core (impossible: it is private).
-- **Decision (proposed):** A. Additive, one optional field, no second tracing contract (ADR-096). `emit` stores `Tracing.inject` output in the envelope headers at call time; consumers run each message in `span(name, { kind: 'consumer', headers }, fn)`.
+- **Decision:** A. Additive, one optional field, no second tracing contract (ADR-096). `emit` stores `Tracing.inject` output in the envelope headers at call time; consumers run each message in `span(name, { kind: 'consumer', headers }, fn)`.
 - **Consequences:** `@temenosjs/opentelemetry` reads `headers` in `span()`. MICROSERVICES §9 names the mechanism.
+- **Done (2026-12-15):** `SpanOptions.headers` in `temenos`; `@temenosjs/opentelemetry` reads it in `span()` (`plugins/opentelemetry/test/message-spans.test.ts`). Core has no caller yet: the broker consumer in M2 is the first.
 
 ## ADR-102: M0 spike 6, saga state in one table with a lease (2026-12-14)
-- Status: proposed; the step signature is part of the planned `defineSaga` API and needs the owner's approval. Report §6, code `spikes/ms-saga`.
+- Status: accepted (owner, 2026-12-15: "go with those"). Report §6, code `spikes/ms-saga`.
 - **Finding:** one `sagas` row per instance (status, next step, results, deadline, lease) survives SIGKILL mid-step and mid-compensation; a sweeper resumes orphaned sagas after the lease expires and compensates late ones; two sweepers never drive one saga twice. A resumed step runs again, so side effects need an idempotency key.
-- **Decision (proposed):** `run(input, ctx)` and `undo(input, result, ctx)` get `ctx.key` (`sagaId:step:run|undo`); `send()` inside a step uses it as the message id. Undo is retried with backoff until it succeeds, and alerts. Lease default 10 s.
+- **Decision:** `run(input, ctx)` and `undo(input, result, ctx)` get `ctx.key` (`sagaId:step:run|undo`); `send()` inside a step uses it as the message id. Undo is retried with backoff until it succeeds, and alerts. Lease default 10 s.
 - **Consequences:** MICROSERVICES §6.3 example gains the `ctx` parameter; `tmn sagas` reads the same table.
 
 ## ADR-103: M0 spike 7, one typed client over several services (2026-12-14)
-- Status: proposed; the type is public API and needs the owner's approval. Report §7, code `spikes/ms-gateway`.
+- Status: accepted (owner, 2026-12-15: "go with those"). Report §7, code `spikes/ms-gateway`.
 - **Finding:** composing the services' `App` types at type level (`'~Routes'` under a prefix per service) gives an exact Eden client; it works at runtime behind a prefix-stripping proxy. The raw composition also exposes `/health` and `internal` routes, and a merged (unprefixed) shape intersects equal paths silently.
-- **Decision (proposed):** a `SystemClient<{ catalog: CatalogApp, … }>` type in `temenos/services`, prefixed by service name (as in §8), dropping ops and `internal` routes. Built with the gateway (M6), after M1 settles how `internal` routes show in the type.
+- **Decision:** a `SystemClient<{ catalog: CatalogApp, … }>` type in `temenos/services`, prefixed by service name (as in §8), dropping ops and `internal` routes. Built with the gateway (M6), after M1 settles how `internal` routes show in the type.
