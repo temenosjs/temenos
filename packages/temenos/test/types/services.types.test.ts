@@ -18,8 +18,9 @@ it('types every call from the contract', () => {
     await mail.send({ to: 'a@b.co' })
     // @ts-expect-error template is required
     await sms.send({ to: '+91' })
-    // @ts-expect-error ttl is a number of seconds
-    await cache.set('k', 1, { ttl: '1m' })
+    await cache.set('k', 1, { ttl: '1m' }) // a Duration since 0.3.0
+    // @ts-expect-error ttl is seconds or a Duration string such as '1m'
+    await cache.set('k', 1, { ttl: 'a minute' })
     // @ts-expect-error unknown method
     await mail.sendBulk([])
   }

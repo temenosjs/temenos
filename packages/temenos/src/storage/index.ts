@@ -1,6 +1,7 @@
 import { getAppConfig } from '../app/config'
 import { onCommit, withContextOverride } from '../context'
 import { openBytes, sealBytes } from '../crypto/bytes'
+import { type Duration, toSeconds } from '../duration'
 import {
   PayloadTooLargeException,
   UnprocessableEntityException,
@@ -200,6 +201,10 @@ async function runScan(
   }
 }
 
+/** Providers sign whole seconds: a number is passed as given, a string is rounded up. */
+const wholeSeconds = (value: Duration, what: string) =>
+  typeof value === 'number' ? value : Math.ceil(toSeconds(value, what))
+
 /**
  * Stores files through the installed `Storage` provider (S3-compatible), or on local disk when
  * there is none. Keys are random; files are private unless you say otherwise.
@@ -289,14 +294,22 @@ export const storage = {
     if (files) await outsideTransaction(registry, () => files.remove(key))
   },
 
-  /** A link to the file that works for the next `expiresIn` seconds (default 900), also for public files. */
-  async signedUrl(key: string, options?: { expiresIn?: number }): Promise<string> {
+  /**
+   * A link to the file that works for the next `expiresIn` (a `Duration`: seconds or `'15m'`; default
+   * 900 seconds), also for public files.
+   */
+  async signedUrl(key: string, options?: { expiresIn?: Duration }): Promise<string> {
     if (key.endsWith('.enc')) {
       throw new TemenosConfigError(
         `storage.signedUrl('${key}'): this file was stored with pii: true, so the provider holds ciphertext and a link would serve unreadable bytes. Send it from your own route with storage.get().`,
       )
     }
-    return providerFor('signedUrl').signedUrl(key, options)
+    return providerFor('signedUrl').signedUrl(
+      key,
+      options?.expiresIn === undefined
+        ? undefined
+        : { expiresIn: wholeSeconds(options.expiresIn, 'storage signedUrl expiresIn') },
+    )
   },
 
   /**
@@ -305,7 +318,7 @@ export const storage = {
    * route checks the file with `storage.get(key)`. Only providers that support it (S3) have this.
    */
   async presignUpload(
-    options: { folder?: string; contentType?: string; maxSize?: Size; expiresIn?: number } = {},
+    options: { folder?: string; contentType?: string; maxSize?: Size; expiresIn?: Duration } = {},
   ): Promise<{ key: string; url: string; fields?: Record<string, string> }> {
     checkFolder(options.folder)
     const provider = providerFor('presignUpload')
@@ -317,7 +330,9 @@ export const storage = {
     const extension = options.contentType ? extensionFor(options.contentType) : undefined
     const key = `${options.folder ? `${options.folder}/` : ''}${crypto.randomUUID()}${extension ? `.${extension}` : ''}`
     const signed = await provider.presignUpload(key, {
-      ...(options.expiresIn !== undefined && { expiresIn: options.expiresIn }),
+      ...(options.expiresIn !== undefined && {
+        expiresIn: wholeSeconds(options.expiresIn, 'storage presignUpload expiresIn'),
+      }),
       ...(options.contentType && { contentType: options.contentType }),
       ...(options.maxSize !== undefined && {
         maxSize: toBytes(options.maxSize, 'storage maxSize'),

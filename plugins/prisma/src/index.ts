@@ -2,8 +2,6 @@ import { cron, Database, definePlugin, provider, storage } from 'temenos'
 import { prismaClassifier } from './classify'
 import { filesStore, outboxStore, type RawExecutor } from './stores'
 
-export { prismaClassifier } from './classify'
-
 /**
  * What the plugin needs from a Prisma client (a `PrismaClient` made with a driver adapter): interactive
  * transactions and raw queries. Both a client and a transaction handle have the raw methods.

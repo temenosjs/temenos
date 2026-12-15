@@ -33,3 +33,16 @@ it('has a typed body in the handler', () => {
   expect(typeof typed).toBe('function')
   ok<IsAny<ReturnType<typeof typed>> extends true ? false : true>()
 })
+
+// only verifyWebhook makes a guard (0.3.0): a hand-made object is refused
+export const handMade = () =>
+  routes('/payments', { public: true }).post('/stripe', () => 'ok', {
+    // @ts-expect-error a WebhookGuard comes from verifyWebhook()
+    webhook: { provider: 'stripe' },
+  })
+
+// a secret known only later is passed as a function
+export const lazy = () =>
+  routes('/payments', { public: true }).post('/stripe', () => 'ok', {
+    webhook: verifyWebhook('stripe', () => process.env.STRIPE_WEBHOOK_SECRET ?? ''),
+  })

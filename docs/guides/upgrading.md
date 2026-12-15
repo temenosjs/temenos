@@ -50,6 +50,24 @@ It shows the diff of `AGENTS.md` and the skills before it changes a file. Only t
 
 The [Changelog](/reference/changelog) lists every release: what was added, what changed and what needs your attention. Breaking changes are called out at the top of a release.
 
+## From 0.2 to 0.3
+
+0.3 is the API that 1.0 freezes. Most apps need nothing beyond the usual upgrade. Check these:
+
+| You use | Change | Done for you? |
+|---|---|---|
+| `database` from `@temenosjs/mongodb` | It is now `mongoDatabase` | Yes: the `mongodb-database-rename` codemod changes the import to `mongoDatabase as database` |
+| `sasUrl`, `sharedKey` (azure-blob), `encodePath`, `signedUrl` (gcs), `retryDelayMs`, `TIERS` (rabbitmq), `retryDelayMs`, `queueName` (sqs), `kyselyClassifier`, `prismaClassifier`, `mongoClassifier` | Removed: they were internal. Use `storage.signedUrl()` for links | No: remove the import |
+| A `webhook` option built by hand (`{ provider, check, release }`) | Use `verifyWebhook()`. For a secret known only later, pass a function: `verifyWebhook('stripe', () => secret)` | No |
+| `import type { Static } from '@sinclair/typebox'` | Still works; `import type { Static } from 'temenos'` is now available and preferred | Not needed |
+
+New and optional:
+- `ttl` (cache), `expiresIn` (storage) and `heartbeat` (realtime) accept a duration such as `'10m'`. Numbers still mean seconds.
+- `http.create()` is typed (`HttpClient`), so a mistyped method is a compile error.
+- The `Flags` and `Realtime` provider contracts are experimental, which matters only if you write a provider for them. `flags.*` and `realtime.*` in apps are stable.
+
+Every public type is listed in the repository's `api/` folder. A change there is visible in the release's pull request.
+
 ## Common errors
 
 | Message | Cause | Fix |

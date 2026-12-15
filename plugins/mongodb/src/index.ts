@@ -2,11 +2,10 @@ import { randomUUID } from 'node:crypto'
 import type { ClientSession, Db, Document } from 'mongodb'
 import { cron, Database, definePlugin, provider, storage } from 'temenos'
 import { mongoClassifier } from './classify'
-import { CORE, database, RAW } from './session'
+import { CORE, mongoDatabase, RAW } from './session'
 import { filesStore, outboxStore } from './stores'
 
-export { mongoClassifier } from './classify'
-export { database }
+export { mongoDatabase }
 
 /** Options of `mongodb()`. */
 export interface MongoOptions {
@@ -30,7 +29,7 @@ const LOCKS = 'temenos_locks'
 
 /**
  * Connects your MongoDB database to the app, so `transaction()` knows which database to use. Wrap the
- * `Db` with `database()` from this package so collection calls inside `transaction()` join it. Add it
+ * `Db` with `mongoDatabase()` so collection calls inside `transaction()` join it. Add it
  * in `app.ts` before the modules that use it.
  *
  * Transactions need a replica set (or Atlas); a standalone server refuses them. MongoDB has no
@@ -40,14 +39,14 @@ const LOCKS = 'temenos_locks'
  * @example
  * // src/database/db.ts
  * const client = new MongoClient(env.MONGODB_URL)
- * export const db = database(client.db())
+ * export const db = mongoDatabase(client.db())
  *
  * // src/app.ts
  * import { mongodb } from '@temenosjs/mongodb'
  * export const app = createApp().use(mongodb(db, { outbox: 'outbox_events' })).use(loanRoutes)
  */
 export function mongodb(db: Db, options: MongoOptions = {}) {
-  const wrapper = database(db)
+  const wrapper = mongoDatabase(db)
   const client = (wrapper as unknown as Record<symbol, Db>)[CORE] as Db
   const raw = (wrapper as unknown as Record<symbol, Db>)[RAW] as Db
   const lockMs = options.lockTimeoutMs ?? 10 * 60 * 1000

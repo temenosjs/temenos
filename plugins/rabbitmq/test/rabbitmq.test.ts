@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 import { createApp, job, Queue, queue } from 'temenos'
 import { queueContract, startProvider } from 'temenos/testing/contracts'
-import { rabbitmq, retryDelayMs, TIERS } from '../src'
+import { rabbitmq } from '../src'
+import { retryDelayMs, TIERS } from '../src/retry'
 
 // These talk to a real RabbitMQ (`docker compose up -d rabbitmq`).
 const URL = process.env.TEST_RABBITMQ_URL ?? 'amqp://guest:guest@localhost:15679'

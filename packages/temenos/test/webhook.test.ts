@@ -160,6 +160,16 @@ describe.each([
   })
 })
 
+describe('a secret given as a function (0.3.0)', () => {
+  it('is read on the first delivery, so a plugin can pass a secret it learns when it starts', async () => {
+    let secret: string | undefined
+    const app = build(verifyWebhook('stripe', () => secret ?? ''))
+    secret = SECRET
+    expect((await send(app, sign.stripe(BODY))).status).toBe(201)
+    expect((await send(app, sign.stripe(BODY, 'whsec_another_secret'))).status).toBe(401)
+  })
+})
+
 describe('the signature is over the exact bytes', () => {
   it('survives JSON that parses to the same thing but is written differently', async () => {
     const odd = '{ "type":   "a b",\n "extra": 1 }'

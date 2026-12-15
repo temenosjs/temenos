@@ -1,4 +1,4 @@
-import type { Static } from '@sinclair/typebox'
+import type { Static } from 'temenos'
 import type { {{Pascal}}Item } from './{{name}}.schema'
 
 // The logic of this module. Routes call it; nothing in here knows about HTTP.

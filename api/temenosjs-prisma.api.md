@@ -4,7 +4,6 @@
 
 ```ts
 
-import type { DatabaseViolation } from 'temenos';
 import { default as default_2 } from 'elysia';
 import { PluginMeta } from 'temenos';
 
@@ -39,9 +38,6 @@ response: {};
 }> & {
     readonly pluginMeta: PluginMeta;
 };
-
-// @public
-export function prismaClassifier(error: unknown): DatabaseViolation | undefined;
 
 // Warning: (ae-forgotten-export) The symbol "RawExecutor" needs to be exported by the entry point index.d.ts
 //
