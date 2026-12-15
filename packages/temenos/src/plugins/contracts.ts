@@ -264,6 +264,13 @@ export interface SpanOptions {
   /** Default `internal`. */
   kind?: SpanKind
   attributes?: SpanAttributes
+  /**
+   * The headers of a message this span handles (`traceparent`). When given, `span()` continues
+   * the trace in them instead of the current one, so each message is a span of its sender's trace
+   * and nothing leaks from one message to the next. Providers that ignore it start the span under
+   * the current one.
+   */
+  headers?: Headers
 }
 
 /** One timed step of a trace. Core ends every span it starts, even when the work throws. */

@@ -61,6 +61,10 @@ variables, or from the options:
 A plugin provides the `Tracing` contract (`startRequest`, `span`, `inject`, `active`). With no
 provider installed core does no tracing work at all.
 
+`span()` may get `headers` in its options: the headers of a message being handled. The span then
+continues the trace in those headers (`traceparent`) instead of the current one, and runs in its
+own context, so one message's trace never leaks into the next.
+
 ## Common errors
 
 | Symptom | Cause | Fix |

@@ -224,7 +224,7 @@ Exit: DESIGN §3/§10/§11/§12 updated, `tmn new` and `tmn doctor` know every p
 ## Microservices (1.x) — after 1.0 (ADR-092, proposed)
 
 Design: `design/MICROSERVICES.md` (§18 phases, §19 owner decisions). All additive to 1.0.
-**Do not start M0 until `temenos@1.0.0` is published and the owner has answered the four §19 decisions.**
+**M0 is done (run early). Do not start M1 until `temenos@1.0.0` is published.** §19 decisions answered 2026-12-15: NATS first, gateway later, Compose only in M7, default numbers kept.
 Same workflow as the core build: tests first, fixtures only, quality gates, changesets, ADRs.
 
 **M0 — Spikes**
@@ -236,7 +236,7 @@ Spikes run early as research (owner, 2026-12-14): `design/MICROSERVICES-M0.md`, 
 - [x] Trace context through HTTP and message headers with OpenTelemetry on Bun
 - [x] Saga state persistence and resume after crash
 - [x] Gateway: combining several services' Eden types into one client
-- [ ] ADR per spike (written, proposed); owner approval for API changes (ADR-097, 101, 102, 103)
+- [x] ADR per spike; owner approved the API changes and answered the §19 decisions (2026-12-15)
 **Exit:** every [VERIFY] resolved.
 
 **M1 — Workspace and typed HTTP**
@@ -275,16 +275,16 @@ poison message lands in DLQ and can be retried; both brokers pass the contract s
 - [ ] Broker credentials/permissions generation
 - [ ] `@temenosjs/opentelemetry` implements `Tracer`: traces across HTTP, broker, jobs, DB; `traceId` in logs
 - [ ] Message log redaction; optional payload encryption
-**Exit:** one trace covers gateway → loans → broker → notifications; a service can't publish to
+**Exit:** one trace covers caller → loans → broker → notifications; a service can't publish to
 another service's topic; PII absent from message logs.
 
 **M6 — Gateway and testing**
-- [ ] `@temenosjs/gateway`: routing, auth at edge, rate limits, merged OpenAPI, combined client
+- [ ] `@temenosjs/gateway`: routing, auth at edge, rate limits, merged OpenAPI, combined client (after the first microservices release, §19)
 - [ ] `testSystem`, service fakes, saga runner, fault helpers
 **Exit:** fixture system tested end to end in one process; fault tests pass.
 
 **M7 — Deployment, extraction, docs, release**
-- [ ] `tmn build --all`, `tmn gen infra --target compose|k8s` (probes, HPA, migration jobs, secret refs)
+- [ ] `tmn build --all`, `tmn gen infra --target compose` (probes, migration jobs, secret refs); `--target k8s` in a later 1.x (§19)
 - [ ] `tmn extract` with boundary checks, bridge and data migration plan
 - [ ] Docs: "Splitting into services" guide, messaging, sagas, contracts, deployment; AI kit skill
 - [ ] Release as 1.x minor with the owner's approval
