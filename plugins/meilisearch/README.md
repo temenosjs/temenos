@@ -16,4 +16,4 @@ export const app = createApp().use(meilisearch({ prefix: 'library-' })).use(book
 - Provides the `Search` contract: `search.query/upsert/remove`, `indexOn`, `removeOn`.
 - Creates each index with searchable, filterable and sortable fields from `defineIndex`.
 
-See the [search guide](../../docs/guides/search.md).
+See the [search guide](https://temenosjs.github.io/temenos/guides/search).

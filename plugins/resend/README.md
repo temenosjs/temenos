@@ -16,4 +16,4 @@ export const app = createApp().use(resend({ from: 'Library <library@example.com>
 - A mail's `idempotencyKey` is sent as `Idempotency-Key`, so `mail.queue` retries never duplicate it.
 - A refused mail throws `ResendError` (`status`, `retryable`: true for 429 and 5xx).
 
-See the [email guide](../../docs/guides/mail.md).
+See the [email guide](https://temenosjs.github.io/temenos/guides/mail).

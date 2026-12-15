@@ -25,4 +25,4 @@ app.use(jwt({ jwks: 'https://issuer.example.com/.well-known/jwks.json', issuer, 
 - Nothing is mounted: an app that runs its own login calls `sign()` in its route.
 - Reports `cookieBased: false`, so the CSRF checks stay off for bearer tokens.
 
-See the [authentication guide](../../docs/guides/auth.md).
+See the [authentication guide](https://temenosjs.github.io/temenos/guides/auth).

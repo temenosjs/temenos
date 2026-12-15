@@ -13,4 +13,4 @@ bunx temenos add devtools --yes
 - Under `tmn dev`: a page on `127.0.0.1` behind a random URL token, with `Host` and `Origin` checks. Port 4400, `TMN_DEVTOOLS_PORT`, or `tools: [['@temenosjs/devtools', { port: 4500 }]]`.
 - Refuses to run in production, CI and containers (`TMN_DEVTOOLS_ALLOW_CONTAINER=1` for a development container you trust).
 
-See the [env editor guide](../../docs/guides/devtools.md).
+See the [env editor guide](https://temenosjs.github.io/temenos/guides/devtools).

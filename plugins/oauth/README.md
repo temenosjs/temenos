@@ -24,4 +24,4 @@ export const app = createApp()
 - `SESSION_SECRET` (32+ characters) signs the cookie; credentials from `GOOGLE_CLIENT_ID/SECRET` and `GITHUB_CLIENT_ID/SECRET`.
 - `onLogin` returns your user (or `null` to refuse). The session cannot be revoked before it expires.
 
-See the [auth guide](../../docs/guides/auth.md).
+See the [auth guide](https://temenosjs.github.io/temenos/guides/auth).

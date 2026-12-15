@@ -17,4 +17,4 @@ export const app = createApp().use(pgBoss({ url: env.DATABASE_URL })).use(loanMo
 - Retries use the job's policy (`job(name, handler, { retry })`); delivery is at least once.
 - Add it before the modules that define jobs.
 
-See the [jobs guide](../../docs/guides/jobs.md).
+See the [jobs guide](https://temenosjs.github.io/temenos/guides/jobs).

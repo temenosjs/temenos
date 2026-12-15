@@ -33,3 +33,20 @@ describe('what npm shows and needs for every published package', () => {
     })
   }
 })
+
+describe('the README npm shows for every published package', () => {
+  for (const directory of DIRS) {
+    test(directory, () => {
+      const readme = readFileSync(join(REPO, directory, 'README.md'), 'utf8')
+      // npm has no repo around the file, so a relative link or image breaks there
+      expect(readme.match(/\]\((?!https?:\/\/|#)[^)]*\)/g) ?? []).toEqual([])
+      expect(readme.match(/(?:src|srcset|href)="(?!https?:\/\/)[^"]*"/g) ?? []).toEqual([])
+    })
+  }
+
+  test('the core README is the full one, not a stub', () => {
+    const readme = readFileSync(join(REPO, 'packages/temenos/README.md'), 'utf8')
+    expect(readme).toContain('## Quick start')
+    expect(readme).not.toContain('Work in progress')
+  })
+})

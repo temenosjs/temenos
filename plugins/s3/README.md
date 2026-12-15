@@ -15,4 +15,4 @@ export const app = createApp().use(s3({ bucket: 'library-files', region: 'ap-sou
 - Keys: `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`. Options: `bucket`, `region`, `endpoint`, `virtualHostedStyle`, `publicRead`.
 - `storage.signedUrl()` is a presigned URL; `storage.presignUpload()` a presigned `PUT` (no size limit possible).
 
-See the [storage guide](../../docs/guides/storage.md).
+See the [storage guide](https://temenosjs.github.io/temenos/guides/storage).
