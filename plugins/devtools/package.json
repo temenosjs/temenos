@@ -1,6 +1,6 @@
 {
   "name": "@temenosjs/devtools",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Development-only env editor for Temenos: tmn env and a local dashboard under tmn dev",
   "keywords": [
     "temenos",
@@ -35,7 +35,7 @@
     "bun": ">=1.2"
   },
   "peerDependencies": {
-    "temenos": "^0.2.0"
+    "temenos": "^0.3.0"
   },
   "sideEffects": false,
   "license": "MIT",
