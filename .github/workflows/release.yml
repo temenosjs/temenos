@@ -4,6 +4,13 @@ name: release
 # never by a push: a published version cannot be taken back or reused.
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "the dist-tag the new versions get (next, or latest for a release users should get by default)"
+        required: true
+        default: next
+        type: choice
+        options: [next, latest]
 
 concurrency: release
 
@@ -44,8 +51,9 @@ jobs:
       # the packed packages in a new app, run as users run it and checked over a real port
       - run: bun run e2e
       # a granular access token with "bypass 2FA", in the repository secret NPM_TOKEN
-      - run: bunx changeset publish --tag next
+      - run: bunx changeset publish --tag "$TAG"
         env:
+          TAG: ${{ inputs.tag }}
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_CONFIG_PROVENANCE: "true"
           GIT_AUTHOR_NAME: github-actions[bot]

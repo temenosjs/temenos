@@ -1,0 +1,53 @@
+name: dist-tag
+
+# Points an npm dist-tag (normally `latest`) at the versions in this commit's package.json files, for
+# every published package. Started by hand from the Actions tab, never by a push. It publishes nothing:
+# a version that is not on npm yet is skipped with a warning.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "the dist-tag to move (latest or next)"
+        required: true
+        default: latest
+        type: choice
+        options: [latest, next]
+
+concurrency: release
+
+jobs:
+  tag:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: "https://registry.npmjs.org"
+      # a granular access token with "bypass 2FA", in the repository secret NPM_TOKEN
+      - name: move the tag
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          failed=0
+          for dir in packages/temenos plugins/*; do
+            name=$(node -p "require('./$dir/package.json').name")
+            version=$(node -p "require('./$dir/package.json').version")
+            if ! npm view "$name@$version" version >/dev/null 2>&1; then
+              echo "::warning::$name@$version is not on npm; skipped"
+              continue
+            fi
+            npm dist-tag add "$name@$version" "$TAG" || failed=1
+          done
+          exit $failed
+      - name: show the tags
+        run: |
+          for dir in packages/temenos plugins/*; do
+            name=$(node -p "require('./$dir/package.json').name")
+            echo "$name $(npm view "$name" dist-tags --json | tr -d ' \n')"
+          done
