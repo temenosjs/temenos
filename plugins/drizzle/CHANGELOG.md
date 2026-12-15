@@ -1,5 +1,14 @@
 # @temenosjs/drizzle
 
+## 0.2.1
+
+### Patch Changes
+
+- Updated dependencies [c7755b8]
+- Updated dependencies [ec8055d]
+- Updated dependencies [0aec38b]
+  - temenos@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes

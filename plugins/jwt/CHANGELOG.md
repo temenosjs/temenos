@@ -1,5 +1,15 @@
 # @temenosjs/jwt
 
+## 0.1.2
+
+### Patch Changes
+
+- 0aec38b: Cheaper token checks: the HS256 key is imported once instead of on every request, and a token that verified is trusted for 30 seconds (or until its `exp`, if sooner), so an authenticated request costs about 11 µs instead of 28. A token that failed is never remembered, each request gets its own copy of the claims, and a `user()` that throws still makes the request anonymous.
+- Updated dependencies [c7755b8]
+- Updated dependencies [ec8055d]
+- Updated dependencies [0aec38b]
+  - temenos@0.3.0
+
 ## 0.1.1
 
 ### Patch Changes
