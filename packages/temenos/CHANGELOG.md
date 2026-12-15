@@ -1,5 +1,12 @@
 # temenos
 
+## 0.3.1
+
+### Patch Changes
+
+- 83836a7: `ErrorBody` (the body of a documented error) is exported, so a `.d.ts` can be written for exported routes that use `errors`. Before, a plugin or service built with `declaration: true` failed with TS2883 (ADR-097). `SpanOptions` has an optional `headers`: a `Tracing` provider's `span()` then continues the trace in a message's headers instead of the current one, in its own context, so one message's trace never leaks into the next (ADR-101). `@temenosjs/opentelemetry` supports it.
+- 3d1a933: The README on npm is the full one, and its links point to the docs site instead of paths that only work in the repository.
+
 ## 0.3.0
 
 ### Minor Changes

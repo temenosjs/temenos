@@ -1,5 +1,14 @@
 # @temenosjs/memcached
 
+## 0.1.3
+
+### Patch Changes
+
+- 3d1a933: The README on npm is the full one, and its links point to the docs site instead of paths that only work in the repository.
+- Updated dependencies [83836a7]
+- Updated dependencies [3d1a933]
+  - temenos@0.3.1
+
 ## 0.1.2
 
 ### Patch Changes
