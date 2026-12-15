@@ -310,16 +310,16 @@ tmn add mongodb --yes     # on an app created with --database none
 
 ```ts
 // src/database/db.ts
-import { database } from '@temenosjs/mongodb' // not the one from 'temenos'
+import { mongoDatabase } from '@temenosjs/mongodb'
 const client = new MongoClient(env.MONGODB_URL)
-export const db = database(client.db())
+export const db = mongoDatabase(client.db())
 export const books = db.collection<Book>('books')
 
 // src/app.ts
 createApp().use(mongodb(db, { outbox: 'outbox_events' })).use(loanRoutes)
 ```
 
-`database()` adds the open transaction's session to every collection call (`find`, `insertOne`, `aggregate`,
+`mongoDatabase()` adds the open transaction's session to every collection call (`find`, `insertOne`, `aggregate`,
 `db.command` and the rest), so a collection made once at the top of a file works in and out of `transaction()`.
 
 How it differs from the SQL databases:

@@ -3,8 +3,6 @@ import { cron, Database, definePlugin, provider, storage } from 'temenos'
 import { kyselyClassifier } from './classify'
 import { type Executor, filesStore, outboxStore } from './stores'
 
-export { kyselyClassifier } from './classify'
-
 /**
  * What the plugin needs from a Kysely instance: transactions and raw queries. A `Kysely` and the
  * transaction inside `transaction().execute()` both qualify.

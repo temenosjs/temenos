@@ -2,7 +2,8 @@ import { beforeAll, describe, expect, it } from 'bun:test'
 import { GetQueueUrlCommand, SendMessageCommand, SQSClient } from '@aws-sdk/client-sqs'
 import { createApp, job, Queue, queue } from 'temenos'
 import { queueContract, startProvider } from 'temenos/testing/contracts'
-import { queueName, retryDelayMs, sqs } from '../src'
+import { sqs } from '../src'
+import { queueName, retryDelayMs } from '../src/retry'
 
 // These talk to ElasticMQ, an SQS-compatible server (`docker compose up -d elasticmq`).
 const ENDPOINT = process.env.TEST_SQS_ENDPOINT ?? 'http://localhost:9324'

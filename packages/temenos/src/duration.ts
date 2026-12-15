@@ -5,6 +5,14 @@ export type Duration = number | `${number}${'ms' | 's' | 'm' | 'h' | 'd'}`
 
 const UNITS: Record<string, number> = { ms: 1, s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000 }
 
+/**
+ * Seconds in `value` (may be fractional). A bare number is already seconds and is passed through
+ * unchecked, as it was before these options took a `Duration`.
+ */
+export function toSeconds(value: Duration, what = 'duration'): number {
+  return typeof value === 'number' ? value : toMilliseconds(value, what) / 1000
+}
+
 /** Milliseconds in `value`. A bare number means seconds. */
 export function toMilliseconds(value: Duration, what = 'duration'): number {
   if (typeof value === 'number') {

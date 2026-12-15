@@ -41,6 +41,8 @@ let through. Answer a webhook quickly and do slow work in a job.
 - `verifyWebhook(provider, secret, { tolerance })`. `tolerance` is how long a delivery counts as
   fresh and how long it is remembered; the defaults above suit most providers.
 - Give a **list** of secrets while rotating: any one of them is accepted.
+- Give a **function** (`() => secret`) when the secret is known only later, such as inside a plugin
+  that reads it when it starts; it is read on the first delivery.
 - An empty secret (an unset environment variable) stops the app at startup, never silently accepting
   everything.
 

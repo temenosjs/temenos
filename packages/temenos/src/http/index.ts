@@ -10,6 +10,7 @@ export {
   type CircuitBreaker,
   type CircuitBreakerOptions,
   CircuitOpenError,
+  type CircuitState,
   circuitBreaker,
 } from './breaker'
 export { HttpError, type HttpErrorReason } from './error'
@@ -223,7 +224,19 @@ async function send(
   }
 }
 
-function client(defaults: HttpClientOptions) {
+/** What `http` is, and what `http.create()` returns: the same calls with their own defaults. */
+export interface HttpClient {
+  get(url: string, options?: HttpOptions): Promise<HttpResponse>
+  post(url: string, options?: HttpOptions): Promise<HttpResponse>
+  put(url: string, options?: HttpOptions): Promise<HttpResponse>
+  patch(url: string, options?: HttpOptions): Promise<HttpResponse>
+  delete(url: string, options?: HttpOptions): Promise<HttpResponse>
+  head(url: string, options?: HttpOptions): Promise<HttpResponse>
+  /** A client with defaults: `http.create({ baseUrl: 'https://api.example.com', headers: { ... } })`. */
+  create(more: HttpClientOptions): HttpClient
+}
+
+function client(defaults: HttpClientOptions): HttpClient {
   const { baseUrl, ...rest } = defaults
   const call = (method: Method | 'HEAD', url: string, options: HttpOptions = {}) => {
     const merged = merge(rest, options)
@@ -238,7 +251,6 @@ function client(defaults: HttpClientOptions) {
     patch: (url: string, options?: HttpOptions) => call('PATCH', url, options),
     delete: (url: string, options?: HttpOptions) => call('DELETE', url, options),
     head: (url: string, options?: HttpOptions) => call('HEAD', url, options),
-    /** A client with defaults: `http.create({ baseUrl: 'https://api.example.com', headers: { ... } })`. */
     create: (more: HttpClientOptions) => {
       const own = more.baseUrl ?? baseUrl
       return client({ ...merge(rest, more), ...(own !== undefined && { baseUrl: own }) })
@@ -256,4 +268,4 @@ function client(defaults: HttpClientOptions) {
  * const gateway = http.create({ baseUrl: 'https://pay.example.com', headers: { authorization: `Bearer ${key}` } })
  * const receipt = (await gateway.post('/charges', { json: { memberId, amount }, idempotencyKey })).json()
  */
-export const http = client({})
+export const http: HttpClient = client({})

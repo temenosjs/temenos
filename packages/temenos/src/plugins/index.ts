@@ -24,6 +24,7 @@ export {
   type IndexFieldType,
   type JobRetry,
   Mail,
+  type MailMessage,
   type MailProvider,
   type NewOutboxEntry,
   type OutboxEntry,

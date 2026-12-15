@@ -1,12 +1,12 @@
 import type {
   CacheProvider,
+  MailMessage,
   MailProvider,
   QueueProvider,
   SmsProvider,
   StorageProvider,
 } from '../plugins/contracts'
 
-type MailMessage = Parameters<MailProvider['send']>[0]
 type SmsMessage = Parameters<SmsProvider['send']>[0]
 
 /** In-memory mail: nothing is sent, every message is kept in `sent`. */
