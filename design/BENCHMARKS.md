@@ -243,3 +243,52 @@ with Redis) kept a timer alive for the full timeout; it is now cleared when the 
 
 Measured but not changed: a valid HS256 bearer token through `@temenosjs/jwt` adds about 7 µs per request
 (in process), because the token is verified on every request.
+
+## 2026-12-14 (evening), second round: log writes, the async request path, JWT
+
+Same 4-core box and method as the section above (`wrk -t3 -c64` on cores 1-3, server on core 0, Bun 1.4.4),
+but **noisier** (plain Elysia reached 89k to 93k rps against 146k earlier), so compare rows within this
+section only. Variants interleaved, best of 4 rounds × 5 s. "Before" is `main` at `0c250b7`. The server's
+standard output now goes **into a pipe** (`| cat >/dev/null`), the way a container's log collector reads
+it; every earlier section sent it to `/dev/null`, where a write costs almost nothing and so hid the
+cost of writing a line.
+
+| App | GET rps (µs) before | GET rps (µs) after | POST rps (µs) before | POST rps (µs) after |
+|---|---|---|---|---|
+| `createApp()` defaults, logs off | 36.2k (27.6) | **38.0k (26.3)** | 26.1k (38.2) | **29.2k (34.2)** |
+| `createApp()` defaults, `info` logs into a pipe | 21.3k to 22.1k (45 to 47) | **32.4k to 36.5k (27 to 31)** | 18.9k (53.0) | **25.1k (39.8)** |
+
+What changed and what each is worth:
+- **Log writes** (the largest). One `process.stdout.write` per line into a pipe cost about 5 µs
+  (`bench`-style loop of 200 000 `logger.info` calls into `| cat`: 6.5 µs a line before, 2.3 after,
+  of which about 1.5 is building and redacting the line). Lines are now collected for one turn of the
+  event loop and written with one `writeSync` to fd 1; a full pipe (EAGAIN, Bun keeps fd 1
+  non-blocking) keeps the rest and retries 2 ms later; an `error` line flushes at once; at `exit` what
+  is left is written synchronously. The old logger lost about half of 1000 lines at `process.exit`
+  with a slow reader (Bun writes only what the pipe takes at exit); the new one loses none
+  (`test/buffered-logs.test.ts`). Off under `NODE_ENV=test`; a replaced `process.stdout.write` (a
+  test spy) is still called.
+- **The async request path.** Elysia decides whether a hook is async by reading its source: any
+  `return f(` or `=> f(`, even inside a callback the hook only creates, counts. The request-logging
+  `onRequest` hook matched (its timeout callback), which made Elysia's outer handler `async` for every
+  request. It is now marked synchronous (`src/elysia/sync-hook.ts`, Elysia's own cached `isAsync`
+  field). A plugin's start hook no longer builds a promise per request once the plugin has started.
+  Worth about 1 µs; within the noise on its own.
+- **Not done: a fully synchronous path.** With every hook marked synchronous (a measurement hack, not
+  safe) the app gained about 7 % in one run and nothing in another. The hooks that keep the handler async
+  (auth, rate limit with a shared counter, idempotency, test transactions) are async only in some apps
+  or for some requests, and Elysia compiles a route *before* the first request's `onRequest` hooks
+  start the plugins, so it cannot know whether an auth provider will exist. Marking them synchronous
+  would silently skip `await` on a real promise. Left as it is.
+- **`@temenosjs/jwt`.** In process (`app.handle`, one process per variant, best of 3 runs): a request
+  with a valid HS256 token went from 26 to 31 µs to 9 to 13 µs. The HS256 key is imported as a
+  `CryptoKey` once (jose re-imported raw bytes on every verify: about 3 µs) and a verified token is
+  trusted for 30 s or until its `exp` (the signature check is about 13 µs). Only tokens that passed
+  every check are kept, at most 10 000, and the claims are copied per request. For a JWKS the 30 s is
+  inside jose's own 10-minute key-set cache, so a removed key is honoured no longer than before.
+
+Found on the way: `plugins/drizzle/test/sqlite.test.ts` (libsql file) depended on a microtask the old
+plugin start hook gave every request. On a local SQLite file a plain write fails with `SQLITE_BUSY` while
+another transaction is open (documented in the plugin), so the delivery of one request's event could not
+mark it delivered once the next request opened its transaction; the relay retries it later. The test now
+waits for the delivery before the next request.

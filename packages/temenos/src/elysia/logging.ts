@@ -2,6 +2,7 @@ import type { AnyElysia } from 'elysia'
 import { getContext } from '../context'
 import { bindLogger } from '../logger'
 import type { Logger } from '../logger/logger'
+import { markSync } from './sync-hook'
 import { didTimeOut, onRequestTimeout } from './timeout'
 
 /** The path of a request url, without parsing it (`new URL` is slow on the hot path). */
@@ -69,41 +70,44 @@ export function requestLogging<const App extends AnyElysia>(
     }
     return positions
   }
-  return app
-    .onRequest(({ request }) => {
-      const context = getContext()
-      if (context) bindLogger(context, logger)
-      const started = performance.now()
-      starts.set(request, started)
-      const requestId = context?.requestId
-      // the timer has no request context, so it logs with the id captured here
-      onRequestTimeout(request, () =>
-        logger.child(requestId ? { requestId } : {}).warn('request', {
-          method: request.method,
-          path: pathOf(request.url),
-          status: 408,
-          durationMs: Math.round((performance.now() - started) * 100) / 100,
-        }),
-      )
-    })
-    .onAfterResponse({ as: 'global' }, (ctx) => {
-      const { request, route, set, params } = ctx as unknown as {
-        request: Request
-        route?: string
-        set: { status?: number | string }
-        params?: Record<string, string>
-      }
-      if (didTimeOut(request)) return // already logged as 408 when it was cut short
-      const status = Number(set.status ?? 200)
-      const started = starts.get(request)
-      logger[status >= 500 ? 'error' : 'info']('request', {
+  // Always synchronous, but Elysia reads the timeout callback's `=> logger.child(` as async and
+  // would make every request's outer handler async for it.
+  const onRequest = ({ request }: { request: Request }) => {
+    const context = getContext()
+    if (context) bindLogger(context, logger)
+    const started = performance.now()
+    starts.set(request, started)
+    const requestId = context?.requestId
+    // the timer has no request context, so it logs with the id captured here
+    onRequestTimeout(request, () =>
+      logger.child(requestId ? { requestId } : {}).warn('request', {
         method: request.method,
-        path: hideParams(pathOf(request.url), positionsOf(route, params)),
-        ...(route && { route }),
-        status,
-        ...(started !== undefined && {
-          durationMs: Math.round((performance.now() - started) * 100) / 100,
-        }),
-      })
-    }) as unknown as App
+        path: pathOf(request.url),
+        status: 408,
+        durationMs: Math.round((performance.now() - started) * 100) / 100,
+      }),
+    )
+  }
+  app.onRequest(onRequest as never)
+  markSync(app, 'request', onRequest)
+  return app.onAfterResponse({ as: 'global' }, (ctx) => {
+    const { request, route, set, params } = ctx as unknown as {
+      request: Request
+      route?: string
+      set: { status?: number | string }
+      params?: Record<string, string>
+    }
+    if (didTimeOut(request)) return // already logged as 408 when it was cut short
+    const status = Number(set.status ?? 200)
+    const started = starts.get(request)
+    logger[status >= 500 ? 'error' : 'info']('request', {
+      method: request.method,
+      path: hideParams(pathOf(request.url), positionsOf(route, params)),
+      ...(route && { route }),
+      status,
+      ...(started !== undefined && {
+        durationMs: Math.round((performance.now() - started) * 100) / 100,
+      }),
+    })
+  }) as unknown as App
 }

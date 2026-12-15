@@ -205,6 +205,9 @@ describe.each(KINDS)('@temenosjs/drizzle/sqlite on %s', (kind) => {
       )
     const tapp = testApp(eventApp)
     await eventApp.handle(new Request('http://localhost/ok'))
+    // On a local file a plain write fails with SQLITE_BUSY while another transaction is open, so the
+    // delivery of /ok's event (which marks it delivered) must finish before /bad opens its own.
+    await tapp.events.flush()
     await eventApp.handle(new Request('http://localhost/bad'))
     await tapp.events.flush()
     expect(seen).toEqual(['kept@example.com'])

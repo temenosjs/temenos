@@ -19,6 +19,9 @@ app.use(jwt({ jwks: 'https://issuer.example.com/.well-known/jwks.json', issuer, 
 - `sub` is the user's id; every other claim rides along, so a `role` claim is the role.
 - A forged, expired or unreadable token is **nobody** — `401`, never a `500`.
 - `issuer` and `audience` are checked when given; `user()` maps claims your own way.
+- A token that verified is trusted for 30 seconds, or until its `exp` if that is sooner, so a client
+  sending the same token does not pay for the signature check on every request. A token that failed
+  is never remembered.
 - Nothing is mounted: an app that runs its own login calls `sign()` in its route.
 - Reports `cookieBased: false`, so the CSRF checks stay off for bearer tokens.
 

@@ -66,7 +66,51 @@ function keyFor(options: JwtOptions) {
     )
   }
   const secret = new TextEncoder().encode(options.secret)
-  return () => secret
+  // imported once: handing jose the raw bytes imports a new key for every token it verifies
+  let imported: Promise<CryptoKey | Uint8Array> | undefined
+  return () => {
+    imported ??= crypto.subtle
+      .importKey('raw', secret, { name: 'HMAC', hash: 'SHA-256' }, false, ['verify'])
+      .catch(() => secret)
+    return imported
+  }
+}
+
+/** How long a verified token is taken on trust before it is verified again. */
+const VERIFIED_FOR_MS = 30_000
+/** Tokens remembered at most; past this the oldest is forgotten. */
+const MAX_VERIFIED = 10_000
+
+/**
+ * Tokens that verified, with when to stop trusting them: the token's own `exp`, or 30 seconds after
+ * it was verified, whichever comes first. Only a token that passed every check is kept, so a forged
+ * or expired one is checked in full each time. The 30 seconds are within what a JWKS key is cached
+ * for anyway (jose keeps a key set for 10 minutes), so a removed key is honoured no longer than it
+ * was before.
+ */
+function verifiedTokens() {
+  const verified = new Map<string, { payload: Claims; until: number }>()
+  return {
+    get(token: string): Claims | undefined {
+      const found = verified.get(token)
+      if (!found) return undefined
+      if (Date.now() < found.until) return found.payload
+      verified.delete(token)
+      return undefined
+    },
+    set(token: string, payload: Claims): void {
+      const now = Date.now()
+      const until = Math.min(now + VERIFIED_FOR_MS, (payload.exp as number) * 1000)
+      if (!(until > now)) return
+      if (verified.size >= MAX_VERIFIED) {
+        for (const [key, entry] of verified) {
+          if (entry.until <= now) verified.delete(key)
+        }
+        if (verified.size >= MAX_VERIFIED) verified.delete(verified.keys().next().value as string)
+      }
+      verified.set(token, { payload, until })
+    },
+  }
 }
 
 /**
@@ -89,6 +133,7 @@ export function jwt(options: JwtOptions) {
   const key = keyFor(options)
   const toUser = options.user ?? defaultUser
   const readToken = options.token ?? bearer
+  const verified = verifiedTokens()
   return definePlugin({
     name: 'jwt',
     temenos: '^0',
@@ -98,17 +143,28 @@ export function jwt(options: JwtOptions) {
         async getSession(request) {
           const token = readToken(request)
           if (!token) return null
+          let payload = verified.get(token)
+          if (!payload) {
+            try {
+              const result = await jwtVerify(token, (await key()) as never, {
+                // pinned, so a token cannot choose a weaker algorithm; and it must expire
+                algorithms: options.jwks ? KEY_PAIR_ALGORITHMS : ['HS256'],
+                requiredClaims: ['exp'],
+                ...(options.issuer && { issuer: options.issuer }),
+                ...(options.audience && { audience: options.audience }),
+              })
+              payload = result.payload as Claims
+            } catch {
+              // an unreadable, expired or forged token is simply nobody, not a 500
+              return null
+            }
+            verified.set(token, payload)
+          }
+          // a copy per request, so a handler that changes its session changes no other request's
+          const claims = { ...payload }
           try {
-            const { payload } = await jwtVerify(token, key() as never, {
-              // pinned, so a token cannot choose a weaker algorithm; and it must expire
-              algorithms: options.jwks ? KEY_PAIR_ALGORITHMS : ['HS256'],
-              requiredClaims: ['exp'],
-              ...(options.issuer && { issuer: options.issuer }),
-              ...(options.audience && { audience: options.audience }),
-            })
-            return { user: toUser(payload as Claims), session: payload }
+            return { user: toUser(claims), session: claims }
           } catch {
-            // an unreadable, expired or forged token is simply nobody, not a 500
             return null
           }
         },
