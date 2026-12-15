@@ -190,11 +190,13 @@ export function definePlugin<
     const token = {}
 
     const starts = new WeakMap<Registry, Promise<void>>()
+    /** Registries this plugin has finished starting in: their requests skip the promise. */
+    const ready = new WeakSet<Registry>()
     const start = (registry: Registry): Promise<void> => {
       let started = starts.get(registry)
       if (!started) {
         const previous = registry.startQueue.catch(() => undefined)
-        started = previous.then(() => run(registry))
+        started = previous.then(() => run(registry)).then(() => void ready.add(registry))
         registry.startQueue = started
         starts.set(registry, started)
       }
@@ -253,9 +255,11 @@ export function definePlugin<
 
     // started by the first request (apps served through `handle`, tests) or by `listen`, whichever is first
     plugin = plugin
-      .onRequest(async () => {
+      // Not `async`: once started, a request passes without building a promise.
+      .onRequest(() => {
         const registry = currentRegistry()
-        if (registry) await start(registry)
+        if (!registry || ready.has(registry)) return
+        return start(registry).then(() => undefined)
       })
       .onStart(async (app) => {
         const registry = registryOf(app)

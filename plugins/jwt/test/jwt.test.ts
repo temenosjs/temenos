@@ -87,6 +87,72 @@ describe('@temenosjs/jwt', () => {
     expect(await (await call('/members/me', issued)).json()).toEqual({ id: 'u-7', role: 'admin' })
   })
 
+  describe('a verified token is remembered briefly, without weakening any check', () => {
+    const SECRET_BYTES = new TextEncoder().encode(SECRET)
+
+    it('a remembered token stops working the moment it expires', async () => {
+      const now = Math.floor(Date.now() / 1000)
+      const shortLived = await new SignJWT({ sub: 'u-1' })
+        .setProtectedHeader({ alg: 'HS256' })
+        .setExpirationTime(now + 2)
+        .sign(SECRET_BYTES)
+      expect((await call('/members/me', shortLived)).status).toBe(200)
+      expect((await call('/members/me', shortLived)).status).toBe(200)
+      await Bun.sleep((now + 2) * 1000 - Date.now() + 50)
+      expect((await call('/members/me', shortLived)).status).toBe(401)
+    })
+
+    it('a token that failed is checked in full again, never remembered', async () => {
+      const forged = await token({}, 'a-different-secret-that-is-long-enough-12345')
+      expect((await call('/members/me', forged)).status).toBe(401)
+      expect((await call('/members/me', forged)).status).toBe(401)
+    })
+
+    it('each request gets its own copy of the claims', async () => {
+      const seen: unknown[] = []
+      const mutating = createApp({ logger: { level: 'silent' } })
+        .use(jwt({ secret: SECRET }))
+        .use(
+          routes('/x').get('/', ({ user }) => {
+            seen.push((user as { role?: unknown }).role)
+            ;(user as { role?: unknown }).role = 'admin'
+            return 'ok'
+          }),
+        )
+      const t = await token({ role: 'member' })
+      const get = () =>
+        mutating.handle(
+          new Request('http://localhost/x/', { headers: { authorization: `Bearer ${t}` } }),
+        )
+      await get()
+      await get()
+      expect(seen).toEqual(['member', 'member'])
+    })
+
+    it('a user() that throws is nobody, also for a remembered token', async () => {
+      let fail = false
+      const flaky = createApp({ logger: { level: 'silent' } })
+        .use(
+          jwt({
+            secret: SECRET,
+            user: (claims) => {
+              if (fail) throw new Error('no')
+              return { id: String(claims.sub) }
+            },
+          }),
+        )
+        .use(routes('/x').get('/', ({ user }) => user.id))
+      const t = await token({})
+      const get = () =>
+        flaky.handle(
+          new Request('http://localhost/x/', { headers: { authorization: `Bearer ${t}` } }),
+        )
+      expect((await get()).status).toBe(200)
+      fail = true
+      expect((await get()).status).toBe(401)
+    })
+  })
+
   describe('options', () => {
     it('issuer and audience are checked', async () => {
       const strict = createApp({ logger: { level: 'silent' } })

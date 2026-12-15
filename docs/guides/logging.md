@@ -28,6 +28,15 @@ responses are logged at `error`, everything else at `info`. An unexpected error 
 `request failed` with the full error, so the stack is in the logs even though clients only see a
 generic 500.
 
+## When lines are written
+
+Outside tests, lines go to standard output once per turn of the event loop instead of one write
+per line: into a pipe (a container's log collector) that is the difference between about 2 and 6 µs
+per request. Lines stay whole and in order. An `error` line is written at once, together with
+everything before it, and whatever is still held when the process exits, a crash included, is
+written before it ends. Only a process killed outright (`SIGKILL`, out of memory) can lose the
+lines of its last turn. Under `NODE_ENV=test` every line is written as it is logged.
+
 ## What is hidden
 
 Logged values are copied and cleaned before they are written:
