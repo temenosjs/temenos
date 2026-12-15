@@ -371,6 +371,22 @@ export function emit<const Schema extends TSchema>(definition: EventDefinition<S
 export type Env<Schema extends TProperties> = Readonly<ReturnType<typeof t_2.Object<Schema>>['static']>;
 
 // @public
+export interface ErrorBody<Code extends string = string> {
+    // (undocumented)
+    code: Code;
+    // (undocumented)
+    details?: unknown;
+    // (undocumented)
+    error: string;
+    // (undocumented)
+    message: string;
+    // (undocumented)
+    requestId: string;
+    // (undocumented)
+    statusCode: number;
+}
+
+// @public
 export type ErrorEntry = readonly [
 status: number,
 message: string,
@@ -392,7 +408,6 @@ export type ErrorFactory<Code extends string, Status extends number> = {
 
 // Warning: (ae-forgotten-export) The symbol "Entries" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "Flatten" needs to be exported by the entry point index.d.ts
-// Warning: (ae-forgotten-export) The symbol "ErrorBody" needs to be exported by the entry point index.d.ts
 //
 // @public
 export type ErrorResponses<Input> = [Input] extends [undefined] ? Record<never, never> : {
@@ -1811,6 +1826,7 @@ export type SpanKind = 'server' | 'client' | 'internal' | 'consumer';
 export interface SpanOptions {
     // (undocumented)
     attributes?: SpanAttributes;
+    headers?: Headers;
     kind?: SpanKind;
 }
 

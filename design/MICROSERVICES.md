@@ -7,8 +7,8 @@
 > frameworks in code, docs or examples.
 >
 > **M0 spikes ran early (2026-12-14, research only):** every [VERIFY] below is answered in
-> `design/MICROSERVICES-M0.md`, with proposed ADR-097 to ADR-103. Changes they suggest are noted
-> inline as *M0:*; API changes stay proposed until the owner approves them.
+> `design/MICROSERVICES-M0.md`, with ADR-097 to ADR-103. The owner accepted them and answered the
+> §19 decisions on 2026-12-15. Changes from the spikes are noted inline as *M0:*.
 
 ---
 
@@ -212,8 +212,10 @@ export const BorrowSaga = defineSaga('borrow-book', {
   input: t.Object({ memberId: t.String(), bookId: t.String() }),
   steps: [
     { name: 'check-member', run: ({ memberId }) => members.standing(memberId) },
-    { name: 'reserve-copy', run: (i) => send(ReserveCopy, i), undo: (i) => send(ReleaseCopy, i), waitFor: CopyReserved },
-    { name: 'create-loan',  run: (i) => loanService.create(i), undo: (i, r) => loanService.cancel(r.loanId) },
+    { name: 'reserve-copy', run: (i, ctx) => send(ReserveCopy, i, { id: ctx.key }),
+      undo: (i, _r, ctx) => send(ReleaseCopy, i, { id: ctx.key }), waitFor: CopyReserved },
+    { name: 'create-loan',  run: (i, ctx) => loanService.create(i, { idempotencyKey: ctx.key }),
+      undo: (i, r) => loanService.cancel(r.loanId) },
   ],
   timeout: '2m',
 })
@@ -266,7 +268,8 @@ createApp()
 
 - One public entry point, CORS and rate limits in one place, internal routes never exposed.
 - **Combined API docs**: merges every service's OpenAPI into one `/docs`.
-- **Combined typed client**: the frontend gets one Eden-style client over all services
+- **Combined typed client**: the frontend gets one Eden-style client over all services, typed by
+  `SystemClient<{ catalog: CatalogApp, loans: LoansApp, … }>` from `temenos/services`
   *M0 (ADR-103): verified with a type-level composition of the `App` types; ops and `internal`
   routes must be dropped from it.*
 - Systems may skip the gateway and expose services directly, or use any reverse proxy.
@@ -375,11 +378,11 @@ add events/commands/sagas, how to extract).
 
 | Where | Additions |
 |---|---|
-| `temenos` | `event(..., { version })` option; `command`, `send`, `handle`; `defineSaga`; `readModel` |
-| `temenos/services` | `service<App>(name)` |
+| `temenos` | `event(..., { version })` option; `command`, `send`, `handle`; `defineSaga` (steps get `ctx.key`, ADR-102); `readModel`; `ErrorBody` type (ADR-097, shipped early) |
+| `temenos/services` | `service<App>(name)`; `SystemClient<{ …services }>` type (ADR-103, with the gateway) |
 | `temenos/workspace` | `defineWorkspace` |
 | `temenos/testing` | `testSystem`, broker/service/saga fakes, fault helpers, broker contract suite |
-| Contracts | `Broker`; optional members on `Tracing` (not a second tracing contract, API-REVIEW §9) |
+| Contracts | `Broker`; `SpanOptions.headers` on `Tracing` (ADR-101, shipped early; not a second tracing contract, API-REVIEW §9) |
 | Plugins | new: `@temenosjs/broker-postgres`, `@temenosjs/nats`, `@temenosjs/gateway`; later `@temenosjs/kafka`. Extended: `@temenosjs/opentelemetry` (broker spans); later `@temenosjs/rabbitmq` (`Broker`) |
 
 `emit`, `on`, `job`, `queue`, `routes`, `errors` keep their 1.0 signatures.
@@ -403,8 +406,8 @@ Run early as research on 2026-12-14; results in `design/MICROSERVICES-M0.md`.
 - [x] Trace context through HTTP and message headers with OpenTelemetry on Bun (ADR-101)
 - [x] Saga state persistence and resume after crash (ADR-102)
 - [x] Gateway: combining several services' Eden types into one client (ADR-103)
-- [ ] ADR per spike (done, all proposed); owner approval for the API changes in ADR-097, 101, 102, 103
-**Exit:** every [VERIFY] resolved (done); the owner's §19 decisions and API approvals are still open.
+- [x] ADR per spike; owner approved the API changes (ADR-097, 101, 102, 103) on 2026-12-15
+**Exit:** every [VERIFY] resolved. Done.
 
 **M1 — Workspace and typed HTTP**
 - [ ] `defineWorkspace`, `tmn new system`, `tmn gen service`
@@ -442,25 +445,27 @@ poison message lands in DLQ and can be retried; both brokers pass the contract s
 - [ ] Broker credentials/permissions generation
 - [ ] `@temenosjs/opentelemetry` traces through `Tracing`: traces across HTTP, broker, jobs, DB; `traceId` in logs
 - [ ] Message log redaction; optional payload encryption
-**Exit:** one trace covers gateway → loans → broker → notifications; a service can't publish to
+**Exit:** one trace covers caller → loans → broker → notifications; a service can't publish to
 another service's topic; PII absent from message logs.
 
 **M6 — Gateway and testing**
-- [ ] `@temenosjs/gateway`: routing, auth at edge, rate limits, merged OpenAPI, combined client
+- [ ] `@temenosjs/gateway`: routing, auth at edge, rate limits, merged OpenAPI, combined client (after the first microservices release, §19)
 - [ ] `testSystem`, service fakes, saga runner, fault helpers
 **Exit:** fixture system tested end to end in one process; fault tests pass.
 
 **M7 — Deployment, extraction, docs, release**
-- [ ] `tmn build --all`, `tmn gen infra --target compose|k8s` (probes, HPA, migration jobs, secret refs)
+- [ ] `tmn build --all`, `tmn gen infra --target compose` (probes, migration jobs, secret refs); `--target k8s` in a later 1.x (§19)
 - [ ] `tmn extract` with boundary checks, bridge and data migration plan
 - [ ] Docs: "Splitting into services" guide, messaging, sagas, contracts, deployment; AI kit skill
 - [ ] Release as 1.x minor with the owner's approval
 **Exit:** fixture monolith → `tmn extract` → two services → generated compose stack runs and
 passes the system tests; docs and AI kit updated.
 
-## 19. Decisions for the owner
+## 19. Owner decisions (answered 2026-12-15)
 
-1. First production broker: **NATS JetStream** (recommended) — or Kafka/RabbitMQ first?
-2. Ship `@temenosjs/gateway` in the first microservices release, or later?
-3. Kubernetes generator in M7, or compose only at first?
-4. Default retry/timeout numbers above — accept or change?
+1. First production broker: **NATS JetStream** (server 2.12+, ADR-098). Kafka and RabbitMQ later.
+2. `@temenosjs/gateway` ships **later**, not in the first microservices release. M6 builds the
+   testing half first; the gateway and `SystemClient` follow.
+3. **Compose only** in M7. The Kubernetes generator comes in a later 1.x release.
+4. Default numbers **kept**: HTTP call timeout 3 s, bulkhead 100 concurrent calls per target,
+   5 message retries with exponential backoff before the DLQ, Postgres broker retention 7 days.

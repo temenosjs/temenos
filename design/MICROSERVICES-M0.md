@@ -2,7 +2,9 @@
 
 > Research for `design/MICROSERVICES.md` §18 M0, run early (2026-12-14) at the owner's request,
 > as research only: no framework code changed, nothing published. The four §19 owner decisions
-> are still open. Each spike has a proposed ADR (ADR-097 to ADR-103) in `design/DECISIONS.md`.
+> were open then. Each spike has an ADR (ADR-097 to ADR-103) in `design/DECISIONS.md`. **Update
+> 2026-12-15:** the owner accepted all seven ADRs and answered §19 (NATS first, gateway later,
+> Compose only in M7, default numbers kept). `ErrorBody` and `SpanOptions.headers` shipped early.
 
 **Setup.** One 4-core cloud container (not the dedicated benchmark box), Bun 1.4.4, TypeScript
 7.0.2, Elysia 1.4.32, Eden 1.4.9, Postgres 17.12 and NATS 2.15.3 in Docker on the same machine,

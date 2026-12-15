@@ -30,6 +30,7 @@ Verdicts:
 | `defineEnv`, `Env`, `DefineEnvOptions` | keep | DESIGN §6 |
 | `routes`, `RoutesOptions`, `t` | keep | DESIGN §7. Route options are macros, an open set: a later `bare` option (perf report) is additive |
 | `Duration`, `Size`, `CacheOptions`, `ErrorResponses`, `ErrorsInput` | keep | A plugin's own `.d.ts` has to name these (ADR-031) |
+| `ErrorBody` | add (ADR-097, after the review) | `ErrorResponses` names it, so a `.d.ts` of routes that use `errors` could not be written without it |
 | `errors`, `ErrorEntry`, `ErrorFactory`, `HttpException`, `HttpExceptionOptions`, `HttpStatus`, the 21 `*Exception` classes | keep | DESIGN §9. A `TooManyRequestsException` (429 is already in `HttpStatus`) can be added later |
 | `event`, `emit`, `on`, `EventDefinition`, `ListenerOptions` | keep | DESIGN §13. Microservices §16 needs `event(name, schema, { version })` and an `emit` option `alsoAs`. Both are a new optional last argument, so they are additive |
 | `job`, `cron`, `queue`, `JobDefinition`, `JobOptions`, `CronDefinition`, `CronOptions`, `QueueAddOptions`, `JobRetry` | keep | DESIGN §13 |
