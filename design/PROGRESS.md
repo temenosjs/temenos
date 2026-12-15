@@ -228,14 +228,15 @@ Design: `design/MICROSERVICES.md` (§18 phases, §19 owner decisions). All addit
 Same workflow as the core build: tests first, fixtures only, quality gates, changesets, ADRs.
 
 **M0 — Spikes**
-- [ ] Eden types across workspace packages (service A imports B's `App` type): type-check time and correctness
-- [ ] NATS JetStream semantics vs the Broker contract (consumer groups, ack, redelivery, ordering, DLQ) [VERIFY]
-- [ ] Postgres broker throughput and latency on the benchmark machine
-- [ ] Outbox relay design: polling vs LISTEN/NOTIFY; publish latency; behavior when the broker is down
-- [ ] Trace context through HTTP and message headers with OpenTelemetry on Bun [VERIFY]
-- [ ] Saga state persistence and resume after crash
-- [ ] Gateway: combining several services' Eden types into one client [VERIFY]
-- [ ] ADR per spike; update this document (owner approval for API changes)
+Spikes run early as research (owner, 2026-12-14): `design/MICROSERVICES-M0.md`, ADR-097 to ADR-103 (proposed).
+- [x] Eden types across workspace packages (service A imports B's `App` type): type-check time and correctness
+- [x] NATS JetStream semantics vs the Broker contract (consumer groups, ack, redelivery, ordering, DLQ)
+- [x] Postgres broker throughput and latency (cloud container; re-run on the benchmark machine before M2 sign-off)
+- [x] Outbox relay design: polling vs LISTEN/NOTIFY; publish latency; behavior when the broker is down
+- [x] Trace context through HTTP and message headers with OpenTelemetry on Bun
+- [x] Saga state persistence and resume after crash
+- [x] Gateway: combining several services' Eden types into one client
+- [ ] ADR per spike (written, proposed); owner approval for API changes (ADR-097, 101, 102, 103)
 **Exit:** every [VERIFY] resolved.
 
 **M1 — Workspace and typed HTTP**
@@ -592,6 +593,7 @@ restarts with an edited value; a `tmn build` bundle contains no devtools code.
 - 2026-12-12: **Phase 7 closed (owner's decision, on one agent run).** Current phase: 8. Carried forward: the second agent evaluation (so "works with any agent" is unproven beyond Claude Code); official `@temenos/*` plugins ship no skills; `tmn ai update` does not remove skills of a package taken out by hand; `tmn doctor` does not flag an out-of-date kit; `db_migrate` over MCP has no non-local guard; the `wrk` benchmark re-run. First task: the docs site per the `temenos-docs` skill.
 - 2026-12-14: `tmn new` writes a `Dockerfile` and `.dockerignore` (ADR-091, AUDIT O3); `bun run docker:smoke` builds and runs one in CI. Deployment guide has a Docker section.
 - 2026-12-14: Added the Microservices (1.x) section (M0–M7 from `design/MICROSERVICES.md`) and ADR-092 (proposed). Blocked until 1.0 is published and the owner answers the four §19 decisions. Next task is unchanged: `0.1.0` on `next`.
+- 2026-12-14: Ran the seven M0 spikes early, as research only (owner asked); no framework code changed. Every [VERIFY] answered: `design/MICROSERVICES-M0.md`, ADR-097 to ADR-103 (proposed). M1 still waits for 1.0 and the §19 decisions. Side finding for 0.3.0: `ErrorBody` is not exported, so declaration emit fails for exported routes that use `errors` (ADR-097).
 - 2026-12-14: `wrk` re-run of the full app done (design/BENCHMARKS.md, 2026-12-14): the full app costs about 14 µs over plain Elysia on an empty GET over a socket, over the < 10 µs budget; `info` request logs add about 4 µs more. Low-risk fixes gave +14 % GET and +18 % POST; the Redis and memcached plugins no longer leave a timer per command. Larger changes (route-time hooks, buffered log writes, JWT verify cache) are proposals for the owner.
 - 2026-12-14: Devtools capability report (`design/DEVTOOLS.md`): env introspection partial, top-level commands and `tmn dev` hooks missing, no restart. ADR-093 (`describeEnv`) and ADR-094 (project tools), accepted for 0.2.0, before the 1.0 freeze. Added the Devtools section (D0–D2).
 - 2026-12-14: Devtools D0 and D1 done: `describeEnv`, project `tools` with `defineTool` and `tmn dev` restart (ADR-093/094) in `temenos`; `@temenosjs/devtools` v0.1 (`tmn env`, `.env.local` writer, dashboard, safeguards). Every safeguard in DEVTOOLS.md §5.4 has a test; `plugins/devtools/test/dev-e2e.test.ts` edits a value through the dashboard of a real `tmn dev` and sees the restarted app serve it; a `tmn build` bundle has no devtools code. Found and fixed on the way: `tmn` passed the dotenv values it loaded itself to the app as shell variables, so a restarted app kept old values. Next: D2 release.

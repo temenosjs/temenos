@@ -1,0 +1,21 @@
+PASS  groups: every service group gets every message  {"billing":200,"notifications":200}
+PASS  groups: instances of one group split the work, no duplicates  {"instance1":100,"instance2":100}
+PASS  nak(300ms): redelivered after the delay  {"gapMs":301}
+PASS  nak: deliveryCount 1 then 2  {"counts":[1,2]}
+PASS  ack_wait 1s: unacked message is redelivered  {"gapMs":1002}
+PASS  max_deliver 4: delivered exactly 4 times  {"deliveries":4}
+PASS  nak() without delay: backoff NOT applied (redelivers at once)  {"gapsMs":[1,0,0]}
+PASS  MAX_DELIVERIES advisory published with the stream seq  [{"type":"io.nats.jetstream.advisory.v1.max_deliver","id":"dXVjuzQRCikFutn3JU3sJS","timestamp":"2026-12-14T17:33:11.525850566Z","stream":"EV4","consumer":"g","stream_seq":1,"deliveries":4}]
+PASS  advisory-driven copy to a DLQ stream works  {"dlqMessages":1}
+PASS  no ack + backoff [200,400,800]: redeliveries follow the backoff  {"gapsMs":[201,401,801]}
+PASS  client backoff nak(100,200,400) then DLQ + term()  {"gapsMs":[102,201,402],"dlqMessages":2}
+PASS  Nats-Msg-Id: second publish is flagged duplicate and not stored  {"first":false,"second":true,"stored":1}
+PASS  ordering a) shared consumer, 2 instances: per-key order broken (expected)  {"handled":160,"outOfOrder":3}
+PASS  ordering b) partitioned + max_ack_pending 1: per-key order kept  {"handled":160,"outOfOrder":0,"perPartition":[40,40,40,40],"ms":177}
+PASS  ordering b) each key always maps to one partition  {"k1":[1],"k3":[3],"k5":[1],"k0":[2],"k2":[0],"k7":[3],"k6":[0],"k4":[2]}
+PASS  pinned_client: one instance gets every message  {"a":50,"b":0}
+PASS  pinned_client: the other instance takes over after the pin times out  {"a":50,"b":10,"takeoverMs":2003}
+PASS  scheduled publish: delivered ~1.5s later (server 2.12+)  {"delayMs":1501}
+PASS  headers: traceparent arrives unchanged  {"got":"00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"}
+PASS  ping: nc.rtt()  {"rttMs":1}
+server 2.15.3, 0 failed

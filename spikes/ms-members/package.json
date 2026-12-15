@@ -1,0 +1,12 @@
+{
+  "name": "@spike-ms/members",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/app.ts"
+  },
+  "dependencies": {
+    "temenos": "workspace:*",
+    "elysia": "1.4.32"
+  }
+}

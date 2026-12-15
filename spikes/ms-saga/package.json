@@ -1,0 +1,8 @@
+{
+  "name": "spike-ms-saga",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "postgres": "4.3.0"
+  }
+}

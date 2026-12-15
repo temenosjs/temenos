@@ -5,6 +5,10 @@
 > **[VERIFY]** must be confirmed with a spike before building on them. Examples use the library
 > domain (catalog, members, loans, notifications, billing). Never mention or compare with other
 > frameworks in code, docs or examples.
+>
+> **M0 spikes ran early (2026-12-14, research only):** every [VERIFY] below is answered in
+> `design/MICROSERVICES-M0.md`, with proposed ADR-097 to ADR-103. Changes they suggest are noted
+> inline as *M0:*; API changes stay proposed until the owner approves them.
 
 ---
 
@@ -135,6 +139,8 @@ What the framework does underneath:
   message isn't handled twice. Handler + inbox record run in one transaction.
 - **Retries** with exponential backoff (default 5 attempts), then the **dead-letter queue** (§9).
 - **Ordering**: per `key` (default: the first id field, e.g. `loanId`) when the broker supports it.
+  *M0 (ADR-098, ADR-100): ordering costs a serial consumer per partition, so make it opt-in per
+  event; it holds for writes the application serializes per key.*
 - **Envelope**: id, type, version, occurredAt, source service, requestId, trace context, actor.
 - Events not exported from `packages/contracts` stay in-process (module-internal events).
 
@@ -174,8 +180,8 @@ All providers pass the shared broker contract suite (`temenos/testing/contracts`
 
 | Plugin | When | Notes |
 |---|---|---|
-| `@temenosjs/broker-postgres` | Small systems, local dev, tests | No new infrastructure: uses Postgres (pg-boss/LISTEN-NOTIFY based) [VERIFY throughput] |
-| `@temenosjs/nats` | **Default for production** | NATS JetStream: durable streams, consumer groups, ordering by subject, light to run [VERIFY APIs] |
+| `@temenosjs/broker-postgres` | Small systems, local dev, tests | No new infrastructure: uses Postgres. *M0 (ADR-099): own tables + LISTEN/NOTIFY, not pg-boss; ~1,000 events/s, p99 17 ms* |
+| `@temenosjs/nats` | **Default for production** | NATS JetStream: durable streams, consumer groups, ordering by subject, light to run. *M0 (ADR-098): every contract member maps; server 2.12+* |
 | `@temenosjs/kafka` | High-volume event streams, long retention | Later |
 | `@temenosjs/rabbitmq` | Teams already on RabbitMQ | Later: the existing plugin (today a `Queue` provider) also implements `Broker`; no second RabbitMQ package |
 
@@ -216,7 +222,8 @@ await BorrowSaga.start({ memberId, bookId })
 
 - State persisted in the owning service's `sagas` table; survives restarts.
 - On failure or timeout, completed steps' `undo` run in reverse order.
-- Each step is idempotent (step id + saga id), retried with backoff.
+- Each step is idempotent (step id + saga id), retried with backoff. *M0 (ADR-102): a resumed
+  step runs again, so `run`/`undo` get a `ctx.key` to use as the idempotency key.*
 - `tmn sagas list|show <id>` for running/failed sagas.
 
 ### 6.4 Migrations across services
@@ -260,7 +267,8 @@ createApp()
 - One public entry point, CORS and rate limits in one place, internal routes never exposed.
 - **Combined API docs**: merges every service's OpenAPI into one `/docs`.
 - **Combined typed client**: the frontend gets one Eden-style client over all services
-  [VERIFY type composition across services].
+  *M0 (ADR-103): verified with a type-level composition of the `App` types; ops and `internal`
+  routes must be dropped from it.*
 - Systems may skip the gateway and expose services directly, or use any reverse proxy.
 
 ## 9. Operations and resilience
@@ -268,6 +276,8 @@ createApp()
 - **Tracing**: the existing `@temenosjs/opentelemetry` plugin, extended to trace broker messages
   through the existing `Tracing` contract (optional members only; API-REVIEW §9) (it already traces requests, `http` calls,
   transactions and jobs) — trace context in message headers. Logs include `traceId`.
+  *M0 (ADR-101): `emit` saves the context with the outbox row; consumers continue it through an
+  optional `SpanOptions.headers` (not `startRequest`, whose `enterWith` leaks between messages).*
 - **Health**: `/ready` includes the broker connection and outbox backlog;
   `/metrics` adds outbox lag, consumer lag, DLQ size, retry counts, circuit breaker state.
 - **Dead-letter queue**: `tmn dlq list|show|retry|discard`; alerts via metrics.
@@ -385,15 +395,16 @@ UI (a later `@temenosjs/devtools` panel, `design/DEVTOOLS.md` §6, with its own 
 Same workflow as the core build: tests first, fixtures only, quality gates, changesets, ADRs.
 
 **M0 — Spikes**
-- [ ] Eden types across workspace packages (service A imports B's `App` type): type-check time and correctness
-- [ ] NATS JetStream semantics vs the Broker contract (consumer groups, ack, redelivery, ordering, DLQ) [VERIFY]
-- [ ] Postgres broker throughput and latency on the benchmark machine
-- [ ] Outbox relay design: polling vs LISTEN/NOTIFY; publish latency; behavior when the broker is down
-- [ ] Trace context through HTTP and message headers with OpenTelemetry on Bun [VERIFY]
-- [ ] Saga state persistence and resume after crash
-- [ ] Gateway: combining several services' Eden types into one client [VERIFY]
-- [ ] ADR per spike; update this document (owner approval for API changes)
-**Exit:** every [VERIFY] resolved.
+Run early as research on 2026-12-14; results in `design/MICROSERVICES-M0.md`.
+- [x] Eden types across workspace packages (service A imports B's `App` type): type-check time and correctness (ADR-097)
+- [x] NATS JetStream semantics vs the Broker contract (consumer groups, ack, redelivery, ordering, DLQ) (ADR-098)
+- [x] Postgres broker throughput and latency (cloud container, not the benchmark box) (ADR-099)
+- [x] Outbox relay design: polling vs LISTEN/NOTIFY; publish latency; behavior when the broker is down (ADR-100)
+- [x] Trace context through HTTP and message headers with OpenTelemetry on Bun (ADR-101)
+- [x] Saga state persistence and resume after crash (ADR-102)
+- [x] Gateway: combining several services' Eden types into one client (ADR-103)
+- [ ] ADR per spike (done, all proposed); owner approval for the API changes in ADR-097, 101, 102, 103
+**Exit:** every [VERIFY] resolved (done); the owner's §19 decisions and API approvals are still open.
 
 **M1 — Workspace and typed HTTP**
 - [ ] `defineWorkspace`, `tmn new system`, `tmn gen service`

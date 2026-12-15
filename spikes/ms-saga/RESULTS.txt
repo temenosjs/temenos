@@ -1,0 +1,7 @@
+PASS  happy path: waits for the event, then finishes  {"effects":["member checked","copy reserved","loan created"],"runs":["check-member:run","reserve-copy:run","create-loan:run"]}
+PASS  failure: compensates in reverse order  {"effects":["member checked","copy reserved","copy released"]}
+PASS  timeout: waiting saga compensated, late event ignored  {"effects":["member checked","copy reserved","copy released"]}
+PASS  crash mid-step: resumed by another process, side effect once  {"effects":["member checked","copy reserved","loan created"],"runs":["check-member:run","reserve-copy:run","create-loan:run","create-loan:run"],"resumedAfterMs":2000}
+PASS  crash during compensation: finished by another process, undo effect once  {"effects":["member checked","copy reserved","copy released"],"runs":["check-member:run","reserve-copy:run","create-loan:run","reserve-copy:undo","reserve-copy:undo"]}
+PASS  two sweepers: every saga driven once (no step run twice)  {"sagas":20,"duplicateRuns":0}
+0 failed

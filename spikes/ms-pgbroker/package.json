@@ -1,0 +1,11 @@
+{
+  "name": "spike-ms-pgbroker",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "pg-boss": "12.42.0",
+    "postgres": "4.3.0",
+    "@nats-io/transport-node": "3.5.0",
+    "@nats-io/jetstream": "3.5.0"
+  }
+}

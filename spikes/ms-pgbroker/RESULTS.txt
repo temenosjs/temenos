@@ -1,0 +1,20 @@
+table(batch 50)      burst  5000 events x 3 groups: publish 1685/s, handled 15000/15000 in 2.98s = 5037 deliveries/s
+table(batch 50)      burst  5000 events, batched publish: publish 27531/s, handled 15000/15000 in 0.35s = 42932 deliveries/s
+table(batch 50)      steady 200/s for 10s: delivered 6000/6000, latency ms p50 2 p95 3 p99 5 max 16
+table(batch 50)      burst  5000 events x 3 groups: publish 1639/s, handled 15000/15000 in 3.06s = 4900 deliveries/s
+table(batch 50)      burst  5000 events, batched publish: publish 25457/s, handled 15000/15000 in 0.34s = 43675 deliveries/s
+table(batch 50)      steady 1000/s for 10s: delivered 30000/30000, latency ms p50 4 p95 10 p99 17 max 49
+nats jetstream       burst  5000 events x 3 groups: publish 14577/s, handled 15000/15000 in 0.35s = 42472 deliveries/s
+nats jetstream       steady 1000/s for 10s: delivered 30000/30000, latency ms p50 0 p95 1 p99 2 max 8
+pg-boss(batch 50)    burst  5000 events x 3 groups: publish 274/s, handled 15000/15000 in 18.24s = 823 deliveries/s
+pg-boss(batch 50)    steady 200/s for 10s: delivered 6000/6000, latency ms p50 8 p95 15 p99 21 max 42
+INFO  relay poll 1000ms: commit->broker ms p50 556 p95 994 p99 1035 max 1042 (connections 2)
+INFO  relay poll 100ms: commit->broker ms p50 58 p95 105 p99 109 max 111 (connections 2)
+INFO  relay notify (+5s poll backstop): commit->broker ms p50 2 p95 4 p99 6 max 7 (connections 2)
+PASS  rollback: no message for rolled-back work  {"received":1}
+PASS  broker down (docker pause): every committed event reaches the broker once  {"outageMs":3791,"received":600,"expected":600,"relayErrors":1,"drainedMsAfterResume":2519}
+PASS  crash between publish and mark-sent: broker keeps one copy (Nats-Msg-Id)  {"publishCalls":21,"stored":20}
+INFO  two relays, SKIP LOCKED only, per-key locked writes: out-of-order per key 324/2000, published by relay 1002 / 998, 948ms
+INFO  advisory-lock leader, unlocked concurrent writes: out-of-order per key 152/2000, published by relay 182 / 1818, 851ms
+PASS  advisory-lock leader, per-key locked writes: per-key order kept at the broker  {"outOfOrder":0,"publishedBy":[810,1190],"ms":934}
+0 failed

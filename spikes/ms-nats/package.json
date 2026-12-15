@@ -1,0 +1,10 @@
+{
+  "name": "spike-ms-nats",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@nats-io/transport-node": "3.5.0",
+    "@nats-io/jetstream": "3.5.0",
+    "@nats-io/nats-core": "3.5.0"
+  }
+}
