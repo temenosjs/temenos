@@ -1,0 +1,13 @@
+{
+  "name": "spike-ms-otel",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/core": "^3.1.2",
+    "@opentelemetry/sdk-trace": "^3.1.2",
+    "@nats-io/transport-node": "3.5.0",
+    "@nats-io/jetstream": "3.5.0",
+    "@nats-io/nats-core": "3.5.0"
+  }
+}

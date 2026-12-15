@@ -1,0 +1,6 @@
+PASS  ALS on Bun: context survives await, timers, microtasks, Promise.all, fetch, setImmediate, emitters  {"afterAwait":true,"setTimeout":true,"microtask":true,"promiseAll":true,"afterFetch":true,"setImmediate":true,"eventEmitter":true}
+INFO  enterWith directly in a for-loop body: leaks into later iterations = true ([null,"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"])
+PASS  enterWith inside storage.run(ROOT, handler) per message: no leak  {"seenB":[null,null,null]}
+INFO  enterWith inside a plain async call per message: leak = true ([null,"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"], after bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)
+PASS  one trace: HTTP -> producer -> NATS headers -> consumer -> HTTP  {"spans":["publish loans.loan-created (PRODUCER)","POST /loans (SERVER)","GET /members/:id (SERVER)","GET members (CLIENT)","process loans.loan-created (CONSUMER)"],"traceIds":["0af7651916cd43dd8448eb211c80319c"],"parentChainOk":true,"rootParent":"b7ad6b7169203331"}
+0 failed
