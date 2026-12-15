@@ -8,8 +8,6 @@ import {
 } from './auth'
 import { encodePath, signedUrl } from './sign'
 
-export { signedUrl } from './sign'
-
 /** Thrown when Google Cloud Storage refuses a request. `retryable` is true for 408, 429 and 5xx. */
 export class GcsError extends Error {
   constructor(
@@ -141,5 +139,3 @@ export const gcs = definePlugin({
     })
   },
 })
-
-export { encodePath }

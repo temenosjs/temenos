@@ -34,13 +34,14 @@ export class CircuitOpenError extends ServiceUnavailableException {
   }
 }
 
-type State = 'closed' | 'open' | 'half-open'
+/** Where a breaker stands: `closed` (calls go through), `open` (calls fail fast), `half-open` (one trial call). */
+export type CircuitState = 'closed' | 'open' | 'half-open'
 
 /** A function guarded by `circuitBreaker()`: call it like the original. */
 export interface CircuitBreaker<Args extends unknown[], Result> {
   (...args: Args): Promise<Result>
   /** `'closed'` (calls go through), `'open'` (refused at once) or `'half-open'` (one trial call). */
-  readonly state: State
+  readonly state: CircuitState
   /** Close the circuit and forget the failures. */
   reset(): void
   /** @internal Runs another function under this circuit's state (the `breaker` option of `http`). */
@@ -91,12 +92,12 @@ export function circuitBreaker<Args extends unknown[], Result>(
   }
   const isFailure = options.isFailure ?? defaultIsFailure
 
-  let state: State = 'closed'
+  let state: CircuitState = 'closed'
   let openedAt = 0
   let trialRunning = false
   let failureTimes: number[] = []
 
-  const change = (next: State) => {
+  const change = (next: CircuitState) => {
     if (state === next) return
     state = next
     logger.warn(`circuit '${name}' is now ${next}`)

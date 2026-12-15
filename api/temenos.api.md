@@ -15,7 +15,7 @@ import { ExtractErrorFromHandle } from 'elysia';
 import { HTTPHeaders } from 'elysia';
 import { redirect } from 'elysia';
 import { Server } from 'elysia/universal/server';
-import type { Static } from '@sinclair/typebox';
+import { Static } from '@sinclair/typebox';
 import { StatusMap } from 'elysia';
 import { t as t_2 } from 'elysia';
 import { TInteger } from '@sinclair/typebox';
@@ -65,14 +65,14 @@ export class BadRequestException extends HttpException {
 export const cache: {
     get<T = unknown>(key: string): Promise<T | undefined>;
     set(key: string, value: unknown, options?: {
-        ttl?: number;
+        ttl?: Duration;
     }): Promise<void>;
     delete(key: string): Promise<void>;
     increment(key: string, options: {
-        ttl: number;
+        ttl: Duration;
     }): Promise<number>;
     wrap<T>(key: string, compute: () => T | Promise<T>, options?: {
-        ttl?: number;
+        ttl?: Duration;
     }): Promise<T>;
 };
 
@@ -135,8 +135,7 @@ export interface CircuitBreaker<Args extends unknown[], Result> {
     // @internal
     readonly guard: <T>(work: () => Promise<T>) => Promise<T>;
     reset(): void;
-    // Warning: (ae-forgotten-export) The symbol "State" needs to be exported by the entry point index.d.ts
-    readonly state: State;
+    readonly state: CircuitState;
 }
 
 // @public
@@ -158,6 +157,9 @@ export class CircuitOpenError extends ServiceUnavailableException {
     readonly name = "CircuitOpenError";
     readonly retryAfter: number;
 }
+
+// @public
+export type CircuitState = 'closed' | 'open' | 'half-open';
 
 // @public
 export class ConflictException extends HttpException {
@@ -291,10 +293,13 @@ export function currentUser(): AuthUser | null;
 // @public (undocumented)
 export const Database: Contract<"Database", DatabaseProvider>;
 
-// Warning: (ae-forgotten-export) The symbol "DatabaseOptions" needs to be exported by the entry point index.d.ts
-//
 // @public
 export function database<const Client extends object>(client: Client, options?: DatabaseOptions<Client>): Client;
+
+// @public
+export interface DatabaseOptions<Client extends object> {
+    replica?: Client;
+}
 
 // @public (undocumented)
 export interface DatabaseProvider {
@@ -483,7 +488,7 @@ export interface FlagDefinition<T extends FlagValue = FlagValue> {
     readonly name: string;
 }
 
-// @public (undocumented)
+// @public
 export const Flags: Contract<"Flags", FlagsProvider>;
 
 // @public
@@ -492,7 +497,7 @@ export const flags: {
     value<T extends FlagValue>(flag: FlagDefinition<T>, context?: FlagContext): Promise<T>;
 };
 
-// @public (undocumented)
+// @public
 export interface FlagsProvider {
     evaluate(name: string, context: FlagContext): Promise<FlagValue | undefined> | FlagValue | undefined;
 }
@@ -516,15 +521,24 @@ export class GoneException extends HttpException {
 }
 
 // @public
-export const http: {
-    get: (url: string, options?: HttpOptions) => Promise<HttpResponse>;
-    post: (url: string, options?: HttpOptions) => Promise<HttpResponse>;
-    put: (url: string, options?: HttpOptions) => Promise<HttpResponse>;
-    patch: (url: string, options?: HttpOptions) => Promise<HttpResponse>;
-    delete: (url: string, options?: HttpOptions) => Promise<HttpResponse>;
-    head: (url: string, options?: HttpOptions) => Promise<HttpResponse>;
-    create: (more: HttpClientOptions) => /*elided*/ any;
-};
+export const http: HttpClient;
+
+// @public
+export interface HttpClient {
+    create(more: HttpClientOptions): HttpClient;
+    // (undocumented)
+    delete(url: string, options?: HttpOptions): Promise<HttpResponse>;
+    // (undocumented)
+    get(url: string, options?: HttpOptions): Promise<HttpResponse>;
+    // (undocumented)
+    head(url: string, options?: HttpOptions): Promise<HttpResponse>;
+    // (undocumented)
+    patch(url: string, options?: HttpOptions): Promise<HttpResponse>;
+    // (undocumented)
+    post(url: string, options?: HttpOptions): Promise<HttpResponse>;
+    // (undocumented)
+    put(url: string, options?: HttpOptions): Promise<HttpResponse>;
+}
 
 // @public
 export interface HttpClientOptions extends HttpOptions {
@@ -766,7 +780,6 @@ export interface JobDefinition<Payload = unknown> {
 
 // @public
 export interface JobOptions {
-    // Warning: (ae-forgotten-export) The symbol "JobRetryOptions" needs to be exported by the entry point index.d.ts
     retry?: JobRetryOptions;
 }
 
@@ -775,6 +788,13 @@ export interface JobRetry {
     attempts: number;
     backoff: 'fixed' | 'exponential';
     delay: number;
+}
+
+// @public (undocumented)
+export interface JobRetryOptions {
+    attempts?: number;
+    backoff?: 'fixed' | 'exponential';
+    delay?: Duration;
 }
 
 // @public
@@ -814,19 +834,40 @@ export const mail: {
     queue<Schema extends TSchema>(message: PlainMail | TemplateMail<Schema>): Promise<void>;
 };
 
+// @public
+export interface MailAddressing {
+    // (undocumented)
+    from?: string;
+    // (undocumented)
+    replyTo?: string;
+    // (undocumented)
+    to: string | readonly string[];
+}
+
+// @public
+export interface MailMessage {
+    // (undocumented)
+    from?: string;
+    // (undocumented)
+    html?: string;
+    idempotencyKey?: string;
+    // (undocumented)
+    props?: Record<string, unknown>;
+    // (undocumented)
+    replyTo?: string;
+    // (undocumented)
+    subject: string;
+    // (undocumented)
+    template?: string;
+    // (undocumented)
+    text?: string;
+    // (undocumented)
+    to: string | readonly string[];
+}
+
 // @public (undocumented)
 export interface MailProvider {
-    send(message: {
-        to: string | readonly string[];
-        subject: string;
-        html?: string;
-        text?: string;
-        from?: string;
-        replyTo?: string;
-        idempotencyKey?: string;
-        template?: string;
-        props?: Record<string, unknown>;
-    }): Promise<{
+    send(message: MailMessage): Promise<{
         id?: string;
     } | undefined>;
 }
@@ -1037,10 +1078,8 @@ amount: TInteger;
 currency: TString;
 }>>;
 
-// Warning: (ae-forgotten-export) The symbol "Addressing" needs to be exported by the entry point index.d.ts
-//
 // @public
-export type PlainMail = Addressing & {
+export type PlainMail = MailAddressing & {
     subject: string;
     html?: string;
     text?: string;
@@ -1166,7 +1205,7 @@ export interface RateLimitOptions {
     per: Duration;
 }
 
-// @public (undocumented)
+// @public
 export const Realtime: Contract<"Realtime", RealtimeProvider>;
 
 // @public
@@ -1188,7 +1227,7 @@ export interface RealtimeMessage {
     };
 }
 
-// @public (undocumented)
+// @public
 export interface RealtimeProvider {
     publish(message: RealtimeMessage): Promise<void>;
     subscribe(channel: string, handler: (message: RealtimeMessage) => void): Promise<() => void | Promise<void>> | (() => void | Promise<void>);
@@ -1775,6 +1814,8 @@ export interface SpanOptions {
     kind?: SpanKind;
 }
 
+export { Static }
+
 // @public
 export const storage: {
     put(file: Blob | Uint8Array, options?: PutOptions): Promise<StoredObject>;
@@ -1782,13 +1823,13 @@ export const storage: {
     get(key: string): Promise<Blob | null>;
     delete(key: string): Promise<void>;
     signedUrl(key: string, options?: {
-        expiresIn?: number;
+        expiresIn?: Duration;
     }): Promise<string>;
     presignUpload(options?: {
         folder?: string;
         contentType?: string;
         maxSize?: Size;
-        expiresIn?: number;
+        expiresIn?: Duration;
     }): Promise<{
         key: string;
         url: string;
@@ -1844,7 +1885,7 @@ export interface StoredObject {
 
 // @public
 export interface StreamOptions {
-    heartbeat?: number;
+    heartbeat?: Duration;
 }
 
 // @public
@@ -1853,7 +1894,7 @@ export const t: typeof t_2 & {
 };
 
 // @public
-export type TemplateMail<Schema extends TSchema = TSchema> = Addressing & {
+export type TemplateMail<Schema extends TSchema = TSchema> = MailAddressing & {
     template: MailTemplate<Schema>;
     props: Static<Schema>;
     subject?: string;
@@ -1919,18 +1960,14 @@ export class UnsupportedMediaTypeException extends HttpException {
 }
 
 // @public
-export function verifyWebhook(provider: WebhookProvider, secret: string | readonly string[], options?: WebhookOptions): WebhookGuard;
+export function verifyWebhook(provider: WebhookProvider, secret: string | readonly string[] | (() => string | readonly string[]), options?: WebhookOptions): WebhookGuard;
 
 // @public
 export interface WebhookGuard {
-    // Warning: (ae-forgotten-export) The symbol "ReplayStore" needs to be exported by the entry point index.d.ts
-    //
     // @internal (undocumented)
-    readonly check: (headers: Headers, body: Uint8Array, shared?: ReplayStore) => string | Promise<string>;
+    readonly [guardBrand]: true;
     // (undocumented)
     readonly provider: WebhookProvider;
-    // @internal (undocumented)
-    readonly release: (key: string, shared?: ReplayStore) => void | Promise<void>;
 }
 
 // @public

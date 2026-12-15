@@ -8,9 +8,6 @@ import { default as default_2 } from 'elysia';
 import { PluginMeta } from 'temenos';
 
 // @public
-export const encodePath: (key: string) => string;
-
-// @public
 export const gcs: (options?: Partial<{
     bucket: string;
     publicRead: boolean;
@@ -54,12 +51,6 @@ export class GcsError extends Error {
     // (undocumented)
     readonly status: number;
 }
-
-// Warning: (ae-forgotten-export) The symbol "ServiceAccount" needs to be exported by the entry point index.d.ts
-// Warning: (ae-forgotten-export) The symbol "SignOptions" needs to be exported by the entry point index.d.ts
-//
-// @public
-export function signedUrl(account: ServiceAccount, options: SignOptions): Promise<string>;
 
 // (No @packageDocumentation comment for this package)
 

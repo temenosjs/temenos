@@ -1,8 +1,7 @@
 import { type Channel, type ChannelModel, type ConfirmChannel, connect } from 'amqplib'
 import { definePlugin, type JobRetry, Queue, t } from 'temenos'
+import { retryDelayMs, TIERS } from './retry'
 
-/** Waiting times of the delay queues, in ms. A delayed message hops through them until it is due. */
-export const TIERS = [1_000, 5_000, 30_000, 120_000, 600_000, 3_600_000, 21_600_000, 86_400_000]
 /** A message due in less than this is delivered now. */
 const IMMEDIATE_MS = 250
 
@@ -34,11 +33,6 @@ interface State {
 }
 
 const states = new WeakMap<object, State>()
-
-/** Seconds a retry waits: `delay`, then the same again (fixed) or doubled each time (exponential). */
-export function retryDelayMs(retry: JobRetry, attempt: number): number {
-  return (retry.backoff === 'exponential' ? retry.delay * 2 ** (attempt - 1) : retry.delay) * 1000
-}
 
 /**
  * Runs `job()`s on RabbitMQ: durable queues, delayed jobs, retries, and a job spread over every

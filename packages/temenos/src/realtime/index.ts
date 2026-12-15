@@ -1,6 +1,7 @@
 import type { Static, TSchema } from '@sinclair/typebox'
 import { Value } from '@sinclair/typebox/value'
 import { currentTenant, currentUser } from '../context'
+import { type Duration, toMilliseconds } from '../duration'
 import { TemenosConfigError } from '../errors/config-error'
 import { Realtime, type RealtimeMessage, type RealtimeProvider } from '../plugins/contracts'
 import { currentRegistry, getProvider, type Registry, warnPerInstance } from '../plugins/registry'
@@ -46,8 +47,8 @@ export interface PublishOptions {
 
 /** Options of `realtime.stream`. */
 export interface StreamOptions {
-  /** Seconds between keep-alive comments that stop proxies closing a quiet stream. Default 15. */
-  heartbeat?: number
+  /** Time between keep-alive comments that stop proxies closing a quiet stream (seconds or `'15s'`). Default 15 seconds. */
+  heartbeat?: Duration
 }
 
 interface Open {
@@ -147,7 +148,7 @@ export const realtime = {
     options: StreamOptions = {},
   ): Promise<Response> {
     const { registry, provider } = providerOf('stream')
-    const heartbeat = (options.heartbeat ?? 15) * 1000
+    const heartbeat = toMilliseconds(options.heartbeat ?? 15, 'realtime.stream() heartbeat')
     if (!(heartbeat >= 1000)) {
       throw new TemenosConfigError('realtime.stream(): heartbeat is 1 second or more.')
     }

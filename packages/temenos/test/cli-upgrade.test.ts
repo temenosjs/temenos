@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from 'bun:test'
-import { existsSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { unifiedDiff } from '../src/cli/diff'
@@ -9,6 +9,11 @@ import { GENERATED, read, scaffold, tmn } from './helpers/scaffold'
 type Json = any
 let counter = 0
 const stamp = Date.now().toString(36)
+// the codemods the package ships: `tmn new` records them all as done
+const SHIPPED = readdirSync(join(import.meta.dir, '../codemods'))
+  .filter((f) => f.endsWith('.ts'))
+  .map((f) => f.slice(0, -3))
+  .sort()
 
 afterAll(async () => {
   await rm(GENERATED, { recursive: true, force: true })
@@ -86,7 +91,7 @@ describe('unifiedDiff()', () => {
 describe('tmn new', () => {
   it('writes the lock file: a new app has nothing left to upgrade', async () => {
     const dir = await bare()
-    expect(JSON.parse(await read(dir, 'temenos.lock.json'))).toEqual({ codemods: [] })
+    expect(JSON.parse(await read(dir, 'temenos.lock.json'))).toEqual({ codemods: SHIPPED })
   })
 })
 
@@ -128,7 +133,7 @@ describe('tmn upgrade', () => {
     })
     expect(preview.data.changes[0].diff).toContain('-export const go = () => borrow(1)')
     expect(await read(dir, 'src/loans.ts')).toContain('borrow(1)')
-    expect(JSON.parse(await read(dir, 'temenos.lock.json')).codemods).toEqual([])
+    expect(JSON.parse(await read(dir, 'temenos.lock.json')).codemods).toEqual(SHIPPED)
 
     const applied = await run(dir, 'upgrade', '--codemods', '--from', from, '--yes')
     expect(applied.data.applied).toBe(true)
@@ -136,10 +141,9 @@ describe('tmn upgrade', () => {
       '// fines apply\nexport const go = () => lend(1)\n',
     )
     expect(await read(dir, 'src/other.ts')).toBe('export const same = 1\n')
-    expect(JSON.parse(await read(dir, 'temenos.lock.json')).codemods).toEqual([
-      'add-fine-note',
-      'rename-borrow',
-    ])
+    expect(JSON.parse(await read(dir, 'temenos.lock.json')).codemods).toEqual(
+      [...SHIPPED, 'add-fine-note', 'rename-borrow'].sort(),
+    )
 
     // done: nothing pending, and a second run changes nothing
     const again = await run(dir, 'upgrade', '--codemods', '--from', from, '--yes')
@@ -157,7 +161,7 @@ describe('tmn upgrade', () => {
     expect(r.error.code).toBe('CODEMOD_FAILED')
     expect(r.error.message).toContain("codemod 'zz-broken' failed on")
     expect(await read(dir, 'src/loans.ts')).toContain('borrow(1)')
-    expect(JSON.parse(await read(dir, 'temenos.lock.json')).codemods).toEqual([])
+    expect(JSON.parse(await read(dir, 'temenos.lock.json')).codemods).toEqual(SHIPPED)
   })
 
   it('refuses a codemod file of the wrong shape, and leaves node_modules alone', async () => {

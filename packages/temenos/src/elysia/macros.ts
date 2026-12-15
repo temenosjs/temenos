@@ -7,7 +7,7 @@ import { BadRequestException, ForbiddenException } from '../errors'
 import { Auth } from '../plugins/contracts'
 import { currentRegistry, getProvider } from '../plugins/registry'
 import { type Size, toBytes } from '../size'
-import type { WebhookGuard } from '../webhook'
+import type { WebhookGuard, WebhookVerifier } from '../webhook'
 import { routeRateLimitDetail } from './rate-limit'
 import { setRequestTimeout } from './timeout'
 import { webhookState } from './webhook-state'
@@ -199,49 +199,52 @@ export const macros = new Elysia({ name: 'temenos:macros' }).macro({
    * route fails closed. A response of 400 or more after the signature passed releases the delivery,
    * so the provider's retry is not mistaken for a replay.
    */
-  webhook: (guard: WebhookGuard) => ({
-    resolve: () => ({ user: undefined as never }),
-    detail: { security: [], 'x-csrf': false, 'x-webhook': guard.provider } as never,
-    // the hooks are typed `never`: Elysia would otherwise fold their parameter and return types
-    // into the route's `body` and `user`
-    parse: (async ({ request }: { request: Request }) => {
-      const bytes = new Uint8Array(await request.arrayBuffer())
-      try {
+  webhook: (guard: WebhookGuard) => {
+    const verifier = guard as WebhookVerifier
+    return {
+      resolve: () => ({ user: undefined as never }),
+      detail: { security: [], 'x-csrf': false, 'x-webhook': guard.provider } as never,
+      // the hooks are typed `never`: Elysia would otherwise fold their parameter and return types
+      // into the route's `body` and `user`
+      parse: (async ({ request }: { request: Request }) => {
+        const bytes = new Uint8Array(await request.arrayBuffer())
+        try {
+          const shared = webhookState.shared()
+          webhookState.verified.set(request, {
+            key: await verifier.check(request.headers, bytes, shared),
+            release: (key) => verifier.release(key, shared),
+          })
+        } catch (error) {
+          // Elysia turns anything thrown from `parse` into a generic 400: keep the real 401 for `transform`
+          webhookState.rejected.set(request, error)
+          return ''
+        }
+        const text = new TextDecoder().decode(bytes)
+        if (!/json/i.test(request.headers.get('content-type') ?? '')) return text
+        try {
+          return JSON.parse(text)
+        } catch {
+          throw new BadRequestException('The body is not valid JSON')
+        }
+      }) as never,
+      transform: (async ({ request }: { request: Request }) => {
+        if (webhookState.rejected.has(request)) throw webhookState.rejected.get(request)
+        if (webhookState.verified.has(request)) return
+        // parse did not run (no body or no content type): nothing has read the body yet
+        const bytes = new Uint8Array(await request.arrayBuffer())
         const shared = webhookState.shared()
         webhookState.verified.set(request, {
-          key: await guard.check(request.headers, bytes, shared),
-          release: (key) => guard.release(key, shared),
+          key: await verifier.check(request.headers, bytes, shared),
+          release: (key) => verifier.release(key, shared),
         })
-      } catch (error) {
-        // Elysia turns anything thrown from `parse` into a generic 400: keep the real 401 for `transform`
-        webhookState.rejected.set(request, error)
-        return ''
-      }
-      const text = new TextDecoder().decode(bytes)
-      if (!/json/i.test(request.headers.get('content-type') ?? '')) return text
-      try {
-        return JSON.parse(text)
-      } catch {
-        throw new BadRequestException('The body is not valid JSON')
-      }
-    }) as never,
-    transform: (async ({ request }: { request: Request }) => {
-      if (webhookState.rejected.has(request)) throw webhookState.rejected.get(request)
-      if (webhookState.verified.has(request)) return
-      // parse did not run (no body or no content type): nothing has read the body yet
-      const bytes = new Uint8Array(await request.arrayBuffer())
-      const shared = webhookState.shared()
-      webhookState.verified.set(request, {
-        key: await guard.check(request.headers, bytes, shared),
-        release: (key) => guard.release(key, shared),
-      })
-    }) as never,
-    // a handler that returned an error status without throwing; thrown errors are released by the
-    // app's error handler, which runs before the response is sent
-    afterResponse: (({ request, set }: { request: Request; set: { status?: unknown } }) => {
-      if (typeof set.status === 'number' && set.status >= 400) webhookState.release(request)
-    }) as never,
-  }),
+      }) as never,
+      // a handler that returned an error status without throwing; thrown errors are released by the
+      // app's error handler, which runs before the response is sent
+      afterResponse: (({ request, set }: { request: Request; set: { status?: unknown } }) => {
+        if (typeof set.status === 'number' && set.status >= 400) webhookState.release(request)
+      }) as never,
+    }
+  },
   /**
    * `csrf: false` skips the CSRF origin check on this route, for server-to-server callers such as
    * a webhook that carries a cookie. Marked in the route's `detail`, read by `security.ts`.

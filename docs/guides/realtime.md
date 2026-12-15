@@ -54,7 +54,7 @@ channel's schema (JSON only: dates as ISO strings).
 - **Fire and forget.** A browser that is offline or between reconnects misses messages; nothing is
   replayed. Keep the truth in your database and have the browser refetch when it hears a message
   (or when the connection reopens).
-- **Keep-alive.** A comment is sent every 15 seconds (`heartbeat` option, in seconds) so proxies do
+- **Keep-alive.** A comment is sent every 15 seconds (`heartbeat` option: seconds, or a duration such as `'30s'`) so proxies do
   not close a quiet stream. If your proxy buffers responses, turn that off for the route
   (`X-Accel-Buffering: no` is already sent).
 - **Slow readers** that stop reading are cut off after 256 unread messages.

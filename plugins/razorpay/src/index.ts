@@ -95,7 +95,8 @@ export function razorpay(options: RazorpayOptions = {}) {
   const base = (options.apiBase ?? 'https://api.razorpay.com').replace(/\/$/, '')
   const timeout = options.timeout ?? 30_000
   let authorization = ''
-  let guard: ReturnType<typeof verifyWebhook> | undefined
+  /** Read by the webhook guard on the first delivery: the secret is known only once the plugin starts. */
+  let webhookSecret: string | undefined
 
   async function call<T>(
     method: 'GET' | 'POST',
@@ -177,21 +178,14 @@ export function razorpay(options: RazorpayOptions = {}) {
           return { received: true }
         },
         {
-          // the secret is known only when the plugin starts: check through the guard built then
-          webhook: {
-            provider: 'razorpay',
-            check: (...args: Parameters<NonNullable<typeof guard>['check']>) =>
-              (guard as NonNullable<typeof guard>).check(...args),
-            release: (...args: Parameters<NonNullable<typeof guard>['release']>) =>
-              (guard as NonNullable<typeof guard>).release(...args),
-          } as ReturnType<typeof verifyWebhook>,
+          webhook: verifyWebhook('razorpay', () => webhookSecret ?? ''),
           body: t.Object({ event: t.String(), payload: t.Any() }, { additionalProperties: true }),
           detail: { summary: 'Razorpay webhook', hide: true },
         },
       ),
     setup: ({ provide, env }) => {
       authorization = `Basic ${Buffer.from(`${env.RAZORPAY_KEY_ID}:${env.RAZORPAY_KEY_SECRET}`).toString('base64')}`
-      guard = verifyWebhook('razorpay', env.RAZORPAY_WEBHOOK_SECRET)
+      webhookSecret = env.RAZORPAY_WEBHOOK_SECRET
       provide(Payments, {
         async checkout(request: CheckoutRequest): Promise<Checkout> {
           const created = await call<PaymentLink>('POST', '/v1/payment_links', {

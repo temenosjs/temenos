@@ -10,6 +10,7 @@ import {
   SQSClient,
 } from '@aws-sdk/client-sqs'
 import { definePlugin, type JobRetry, Queue, t } from 'temenos'
+import { queueName, retryDelayMs } from './retry'
 
 /** SQS delays a message by 900 seconds at most; a longer wait is sent again each time it comes due. */
 const MAX_DELAY_S = 900
@@ -37,20 +38,6 @@ interface State {
 }
 
 const states = new WeakMap<object, State>()
-
-/** Seconds a retry waits: `delay`, then the same again (fixed) or doubled each time (exponential). */
-export function retryDelayMs(retry: JobRetry, attempt: number): number {
-  return (retry.backoff === 'exponential' ? retry.delay * 2 ** (attempt - 1) : retry.delay) * 1000
-}
-
-/** A queue name SQS accepts (letters, digits, `-` and `_`, at most 80) from a prefix and a job name. */
-export function queueName(prefix: string, job: string): string {
-  const name = `${prefix}${job.replace(/[^A-Za-z0-9_-]/g, '_')}`
-  if (name.length > 80) {
-    throw new Error(`sqs: the queue name '${name}' is longer than the 80 characters SQS allows`)
-  }
-  return name
-}
 
 /**
  * Runs `job()`s on Amazon SQS: durable, retried, delayed, and shared by every instance. The AWS region
