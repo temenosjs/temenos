@@ -10,8 +10,12 @@ export const CRON = {
   /**
    * How long an occurrence's lock is kept after the run ends, so an instance whose clock is a few
    * seconds behind finds the lock still taken and skips instead of running the occurrence again.
+   * The hold never reaches the next occurrence: for a cron more often than this, it ends
+   * `releaseMs` before the next one, so short intervals still run on schedule.
    */
   skewMs: 5_000,
+  /** How long before the next occurrence a held lock is let go (at most a quarter of the gap). */
+  releaseMs: 250,
   /** The longest a timer waits at once (setTimeout's limit); longer waits are made in steps. */
   maxWaitMs: 2 ** 31 - 1,
 }
@@ -59,8 +63,21 @@ const parse = (expression: string, timezone: string | undefined) =>
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, Math.max(0, ms)))
 
+/**
+ * When an occurrence's lock may be let go: `skewMs` after it, or `releaseMs` before the next
+ * occurrence if that comes sooner. The lock is keyed on the cron's name, so a run still going at the
+ * next occurrence makes it skip; the hold itself never does.
+ */
+export function holdUntil(at: Date, pattern: Cron): number {
+  const start = at.getTime()
+  const following = pattern.nextRun(at)?.getTime()
+  if (following === undefined) return start + CRON.skewMs
+  const gap = following - start
+  return start + Math.min(CRON.skewMs, gap - Math.min(CRON.releaseMs, gap / 4))
+}
+
 /** Runs one occurrence: behind a lock when a database provider can give one, so one instance runs it. */
-async function occur(registry: Registry, entry: CronEntry, at: Date): Promise<void> {
+async function occur(registry: Registry, entry: CronEntry, at: Date, pattern: Cron): Promise<void> {
   const state = cronsOf(registry)
   const run = () => runJob(registry, entry.job, undefined).catch(() => undefined)
   const database = getProvider(registry, Database)
@@ -77,8 +94,8 @@ async function occur(registry: Registry, entry: CronEntry, at: Date): Promise<vo
   try {
     const ran = await database.tryLock(`temenos:cron:${entry.name}`, async () => {
       await run()
-      // keep the lock until the skew window after the occurrence has passed
-      await pause(at.getTime() + CRON.skewMs - Date.now())
+      // keep the lock until the skew window has passed, but let it go before the next occurrence
+      await pause(holdUntil(at, pattern) - Date.now())
     })
     if (!ran)
       registry.logger.debug('cron occurrence skipped: another instance has it', {
@@ -103,7 +120,7 @@ function arm(registry: Registry, entry: CronEntry, pattern: Cron): void {
       if (Date.now() < next.getTime()) return arm(registry, entry, pattern) // a long wait, in steps
       // arm the following occurrence first, so a long run never delays it
       arm(registry, entry, pattern)
-      track(state, occur(registry, entry, next))
+      track(state, occur(registry, entry, next, pattern))
     },
     Math.min(Math.max(0, wait), CRON.maxWaitMs),
   )
@@ -162,7 +179,7 @@ let cronId = 0
  * With a queue plugin (`@temenosjs/pg-boss`) the queue schedules it, so each occurrence runs once and
  * a failure is retried. Without one, every instance keeps its own timer and takes a Postgres
  * advisory lock for the occurrence: one runs it and the others skip, as long as their clocks agree
- * to within a few seconds. A run longer than the interval makes the next occurrence skip.
+ * to within a few seconds (less than the interval, for a cron more often than every 5 seconds). A run longer than the interval makes the next occurrence skip.
  *
  * @example
  * import { cron } from 'temenos'

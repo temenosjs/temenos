@@ -56,8 +56,8 @@ loads. Add it with `.use()`.
 - **With a queue plugin that has no scheduler** (`@temenosjs/sqs`, `@temenosjs/rabbitmq`) it works as below: the timer and lock.
 - **Without one**, each instance keeps a timer and takes a Postgres advisory lock for the
   occurrence: one instance runs it, the others skip. The lock is kept a few seconds past the
-  occurrence so a server whose clock is slightly behind does not run it again, so keep server
-  clocks in sync. A run longer than the interval makes the next occurrence skip. It needs the
+  occurrence (5 s, or until just before the next occurrence for a cron that runs more often) so a
+  server whose clock is slightly behind does not run it again, so keep server clocks in sync. A run longer than the interval makes the next occurrence skip. It needs the
   database plugin; with none, every instance runs every occurrence (a warning is logged once).
   This path has no retry: a failure is logged and the next occurrence runs as usual.
 - Handlers are safe-to-repeat code too: an occurrence can run twice if an instance crashes mid-run.

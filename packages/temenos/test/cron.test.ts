@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from 'bun:test'
+import { Cron } from 'croner'
 import { createApp, cron, Database, definePlugin, job, Queue } from '../src'
 import { TemenosConfigError } from '../src/errors/config-error'
-import { CRON, stopCrons } from '../src/jobs/cron'
+import { CRON, holdUntil, stopCrons } from '../src/jobs/cron'
 import type { QueueProvider } from '../src/plugins/contracts'
 import { registryOf } from '../src/plugins/registry'
 import { testApp } from '../src/testing'
@@ -221,6 +222,48 @@ describe('cron without a queue (timer and lock)', () => {
     await stopCrons(registryOf(app) as never)
     expect(ran).toBeGreaterThanOrEqual(1)
   })
+})
+
+describe('cron lock hold (clock skew window)', () => {
+  const at = new Date('2026-01-01T00:00:00Z')
+  const hold = (expression: string) =>
+    holdUntil(at, new Cron(expression, { paused: true })) - at.getTime()
+
+  it('holds the full skew window when the next occurrence is further away', () => {
+    CRON.skewMs = 5_000
+    expect(hold('* * * * *')).toBe(5_000)
+    expect(hold('*/10 * * * * *')).toBe(5_000)
+  })
+
+  it('lets go before the next occurrence when it comes sooner than the skew window', () => {
+    CRON.skewMs = 5_000
+    expect(hold('* * * * * *')).toBe(750) // 1 s apart: a quarter of the gap is kept free
+    expect(hold('*/2 * * * * *')).toBe(1_750) // 2 s apart: let go 250 ms before
+    expect(hold('*/5 * * * * *')).toBe(4_750)
+  })
+
+  it('every second, with the real skew window, two instances run each occurrence once and on schedule', async () => {
+    CRON.skewMs = skew
+    const held = new Set<string>()
+    const runs: { id: string; second: number }[] = []
+    const make = (id: string) =>
+      createApp(quiet)
+        .use(lockingDb(held))
+        .use(
+          cron('every-second', '* * * * * *', async () => {
+            runs.push({ id, second: Math.round(Date.now() / 1000) })
+          }),
+        )
+    const a = make('a')
+    const b = make('b')
+    await Promise.all([start(a), start(b)])
+    await Bun.sleep(4300)
+    await Promise.all([stopCrons(registryOf(a) as never), stopCrons(registryOf(b) as never)])
+    const seconds = runs.map((r) => r.second)
+    // 4 or 5 occurrences passed; before the fix the 5 s hold let only one of them run
+    expect(runs.length).toBeGreaterThanOrEqual(4)
+    expect(new Set(seconds).size).toBe(seconds.length)
+  }, 10_000)
 })
 
 describe('cron in tests', () => {
