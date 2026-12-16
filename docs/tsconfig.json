@@ -12,6 +12,8 @@
       "temenos/crypto": ["../packages/temenos/src/crypto/index.ts"],
       "temenos/cli": ["../packages/temenos/src/cli/index.ts"],
       "temenos/time": ["../packages/temenos/src/time/index.ts"],
+      "temenos/services": ["../packages/temenos/src/services/index.ts"],
+      "temenos/workspace": ["../packages/temenos/src/workspace/index.ts"],
       "@temenosjs/drizzle": ["../plugins/drizzle/src/index.ts"],
       "@temenosjs/resend": ["../plugins/resend/src/index.ts"],
       "@temenosjs/msg91": ["../plugins/msg91/src/index.ts"],

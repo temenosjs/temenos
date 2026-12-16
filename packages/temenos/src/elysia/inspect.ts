@@ -14,8 +14,11 @@ type RouteInfo = { method: string; path: string; hooks?: Hooks }
 export interface RouteSummary {
   method: string
   path: string
-  /** `public`, `login` (any logged-in user) or `role` (see `roles`). */
-  access: 'public' | 'login' | 'role'
+  /**
+   * `public`, `login` (any logged-in user), `role` (see `roles`) or `internal` (only other
+   * services of the system, `routes(prefix, { internal: true })`).
+   */
+  access: 'public' | 'login' | 'role' | 'internal'
   roles: string[]
   /** The OpenAPI tag: the module's name for module routes. Empty for routes without one. */
   tag: string
@@ -65,7 +68,14 @@ export function describeRoutes(app: AnyElysia): RouteSummary[] {
       return {
         method: route.method.toUpperCase(),
         path: route.path.length > 1 ? route.path.replace(/\/$/, '') : route.path,
-        access: !secured ? 'public' : roles.length > 0 ? 'role' : 'login',
+        access:
+          detail?.['x-internal'] === true
+            ? 'internal'
+            : !secured
+              ? 'public'
+              : roles.length > 0
+                ? 'role'
+                : 'login',
         roles,
         tag: detail?.tags?.[0] ?? '',
         input: {

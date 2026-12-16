@@ -105,6 +105,8 @@ const CORE_MODULES: Record<string, string> = {
   'temenos/crypto':
     '`encrypt()` and `decrypt()` with rotating keys, `hash()` and `verify()` for passwords',
   'temenos/time': "Dates and times in the app's timezone",
+  'temenos/services': '`service()`: typed calls to the other services of a system',
+  'temenos/workspace': '`defineWorkspace()`: the services of a system and their ports',
   'temenos/testing':
     '`testApp()`, `testModule()` and fakes for mail, SMS, storage, cache and queues',
   'temenos/testing/contracts': 'Shared test suites a provider runs for each contract it implements',

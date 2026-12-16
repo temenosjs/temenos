@@ -66,6 +66,7 @@ export const GROUPS: { text: string; pages: string[] }[] = [
     ],
   },
   { text: 'Background work', pages: ['events', 'jobs', 'realtime'] },
+  { text: 'Microservices', pages: ['microservices'] },
   {
     text: 'Services',
     pages: ['mail', 'sms', 'storage', 'cache', 'search', 'payments', 'flags'],
@@ -100,6 +101,7 @@ export const SIDEBAR_LABELS: Record<string, string> = {
   i18n: 'Translated errors',
   storage: 'File storage',
   operations: 'Health and metrics',
+  microservices: 'Workspace and service calls',
   faq: 'FAQ',
   examples: 'All examples',
   'example-library': 'A library API with Postgres',

@@ -19,6 +19,7 @@ it in the `x-request-id` header.
 | `docs.title`, `docs.version` | Title and version of the API reference | none |
 | `docs.path` | Where the API reference is served | `'/docs'` |
 | `docs.enabled` | Turn the API reference on or off | on, except when `NODE_ENV` is `production` |
+| `service.name` | The app's name in a system of services ([microservices](./microservices.md)) | `SERVICE_NAME`, else none |
 
 Options are checked when the app is created: a wrong timezone or docs path stops startup with a
 message that says what to use instead.
