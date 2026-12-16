@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ArrowRight, ArrowUpRight } from '@lucide/vue'
 import { withBase } from 'vitepress'
 import { computed } from 'vue'
 import { monogram } from './contracts'
@@ -33,8 +34,8 @@ const source = computed(() => `https://github.com/temenosjs/temenos/tree/main/pl
     </dl>
 
     <p class="plugin-links">
-      <a :href="withBase('/guides/devtools')">Guide →</a>
-      <a :href="source" target="_blank" rel="noreferrer">Source →</a>
+      <a :href="withBase('/guides/devtools')">Guide<ArrowRight class="t-icon t-arrow" aria-hidden="true" /></a>
+      <a :href="source" target="_blank" rel="noreferrer">Source<ArrowUpRight class="t-icon t-arrow-out" aria-hidden="true" /></a>
     </p>
   </div>
 </template>

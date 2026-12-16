@@ -9,6 +9,16 @@ import './chrome.css'
 import './home.css'
 import './reference.css'
 import './plugins.css'
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Bot,
+  Clock,
+  FlaskConical,
+  FolderTree,
+  ShieldCheck,
+  TriangleAlert,
+} from '@lucide/vue'
 import { h } from 'vue'
 import HomeFacts from './HomeFacts.vue'
 import InstallBox from './InstallBox.vue'
@@ -39,5 +49,14 @@ export default {
     app.component('HomeFacts', HomeFacts)
     app.component('ProviderWall', ProviderWall)
     app.component('RequestExplorer', RequestExplorer)
+    // Lucide icons for markdown pages (index.md); components import their own
+    app.component('IconArrowRight', ArrowRight)
+    app.component('IconArrowUpRight', ArrowUpRight)
+    app.component('IconBot', Bot)
+    app.component('IconClock', Clock)
+    app.component('IconFlask', FlaskConical)
+    app.component('IconFolderTree', FolderTree)
+    app.component('IconShieldCheck', ShieldCheck)
+    app.component('IconTriangleAlert', TriangleAlert)
   },
 } satisfies Theme

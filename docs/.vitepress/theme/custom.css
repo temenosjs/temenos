@@ -527,3 +527,47 @@ html:not(.dark) .vp-doc img.dark-only {
   border: 1px solid var(--vp-c-divider);
   border-radius: 10px;
 }
+
+/* Icons: Lucide (lucide.dev, ISC). Components use @lucide/vue; CSS-drawn arrows and the code-block
+   copy button use the same Lucide shapes as masks/backgrounds, so every arrow and copy icon matches. */
+:root {
+  --t-icon-arrow-right: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3Cpath d='m12 5 7 7-7 7'/%3E%3C/svg%3E");
+  --vp-icon-copy: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='rgba(128,128,128,1)' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='14' height='14' x='8' y='8' rx='2' ry='2'/%3E%3Cpath d='M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2'/%3E%3C/svg%3E");
+  --vp-icon-copied: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='rgba(128,128,128,1)' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+}
+.vp-doc [class*="language-"] > button.copy {
+  background-size: 16px;
+}
+.t-icon {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.125em;
+}
+.t-arrow,
+.t-arrow-out {
+  transition: transform 0.15s;
+}
+a:hover > .t-arrow {
+  transform: translateX(3px);
+}
+a:hover > .t-arrow-out {
+  transform: translate(2px, -2px);
+}
+/* arrows that CSS adds after a link's text */
+.home-sub a::after,
+.home-cards p a::after,
+.home-path .go::after {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.15em;
+  background: currentColor;
+  content: "";
+  mask: var(--t-icon-arrow-right) center / contain no-repeat;
+  transition: transform 0.15s;
+}
+.home-sub a:hover::after,
+.home-cards p a:hover::after {
+  transform: translateX(3px);
+}

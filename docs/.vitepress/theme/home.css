@@ -318,7 +318,7 @@
 }
 .home-sub a::after,
 .home-cards p a::after {
-  content: " →";
+  margin-left: 0.25em;
 }
 .home-page .eyebrow {
   display: inline-flex;
@@ -406,7 +406,10 @@
   font-weight: 600;
 }
 .home-path .go::after {
-  content: " →";
+  margin-left: 0.3em;
+}
+.home-path a:hover .go::after {
+  transform: translateX(3px);
 }
 
 .explorer {

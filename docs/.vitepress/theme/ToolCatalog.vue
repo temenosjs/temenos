@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Check, Copy } from '@lucide/vue'
 import { withBase } from 'vitepress'
 import { ref } from 'vue'
 import { monogram } from './contracts'
@@ -50,8 +51,8 @@ async function copy(name: string) {
             >
               <span aria-hidden="true">$</span> <b>{{ installCommand(p.name) }}</b>
               <em aria-hidden="true">
-                <svg v-if="copied === p.name" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
-                <svg v-else viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></svg>
+                <Check v-if="copied === p.name" />
+                <Copy v-else />
               </em>
             </button>
           </div>
