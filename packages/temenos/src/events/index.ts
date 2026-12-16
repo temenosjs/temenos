@@ -282,6 +282,17 @@ export interface ListenerOptions {
 
 let listenerId = 0
 
+/** Adds a listener from inside temenos (a saga's wait), once per `token`. */
+export function addListener(
+  registry: Registry,
+  definition: EventDefinition,
+  handler: (payload: unknown) => unknown,
+  options: ListenerOptions,
+  token: object,
+): void {
+  register(registry, definition, handler as Listener['handler'], options, token)
+}
+
 function register(
   registry: Registry,
   definition: EventDefinition,

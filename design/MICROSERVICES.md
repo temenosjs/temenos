@@ -219,18 +219,21 @@ Default is choreography (services react to each other's events). When a workflow
 explicit steps and undo, use an orchestrated saga:
 
 ```ts
-// services/loans/src/modules/loans/loans.service.ts
+// services/loans/src/modules/loans/borrow.saga.ts (as built, ADR-114: a builder, so results are typed)
 export const BorrowSaga = defineSaga('borrow-book', {
   input: t.Object({ memberId: t.String(), bookId: t.String() }),
-  steps: [
-    { name: 'check-member', run: ({ memberId }) => members.standing(memberId) },
-    { name: 'reserve-copy', run: (i, ctx) => send(ReserveCopy, i, { id: ctx.key }),
-      undo: (i, _r, ctx) => send(ReleaseCopy, i, { id: ctx.key }), waitFor: CopyReserved },
-    { name: 'create-loan',  run: (i, ctx) => loanService.create(i, { idempotencyKey: ctx.key }),
-      undo: (i, r) => loanService.cancel(r.loanId) },
-  ],
   timeout: '2m',
 })
+  .step('check-member', { run: ({ memberId }) => members.standing(memberId) })
+  .step('reserve-copy', {
+    run: ({ bookId }) => send(ReserveCopy, { bookId }),
+    waitFor: CopyReserved, failOn: CopyUnavailable,
+    undo: (_i, copy) => copy && send(ReleaseCopy, { copyId: copy.copyId }),
+  })
+  .step('create-loan', {
+    run: (i, ctx) => loanService.create({ ...i, copyId: ctx.results['reserve-copy'].copyId }),
+    undo: (_i, loan) => loanService.cancel(loan.loanId),
+  })
 await BorrowSaga.start({ memberId, bookId })
 ```
 
@@ -452,9 +455,9 @@ poison message lands in DLQ and can be retried; both brokers pass the contract s
 **Exit:** CI fails on a breaking contract change; v1 → v2 migration fixture passes.
 
 **M4 — Sagas and read models**
-- [ ] `defineSaga` with steps, waitFor, undo, timeout, persistence, resume
+- [x] `defineSaga` with steps, waitFor, undo, timeout, persistence, resume (ADR-114)
 - [ ] `readModel` + `tmn replay`
-- [ ] `tmn sagas …`
+- [x] `tmn sagas …` (list, show, retry)
 **Exit:** saga fixture compensates on failure and timeout, resumes after crash; read model rebuilt by replay.
 
 **M5 — Security and observability**

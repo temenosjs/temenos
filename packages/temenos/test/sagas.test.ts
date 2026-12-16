@@ -1,0 +1,467 @@
+// MICROSERVICES §6.3 / M4: sagas (ADR-114): steps in order, undo in reverse on failure or timeout,
+// waits for events, durable state that another instance resumes after a crash.
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
+import {
+  Broker,
+  command,
+  createApp,
+  Database,
+  definePlugin,
+  defineSaga,
+  emit,
+  event,
+  handle,
+  send,
+  t,
+} from '../src'
+import { TemenosConfigError } from '../src/errors/config-error'
+import type { SagaRecord, SagaStore } from '../src/plugins/contracts'
+import { SAGAS } from '../src/sagas/runner'
+import { memoryBroker, memorySagaStore, testApp } from '../src/testing'
+
+const defaults = { ...SAGAS }
+beforeEach(() => {
+  SAGAS.backoffBaseMs = 5
+  SAGAS.backoffCapMs = 20
+})
+const stops: Array<() => Promise<void>> = []
+afterEach(async () => {
+  for (const stop of stops.splice(0)) await stop()
+  Object.assign(SAGAS, defaults)
+})
+
+const Input = t.Object({ memberId: t.String(), bookId: t.String() })
+
+// the copies service's contract: a command and its answers
+const ReserveCopy = command('copies.reserve-copy', t.Object({ bookId: t.String() }), {
+  owner: 'loans',
+  version: 1,
+})
+const CopyReserved = event(
+  'copies.copy-reserved',
+  t.Object({ bookId: t.String(), copyId: t.String() }),
+  { version: 1 },
+)
+const CopyUnavailable = event('copies.copy-unavailable', t.Object({ bookId: t.String() }), {
+  version: 1,
+})
+
+/** A database provider whose only part is the saga store (and a transaction that just runs). */
+const sagaDb = (store: SagaStore) =>
+  definePlugin({
+    name: 'test-saga-db',
+    provides: Database,
+    setup: ({ provide }) =>
+      provide(Database, {
+        client: {},
+        transaction: (fn) => fn({ tx: true }),
+        ping: async () => undefined,
+        sagas: store,
+      }),
+  })
+
+function serve(
+  saga: ReturnType<typeof defineSaga>,
+  extra?: (app: ReturnType<typeof base>) => unknown,
+) {
+  const app = base().use(saga)
+  extra?.(app)
+  app
+    .post('/start', async ({ body }) => ({ id: await saga.start(body as never) }))
+    .post('/start/:id', async ({ body, params }) => ({
+      id: await saga.start(body as never, { id: params.id }),
+    }))
+    .get('/sagas/:id', async ({ params }) => (await saga.status(params.id)) ?? null)
+  return app
+}
+const base = () => createApp({ service: { name: 'loans' }, logger: { level: 'silent' } })
+
+function start(app: Parameters<typeof testApp>[0], options: Parameters<typeof testApp>[1] = {}) {
+  const test = testApp(app, options)
+  stops.push(() => test.stop())
+  return test
+}
+
+async function run(test: ReturnType<typeof start>, input = { memberId: 'm-1', bookId: 'b-1' }) {
+  const response = await test.request('/start', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(input),
+  })
+  expect(response.status).toBe(201)
+  const { id } = (await response.json()) as { id: string }
+  await test.events.flush()
+  return id
+}
+
+async function status(test: ReturnType<typeof start>, id: string): Promise<SagaRecord> {
+  return (await (await test.request(`/sagas/${id}`)).json()) as SagaRecord
+}
+
+describe('defineSaga()', () => {
+  it('runs the steps in order and keeps each result for the next', async () => {
+    const seen: unknown[] = []
+    const saga = defineSaga('borrow-book', { input: Input })
+      .step('check-member', { run: ({ memberId }) => ({ standing: 'good', memberId }) })
+      .step('open-loan', {
+        run: async ({ bookId }, ctx) => {
+          seen.push(ctx.results['check-member'].standing, ctx.key, ctx.attempt)
+          return { loanId: `loan-${bookId}` }
+        },
+      })
+    const test = start(serve(saga))
+    const id = await run(test)
+    const record = await status(test, id)
+    expect(record.status).toBe('done')
+    expect(record.results).toEqual({
+      'check-member': { standing: 'good', memberId: 'm-1' },
+      'open-loan': { loanId: 'loan-b-1' },
+    })
+    expect(seen).toEqual(['good', `${id}:open-loan`, 1])
+    expect(record.log.map((l) => `${l.step}:${l.outcome}`)).toEqual([
+      'check-member:done',
+      'open-loan:done',
+      ':done',
+    ])
+  })
+
+  it('undoes the finished steps in reverse order when a step keeps failing', async () => {
+    const calls: string[] = []
+    const saga = defineSaga('borrow-book', { input: Input })
+      .step('reserve', {
+        run: () => {
+          calls.push('reserve')
+          return { copyId: 'c-1' }
+        },
+        undo: (_input, copy) => calls.push(`release ${copy.copyId}`),
+      })
+      .step('charge', {
+        run: () => {
+          calls.push('charge')
+          return { fineId: 'f-1' }
+        },
+        undo: (_input, fine) => calls.push(`refund ${fine.fineId}`),
+      })
+      .step('open-loan', {
+        retries: 2,
+        run: () => {
+          calls.push('open')
+          throw new Error('loans table is full')
+        },
+        undo: () => calls.push('never: this step did not finish'),
+      })
+    const test = start(serve(saga))
+    const id = await run(test)
+    await until(async () => (await status(test, id)).status === 'compensated')
+    expect(calls).toEqual([
+      'reserve',
+      'charge',
+      'open',
+      'open',
+      'open',
+      'refund f-1',
+      'release c-1',
+    ])
+    const record = await status(test, id)
+    expect(record.error).toBe('open-loan: loans table is full')
+  })
+
+  it('retries a failing step and carries on when it succeeds', async () => {
+    let tries = 0
+    const saga = defineSaga('borrow-book', { input: Input }).step('flaky', {
+      run: (_input, ctx) => {
+        tries++
+        if (ctx.attempt < 3) throw new Error('not yet')
+        return { ok: true }
+      },
+    })
+    const test = start(serve(saga))
+    const id = await run(test)
+    await until(async () => (await status(test, id)).status === 'done')
+    expect(tries).toBe(3)
+  })
+
+  it('ctx.fail() undoes at once, without more tries', async () => {
+    const calls: string[] = []
+    const saga = defineSaga('borrow-book', { input: Input })
+      .step('reserve', { run: () => 'r', undo: () => calls.push('undo reserve') })
+      .step('check', {
+        run: (_input, ctx) => {
+          calls.push('check')
+          ctx.fail('member has unpaid fines')
+        },
+      })
+    const test = start(serve(saga))
+    const id = await run(test)
+    await until(async () => (await status(test, id)).status === 'compensated')
+    expect(calls).toEqual(['check', 'undo reserve'])
+    expect((await status(test, id)).error).toBe('check: member has unpaid fines')
+  })
+
+  it('stops as failed for a person when an undo keeps failing', async () => {
+    SAGAS.undoAttempts = 2
+    const saga = defineSaga('borrow-book', { input: Input })
+      .step('reserve', {
+        run: () => 'r',
+        undo: () => {
+          throw new Error('copies service is down')
+        },
+      })
+      .step('check', { run: (_i, ctx) => ctx.fail('no') })
+    const test = start(serve(saga))
+    const id = await run(test)
+    await until(async () => (await status(test, id)).status === 'failed')
+    expect((await status(test, id)).error).toBe('reserve undo: copies service is down')
+  })
+
+  it('starts once per id', async () => {
+    let runs = 0
+    const saga = defineSaga('borrow-book', { input: Input }).step('one', { run: () => ++runs })
+    const test = start(serve(saga))
+    for (let i = 0; i < 2; i++) {
+      const response = await test.request('/start/loan-42', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ memberId: 'm', bookId: 'b' }),
+      })
+      expect(await response.json()).toEqual({ id: 'loan-42' })
+      await test.events.flush()
+    }
+    expect(runs).toBe(1)
+  })
+
+  it('checks its name, steps and input', async () => {
+    expect(() => defineSaga('Borrow Book', { input: Input })).toThrow(TemenosConfigError)
+    const saga = defineSaga('borrow-book', { input: Input }).step('one', { run: () => 1 })
+    expect(() => saga.step('one', { run: () => 2 })).toThrow(/already has a step/)
+    expect(() => saga.step('two', { run: () => 2, failOn: CopyUnavailable } as never)).toThrow(
+      /failOn needs waitFor/,
+    )
+    const test = start(serve(saga))
+    const response = await test.request('/start', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ memberId: 1 }),
+    })
+    expect(response.status).toBe(500)
+  })
+
+  it('refuses start() of a saga the app does not use', async () => {
+    const saga = defineSaga('borrow-book', { input: Input }).step('one', { run: () => 1 })
+    let error: unknown
+    const test = start(
+      base().post('/start', async () => {
+        try {
+          await saga.start({ memberId: 'm', bookId: 'b' })
+        } catch (e) {
+          error = e
+        }
+        return 'ok'
+      }),
+    )
+    await test.request('/start', { method: 'POST' })
+    expect(String(error)).toContain('.use(BorrowBookSaga)')
+  })
+})
+
+describe('steps that wait for an event', () => {
+  /** The copies part of the app: answers ReserveCopy with CopyReserved, or CopyUnavailable. */
+  const copies = (answer: 'reserved' | 'unavailable' | 'silent') =>
+    handle(ReserveCopy, async function reserveCopy({ bookId }) {
+      if (answer === 'reserved') emit(CopyReserved, { bookId, copyId: `copy-of-${bookId}` })
+      if (answer === 'unavailable') emit(CopyUnavailable, { bookId })
+    })
+
+  const borrow = (calls: string[], timeout?: string) =>
+    defineSaga('borrow-book', { input: Input, ...(timeout ? { timeout: timeout as '1s' } : {}) })
+      .step('check-member', {
+        run: () => calls.push('check'),
+        undo: () => calls.push('undo check'),
+      })
+      .step('reserve-copy', {
+        run: ({ bookId }) => send(ReserveCopy, { bookId }),
+        waitFor: CopyReserved,
+        failOn: CopyUnavailable,
+        undo: (_input, copy) => calls.push(`release ${copy?.copyId ?? 'nothing'}`),
+      })
+      .step('open-loan', {
+        run: (_input, ctx) => {
+          calls.push(`open with ${ctx.results['reserve-copy'].copyId}`)
+          return { loanId: 'l-1' }
+        },
+      })
+
+  it('waits for the event its work emits, and its data is the step result', async () => {
+    const calls: string[] = []
+    const test = start(serve(borrow(calls), (app) => app.use(copies('reserved'))))
+    const id = await run(test)
+    await until(async () => (await status(test, id)).status === 'done')
+    expect(calls).toEqual(['check', 'open with copy-of-b-1'])
+    expect((await status(test, id)).results['reserve-copy']).toEqual({
+      bookId: 'b-1',
+      copyId: 'copy-of-b-1',
+    })
+  })
+
+  it('works across services, over a broker', async () => {
+    const broker = memoryBroker()
+    const calls: string[] = []
+    const loans = start(serve(borrow(calls)), { overrides: [[Broker, broker]] })
+    const copiesService = start(
+      createApp({ service: { name: 'loans' }, logger: { level: 'silent' } }).use(
+        copies('reserved'),
+      ),
+      { overrides: [[Broker, broker]] },
+    )
+    await copiesService.ready()
+    await loans.ready()
+    const id = await run(loans)
+    await until(async () => {
+      await copiesService.events.flush()
+      await loans.events.flush()
+      return (await status(loans, id)).status === 'done'
+    })
+    expect(calls).toEqual(['check', 'open with copy-of-b-1'])
+  })
+
+  it('undoes the steps before it when failOn arrives', async () => {
+    const calls: string[] = []
+    const test = start(serve(borrow(calls), (app) => app.use(copies('unavailable'))))
+    const id = await run(test)
+    await until(async () => (await status(test, id)).status === 'compensated')
+    // the reservation was refused, so there is nothing to release
+    expect(calls).toEqual(['check', 'undo check'])
+    expect((await status(test, id)).error).toBe('reserve-copy: copies.copy-unavailable arrived')
+  })
+
+  it('times out while waiting and undoes the waiting step too', async () => {
+    const calls: string[] = []
+    const test = start(serve(borrow(calls, '150ms'), (app) => app.use(copies('silent'))))
+    const id = await run(test)
+    expect((await status(test, id)).status).toBe('waiting')
+    await until(async () => (await status(test, id)).status === 'compensated')
+    expect(calls).toEqual(['check', 'release nothing', 'undo check'])
+    expect((await status(test, id)).error).toBe('timed out')
+  })
+
+  it('finds the saga with match when the event comes from other work', async () => {
+    const calls: string[] = []
+    const saga = defineSaga('borrow-book', { input: Input }).step('reserve-copy', {
+      run: () => calls.push('asked'),
+      waitFor: { event: CopyReserved, match: (copy, input) => copy.bookId === input.bookId },
+    })
+    const test = start(
+      serve(saga, (app) =>
+        app.post('/shelf/:bookId', ({ params }) => {
+          emit(CopyReserved, { bookId: params.bookId, copyId: 'c-9' })
+          return 'ok'
+        }),
+      ),
+    )
+    const id = await run(test)
+    expect((await status(test, id)).status).toBe('waiting')
+    await test.request('/shelf/b-other', { method: 'POST' })
+    await test.events.flush()
+    expect((await status(test, id)).status).toBe('waiting')
+    await test.request('/shelf/b-1', { method: 'POST' })
+    await test.events.flush()
+    await until(async () => (await status(test, id)).status === 'done')
+    expect((await status(test, id)).results['reserve-copy']).toEqual({
+      bookId: 'b-1',
+      copyId: 'c-9',
+    })
+  })
+})
+
+describe('durable sagas', () => {
+  const record = (overrides: Partial<SagaRecord>): SagaRecord => ({
+    id: 'saga-1',
+    name: 'borrow-book',
+    status: 'running',
+    step: 1,
+    input: { memberId: 'm-1', bookId: 'b-1' },
+    results: { reserve: 'copy-1' },
+    attempts: 0,
+    error: null,
+    deadline: null,
+    wakeAt: new Date(Date.now() - 1000),
+    leaseOwner: 'an-instance-that-crashed',
+    version: 3,
+    requestId: 'req-1',
+    actor: null,
+    tenantId: null,
+    received: null,
+    log: [],
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    ...overrides,
+  })
+
+  const steps = (calls: string[]) =>
+    defineSaga('borrow-book', { input: Input })
+      .step('reserve', { run: () => 'copy-1', undo: (_i, copy) => calls.push(`release ${copy}`) })
+      .step('charge', { run: () => calls.push('charge') })
+      .step('open-loan', { run: () => calls.push('open') })
+
+  it('another instance resumes a saga whose instance crashed, once its lease ran out', async () => {
+    const store = memorySagaStore()
+    await store.insert(undefined, record({}))
+    const calls: string[] = []
+    const test = start(serve(steps(calls), (app) => app.use(sagaDb(store)())))
+    await test.ready()
+    await until(async () => (await store.get('saga-1'))?.status === 'done')
+    // the step it was running runs again (its transaction never committed), then the rest
+    expect(calls).toEqual(['charge', 'open'])
+  })
+
+  it('leaves a saga alone while another instance holds its lease', async () => {
+    const store = memorySagaStore()
+    await store.insert(undefined, record({ wakeAt: new Date(Date.now() + 60_000) }))
+    const calls: string[] = []
+    const test = start(serve(steps(calls), (app) => app.use(sagaDb(store)())))
+    await test.ready()
+    await test.events.flush()
+    expect(calls).toEqual([])
+    expect((await store.get('saga-1'))?.status).toBe('running')
+  })
+
+  it('resumes undoing after a crash', async () => {
+    const store = memorySagaStore()
+    await store.insert(
+      undefined,
+      record({ status: 'compensating', step: 0, error: 'charge: card declined' }),
+    )
+    const calls: string[] = []
+    const test = start(serve(steps(calls), (app) => app.use(sagaDb(store)())))
+    await test.ready()
+    await until(async () => (await store.get('saga-1'))?.status === 'compensated')
+    expect(calls).toEqual(['release copy-1'])
+  })
+
+  it('stores the saga in the database provider store and through the step transaction', async () => {
+    const store = memorySagaStore()
+    const txs: unknown[] = []
+    const watched: SagaStore = {
+      ...store,
+      update: (tx, next, expected) => {
+        txs.push(tx)
+        return store.update(tx, next, expected)
+      },
+    }
+    const calls: string[] = []
+    const test = start(serve(steps(calls), (app) => app.use(sagaDb(watched)())))
+    const id = await run(test)
+    expect((await store.get(id))?.status).toBe('done')
+    // each step's progress is written with the step's transaction handle
+    expect(txs.filter((tx) => tx !== undefined).length).toBe(3)
+  })
+})
+
+async function until(check: () => Promise<boolean>, ms = 3000): Promise<void> {
+  const end = Date.now() + ms
+  while (Date.now() < end) {
+    if (await check()) return
+    await Bun.sleep(10)
+  }
+  throw new Error('timed out waiting for the saga')
+}

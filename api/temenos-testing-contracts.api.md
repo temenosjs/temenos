@@ -57,6 +57,16 @@ export interface QueueHarness extends ContractHarness<QueueProvider> {
     };
 }
 
+// @public
+export function sagaStoreContract(name: string, setup: () => Promise<SagaStoreHarness> | SagaStoreHarness): void;
+
+// @public
+export interface SagaStoreHarness {
+    // Warning: (ae-forgotten-export) The symbol "SagaStore" needs to be exported by the entry point index.d.ts
+    readonly store: SagaStore;
+    transaction?(fn: (tx: unknown) => Promise<void>, rollback: boolean): Promise<void>;
+}
+
 // Warning: (ae-forgotten-export) The symbol "SearchProvider" needs to be exported by the entry point index.d.ts
 //
 // @public

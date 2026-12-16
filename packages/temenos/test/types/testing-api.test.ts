@@ -7,6 +7,7 @@ it('exports exactly the public testing API (runtime values)', () => {
   expect(Object.keys(testing).sort()).toEqual([
     'memoryBroker',
     'memoryFlags',
+    'memorySagaStore',
     'testApp',
     'testModule',
   ])

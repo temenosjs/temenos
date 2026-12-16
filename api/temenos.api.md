@@ -411,6 +411,7 @@ export interface DatabaseProvider {
     readonly outbox?: OutboxStore;
     // (undocumented)
     ping(): Promise<void>;
+    readonly sagas?: SagaStore;
     transaction<T>(fn: (tx: unknown) => Promise<T>, outer?: unknown): Promise<T>;
     tryLock?(key: string, work: () => Promise<void>): Promise<boolean>;
 }
@@ -466,6 +467,9 @@ export function defineIndex<const Fields extends Record<string, IndexFieldType>>
 export function definePlugin<const Schema extends TObjectSchema = ReturnType<typeof t_2.Object<Record<never, never>>>, const EnvSchema extends TProperties_2 = Record<never, never>, Routes extends AnyElysia = Elysia>(definition: PluginDefinition<Schema, EnvSchema, Routes>): (options?: Partial<Schema['static']>) => Routes & {
     readonly pluginMeta: PluginMeta;
 };
+
+// @public
+export function defineSaga<const Schema extends TSchema>(name: string, options: SagaOptions<Schema>): Saga<Static<Schema>>;
 
 // @public
 export interface DocsOptions {
@@ -1870,6 +1874,117 @@ export interface RoutesOptions {
     internal?: boolean;
     public?: boolean;
     tag?: string;
+}
+
+// @public
+export type Saga<Input, Results = Record<never, never>> = Elysia & SagaApi<Input, Results>;
+
+// @public
+export interface SagaApi<Input, Results> {
+    readonly sagaName: string;
+    start(input: Input, options?: {
+        id?: string;
+    }): Promise<string>;
+    status(id: string): Promise<SagaRecord | undefined>;
+    step<const Name extends string, Schema extends TSchema>(name: Name, step: SagaWaitStepOptions<Input, Results, Schema>): Saga<Input, Results & {
+        [K in Name]: Static<Schema>;
+    }>;
+    step<const Name extends string, Result>(name: Name, step: SagaStepOptions<Input, Results, Result>): Saga<Input, Results & {
+        [K in Name]: Awaited<Result>;
+    }>;
+}
+
+// @public
+export interface SagaLogEntry {
+    readonly at: string;
+    readonly error?: string;
+    readonly outcome: 'done' | 'waiting' | 'received' | 'retry' | 'failed' | 'timeout' | 'undone';
+    readonly step: string;
+}
+
+// @public
+export interface SagaOptions<Schema extends TSchema> {
+    input: Schema;
+    timeout?: Duration;
+}
+
+// @public
+export interface SagaRecord {
+    readonly actor: string | null;
+    readonly attempts: number;
+    readonly createdAt: Date;
+    readonly deadline: Date | null;
+    readonly error: string | null;
+    readonly id: string;
+    readonly input: unknown;
+    readonly leaseOwner: string | null;
+    readonly log: readonly SagaLogEntry[];
+    readonly name: string;
+    readonly received: {
+        readonly step: number;
+        readonly failed: boolean;
+        readonly reason: string;
+        readonly payload: unknown;
+    } | null;
+    readonly requestId: string | null;
+    readonly results: Readonly<Record<string, unknown>>;
+    readonly status: SagaStatus;
+    readonly step: number;
+    readonly tenantId: string | null;
+    readonly updatedAt: Date;
+    readonly version: number;
+    readonly wakeAt: Date | null;
+}
+
+// @public
+export type SagaStatus = 'running' | 'waiting' | 'compensating' | 'done' | 'compensated' | 'failed';
+
+// @public
+export interface SagaStepContext<Results = Record<string, unknown>> {
+    readonly attempt: number;
+    fail(reason: string): never;
+    readonly key: string;
+    readonly results: Results;
+    readonly sagaId: string;
+    readonly step: string;
+}
+
+// @public
+export interface SagaStepOptions<Input, Results, Result> {
+    retries?: number;
+    run(input: Input, ctx: SagaStepContext<Results>): Result;
+    undo?(input: Input, result: Awaited<Result>, ctx: SagaStepContext<Results>): unknown;
+}
+
+// @public
+export interface SagaStore {
+    due(options: {
+        now: Date;
+        limit: number;
+    }): Promise<SagaRecord[]>;
+    get(id: string): Promise<SagaRecord | undefined>;
+    insert(tx: unknown, record: SagaRecord): Promise<boolean>;
+    list(options: {
+        name?: string;
+        status?: readonly SagaStatus[];
+        limit: number;
+    }): Promise<SagaRecord[]>;
+    update(tx: unknown, record: SagaRecord, expected: number): Promise<boolean>;
+}
+
+// @public
+export interface SagaWait<Input, Schema extends TSchema> {
+    readonly event: EventDefinition<Schema>;
+    readonly match?: (payload: Static<Schema>, input: Input) => boolean;
+}
+
+// @public
+export interface SagaWaitStepOptions<Input, Results, Schema extends TSchema> {
+    failOn?: EventDefinition | SagaWait<Input, TSchema>;
+    retries?: number;
+    run(input: Input, ctx: SagaStepContext<Results>): unknown;
+    undo?(input: Input, result: Static<Schema> | undefined, ctx: SagaStepContext<Results>): unknown;
+    waitFor: EventDefinition<Schema> | SagaWait<Input, Schema>;
 }
 
 // @public

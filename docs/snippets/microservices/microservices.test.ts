@@ -103,3 +103,48 @@ it('the contracts and commands part of the guide behaves as written', async () =
     await Promise.all(tests.map((t) => t.stop()))
   }
 })
+
+it('the sagas part of the guide behaves as written', async () => {
+  const { Broker } = await import('temenos')
+  const { memoryBroker } = await import('temenos/testing')
+  const m = await import('./sagas')
+  const broker = memoryBroker()
+  const tests = [m.loansService, m.catalog].map((app) =>
+    testApp(app, { overrides: [[Broker, broker]] }),
+  )
+  const [loansTest] = tests as [ReturnType<typeof testApp>]
+  const borrow = async (memberId: string, bookId: string) => {
+    const response = await loansTest.request('/borrow', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ memberId, bookId }),
+    })
+    const { sagaId } = (await response.json()) as { sagaId: string }
+    for (let i = 0; i < 20; i++) {
+      for (const t of tests) await t.events.flush()
+      await broker.settle()
+      const state = (await (await loansTest.request(`/borrow/${sagaId}`)).json()) as {
+        status: string
+        error?: string | null
+      }
+      if (state.status !== 'running' && state.status !== 'waiting') return state
+      await Bun.sleep(10)
+    }
+    throw new Error('the saga did not finish')
+  }
+  try {
+    await Promise.all(tests.map((t) => t.ready()))
+    expect(await borrow('m-1', 'b-1')).toEqual({ status: 'done', error: null })
+    expect(m.loans).toEqual(['b-1-copy-1'])
+    // no copy left: the reservation is refused and nothing is undone but the member check
+    expect((await borrow('m-1', 'b-gone')).status).toBe('compensated')
+    // a member with fines fails at once, before anything was reserved
+    expect(await borrow('m-fined', 'b-2')).toEqual({
+      status: 'compensated',
+      error: 'check-member: the member has unpaid fines',
+    })
+    expect(m.released).toEqual([])
+  } finally {
+    await Promise.all(tests.map((t) => t.stop()))
+  }
+})

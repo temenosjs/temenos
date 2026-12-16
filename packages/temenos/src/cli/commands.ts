@@ -10,6 +10,7 @@ import { mcpCommand } from './commands/mcp'
 import { newCommand } from './commands/new'
 import { pluginCommand } from './commands/plugin'
 import { buildCommand, devCommand, startCommand, testCommand } from './commands/run'
+import { sagasCommand } from './commands/sagas'
 import { upgradeCommand } from './commands/upgrade'
 import type { Command } from './runner'
 
@@ -29,6 +30,7 @@ export const commands: readonly Command[] = [
   openapiCommand,
   dbCommand,
   dlqCommand,
+  sagasCommand,
   contractsCommand,
   ejectCommand,
   pluginCommand,

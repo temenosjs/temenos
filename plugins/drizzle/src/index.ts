@@ -14,4 +14,5 @@ export {
   type ResourceQuery,
   resource,
 } from './resource'
+export { type SagaTable, sagaTable } from './sagas'
 export { defineSeed, type Seed } from './seed'

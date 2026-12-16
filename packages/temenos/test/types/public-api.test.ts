@@ -59,6 +59,7 @@ it('exports exactly the public API (runtime values)', () => {
     'defineFlag',
     'defineIndex',
     'definePlugin',
+    'defineSaga',
     'emit',
     'errors',
     'event',

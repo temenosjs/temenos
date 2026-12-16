@@ -253,6 +253,22 @@ tmn dlq discard 42 --yes           # deletes it for good
 It loads the app and uses its broker plugin, so run it in any service of the system with that
 service's `.env`. The app's listeners do not run inside the command.
 
+## `tmn sagas`
+
+The runs of the app's [sagas](./microservices.md#sagas), from its saga table:
+
+```bash
+tmn sagas list                             # the newest: status, last step, error
+tmn sagas list --status failed,compensating # the ones that need a look
+tmn sagas list --name borrow-book          # the runs of one saga
+tmn sagas show 3f2a…                       # one run step by step: ran, retried, waited, undone
+tmn sagas retry 3f2a…                      # a run stopped as failed carries on undoing
+```
+
+A run stops as `failed` only when an undo kept failing; fix the cause, then `retry` it. Everything
+else carries on by itself. It loads the app and uses its database plugin; an app without a saga
+table keeps its sagas in memory, where the command cannot see them.
+
 ## `tmn contracts`
 
 The events and commands that cross services live in the system's `packages/contracts`, each with

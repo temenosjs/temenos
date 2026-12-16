@@ -108,6 +108,11 @@ export function memoryFlags(values?: Record<string, FlagValue | ((context: FlagC
     set(name: string, value: FlagValue | undefined): void;
 };
 
+// Warning: (ae-forgotten-export) The symbol "SagaStore" needs to be exported by the entry point index.d.ts
+//
+// @public
+export function memorySagaStore(): SagaStore;
+
 // Warning: (ae-forgotten-export) The symbol "OverrideOf" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "Mail" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "Sms" needs to be exported by the entry point index.d.ts

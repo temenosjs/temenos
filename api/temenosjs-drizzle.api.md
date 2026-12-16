@@ -103,6 +103,7 @@ export interface DrizzleOptions {
     files?: FilesTable;
     inbox?: InboxTable;
     outbox?: OutboxTable;
+    sagas?: SagaTable;
     tenant?: TenantOptions;
 }
 
@@ -1215,6 +1216,154 @@ export type ResourceQuery = TObject<{
     search: TOptional<TString>;
     from: TOptional<TDate>;
     to: TOptional<TDate>;
+}>;
+
+// @public
+export type SagaTable = ReturnType<typeof sagaTable>;
+
+// @public
+export function sagaTable(name?: string): PgTableWithColumns<    {
+name: string;
+schema: undefined;
+columns: {
+id: PgColumn<    {
+name: "id";
+tableName: string;
+dataType: "string";
+columnType: "PgText";
+data: string;
+driverParam: string;
+notNull: true;
+hasDefault: false;
+isPrimaryKey: true;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: [string, ...string[]];
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+name: PgColumn<    {
+name: "name";
+tableName: string;
+dataType: "string";
+columnType: "PgText";
+data: string;
+driverParam: string;
+notNull: true;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: [string, ...string[]];
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+status: PgColumn<    {
+name: "status";
+tableName: string;
+dataType: "string";
+columnType: "PgText";
+data: string;
+driverParam: string;
+notNull: true;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: [string, ...string[]];
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+version: PgColumn<    {
+name: "version";
+tableName: string;
+dataType: "number";
+columnType: "PgInteger";
+data: number;
+driverParam: string | number;
+notNull: true;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: undefined;
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+wakeAt: PgColumn<    {
+name: "wake_at";
+tableName: string;
+dataType: "date";
+columnType: "PgTimestamp";
+data: Date;
+driverParam: string;
+notNull: false;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: undefined;
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+data: PgColumn<    {
+name: "data";
+tableName: string;
+dataType: "json";
+columnType: "PgJsonb";
+data: unknown;
+driverParam: unknown;
+notNull: true;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: undefined;
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+createdAt: PgColumn<    {
+name: "created_at";
+tableName: string;
+dataType: "date";
+columnType: "PgTimestamp";
+data: Date;
+driverParam: string;
+notNull: true;
+hasDefault: true;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: undefined;
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+updatedAt: PgColumn<    {
+name: "updated_at";
+tableName: string;
+dataType: "date";
+columnType: "PgTimestamp";
+data: Date;
+driverParam: string;
+notNull: true;
+hasDefault: true;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: undefined;
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+};
+dialect: 'pg';
 }>;
 
 // @public

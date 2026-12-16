@@ -193,6 +193,102 @@ export interface InboxStore {
   prune(olderThan: Date): Promise<number>
 }
 
+/** Where a saga is: running a step, waiting for an event, undoing, or finished (the last three). */
+export type SagaStatus = 'running' | 'waiting' | 'compensating' | 'done' | 'compensated' | 'failed'
+
+/** One line of a saga's history, shown by `tmn sagas show`. */
+export interface SagaLogEntry {
+  /** The step, or `''` for the saga itself. */
+  readonly step: string
+  /** What happened: the step finished, started waiting, got its event, will be tried again, failed, timed out or was undone. */
+  readonly outcome: 'done' | 'waiting' | 'received' | 'retry' | 'failed' | 'timeout' | 'undone'
+  /** ISO time. */
+  readonly at: string
+  /** The error, for `retry` and `failed`. */
+  readonly error?: string
+}
+
+/**
+ * The stored state of one saga run (ADR-114). A saga store keeps it whole; the runner changes it
+ * only with `update`, which checks `version` so two instances never both move a saga on.
+ */
+export interface SagaRecord {
+  /** The run's id (what `start` returned). */
+  readonly id: string
+  /** The saga's name (`defineSaga(name)`). */
+  readonly name: string
+  /** Where the run is. */
+  readonly status: SagaStatus
+  /** Index of the step being run, waited on or undone. */
+  readonly step: number
+  /** The data the run started with. */
+  readonly input: unknown
+  /** What each finished step returned (a step that waits: the event's data), by step name. */
+  readonly results: Readonly<Record<string, unknown>>
+  /** Failed tries of the current step (or its undo). */
+  readonly attempts: number
+  /** The last error, or why the saga is undoing. */
+  readonly error: string | null
+  /** When the saga times out, or `null`. */
+  readonly deadline: Date | null
+  /**
+   * When the runner should next look at it: the end of the lease of the instance running it, the
+   * next try, or the deadline while it waits. `null` when nothing is due (finished, or waiting
+   * without a timeout).
+   */
+  readonly wakeAt: Date | null
+  /** The instance running it now, or `null`. */
+  readonly leaseOwner: string | null
+  /** Bumped by every `update`. */
+  readonly version: number
+  /** The request that started it. */
+  readonly requestId: string | null
+  /** The user it was started for; its steps run as that user. */
+  readonly actor: string | null
+  /** The tenant it was started in; its steps run in that tenant. */
+  readonly tenantId: string | null
+  /**
+   * An event the current step waits for (or fails on) that arrived while its `run` was still going;
+   * the runner takes it when the run finishes. Usually `null`.
+   */
+  readonly received: {
+    readonly step: number
+    readonly failed: boolean
+    readonly reason: string
+    readonly payload: unknown
+  } | null
+  /** What happened so far, oldest first (the last 50 lines). */
+  readonly log: readonly SagaLogEntry[]
+  /** When it started. */
+  readonly createdAt: Date
+  /** When it last changed. */
+  readonly updatedAt: Date
+}
+
+/**
+ * Durable saga state, offered by a database plugin given a saga table (`sagaTable()` from
+ * `@temenosjs/drizzle`). Without one, sagas are kept in memory (lost on restart).
+ */
+export interface SagaStore {
+  /** Stores a new saga, as part of `tx` when given; resolves `false` (writing nothing) when the id exists. */
+  insert(tx: unknown, record: SagaRecord): Promise<boolean>
+  /** The saga with this id, or `undefined`. */
+  get(id: string): Promise<SagaRecord | undefined>
+  /**
+   * Replaces the saga if its stored version is still `expected` (`record.version` is
+   * `expected + 1`), as part of `tx` when given; resolves `false` and writes nothing otherwise.
+   */
+  update(tx: unknown, record: SagaRecord, expected: number): Promise<boolean>
+  /** Sagas not finished whose `wakeAt` is at or before `now`, oldest first. */
+  due(options: { now: Date; limit: number }): Promise<SagaRecord[]>
+  /** Sagas, newest first, optionally of one name and of some statuses. */
+  list(options: {
+    name?: string
+    status?: readonly SagaStatus[]
+    limit: number
+  }): Promise<SagaRecord[]>
+}
+
 /** What the app knows about a stored file; kept by a database provider with a files table. */
 export interface FileRecord {
   readonly key: string
@@ -240,6 +336,8 @@ export interface DatabaseProvider {
   readonly inbox?: InboxStore
   /** The files metadata table, when the database plugin was given one. */
   readonly files?: FilesStore
+  /** Where sagas keep their state, when the database plugin was given a table for it (ADR-114). */
+  readonly sagas?: SagaStore
   /**
    * Runs `work` only if no other instance holds the lock named `key`, and holds the lock until
    * `work` finishes (a Postgres advisory lock). Resolves `false` without running `work` when

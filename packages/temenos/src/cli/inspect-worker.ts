@@ -452,6 +452,72 @@ if (mode === 'commands') {
   } catch (error) {
     emit({ error: 'BROKER_FAILED', message: failure(error) })
   }
+} else if (mode === 'sagas') {
+  const request = JSON.parse(process.argv[4] as string) as {
+    action: 'list' | 'show' | 'retry'
+    id?: string
+    name?: string
+    status?: import('../plugins/contracts').SagaStatus[]
+    limit?: number
+  }
+  try {
+    // the first request starts the plugins (the database connects)
+    await target.handle(new Request('http://localhost/__tmn_sagas'))
+    const { registryOf, getProvider } = await import('../plugins/registry')
+    const { Database } = await import('../plugins/contracts')
+    const store = getProvider(registryOf(target as never), Database)?.sagas
+    if (!store)
+      emit({
+        error: 'NO_SAGA_TABLE',
+        message:
+          'this app keeps its sagas in memory, so only the running process sees them. Add a saga table: sagaTable() from @temenosjs/drizzle, passed to drizzle(db, { sagas }).',
+      })
+    const sagas = store as NonNullable<typeof store>
+    if (request.action === 'list') {
+      emit({
+        sagas: await sagas.list({
+          limit: request.limit ?? 50,
+          ...(request.name === undefined ? {} : { name: request.name }),
+          ...(request.status === undefined ? {} : { status: request.status }),
+        }),
+      })
+    }
+    const saga = await sagas.get(request.id as string)
+    if (!saga)
+      emit({
+        error: 'NOT_FOUND',
+        message: `no saga run '${request.id}'. 'tmn sagas list' shows them.`,
+      })
+    const found = saga as NonNullable<typeof saga>
+    if (request.action === 'show') emit({ saga: found })
+    if (found.status !== 'failed')
+      emit({
+        error: 'NOT_FAILED',
+        message: `saga run '${found.id}' is ${found.status}: only a run that stopped as failed (an undo that kept failing) is retried by hand. The others carry on by themselves.`,
+      })
+    const now = new Date()
+    const retried = await sagas.update(
+      undefined,
+      {
+        ...found,
+        status: 'compensating',
+        attempts: 0,
+        wakeAt: now,
+        leaseOwner: null,
+        version: found.version + 1,
+        updatedAt: now,
+        log: [...found.log, { step: '', outcome: 'retry' as const, at: now.toISOString() }].slice(
+          -50,
+        ),
+      },
+      found.version,
+    )
+    if (!retried)
+      emit({ error: 'CHANGED', message: `saga run '${found.id}' changed meanwhile; look again.` })
+    emit({ saga: found, retried: true })
+  } catch (error) {
+    emit({ error: 'DATABASE_FAILED', message: failure(error) })
+  }
 } else if (mode === 'ready') {
   const response = await target.handle(new Request('http://localhost/ready'))
   emit({ status: response.status, body: await response.text() })

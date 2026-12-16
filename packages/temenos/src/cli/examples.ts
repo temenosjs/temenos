@@ -105,6 +105,16 @@ export const EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
     ['dlq retry 42', 'delivers it again to its service, once the cause is fixed'],
     ['dlq discard 42 --yes', 'deletes it for good'],
   ],
+  sagas: [
+    ['sagas list', 'the newest saga runs: status, last step, error'],
+    ['sagas list --status failed,compensating', 'the ones that need a look'],
+    ['sagas list --name borrow-book --limit 10', 'only the runs of one saga'],
+    ['sagas show 3f2a…', 'one run step by step: what ran, retried, waited, was undone'],
+    [
+      'sagas retry 3f2a…',
+      'a run that stopped as failed carries on undoing, once the cause is fixed',
+    ],
+  ],
   contracts: [
     [
       'contracts check',

@@ -18,6 +18,7 @@ import {
 import { newCommand } from '../../src/cli/commands/new'
 import { pluginCommand } from '../../src/cli/commands/plugin'
 import { buildCommand, devCommand, startCommand, testCommand } from '../../src/cli/commands/run'
+import { sagasCommand } from '../../src/cli/commands/sagas'
 import { upgradeCommand } from '../../src/cli/commands/upgrade'
 import { loadProjectConfig } from '../../src/cli/config'
 import { discoverPluginCommands } from '../../src/cli/plugin-commands'
@@ -59,6 +60,7 @@ export async function tmn(
       openapiCommand,
       dbCommand,
       dlqCommand,
+      sagasCommand,
       contractsCommand,
       ejectCommand,
       pluginCommand,

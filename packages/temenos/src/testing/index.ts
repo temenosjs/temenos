@@ -1,4 +1,5 @@
 export { memoryFlags } from '../flags'
+export { memorySagaStore } from '../sagas/memory'
 export type {
   FakeCache,
   FakeMail,

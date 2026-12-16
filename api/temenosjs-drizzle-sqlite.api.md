@@ -101,6 +101,7 @@ export interface DrizzleOptions {
     files?: FilesTable;
     inbox?: InboxTable;
     outbox?: OutboxTable;
+    sagas?: SagaTable;
 }
 
 // @public (undocumented)
@@ -1238,6 +1239,162 @@ export type ResourceQuery = TObject<{
     search: TOptional<TString>;
     from: TOptional<TDate>;
     to: TOptional<TDate>;
+}>;
+
+// @public
+export type SagaTable = ReturnType<typeof sagaTable>;
+
+// @public
+export function sagaTable(name?: string): SQLiteTableWithColumns<    {
+name: string;
+schema: undefined;
+columns: {
+id: SQLiteColumn<    {
+name: "id";
+tableName: string;
+dataType: "string";
+columnType: "SQLiteText";
+data: string;
+driverParam: string;
+notNull: true;
+hasDefault: false;
+isPrimaryKey: true;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: [string, ...string[]];
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {
+length: number | undefined;
+}>;
+name: SQLiteColumn<    {
+name: "name";
+tableName: string;
+dataType: "string";
+columnType: "SQLiteText";
+data: string;
+driverParam: string;
+notNull: true;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: [string, ...string[]];
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {
+length: number | undefined;
+}>;
+status: SQLiteColumn<    {
+name: "status";
+tableName: string;
+dataType: "string";
+columnType: "SQLiteText";
+data: string;
+driverParam: string;
+notNull: true;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: [string, ...string[]];
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {
+length: number | undefined;
+}>;
+version: SQLiteColumn<    {
+name: "version";
+tableName: string;
+dataType: "number";
+columnType: "SQLiteInteger";
+data: number;
+driverParam: number;
+notNull: true;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: undefined;
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+wakeAt: SQLiteColumn<    {
+name: "wake_at";
+tableName: string;
+dataType: "date";
+columnType: "SQLiteTimestamp";
+data: Date;
+driverParam: number;
+notNull: false;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: undefined;
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+data: SQLiteColumn<    {
+name: "data";
+tableName: string;
+dataType: "string";
+columnType: "SQLiteText";
+data: string;
+driverParam: string;
+notNull: true;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: [string, ...string[]];
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {
+length: number | undefined;
+}>;
+createdAt: SQLiteColumn<    {
+name: "created_at";
+tableName: string;
+dataType: "date";
+columnType: "SQLiteTimestamp";
+data: Date;
+driverParam: number;
+notNull: true;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: undefined;
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+updatedAt: SQLiteColumn<    {
+name: "updated_at";
+tableName: string;
+dataType: "date";
+columnType: "SQLiteTimestamp";
+data: Date;
+driverParam: number;
+notNull: true;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: undefined;
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+};
+dialect: 'sqlite';
 }>;
 
 // @public

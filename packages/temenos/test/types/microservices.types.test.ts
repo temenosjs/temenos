@@ -45,7 +45,7 @@ it('type-checks (see tsc)', () => {
 })
 
 // M3 (ADR-113): commands and alsoAs are typed from their schemas
-import { command, event, handle, send, t } from '../../src'
+import { command, createApp, defineSaga, event, handle, send, t } from '../../src'
 
 const FineV1 = event('fines.fine-added', t.Object({ fineId: t.String(), memberId: t.String() }), {
   version: 1,
@@ -78,3 +78,38 @@ function commandTypes() {
   handle(Charge, (cmd) => ok<Eq<typeof cmd, { loanId: string }>>())
 }
 it('types commands and alsoAs', () => expect(typeof commandTypes).toBe('function'))
+
+const Reserved = event('copies.copy-reserved', t.Object({ copyId: t.String() }), { version: 1 })
+function sagaTypes() {
+  const saga = defineSaga('borrow-book', {
+    input: t.Object({ memberId: t.String(), bookId: t.String() }),
+    timeout: '2m',
+  })
+    .step('check', {
+      run: (input) => {
+        ok<Eq<typeof input, { memberId: string; bookId: string }>>()
+        return { standing: 'good' as const }
+      },
+      undo: (_input, result) => ok<Eq<typeof result, { standing: 'good' }>>(),
+    })
+    .step('reserve', {
+      run: ({ bookId }) => send(Charge, { loanId: bookId }),
+      waitFor: Reserved,
+      undo: (_input, copy) => ok<Eq<typeof copy, { copyId: string } | undefined>>(),
+    })
+    .step('open', {
+      run: async (_input, ctx) => {
+        ok<Eq<typeof ctx.results.check.standing, 'good'>>()
+        ok<Eq<typeof ctx.results.reserve.copyId, string>>()
+        // @ts-expect-error a later step's result is not there yet
+        ctx.results.open
+        return 42
+      },
+      undo: (_input, loan) => ok<Eq<typeof loan, number>>(),
+    })
+  void saga.start({ memberId: 'm', bookId: 'b' })
+  // @ts-expect-error the input must match the saga's schema
+  void saga.start({ memberId: 1 })
+  createApp().use(saga)
+}
+it('types saga steps and results', () => expect(typeof sagaTypes).toBe('function'))

@@ -6,6 +6,7 @@ import { type FilesTable, filesStore } from './files'
 import { type InboxTable, inboxStore } from './inbox'
 import { type OutboxTable, outboxStore } from './outbox'
 import type { Executor } from './rows'
+import { type SagaTable, sagaStore } from './sagas'
 
 /** What the plugin needs from a Drizzle SQLite client (`drizzle-orm/bun-sqlite` or `drizzle-orm/libsql`). */
 export interface DrizzleClient extends Executor {
@@ -21,6 +22,8 @@ export interface DrizzleOptions {
   inbox?: InboxTable
   /** The table made by `filesTable()`: every stored file gets a row, and unkept files are deleted after 24 hours. */
   files?: FilesTable
+  /** The table made by `sagaTable()`: sagas keep their state there and resume after a crash. */
+  sagas?: SagaTable
 }
 
 /** A `bun:sqlite` database: Drizzle runs its transactions synchronously, so they are handled here. */
@@ -197,6 +200,7 @@ export function drizzle(db: DrizzleClient, options: DrizzleOptions = {}) {
         ...(options.outbox ? { outbox: outboxStore(db, options.outbox) } : {}),
         ...(options.inbox ? { inbox: inboxStore(db, options.inbox) } : {}),
         ...(options.files ? { files: filesStore(db, options.files) } : {}),
+        ...(options.sagas ? { sagas: sagaStore(db, options.sagas) } : {}),
         classify: sqliteClassifier(() => db._?.fullSchema),
       })
     },

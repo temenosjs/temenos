@@ -253,6 +253,67 @@ queue. A `handle` in a service other than the owner, or two in one app, stops th
 in-process, so a monolith keeps the same code. Use a command when the result is not needed now;
 when it is, call the service over HTTP.
 
+## Sagas
+
+Some work spans services and must not stop half done: borrowing a book checks the member, reserves
+a copy in the catalog service and opens a loan. If the loan cannot be opened, the copy has to be
+released again. A saga runs such steps in order, and when one fails for good, or the saga times
+out, it undoes the finished steps in reverse order.
+
+```ts include=snippets/microservices/sagas.ts#saga
+```
+
+Add it to the app and start it from a route or a service. `start` stores the saga and returns its
+id at once; the steps run in the background. Inside `transaction()` the saga is stored with your
+data and starts after the commit.
+
+```ts include=snippets/microservices/sagas.ts#start
+```
+
+How the steps behave:
+
+- **Results.** What a step's `run` returns is its result. Later steps read it, typed, in
+  `ctx.results`, and its `undo` gets it.
+- **Retries.** A step that throws is tried again (3 more times by default, `retries` to change it,
+  with a growing delay); then the saga undoes. `ctx.fail(reason)` fails at once, for a refusal
+  that a retry would not change.
+- **Waiting.** A step with `waitFor` runs, then waits until the event arrives; the event's data is
+  its result. An event in `failOn` fails the step instead (its own undo does not run: the work was
+  refused). The reply is found automatically: work a step starts runs with the request id
+  `saga:<id>:<step>`, the command's handler keeps it, and so does the event it emits. When the
+  event comes from other work, give `waitFor: { event, match: (data, input) => … }`.
+- **Timeout.** With `timeout`, a saga that has not finished in time is undone, including the step
+  it is waiting on (its `undo` gets `undefined` when the event never came).
+- **Undo.** Undos are retried 10 times; if one keeps failing the saga stops as `failed` and needs
+  a person: `tmn sagas show <id>` says why, `tmn sagas retry <id>` carries on once it is fixed.
+
+Each step's `run` runs in a database transaction together with the saga's progress, so the step's
+own writes happen exactly once. A crash can still run a step again on another instance: anything
+it does outside the service (a command, a call) should be safe to repeat, using `ctx.key` as the
+idempotency key. Commands are already de-duplicated by the receiving service's inbox.
+
+To survive restarts, sagas are stored in a table of the service's own database. Without one they
+are kept in memory, which is fine for tests and lost on restart:
+
+```ts
+// src/database/schema.ts
+export const sagaRuns = sagaTable() // from @temenosjs/drizzle
+
+// src/app.ts
+createApp({ service: { name: 'loans' } })
+  .use(drizzle(db, { outbox: outboxEvents, inbox: inboxMessages, sagas: sagaRuns }))
+```
+
+Every instance looks for sagas that are due every few seconds: one whose instance crashed (its
+lease ran out), a retry, a timeout. So a saga carries on after a restart, on whichever instance
+gets to it first.
+
+```bash
+tmn sagas list --status failed,compensating   # the runs that need a look
+tmn sagas show 3f2a…                          # one run step by step
+tmn sagas retry 3f2a…                         # a failed run carries on undoing
+```
+
 ## Contracts and versions
 
 Every service builds against the same `packages/contracts`, so a contract can only change in ways
