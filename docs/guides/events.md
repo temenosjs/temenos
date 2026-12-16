@@ -8,6 +8,9 @@ update a count) without the code that caused it knowing they exist.
 ```ts include=snippets/events/events.ts#event
 ```
 
+`tmn gen event loan.created --module loans` writes the declaration (`LoanCreated`) into the module's
+schema file for you.
+
 A listener is added with `.use()`, in the module's service file or in `app.ts`. Name the function
 (`async function notifyMember`): see [Delivery](#delivery).
 

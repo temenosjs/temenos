@@ -88,6 +88,8 @@ The local provider is for a single server: with several instances they need shar
 
 ## S3 and compatible services
 
+`tmn add s3` adds the plugin, with `S3_BUCKET` and the keys in `.env.example`. The options:
+
 ```ts
 import { s3 } from '@temenosjs/s3'
 

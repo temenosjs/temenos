@@ -11,6 +11,9 @@ Mount it in your app with `.use()` and export the app's type for typed clients:
 ```ts include=snippets/routes/loans.ts#app
 ```
 
+`tmn gen module loans` writes the routes file with its three neighbours and adds the `.use()` to
+`src/app.ts`, so a new module is mounted from the start.
+
 ## Login is required by default
 
 Every route answers `401` unless the user is logged in. Mark a route `public: true` to open it. In

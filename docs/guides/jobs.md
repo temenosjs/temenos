@@ -13,6 +13,9 @@ The payload is JSON: use ISO strings for dates. Add the job to the app with `.us
 module's service file or in `app.ts`. Job names are lower-case words joined by dots or dashes and
 must be unique in the app.
 
+`tmn gen job send-reminder --module loans` writes a job like this at the end of the module's service
+file and adds its `.use()` for you.
+
 ## Add and cancel
 
 ```ts include=snippets/jobs/jobs.ts#add

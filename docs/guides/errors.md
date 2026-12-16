@@ -43,6 +43,9 @@ builds the built-in exception for that status (409 gives a `ConflictException`).
 ```ts include=snippets/errors/app.ts#routes
 ```
 
+`tmn gen error LOAN_OVERDUE --module loans --status 409` adds an entry for you, and creates the
+`errors({ ... })` the first time.
+
 Codes are `UPPER_SNAKE_CASE`. A third item `{ constraint: 'name' }` ties an entry to a database
 constraint (see below).
 

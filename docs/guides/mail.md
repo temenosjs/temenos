@@ -31,6 +31,9 @@ Without a template give `subject` and `html` or `text`. Both accept `from` and `
 
 ## Providers
 
+`tmn add resend` (or `tmn add smtp`) adds the plugin, its `.use()` and its env variables in one step.
+The options:
+
 ```ts
 import { resend } from '@temenosjs/resend'
 

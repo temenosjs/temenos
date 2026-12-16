@@ -28,6 +28,8 @@ throws, because a made-up count would be wrong.
 
 ## Redis
 
+`tmn add redis` writes this for you, with `REDIS_URL` in `.env.example`.
+
 ```ts
 import { redis } from '@temenosjs/redis'
 

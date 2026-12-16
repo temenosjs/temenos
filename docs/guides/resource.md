@@ -4,6 +4,9 @@ CRUD for one table in one call. It is a shortcut for simple tables, not the cent
 framework — when a rule outgrows `access`, write the module with `routes()` instead, or run
 `tmn eject` to turn a resource into the plain routes and service it stands for.
 
+`tmn gen resource books` writes a module like the one below: the table, the `resource()` call, a test,
+and the `.use()` in `src/app.ts`.
+
 ```ts include=snippets/resource/resource.ts#routes
 ```
 

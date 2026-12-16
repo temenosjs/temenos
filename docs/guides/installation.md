@@ -30,7 +30,7 @@ cp .env.example .env     # then fill in the values the file lists
 bun run dev
 ```
 
-`bun run dev` restarts the server when a file changes. Without a value that the app needs, startup stops with a message that names the variable; it never starts half configured.
+`bun run dev` runs `tmn dev`, which restarts the server when a file changes. Without a value that the app needs, startup stops with a message that names the variable; it never starts half configured.
 
 Open `http://localhost:3000/health`:
 
@@ -39,6 +39,21 @@ Open `http://localhost:3000/health`:
 ```
 
 The API reference is at `http://localhost:3000/docs` in development. It is off in production unless you turn it on (see [Create your app](/guides/create-app)).
+
+## Add your first feature
+
+Let `tmn` write the files. It puts them where the structure expects them, mounts the module in
+`src/app.ts` and adds a test:
+
+```bash
+bunx tmn gen resource books     # a books table with list, view, create, update and delete routes
+bunx tmn db generate            # the migration for the new table
+bunx tmn db migrate             # applied to DATABASE_URL
+```
+
+Open `http://localhost:3000/docs` again: the books routes are there. Without a database, use
+`bunx tmn gen module books` for the four empty files. [The CLI guide](/guides/cli) shows everything else
+`tmn` does.
 
 ## Check the project
 
@@ -51,6 +66,7 @@ bunx tmn doctor         # looks for setup problems and says how to fix them
 ## What next
 
 - [Your first API](/guides/tutorial) builds a small library API in about half an hour.
+- [The `tmn` command line](/guides/cli) generates modules, adds plugins and checks the project.
 - [Project structure](/guides/project-structure) explains the folders `tmn new` made.
 - [Build with AI](/guides/build-with-ai) shows how the files for coding agents work.
 
