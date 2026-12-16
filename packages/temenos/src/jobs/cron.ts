@@ -211,7 +211,12 @@ export function cron(
     const state = cronsOf(registry)
     const existing = state.crons.get(name)
     if (existing) {
-      if ((existing as CronEntry & { token?: object }).token === token) return
+      if ((existing as CronEntry & { token?: object }).token === token) {
+        // the same cron, started again: bind it to the queue in use now (a new testApp() of the
+        // same app brings a new fake queue); binding to a queue it is already bound to does nothing
+        await registry.startQueue.catch(() => undefined)
+        return bindCron(registry, existing)
+      }
       throw new TemenosConfigError(
         `Two crons are named '${name}'. Cron names must be unique in an app.`,
       )

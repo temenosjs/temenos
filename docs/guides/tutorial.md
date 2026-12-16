@@ -117,6 +117,7 @@ bunx tmn doctor     # the module rules, then boots the app
 | Log people in | [Authentication](/guides/auth) |
 | Send an email when a book is borrowed | [Mail](/guides/mail) and [Events](/guides/events) |
 | Deploy | [Graceful shutdown](/guides/graceful-shutdown) and [Operations](/guides/operations) |
+| See complete apps: Postgres, plugins, AI, services | [Examples](/guides/examples) |
 
 ## Related
 

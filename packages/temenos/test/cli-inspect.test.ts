@@ -26,11 +26,14 @@ async function library() {
   await write(
     dir,
     'src/modules/loans/loans.routes.ts',
-    `import { routes, t } from 'temenos'
+    `import { errors, routes, t } from 'temenos'
 import { LoansItem } from './loans.schema'
 import { loansService } from './loans.service'
 
-export const loansRoutes = routes('/loans', { tag: 'Loans' })
+// two codes for one status: the routes list shows both
+const LoanError = errors({ NO_COPY_LEFT: [409, 'No copy left'], LIMIT_REACHED: [409, 'Limit reached'] })
+
+export const loansRoutes = routes('/loans', { tag: 'Loans', errors: LoanError })
   .get('/', () => loansService.list(), { response: t.Array(LoansItem) })
   .get('/open', () => ({ ok: true }), { public: true })
   .get('/:id', ({ params }) => ({ id: params.id }), { params: t.Object({ id: t.String() }) })
@@ -60,7 +63,12 @@ describe('tmn routes', () => {
     expect(byKey['POST /loans']).toMatchObject({ access: 'role', roles: ['librarian', 'admin'] })
     expect(byKey['POST /loans'].input).toEqual({ body: true, query: false, params: false })
     expect(byKey['POST /loans'].errors).toEqual(
-      expect.arrayContaining(['400 VALIDATION_FAILED', '401 UNAUTHORIZED', '403 FORBIDDEN']),
+      expect.arrayContaining([
+        '400 VALIDATION_FAILED',
+        '401 UNAUTHORIZED',
+        '403 FORBIDDEN',
+        '409 NO_COPY_LEFT|LIMIT_REACHED',
+      ]),
     )
     expect(byKey['GET /loans/:id'].errors).toContain('404 NOT_FOUND')
     expect(byKey['GET /loans/open'].errors).not.toContain('401 UNAUTHORIZED')

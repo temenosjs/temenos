@@ -31,10 +31,14 @@ export interface RouteSummary {
 
 const present = (value: unknown) => typeof value === 'object' && value !== null
 
+type CodeSchema = { const?: unknown; anyOf?: CodeSchema[] }
+
+/** The error code a response schema documents; several codes for one status come back as `A|B`. */
 function codeOf(schema: unknown): string | undefined {
-  const code = (schema as { properties?: { code?: { const?: unknown } } } | undefined)?.properties
-    ?.code?.const
-  return typeof code === 'string' ? code : undefined
+  const code = (schema as { properties?: { code?: CodeSchema } } | undefined)?.properties?.code
+  if (typeof code?.const === 'string') return code.const
+  const codes = (code?.anyOf ?? []).map((c) => c.const).filter((c) => typeof c === 'string')
+  return codes.length > 0 ? codes.join('|') : undefined
 }
 
 function errorsOf(route: RouteInfo): string[] {

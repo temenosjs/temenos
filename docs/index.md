@@ -21,6 +21,7 @@ aside: false
 <div class="home-start">
 <a class="home-button primary" href="./guides/installation">Get started <span aria-hidden="true">→</span></a>
 <a class="home-button" href="./guides/tutorial">Build your first API</a>
+<a class="home-button" href="./guides/examples">See examples</a>
 </div>
 <InstallBox command="bunx temenos new library-api" />
 <HomeFacts />
