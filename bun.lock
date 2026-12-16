@@ -45,7 +45,7 @@
     },
     "packages/temenos": {
       "name": "temenos",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "bin": {
         "tmn": "./dist/cli/bin.js",
         "temenos": "./dist/cli/bin.js",
@@ -109,7 +109,7 @@
     },
     "plugins/better-auth": {
       "name": "@temenosjs/better-auth",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "devDependencies": {
         "better-auth": "^1.7.30",
         "elysia": "^1.4.32",
@@ -118,12 +118,12 @@
       "peerDependencies": {
         "better-auth": "^1.7",
         "elysia": "^1.4",
-        "temenos": "^1.0.0",
+        "temenos": "^1.1.0",
       },
     },
     "plugins/broker-postgres": {
       "name": "@temenosjs/broker-postgres",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "devDependencies": {
         "elysia": "^1.4.32",
         "temenos": "workspace:*",
@@ -173,7 +173,7 @@
     },
     "plugins/drizzle": {
       "name": "@temenosjs/drizzle",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": {
         "drizzle-typebox": "^0.3.3",
       },
@@ -198,7 +198,7 @@
         "drizzle-orm": "^0.45",
         "elysia": "^1.4",
         "mysql2": ">=3",
-        "temenos": "^1.0.0",
+        "temenos": "^1.1.0",
       },
       "optionalPeers": [
         "@libsql/client",
@@ -303,7 +303,7 @@
     },
     "plugins/nats": {
       "name": "@temenosjs/nats",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": {
         "@nats-io/jetstream": "^3.5.0",
         "@nats-io/transport-node": "^3.5.0",

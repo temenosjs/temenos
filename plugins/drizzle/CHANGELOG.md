@@ -1,5 +1,25 @@
 # @temenosjs/drizzle
 
+## 1.1.0
+
+### Minor Changes
+
+- 43d6ea9: `inboxTable()` (Postgres, MySQL and SQLite) and `drizzle(db, { inbox })`: a message from a broker is recorded in the same transaction as its listener's writes, so a message delivered twice runs once (ADR-108).
+
+### Patch Changes
+
+- Updated dependencies [509cbb4]
+- Updated dependencies [088e1bb]
+- Updated dependencies [f1d69b4]
+- Updated dependencies [4ba9169]
+- Updated dependencies [87f1253]
+- Updated dependencies [43d6ea9]
+- Updated dependencies [088e1bb]
+- Updated dependencies [2a0f935]
+- Updated dependencies [90fc998]
+- Updated dependencies [fc8fb4a]
+  - temenos@1.1.0
+
 ## 1.0.0
 
 ### Major Changes
