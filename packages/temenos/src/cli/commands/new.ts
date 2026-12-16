@@ -84,7 +84,7 @@ function defaultFor(key: Key, database: string): string {
   return unavailable(key, value, database) ? 'none' : value
 }
 
-async function resolveAnswers(ctx: CommandContext): Promise<NewAnswers> {
+export async function resolveAnswers(ctx: CommandContext): Promise<NewAnswers> {
   const answers: Partial<Record<Key, string>> = {}
   for (const key of Object.keys(QUESTIONS) as Key[]) {
     const given = ctx.flags[key]
@@ -126,13 +126,23 @@ async function resolveAnswers(ctx: CommandContext): Promise<NewAnswers> {
   return { ...(answers as Record<Key, string>), docs: docs ? 'yes' : 'no' }
 }
 
+/** A new app that is one service of a system (`tmn gen service`). */
+export interface AsService {
+  /** The system's name, the scope of the service's package: `@library-system/catalog`. */
+  system: string
+  /** Its port in development, from the workspace. */
+  port: number
+}
+
 /** The `package.json` of a new app: only what the chosen options need. */
-export function packageJson(name: string, a: NewAnswers): string {
+export function packageJson(name: string, a: NewAnswers, service?: AsService): string {
   const dependencies: Record<string, string> = {
     temenos: PACKAGE_VERSION,
     elysia: '^1.4',
     '@sinclair/typebox': '^0.34',
   }
+  // service() calls the other services through Eden, at run time
+  if (service) dependencies['@elysiajs/eden'] = '^1.4'
   if (a.database !== 'none') {
     dependencies['@temenosjs/drizzle'] = PACKAGE_VERSION
     dependencies['drizzle-orm'] = '^0.45'
@@ -154,9 +164,11 @@ export function packageJson(name: string, a: NewAnswers): string {
     a.database !== 'none' ? { 'drizzle-kit': '^0.31' } : {}
   return `${JSON.stringify(
     {
-      name,
+      name: service ? `@${service.system}/${name}` : name,
       private: true,
       type: 'module',
+      // other services import this one's `App` type straight from its source (ADR-097)
+      ...(service && { exports: { '.': './src/app.ts' } }),
       scripts: {
         // through tmn, so dev runs with NODE_ENV=development and the project's tools, and start
         // runs the built bundle with NODE_ENV=production
@@ -169,7 +181,7 @@ export function packageJson(name: string, a: NewAnswers): string {
       dependencies: sorted,
       // temenos/testing (the generated test, and every test you write) needs Eden, an optional peer of temenos
       devDependencies: {
-        '@elysiajs/eden': '^1.4',
+        ...(!service && { '@elysiajs/eden': '^1.4' }),
         '@types/bun': '^1.4',
         typescript: '^7',
         ...devDependencies,
@@ -193,11 +205,13 @@ export function addedAfter(a: NewAnswers): string[] {
 export async function generateFiles(
   name: string,
   a: NewAnswers,
-  options: { ai?: boolean } = {},
+  options: { ai?: boolean; service?: AsService } = {},
 ): Promise<TemplateFile[]> {
   const values = {
     ...a,
     name,
+    service: options.service ? 'yes' : 'no',
+    port: String(options.service?.port ?? 3000),
     title: name,
     dbname: name.replaceAll('-', '_'),
     sql: a.database === 'none' ? 'no' : 'yes',
@@ -210,7 +224,9 @@ export async function generateFiles(
     ...(a.auth === 'better-auth' ? ['auth-better-auth'] : []),
     ...(a.auth === 'jwt' ? ['auth-jwt'] : []),
   ]
-  const files: TemplateFile[] = [{ path: 'package.json', content: packageJson(name, a) }]
+  const files: TemplateFile[] = [
+    { path: 'package.json', content: packageJson(name, a, options.service) },
+  ]
   for (const folder of folders)
     files.push(...(await readTemplate(join(root, folder), values, a.database)))
   files.push({ path: 'src/modules/.gitkeep', content: '' })
@@ -252,7 +268,8 @@ export const newCommand: Command = {
     'new <folder> [--database postgres|mysql|sqlite|none] [--auth better-auth|jwt|oauth|api-keys|none] [--queue pg-boss|bullmq|none]\n' +
     '        [--cache redis|memcached|none] [--mail resend|smtp|none] [--validation typebox|zod] [--no-docs]\n' +
     '        [--install] [--no-git] [--no-ai] [--yes] [--json]\n' +
-    '  new plugin <name> [--install] [--no-git]',
+    '  new plugin <name> [--install] [--no-git]\n' +
+    '  new system <folder> [--install] [--no-git]',
   flags: {
     database: { type: 'string', description: 'postgres (default), mysql, sqlite or none' },
     auth: {
@@ -271,6 +288,10 @@ export const newCommand: Command = {
   },
   async run(ctx) {
     if (ctx.args[0] === 'plugin') return newPlugin(ctx, ctx.args[1])
+    if (ctx.args[0] === 'system') {
+      const { newSystem } = await import('./system')
+      return newSystem(ctx, ctx.args[1])
+    }
     const folder = ctx.args[0]
     if (!folder)
       throw new CliError(
