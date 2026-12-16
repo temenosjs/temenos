@@ -9,7 +9,7 @@ import type { Command, CommandContext } from '../runner'
 import { renderTemplate, templatesRoot } from '../templates'
 import { out } from '../ui'
 
-const KINDS = ['module', 'resource', 'job', 'event', 'error', 'guard'] as const
+const KINDS = ['module', 'resource', 'job', 'event', 'error', 'guard', 'service'] as const
 type Kind = (typeof KINDS)[number]
 
 const KEBAB = /^[a-z][a-z0-9-]*$/
@@ -290,16 +290,29 @@ async function planGuard(ctx: CommandContext, plan: Plan, name: string) {
 
 export const genCommand: Command = {
   name: 'gen',
-  summary: 'Generate a module, resource, job, event, error or guard',
+  summary: 'Generate a module, resource, job, event, error, guard or service',
   usage:
     'gen <module|resource> <name>\n' +
     '    gen <job|event> <name> --module <module>\n' +
     '    gen error <CODE> --module <module> [--status 409] [--message "..."]\n' +
-    '    gen guard <name>',
+    '    gen guard <name>\n' +
+    '    gen service <name> [--port <port>] [the database, auth, queue, cache, mail, validation flags of tmn new]',
   flags: {
     module: { type: 'string', description: 'the module a job, event or error goes into' },
     status: { type: 'string', description: 'HTTP status of an error (default 400)' },
     message: { type: 'string', description: 'message of an error (default: made from the code)' },
+    port: {
+      type: 'string',
+      description: 'service: its development port (default: the next free one)',
+    },
+    database: { type: 'string', description: 'service: as tmn new --database' },
+    auth: { type: 'string', description: 'service: as tmn new --auth' },
+    queue: { type: 'string', description: 'service: as tmn new --queue' },
+    cache: { type: 'string', description: 'service: as tmn new --cache' },
+    mail: { type: 'string', description: 'service: as tmn new --mail' },
+    validation: { type: 'string', description: 'service: as tmn new --validation' },
+    docs: { type: 'boolean', description: 'service: serve the API reference (default)' },
+    'no-docs': { type: 'boolean', description: 'service: do not serve the API reference' },
   },
   async run(ctx) {
     projectRoot = ctx.config.file ? ctx.config.root : undefined
@@ -308,6 +321,10 @@ export const genCommand: Command = {
     if (!kind || !(KINDS as readonly string[]).includes(kind))
       throw usage(`say what to generate: tmn gen <${KINDS.join('|')}> <name>.`)
     if (!name) throw usage(`give it a name: tmn gen ${kind} <name>.`)
+    if (kind === 'service') {
+      const { genService } = await import('./system')
+      return genService(ctx, name)
+    }
     const plan: Plan = { created: new Map(), changed: new Map(), notes: [] }
     if (kind === 'module' || kind === 'resource') await planModule(ctx, plan, kind, name)
     else if (kind === 'job') await planJob(ctx, plan, name)

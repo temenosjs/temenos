@@ -616,14 +616,23 @@ async function migrationCheck(root: string, srcDir: string, offline: boolean): P
 export const doctorCommand: Command = {
   name: 'doctor',
   summary: 'Check the project: module rules, circular imports, versions, the app itself and /ready',
-  usage: 'doctor [--static]',
+  usage: 'doctor [--static]\n  doctor --system   (in a system of services)',
   flags: {
+    system: {
+      type: 'boolean',
+      description:
+        'check the services of the workspace: boundaries, service calls, internal routes',
+    },
     static: {
       type: 'boolean',
       description: 'only read the source: do not load the app or call /ready',
     },
   },
   async run(ctx) {
+    if (ctx.flags.system === true) {
+      const { doctorSystem } = await import('./system')
+      return doctorSystem(ctx)
+    }
     const project = ctx.project()
     const checks: Check[] = [
       ...(await moduleChecks(project.srcDir)),

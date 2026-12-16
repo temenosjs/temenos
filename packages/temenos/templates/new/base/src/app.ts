@@ -39,6 +39,9 @@ import { db } from './database/db'
 
 // Plugins go first, then your modules (`tmn gen module <name>` adds them below).
 export const app = createApp({
+  // @if service=yes
+  service: { name: '{{name}}' },
+  // @end
   // @if docs=no
   docs: { enabled: false },
   // @else

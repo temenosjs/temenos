@@ -1,5 +1,10 @@
 # Copy to .env and fill in. Bun loads .env on its own.
-PORT=3000
+PORT={{port}}
+# @if service=yes
+# One secret shared by every service of the system (tmn dev --all makes one for development).
+# At least 32 characters; for example: openssl rand -base64 32
+SERVICE_SECRET=
+# @end
 # @if database=postgres
 DATABASE_URL=postgres://postgres:postgres@localhost:5432/{{dbname}}
 # @end

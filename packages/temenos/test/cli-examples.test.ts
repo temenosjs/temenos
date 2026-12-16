@@ -15,7 +15,7 @@ const GLOBAL = {
 
 // what each command takes as its first argument, where it takes a word from a fixed list
 const SUBCOMMANDS: Record<string, readonly string[]> = {
-  gen: ['module', 'resource', 'job', 'event', 'error', 'guard'],
+  gen: ['module', 'resource', 'job', 'event', 'error', 'guard', 'service'],
   db: ['generate', 'migrate', 'seed', 'studio'],
   ai: ['install', 'update'],
   plugin: ['check'],

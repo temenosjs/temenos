@@ -107,6 +107,8 @@ const PATHS = {
   'temenos/schemas': 'packages/temenos/src/schemas/index.ts',
   'temenos/crypto': 'packages/temenos/src/crypto/index.ts',
   'temenos/time': 'packages/temenos/src/time/index.ts',
+  'temenos/services': 'packages/temenos/src/services/index.ts',
+  'temenos/workspace': 'packages/temenos/src/workspace/index.ts',
   '@temenosjs/drizzle': 'plugins/drizzle/src/index.ts',
   '@temenosjs/drizzle/columns': 'plugins/drizzle/src/columns/index.ts',
   '@temenosjs/drizzle/mysql': 'plugins/drizzle/src/mysql/index.ts',

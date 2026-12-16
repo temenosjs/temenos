@@ -240,12 +240,12 @@ Spikes run early as research (owner, 2026-12-14): `design/MICROSERVICES-M0.md`, 
 **Exit:** every [VERIFY] resolved.
 
 **M1 — Workspace and typed HTTP**
-- [ ] `defineWorkspace`, `tmn new system`, `tmn gen service` (`defineWorkspace` done, ADR-105; the CLI commands are next)
+- [x] `defineWorkspace`, `tmn new system`, `tmn gen service` (ADR-105, ADR-106)
 - [x] `service<App>()` with location from env/workspace, timeouts, retries, circuit breaker, bulkhead (ADR-105)
 - [x] Service identity + service tokens; `internal: true` routes (ADR-105)
 - [x] Propagation: requestId, acting user, trace context (ADR-105)
-- [ ] `tmn dev --all` with combined logs
-- [ ] `tmn doctor --system`: cross-service table imports, internal routes inventory
+- [x] `tmn dev --all` with combined logs (ADR-106; services not started are not proxied or stubbed)
+- [x] `tmn doctor --system`: cross-service table imports, internal routes inventory (ADR-106)
 **Exit (fixtures):** two-service fixture system; typed call, typed error, timeout, open circuit,
 rejected call without a service token, acting user visible in the callee.
 
@@ -601,3 +601,4 @@ restarts with an edited value; a `tmn build` bundle contains no devtools code.
 - 2026-12-14: API review for 1.0 (design/API-REVIEW.md, ADR-095, ADR-096): API Extractor reports of all 41 published entry points in `api/`, `bun run api:check` in CI. Verdicts: almost everything kept; 12 leaked plugin helpers removed, mongodb `database` → `mongoDatabase`, `WebhookGuard` narrowed, 8 type additions, `Duration` widening, `Flags`/`Realtime` contracts experimental. Those land in 0.3.0 after 0.2.0 is published. Next: 0.2.0 release, then the 0.3.0 API PR.
 - 2026-12-14: Real-user end-to-end check, `bun run e2e` (scripts/e2e.sh), a CI job and a release.yml step before publish. It packs every package, writes an app with the packed `tmn new` (Postgres, JWT, Redis), installs it from the tarballs and checks it over a real port as a bundle (`NODE_ENV` production and development), `bun run start`, `bun run dev`, the compiled binary alone in an empty folder, the generated Docker image, and two instances behind a round-robin proxy sharing Postgres and Redis (one rate-limit budget, one Idempotency-Key also under a race, one cache, one cron run per occurrence). With the PR 12 fixes reverted it fails 13 checks (params 500, stacks and `/docs` in production). Found: the cron lock is held 5 s past each occurrence (clock skew), so a cron more frequent than that runs about every 6 s.
 - 2026-12-16: Microservices M1, runtime half (ADR-105): `temenos/workspace` (`defineWorkspace`), `temenos/services` (`service<App>()`, `callerService()`), `createApp({ service: { name } })`, `routes(prefix, { internal: true })`, HS256 service tokens with one shared `SERVICE_SECRET`, request id + trace + acting user propagated. Two-service fixture system (`test/fixtures/library-system`, `test/microservices.test.ts`) covers the M1 exit list over real ports: typed call, typed error, timeout, open circuit, bulkhead, a call refused without a token, acting user and caller seen by the callee. Next: the CLI half (`tmn new system`, `tmn gen service`, `tmn dev --all`, `tmn doctor --system`).
+- 2026-12-16: Microservices M1, CLI half (ADR-106): `tmn new system`, `tmn gen service` (the `tmn new` questions, `@<system>/<name>` exporting its source, named service, port in the workspace), `tmn dev --all` (one prefixed log, `--grep`, every `<NAME>_URL` and `SERVICE_SECRET` passed), `tmn doctor --system` (static boundary checks, unknown `service()` names, internal routes inventory). `test/cli-system.test.ts` generates a system with two services, runs them with `tmn dev --all` and calls one through the other. **M1 is done.** Next: M2 (broker, outbox, inbox).
