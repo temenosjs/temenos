@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 import type { AnyElysia } from 'elysia'
 import type { AppConfig } from '../app/config'
 import { UnauthorizedException } from '../errors'
+import { renderBrokerMetrics } from '../events/broker'
 import { checkHealth, type Registry } from '../plugins/registry'
 import { createMetrics } from './metrics'
 
@@ -108,9 +109,9 @@ export function operations<const App extends AnyElysia>(
       })
     app.get(
       metricsRoute.path,
-      ({ request }) => {
+      async ({ request }) => {
         requireToken(request, metricsRoute.token)
-        return new Response(metrics.render(), {
+        return new Response(metrics.render() + (await renderBrokerMetrics(registry)), {
           headers: { 'content-type': 'text/plain; version=0.0.4; charset=utf-8' },
         })
       },

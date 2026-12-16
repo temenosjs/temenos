@@ -11,6 +11,8 @@ import { readDialect } from './dialect'
 import { describeVariable } from './env-describe'
 
 const [mode, file] = process.argv.slice(2)
+// the app is loaded to look at it: its listeners must not take messages from the broker
+;(globalThis as Record<symbol, unknown>)[Symbol.for('temenos.inspecting')] = true
 const MARK = '\u0001tmn'
 
 function emit(data: unknown): never {
@@ -378,6 +380,48 @@ if (mode === 'commands') {
   if (!path) emit({ error: 'DOCS_DISABLED', message: 'The API reference is switched off.' })
   const response = await target.handle(new Request(`http://localhost${path}`))
   emit({ spec: await response.json() })
+} else if (mode === 'dlq') {
+  const request = JSON.parse(process.argv[4] as string) as {
+    action: 'list' | 'show' | 'retry' | 'discard'
+    id?: string
+    group?: string
+    limit?: number
+  }
+  try {
+    // the first request starts the plugins (the broker connects)
+    await target.handle(new Request('http://localhost/__tmn_dlq'))
+    const { registryOf, getProvider } = await import('../plugins/registry')
+    const { Broker } = await import('../plugins/contracts')
+    const broker = getProvider(registryOf(target as never), Broker)
+    if (!broker)
+      emit({
+        error: 'NO_BROKER',
+        message:
+          'this app has no broker plugin, so it has no dead-letter queue. Add one: tmn add nats (or broker-postgres).',
+      })
+    const letters = (broker as NonNullable<typeof broker>).deadLetters
+    const group = request.group === undefined ? {} : { group: request.group }
+    if (request.action === 'list') {
+      const list = await letters.list({ ...group, limit: request.limit ?? 50 })
+      emit({ letters: list, total: await letters.count(group) })
+    }
+    // `show`, `retry` and `discard` name one letter, found among the newest 10 000
+    const all = await letters.list({ ...group, limit: 10_000 })
+    const letter = all.find((l) => l.id === request.id)
+    if (!letter)
+      emit({
+        error: 'NOT_FOUND',
+        message: `no dead letter '${request.id}'. 'tmn dlq list' shows them.`,
+      })
+    if (request.action === 'show') emit({ letter })
+    const done =
+      request.action === 'retry'
+        ? await letters.retry(request.id as string)
+        : await letters.discard(request.id as string)
+    emit({ letter, done })
+  } catch (error) {
+    emit({ error: 'BROKER_FAILED', message: failure(error) })
+  }
 } else if (mode === 'ready') {
   const response = await target.handle(new Request('http://localhost/ready'))
   emit({ status: response.status, body: await response.text() })

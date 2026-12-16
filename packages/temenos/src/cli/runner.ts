@@ -114,7 +114,7 @@ const GROUPS: readonly (readonly [string, readonly string[]])[] = [
   ['Start', ['new']],
   ['Build features', ['gen', 'add', 'remove', 'eject']],
   ['Run', ['dev', 'build', 'start', 'test']],
-  ['Inspect', ['routes', 'doctor', 'graph', 'openapi']],
+  ['Inspect', ['routes', 'doctor', 'graph', 'openapi', 'dlq']],
   ['Database', ['db']],
   ['Maintain', ['upgrade', 'plugin']],
   ['AI agents', ['ai', 'mcp']],

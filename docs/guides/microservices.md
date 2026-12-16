@@ -3,8 +3,7 @@
 Start with one app and clean modules. When a module needs its own scaling, team or release pace,
 it can become a **service**: a normal Temenos app that other services call with a typed client.
 This page covers the workspace, calls between services, service tokens, internal routes and
-events between services. Commands, sagas and the broker plugins for Postgres and NATS come in
-later 1.x releases.
+events between services over a broker. Commands and sagas come in later 1.x releases.
 
 ## The workspace
 
@@ -181,6 +180,26 @@ What happens underneath:
 Make listeners safe to run again: a listener that fails after sending a mail sends it again on
 the retry. Listeners of the same event in one service are retried independently: one that
 finished is not run again when another fails.
+
+### Brokers
+
+`@temenosjs/nats` (NATS JetStream) is the broker for production; `@temenosjs/broker-postgres`
+needs nothing but a Postgres database that every service reaches, for small systems and local
+development. Add one to every service with `tmn add nats` or `tmn add broker-postgres`; switching
+changes that one line, never a handler.
+
+### Dead letters
+
+```bash
+tmn dlq list                      # the newest messages a service gave up on, with why
+tmn dlq show 42                   # one in full: payload, request id, reason
+tmn dlq retry 42                  # deliver it again to its service, once the cause is fixed
+tmn dlq discard 42 --yes          # delete it for good
+```
+
+With `ops: { metrics: true }`, `/metrics` reports `temenos_messages_published_total`,
+`temenos_messages_handled_total` (by outcome: `ack`, `retry`, `dead`) and
+`temenos_dead_letters` for the service: alert when it is above zero.
 
 ## Testing
 

@@ -237,6 +237,22 @@ tmn doctor --system                # the boundaries between them
   another's code (other than `import type`), when an app does not name its service, or has more
   than 60 `.use()` calls on one chain; and it lists every `internal` routes module.
 
+## `tmn dlq`
+
+Messages a service gave up on (after 5 tries, or data that did not match the event) wait in the
+broker's dead-letter queue ([events between services](./microservices.md#events-between-services)):
+
+```bash
+tmn dlq list                       # the newest, with service, topic, tries and reason
+tmn dlq list --group notifications # only one service's
+tmn dlq show 42                    # one in full: payload, request id, reason
+tmn dlq retry 42                   # delivers it again to its service only
+tmn dlq discard 42 --yes           # deletes it for good
+```
+
+It loads the app and uses its broker plugin, so run it in any service of the system with that
+service's `.env`. The app's listeners do not run inside the command.
+
 ## `tmn eject`
 
 | Command | Does |

@@ -98,6 +98,13 @@ export const EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
     ['db seed', 'runs the seeds in src/database/seed.ts'],
     ['db studio', 'opens Drizzle Studio to browse the data'],
   ],
+  dlq: [
+    ['dlq list', 'the newest messages a service gave up on, with why'],
+    ['dlq list --group notifications', 'only those of one service'],
+    ['dlq show 42', 'one of them in full: payload, request id, reason'],
+    ['dlq retry 42', 'delivers it again to its service, once the cause is fixed'],
+    ['dlq discard 42 --yes', 'deletes it for good'],
+  ],
   eject: [
     ['eject books', 'lists what turning resource() into plain code would change'],
     ['eject books --yes', 'does it: schemas, service and routes you can edit'],

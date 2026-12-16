@@ -435,10 +435,10 @@ rejected call without a service token, acting user visible in the callee.
 
 **M2 — Broker, outbox, inbox**
 - [x] Broker contract + contract suite; in-memory broker for tests (ADR-108)
-- [ ] `@temenosjs/broker-postgres`, then `@temenosjs/nats`
+- [x] `@temenosjs/broker-postgres`, then `@temenosjs/nats` (ADR-109, ADR-110)
 - [ ] Outbox table + relay; inbox de-duplication; retries; DLQ; envelope; ordering keys *(done in core, ADR-108: the ADR-046 outbox relays to the broker, `inboxTable()`; ordering keys still open)*
 - [x] `emit`/`on` routed to the broker for events exported from contracts (marked by `event(…, { version })`, ADR-108)
-- [ ] `tmn dlq …`; metrics: outbox lag, consumer lag, DLQ size
+- [x] `tmn dlq …`; metrics: outbox lag, consumer lag, DLQ size *(ADR-111: DLQ size, published/handled counters; outbox and consumer lag still open)*
 **Exit:** no publish on rollback; duplicate delivery handled once; broker outage loses nothing;
 poison message lands in DLQ and can be retried; both brokers pass the contract suite.
 
