@@ -12,6 +12,7 @@ export const CONTRACTS = [
   { id: 'Storage', label: 'Storage', calls: 'storage.put()', hue: 18 },
   { id: 'Search', label: 'Search', calls: 'search.query()', hue: 196 },
   { id: 'Payments', label: 'Payments', calls: 'payments.checkout()', hue: 158 },
+  { id: 'Broker', label: 'Messaging', calls: 'emit() between services', hue: 290 },
   { id: 'Tracing', label: 'Tracing', calls: 'automatic', hue: 244 },
   { id: 'ErrorTracker', label: 'Errors', calls: 'automatic', hue: 322 },
 ] as const

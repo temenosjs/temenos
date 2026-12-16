@@ -72,6 +72,11 @@ services:
   memcached:
     image: memcached:1.6
     ports: ["11219:11211"]
+  # the message broker of @temenosjs/nats (JetStream needs server 2.12 or later)
+  nats:
+    image: nats:2
+    command: ["-js"]
+    ports: ["14222:4222"]
   meilisearch:
     image: getmeili/meilisearch:latest
     environment:

@@ -35,6 +35,7 @@ export interface PluginSpec {
     | 'Tracing'
     | 'Search'
     | 'Payments'
+    | 'Broker'
   /** Other plugins that must be added first. */
   needs?: readonly string[]
   /** The function the plugin exports, and the expression `.use()`d in `src/app.ts`. */
@@ -298,6 +299,40 @@ export const PLUGINS: readonly PluginSpec[] = [
     dependencies: { '@temenosjs/pg-boss': PACKAGE_RANGE },
     appEnv: [DATABASE_URL],
     adds: { tables: ["the 'pgboss' schema, created in your database when the app starts"] },
+  },
+  {
+    name: 'broker-postgres',
+    package: '@temenosjs/broker-postgres',
+    summary:
+      'Events between the services of a system, on Postgres (small systems, local development)',
+    provides: 'Broker',
+    call: 'brokerPostgres',
+    use: 'brokerPostgres({ url: env.BROKER_DATABASE_URL })',
+    position: 'before-modules',
+    imports: [ENV],
+    dependencies: { '@temenosjs/broker-postgres': PACKAGE_RANGE },
+    appEnv: [
+      {
+        name: 'BROKER_DATABASE_URL',
+        schema: 't.String()',
+        example: 'postgres://postgres:postgres@localhost:5432/broker',
+      },
+    ],
+    adds: {
+      tables: ["the 'temenos_broker' schema, created in the broker database when the app starts"],
+    },
+  },
+  {
+    name: 'nats',
+    package: '@temenosjs/nats',
+    summary: 'Events between the services of a system, on NATS JetStream (production)',
+    provides: 'Broker',
+    call: 'nats',
+    use: 'nats()',
+    position: 'before-modules',
+    dependencies: { '@temenosjs/nats': PACKAGE_RANGE },
+    env: [{ name: 'NATS_URL', example: 'nats://localhost:4222' }],
+    adds: {},
   },
   {
     name: 'bullmq',
