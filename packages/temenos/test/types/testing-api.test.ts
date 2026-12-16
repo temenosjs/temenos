@@ -1,15 +1,18 @@
 import { expect, it } from 'bun:test'
 import { createApp, Mail, routes, Sms, t } from '../../src'
 import * as testing from '../../src/testing'
-import { type Override, testApp, testModule } from '../../src/testing'
+import { fakeService, type Override, testApp, testModule, testSystem } from '../../src/testing'
 
 it('exports exactly the public testing API (runtime values)', () => {
   expect(Object.keys(testing).sort()).toEqual([
+    'fakeService',
     'memoryBroker',
     'memoryFlags',
     'memorySagaStore',
+    'runSaga',
     'testApp',
     'testModule',
+    'testSystem',
   ])
 })
 
@@ -36,4 +39,34 @@ it('the client is typed from the app', async () => {
   // @ts-expect-error unknown route
   tt.client.nothing
   testModule(routes('/x'))
+})
+
+it('a fake service is typed from the app it stands for', () => {
+  const usage = () => {
+    const fake = fakeService<typeof app>('catalog')
+    fake.loans.post.returns({ id: 'b1' })
+    fake.loans.post.returns(async (call) => ({ id: String(call.body) }))
+    fake.loans.post.fails(409, { code: 'TAKEN' })
+    // @ts-expect-error the answer must match the route's response
+    fake.loans.post.returns({ id: 1 })
+    // @ts-expect-error no such route
+    fake.nothing.get.returns({})
+    const calls: number = fake.loans.post.calls.length
+    fake.restore()
+    return calls
+  }
+  expect(typeof usage).toBe('function')
+})
+
+it('a test system has a typed test app per service', () => {
+  const usage = async () => {
+    const system = testSystem({ loans: app })
+    await system.loans.as('m1').loans.post({ bookId: 'b' })
+    system.faults.down('loans')
+    // @ts-expect-error not a service of this system
+    system.faults.down('catalog')
+    // @ts-expect-error not a service of this system
+    system.catalog
+  }
+  expect(typeof usage).toBe('function')
 })

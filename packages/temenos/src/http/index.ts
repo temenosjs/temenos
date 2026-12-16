@@ -118,6 +118,7 @@ export async function send(
   options: HttpOptions,
   base?: string,
   errorBodyLimit = BODY_LIMIT_IN_ERROR,
+  fetcher: typeof fetch = globalThis.fetch,
 ): Promise<HttpResponse> {
   if (options.json !== undefined && options.body !== undefined) {
     throw new TemenosConfigError('http: pass json or body, not both.')
@@ -164,7 +165,7 @@ export async function send(
         async (span) => {
           const sent = new Headers(headers)
           injectTrace(sent)
-          const answer = await globalThis.fetch(target, {
+          const answer = await fetcher(target, {
             method,
             headers: sent,
             ...(body !== undefined && { body }),

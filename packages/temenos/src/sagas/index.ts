@@ -118,6 +118,9 @@ const ID = /^[A-Za-z0-9._-]{1,100}$/
 
 let sagaId = 0
 
+/** Each saga's definition, for the test helpers (`runSaga`). */
+export const sagaDefinitions = new WeakMap<object, SagaDefinition>()
+
 const waitOf = (
   what: string,
   wait: EventDefinition | SagaWait<unknown, TSchema> | undefined,
@@ -318,7 +321,9 @@ export function defineSaga<const Schema extends TSchema>(
       return record?.name === name ? record : undefined
     },
   }
-  return Object.assign(plugin, api) as unknown as Saga<Static<Schema>>
+  const saga = Object.assign(plugin, api)
+  sagaDefinitions.set(saga, definition)
+  return saga as unknown as Saga<Static<Schema>>
 }
 
 const pascal = (name: string) =>

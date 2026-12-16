@@ -24,7 +24,7 @@ import {
   Storage,
   type Tracing,
 } from '../plugins/contracts'
-import { registryOf } from '../plugins/registry'
+import { type Registry, registryOf } from '../plugins/registry'
 import {
   type FakeCache,
   type FakeMail,
@@ -121,7 +121,16 @@ export interface TestApp<App extends AnyElysia> {
   stop(): Promise<void>
 }
 
-function toUser(user: TestUser): AuthUser {
+/** The app and registry behind each test app, for the other test helpers. */
+const behind = new WeakMap<object, { app: AnyElysia; registry: Registry }>()
+
+export function testAppInternals(
+  t: TestApp<AnyElysia>,
+): { app: AnyElysia; registry: Registry } | undefined {
+  return behind.get(t)
+}
+
+export function toUser(user: TestUser): AuthUser {
   return typeof user === 'string' ? ({ id: user } as AuthUser) : user
 }
 
@@ -189,7 +198,7 @@ export function testApp<const App extends AnyElysia>(
       headers: user ? { [USER_HEADER]: JSON.stringify(toUser(user)) } : {},
     }) as TestClient<App>
 
-  return {
+  const test: TestApp<App> = {
     client: clientFor(options.user),
     as: (user) => clientFor(user),
     request(path, { user, headers, ...init } = {}) {
@@ -219,6 +228,8 @@ export function testApp<const App extends AnyElysia>(
       await shutdown(app as unknown as AnyElysia, registry)
     },
   }
+  behind.set(test, { app, registry })
+  return test
 }
 
 /**

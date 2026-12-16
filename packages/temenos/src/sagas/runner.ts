@@ -66,7 +66,31 @@ export class SagaStepFailed extends Error {
 /** Another instance took the saga over (this one's lease ran out): stop without writing. */
 class LeaseLost extends Error {}
 
-const FINISHED: readonly SagaStatus[] = ['done', 'compensated', 'failed']
+export const FINISHED: readonly SagaStatus[] = ['done', 'compensated', 'failed']
+
+/**
+ * A failure injected into a step by `runSaga()` (tests only): `'error'` throws on every try (the
+ * retries run out, then the saga is undone), `'error-once'` throws on the first try only (the
+ * retry succeeds), `'fail'` calls `ctx.fail` (undone at once, no retry), `'undo-error'` throws from
+ * the step's undo on every try (the saga stops as `failed`).
+ */
+export type StepFault = 'error' | 'error-once' | 'fail' | 'undo-error'
+
+/** Faults injected per saga, by step name. */
+export const stepFaults = new WeakMap<SagaDefinition, Map<string, StepFault>>()
+
+function injected(definition: SagaDefinition, step: string, undoing: boolean, attempts: number) {
+  const fault = stepFaults.get(definition)?.get(step)
+  if (!fault) return
+  if (undoing) {
+    if (fault === 'undo-error') throw new Error(`fault injected into the undo of step '${step}'`)
+    return
+  }
+  if (fault === 'fail') throw new SagaStepFailed(`fault injected into step '${step}'`)
+  if (fault === 'error' || (fault === 'error-once' && attempts === 0)) {
+    throw new Error(`fault injected into step '${step}'`)
+  }
+}
 
 interface SagaState {
   readonly definitions: Map<string, SagaDefinition>
@@ -423,6 +447,7 @@ async function runStep(
   const input = leased.input as never
   const database = getProvider(registry, Database)
   const work = async () => {
+    injected(definition, step.name, undoing, leased.attempts)
     const value = undoing
       ? await (step.undo as StepDefinition['undo'] & {})(
           input,

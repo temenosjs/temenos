@@ -8,6 +8,7 @@ import { type CircuitBreakerOptions, CircuitOpenError, circuitBreaker } from '..
 import { HttpError } from '../http/error'
 import { logger } from '../logger'
 import { findWorkspaceFile, readWorkspace } from '../workspace/load'
+import { type LocalService, localFetch, localServices } from './local'
 import { assertServiceName, urlVariable } from './names'
 import { declareService, markServiceError, ownServiceName } from './registry'
 import { callerOf, SERVICE_TOKEN_HEADER, serviceSecrets, signServiceToken } from './token'
@@ -178,8 +179,11 @@ function fetcherFor(name: string, options: ServiceOptions, url: () => string): t
     target.active++
     const address =
       typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    // a service answered in this process (a system test) needs no address
+    const local: LocalService | undefined = localServices.get(name)
     // the base is resolved here, so a missing address fails this call, not the import
-    const absolute = `${url()}${address.slice(placeholder(name).length)}`
+    const base = local ? placeholder(name) : url()
+    const absolute = `${base}${address.slice(placeholder(name).length)}`
     const work = () =>
       send(
         method,
@@ -193,6 +197,7 @@ function fetcherFor(name: string, options: ServiceOptions, url: () => string): t
         },
         undefined,
         Number.POSITIVE_INFINITY,
+        local ? localFetch(local) : undefined,
       )
     try {
       const answer = await (target.guard ? target.guard(work) : work())
