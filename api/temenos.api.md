@@ -53,9 +53,7 @@ export interface AuthUser {
 
 // @public
 export interface Backlog {
-    // (undocumented)
     readonly oldestAt: Date | null;
-    // (undocumented)
     readonly pending: number;
 }
 
