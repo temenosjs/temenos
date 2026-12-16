@@ -9,6 +9,7 @@
     "elysia",
     "memcached"
   ],
+  "homepage": "https://temenosjs.github.io/temenos/reference/plugins/memcached",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/temenosjs/temenos.git",

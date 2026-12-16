@@ -19,4 +19,4 @@ export const app = createApp().use(smtp({ from: 'Library <library@example.com>' 
 
 Set `SMTP_URL` (`smtp://user:pass@host:587`, or `smtps://` for TLS from the start). Options: `from`
 (required), `replyTo`, `pool`. Failures throw `SmtpError` (`retryable` is false for a 5xx refusal or a
-rejected login). Docs: the mail guide.
+rejected login). See the [mail guide](https://temenosjs.github.io/temenos/guides/mail).

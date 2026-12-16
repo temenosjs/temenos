@@ -19,4 +19,4 @@ export const app = createApp()
 
 Set `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN`. A template is a text with `{{variables}}` or
 `{ contentSid: 'HX…' }`. Failures throw `TwilioError` (`code` is Twilio's, `retryable` is true for 429 and
-5xx). Docs: the SMS guide.
+5xx). See the [SMS guide](https://temenosjs.github.io/temenos/guides/sms).

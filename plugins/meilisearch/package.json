@@ -9,6 +9,7 @@
     "elysia",
     "meilisearch"
   ],
+  "homepage": "https://temenosjs.github.io/temenos/reference/plugins/meilisearch",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/temenosjs/temenos.git",

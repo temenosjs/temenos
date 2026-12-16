@@ -25,4 +25,4 @@ export const db = database(new Kysely<DB>({ dialect: new PostgresDialect({ pool 
 export const app = createApp().use(kysely(db)).use(loanRoutes)
 ```
 
-Docs: the database guide.
+See the [database guide](https://temenosjs.github.io/temenos/guides/database).

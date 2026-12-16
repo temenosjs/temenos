@@ -27,4 +27,4 @@ export const db = mongoDatabase(new MongoClient(env.MONGODB_URL).db())
 export const app = createApp().use(mongodb(db, { outbox: 'outbox_events' })).use(loanRoutes)
 ```
 
-Docs: the database guide.
+See the [database guide](https://temenosjs.github.io/temenos/guides/database).
