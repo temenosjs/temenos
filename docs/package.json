@@ -17,6 +17,7 @@
     "@fontsource-variable/inter": "^5.3.2",
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@libsql/client": "^0.18.0",
+    "@lucide/vue": "^1.93.0",
     "@react-email/render": "^2.3.2",
     "@tailwindcss/vite": "^4.3.5",
     "@temenosjs/better-auth": "workspace:*",

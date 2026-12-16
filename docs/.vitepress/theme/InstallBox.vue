@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Check, Copy, X } from '@lucide/vue'
 import { ref } from 'vue'
 
 const props = defineProps<{ command: string }>()
@@ -23,11 +24,14 @@ async function copy() {
     <button
       type="button"
       aria-label="Copy the command"
-      class="min-h-10 min-w-[68px] flex-none rounded-lg text-[13px] font-semibold text-brand hover:bg-brand-soft focus-visible:outline-2 focus-visible:outline-brand"
+      :title="state === 'idle' ? 'Copy' : state === 'copied' ? 'Copied' : 'Could not copy'"
+      class="grid size-10 flex-none cursor-pointer place-items-center rounded-lg text-muted transition-colors hover:bg-brand-soft hover:text-brand focus-visible:outline-2 focus-visible:outline-brand"
       @click="copy"
     >
-      {{ state === 'idle' ? 'Copy' : state === 'copied' ? 'Copied' : 'Failed' }}
+      <Copy v-if="state === 'idle'" :size="16" aria-hidden="true" />
+      <Check v-else-if="state === 'copied'" :size="16" class="text-brand" aria-hidden="true" />
+      <X v-else :size="16" aria-hidden="true" />
     </button>
-    <span class="visually-hidden" role="status">{{ state === 'copied' ? 'Command copied' : '' }}</span>
+    <span class="visually-hidden" role="status">{{ state === 'copied' ? 'Command copied' : state === 'failed' ? 'Could not copy' : '' }}</span>
   </div>
 </template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Check, Copy, Plus, Search } from '@lucide/vue'
 import { withBase } from 'vitepress'
 import { computed, ref } from 'vue'
 import { CONTRACTS } from './contracts'
@@ -91,7 +92,7 @@ async function copyTray() {
       </p>
       <div class="catalog-tools">
         <label class="catalog-search">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+          <Search aria-hidden="true" />
           <span class="visually-hidden">Search the plugins</span>
           <input v-model="search" type="search" placeholder="Search: postgres, redis, payments…">
         </label>
@@ -163,8 +164,8 @@ async function copyTray() {
             >
               <span aria-hidden="true">$</span> <b>{{ installCommand(p.name) }}</b>
               <em aria-hidden="true">
-                <svg v-if="copied === p.name" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
-                <svg v-else viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></svg>
+                <Check v-if="copied === p.name" />
+                <Copy v-else />
               </em>
             </button>
             <button
@@ -175,7 +176,8 @@ async function copyTray() {
               :title="chosen.includes(p.name) ? 'In your stack' : 'Add to your stack'"
               @click="pick(p.name)"
             >
-              {{ chosen.includes(p.name) ? '✓' : '+' }}
+              <Check v-if="chosen.includes(p.name)" class="t-icon" aria-hidden="true" />
+              <Plus v-else class="t-icon" aria-hidden="true" />
             </button>
           </div>
         </li>
@@ -194,6 +196,8 @@ async function copyTray() {
         <span>Run in your app; skip what it already has.</span>
         <button type="button" class="ghost" @click="chosen = []">Clear</button>
         <button type="button" class="primary" @click="copyTray">
+          <Check v-if="trayCopied === 'copied'" class="t-icon" aria-hidden="true" />
+          <Copy v-else class="t-icon" aria-hidden="true" />
           {{ trayCopied === 'idle' ? 'Copy commands' : trayCopied === 'copied' ? 'Copied' : 'Could not copy' }}
         </button>
       </div>

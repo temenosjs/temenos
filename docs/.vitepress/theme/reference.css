@@ -86,6 +86,11 @@
 .plugin-links a {
   text-decoration: none;
 }
+.vp-doc .plugin-links a:not(.plugin-other) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
 .plugin-links span {
   margin-left: auto;
   color: var(--t-muted);
@@ -268,10 +273,14 @@
 }
 .vp-doc .hub-card::after {
   position: absolute;
-  top: 18px;
+  top: 21px;
   right: 18px;
+  width: 18px;
+  height: 18px;
+  background: currentColor;
   color: var(--t-muted);
-  content: "\2192";
+  content: "";
+  mask: var(--t-icon-arrow-right) center / contain no-repeat;
   transition:
     color 0.15s,
     transform 0.15s;

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ArrowRight, ArrowUpRight } from '@lucide/vue'
 import { withBase } from 'vitepress'
 import { computed } from 'vue'
 import { CONTRACTS } from './contracts'
@@ -53,8 +54,8 @@ const source = computed(
     </div>
 
     <p class="plugin-links">
-      <a :href="withBase(`/reference/api/${plugin.package}/`)">API reference →</a>
-      <a :href="source" target="_blank" rel="noreferrer">Source →</a>
+      <a :href="withBase(`/reference/api/${plugin.package}/`)">API reference<ArrowRight class="t-icon t-arrow" aria-hidden="true" /></a>
+      <a :href="source" target="_blank" rel="noreferrer">Source<ArrowUpRight class="t-icon t-arrow-out" aria-hidden="true" /></a>
       <template v-if="others.length">
         <span>Or instead:</span>
         <a

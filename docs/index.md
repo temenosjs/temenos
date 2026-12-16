@@ -12,14 +12,14 @@ aside: false
 <div class="hero-grid">
 <div class="hero-copy">
 
-<a class="hero-pill" href="./guides/philosophy"><span class="pill-tag">Bun + Elysia</span><span>Why the decisions are made for you</span><span aria-hidden="true">→</span></a>
+<a class="hero-pill" href="./guides/philosophy"><span class="pill-tag">Bun + Elysia</span><span>Why the decisions are made for you</span><IconArrowRight class="t-icon t-arrow" aria-hidden="true" /></a>
 
 <h1>Write the rule.<br><span class="hero-accent">The rest is decided.</span></h1>
 
 <p class="home-lead">Temenos is a backend framework with a fixed module structure. Login, roles, validation, typed errors, jobs and an AI kit are already in place, so the code you write is the code only you can write.</p>
 
 <div class="home-start">
-<a class="home-button primary" href="./guides/installation">Get started <span aria-hidden="true">→</span></a>
+<a class="home-button primary" href="./guides/installation">Get started <IconArrowRight class="t-icon t-arrow" aria-hidden="true" /></a>
 <a class="home-button" href="./guides/tutorial">Build your first API</a>
 <a class="home-button" href="./guides/examples">See examples</a>
 </div>
@@ -76,12 +76,12 @@ aside: false
 <p class="eyebrow">What you get</p>
 <h2>Decided once, so you do not decide it again</h2>
 <div class="home-cards">
-<article class="wide"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h6l2 2h8v12H4z"/><path d="M8 12h8M8 15.5h5"/></svg></span><code>routes · service · schema · test</code><h3>Four files per module</h3><p>The structure is the same in every app, so people and AI agents find things where they expect them. <a href="./guides/project-structure">Project structure</a></p></article>
-<article><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 2.5 20h19z"/><path d="M12 10v4.5M12 17.5v.5"/></svg></span><code>errors({ … })</code><h3>Typed errors</h3><p>Every error has a stable code and a typed response. Clients branch on the code. <a href="./guides/errors">Errors</a></p></article>
-<article><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg></span><code>createApp()</code><h3>Safe by default</h3><p>Security headers, CSRF checks, rate limits and request size limits are on until you turn them off. <a href="./guides/security">Security</a></p></article>
-<article class="wide"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg></span><code>emit · job · cron</code><h3>Background work that survives</h3><p>Events leave through an outbox after the transaction commits. Jobs retry. Cron runs once across instances. <a href="./guides/events">Events</a></p></article>
-<article class="wide"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5.5 9.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7.5 15h9"/></svg></span><code>testApp(app)</code><h3>Tests that need no setup</h3><p>Log in as anyone with one call, run against fakes for mail, storage and queues, and roll the database back after each test. <a href="./guides/testing">Testing</a></p></article>
-<article><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 12.5v1.5M15 12.5v1.5M2 12v3M22 12v3"/></svg></span><code>tmn mcp</code><h3>Built for AI agents</h3><p>An AGENTS.md, skills, llms.txt and an MCP server come with every app. <a href="./guides/build-with-ai">Build with AI</a></p></article>
+<article class="wide"><span class="icon" aria-hidden="true"><IconFolderTree :stroke-width="1.75" /></span><code>routes · service · schema · test</code><h3>Four files per module</h3><p>The structure is the same in every app, so people and AI agents find things where they expect them. <a href="./guides/project-structure">Project structure</a></p></article>
+<article><span class="icon" aria-hidden="true"><IconTriangleAlert :stroke-width="1.75" /></span><code>errors({ … })</code><h3>Typed errors</h3><p>Every error has a stable code and a typed response. Clients branch on the code. <a href="./guides/errors">Errors</a></p></article>
+<article><span class="icon" aria-hidden="true"><IconShieldCheck :stroke-width="1.75" /></span><code>createApp()</code><h3>Safe by default</h3><p>Security headers, CSRF checks, rate limits and request size limits are on until you turn them off. <a href="./guides/security">Security</a></p></article>
+<article class="wide"><span class="icon" aria-hidden="true"><IconClock :stroke-width="1.75" /></span><code>emit · job · cron</code><h3>Background work that survives</h3><p>Events leave through an outbox after the transaction commits. Jobs retry. Cron runs once across instances. <a href="./guides/events">Events</a></p></article>
+<article class="wide"><span class="icon" aria-hidden="true"><IconFlask :stroke-width="1.75" /></span><code>testApp(app)</code><h3>Tests that need no setup</h3><p>Log in as anyone with one call, run against fakes for mail, storage and queues, and roll the database back after each test. <a href="./guides/testing">Testing</a></p></article>
+<article><span class="icon" aria-hidden="true"><IconBot :stroke-width="1.75" /></span><code>tmn mcp</code><h3>Built for AI agents</h3><p>An AGENTS.md, skills, llms.txt and an MCP server come with every app. <a href="./guides/build-with-ai">Build with AI</a></p></article>
 </div>
 </section>
 
@@ -96,7 +96,7 @@ aside: false
 <li><code>tmn doctor</code><span>Checks the module rules, the versions and <code>/ready</code> before you ship.</span></li>
 </ul>
 <div class="home-start">
-<a class="home-button primary" href="./guides/cli">Learn the CLI <span aria-hidden="true">→</span></a>
+<a class="home-button primary" href="./guides/cli">Learn the CLI <IconArrowRight class="t-icon t-arrow" aria-hidden="true" /></a>
 <a class="home-button" href="./reference/cli">Every command, with examples</a>
 </div>
 </div>
@@ -156,7 +156,7 @@ bunx tmn build --binary
 <h2>A running app in one command</h2>
 <p>You need Bun 1.2 or newer. The new app has a health check, a test and the files your coding agent reads.</p>
 <div class="home-start">
-<a class="home-button primary" href="./guides/installation">Read the installation guide <span aria-hidden="true">→</span></a>
+<a class="home-button primary" href="./guides/installation">Read the installation guide <IconArrowRight class="t-icon t-arrow" aria-hidden="true" /></a>
 </div>
 </div>
 <div class="vp-doc">
