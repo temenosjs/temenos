@@ -3,8 +3,10 @@ import { violationResponse } from '../errors/database'
 import { defaultCode, HttpException } from '../errors/http-exception'
 import { REASON_PHRASES } from '../errors/http-status'
 import { reportError } from '../errors/report'
+import { logger } from '../logger'
 import { Database, type DatabaseViolation } from '../plugins/contracts'
 import { currentRegistry, getProvider } from '../plugins/registry'
+import { serviceErrorOf } from '../services/registry'
 import { constraintError } from './constraints'
 import { errorResponse } from './error-response'
 import { webhookState } from './webhook-state'
@@ -74,6 +76,31 @@ export const errorHandler = new Elysia({ name: 'temenos:errors' }).onError(
   ({ code, error, set, request }) => {
     webhookState.release(request) // a failed webhook handler is not a delivered one
     if (error instanceof HttpException) return exceptionResponse(error, set as Set)
+
+    // `if (error) throw error` after a `service()` call: the other service failed or refused
+    const call = serviceErrorOf(error)
+    if (call) {
+      const { value } = error as { value?: { code?: unknown } }
+      logger.warn('a call to another service failed', {
+        service: call.service,
+        status: call.status,
+        ...(typeof value?.code === 'string' && { code: value.code }),
+      })
+      return call.status >= 400 && call.status < 500
+        ? errorResponse(
+            502,
+            { message: `The '${call.service}' service refused the request`, code: 'BAD_GATEWAY' },
+            set as Set,
+          )
+        : errorResponse(
+            503,
+            {
+              message: `The '${call.service}' service is unavailable`,
+              code: 'SERVICE_UNAVAILABLE',
+            },
+            set as Set,
+          )
+    }
 
     const known = typeof code === 'string' ? ELYSIA_ERRORS[code] : undefined
     if (known) {

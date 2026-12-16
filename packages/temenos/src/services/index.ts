@@ -1,0 +1,297 @@
+import { type Treaty, treaty } from '@elysiajs/eden'
+import type { AnyElysia } from 'elysia'
+import { currentUser, getContext } from '../context'
+import { type Duration, toMilliseconds } from '../duration'
+import { TemenosConfigError } from '../errors/config-error'
+import { type HttpRetry, send } from '../http'
+import { type CircuitBreakerOptions, CircuitOpenError, circuitBreaker } from '../http/breaker'
+import { HttpError } from '../http/error'
+import { logger } from '../logger'
+import { findWorkspaceFile, readWorkspace } from '../workspace/load'
+import { assertServiceName, urlVariable } from './names'
+import { declareService, markServiceError, ownServiceName } from './registry'
+import { callerOf, SERVICE_TOKEN_HEADER, serviceSecrets, signServiceToken } from './token'
+
+/** Options of `service()`. Every one has a default; most apps pass none. */
+export interface ServiceOptions {
+  /**
+   * The service's address, such as `'http://catalog:3000'`. Default: the `<NAME>_URL` environment
+   * variable (`CATALOG_URL`), and in development the service's port in `temenos.workspace.ts`.
+   */
+  url?: string
+  /** How long one try may take. Default `'3s'`. */
+  timeout?: Duration
+  /**
+   * Retries of a failed call: `GET`, `HEAD`, `PUT`, `DELETE` and `OPTIONS` (and `POST`/`PATCH` sent
+   * with an `Idempotency-Key` header) retry on a network failure, a timeout, `408`, `429`, `502`,
+   * `503` and `504`. Default 3 tries in all; `false` never retries.
+   */
+  retry?: false | HttpRetry
+  /**
+   * Calls to this service that may run at once from this process. One more is refused at once
+   * (`503 SERVICE_BUSY`), so a slow service cannot use up the caller. Default 100.
+   */
+  bulkhead?: number
+  /**
+   * The circuit breaker of calls to this service: after `failures` failed calls within `within`,
+   * calls are refused at once (`503 CIRCUIT_OPEN`) for `resetAfter`. Default 5 within `'30s'`,
+   * open for `'15s'`. A `4xx` answer is not a failure. `false` turns it off.
+   */
+  breaker?: false | Pick<CircuitBreakerOptions, 'failures' | 'within' | 'resetAfter'>
+}
+
+/** The typed client `service()` returns: the other service's routes, as in its `App` type. */
+export type ServiceClient<App extends AnyElysia> = Treaty.Create<App>
+
+/** A client's state: its breaker and its calls in flight. Make one client per service and share it. */
+interface Target {
+  readonly guard: (<T>(work: () => Promise<T>) => Promise<T>) | undefined
+  readonly bulkhead: number
+  active: number
+}
+
+const workspaces = new Map<string, ReturnType<typeof readWorkspace> | undefined>()
+const warned = new Set<string>()
+
+function warnOnce(key: string, message: string, fields?: Record<string, unknown>) {
+  if (warned.has(key)) return
+  warned.add(key)
+  logger.warn(message, fields)
+}
+
+function checkUrl(value: string, where: string): string {
+  let url: URL
+  try {
+    url = new URL(value)
+  } catch {
+    throw new TemenosConfigError(
+      `${where}: '${value}' is not an address. Use the scheme, host and port, such as 'http://catalog:3000'.`,
+    )
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new TemenosConfigError(`${where}: '${value}' must start with http:// or https://.`)
+  }
+  return `${url.origin}${url.pathname.replace(/\/+$/, '')}`
+}
+
+/** Finds a service's address. The environment is read on every call (parsed once per value). */
+function locator(name: string, explicit: string | undefined): () => string {
+  if (explicit !== undefined) {
+    const fixed = checkUrl(explicit, `service('${name}', { url })`)
+    return () => fixed
+  }
+  const variable = urlVariable(name)
+  let seen: { raw: string; url: string } | undefined
+  let fromWorkspace: string | undefined
+  return () => {
+    const raw = process.env[variable]
+    if (raw) {
+      if (seen?.raw !== raw) seen = { raw, url: checkUrl(raw, variable) }
+      return seen.url
+    }
+    if (fromWorkspace) return fromWorkspace
+    if (process.env.NODE_ENV !== 'production') {
+      const file = findWorkspaceFile(process.cwd())
+      if (file) {
+        if (!workspaces.has(file)) workspaces.set(file, readWorkspace(file))
+        const port = workspaces.get(file)?.services[name]?.port
+        if (port !== undefined) {
+          fromWorkspace = `http://localhost:${port}`
+          return fromWorkspace
+        }
+      }
+    }
+    throw new TemenosConfigError(
+      `service('${name}'): no address for the '${name}' service. Set ${variable} (such as http://${name}:3000), ` +
+        'or pass { url }. In development a service listed in temenos.workspace.ts is found on its port.',
+    )
+  }
+}
+
+const NO_BODY = new Set([101, 204, 205, 304])
+
+/** An answer made here, for a call that never got one: the standard error body. */
+function localFailure(status: number, code: string, message: string, retryAfter?: number) {
+  const body = {
+    statusCode: status,
+    error: status === 504 ? 'Gateway Timeout' : 'Service Unavailable',
+    message,
+    code,
+    requestId: getContext()?.requestId ?? '',
+  }
+  const headers = new Headers({ 'content-type': 'application/json' })
+  if (retryAfter !== undefined) headers.set('retry-after', String(retryAfter))
+  return new Response(JSON.stringify(body), { status, headers })
+}
+
+function targetOf(name: string, options: ServiceOptions): Target {
+  const bulkhead = options.bulkhead ?? 100
+  if (!Number.isInteger(bulkhead) || bulkhead < 1) {
+    throw new TemenosConfigError(
+      `service('${name}', { bulkhead }): a whole number of calls, 1 or more, got ${String(bulkhead)}.`,
+    )
+  }
+  const breaker =
+    options.breaker === false
+      ? undefined
+      : circuitBreaker(async () => undefined, { name: `service ${name}`, ...options.breaker })
+  return { guard: breaker?.guard, bulkhead, active: 0 }
+}
+
+/** The headers of a call: the caller's token for `to`, acting for the current user. */
+function tokenHeader(to: string): string | undefined {
+  const from = ownServiceName()
+  const secret = serviceSecrets()[0]
+  if (from && secret) return signServiceToken({ from, to, user: currentUser() }, secret)
+  warnOnce(
+    `token:${to}`,
+    `calls to '${to}' carry no service token: ${from ? 'SERVICE_SECRET is not set' : 'this app has no service name (createApp({ service: { name } }) or SERVICE_NAME)'}`,
+  )
+  return undefined
+}
+
+/** Eden needs an absolute address to build paths on; the fetcher swaps it for the real one. */
+const placeholder = (name: string) => `http://${name}.service`
+
+function fetcherFor(name: string, options: ServiceOptions, url: () => string): typeof fetch {
+  const timeout = options.timeout ?? '3s'
+  toMilliseconds(timeout, `service('${name}') timeout`)
+  const target = targetOf(name, options)
+  const call = async (input: string | URL | Request, init: RequestInit = {}) => {
+    const method = (init.method ?? 'GET').toUpperCase()
+    const headers = new Headers(init.headers)
+    const token = tokenHeader(name)
+    if (token) headers.set(SERVICE_TOKEN_HEADER, token)
+    const idempotencyKey = headers.get('idempotency-key') ?? undefined
+    headers.delete('idempotency-key')
+    if (target.active >= target.bulkhead) {
+      logger.warn('service call refused: too many calls in flight', {
+        service: name,
+        limit: target.bulkhead,
+      })
+      return localFailure(
+        503,
+        'SERVICE_BUSY',
+        `'${name}' already has ${target.bulkhead} calls in flight from this service`,
+      )
+    }
+    target.active++
+    const address =
+      typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    // the base is resolved here, so a missing address fails this call, not the import
+    const absolute = `${url()}${address.slice(placeholder(name).length)}`
+    const work = () =>
+      send(
+        method,
+        absolute,
+        {
+          headers: Object.fromEntries(headers),
+          ...(init.body != null && { body: init.body }),
+          timeout,
+          ...(options.retry !== undefined && { retry: options.retry }),
+          ...(idempotencyKey !== undefined && { idempotencyKey }),
+        },
+        undefined,
+        Number.POSITIVE_INFINITY,
+      )
+    try {
+      const answer = await (target.guard ? target.guard(work) : work())
+      return new Response(NO_BODY.has(answer.status) ? null : answer.bytes(), {
+        status: answer.status,
+        headers: answer.headers,
+      })
+    } catch (error) {
+      if (error instanceof HttpError && error.reason === 'status' && error.status !== undefined) {
+        return new Response(NO_BODY.has(error.status) ? null : (error.body ?? null), {
+          status: error.status,
+          headers: error.headers ?? {},
+        })
+      }
+      if (error instanceof CircuitOpenError) {
+        return localFailure(503, 'CIRCUIT_OPEN', error.message, error.retryAfter)
+      }
+      if (error instanceof HttpError && error.reason === 'timeout') {
+        return localFailure(504, 'SERVICE_TIMEOUT', `'${name}' did not answer in time`)
+      }
+      if (error instanceof HttpError) {
+        return localFailure(503, 'SERVICE_UNAVAILABLE', `'${name}' could not be reached`)
+      }
+      throw error
+    } finally {
+      target.active--
+    }
+  }
+  return call as typeof fetch
+}
+
+/**
+ * Wraps Eden's client so the `error` of each answer is known as a service call's: thrown from a
+ * handler (`if (error) throw error`), it answers `503` (or `502` for a `4xx`) instead of `500`.
+ */
+function tagged<T extends object>(client: T, name: string): T {
+  return new Proxy(client, {
+    get(target, key, receiver) {
+      const value = Reflect.get(target, key, receiver)
+      return (typeof value === 'function' || typeof value === 'object') && value !== null
+        ? tagged(value as object, name)
+        : value
+    },
+    apply(target, self, args) {
+      const result = Reflect.apply(target as (...a: unknown[]) => unknown, self, args)
+      if (result instanceof Promise) {
+        return result.then((answer: { error?: unknown; status?: number }) => {
+          if (answer && typeof answer.error === 'object' && answer.error !== null) {
+            markServiceError(answer.error, name, answer.status ?? 0)
+          }
+          return answer
+        })
+      }
+      return (typeof result === 'function' || typeof result === 'object') && result !== null
+        ? tagged(result as object, name)
+        : result
+    },
+  })
+}
+
+/**
+ * A typed client of another service of the system. Import that service's `App` type and call its
+ * routes as in a test: data, the callee's own error codes and inputs are all typed.
+ *
+ * By default every call has a 3 s timeout, retries safe calls with backoff, goes through the
+ * client's circuit breaker and its limit of 100 calls in flight, and carries the request id, the
+ * trace and a signed service token naming the current user. Make one client per service in a
+ * shared file, so every module's calls share that breaker and limit. A call that gets no answer (timeout,
+ * unreachable, circuit open, too many in flight) gets a `503`/`504` error answer with the standard
+ * body; `throw error` in a handler then answers `503 SERVICE_UNAVAILABLE`.
+ *
+ * The address comes from `<NAME>_URL` (`CATALOG_URL`), or in development from the service's port in
+ * `temenos.workspace.ts`. With `NODE_ENV=production` the app checks it when it starts.
+ *
+ * @example
+ * import { service } from 'temenos/services'
+ * import type { App as CatalogApp } from '@library/catalog'
+ *
+ * const catalog = service<CatalogApp>('catalog')
+ *
+ * const { data: book, error } = await catalog.books({ id: input.bookId }).get()
+ * if (error?.value.code === 'NOT_FOUND') throw LoanError.BOOK_NOT_FOUND()
+ * if (error) throw error
+ */
+export function service<const App extends AnyElysia>(
+  name: string,
+  options: ServiceOptions = {},
+): ServiceClient<App> {
+  assertServiceName(name, 'service()')
+  const url = locator(name, options.url)
+  declareService(name, () => void url())
+  const client = treaty<App>(placeholder(name), { fetcher: fetcherFor(name, options, url) })
+  return tagged(client, name) as ServiceClient<App>
+}
+
+/**
+ * The service that made the current request (its token was checked), or `null` for a request
+ * that did not come from another service of the system.
+ */
+export function callerService(): string | null {
+  return callerOf(getContext())
+}
