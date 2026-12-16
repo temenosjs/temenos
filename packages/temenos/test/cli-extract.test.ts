@@ -116,7 +116,9 @@ export const loanService = {
     const types = await typecheck(dir)
     expect(types.text.trim()).toBe('')
     expect(types.code).toBe(0)
-    const tests = await exec(['bun', 'test'], dir)
+    // its own database, not a DATABASE_URL another test file left in this process
+    const tests = await exec(['bun', 'test'], dir, { DATABASE_URL: ':memory:' })
+    if (tests.code !== 0) console.log(tests.text)
     expect(tests.code).toBe(0)
   }, 180_000)
 
