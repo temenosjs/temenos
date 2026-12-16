@@ -13,6 +13,8 @@ import { currentRegistry, provide, type Registry, registryOf } from './registry'
 
 /** Where a plugin's commands are kept in the app's store, for the CLI (`<prefix><plugin name>`). */
 export const COMMANDS_KEY = 'temenos:commands:'
+/** Where a plugin's OpenAPI additions are kept in the app's store (`<prefix><plugin name>`). */
+export const OPENAPI_KEY = 'temenos:openapi:'
 /** The property of a plugin function that holds its definition, for `tmn plugin check`. */
 export const PLUGIN_DEFINITION = Symbol.for('temenos.plugin')
 
@@ -33,6 +35,19 @@ export interface PluginContext<Options, EnvValues> {
   readonly app: AnyElysia
   /** Registers the implementation of a contract listed in `provides` (call it in `setup`). */
   provide<C extends Contract>(contract: C, implementation: ImplementationOf<C>): void
+}
+
+/**
+ * What a plugin adds to the app's OpenAPI document, for routes the app cannot describe itself (a
+ * library that serves its own routes behind one catch-all handler). Plain OpenAPI objects.
+ */
+export interface OpenAPIAdditions {
+  /** OpenAPI path items keyed by the full path clients call (`/api/auth/sign-in/email`). */
+  paths?: Record<string, Record<string, unknown>>
+  /** Component maps by section (`schemas`, `securitySchemes`, ...). */
+  components?: Record<string, Record<string, unknown>>
+  /** Tags the operations use, with their descriptions. */
+  tags?: readonly { name: string; description?: string }[]
 }
 
 /** The fields of `definePlugin`. Every field except `name` is optional. */
@@ -75,6 +90,13 @@ export interface PluginDefinition<
    * `tmn <plugin name> <command name>` in an app that uses the plugin.
    */
   commands?: readonly Command[]
+  /**
+   * Adds operations to the app's OpenAPI document (`/docs/json` and `tmn openapi`). Called once,
+   * the first time the document is asked for, and only when the docs are on. Paths, components and
+   * tags the app already documents win. Hide the plugin's own catch-all route with
+   * `detail: { hide: true }`.
+   */
+  openapi?: (options: Schema['static']) => OpenAPIAdditions | Promise<OpenAPIAdditions>
 }
 
 /** What a plugin adds, for `tmn add` and tooling. */
@@ -270,6 +292,13 @@ export function definePlugin<
           failedToStart(registry.app, registry, definition.name, error),
         )
       })
+
+    // The API reference reads each plugin's additions from the app's store when the document is built
+    if (definition.openapi) {
+      const additions = definition.openapi
+      plugin = plugin.state(`${OPENAPI_KEY}${definition.name}`, (() =>
+        additions(resolved)) as never)
+    }
 
     // The CLI reads the commands of the plugins an app uses from the app's store, without starting it.
     if (definition.commands?.length)

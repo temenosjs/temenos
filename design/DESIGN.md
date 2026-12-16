@@ -504,6 +504,9 @@ confirm route. `files` table records metadata; scheduled orphan cleanup. 413/415
 - Automatic: module tags, auth security scheme + 401/403, error responses (§9), named component
   schemas, `pii` fields marked, hidden routes (`detail: { hide: true }`).
 - `tmn openapi` writes the spec to a file.
+- Plugins whose routes the app cannot describe (one catch-all handler) add theirs with
+  `definePlugin({ openapi })`; what the app documents wins (ADR-107). `@temenosjs/better-auth`
+  lists Better Auth's routes this way when Better Auth's `openAPI()` plugin is on.
 - Eden: `export type App = typeof app` must give fully typed routes, including `resource()` and
   plugin routes, and typed error codes. **This is the most important type guarantee.**
 
@@ -525,6 +528,7 @@ export const razorpay = definePlugin({
   health: () => razorpayService.ping(),
   setup: (ctx) => {}, onStart: (ctx) => {}, onStop: (ctx) => {},
   commands: [],                                    // CLI commands
+  openapi: (options) => ({ paths: {}, components: {}, tags: [] }), // API reference additions (ADR-107)
 })
 app.use(razorpay({ currency: 'INR' }))
 ```

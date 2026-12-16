@@ -23,5 +23,12 @@ Both packages export `betterAuth`, so alias one of them on import.
 - The session becomes `user` in every non-public handler, and `currentUser()` everywhere else.
 - Roles come from the user object, so Better Auth's admin plugin works with no extra wiring.
 - Reports `cookieBased: true`, which is what turns the CSRF checks on.
+- With Better Auth's `openAPI()` plugin on, its routes appear in the app's `/docs` under the `Auth`
+  tag, with their request bodies and responses:
+
+  ```ts
+  import { openAPI } from 'better-auth/plugins'
+  export const auth = createAuth({ /* ... */ plugins: [openAPI({ disableDefaultReference: true })] })
+  ```
 
 See the [authentication guide](https://temenosjs.github.io/temenos/guides/auth).

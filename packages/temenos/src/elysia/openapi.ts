@@ -2,6 +2,8 @@ import { createRequire } from 'node:module'
 import { openapi } from '@elysiajs/openapi'
 import { type AnyElysia, t } from 'elysia'
 import type { AppConfig } from '../app/config'
+import { OPENAPI_KEY, type OpenAPIAdditions } from '../plugins/define-plugin'
+import { registryOf } from '../plugins/registry'
 
 type Hooks = {
   body?: unknown
@@ -151,14 +153,19 @@ export function apiReference<const App extends AnyElysia>(app: App, docs: AppCon
   ).routes.find((r) => r.method === 'GET' && r.path === `${docs.path}/json`)
   if (spec) {
     const original = spec.handler
-    const seen = new WeakSet<object>()
+    // the plugin caches its document until a route is added; each one is finished once
+    const finished = new WeakMap<object, OpenAPIDocument | Promise<OpenAPIDocument>>()
     spec.handler = function openAPISchema(...args: unknown[]) {
-      const doc = original(...args) as { paths?: Record<string, Record<string, unknown>> }
-      if (doc && typeof doc === 'object' && !seen.has(doc)) {
+      const doc = original(...args) as OpenAPIDocument
+      if (!doc || typeof doc !== 'object') return doc
+      let done = finished.get(doc)
+      if (!done) {
         if (doc.paths) doc.paths = withoutTrailingSlash(doc.paths)
-        seen.add(doc)
+        const additions = pluginAdditions(app)
+        done = additions.length === 0 ? doc : addPluginDocs(app, doc, additions)
+        finished.set(doc, done)
       }
-      return doc
+      return done
     }
   }
   // typed as the app itself: the reference routes are not part of the API types Eden sees
@@ -166,6 +173,75 @@ export function apiReference<const App extends AnyElysia>(app: App, docs: AppCon
 }
 
 type Handler = (...args: unknown[]) => unknown
+
+type OpenAPIDocument = {
+  paths?: Record<string, Record<string, unknown>>
+  components?: Record<string, Record<string, unknown>>
+  tags?: { name: string; description?: string }[]
+}
+
+type Additions = { plugin: string; get: () => OpenAPIAdditions | Promise<OpenAPIAdditions> }
+
+/** The `openapi` hooks of the plugins the app uses, in `.use()` order. */
+function pluginAdditions(app: AnyElysia): Additions[] {
+  const store = (app as unknown as { store?: Record<string, unknown> }).store ?? {}
+  return Object.entries(store)
+    .filter(([key, value]) => key.startsWith(OPENAPI_KEY) && typeof value === 'function')
+    .map(([key, value]) => ({
+      plugin: key.slice(OPENAPI_KEY.length),
+      get: value as Additions['get'],
+    }))
+}
+
+/**
+ * Adds what plugins document to the document (`definePlugin({ openapi })`). What the app already has
+ * wins. A plugin whose hook throws is left out and logged, so the rest of the reference still loads.
+ */
+async function addPluginDocs(
+  app: AnyElysia,
+  doc: OpenAPIDocument,
+  all: Additions[],
+): Promise<OpenAPIDocument> {
+  for (const { plugin, get } of all) {
+    let added: OpenAPIAdditions
+    try {
+      added = await get()
+    } catch (error) {
+      registryOf(app)?.logger.warn(
+        `plugin '${plugin}' could not add its routes to the API reference`,
+        { plugin, err: error },
+      )
+      continue
+    }
+    mergeOpenAPI(doc, added)
+  }
+  return doc
+}
+
+/** Merges `added` into `doc` in place; paths, methods, components and tags already there win. */
+export function mergeOpenAPI(doc: OpenAPIDocument, added: OpenAPIAdditions): OpenAPIDocument {
+  if (added.paths) {
+    const paths = doc.paths ?? {}
+    doc.paths = paths
+    for (const [path, methods] of Object.entries(added.paths)) {
+      paths[path] = { ...methods, ...paths[path] }
+    }
+  }
+  if (added.components) {
+    const components = doc.components ?? {}
+    doc.components = components
+    for (const [section, entries] of Object.entries(added.components)) {
+      components[section] = { ...entries, ...components[section] }
+    }
+  }
+  if (added.tags?.length) {
+    // a copy: the document's own list can be the app config's
+    const tags = [...(doc.tags ?? [])]
+    doc.tags = tags
+    for (const tag of added.tags) if (!tags.some((t) => t.name === tag.name)) tags.push({ ...tag })
+  }
+  return doc
+}
 
 /** `/books/` becomes `/books`; where both exist their methods merge, the one without the slash wins. */
 export function withoutTrailingSlash<T>(paths: Record<string, Record<string, T>>) {

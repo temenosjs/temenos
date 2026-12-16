@@ -979,6 +979,16 @@ export function on<const Schema extends TSchema>(definition: EventDefinition<Sch
 }>;
 
 // @public
+export interface OpenAPIAdditions {
+    components?: Record<string, Record<string, unknown>>;
+    paths?: Record<string, Record<string, unknown>>;
+    tags?: readonly {
+        name: string;
+        description?: string;
+    }[];
+}
+
+// @public
 export interface OperationsOptions {
     health?: false | OpsRouteOptions;
     metrics?: boolean | OpsRouteOptions;
@@ -1122,6 +1132,7 @@ export interface PluginDefinition<Schema extends TObjectSchema, EnvSchema extend
     name: string;
     onStart?: (ctx: PluginContext<Schema['static'], Env<EnvSchema>>) => unknown;
     onStop?: (ctx: PluginContext<Schema['static'], Env<EnvSchema>>) => unknown;
+    openapi?: (options: Schema['static']) => OpenAPIAdditions | Promise<OpenAPIAdditions>;
     options?: Schema;
     provides?: Contract | readonly Contract[];
     routes?: (options: Schema['static']) => Routes;
