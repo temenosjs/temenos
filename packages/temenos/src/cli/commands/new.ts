@@ -6,6 +6,7 @@ import { claudeCopies, linkClaudeSkills, newKitFiles, writeAt } from '../ai-kit'
 import { codemodsRoot, LOCK_FILE, loadCodemods, lockText } from '../codemods'
 import { CliError } from '../errors'
 import type { Choice } from '../prompts'
+import { PACKAGE_RANGE } from '../range'
 import type { Command, CommandContext } from '../runner'
 import { readTemplate, type TemplateFile, templatesRoot } from '../templates'
 import { out, spawnStep, steps, success } from '../ui'
@@ -62,7 +63,7 @@ const LABELS: Readonly<Record<string, string>> = {
 }
 
 const NAME = /^[a-z][a-z0-9-]*$/
-const PACKAGE_VERSION = '^0'
+const PACKAGE_VERSION = PACKAGE_RANGE
 
 function choicesFor(key: Key, database: string): Choice[] {
   return QUESTIONS[key].values

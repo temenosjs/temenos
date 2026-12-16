@@ -1,6 +1,6 @@
 {
   "name": "@temenosjs/bullmq",
-  "version": "0.1.4",
+  "version": "1.0.0-rc.0",
   "description": "Redis job queue (BullMQ) provider for Temenos",
   "keywords": [
     "temenos",
@@ -39,7 +39,7 @@
     "ioredis": "^6.1.1"
   },
   "peerDependencies": {
-    "temenos": "^0.3.2",
+    "temenos": "^1.0.0-rc.0",
     "elysia": "^1.4"
   },
   "sideEffects": false,

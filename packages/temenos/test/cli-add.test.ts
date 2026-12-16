@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { PLUGINS } from '../src/cli/plugins'
+import { PACKAGE_RANGE } from '../src/cli/range'
 import { GENERATED, read, scaffold, tmn, typecheck } from './helpers/scaffold'
 
 // biome-ignore lint/suspicious/noExplicitAny: tests read arbitrary JSON
@@ -96,7 +97,9 @@ describe('tmn add', () => {
     const dir = await bare()
     const r = await add(dir, 'resend')
     expect(data(r)).toMatchObject({ applied: true, installed: false })
-    expect(JSON.parse(await read(dir, 'package.json')).dependencies['@temenosjs/resend']).toBe('^0')
+    expect(JSON.parse(await read(dir, 'package.json')).dependencies['@temenosjs/resend']).toBe(
+      PACKAGE_RANGE,
+    )
     const app = await read(dir, 'src/app.ts')
     expect(app).toContain("import { resend } from '@temenosjs/resend'")
     expect(app).toContain('  .use(resend({ from: env.MAIL_FROM }))')

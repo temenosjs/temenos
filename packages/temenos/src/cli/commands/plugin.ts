@@ -5,12 +5,13 @@ import { skillProblems } from '../ai-kit'
 import { CliError } from '../errors'
 import { camel, pascal, title } from '../gen/names'
 import { inspectApp } from '../inspect/worker'
+import { PACKAGE_RANGE } from '../range'
 import type { Command, CommandContext } from '../runner'
 import { readTemplate, templatesRoot } from '../templates'
 import { checkLines, spawnStep, steps, success } from '../ui'
 
 const NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
-const RANGE = '^0'
+const RANGE = PACKAGE_RANGE
 
 async function git(cmd: string[], cwd: string): Promise<boolean> {
   try {

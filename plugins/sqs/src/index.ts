@@ -63,7 +63,7 @@ const states = new WeakMap<object, State>()
  */
 export const sqs = definePlugin({
   name: 'sqs',
-  temenos: '^0',
+  temenos: '^1',
   provides: Queue,
   options: t.Object({
     region: t.Optional(t.String({ minLength: 1 })),

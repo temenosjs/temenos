@@ -1,5 +1,16 @@
 # @temenosjs/opentelemetry
 
+## 1.0.0-rc.0
+
+### Major Changes
+
+- Release candidate for 1.0. The public API is frozen (ADR-096): no breaking changes from 0.3.2, and from 1.0 on a breaking change needs a new major version. Try it with `bun add temenos@next`.
+
+### Patch Changes
+
+- Updated dependencies
+  - temenos@1.0.0-rc.0
+
 ## 0.1.4
 
 ### Patch Changes

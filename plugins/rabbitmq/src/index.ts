@@ -55,7 +55,7 @@ const states = new WeakMap<object, State>()
  */
 export const rabbitmq = definePlugin({
   name: 'rabbitmq',
-  temenos: '^0',
+  temenos: '^1',
   provides: Queue,
   options: t.Object({
     url: t.Optional(t.String({ minLength: 1 })),

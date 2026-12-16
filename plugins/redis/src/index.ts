@@ -45,7 +45,7 @@ const booted = new WeakMap<object, Booted>()
  */
 export const redis = definePlugin({
   name: 'redis',
-  temenos: '^0',
+  temenos: '^1',
   provides: Cache,
   options: t.Object({
     url: t.Optional(t.String({ minLength: 1 })),

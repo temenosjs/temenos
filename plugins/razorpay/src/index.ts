@@ -162,7 +162,7 @@ export function razorpay(options: RazorpayOptions = {}) {
 
   return definePlugin({
     name: 'razorpay',
-    temenos: '^0',
+    temenos: '^1',
     provides: Payments,
     env: {
       RAZORPAY_KEY_ID: t.String({ minLength: 1 }),

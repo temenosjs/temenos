@@ -53,7 +53,7 @@ async function fail(response: Response, what: string): Promise<never> {
  */
 export const gcs = definePlugin({
   name: 'gcs',
-  temenos: '^0',
+  temenos: '^1',
   provides: Storage,
   options: t.Object({
     bucket: t.String({ minLength: 1 }),

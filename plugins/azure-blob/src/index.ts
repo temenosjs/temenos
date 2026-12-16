@@ -48,7 +48,7 @@ async function fail(response: Response, what: string): Promise<never> {
  */
 export const azureBlob = definePlugin({
   name: 'azure-blob',
-  temenos: '^0',
+  temenos: '^1',
   provides: Storage,
   options: t.Object({
     container: t.String({ minLength: 3, pattern: '^[a-z0-9]([a-z0-9]|-(?=[a-z0-9]))*$' }),

@@ -3,6 +3,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describeEnv } from '../src/cli/describe-env'
 import { dotenvFiles, readDotenv } from '../src/cli/dotenv'
+import { PACKAGE_RANGE } from '../src/cli/range'
 import { GENERATED, REPO, tempDir, tmn } from './helpers/scaffold'
 
 // biome-ignore lint/suspicious/noExplicitAny: tests read arbitrary JSON
@@ -327,7 +328,7 @@ describe('tmn add devtools', () => {
     expect(r.ok).toBe(true)
     expect(r.data).toMatchObject({ tool: true, applied: true, package: '@temenosjs/devtools' })
     const pkg = JSON.parse(await Bun.file(join(dir, 'package.json')).text())
-    expect(pkg.devDependencies['@temenosjs/devtools']).toBe('^0')
+    expect(pkg.devDependencies['@temenosjs/devtools']).toBe(PACKAGE_RANGE)
     expect(pkg.dependencies['@temenosjs/devtools']).toBeUndefined()
     expect(await Bun.file(join(dir, 'temenos.config.ts')).text()).toBe(
       `import { defineProjectConfig } from '${SRC}/cli/index'\n\nexport default defineProjectConfig({\n  validation: 'typebox',\n  tools: ['@temenosjs/devtools'],\n})\n`,

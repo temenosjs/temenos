@@ -46,7 +46,7 @@ describe('definePlugin: definition', () => {
     const sync = defineCommand({ name: 'sync', summary: 'Sync payments', run: () => undefined })
     const meta = definePlugin({
       name: 'pay',
-      temenos: '^0',
+      temenos: '^1',
       env: { PAY_KEY: t.String({ secret: true }) },
       provides: Sms,
       tables: [Payment],
@@ -57,7 +57,7 @@ describe('definePlugin: definition', () => {
     delete process.env.PAY_KEY
     expect(meta).toEqual({
       name: 'pay',
-      temenos: '^0',
+      temenos: '^1',
       provides: ['Sms'],
       env: [{ name: 'PAY_KEY', secret: true }],
       tables: [Payment],

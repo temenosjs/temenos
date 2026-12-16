@@ -48,7 +48,7 @@ const idOf = (key: string) => `k-${key.replaceAll('%', '%25').replaceAll(':', '%
  */
 export const bullmq = definePlugin({
   name: 'bullmq',
-  temenos: '^0',
+  temenos: '^1',
   provides: Queue,
   options: t.Object({
     url: t.Optional(t.String({ minLength: 1 })),

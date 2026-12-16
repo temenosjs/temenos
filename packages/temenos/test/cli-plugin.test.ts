@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it } from 'bun:test'
 import { existsSync } from 'node:fs'
 import { rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { PACKAGE_RANGE } from '../src/cli/range'
 import { exec, GENERATED, linkToRepo, read, scaffold, tmn, typecheck } from './helpers/scaffold'
 
 // biome-ignore lint/suspicious/noExplicitAny: tests read arbitrary JSON
@@ -56,7 +57,7 @@ describe('tmn new plugin', () => {
     const pkg = JSON.parse(await read(dir, 'package.json'))
     expect(pkg.name).toBe(`temenos-plugin-${name}`)
     expect(pkg.keywords).toContain('temenos-plugin')
-    expect(pkg.peerDependencies).toEqual({ elysia: '^1.4', temenos: '^0' })
+    expect(pkg.peerDependencies).toEqual({ elysia: '^1.4', temenos: PACKAGE_RANGE })
     expect(pkg.dependencies).toBeUndefined()
     expect(pkg.devDependencies['@elysiajs/eden']).toMatch(/^\^1\./)
   })
@@ -142,7 +143,7 @@ import { CliError, defineCommand } from 'temenos/cli'
 
 export const fines = definePlugin({
   name: 'fines',
-  temenos: '^0',
+  temenos: '^1',
   options: t.Object({ perDay: t.Number({ default: 2 }) }),
   commands: [
     defineCommand({

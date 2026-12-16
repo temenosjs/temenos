@@ -188,7 +188,7 @@ export function stripe(options: StripeOptions = {}) {
 
   return definePlugin({
     name: 'stripe',
-    temenos: '^0',
+    temenos: '^1',
     provides: Payments,
     env: {
       STRIPE_SECRET_KEY: t.String({ minLength: 1, secret: true }),

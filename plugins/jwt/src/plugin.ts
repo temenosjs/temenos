@@ -136,7 +136,7 @@ export function jwt(options: JwtOptions) {
   const verified = verifiedTokens()
   return definePlugin({
     name: 'jwt',
-    temenos: '^0',
+    temenos: '^1',
     provides: Auth,
     setup: ({ provide }) =>
       provide(Auth, {

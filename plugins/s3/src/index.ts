@@ -19,7 +19,7 @@ import { definePlugin, Storage, t } from 'temenos'
  */
 export const s3 = definePlugin({
   name: 's3',
-  temenos: '^0',
+  temenos: '^1',
   provides: Storage,
   options: t.Object({
     bucket: t.String({ minLength: 1 }),

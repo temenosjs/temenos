@@ -76,7 +76,7 @@ function fieldsOf(index: IndexDefinition): Field[] {
  */
 export const typesense = definePlugin({
   name: 'typesense',
-  temenos: '^0',
+  temenos: '^1',
   provides: Search,
   options: t.Object({
     url: t.Optional(t.String({ minLength: 1 })),

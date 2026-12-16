@@ -50,7 +50,7 @@ export function drizzle(db: DrizzleClient, options: DrizzleOptions = {}) {
   }
   return definePlugin({
     name: 'drizzle',
-    temenos: '^0',
+    temenos: '^1',
     provides: Database,
     jobs: options.files ? [filesCleanup] : [],
     setup: ({ provide }) =>

@@ -130,7 +130,7 @@ env variables it brings, and every file it will change. Then:
 - without a terminal, or with `--json`, it applies nothing unless you pass `--yes` (the answer has
   `applied: false` and the list of changes, so a script or an agent can look first).
 
-What it changes: `package.json` (the package and what it needs, as `^0` for `@temenosjs/*`), `src/app.ts` (the
+What it changes: `package.json` (the package and what it needs, as the major version of `tmn` itself for `@temenosjs/*`, such as `^1`), `src/app.ts` (the
 import and the `.use(...)`, placed before your modules; `sentry` and `opentelemetry` go first), `src/config/env.ts` and
 `.env.example` for the variables the plugin needs, and, for `drizzle`, `better-auth` and `jwt`, the same files
 `tmn new` writes (never over a file that exists). `bun install` runs afterwards unless you pass `--no-install`.

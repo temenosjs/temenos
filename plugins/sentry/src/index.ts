@@ -29,7 +29,7 @@ export interface SentryOptions {
  */
 export const sentry = definePlugin({
   name: 'sentry',
-  temenos: '^0',
+  temenos: '^1',
   provides: ErrorTracker,
   options: t.Object({
     dsn: t.Optional(t.String({ minLength: 1 })),

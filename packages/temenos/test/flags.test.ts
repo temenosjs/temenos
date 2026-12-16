@@ -66,7 +66,7 @@ const build = (provider?: ReturnType<typeof memoryFlags> | { evaluate: () => nev
     app.use(
       definePlugin({
         name: 'fake-flags',
-        temenos: '^0',
+        temenos: '^1',
         provides: Flags,
         setup: ({ provide }) => provide(Flags, provider),
       })(),
