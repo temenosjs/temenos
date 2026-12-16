@@ -18,6 +18,7 @@ import { readLock } from '../codemods'
 import { unifiedDiff } from '../diff'
 import { CliError } from '../errors'
 import type { Command } from '../runner'
+import { colorDiff, out, success } from '../ui'
 
 interface Planned {
   path: string
@@ -71,8 +72,9 @@ async function sync(ctx: Parameters<Command['run']>[0]) {
   const unchanged = plan.filter((p) => p.before === p.after).map((p) => p.path)
 
   for (const p of plan.filter((p) => updated.includes(p.path)))
-    ctx.print(unifiedDiff(p.path, p.before as string, p.after))
-  if (created.length) ctx.print(`New files:\n${created.map((c) => `  ${c}`).join('\n')}`)
+    ctx.print(colorDiff(unifiedDiff(p.path, p.before as string, p.after)))
+  if (created.length)
+    ctx.print(`${out.bold('New files:')}\n${created.map((c) => `  ${out.green(c)}`).join('\n')}`)
 
   // new files are safe to write; a change to a file that exists is shown first and needs a yes
   let apply = updated.length === 0 || ctx.yes
@@ -80,7 +82,9 @@ async function sync(ctx: Parameters<Command['run']>[0]) {
     apply = await ctx.ask.confirm(`\nChange ${updated.length} existing file(s)?`, false)
   const base = { kit: TEMENOS_VERSION, created, updated, unchanged, skills, skipped: found.skipped }
   if (!apply) {
-    ctx.print('\nNothing was changed. Run it again with --yes to apply.')
+    ctx.print(
+      `\n${out.yellow('Nothing was changed.')} Run it again with ${out.cyan('--yes')} to apply.`,
+    )
     return { ...base, claude, applied: false }
   }
   for (const p of plan) if (p.before !== p.after) await writeAt(root, p.path, p.after)
@@ -88,9 +92,11 @@ async function sync(ctx: Parameters<Command['run']>[0]) {
   if (JSON.stringify({ ...lock.skills, ...owners }) !== JSON.stringify(lock.skills))
     await saveSkillOwners(root, { ...lock.skills, ...owners })
   ctx.print(
-    created.length + updated.length === 0
-      ? 'The AI kit is up to date.'
-      : `AI kit ${sub === 'install' ? 'installed' : 'updated'}: ${created.length} created, ${updated.length} changed.`,
+    success(
+      created.length + updated.length === 0
+        ? 'The AI kit is up to date.'
+        : `AI kit ${sub === 'install' ? 'installed' : 'updated'}: ${created.length} created, ${updated.length} changed.`,
+    ),
   )
   return { ...base, claude: linked === 'linked' ? claude : linked, applied: true }
 }

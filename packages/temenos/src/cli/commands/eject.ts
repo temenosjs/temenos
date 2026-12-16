@@ -8,6 +8,7 @@ import { pascal } from '../gen/names'
 import { inspectApp } from '../inspect/worker'
 import type { Command, CommandContext } from '../runner'
 import { templatesRoot } from '../templates'
+import { note, out, success } from '../ui'
 
 interface Node {
   type: string
@@ -585,20 +586,20 @@ async function ejectModule(ctx: CommandContext, name: string) {
   const plan = await planModule(ctx, name)
   const rel = (p: string) => relative(ctx.cwd, p)
   ctx.print(`Eject ${name}: resource() becomes plain routes and a service.`)
-  for (const file of plan.files.keys()) ctx.print(`  changes ${rel(file)}`)
-  for (const note of plan.notes) ctx.print(`Note: ${note}`)
+  for (const file of plan.files.keys()) ctx.print(`  ${out.yellow('changes')} ${rel(file)}`)
+  for (const n of plan.notes) ctx.print(note(n))
   let apply = ctx.yes
   if (!apply && ctx.interactive) apply = await ctx.ask.confirm('\nApply these changes?', false)
   const files = [...plan.files.keys()].map(rel)
   if (!apply) {
     ctx.print(
-      '\nNothing was changed. Run it again with --yes to apply (your editor or git shows the diff).',
+      `\n${out.yellow('Nothing was changed.')} Run it again with ${out.cyan('--yes')} to apply (your editor or git shows the diff).`,
     )
     return { module: name, applied: false, files, notes: plan.notes }
   }
   for (const [path, content] of plan.files) await writeFile(path, content)
   ctx.print(
-    `\nEjected ${name}. Check it with 'tmn doctor' and your tests; ${name} no longer uses resource().`,
+    `\n${success(`Ejected ${name}. Check it with 'tmn doctor' and your tests; ${name} no longer uses resource().`)}`,
   )
   return { module: name, applied: true, files, notes: plan.notes }
 }
@@ -632,7 +633,9 @@ async function ejectTemplates(ctx: CommandContext) {
     written.push(relative(root, target))
   }
   ctx.print(
-    `Copied ${written.length} template file${written.length === 1 ? '' : 's'} to templates/gen/.`,
+    success(
+      `Copied ${written.length} template file${written.length === 1 ? '' : 's'} to templates/gen/.`,
+    ),
   )
   if (kept.length) ctx.print(`Kept ${kept.length} that already exist (--force replaces them).`)
   ctx.print(

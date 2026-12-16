@@ -5,6 +5,7 @@ import { launchEnv } from '../dotenv'
 import { CliError } from '../errors'
 import type { Command, CommandContext } from '../runner'
 import { loadTools } from '../tools'
+import { err, success } from '../ui'
 
 /** Forwards Ctrl+C and a stop request to the child, so the app's own graceful shutdown runs. */
 function forwardSignals(child: { kill(signal?: number | NodeJS.Signals): void }): () => void {
@@ -118,7 +119,9 @@ export const devCommand: Command = {
     const restart = (reason: string): Promise<void> => {
       if (stopping) return Promise.resolve()
       restarting ??= (async () => {
-        ctx.log(`Restarting the app: ${reason}`)
+        ctx.log(
+          `${err.enabled ? `${err.cyan('↻')} ` : ''}${err.bold('Restarting the app:')} ${reason}`,
+        )
         const old = child
         old.kill('SIGTERM')
         await old.exited
@@ -144,7 +147,7 @@ export const devCommand: Command = {
         continue
       }
       if (!tool.dev) continue
-      const log = (text: string) => ctx.log(`[${tool.name}] ${text}`)
+      const log = (text: string) => ctx.log(`${err.magenta(`[${tool.name}]`)} ${text}`)
       try {
         const cleanup = await tool.dev({ root: config.root, config, restart, log })
         if (typeof cleanup === 'function') cleanups.push(cleanup)
@@ -256,7 +259,9 @@ export const buildCommand: Command = {
     const result = await runProgram(ctx, cmd)
     if (result.exitCode !== 0) throw failed('bun build', result)
     const bytes = (await stat(output)).size
-    ctx.print(`Built ${relative(ctx.cwd, output)} (${(bytes / 1024 / 1024).toFixed(1)} MB).`)
+    ctx.print(
+      success(`Built ${relative(ctx.cwd, output)} (${(bytes / 1024 / 1024).toFixed(1)} MB).`),
+    )
     return { entry: relative(root, entry), output: relative(root, output), binary, bytes }
   },
 }

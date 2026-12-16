@@ -2096,7 +2096,7 @@ The emitted `plugins/drizzle/dist/resource.d.ts` is about 31 KB.
   5. **Packaging.** `dist/cli/bin.js` (shebang `#!/usr/bin/env bun`) is a build entry next to `dist/cli/index.js`
      (`temenos/cli`). `pack-smoke` imports `temenos/cli`.
 - Not done: no commands yet (the list is empty, so `tmn --help` says "none yet"); no `brand` setting (ADR-001, later);
-  no shell completion; no colour; the `temenos` bin is the same file as `tmn`.
+  no shell completion; no colour (colour came with ADR-104); the `temenos` bin is the same file as `tmn`.
 
 ## ADR-062: `tmn new` (Phase 6)
 
@@ -2900,3 +2900,14 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
 - Status: accepted (owner, 2026-12-15: "go with those"). Report §7, code `spikes/ms-gateway`.
 - **Finding:** composing the services' `App` types at type level (`'~Routes'` under a prefix per service) gives an exact Eden client; it works at runtime behind a prefix-stripping proxy. The raw composition also exposes `/health` and `internal` routes, and a merged (unprefixed) shape intersects equal paths silently.
 - **Decision:** a `SystemClient<{ catalog: CatalogApp, … }>` type in `temenos/services`, prefixed by service name (as in §8), dropping ops and `internal` routes. Built with the gateway (M6), after M1 settles how `internal` routes show in the type.
+
+## ADR-104: How `tmn` looks in a terminal (2026-12-16)
+- Status: accepted (owner's standing "do what is best for temenos", 2026-12-14; asked for the redesign 2026-12-16). Replaces "no colour" in ADR-061 and the numbered-list prompts of ADR-062 at a terminal. No public API change: `Command`, `CommandContext` and `Prompter` are unchanged; `RunOptions.color` and `src/cli/ui.ts` are internal.
+- **Decisions:**
+  1. **No dependency.** `src/cli/ui.ts` writes ANSI codes itself (about 250 lines), like the runner (ADR-061) and the prompts (ADR-062).
+  2. **Colour only adds.** A styled line has the same words as the plain one, plus colour and marks. Plain output keeps the lines scripts match (`error: … (CODE)`, `ok    id: …`, `created  path`, `bun install ...`); the only plain changes are those of item 6 and the `tmn new` hint on two lines. And a test checks that stripping the colour from styled help gives the plain help. Exceptions with colour only: a title line on `tmn --help`, and a count under the `doctor`/`plugin check` lines.
+  3. **When colour is on.** Per stream: a terminal, `NO_COLOR` unset or empty, `TERM` not `dumb`; `FORCE_COLOR` (not `0`) forces it, `NO_COLOR` wins over it. `--json` always turns it off.
+  4. **Prompts.** At a terminal with colour, `select` is picked with the arrow keys (or j/k, or the choice's number) and Enter, `confirm` with y/n/Enter, each collapsing to `✓ Question · answer`; Ctrl+C or Ctrl+D throws `CANCELLED` (exit 1). Elsewhere the line prompts of ADR-062 are unchanged.
+  5. **Spinner.** `bun install` in `tmn new`, `tmn add`/`remove` and `tmn new plugin` runs behind a spinner on stderr when stderr is a terminal; Bun's own output is kept and shown only if it fails. Without a terminal it prints `bun install ...` as before.
+  6. **Help (plain too).** The command list is grouped (Start, Build features, Run, Inspect, Database, Maintain, AI agents; tool and plugin commands under "From this project"), flag descriptions line up in one column, and an unknown command suggests the closest one (`Did you mean 'tmn gen'?`, one or two edits, a swap counting as one).
+- **Not done:** no full-screen UI, no colour themes, no shell completion, no Windows console checks beyond ANSI (Windows Terminal reads ANSI).

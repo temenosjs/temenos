@@ -7,6 +7,7 @@ import { addImport, addObjectEntry, addUse, declares } from '../gen/ast'
 import { camel, pascal, snake, title } from '../gen/names'
 import type { Command, CommandContext } from '../runner'
 import { renderTemplate, templatesRoot } from '../templates'
+import { out } from '../ui'
 
 const KINDS = ['module', 'resource', 'job', 'event', 'error', 'guard'] as const
 type Kind = (typeof KINDS)[number]
@@ -322,9 +323,9 @@ export const genCommand: Command = {
     const rel = (path: string) => relative(ctx.cwd, path) || path
     const created = [...plan.created.keys()].map(rel)
     const changed = [...plan.changed.keys()].map(rel)
-    for (const path of created) ctx.print(`created  ${path}`)
-    for (const path of changed) ctx.print(`changed  ${path}`)
-    for (const note of plan.notes) ctx.print(`\n${note}`)
+    for (const path of created) ctx.print(`${out.green('created')}  ${path}`)
+    for (const path of changed) ctx.print(`${out.yellow('changed')}  ${path}`)
+    for (const note of plan.notes) ctx.print(`\n${out.commands(note)}`)
     return { kind, name, created, changed, notes: plan.notes }
   },
 }
