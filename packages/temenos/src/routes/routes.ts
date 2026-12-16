@@ -1,8 +1,11 @@
 import { Elysia } from 'elysia'
-import type { AuthUser } from '../context'
+import { type AuthUser, getContext } from '../context'
 import { requireLogin } from '../elysia/auth'
 import { type ErrorResponses, type ErrorsInput, errorResponses, macros } from '../elysia/macros'
 import { SECURITY_SCHEME } from '../elysia/openapi'
+import { UnauthorizedException } from '../errors'
+import { TemenosConfigError } from '../errors/config-error'
+import { callerOf } from '../services/token'
 
 /** Options of `routes()`. */
 export interface RoutesOptions {
@@ -12,6 +15,12 @@ export interface RoutesOptions {
   tag?: string
   /** Make the whole module public. */
   public?: boolean
+  /**
+   * Only other services of the system may call these routes: a call without a valid service token
+   * (from `service()`) is refused with `401`. Hidden from the API reference. `user` is the user the
+   * calling service acts for, or `null` when it acts for nobody. Not with `public`.
+   */
+  internal?: boolean
 }
 
 function defaultTag(prefix: string): string {
@@ -21,7 +30,8 @@ function defaultTag(prefix: string): string {
 
 /**
  * A module's routes: an Elysia instance under `prefix` with the Temenos route options (`public`,
- * `role`, `errors`, `timeout`, `cache`). Routes require a logged-in user unless `public`.
+ * `role`, `errors`, `timeout`, `cache`). Routes require a logged-in user unless `public`, or a
+ * call from another service when `internal`.
  *
  * @example
  * import { routes, t } from 'temenos'
@@ -34,13 +44,46 @@ export function routes<
   const Prefix extends string,
   const Options extends RoutesOptions = Record<never, never>,
 >(prefix: Prefix, options: Options = {} as Options) {
+  if (options.internal && options.public) {
+    throw new TemenosConfigError(
+      `routes('${prefix}'): a module is either public or internal, not both. Internal routes take only calls from other services.`,
+    )
+  }
   const base = requireLogin(new Elysia({ prefix }).use(macros))
     // type only: `user` is set by createApp(); a no-op at runtime, so it never replaces the real value
-    .resolve(() => ({}) as { user: Options['public'] extends true ? undefined : AuthUser })
+    .resolve(
+      () =>
+        ({}) as {
+          user: Options['public'] extends true
+            ? undefined
+            : Options['internal'] extends true
+              ? AuthUser | null
+              : AuthUser
+        },
+    )
+  const tags = [options.tag ?? defaultTag(prefix)]
+  // typed as the login detail either way, so the module's type does not depend on `internal`
+  const detail = (
+    options.internal
+      ? // no login needed (the service token is the check), and never in the API reference
+        { tags, security: [], hide: true, 'x-internal': true }
+      : { tags, security: [{ [SECURITY_SCHEME]: [] }] }
+  ) as { tags: string[]; security: { bearerAuth: never[] }[] }
   const guarded = base.guard({
-    detail: { tags: [options.tag ?? defaultTag(prefix)], security: [{ [SECURITY_SCHEME]: [] }] },
+    detail,
     response: errorResponses(options.errors) as ErrorResponses<Options['errors']>,
   })
+  if (options.internal) {
+    // local, like requireLogin: it must not reach sibling modules
+    ;(guarded as unknown as Elysia).derive(() => {
+      if (callerOf(getContext()) === null) {
+        throw new UnauthorizedException('Only other services of the system may call this route', {
+          code: 'SERVICE_TOKEN_REQUIRED',
+        })
+      }
+      return {}
+    })
+  }
   // the macro does the work at runtime; its type effect is declared by the resolve above
   if (options.public) (guarded as unknown as Elysia).guard({ public: true } as never)
   return guarded
