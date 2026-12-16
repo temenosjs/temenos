@@ -4,6 +4,7 @@ import { contractsCommand } from './commands/contracts'
 import { dbCommand } from './commands/db'
 import { dlqCommand } from './commands/dlq'
 import { ejectCommand } from './commands/eject'
+import { extractCommand } from './commands/extract'
 import { genCommand } from './commands/gen'
 import { doctorCommand, graphCommand, openapiCommand, routesCommand } from './commands/inspect'
 import { mcpCommand } from './commands/mcp'
@@ -34,6 +35,7 @@ export const commands: readonly Command[] = [
   sagasCommand,
   replayCommand,
   contractsCommand,
+  extractCommand,
   ejectCommand,
   pluginCommand,
   upgradeCommand,

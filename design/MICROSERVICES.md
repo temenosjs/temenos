@@ -474,9 +474,9 @@ another service's topic; PII absent from message logs.
 **Exit:** fixture system tested end to end in one process; fault tests pass.
 
 **M7 — Deployment, extraction, docs, release**
-- [ ] `tmn build --all`, `tmn gen infra --target compose` (probes, migration jobs, secret refs); `--target k8s` in a later 1.x (§19)
-- [ ] `tmn extract` with boundary checks, bridge and data migration plan
-- [ ] Docs: "Splitting into services" guide, messaging, sagas, contracts, deployment; AI kit skill
+- [x] `tmn build --all`, `tmn gen infra --target compose` (probes, migration jobs, secret refs); `--target k8s` in a later 1.x (§19) (ADR-118)
+- [x] `tmn extract` with boundary checks, bridge and data migration plan (ADR-118; the plan is `EXTRACTED.md`, data moves by hand)
+- [x] Docs: "Splitting into services" guide, messaging, sagas, contracts, deployment; AI kit skill (`temenos-microservices`)
 - [ ] Release as 1.x minor with the owner's approval
 **Exit:** fixture monolith → `tmn extract` → two services → generated compose stack runs and
 passes the system tests; docs and AI kit updated.

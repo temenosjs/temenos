@@ -40,6 +40,10 @@ export const EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
       'gen service catalog --database postgres --auth jwt --yes',
       'in a system: a new service app in services/catalog, listed in temenos.workspace.ts',
     ],
+    [
+      'gen infra --target compose',
+      'in a system: infra/compose.yml with every service, its migrations, Postgres and the broker',
+    ],
   ],
   add: [
     ['add resend', 'shows every file it will change, asks, then installs'],
@@ -63,6 +67,8 @@ export const EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
       'build --binary --target bun-linux-x64 --outfile out/library-api',
       'for a Linux server, from any machine',
     ],
+    ['build --all', 'in a system: every service, each into its own dist/'],
+    ['build --all --binary', 'in a system: one executable per service'],
   ],
   start: [['start', 'runs dist/main.js with NODE_ENV=production']],
   test: [
@@ -104,6 +110,13 @@ export const EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
     ['dlq show 42', 'one of them in full: payload, request id, reason'],
     ['dlq retry 42', 'delivers it again to its service, once the cause is fixed'],
     ['dlq discard 42 --yes', 'deletes it for good'],
+  ],
+  extract: [
+    ['extract loans --check', 'what ties the loans module to the rest of the app; changes nothing'],
+    [
+      'extract loans',
+      'a new service in services/loans with the module, and EXTRACTED.md: the data migration plan',
+    ],
   ],
   replay: [
     ['replay', 'the read models of the app and the events each copies'],

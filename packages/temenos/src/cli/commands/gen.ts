@@ -9,7 +9,7 @@ import type { Command, CommandContext } from '../runner'
 import { renderTemplate, templatesRoot } from '../templates'
 import { out } from '../ui'
 
-const KINDS = ['module', 'resource', 'job', 'event', 'error', 'guard', 'service'] as const
+const KINDS = ['module', 'resource', 'job', 'event', 'error', 'guard', 'service', 'infra'] as const
 type Kind = (typeof KINDS)[number]
 
 const KEBAB = /^[a-z][a-z0-9-]*$/
@@ -290,13 +290,14 @@ async function planGuard(ctx: CommandContext, plan: Plan, name: string) {
 
 export const genCommand: Command = {
   name: 'gen',
-  summary: 'Generate a module, resource, job, event, error, guard or service',
+  summary: 'Generate a module, resource, job, event, error, guard, service or infra files',
   usage:
     'gen <module|resource> <name>\n' +
     '    gen <job|event> <name> --module <module>\n' +
     '    gen error <CODE> --module <module> [--status 409] [--message "..."]\n' +
     '    gen guard <name>\n' +
-    '    gen service <name> [--port <port>] [the database, auth, queue, cache, mail, validation flags of tmn new]',
+    '    gen service <name> [--port <port>] [the database, auth, queue, cache, mail, validation flags of tmn new]\n' +
+    '    gen infra [--target compose] [--force]   (in a system of services)',
   flags: {
     module: { type: 'string', description: 'the module a job, event or error goes into' },
     status: { type: 'string', description: 'HTTP status of an error (default 400)' },
@@ -313,6 +314,11 @@ export const genCommand: Command = {
     validation: { type: 'string', description: 'service: as tmn new --validation' },
     docs: { type: 'boolean', description: 'service: serve the API reference (default)' },
     'no-docs': { type: 'boolean', description: 'service: do not serve the API reference' },
+    target: { type: 'string', description: "infra: what to write for (default 'compose')" },
+    force: {
+      type: 'boolean',
+      description: 'infra: also replace files that tmn did not write',
+    },
   },
   async run(ctx) {
     projectRoot = ctx.config.file ? ctx.config.root : undefined
@@ -320,6 +326,10 @@ export const genCommand: Command = {
     const name = ctx.args[1]
     if (!kind || !(KINDS as readonly string[]).includes(kind))
       throw usage(`say what to generate: tmn gen <${KINDS.join('|')}> <name>.`)
+    if (kind === 'infra') {
+      const { genInfra } = await import('./system')
+      return genInfra(ctx)
+    }
     if (!name) throw usage(`give it a name: tmn gen ${kind} <name>.`)
     if (kind === 'service') {
       const { genService } = await import('./system')

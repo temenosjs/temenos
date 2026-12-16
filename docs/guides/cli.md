@@ -210,7 +210,7 @@ Review a generated migration before you apply it, and ask before running `migrat
 `tmn doctor` reports migrations that are not applied yet and risky statements in them.
 `tmn db` expects `drizzle.config.ts` to keep `out: './src/database/migrations'`.
 
-## A system of services: `tmn new system`, `tmn gen service`, `tmn dev --all`, `tmn doctor --system`
+## A system of services: `tmn new system`, `tmn gen service`, `tmn dev --all`, `tmn doctor --system`, `tmn build --all`
 
 For several services in one repository ([microservices](./microservices.md)):
 
@@ -236,6 +236,51 @@ tmn doctor --system                # the boundaries between them
   calls `service()` with a name the workspace does not have; it warns when a service imports
   another's code (other than `import type`), when an app does not name its service, or has more
   than 60 `.use()` calls on one chain; and it lists every `internal` routes module.
+
+- `tmn build --all` (or `tmn build --all loans catalog`) runs `tmn build` in every service, one after
+  another, each into its own `dist/`; `--binary` makes one executable per service.
+
+## `tmn gen infra`
+
+```bash
+tmn gen infra --target compose     # from the system's root, or from inside any service
+cp infra/.env.example infra/.env   # fill in the secrets
+docker compose -f infra/compose.yml --env-file infra/.env up --build
+```
+
+It reads `temenos.workspace.ts` and each service (its database, its migrations, Redis, and the
+variables its env schema asks for) and writes:
+
+| File | What it holds |
+|---|---|
+| `infra/compose.yml` | Each service, a `<service>-migrate` job that runs `tmn db migrate` before it starts, a health check on `/ready`, and Postgres, MySQL, MongoDB, Redis and NATS when a service uses them. Only the gateway gets a port on the host when there is one |
+| `infra/service.Dockerfile` | One image recipe for every service, built from the system's root (`SERVICE_PATH` picks the service) |
+| `infra/postgres/init.sql`, `infra/mysql/init.sql` | One database per service, and `broker` when the broker is Postgres |
+| `infra/.env.example` | Every secret the services need, such as `SERVICE_SECRET`; compose refuses to start while a required one is empty |
+
+Run it again after adding a service: files it wrote are written again, and a file you changed
+by hand (it no longer has the `tmn gen infra` line at the top) is skipped unless you pass
+`--force`. `--target k8s` is not there yet.
+
+## `tmn extract`
+
+Moves one module of an app into a new service of the system, for an app that grew too big:
+
+```bash
+tmn extract loans --check          # what ties loans to the rest of the app; changes nothing
+tmn extract loans                  # services/loans with the module, and EXTRACTED.md
+tmn extract loans --to services/lending --port 3005
+```
+
+It stops, and changes nothing, when another module imports the module's tables or files other
+than its `service` and `schema`, or when the module imports another module: change those first
+(call it through its service, or listen to its events). When nothing stands in the way, it makes
+the service the way `tmn gen service` does, with the app's database, mounts the module there and
+copies its files. The old module stays in the app until you remove it.
+
+It never moves data. `services/<name>/EXTRACTED.md` lists the module's tables, the calls and
+events in the app that must go through the new service, and the steps for moving the rows; review
+it and run them yourself.
 
 ## `tmn dlq`
 

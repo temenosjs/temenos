@@ -8,6 +8,7 @@ import { contractsCommand } from '../../src/cli/commands/contracts'
 import { dbCommand } from '../../src/cli/commands/db'
 import { dlqCommand } from '../../src/cli/commands/dlq'
 import { ejectCommand } from '../../src/cli/commands/eject'
+import { extractCommand } from '../../src/cli/commands/extract'
 import { genCommand } from '../../src/cli/commands/gen'
 import {
   doctorCommand,
@@ -63,6 +64,7 @@ export async function tmn(
       dlqCommand,
       sagasCommand,
       replayCommand,
+      extractCommand,
       contractsCommand,
       ejectCommand,
       pluginCommand,

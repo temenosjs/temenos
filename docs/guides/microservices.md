@@ -2,8 +2,9 @@
 
 Start with one app and clean modules. When a module needs its own scaling, team or release pace,
 it can become a **service**: a normal Temenos app that other services call with a typed client.
-This page covers the workspace, calls between services, service tokens, internal routes and
-events between services over a broker. Commands and sagas come in later 1.x releases.
+This page covers the workspace, calls between services, service tokens, internal routes,
+events and commands over a broker, sagas, the gateway, testing, moving a module out of an app and
+deploying the system.
 
 ## The workspace
 
@@ -25,7 +26,7 @@ has its own folder inside the workspace and its own port. `broker` (`'postgres'`
 
 Start one with the CLI: `tmn new system library-system`, then `tmn gen service catalog` for each
 service, `bun install` at the root, and `tmn dev --all` to run them all with one log. See
-[the CLI guide](./cli.md#a-system-of-services-tmn-new-system-tmn-gen-service-tmn-dev-all-tmn-doctor-system).
+[the CLI guide](./cli.md#a-system-of-services-tmn-new-system-tmn-gen-service-tmn-dev-all-tmn-doctor-system-tmn-build-all).
 
 ## A service is an app with a name
 
@@ -576,3 +577,41 @@ To test events between two services without `testSystem`, give both apps the sam
 
 ```ts include=snippets/microservices/microservices.test.ts#test
 ```
+
+## Moving a module into its own service
+
+Split when a module needs its own scaling, team or release pace, not before. `tmn extract` does
+the mechanical part:
+
+```bash
+tmn extract loans --check   # what ties loans to the rest of the app
+tmn extract loans           # services/loans, with the module and a data migration plan
+```
+
+`--check` lists what stands in the way: another module that imports the module's tables, or its
+files other than `service` and `schema`, and a module that imports other modules. Change those
+first: call the module through its service, or listen to its events. Then `tmn extract loans`
+makes `services/loans` with the app's database, mounts the module there and copies its files.
+
+The old module keeps working in the app until the cut-over. `services/loans/EXTRACTED.md` lists
+the calls to change, the tables that move, and the steps for moving the rows. Run them yourself:
+tmn never moves data. Remove the module from the app, and drop its tables in a later
+migration, only when nothing reads them any more.
+
+## Deploying the system
+
+```bash
+tmn build --all                    # every service, each into its own dist/ (--binary for executables)
+tmn gen infra --target compose     # infra/compose.yml, one Dockerfile, database init scripts
+cp infra/.env.example infra/.env   # fill in SERVICE_SECRET and the other secrets
+docker compose -f infra/compose.yml --env-file infra/.env up --build
+```
+
+`tmn gen infra` reads the workspace and each service: its database, its migrations, Redis, and
+the variables its env schema asks for. Each service gets a `<service>-migrate` job that runs its
+migrations before it starts, and a health check on `/ready`. Each service on Postgres or MySQL
+gets its own database on one server, and the broker gets its own too. Only the gateway gets a
+port on the host when the system has one; the other services reach each other by name.
+Secrets stay in `infra/.env`, which compose reads; compose refuses to start while a required
+one is empty. Run it again after adding a service. A file you changed by hand is kept unless you
+pass `--force`. See [the CLI guide](./cli.md#tmn-gen-infra).

@@ -17,6 +17,7 @@ const SKILLS = [
   'temenos-plugin',
   'temenos-upgrade',
   'temenos-debug',
+  'temenos-microservices',
 ]
 
 const skillPath = (name: string) => join(AI, 'skills', name, 'SKILL.md')
