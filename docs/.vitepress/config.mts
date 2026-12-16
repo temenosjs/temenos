@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import { type DefaultTheme, defineConfig } from 'vitepress'
-import { PLUGINS } from '../../packages/temenos/src/cli/plugins'
+import { PLUGINS, TOOLS } from '../../packages/temenos/src/cli/plugins'
 import { codeTheme } from './code-theme'
 import { GROUPS, SIDEBAR_LABELS } from './guides'
 import { includeSnippets } from './include'
@@ -144,6 +144,13 @@ function pluginSidebar(): DefaultTheme.SidebarItem[] {
   return [
     { text: 'Official plugins', items: [{ text: 'All plugins', link: '/reference/plugins' }] },
     ...[...byContract].map(([text, items]) => ({ text, items })),
+    {
+      text: 'Development tools',
+      items: TOOLS.map((t) => ({
+        text: `<span class="plugin-tile" style="--h:290" aria-hidden="true">${monogram(t.name)}</span>${t.name}`,
+        link: `/reference/plugins/${t.name}`,
+      })),
+    },
   ]
 }
 

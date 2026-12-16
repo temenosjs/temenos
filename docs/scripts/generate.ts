@@ -10,7 +10,7 @@ import { resolveConfig } from '../../packages/temenos/src/app/config'
 import { commands } from '../../packages/temenos/src/cli/commands'
 import { EXAMPLES } from '../../packages/temenos/src/cli/examples'
 import { TOOLS } from '../../packages/temenos/src/cli/mcp/tools'
-import { PLUGINS } from '../../packages/temenos/src/cli/plugins'
+import { TOOLS as DEV_TOOLS, PLUGINS } from '../../packages/temenos/src/cli/plugins'
 import { defaultCode } from '../../packages/temenos/src/errors/http-exception'
 import { REASON_PHRASES } from '../../packages/temenos/src/errors/http-status'
 import { CONTRACTS, monogram } from '../.vitepress/theme/contracts'
@@ -293,7 +293,12 @@ async function cliPage() {
 
 /** One page per official plugin: its README, with links made site-relative, and what `tmn add` writes. */
 async function pluginDetailPages() {
-  for (const p of PLUGINS) {
+  // development tools (devDependencies, ADR-094) get the same kind of page, with their own header
+  const pages = [
+    ...PLUGINS.map((p) => ({ ...p, header: 'PluginHeader' })),
+    ...DEV_TOOLS.map((t) => ({ ...t, header: 'ToolHeader' })),
+  ]
+  for (const p of pages) {
     const dir = p.package.replace('@temenosjs/', '')
     const readme = await readFile(join(root, 'plugins', dir, 'README.md'), 'utf8')
     if (!readme.startsWith(`# ${p.package}`))
@@ -308,7 +313,7 @@ async function pluginDetailPages() {
     await mkdir(join(out, 'plugins'), { recursive: true })
     await writeFile(
       join(out, 'plugins', `${p.name}.md`),
-      `${['---\npageClass: plugin-page\neditLink: false\n---', title, lead, `<PluginHeader name="${p.name}" />`, ...rest].join('\n\n')}\n`,
+      `${['---\npageClass: plugin-page\neditLink: false\n---', title, lead, `<${p.header} name="${p.name}" />`, ...rest].join('\n\n')}\n`,
     )
   }
 }
@@ -329,6 +334,8 @@ async function pluginPages() {
       '---',
       '',
       '<PluginCatalog />',
+      '',
+      '<ToolCatalog />',
     ].join('\n'),
   )
   await pluginDetailPages()
