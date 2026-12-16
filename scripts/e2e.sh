@@ -52,7 +52,8 @@ done
 
 echo "→ tmn new, from the packed CLI"
 mkdir "$OUT/cli"
-TEMENOS_TGZ=$(ls "$OUT"/tarballs/temenos-[0-9]*.tgz)
+TEMENOS_TGZ=$(ls "$OUT"/tarballs/temenos-[0-9]*.tgz 2>/dev/null || true)
+[ -n "$TEMENOS_TGZ" ] || { echo "no temenos tarball in: $(ls "$OUT/tarballs")"; exit 1; }
 printf '{ "private": true, "dependencies": { "temenos": "file:%s" } }\n' "$TEMENOS_TGZ" >"$OUT/cli/package.json"
 (cd "$OUT/cli" && bun install >"$OUT/cli-install.log" 2>&1) || { cat "$OUT/cli-install.log"; exit 1; }
 (cd "$OUT" && bun cli/node_modules/.bin/tmn new app --database postgres --auth jwt --queue none --cache redis --mail none --no-git --json >"$OUT/new.json" 2>&1) || true
