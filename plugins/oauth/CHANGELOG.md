@@ -1,5 +1,16 @@
 # @temenosjs/oauth
 
+## 1.0.0
+
+### Major Changes
+
+- Temenos 1.0. The public API is frozen (ADR-096): nothing breaks from 0.3.2, and a breaking change from here on needs a new major version. Moving from 0.3: `bun add temenos@latest` and each `@temenosjs/*` package you use (see Upgrading).
+
+### Patch Changes
+
+- Updated dependencies [0a2ec99]
+  - temenos@1.0.0
+
 ## 1.0.0-rc.0
 
 ### Major Changes

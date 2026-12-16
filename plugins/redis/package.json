@@ -1,6 +1,6 @@
 {
   "name": "@temenosjs/redis",
-  "version": "1.0.0-rc.0",
+  "version": "1.0.0",
   "description": "Redis cache provider for Temenos: shared cache, rate limits and webhook replay protection",
   "keywords": [
     "temenos",
@@ -35,7 +35,7 @@
     "bun": ">=1.2"
   },
   "peerDependencies": {
-    "temenos": "^1.0.0-rc.0",
+    "temenos": "^1.0.0",
     "elysia": "^1.4"
   },
   "sideEffects": false,

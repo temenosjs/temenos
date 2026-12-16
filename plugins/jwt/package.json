@@ -1,6 +1,6 @@
 {
   "name": "@temenosjs/jwt",
-  "version": "1.0.0-rc.0",
+  "version": "1.0.0",
   "description": "JWT authentication plugin for Temenos",
   "keywords": [
     "temenos",
@@ -38,7 +38,7 @@
     "jose": "^6.3.1"
   },
   "peerDependencies": {
-    "temenos": "^1.0.0-rc.0",
+    "temenos": "^1.0.0",
     "elysia": "^1.4"
   },
   "sideEffects": false,

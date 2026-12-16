@@ -1,6 +1,6 @@
 {
   "name": "@temenosjs/drizzle",
-  "version": "1.0.0-rc.0",
+  "version": "1.0.0",
   "description": "Drizzle ORM database plugin for Temenos",
   "keywords": [
     "temenos",
@@ -55,7 +55,7 @@
     "bun": ">=1.2"
   },
   "peerDependencies": {
-    "temenos": "^1.0.0-rc.0",
+    "temenos": "^1.0.0",
     "elysia": "^1.4",
     "drizzle-orm": "^0.45",
     "@sinclair/typebox": ">=0.34.0 <1",
