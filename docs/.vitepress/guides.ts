@@ -21,6 +21,7 @@ export const GROUPS: { text: string; pages: string[] }[] = [
       'example-library',
       'example-plugins',
       'example-ai',
+      'example-microservices',
       'example-coding-agent',
     ],
   },
@@ -107,5 +108,6 @@ export const SIDEBAR_LABELS: Record<string, string> = {
   'example-library': 'A library API with Postgres',
   'example-plugins': 'Add plugins',
   'example-ai': 'An AI feature with Claude',
+  'example-microservices': 'Split into services',
   'example-coding-agent': 'Build with a coding agent',
 }

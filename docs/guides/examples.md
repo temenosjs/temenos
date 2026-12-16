@@ -7,6 +7,7 @@ Complete, working apps you can read from top to bottom and copy. Each one builds
 | [A library API with Postgres](/guides/example-library) | Books anyone can browse, loans with two rules | `tmn new`, `tmn gen`, `resource()`, `transaction()`, typed errors, migrations, rollback tests | 30 min |
 | [Add plugins](/guides/example-plugins) | Loan mails, a daily fines job, fine payment, a cached list | `tmn add`, events, `mail.queue`, `cron`, `payments`, `cache.wrap`, testing with fakes | 30 min |
 | [An AI feature with Claude](/guides/example-ai) | Book suggestions from your own catalogue | A model behind a route: secrets, fixed answer shape, cost limits, failures, tests without the API | 20 min |
+| [Split into services](/guides/example-microservices) | A catalog service and a loans service that calls it | `temenos.workspace.ts`, typed calls with `service<App>()`, internal routes, service tokens, tests across processes | 30 min |
 | [Build with a coding agent](/guides/example-coding-agent) | A fines module, written by an agent and checked by you | The AI kit, `tmn mcp`, prompts that work, reviewing with `tmn doctor` and `tmn routes` | 15 min |
 
 New to Temenos? Do [Your first API](/guides/tutorial) first: it needs no database and takes half an hour.
