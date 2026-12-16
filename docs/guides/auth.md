@@ -85,6 +85,28 @@ update "user" set role = 'admin' where email = 'librarian@example.com';
 
 Better Auth's admin plugin uses the same `role` field, so it works with no extra wiring.
 
+### Better Auth's routes in `/docs`
+
+Turn on Better Auth's `openAPI()` plugin and its routes (sign-up, sign-in, session, and those of any
+other Better Auth plugin) appear in the app's API reference next to your own, with their request
+bodies and responses, grouped under `Auth` (`Auth: Admin` and so on for its plugins). An app made by
+`tmn new --auth better-auth` has it on.
+
+```ts
+// src/auth/auth.ts
+import { betterAuth as createAuth } from 'better-auth'
+import { openAPI } from 'better-auth/plugins'
+
+export const auth = createAuth({
+  // ...
+  plugins: [openAPI({ disableDefaultReference: true })],
+})
+```
+
+`disableDefaultReference` turns off Better Auth's own reference page (`/api/auth/reference`), since
+`/docs` already shows its routes. Better Auth still answers `GET /api/auth/open-api/generate-schema`
+with its own document. Without `openAPI()`, `/docs` lists none of Better Auth's routes.
+
 ## JWT
 
 ```bash

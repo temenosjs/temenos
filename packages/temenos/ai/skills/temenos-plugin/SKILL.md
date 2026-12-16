@@ -24,7 +24,10 @@ Read the generated `src/index.ts` and the types of `definePlugin` in `node_modul
 ## 3. Implement
 
 - `definePlugin({ name, temenos: '^<major>', options, env, provides, tables, events, routes,
-  jobs, health, setup, onStart, onStop, commands })` — every field optional.
+  jobs, health, setup, onStart, onStop, commands, openapi })` — every field optional.
+- Routes served by a library behind one catch-all handler: hide that route (`detail: { hide: true }`)
+  and return the library's OpenAPI `paths` (under the plugin prefix), `components` and `tags` from
+  `openapi: (options) => ...`; the app's own entries win. Never hand-write OpenAPI for your own routes.
 - Namespacing: routes under the plugin prefix, tables prefixed `<name>_`, error codes and event
   names prefixed with the plugin name.
 - Read config only from `options` and declared `env` (validated at startup). Mark secrets
