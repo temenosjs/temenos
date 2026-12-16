@@ -9,6 +9,7 @@
     "elysia",
     "azure-blob"
   ],
+  "homepage": "https://temenosjs.github.io/temenos/reference/plugins/azure-blob",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/temenosjs/temenos.git",

@@ -16,4 +16,4 @@ export const app = createApp().use(azureBlob({ container: 'library-files' })).us
 ```
 
 Set `AZURE_STORAGE_ACCOUNT` and `AZURE_STORAGE_KEY`. The container must exist. `signedUrl` and `presignUpload`
-make SAS links (an upload sends `x-ms-blob-type: BlockBlob`). Option `endpoint` for an emulator. Docs: the storage guide.
+make SAS links (an upload sends `x-ms-blob-type: BlockBlob`). Option `endpoint` for an emulator. See the [storage guide](https://temenosjs.github.io/temenos/guides/storage).

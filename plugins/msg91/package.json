@@ -9,6 +9,7 @@
     "elysia",
     "msg91"
   ],
+  "homepage": "https://temenosjs.github.io/temenos/reference/plugins/msg91",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/temenosjs/temenos.git",

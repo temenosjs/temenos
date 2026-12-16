@@ -26,4 +26,4 @@ export const app = createApp().use(prisma(db)).use(loanRoutes)
 ```
 
 Prisma ends an interactive transaction after 5 seconds; raise it with `prisma(db, { transaction: { timeout } })`.
-Docs: the database guide.
+See the [database guide](https://temenosjs.github.io/temenos/guides/database).

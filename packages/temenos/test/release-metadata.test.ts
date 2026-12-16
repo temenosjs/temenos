@@ -5,6 +5,7 @@ import { join } from 'node:path'
 const REPO = join(import.meta.dir, '../../..')
 const DIRS = ['packages/temenos', ...readdirSync(join(REPO, 'plugins')).map((d) => `plugins/${d}`)]
 const GITHUB = 'https://github.com/temenosjs/temenos'
+const SITE = 'https://temenosjs.github.io/temenos/'
 
 describe('what npm shows and needs for every published package', () => {
   for (const directory of DIRS) {
@@ -16,6 +17,10 @@ describe('what npm shows and needs for every published package', () => {
       // a scoped package is private on npm unless it says otherwise
       expect(pkg.publishConfig).toEqual({ access: 'public' })
       expect(pkg.repository).toEqual({ type: 'git', url: `git+${GITHUB}.git`, directory })
+      // npm's Homepage link: the docs site, or the plugin's own page on it
+      expect(pkg.homepage).toBe(
+        directory.startsWith('plugins/') ? `${SITE}reference/plugins/${directory.slice(8)}` : SITE,
+      )
       expect(pkg.bugs).toEqual({ url: `${GITHUB}/issues` })
       expect(pkg.keywords).toEqual(
         expect.arrayContaining(
@@ -41,6 +46,8 @@ describe('the README npm shows for every published package', () => {
       // npm has no repo around the file, so a relative link or image breaks there
       expect(readme.match(/\]\((?!https?:\/\/|#)[^)]*\)/g) ?? []).toEqual([])
       expect(readme.match(/(?:src|srcset|href)="(?!https?:\/\/)[^"]*"/g) ?? []).toEqual([])
+      // every package points readers at the docs site
+      expect(readme).toContain(SITE)
     })
   }
 

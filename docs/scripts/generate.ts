@@ -241,6 +241,8 @@ async function pluginDetailPages() {
       throw new Error(`plugins/${dir}/README.md must start with '# ${p.package}'`)
     const body = readme
       .replace(/\]\((?:\.\.\/)+docs\/guides\/([a-z-]+)\.md(#[^)]*)?\)/g, '](/guides/$1$2)')
+      // the README links to the live site for npm; on the site itself those are internal links
+      .replace(/\]\(https:\/\/temenosjs\.github\.io\/temenos\//g, '](/')
       .replace(/<(?![/a-zA-Z!])/g, '&lt;')
     // the facts `tmn add` knows sit under the lead, drawn by a component
     const [title, lead, ...rest] = body.trim().split('\n\n')

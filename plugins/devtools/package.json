@@ -10,6 +10,7 @@
     "env",
     "dotenv"
   ],
+  "homepage": "https://temenosjs.github.io/temenos/reference/plugins/devtools",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/temenosjs/temenos.git",

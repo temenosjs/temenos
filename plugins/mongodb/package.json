@@ -9,6 +9,7 @@
     "elysia",
     "mongodb"
   ],
+  "homepage": "https://temenosjs.github.io/temenos/reference/plugins/mongodb",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/temenosjs/temenos.git",
