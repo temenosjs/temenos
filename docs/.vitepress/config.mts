@@ -8,6 +8,7 @@ import { GROUPS, SIDEBAR_LABELS } from './guides'
 import { includeSnippets } from './include'
 import { literalInlineCode, placePageMeta, wrapTables } from './markdown'
 import { CONTRACTS, monogram } from './theme/contracts'
+import { tileHtml } from './theme/logos'
 
 const docs = resolve(import.meta.dirname, '..')
 const REPO = 'https://github.com/temenosjs/temenos'
@@ -90,7 +91,7 @@ function apiSidebar(): DefaultTheme.SidebarItem[] {
     const pkg = name.split('/')[0] ?? name
     const hue =
       CONTRACTS.find((c) => c.id === PLUGINS.find((p) => p.name === pkg)?.provides)?.hue ?? 228
-    return `<span class="plugin-tile" style="--h:${hue}" aria-hidden="true">${monogram(pkg)}</span>${name}`
+    return `${tileHtml(pkg, hue, monogram(pkg))}${name}`
   }
   const order = (name: string) => {
     const pkg = name.split('/')[0]
@@ -136,7 +137,7 @@ function pluginSidebar(): DefaultTheme.SidebarItem[] {
   for (const { id, label, hue } of CONTRACTS) {
     // the sidebar renders text as HTML: a tinted tile, then the plugin's short name
     const items = PLUGINS.filter((p) => p.provides === id).map((p) => ({
-      text: `<span class="plugin-tile" style="--h:${hue}" aria-hidden="true">${monogram(p.name)}</span>${p.name}`,
+      text: `${tileHtml(p.name, hue, monogram(p.name))}${p.name}`,
       link: `/reference/plugins/${p.name}`,
     }))
     if (items.length) byContract.set(label, items)

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { withBase } from 'vitepress'
 import { computed } from 'vue'
-import { CONTRACTS, monogram } from './contracts'
+import { CONTRACTS } from './contracts'
 import InstallBox from './InstallBox.vue'
+import PluginTile from './PluginTile.vue'
 import { data as plugins } from './plugins.data'
 
 const props = defineProps<{ name: string }>()
@@ -20,7 +21,7 @@ const source = computed(
 <template>
   <div v-if="plugin && contract" class="plugin-header" :style="{ '--h': contract.hue }">
     <div class="plugin-add">
-      <span class="plugin-tile plugin-tile-xl" aria-hidden="true">{{ monogram(plugin.name) }}</span>
+      <PluginTile :name="plugin.name" :hue="contract.hue" size="xl" />
       <InstallBox :command="`bun run tmn add ${plugin.name}`" />
       <p v-if="plugin.needs.length">
         Add <a v-for="n in plugin.needs" :key="n" :href="withBase(`/reference/plugins/${n}`)">{{ n }}</a> first.
