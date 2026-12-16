@@ -1,5 +1,15 @@
 # @temenosjs/memcached
 
+## 0.1.4
+
+### Patch Changes
+
+- 98c24c3: npm now links to the docs site: `homepage` points at https://temenosjs.github.io/temenos/ (each plugin at its own page there), and every README links to the matching guide.
+- Updated dependencies [956001a]
+- Updated dependencies [e5081df]
+- Updated dependencies [98c24c3]
+  - temenos@0.3.2
+
 ## 0.1.3
 
 ### Patch Changes
