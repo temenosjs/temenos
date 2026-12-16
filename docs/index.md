@@ -84,6 +84,63 @@ aside: false
 </div>
 </section>
 
+<section class="home-section home-cli">
+<div class="home-cli-copy">
+<p class="eyebrow">The tmn command line</p>
+<h2>Generate the boring part</h2>
+<p class="home-sub">One command adds a module in the right place, wires in a plugin or writes a migration. You write the rules; <code>tmn</code> writes the rest, as plain code you own.</p>
+<ul class="home-cli-list">
+<li><code>tmn gen resource books</code><span>A table, CRUD routes with roles, and a test, mounted in <code>src/app.ts</code>.</span></li>
+<li><code>tmn add stripe</code><span>The package, the <code>.use()</code> and the env variables, shown before anything changes.</span></li>
+<li><code>tmn doctor</code><span>Checks the module rules, the versions and <code>/ready</code> before you ship.</span></li>
+</ul>
+<div class="home-start">
+<a class="home-button primary" href="./guides/cli">Learn the CLI <span aria-hidden="true">→</span></a>
+<a class="home-button" href="./reference/cli">Every command, with examples</a>
+</div>
+</div>
+<div class="home-code vp-doc">
+<p class="window-bar"><span aria-hidden="true"><i></i><i></i><i></i></span>library-api</p>
+
+::: code-group
+
+```bash [Build a feature]
+# a table, CRUD routes and a test in src/modules/books/
+bunx tmn gen resource books
+
+# a module for your own rules, with a typed error and a job
+bunx tmn gen module loans
+bunx tmn gen error LOAN_OVERDUE --module loans --status 409
+bunx tmn gen job send-reminder --module loans
+
+# the tables, in the database
+bunx tmn db generate
+bunx tmn db migrate
+```
+
+```bash [Add a provider]
+# mail through Resend: shows the changes, asks, installs
+bunx tmn add resend
+
+# rate limits and the cache shared by every instance
+bunx tmn add redis
+
+# changed your mind? takes it all out again
+bunx tmn remove resend
+```
+
+```bash [Check and ship]
+bunx tmn test       # every test
+bunx tmn routes     # who may call each route
+bunx tmn doctor     # module rules, versions, /ready
+bunx tmn build --binary
+```
+
+:::
+
+</div>
+</section>
+
 <section class="home-section">
 <p class="eyebrow">Providers, not lock-in</p>
 <h2>Change the service, keep your code</h2>

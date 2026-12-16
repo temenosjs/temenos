@@ -1,14 +1,52 @@
 # The `tmn` command line
 
-`tmn` (also installed as `temenos`) is the command line of a Temenos project. It is installed with
-the `temenos` package: `bunx tmn --help`, or `bun run tmn` once it is in your scripts.
+`tmn` writes the code that is the same in every Temenos app, so you only write your rules. It creates the
+app, puts each new module, job, event and error in the place the structure expects, wires plugins into
+`src/app.ts`, writes and applies migrations, and checks the project before you ship it. What it writes is
+plain code you own and can read: nothing is hidden behind it.
+
+It comes with the `temenos` package (also as the command `temenos`). Inside a project, run it as
+`bunx tmn <command>`. To create a project, run `bunx temenos new <folder>`: there is no project yet, so
+`bunx` needs the package name.
+
+## Why use it
+
+- **The structure stays right.** A module made by `tmn gen` has the four files the rules ask for, is
+  mounted in `src/app.ts` and has a test. `tmn doctor` then checks that it stays that way.
+- **Less typing, fewer mistakes.** `tmn add resend` adds the package, the `.use(...)`, the env variables
+  and `.env.example` in one step, and shows every change before it makes it.
+- **Safe to run.** Nothing is overwritten: a file that exists is left alone, and a file it cannot edit
+  safely makes it stop and tell you the line to add yourself.
+- **Made for scripts and agents too.** Every question is also a flag, `--json` gives one answer to read,
+  and `tmn mcp` lets an AI agent call the same commands.
+
+## A typical session
+
+```bash
+bunx temenos new library-api --database postgres --auth jwt --yes   # 1. create the app
+cd library-api && bun install && cp .env.example .env
+
+bunx tmn gen resource books                    # 2. a table, CRUD routes and a test
+bunx tmn gen module loans                      #    an empty module for your own rules
+bunx tmn gen error LOAN_OVERDUE --module loans --status 409
+bunx tmn gen job send-reminder --module loans
+
+bunx tmn db generate && bunx tmn db migrate    # 3. the tables, in the database
+bunx tmn add resend                            # 4. a provider: mail through Resend
+
+bunx tmn dev                                   # 5. run it; restarts when a file changes
+bunx tmn test                                  # 6. test it
+bunx tmn routes                                #    who may call what
+bunx tmn doctor                                # 7. check it, then build for production
+bunx tmn build --binary
+```
+
+The [CLI reference](/reference/cli) has examples for every command, and `tmn <command> --help` prints
+the same ones in your terminal.
 
 ```
 tmn <command> [arguments] [flags]
 ```
-
-Commands arrive task by task (`new`, `gen`, `add`, `dev`, `routes`, `doctor`, ...); `tmn --help`
-lists the ones your version has.
 
 ## `tmn new <folder>`
 
@@ -46,12 +84,12 @@ bunx temenos new library-api --database postgres --auth jwt --queue none --mail 
 - The AI kit is installed unless you pass `--no-ai`: `AGENTS.md`, `CLAUDE.md`, and the skills in `.agents/skills`.
 - With `--json` the answer is `{ name, dir, answers, files, git, installed, nextSteps }`.
 
-The generated `src/modules/` is empty: add the first feature with the generator (a later command). The
-files come from templates that ship in the package (`templates/new`); `tmn eject templates` will copy
+The generated `src/modules/` is empty: add the first feature with `tmn gen resource <name>` or
+`tmn gen module <name>`. The files come from templates that ship in the package (`templates/new`); `tmn eject templates` will copy
 them out so you can change them.
 
-For a Better Auth app the tables are in `src/auth/schema.ts`; creating them in the database comes with the
-`tmn db` commands.
+For a Better Auth app the tables are in `src/auth/schema.ts`; `tmn db generate` and `tmn db migrate`
+create them in the database.
 
 ## `tmn gen`
 
@@ -84,8 +122,8 @@ bunx tmn add resend --yes     # no question
 bunx tmn remove resend
 ```
 
-`tmn add <plugin>` knows the official plugins: `drizzle`, `better-auth`, `jwt`, `oauth`, `api-keys`, `pg-boss`, `bullmq`, `redis`,
-`memcached`, `cloudflare-kv`, `sqs`, `rabbitmq`, `opentelemetry`, `meilisearch`, `typesense`, `stripe`, `razorpay`, `resend`, `smtp`, `msg91`, `twilio`, `s3`, `gcs`, `azure-blob`, `sentry`. It first prints a preview: what the plugin provides, the routes, tables and
+`tmn add <plugin>` knows every [official plugin](/reference/plugins) by its short name (`resend`, `redis`, `stripe`, `s3`,
+`drizzle`, ...; `tmn add --help` lists them all). It first prints a preview: what the plugin provides, the routes, tables and
 env variables it brings, and every file it will change. Then:
 
 - on a terminal it asks `y/n`;
@@ -104,12 +142,12 @@ import and the `.use(...)`, placed before your modules; `sentry` and `openteleme
 | `ALREADY_ADDED` / `NOT_ADDED` | Nothing to do |
 | `IN_USE` | (`remove`) another plugin needs it, or code in `src/` still imports its package; `--force` skips the second check |
 | `CANNOT_EDIT` | `src/app.ts` or `env.ts` is not in a shape that can be edited safely: nothing is written |
-| `UNKNOWN_PLUGIN` | Not an official plugin (community plugins come with the plugin authoring commands) |
+| `UNKNOWN_PLUGIN` | Not an official plugin: install a community plugin with `bun add` and `.use()` it yourself |
 
 `tmn remove` takes out the `.use(...)`, the import, the package, and the env variables that no remaining plugin
 needs. It leaves files you may have edited (`src/database/db.ts`, `src/auth/`) and says which.
 
-## `tmn dev`, `build`, `start`, `test`
+## `tmn dev`, `tmn build`, `tmn start`, `tmn test`
 
 | Command | Does |
 |---|---|
@@ -126,7 +164,7 @@ is `COMMAND_FAILED`). The environment is read as usual: `.env` for `dev` and `st
 `.env` in the folder it starts from for a binary (the project's `.env` is not built into it). A binary runs with
 `NODE_ENV=production` unless the host sets `NODE_ENV`.
 
-## `tmn routes`, `doctor`, `graph`, `openapi`
+## `tmn routes`, `tmn doctor`, `tmn graph`, `tmn openapi`
 
 These read the project; none of them changes it (except `openapi`, which writes one file).
 

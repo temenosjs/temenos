@@ -155,6 +155,43 @@
   transform: translateY(-1px);
 }
 
+/* the command line: what it does, beside a terminal */
+.home-cli {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 56px;
+  align-items: center;
+}
+.home-cli-list {
+  display: grid;
+  gap: 14px;
+  margin: 28px 0 32px;
+  padding: 0;
+  list-style: none;
+}
+.home-cli-list li {
+  display: grid;
+  gap: 4px;
+  padding-left: 16px;
+  border-left: 2px solid var(--t-accent);
+}
+.home-cli-list li > code {
+  justify-self: start;
+  color: var(--t-accent);
+  font-family: var(--vp-font-family-mono);
+  font-size: 14px;
+  font-weight: 600;
+}
+.home-cli-list span {
+  color: var(--home-muted);
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+.home-cli-list span code {
+  font-family: var(--vp-font-family-mono);
+  font-size: 0.88em;
+}
+
 /* the module, in a window */
 .hero-code-wrap {
   position: relative;
@@ -240,6 +277,10 @@
   color: var(--home-muted);
   font-size: 13px;
   text-align: center;
+}
+
+.home-cli .home-code .vp-code-group div[class*="language-"] pre {
+  min-height: 320px;
 }
 
 /* sections */
@@ -671,6 +712,7 @@
 }
 @media (max-width: 959px) {
   .home-band-inner,
+  .home-cli,
   .explorer {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -788,4 +830,7 @@
     margin-left: 0;
     border-radius: 12px;
   }
+}
+.home-cli .home-start {
+  justify-content: flex-start;
 }

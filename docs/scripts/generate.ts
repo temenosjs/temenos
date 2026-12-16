@@ -8,6 +8,7 @@ import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
 import { resolveConfig } from '../../packages/temenos/src/app/config'
 import { commands } from '../../packages/temenos/src/cli/commands'
+import { EXAMPLES } from '../../packages/temenos/src/cli/examples'
 import { TOOLS } from '../../packages/temenos/src/cli/mcp/tools'
 import { PLUGINS } from '../../packages/temenos/src/cli/plugins'
 import { defaultCode } from '../../packages/temenos/src/errors/http-exception'
@@ -190,17 +191,63 @@ async function finishApiPages(api: string) {
 
 // ------------------------------------------------------------------ CLI
 
+/** The jobs people come to the CLI for, in the order they meet them. Each names an example below. */
+const CLI_TASKS: [task: string, line: string][] = [
+  ['Create an app', 'new library-api'],
+  ['Add a feature with a table and CRUD routes', 'gen resource books'],
+  ['Add an empty module', 'gen module loans'],
+  ['Add a background job, an event, an error or a guard', 'gen job send-reminder --module loans'],
+  ['Add a provider (mail, cache, payments, storage...)', 'add resend'],
+  ['Run the app while you work', 'dev'],
+  ['Run the tests', 'test'],
+  ['Write and apply a migration', 'db generate'],
+  ['See every route and who may call it', 'routes'],
+  ['Find setup and structure problems', 'doctor'],
+  ['Build for production', 'build'],
+  ['Upgrade temenos', 'upgrade'],
+  ['Connect an AI agent', 'mcp'],
+]
+
+/** How a reader types a command line: `new` downloads the package, the rest run the project's own `tmn`. */
+const typed = (line: string) =>
+  line.startsWith('new ') ? `bunx temenos ${line}` : `bunx tmn ${line}`
+
+/** The heading id VitePress gives a heading (its default slugify). */
+const slug = (heading: string) =>
+  heading
+    .normalize('NFKD')
+    .replace(/[\s~`!@#$%^&*()\-_+=[\]{}|;:"'“”‘’<>,.?/]+/g, '-')
+    .replace(/-{2,}/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .replace(/^(\d)/, '_$1')
+    .toLowerCase()
+
 async function cliPage() {
+  // each command links to the section of the CLI guide that explains it
+  const guide = await readFile(join(docs, 'guides', 'cli.md'), 'utf8')
+  const headings = [...guide.matchAll(/^##+ (.+)$/gm)].map((m) => m[1] as string)
+  const guideLink = (name: string) => {
+    const heading = headings.find((h) => new RegExp(`\`tmn ${name}\\b`).test(h))
+    if (!heading) throw new Error(`docs/guides/cli.md: no heading names \`tmn ${name}\``)
+    return `/guides/cli#${slug(heading)}`
+  }
   const sections = commands.map((c) => {
     const flags = Object.entries(c.flags ?? {})
+    const examples = EXAMPLES[c.name] ?? []
     return [
       `## tmn ${c.name}`,
       '',
-      c.summary,
+      `${c.summary}. [How it works](${guideLink(c.name)})`,
+      '',
+      '```bash',
+      examples.map(([line, does]) => `# ${does}\n${typed(line)}`).join('\n\n'),
+      '```',
+      '',
+      '<p class="cli-label">Usage</p>',
       '',
       '```',
-      // a second form in the same usage is indented by two spaces: give it the command name too
-      `tmn ${c.usage ?? c.name}`.replace(/\n {2}(?=\S)/g, '\ntmn '),
+      // a second form of the command is indented: start it with `tmn` too, flush left
+      `tmn ${c.usage ?? c.name}`.replace(new RegExp(`\\n\\s+(?=${c.name}\\b)`, 'g'), '\ntmn '),
       '```',
       ...(flags.length
         ? [
@@ -217,12 +264,22 @@ async function cliPage() {
         : []),
     ].join('\n')
   })
+  const tasks = CLI_TASKS.map(([task, line]) => {
+    const name = line.split(' ')[0] as string
+    if (!EXAMPLES[name]?.some(([l]) => l === line))
+      throw new Error(`CLI_TASKS: '${line}' is not an example of tmn ${name}`)
+    return [`[${task}](#tmn-${name})`, `\`${typed(line)}\``]
+  })
   await write(
     'cli.md',
     [
       '# CLI reference',
       '',
-      'Every `tmn` command with its flags, generated from the commands themselves. Every command also takes `--json`, `--yes` and `--cwd <dir>`; see the [CLI guide](/guides/cli) for how to use them.',
+      '`tmn` writes the code that is the same in every app, so you write only your rules: it creates the app, generates modules in the right places, wires plugins in, runs migrations and checks the project. Every example below is also printed by `tmn <command> --help`.',
+      'Run it inside your project as `bunx tmn <command>`; only `new` is run as `bunx temenos new`, because there is no project yet. Every command also takes `--json` (one JSON answer, no questions), `--yes` (no questions) and `--cwd <dir>`: see [the CLI guide](/guides/cli) for how commands behave.',
+      '## Common tasks',
+      table(['I want to', 'Run'], tasks),
+      '## Commands',
       `<nav class="command-index" aria-label="Commands">\n${commands.map((c) => `<a href="#tmn-${c.name}"><code>${c.name}</code><span>${c.summary.replace(/</g, '&lt;')}</span></a>`).join('\n')}\n</nav>`,
       '',
       ...sections,

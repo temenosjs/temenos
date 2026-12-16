@@ -167,6 +167,16 @@
   line-height: 1.5;
 }
 
+/* the small label above a command's usage block */
+.vp-doc .cli-label {
+  margin: 20px 0 -8px;
+  color: var(--t-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 /* generated API pages */
 .vp-doc .api-kind {
   display: inline-block;

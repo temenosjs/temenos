@@ -1,6 +1,7 @@
 import { parseArgs } from 'node:util'
 import { loadProjectConfig, type ResolvedProjectConfig } from './config'
 import { CliError } from './errors'
+import type { Example } from './examples'
 import { createPrompter, type Prompter } from './prompts'
 
 export { CliError }
@@ -90,6 +91,8 @@ export interface RunOptions {
   tools?: (cwd: string) => Promise<{ commands: readonly Command[]; missing: readonly string[] }>
   /** Where answers to questions are read from. Default: the process's stdin. */
   stdin?: NodeJS.ReadableStream
+  /** Worked examples by command name, printed by `<command> --help` (the built-in commands' own). */
+  examples?: Readonly<Record<string, readonly Example[]>>
 }
 
 const GLOBAL = {
@@ -116,19 +119,22 @@ Flags for every command:
   --cwd <dir>    run as if started in <dir>
   -h, --help     show this help (or a command's help after its name)
   -v, --version  show the version
+
+Run 'tmn <command> --help' for its flags and examples.
 `
 }
 
-function commandHelp(command: Command): string {
+function commandHelp(command: Command, examples: readonly Example[] = []): string {
   const flags = Object.entries(command.flags ?? {})
   const lines = flags.map(
     ([name, f]) =>
       `  ${f.short ? `-${f.short}, ` : '    '}--${name}${f.type === 'string' ? ' <value>' : ''}  ${f.description}`,
   )
+  const shown = examples.map(([line, does]) => `  tmn ${line}\n      ${does}`)
   return `Usage: tmn ${command.usage ?? command.name}
 
 ${command.summary}
-${lines.length ? `\nFlags:\n${lines.join('\n')}\n` : ''}`
+${lines.length ? `\nFlags:\n${lines.join('\n')}\n` : ''}${shown.length ? `\nExamples:\n${shown.join('\n')}\n` : ''}`
 }
 
 /**
@@ -208,7 +214,13 @@ export async function runCli(argv: readonly string[], options: RunOptions): Prom
         2,
       )
     if (first.values.help === true) {
-      stdout(commandHelp(command))
+      // the examples belong to the built-in commands, never to a tool's or a plugin's
+      stdout(
+        commandHelp(
+          command,
+          options.commands.includes(command) ? options.examples?.[command.name] : undefined,
+        ),
+      )
       return 0
     }
 

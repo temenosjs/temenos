@@ -6,6 +6,9 @@ services never pass a transaction around.
 
 ## Quick start
 
+`tmn new` writes this when you choose a database, and `tmn add drizzle` adds it to an app that has
+none (`--database mysql` or `sqlite` for another dialect).
+
 ```ts include=snippets/database/db.ts#db
 ```
 
