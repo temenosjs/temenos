@@ -1,6 +1,6 @@
 {
   "name": "@temenosjs/rabbitmq",
-  "version": "0.2.1",
+  "version": "1.0.0-rc.0",
   "description": "RabbitMQ queue provider for Temenos",
   "keywords": [
     "temenos",
@@ -35,7 +35,7 @@
     "bun": ">=1.2"
   },
   "peerDependencies": {
-    "temenos": "^0.3.2",
+    "temenos": "^1.0.0-rc.0",
     "elysia": "^1.4",
     "amqplib": ">=0.10"
   },

@@ -74,7 +74,7 @@ export function opentelemetry(options: OpenTelemetryOptions = {}) {
 
   return definePlugin({
     name: 'opentelemetry',
-    temenos: '^0',
+    temenos: '^1',
     provides: Tracing,
     env: {
       OTEL_SERVICE_NAME: t.Optional(t.String({ minLength: 1 })),

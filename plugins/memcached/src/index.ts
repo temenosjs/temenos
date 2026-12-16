@@ -25,7 +25,7 @@ const clients = new WeakMap<object, memjs.Client>()
  */
 export const memcached = definePlugin({
   name: 'memcached',
-  temenos: '^0',
+  temenos: '^1',
   provides: Cache,
   options: t.Object({
     servers: t.Optional(t.String({ minLength: 1 })),

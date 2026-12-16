@@ -151,7 +151,7 @@ describe('realtime', () => {
     }
     const plugin = definePlugin({
       name: 'fake-realtime',
-      temenos: '^0',
+      temenos: '^1',
       provides: Realtime,
       setup: ({ provide }) => provide(Realtime, provider as never),
     })()

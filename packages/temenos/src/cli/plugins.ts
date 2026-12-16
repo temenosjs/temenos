@@ -1,4 +1,5 @@
 import type { UsePosition } from './gen/ast'
+import { PACKAGE_RANGE } from './range'
 
 /** A line the plugin needs in `src/config/env.ts` (its own variables stay in the plugin). */
 export interface AppEnvEntry {
@@ -91,7 +92,7 @@ export const PLUGINS: readonly PluginSpec[] = [
       ],
     },
     imports: [{ from: 'database/db', local: true, names: ['db'] }],
-    dependencies: { '@temenosjs/drizzle': '^0', 'drizzle-orm': '^0.45' },
+    dependencies: { '@temenosjs/drizzle': PACKAGE_RANGE, 'drizzle-orm': '^0.45' },
     devDependencies: { 'drizzle-kit': '^0.31' },
     appEnv: [DATABASE_URL],
     templates: ['database'],
@@ -121,7 +122,7 @@ export const PLUGINS: readonly PluginSpec[] = [
     },
     imports: [{ from: 'database/db', local: true, names: ['db'] }],
     dependencies: {
-      '@temenosjs/prisma': '^0',
+      '@temenosjs/prisma': PACKAGE_RANGE,
       '@prisma/client': '^7.10',
       '@prisma/adapter-pg': '^7.10',
     },
@@ -154,7 +155,7 @@ export const PLUGINS: readonly PluginSpec[] = [
       ],
     },
     imports: [{ from: 'database/db', local: true, names: ['db'] }],
-    dependencies: { '@temenosjs/kysely': '^0', kysely: '^0.29', pg: '^8' },
+    dependencies: { '@temenosjs/kysely': PACKAGE_RANGE, kysely: '^0.29', pg: '^8' },
     devDependencies: { '@types/pg': '^8' },
     appEnv: [DATABASE_URL],
     templates: ['database-kysely'],
@@ -183,7 +184,7 @@ export const PLUGINS: readonly PluginSpec[] = [
       ],
     },
     imports: [{ from: 'database/db', local: true, names: ['db'] }],
-    dependencies: { '@temenosjs/mongodb': '^0', mongodb: '^7' },
+    dependencies: { '@temenosjs/mongodb': PACKAGE_RANGE, mongodb: '^7' },
     appEnv: [
       {
         name: 'MONGODB_URL',
@@ -204,7 +205,7 @@ export const PLUGINS: readonly PluginSpec[] = [
     use: 'betterAuth(auth)',
     position: 'before-modules',
     imports: [{ from: 'auth/auth', local: true, names: ['auth'] }],
-    dependencies: { '@temenosjs/better-auth': '^0', 'better-auth': '^1.7' },
+    dependencies: { '@temenosjs/better-auth': PACKAGE_RANGE, 'better-auth': '^1.7' },
     appEnv: [
       {
         name: 'BETTER_AUTH_SECRET',
@@ -234,7 +235,7 @@ export const PLUGINS: readonly PluginSpec[] = [
     use: 'apiKeys({ find: findApiKey })',
     position: 'before-modules',
     imports: [{ from: 'auth/api-keys', local: true, names: ['findApiKey'] }],
-    dependencies: { '@temenosjs/api-keys': '^0' },
+    dependencies: { '@temenosjs/api-keys': PACKAGE_RANGE },
     templates: ['auth-api-keys'],
     schemaExport: 'auth/api-keys.schema',
     adds: {
@@ -250,7 +251,7 @@ export const PLUGINS: readonly PluginSpec[] = [
     use: 'oauth({ providers: [google(), github()], onLogin: (profile) => ({ id: profile.provider + ":" + profile.id }) })',
     imports: [{ from: '@temenosjs/oauth', names: ['github', 'google'] }],
     position: 'before-modules',
-    dependencies: { '@temenosjs/oauth': '^0' },
+    dependencies: { '@temenosjs/oauth': PACKAGE_RANGE },
     appEnv: [
       {
         name: 'SESSION_SECRET',
@@ -277,7 +278,7 @@ export const PLUGINS: readonly PluginSpec[] = [
     use: 'jwt({ secret: env.JWT_SECRET })',
     position: 'before-modules',
     imports: [ENV],
-    dependencies: { '@temenosjs/jwt': '^0' },
+    dependencies: { '@temenosjs/jwt': PACKAGE_RANGE },
     appEnv: [
       { name: 'JWT_SECRET', schema: 't.String({ minLength: 32, secret: true })', example: '' },
     ],
@@ -294,7 +295,7 @@ export const PLUGINS: readonly PluginSpec[] = [
     use: 'pgBoss({ url: env.DATABASE_URL })',
     position: 'before-modules',
     imports: [ENV],
-    dependencies: { '@temenosjs/pg-boss': '^0' },
+    dependencies: { '@temenosjs/pg-boss': PACKAGE_RANGE },
     appEnv: [DATABASE_URL],
     adds: { tables: ["the 'pgboss' schema, created in your database when the app starts"] },
   },
@@ -306,7 +307,7 @@ export const PLUGINS: readonly PluginSpec[] = [
     call: 'bullmq',
     use: 'bullmq()',
     position: 'before-modules',
-    dependencies: { '@temenosjs/bullmq': '^0' },
+    dependencies: { '@temenosjs/bullmq': PACKAGE_RANGE },
     env: [REDIS_URL],
     adds: {},
   },
@@ -319,7 +320,7 @@ export const PLUGINS: readonly PluginSpec[] = [
     call: 'sqs',
     use: 'sqs()',
     position: 'before-modules',
-    dependencies: { '@temenosjs/sqs': '^0', '@aws-sdk/client-sqs': '^3' },
+    dependencies: { '@temenosjs/sqs': PACKAGE_RANGE, '@aws-sdk/client-sqs': '^3' },
     env: [
       {
         name: 'AWS_REGION',
@@ -338,7 +339,7 @@ export const PLUGINS: readonly PluginSpec[] = [
     call: 'cloudflareKv',
     use: "cloudflareKv({ accountId: 'your-account-id', namespaceId: 'your-namespace-id' })",
     position: 'before-modules',
-    dependencies: { '@temenosjs/cloudflare-kv': '^0' },
+    dependencies: { '@temenosjs/cloudflare-kv': PACKAGE_RANGE },
     env: [
       { name: 'CLOUDFLARE_API_TOKEN', example: 'a token with Workers KV Storage read and write' },
     ],
@@ -352,7 +353,7 @@ export const PLUGINS: readonly PluginSpec[] = [
     call: 'memcached',
     use: 'memcached()',
     position: 'before-modules',
-    dependencies: { '@temenosjs/memcached': '^0', memjs: '^1.3' },
+    dependencies: { '@temenosjs/memcached': PACKAGE_RANGE, memjs: '^1.3' },
     env: [{ name: 'MEMCACHED_SERVERS', example: 'localhost:11211' }],
     adds: {},
   },
@@ -364,7 +365,7 @@ export const PLUGINS: readonly PluginSpec[] = [
     call: 'meilisearch',
     use: 'meilisearch()',
     position: 'before-modules',
-    dependencies: { '@temenosjs/meilisearch': '^0' },
+    dependencies: { '@temenosjs/meilisearch': PACKAGE_RANGE },
     env: [
       { name: 'MEILISEARCH_URL', example: 'http://localhost:7700' },
       {
@@ -383,7 +384,7 @@ export const PLUGINS: readonly PluginSpec[] = [
     call: 'typesense',
     use: 'typesense()',
     position: 'before-modules',
-    dependencies: { '@temenosjs/typesense': '^0' },
+    dependencies: { '@temenosjs/typesense': PACKAGE_RANGE },
     env: [
       { name: 'TYPESENSE_URL', example: 'http://localhost:8108' },
       { name: 'TYPESENSE_API_KEY', example: '' },
@@ -398,7 +399,7 @@ export const PLUGINS: readonly PluginSpec[] = [
     call: 'stripe',
     use: 'stripe()',
     position: 'before-modules',
-    dependencies: { '@temenosjs/stripe': '^0' },
+    dependencies: { '@temenosjs/stripe': PACKAGE_RANGE },
     env: [
       { name: 'STRIPE_SECRET_KEY', example: 'sk_test_...' },
       {
@@ -418,7 +419,7 @@ export const PLUGINS: readonly PluginSpec[] = [
     call: 'razorpay',
     use: 'razorpay()',
     position: 'before-modules',
-    dependencies: { '@temenosjs/razorpay': '^0' },
+    dependencies: { '@temenosjs/razorpay': PACKAGE_RANGE },
     env: [
       { name: 'RAZORPAY_KEY_ID', example: 'rzp_test_...' },
       { name: 'RAZORPAY_KEY_SECRET', example: '' },
@@ -438,7 +439,7 @@ export const PLUGINS: readonly PluginSpec[] = [
     call: 'opentelemetry',
     use: 'opentelemetry()',
     position: 'first',
-    dependencies: { '@temenosjs/opentelemetry': '^0' },
+    dependencies: { '@temenosjs/opentelemetry': PACKAGE_RANGE },
     env: [
       { name: 'OTEL_SERVICE_NAME', example: 'my-app' },
       { name: 'OTEL_EXPORTER_OTLP_ENDPOINT', example: 'http://localhost:4318' },
@@ -455,7 +456,7 @@ export const PLUGINS: readonly PluginSpec[] = [
     call: 'rabbitmq',
     use: 'rabbitmq()',
     position: 'before-modules',
-    dependencies: { '@temenosjs/rabbitmq': '^0', amqplib: '^2' },
+    dependencies: { '@temenosjs/rabbitmq': PACKAGE_RANGE, amqplib: '^2' },
     env: [{ name: 'RABBITMQ_URL', example: 'amqp://user:password@localhost:5672' }],
     adds: {},
   },
@@ -467,7 +468,7 @@ export const PLUGINS: readonly PluginSpec[] = [
     call: 'redis',
     use: 'redis({ optional: true })',
     position: 'before-modules',
-    dependencies: { '@temenosjs/redis': '^0' },
+    dependencies: { '@temenosjs/redis': PACKAGE_RANGE },
     env: [{ ...REDIS_URL, comment: 'optional: without it the cache lives in memory' }],
     adds: {},
   },
@@ -480,7 +481,7 @@ export const PLUGINS: readonly PluginSpec[] = [
     use: 'resend({ from: env.MAIL_FROM })',
     position: 'before-modules',
     imports: [ENV],
-    dependencies: { '@temenosjs/resend': '^0' },
+    dependencies: { '@temenosjs/resend': PACKAGE_RANGE },
     appEnv: [{ name: 'MAIL_FROM', schema: 't.String()', example: '' }],
     env: [{ name: 'RESEND_API_KEY', example: '' }],
     adds: {},
@@ -494,7 +495,7 @@ export const PLUGINS: readonly PluginSpec[] = [
     use: 'smtp({ from: env.MAIL_FROM })',
     position: 'before-modules',
     imports: [ENV],
-    dependencies: { '@temenosjs/smtp': '^0', nodemailer: '^10' },
+    dependencies: { '@temenosjs/smtp': PACKAGE_RANGE, nodemailer: '^10' },
     devDependencies: { '@types/nodemailer': '^8' },
     appEnv: [{ name: 'MAIL_FROM', schema: 't.String()', example: '' }],
     env: [{ name: 'SMTP_URL', example: 'smtp://user:password@smtp.example.com:587' }],
@@ -509,7 +510,7 @@ export const PLUGINS: readonly PluginSpec[] = [
     use: 'twilio({ from: env.TWILIO_FROM })',
     position: 'before-modules',
     imports: [ENV],
-    dependencies: { '@temenosjs/twilio': '^0' },
+    dependencies: { '@temenosjs/twilio': PACKAGE_RANGE },
     appEnv: [{ name: 'TWILIO_FROM', schema: 't.String()', example: '' }],
     env: [
       { name: 'TWILIO_ACCOUNT_SID', example: '' },
@@ -525,7 +526,7 @@ export const PLUGINS: readonly PluginSpec[] = [
     call: 'msg91',
     use: 'msg91()',
     position: 'before-modules',
-    dependencies: { '@temenosjs/msg91': '^0' },
+    dependencies: { '@temenosjs/msg91': PACKAGE_RANGE },
     env: [{ name: 'MSG91_AUTH_KEY', example: '' }],
     adds: {},
   },
@@ -538,7 +539,7 @@ export const PLUGINS: readonly PluginSpec[] = [
     use: 's3({ bucket: env.S3_BUCKET })',
     position: 'before-modules',
     imports: [ENV],
-    dependencies: { '@temenosjs/s3': '^0' },
+    dependencies: { '@temenosjs/s3': PACKAGE_RANGE },
     appEnv: [{ name: 'S3_BUCKET', schema: 't.String()', example: '' }],
     env: [
       { name: 'S3_ACCESS_KEY_ID', example: '' },
@@ -555,7 +556,7 @@ export const PLUGINS: readonly PluginSpec[] = [
     use: 'gcs({ bucket: env.GCS_BUCKET })',
     position: 'before-modules',
     imports: [ENV],
-    dependencies: { '@temenosjs/gcs': '^0' },
+    dependencies: { '@temenosjs/gcs': PACKAGE_RANGE },
     appEnv: [{ name: 'GCS_BUCKET', schema: 't.String()', example: '' }],
     env: [{ name: 'GCS_CREDENTIALS', example: '' }],
     adds: {},
@@ -569,7 +570,7 @@ export const PLUGINS: readonly PluginSpec[] = [
     use: 'azureBlob({ container: env.AZURE_CONTAINER })',
     position: 'before-modules',
     imports: [ENV],
-    dependencies: { '@temenosjs/azure-blob': '^0' },
+    dependencies: { '@temenosjs/azure-blob': PACKAGE_RANGE },
     appEnv: [{ name: 'AZURE_CONTAINER', schema: 't.String()', example: '' }],
     env: [
       { name: 'AZURE_STORAGE_ACCOUNT', example: '' },
@@ -585,7 +586,7 @@ export const PLUGINS: readonly PluginSpec[] = [
     call: 'sentry',
     use: 'sentry()',
     position: 'first',
-    dependencies: { '@temenosjs/sentry': '^0' },
+    dependencies: { '@temenosjs/sentry': PACKAGE_RANGE },
     env: [{ name: 'SENTRY_DSN', example: '', comment: 'without it nothing is sent' }],
     adds: {},
   },
@@ -609,7 +610,7 @@ export const TOOLS: readonly ToolSpec[] = [
     name: 'devtools',
     package: '@temenosjs/devtools',
     summary: 'Development only: `tmn env` and an env editor dashboard served by `tmn dev`',
-    range: '^0',
+    range: PACKAGE_RANGE,
   },
 ]
 

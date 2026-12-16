@@ -14,7 +14,7 @@ const request = {
 const calls: string[] = []
 const fake = definePlugin({
   name: 'fake-payments',
-  temenos: '^0',
+  temenos: '^1',
   provides: Payments,
   setup: ({ provide }) =>
     provide(Payments, {

@@ -50,7 +50,7 @@ export function kysely(db: KyselyLike & Executor, options: KyselyOptions = {}) {
 
   return definePlugin({
     name: 'kysely',
-    temenos: '^0',
+    temenos: '^1',
     provides: Database,
     jobs: options.files ? [filesCleanup] : [],
     setup: ({ provide }) =>

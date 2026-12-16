@@ -28,7 +28,7 @@ export class ResendError extends Error {
  */
 export const resend = definePlugin({
   name: 'resend',
-  temenos: '^0',
+  temenos: '^1',
   provides: Mail,
   options: t.Object({
     from: t.String({ minLength: 3 }),

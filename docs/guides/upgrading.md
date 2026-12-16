@@ -50,6 +50,17 @@ It shows the diff of `AGENTS.md` and the skills before it changes a file. Only t
 
 The [Changelog](/reference/changelog) lists every release: what was added, what changed and what needs your attention. Breaking changes are called out at the top of a release.
 
+## From 0.3 to 1.0
+
+1.0 changes no API: an app on 0.3.2 runs on 1.0 as it is. Only the version ranges change, because `^0` never installs 1.0:
+
+```bash
+bun add temenos@next @temenosjs/drizzle@next ...   # the release candidate, every package you use
+bunx tmn doctor
+```
+
+Once 1.0.0 is out, use `@latest` in place of `@next`. A plugin you wrote declares `temenos: '^1'` in `definePlugin` and `"temenos": "^1.0.0-0"` as its peer dependency while 1.0 is a release candidate (`^1` alone never matches a prerelease).
+
 ## From 0.2 to 0.3
 
 0.3 is the API that 1.0 freezes. Most apps need nothing beyond the usual upgrade. Check these:

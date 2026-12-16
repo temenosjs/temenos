@@ -54,7 +54,7 @@ function toSmtpError(error: unknown): SmtpError {
  */
 export const smtp = definePlugin({
   name: 'smtp',
-  temenos: '^0',
+  temenos: '^1',
   provides: Mail,
   options: t.Object({
     from: t.String({ minLength: 3 }),

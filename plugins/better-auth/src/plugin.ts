@@ -32,7 +32,7 @@ export interface BetterAuthInstance {
 export function betterAuth(auth: BetterAuthInstance, options: { prefix?: string } = {}) {
   return definePlugin({
     name: 'better-auth',
-    temenos: '^0',
+    temenos: '^1',
     provides: Auth,
     options: t.Object({
       /** Where Better Auth's own routes are served. Must match its `baseURL` path. */

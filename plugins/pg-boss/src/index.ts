@@ -45,7 +45,7 @@ const sendOptions = (retry: JobRetry | undefined) =>
  */
 export const pgBoss = definePlugin({
   name: 'pg-boss',
-  temenos: '^0',
+  temenos: '^1',
   provides: Queue,
   options: t.Object({
     url: t.String({ minLength: 1 }),

@@ -67,7 +67,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
  */
 export const meilisearch = definePlugin({
   name: 'meilisearch',
-  temenos: '^0',
+  temenos: '^1',
   provides: Search,
   options: t.Object({
     url: t.Optional(t.String({ minLength: 1 })),

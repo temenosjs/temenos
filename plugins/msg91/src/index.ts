@@ -32,7 +32,7 @@ export class Msg91Error extends Error {
  */
 export const msg91 = definePlugin({
   name: 'msg91',
-  temenos: '^0',
+  temenos: '^1',
   provides: Sms,
   options: t.Object({
     /** App template names → MSG91 template ids. A name that is not listed is sent as the id itself. */

@@ -66,7 +66,7 @@ export function apiKeys(options: ApiKeysOptions) {
   const prefix = `${options.prefix ?? 'tmn'}_`
   return definePlugin({
     name: 'api-keys',
-    temenos: '^0',
+    temenos: '^1',
     provides: Auth,
     setup: ({ provide }) =>
       provide(Auth, {

@@ -1,5 +1,12 @@
 # temenos
 
+## 1.0.0-rc.0
+
+### Major Changes
+
+- Release candidate for 1.0. The public API is frozen (ADR-096): no breaking changes from 0.3.2, and from 1.0 on a breaking change needs a new major version. Try it with `bun add temenos@next`.
+- `tmn new`, `tmn add` and `tmn new plugin` write the major version of `tmn` itself (`^1`, or `^1.0.0-0` from a prerelease) instead of `^0`, and every official plugin declares `temenos: '^1'`. Moving from 0.3: `bun add temenos@next` and each `@temenosjs/*` package `@next` (see Upgrading).
+
 ## 0.3.2
 
 ### Patch Changes

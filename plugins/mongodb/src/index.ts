@@ -56,7 +56,7 @@ export function mongodb(db: Db, options: MongoOptions = {}) {
 
   return definePlugin({
     name: 'mongodb',
-    temenos: '^0',
+    temenos: '^1',
     provides: Database,
     jobs: options.files ? [filesCleanup] : [],
     async onStart() {

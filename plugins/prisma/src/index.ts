@@ -60,7 +60,7 @@ export function prisma(client: PrismaClientLike, options: PrismaOptions = {}) {
 
   return definePlugin({
     name: 'prisma',
-    temenos: '^0',
+    temenos: '^1',
     provides: Database,
     jobs: options.files ? [filesCleanup] : [],
     setup: ({ provide }) =>

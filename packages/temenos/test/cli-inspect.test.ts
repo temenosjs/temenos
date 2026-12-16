@@ -312,7 +312,7 @@ describe('tmn doctor', () => {
       )
     }
     // a plugin's own version differs from temenos's (a release patch-bumps plugins); that is fine
-    await plugin('loans-a', '0.0.9', `^${major}.${minor}.0`)
+    await plugin('loans-a', '0.0.9', `^${major}.${minor}.0-0`)
     await plugin('loans-b', '0.0.9', '^0.0.1')
     const pkg = JSON.parse(await read(dir, 'package.json'))
     pkg.dependencies['@temenosjs/loans-a'] = '^0'

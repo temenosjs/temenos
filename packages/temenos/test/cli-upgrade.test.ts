@@ -3,6 +3,7 @@ import { existsSync, readdirSync } from 'node:fs'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { unifiedDiff } from '../src/cli/diff'
+import { PACKAGE_RANGE } from '../src/cli/range'
 import { GENERATED, read, scaffold, tmn } from './helpers/scaffold'
 
 // biome-ignore lint/suspicious/noExplicitAny: tests read arbitrary JSON
@@ -101,7 +102,7 @@ describe('tmn upgrade', () => {
     const r = await run(dir, 'upgrade')
     expect(r.ok).toBe(true)
     expect(r.data.pending).toEqual([])
-    expect(r.data.packages[0]).toMatchObject({ name: 'temenos', range: '^0' })
+    expect(r.data.packages[0]).toMatchObject({ name: 'temenos', range: PACKAGE_RANGE })
     expect(r.data.steps).toContain('tmn doctor')
     const human = await tmn(['upgrade'], { cwd: dir })
     expect(human.out).toContain('No codemods are pending.')

@@ -38,7 +38,7 @@ const CONTENT_SID = /^HX[0-9a-fA-F]{32}$/
  */
 export const twilio = definePlugin({
   name: 'twilio',
-  temenos: '^0',
+  temenos: '^1',
   provides: Sms,
   options: t.Object({
     /** The sender: a Twilio number, short code or alphanumeric sender id. */

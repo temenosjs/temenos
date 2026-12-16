@@ -90,7 +90,7 @@ export function oauth(options: OAuthOptions) {
 
   return definePlugin({
     name: 'oauth',
-    temenos: '^0',
+    temenos: '^1',
     provides: Auth,
     env: {
       SESSION_SECRET: t.String({ minLength: 32, secret: true }),

@@ -52,17 +52,13 @@ done
 
 echo "→ tmn new, from the packed CLI"
 mkdir "$OUT/cli"
-TEMENOS_TGZ=$(ls "$OUT"/tarballs/temenos-[0-9]*.tgz)
+TEMENOS_TGZ=$(ls "$OUT"/tarballs/temenos-[0-9]*.tgz 2>/dev/null || true)
+[ -n "$TEMENOS_TGZ" ] || { echo "no temenos tarball in: $(ls "$OUT/tarballs")"; exit 1; }
 printf '{ "private": true, "dependencies": { "temenos": "file:%s" } }\n' "$TEMENOS_TGZ" >"$OUT/cli/package.json"
-(cd "$OUT/cli" && bun install >/dev/null 2>&1)
-(cd "$OUT" && bun cli/node_modules/.bin/tmn new app --database postgres --auth jwt --queue none --cache redis --mail none --no-git --json | grep -q '"ok":true')
+(cd "$OUT/cli" && bun install >"$OUT/cli-install.log" 2>&1) || { cat "$OUT/cli-install.log"; exit 1; }
+(cd "$OUT" && bun cli/node_modules/.bin/tmn new app --database postgres --auth jwt --queue none --cache redis --mail none --no-git --json >"$OUT/new.json" 2>&1) || true
+grep -q '"ok":true' "$OUT/new.json" || { cat "$OUT/new.json"; exit 1; }
 APP="$OUT/app"
-tmn() { (cd "$APP" && bun "$OUT/cli/node_modules/.bin/tmn" "$@"); }
-tmn gen module fines --json | grep -q '"ok":true'
-tmn gen resource members --json | grep -q '"ok":true'
-# the module's code and a version() column on the resource: scripts/e2e/fixture
-cp -r "$ROOT/scripts/e2e/fixture/." "$APP/"
-mv "$APP/src/modules/fines/fines.test-fixture.ts" "$APP/src/modules/fines/fines.test.ts"
 
 echo "→ installing the app from the tarballs"
 # the packages are not on npm yet: every temenos package resolves to its tarball, also as a dependency
@@ -83,6 +79,14 @@ bun -e '
 ' "$APP/package.json" "$APP"/vendor/*.tgz
 (cd "$APP" && bun install >/dev/null 2>&1)
 tmn() { (cd "$APP" && bun node_modules/.bin/tmn "$@"); }
+
+echo "→ tmn gen, with the app's own tmn"
+# after the install: tmn loads temenos.config.ts, which imports temenos from the app's node_modules
+tmn gen module fines --json | grep -q '"ok":true'
+tmn gen resource members --json | grep -q '"ok":true'
+# the module's code and a version() column on the resource: scripts/e2e/fixture
+cp -r "$ROOT/scripts/e2e/fixture/." "$APP/"
+mv "$APP/src/modules/fines/fines.test-fixture.ts" "$APP/src/modules/fines/fines.test.ts"
 
 echo "→ the app type-checks and its own tests pass"
 (cd "$APP" && bunx tsc --noEmit)

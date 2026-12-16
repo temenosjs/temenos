@@ -41,7 +41,7 @@ const MIN_TTL = 60
  */
 export const cloudflareKv = definePlugin({
   name: 'cloudflare-kv',
-  temenos: '^0',
+  temenos: '^1',
   provides: Cache,
   options: t.Object({
     accountId: t.String({ minLength: 1 }),
