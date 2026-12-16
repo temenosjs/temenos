@@ -66,6 +66,9 @@ interface BrokerState {
   retryTimer: ReturnType<typeof setTimeout> | undefined
   publisher: boolean
   stopHooked: boolean
+  /** `/metrics` counters: published by topic, handled by topic and outcome. */
+  readonly published: Map<string, number>
+  readonly handled: Map<string, number>
 }
 
 const states = new WeakMap<Registry, BrokerState>()
@@ -81,11 +84,17 @@ function brokerStateOf(registry: Registry): BrokerState {
       retryTimer: undefined,
       publisher: false,
       stopHooked: false,
+      published: new Map(),
+      handled: new Map(),
     }
     states.set(registry, state)
   }
   return state
 }
+
+/** True in the CLI's worker, which loads the app to look at it and must not consume messages. */
+const inspecting = () =>
+  (globalThis as Record<symbol, unknown>)[Symbol.for('temenos.inspecting')] === true
 
 export const brokerOf = (registry: Registry): BrokerProvider | undefined =>
   getProvider(registry, Broker)
@@ -112,6 +121,7 @@ function ensurePublisher(registry: Registry): void {
       const provider = brokerOf(registry)
       if (!provider) throw new Error('no Broker provider is installed to publish to')
       await provider.publish(message)
+      count(state.published, message.topic)
     }) as Listener['handler'],
   }
   const events = eventsOf(registry)
@@ -170,7 +180,7 @@ export function noteListened(registry: Registry, definition: EventDefinition): v
 export async function bindSubscriptions(registry: Registry): Promise<void> {
   const provider = brokerOf(registry)
   const events = eventsOf(registry)
-  if (!provider || events.stopped) return
+  if (!provider || events.stopped || inspecting()) return
   const state = brokerStateOf(registry)
   hookStop(registry, state)
   ensurePublisher(registry)
@@ -247,6 +257,62 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 
 /** Handles one delivery: every listener of the event once, then tells the broker the outcome. */
 export async function consume(
+  registry: Registry,
+  definition: EventDefinition,
+  delivery: BrokerDelivery,
+): Promise<BrokerOutcome> {
+  const outcome = await decide(registry, definition, delivery)
+  count(brokerStateOf(registry).handled, `${delivery.message.topic}\u0000${outcome.type}`)
+  return outcome
+}
+
+const count = (map: Map<string, number>, key: string) => {
+  // topics are declared in code, so the number of series stays bounded
+  if (map.size < 1000 || map.has(key)) map.set(key, (map.get(key) ?? 0) + 1)
+}
+
+const escapeLabel = (value: string) =>
+  value.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('\n', '\\n')
+
+/**
+ * The broker lines of `/metrics`: messages published and handled (by outcome) by this instance,
+ * and the dead letters of this service. Empty for an app with no broker.
+ */
+export async function renderBrokerMetrics(registry: Registry): Promise<string> {
+  const provider = brokerOf(registry)
+  if (!provider) return ''
+  const state = brokerStateOf(registry)
+  const out: string[] = []
+  out.push('# HELP temenos_messages_published_total Messages this instance handed to the broker.')
+  out.push('# TYPE temenos_messages_published_total counter')
+  for (const [topic, n] of state.published)
+    out.push(`temenos_messages_published_total{topic="${escapeLabel(topic)}"} ${n}`)
+  out.push(
+    '# HELP temenos_messages_handled_total Deliveries this instance handled, by outcome (ack, retry, dead).',
+  )
+  out.push('# TYPE temenos_messages_handled_total counter')
+  for (const [key, n] of state.handled) {
+    const [topic = '', outcome = ''] = key.split('\u0000')
+    out.push(
+      `temenos_messages_handled_total{topic="${escapeLabel(topic)}",outcome="${outcome}"} ${n}`,
+    )
+  }
+  const name = getAppConfig(registry.app).service.name
+  if (name) {
+    try {
+      const dead = await provider.deadLetters.count({ group: name })
+      out.push('# HELP temenos_dead_letters Messages of this service in the dead-letter queue.')
+      out.push('# TYPE temenos_dead_letters gauge')
+      out.push(`temenos_dead_letters{service="${escapeLabel(name)}"} ${dead}`)
+    } catch (error) {
+      registry.logger.warn('could not count the dead letters for /metrics', { err: error })
+    }
+  }
+  return `${out.join('\n')}\n`
+}
+
+/** Handles one delivery and says what the broker should do with it. */
+async function decide(
   registry: Registry,
   definition: EventDefinition,
   delivery: BrokerDelivery,

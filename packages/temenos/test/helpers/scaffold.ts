@@ -5,6 +5,7 @@ import { SQL } from 'bun'
 import { addCommand, removeCommand } from '../../src/cli/commands/add'
 import { aiCommand } from '../../src/cli/commands/ai'
 import { dbCommand } from '../../src/cli/commands/db'
+import { dlqCommand } from '../../src/cli/commands/dlq'
 import { ejectCommand } from '../../src/cli/commands/eject'
 import { genCommand } from '../../src/cli/commands/gen'
 import {
@@ -56,6 +57,7 @@ export async function tmn(
       graphCommand,
       openapiCommand,
       dbCommand,
+      dlqCommand,
       ejectCommand,
       pluginCommand,
       upgradeCommand,

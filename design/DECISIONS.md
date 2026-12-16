@@ -2979,3 +2979,11 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
   5. **Dead letters** are named by their sequence in the DLQ stream. `retry` publishes the message to `retry.<group>.<topic>` (only that group's consumer reads it, as a first delivery) and deletes it from the DLQ; `discard` deletes it.
   6. **Connection:** `NATS_URL` or `servers` (credentials in the URL). The connection opens on start; every call waits for it. `/ready` pings with `rtt()`. Shutdown closes the subscriptions (in-flight handlers finish) and drains the connection.
 - **Not done:** per-key ordering (partitioned subjects, ADR-098), account/permission generation (M5), broker metrics and `tmn dlq` (next change). CI and `docker-compose.yml` gain a `nats` service (port 14222).
+
+## ADR-111: `tmn dlq` and broker metrics (2026-12-16)
+- Status: accepted (owner's standing "do what is best for temenos", 2026-12-14). Completes the operations half of MICROSERVICES §18 M2 (§9). No public API change: a built-in command and three lines on `/metrics`.
+- **Decisions:**
+  1. **`tmn dlq list [--group] [--limit] | show <id> | retry <id> | discard <id> --yes`** loads the app in the CLI worker, starts its plugins and calls the `Broker` provider's `deadLetters`. Run it in any service of the system: the dead-letter queue is the broker's, so every service sees every group (`--group` narrows). `discard` deletes for good, so it refuses without `--yes`. `--json` gives the letters as the contract returns them.
+  2. **The CLI worker never consumes.** It sets a global flag before loading the app, and `on()` does not subscribe when it is set: `tmn dlq`, `tmn doctor` and plugin commands start the app's plugins, and a listener running inside the CLI would take messages from the service.
+  3. **`/metrics`** (when on) adds `temenos_messages_published_total{topic}` and `temenos_messages_handled_total{topic,outcome}` (counters of this instance; outcome `ack`, `retry`, `dead`) and `temenos_dead_letters{service}` (a gauge read from the broker at scrape time). Alert on the gauge.
+- **Not done:** outbox lag and consumer lag need a backlog count from the outbox store and the broker (contract additions), left for when a dashboard needs them; `tmn replay` is M4.

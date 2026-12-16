@@ -104,7 +104,11 @@ function fakeDb(options: { outbox?: boolean; inbox?: boolean } = {}) {
 
 /** The loans service: a route that opens a loan inside a transaction, and one that fails after emitting. */
 function loansService(broker = memoryBroker(), db = fakeDb()) {
-  const app = createApp({ service: { name: 'loans' }, logger: { level: 'silent' } })
+  const app = createApp({
+    service: { name: 'loans' },
+    logger: { level: 'silent' },
+    ops: { metrics: true },
+  })
     .use(db.plugin)
     .post('/loans', async ({ query }) => {
       await transaction(async () => {
@@ -135,7 +139,11 @@ function notificationsService(
     }
     seen.push({ loanId: payload.loanId, user: undefined })
   })
-  const app = createApp({ service: { name: 'notifications' }, logger: { level: 'silent' } })
+  const app = createApp({
+    service: { name: 'notifications' },
+    logger: { level: 'silent' },
+    ops: { metrics: true },
+  })
     .use(db.plugin)
     .use(listener)
     .get('/', () => 'ok')
@@ -427,6 +435,26 @@ describe('versioned events over a broker (ADR-108)', () => {
     await settle()
     expect(broker.published().length).toBe(1)
     expect(notifications.seen).toEqual([])
+  })
+
+  it('reports published, handled and dead-letter counts on /metrics', async () => {
+    const { broker, loans, notifications, settle } = await system()
+    await send(loans.app, '/loans?id=l-m')
+    await settle()
+    const loansMetrics = await (
+      await loans.app.handle(new Request('http://localhost/metrics'))
+    ).text()
+    expect(loansMetrics).toContain(
+      'temenos_messages_published_total{topic="loans.loan-opened.v1"} 1',
+    )
+    expect(loansMetrics).toContain('temenos_dead_letters{service="loans"} 0')
+    const handled = await (
+      await notifications.app.handle(new Request('http://localhost/metrics'))
+    ).text()
+    expect(handled).toContain(
+      'temenos_messages_handled_total{topic="loans.loan-opened.v1",outcome="ack"} 1',
+    )
+    void broker
   })
 
   it('doubles the redelivery wait up to a minute', () => {
