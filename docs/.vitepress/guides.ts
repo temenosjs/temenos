@@ -15,6 +15,16 @@ export const GROUPS: { text: string; pages: string[] }[] = [
     ],
   },
   {
+    text: 'Examples',
+    pages: [
+      'examples',
+      'example-library',
+      'example-plugins',
+      'example-ai',
+      'example-coding-agent',
+    ],
+  },
+  {
     text: 'Routes and requests',
     pages: [
       'routes',
@@ -91,4 +101,9 @@ export const SIDEBAR_LABELS: Record<string, string> = {
   storage: 'File storage',
   operations: 'Health and metrics',
   faq: 'FAQ',
+  examples: 'All examples',
+  'example-library': 'A library API with Postgres',
+  'example-plugins': 'Add plugins',
+  'example-ai': 'An AI feature with Claude',
+  'example-coding-agent': 'Build with a coding agent',
 }

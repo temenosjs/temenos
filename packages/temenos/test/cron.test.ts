@@ -280,6 +280,21 @@ describe('cron in tests', () => {
     expect(ran).toBe(1)
     await t.stop()
   })
+
+  it('a second testApp() of the same app gets the cron in its own queue', async () => {
+    let ran = 0
+    const weekly = cron('weekly', '0 3 * * 1', async () => {
+      ran++
+    })
+    const app = createApp(quiet).use(weekly)
+    for (const _ of [1, 2]) {
+      const t = testApp(app)
+      await app.handle(new Request('http://localhost/none'))
+      await t.queue.run('weekly')
+      await t.stop()
+    }
+    expect(ran).toBe(2)
+  })
 })
 
 void skew

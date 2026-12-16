@@ -183,7 +183,8 @@ export default defineConfig({
     version: version === '0.0.0' ? 'unreleased' : `v${version}`,
     logo: { light: '/logo.svg', dark: '/logo-dark.svg', alt: 'Temenos' },
     nav: [
-      { text: 'Docs', link: '/guides/installation', activeMatch: '^/guides/' },
+      { text: 'Docs', link: '/guides/installation', activeMatch: '^/guides/(?!example)' },
+      { text: 'Examples', link: '/guides/examples', activeMatch: '^/guides/example' },
       { text: 'Reference', link: '/reference/', activeMatch: '^/reference/(?!plugins)' },
       { text: 'Plugins', link: '/reference/plugins' },
     ],
