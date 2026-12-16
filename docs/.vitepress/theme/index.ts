@@ -19,6 +19,8 @@ import PluginHeader from './PluginHeader.vue'
 import ProviderWall from './ProviderWall.vue'
 import RequestExplorer from './RequestExplorer.vue'
 import TableFilter from './TableFilter.vue'
+import ToolCatalog from './ToolCatalog.vue'
+import ToolHeader from './ToolHeader.vue'
 import VersionPill from './VersionPill.vue'
 
 export default {
@@ -31,6 +33,8 @@ export default {
     app.component('PluginHeader', PluginHeader)
     app.component('TableFilter', TableFilter)
     app.component('PluginCatalog', PluginCatalog)
+    app.component('ToolCatalog', ToolCatalog)
+    app.component('ToolHeader', ToolHeader)
     app.component('InstallBox', InstallBox)
     app.component('HomeFacts', HomeFacts)
     app.component('ProviderWall', ProviderWall)
