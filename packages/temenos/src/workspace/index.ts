@@ -59,9 +59,9 @@ export function defineWorkspace<const Options extends WorkspaceOptions>(
     )
   }
   const services = options.services
-  if (typeof services !== 'object' || services === null || Object.keys(services).length === 0) {
+  if (typeof services !== 'object' || services === null || Array.isArray(services)) {
     fail(
-      "list at least one service: services: { catalog: { path: 'services/catalog', port: 3001 } }.",
+      "services must be an object: services: { catalog: { path: 'services/catalog', port: 3001 } }.",
     )
   }
   const ports = new Map<number, string>()

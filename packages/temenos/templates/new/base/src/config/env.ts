@@ -2,7 +2,7 @@ import { defineEnv, t } from 'temenos'
 
 // Read and checked when the app starts: a missing or wrong value stops it with a message that names the variable.
 export const env = defineEnv({
-  PORT: t.Numeric({ default: 3000 }),
+  PORT: t.Numeric({ default: {{port}} }),
   // @if sql=yes
   DATABASE_URL: t.String(),
   // @end

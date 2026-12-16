@@ -1,0 +1,550 @@
+import { randomBytes } from 'node:crypto'
+import { existsSync } from 'node:fs'
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { basename, dirname, join, relative, resolve, sep } from 'node:path'
+import { isServiceName, urlVariable } from '../../services/names'
+import type { Workspace } from '../../workspace'
+import { WORKSPACE_FILE } from '../../workspace/load'
+import { loadProjectConfig } from '../config'
+import { launchEnv, readDotenvFiles } from '../dotenv'
+import { CliError } from '../errors'
+import { PACKAGE_RANGE } from '../range'
+import type { CommandContext } from '../runner'
+import { checkLines, err, out, spawnStep, steps, success } from '../ui'
+import { addWorkspaceService, type FoundWorkspace, requireWorkspace } from '../workspace'
+import { addedAfter, generateFiles, resolveAnswers } from './new'
+
+const usage = (message: string) => new CliError('USAGE', message, 2)
+
+async function emptyFolder(dir: string): Promise<void> {
+  if (existsSync(dir) && (await readdir(dir)).length > 0)
+    throw new CliError(
+      'DIRECTORY_NOT_EMPTY',
+      `${dir} already exists and is not empty. Choose another folder.`,
+    )
+}
+
+async function writeAll(dir: string, files: { path: string; content: string }[]): Promise<void> {
+  for (const file of files) {
+    const target = join(dir, file.path)
+    await mkdir(dirname(target), { recursive: true })
+    await writeFile(target, file.content)
+  }
+}
+
+async function quietly(cmd: string[], cwd: string): Promise<boolean> {
+  try {
+    return (await Bun.spawn(cmd, { cwd, stdout: 'ignore', stderr: 'ignore' }).exited) === 0
+  } catch {
+    return false
+  }
+}
+
+const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
+
+/** Every file of a new system (MICROSERVICES §2): no service yet, `tmn gen service` adds them. */
+export function systemFiles(name: string): { path: string; content: string }[] {
+  return [
+    {
+      path: 'package.json',
+      content: json({
+        name,
+        private: true,
+        type: 'module',
+        workspaces: ['services/*', 'packages/*'],
+        scripts: {
+          dev: 'tmn dev --all',
+          doctor: 'tmn doctor --system',
+          test: "bun run --filter '*' test",
+          typecheck: "bun run --filter '*' typecheck",
+        },
+        devDependencies: { temenos: PACKAGE_RANGE, '@types/bun': '^1.4', typescript: '^7' },
+      }),
+    },
+    {
+      path: WORKSPACE_FILE,
+      content: `import { defineWorkspace } from 'temenos/workspace'
+
+// The services of this system. 'tmn gen service <name>' adds one here with its own port.
+export default defineWorkspace({
+  name: '${name}',
+  services: {},
+})
+`,
+    },
+    {
+      path: 'packages/contracts/package.json',
+      content: json({
+        name: `@${name}/contracts`,
+        private: true,
+        type: 'module',
+        exports: { '.': './src/index.ts' },
+      }),
+    },
+    {
+      path: 'packages/contracts/src/index.ts',
+      content: `// What the services of ${name} share: event and command definitions and their types.
+// Never tables or services' own code: each service owns its data.
+export {}
+`,
+    },
+    { path: 'services/.gitkeep', content: '' },
+    {
+      path: '.env.example',
+      content: `# Copy to .env. Shared by every service when they run with 'tmn dev --all'.
+# One secret for the calls between services, at least 32 characters: openssl rand -base64 32
+# (without it, tmn dev --all makes a new one each time it starts)
+SERVICE_SECRET=
+`,
+    },
+    { path: '.gitignore', content: 'node_modules\ndist\n.env\n.env.local\n*.db\n' },
+    {
+      path: 'AGENTS.md',
+      content: `# ${name}: a system of Temenos services
+
+Each folder in services/ is a whole Temenos app; its own AGENTS.md rules apply inside it.
+
+- Services are listed in temenos.workspace.ts. Add one with 'tmn gen service <name>'.
+- Call another service only through \`service<App>('<name>')\` from \`temenos/services\`, with
+  \`import type { App } from '@${name}/<name>'\`. Never import another service's code or tables.
+- Routes only other services may call: \`routes('/internal/...', { internal: true })\`.
+- Each service owns its database. Data another service needs is asked for over HTTP.
+- Shared definitions go in packages/contracts.
+- Run everything: 'tmn dev --all'. Check the boundaries: 'tmn doctor --system'.
+`,
+    },
+    {
+      path: 'README.md',
+      content: `# ${name}
+
+A system of Temenos services.
+
+\`\`\`bash
+bun install
+cp .env.example .env
+tmn gen service catalog
+bun install
+tmn dev --all
+\`\`\`
+`,
+    },
+  ]
+}
+
+/** `tmn new system <folder>` */
+export async function newSystem(ctx: CommandContext, folder: string | undefined) {
+  if (!folder)
+    throw usage(
+      "tell me where: 'tmn new system <folder>', for example 'tmn new system library-system'.",
+    )
+  const dir = resolve(ctx.cwd, folder)
+  const name = basename(dir)
+  if (!isServiceName(name))
+    throw usage(
+      `'${name}' is not a usable system name: lower-case letters and digits, words joined by '-' (for example 'library-system').`,
+    )
+  await emptyFolder(dir)
+  const files = systemFiles(name)
+  await writeAll(dir, files)
+  let git = false
+  if (ctx.flags['no-git'] !== true) {
+    const inside = await quietly(['git', 'rev-parse', '--is-inside-work-tree'], dir)
+    git = !inside && (await quietly(['git', 'init', '-q'], dir))
+  }
+  let installed = false
+  if (ctx.flags.install === true)
+    installed = await spawnStep('bun install', ['bun', 'install'], dir)
+  const where = relative(ctx.cwd, dir) || '.'
+  const nextSteps = [
+    ...(where === '.' ? [] : [`cd ${where}`]),
+    'tmn gen service catalog',
+    'bun install',
+    'tmn dev --all',
+  ]
+  ctx.print(success(`Created the system ${name} in ${where} (${files.length} files).`))
+  ctx.print(`\n${steps('Next:', nextSteps)}`)
+  return { name, dir, files: files.map((f) => f.path), git, installed, nextSteps }
+}
+
+/** The next free development port: one above the highest, from 3001. */
+function nextPort(workspace: Workspace): number {
+  const ports = Object.values(workspace.services).map((s) => s.port)
+  return ports.length ? Math.max(...ports) + 1 : 3001
+}
+
+/** `tmn gen service <name>`: a new app in services/<name>, listed in the workspace. */
+export async function genService(ctx: CommandContext, name: string) {
+  const found = await requireWorkspace(ctx.cwd)
+  const { workspace } = found
+  if (!isServiceName(name))
+    throw usage(
+      `'${name}' is not a service name: lower-case letters and digits, words joined by '-' (for example 'catalog' or 'late-fines').`,
+    )
+  if (name in workspace.services)
+    throw new CliError('EXISTS', `${WORKSPACE_FILE} already has a service '${name}'.`)
+  const port = typeof ctx.flags.port === 'string' ? Number(ctx.flags.port) : nextPort(workspace)
+  if (!Number.isInteger(port) || port < 1 || port > 65535)
+    throw usage(`--port must be a whole number from 1 to 65535, not '${String(ctx.flags.port)}'.`)
+  const taken = Object.entries(workspace.services).find(([, s]) => s.port === port)
+  if (taken) throw usage(`port ${port} is already ${taken[0]}'s. Pick another with --port.`)
+  const path = `services/${name}`
+  const dir = join(found.root, path)
+  await emptyFolder(dir)
+
+  const answers = await resolveAnswers(ctx)
+  const files = await generateFiles(name, answers, {
+    ai: false,
+    service: { system: workspace.name, port },
+  })
+  const source = await readFile(found.file, 'utf8')
+  const edited = addWorkspaceService(found.file, source, name, { path, port })
+  await writeAll(dir, files)
+  await writeFile(found.file, edited)
+  const { addPluginToNewApp } = await import('./add')
+  for (const plugin of addedAfter(answers)) {
+    try {
+      await addPluginToNewApp(dir, plugin, answers.validation as 'typebox' | 'zod')
+    } catch (error) {
+      throw new CliError(
+        'ADD_FAILED',
+        `the service was created in ${dir}, but adding ${plugin} failed: run 'tmn add ${plugin}' there. ${error instanceof Error ? error.message : String(error)}`,
+      )
+    }
+  }
+  const rel = (p: string) => relative(ctx.cwd, p) || p
+  ctx.print(success(`Created the service ${name} in ${rel(dir)} (port ${port}).`))
+  ctx.print(`${out.yellow('changed')}  ${rel(found.file)}`)
+  const nextSteps = [
+    ...(found.root === resolve(ctx.cwd) ? [] : [`cd ${rel(found.root)}`]),
+    'bun install',
+    'tmn dev --all',
+  ]
+  ctx.print(`\n${steps('Next:', nextSteps)}`)
+  return {
+    name,
+    dir,
+    port,
+    package: `@${workspace.name}/${name}`,
+    answers,
+    files: files.map((f) => f.path),
+    nextSteps,
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// tmn dev --all
+
+const COLORS = [err.cyan, err.magenta, err.green, err.yellow, err.blue] as const
+
+/** Writes a child's output line by line, each line after the service's name. */
+async function prefixed(
+  stream: ReadableStream<Uint8Array>,
+  prefix: string,
+  write: (line: string) => void,
+  keep: (line: string) => boolean,
+): Promise<void> {
+  const decoder = new TextDecoder()
+  let rest = ''
+  for await (const chunk of stream) {
+    rest += decoder.decode(chunk, { stream: true })
+    const lines = rest.split('\n')
+    rest = lines.pop() ?? ''
+    for (const line of lines) if (keep(line)) write(`${prefix} ${line}`)
+  }
+  rest += decoder.decode()
+  if (rest && keep(rest)) write(`${prefix} ${rest}`)
+}
+
+/**
+ * The environment of every service started by `tmn dev --all`: the system's own dotenv values
+ * (`SERVICE_SECRET`), each service's address as `<NAME>_URL` and, per service, `PORT` and
+ * `SERVICE_NAME`. The shell wins over all of it.
+ */
+export async function systemEnv(
+  found: FoundWorkspace,
+): Promise<{ shared: Record<string, string>; generatedSecret: boolean }> {
+  const shared: Record<string, string> = {}
+  for (const { values } of (await readDotenvFiles(found.root, 'development')).reverse())
+    Object.assign(shared, values)
+  for (const [name, service] of Object.entries(found.workspace.services)) {
+    shared[urlVariable(name)] ??= `http://localhost:${service.port}`
+  }
+  let generatedSecret = false
+  if (!shared.SERVICE_SECRET && !process.env.SERVICE_SECRET) {
+    shared.SERVICE_SECRET = randomBytes(32).toString('base64')
+    generatedSecret = true
+  }
+  for (const [key, value] of Object.entries(process.env))
+    if (value && key in shared) shared[key] = value
+  return { shared, generatedSecret }
+}
+
+/** `tmn dev --all` or `tmn dev <service...>`: every chosen service with hot reload, one log. */
+export async function devSystem(ctx: CommandContext): Promise<void> {
+  const found = await requireWorkspace(ctx.cwd)
+  const all = Object.keys(found.workspace.services)
+  if (all.length === 0)
+    throw new CliError(
+      'NO_SERVICES',
+      `${WORKSPACE_FILE} lists no service yet: run 'tmn gen service <name>'.`,
+    )
+  const chosen = ctx.flags.all === true ? all : [...ctx.args]
+  for (const name of chosen)
+    if (!all.includes(name))
+      throw usage(`'${name}' is not a service of ${found.workspace.name}: ${all.join(', ')}.`)
+  const { shared, generatedSecret } = await systemEnv(found)
+  if (generatedSecret)
+    ctx.log(
+      `${err.yellow('!')} No SERVICE_SECRET in ${relative(ctx.cwd, join(found.root, '.env')) || '.env'}: made one for this run.`,
+    )
+  const grep = typeof ctx.flags.grep === 'string' ? ctx.flags.grep : undefined
+  const keep = (line: string) => grep === undefined || line.includes(grep)
+  const width = Math.max(...chosen.map((n) => n.length))
+
+  const children = await Promise.all(
+    chosen.map(async (name, index) => {
+      const service = found.workspace.services[name] as { path: string; port: number }
+      const dir = join(found.root, service.path)
+      const config = await loadProjectConfig(dir)
+      if (!existsSync(config.entry))
+        throw new CliError(
+          'NO_ENTRY',
+          `${relative(ctx.cwd, config.entry)} does not exist: the file that starts ${name}.`,
+        )
+      const base = await launchEnv(dir)
+      const env = {
+        ...base,
+        ...shared,
+        NODE_ENV: process.env.NODE_ENV ?? 'development',
+        PORT: String(service.port),
+        SERVICE_NAME: name,
+      }
+      const child = Bun.spawn([process.execPath, '--watch', config.entry], {
+        cwd: dir,
+        env,
+        stdin: 'ignore',
+        stdout: 'pipe',
+        stderr: 'pipe',
+      })
+      const color = COLORS[index % COLORS.length] ?? err.cyan
+      const prefix = color(`[${name.padEnd(width)}]`)
+      const write = (line: string) => process.stderr.write(`${line}\n`)
+      const piped = Promise.all([
+        prefixed(child.stdout as ReadableStream<Uint8Array>, prefix, write, keep),
+        prefixed(child.stderr as ReadableStream<Uint8Array>, prefix, write, keep),
+      ])
+      ctx.log(`${prefix} http://localhost:${service.port}`)
+      return { name, child, piped, prefix }
+    }),
+  )
+
+  let stopping = false
+  const signals = (['SIGINT', 'SIGTERM'] as const).map((signal) => {
+    const handler = () => {
+      stopping = true
+      for (const { child } of children) child.kill(signal)
+    }
+    process.on(signal, handler)
+    return [signal, handler] as const
+  })
+  try {
+    const codes = await Promise.all(
+      children.map(async ({ child, piped, prefix }) => {
+        const code = await child.exited
+        await piped
+        if (!stopping) ctx.log(`${prefix} exited with code ${code}`)
+        return code
+      }),
+    )
+    const failed = codes.filter((c) => c !== 0).length
+    if (failed && !stopping)
+      throw new CliError(
+        'COMMAND_FAILED',
+        `${failed} of ${children.length} services exited with an error.`,
+      )
+  } finally {
+    for (const [signal, handler] of signals) process.off(signal, handler)
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// tmn doctor --system
+
+type Status = 'ok' | 'warn' | 'error' | 'skipped'
+interface Check {
+  id: string
+  status: Status
+  message: string
+}
+
+async function sourceFiles(dir: string): Promise<string[]> {
+  if (!existsSync(dir)) return []
+  const found: string[] = []
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue
+    const path = join(dir, entry.name)
+    if (entry.isDirectory()) found.push(...(await sourceFiles(path)))
+    else if (/\.[cm]?tsx?$/.test(entry.name) && !entry.name.endsWith('.d.ts')) found.push(path)
+  }
+  return found
+}
+
+const IMPORT =
+  /(?:^|[\s;])(import|export)\s+(type\s+)?(?:[^'"`;]*?\s+from\s+)?['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g
+const SERVICE_CALL = /\bservice\s*(?:<[^>]*>)?\s*\(\s*['"]([^'"]+)['"]/g
+const INTERNAL = /\broutes\s*\(\s*['"]([^'"]+)['"]\s*,\s*\{[^}]*\binternal\s*:\s*true/g
+
+const lineOf = (source: string, index: number) => source.slice(0, index).split('\n').length
+/** Tables and migrations: what a service must never reach into in another service. */
+const isData = (path: string) =>
+  /\.schema(?:\.[cm]?tsx?)?$|[\\/](?:database|migrations)[\\/]/.test(path)
+
+/** `tmn doctor --system`: the boundaries between the services of the workspace. */
+export async function doctorSystem(ctx: CommandContext) {
+  const found = await requireWorkspace(ctx.cwd)
+  const { workspace, root } = found
+  const services = Object.entries(workspace.services)
+  const checks: Check[] = [
+    {
+      id: 'workspace',
+      status: services.length ? 'ok' : 'warn',
+      message: services.length
+        ? `${workspace.name}: ${services.map(([n, s]) => `${n} (${s.port})`).join(', ')}`
+        : `${workspace.name} lists no service yet: run 'tmn gen service <name>'`,
+    },
+  ]
+  const rel = (p: string) => relative(root, p).split(sep).join('/')
+  const folderOf = new Map(services.map(([n, s]) => [n, resolve(root, s.path)]))
+  const ownerOf = (file: string) =>
+    [...folderOf].find(([, dir]) => file === dir || file.startsWith(dir + sep))?.[0]
+
+  const crossErrors: string[] = []
+  const crossWarnings: string[] = []
+  const callErrors: string[] = []
+  const inventory: string[] = []
+  for (const [name, service] of services) {
+    const dir = resolve(root, service.path)
+    const id = `service ${name}`
+    if (!existsSync(dir)) {
+      checks.push({ id, status: 'error', message: `${service.path} does not exist` })
+      continue
+    }
+    const problems: string[] = []
+    const manifest = JSON.parse(
+      await readFile(join(dir, 'package.json'), 'utf8').catch(() => '{}'),
+    ) as { name?: string; exports?: unknown }
+    const exported = manifest.exports as Record<string, unknown> | string | undefined
+    const dot = typeof exported === 'string' ? exported : exported?.['.']
+    if (dot !== './src/app.ts')
+      problems.push(
+        `package.json should export the source ("exports": { ".": "./src/app.ts" }), so other services can import its App type`,
+      )
+    const config = await loadProjectConfig(dir)
+    const appSource = await readFile(config.app, 'utf8').catch(() => undefined)
+    if (appSource === undefined) problems.push(`${rel(config.app)} does not exist`)
+    else {
+      if (!/service\s*:\s*\{\s*name\s*:/.test(appSource))
+        problems.push(
+          `${rel(config.app)} does not name the service: createApp({ service: { name: '${name}' } }) (or set SERVICE_NAME)`,
+        )
+      const uses = appSource.match(/\.use\(/g)?.length ?? 0
+      if (uses > 60)
+        problems.push(
+          `${rel(config.app)} has ${uses} .use() calls on its app: above about 80 on one chain TypeScript gives up (TS2589); group modules with new Elysia().use(a).use(b)`,
+        )
+    }
+    checks.push(
+      problems.length
+        ? { id, status: 'warn', message: problems.join('\n') }
+        : { id, status: 'ok', message: `${service.path}, port ${service.port}` },
+    )
+
+    for (const file of await sourceFiles(dir)) {
+      const source = await readFile(file, 'utf8')
+      const where = (index: number) => `${rel(file)}:${lineOf(source, index)}`
+      for (const match of source.matchAll(IMPORT)) {
+        const typeOnly = match[2] !== undefined
+        const specifier = match[3] ?? match[4] ?? ''
+        let target: string | undefined
+        let other: string | undefined
+        if (specifier.startsWith('.')) {
+          target = resolve(dirname(file), specifier)
+          other = ownerOf(target)
+        } else if (specifier.startsWith(`@${workspace.name}/`)) {
+          const [, pkg = '', ...sub] = specifier.split('/')
+          if (pkg !== 'contracts' && pkg in workspace.services) {
+            other = pkg
+            target = join(folderOf.get(pkg) ?? '', ...sub)
+          }
+        }
+        if (!other || other === name || !target) continue
+        if (isData(target)) {
+          crossErrors.push(`${where(match.index)}: ${name} imports ${other}'s data (${specifier})`)
+        } else if (!typeOnly) {
+          crossWarnings.push(
+            `${where(match.index)}: ${name} imports ${other}'s code (${specifier}); call it with service('${other}') or share it in packages/contracts`,
+          )
+        }
+      }
+      for (const match of source.matchAll(SERVICE_CALL)) {
+        const target = match[1] ?? ''
+        if (!(target in workspace.services))
+          callErrors.push(`${where(match.index)}: service('${target}') is not in ${WORKSPACE_FILE}`)
+        else if (target === name)
+          callErrors.push(
+            `${where(match.index)}: ${name} calls itself through service('${target}')`,
+          )
+      }
+      for (const match of source.matchAll(INTERNAL))
+        inventory.push(`${name}: ${match[1]} (${where(match.index)})`)
+    }
+  }
+  checks.push(
+    crossErrors.length
+      ? { id: 'boundaries', status: 'error', message: crossErrors.concat(crossWarnings).join('\n') }
+      : crossWarnings.length
+        ? { id: 'boundaries', status: 'warn', message: crossWarnings.join('\n') }
+        : {
+            id: 'boundaries',
+            status: services.length ? 'ok' : 'skipped',
+            message: 'no service imports another service’s tables or code',
+          },
+  )
+  checks.push(
+    callErrors.length
+      ? { id: 'service-calls', status: 'error', message: callErrors.join('\n') }
+      : {
+          id: 'service-calls',
+          status: 'ok',
+          message: 'every service() names a service of the workspace',
+        },
+  )
+  checks.push({
+    id: 'internal-routes',
+    status: 'ok',
+    message: inventory.length
+      ? `${inventory.length} internal module${inventory.length === 1 ? '' : 's'}:\n${inventory.join('\n')}`
+      : 'no internal routes',
+  })
+  const secret = (await readDotenvFiles(root, 'development')).some((f) => f.values.SERVICE_SECRET)
+  checks.push(
+    secret || process.env.SERVICE_SECRET
+      ? { id: 'service-secret', status: 'ok', message: 'SERVICE_SECRET is set for development' }
+      : {
+          id: 'service-secret',
+          status: 'warn',
+          message: `no SERVICE_SECRET in ${rel(join(root, '.env'))}: tmn dev --all makes a new one each run`,
+        },
+  )
+
+  for (const line of checkLines(checks)) ctx.print(line)
+  const failed = checks.filter((c) => c.status === 'error')
+  if (failed.length)
+    throw new CliError(
+      'DOCTOR_FAILED',
+      `${failed.length} check${failed.length === 1 ? '' : 's'} failed: ${failed.map((c) => c.id).join(', ')}.`,
+      1,
+      { checks },
+    )
+  return { checks, internalRoutes: inventory }
+}

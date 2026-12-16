@@ -25,7 +25,7 @@ describe('defineWorkspace', () => {
 
   const bad: [string, unknown][] = [
     ['a bad system name', { name: 'Library System', services: { a: { path: 'a', port: 1 } } }],
-    ['no services', { name: 'lib', services: {} }],
+    ['services that are not an object', { name: 'lib', services: [] as never }],
     ['a bad service name', { name: 'lib', services: { Loans: { path: 'a', port: 1 } } }],
     ['a path outside', { name: 'lib', services: { a: { path: '../a', port: 1 } } }],
     ['an absolute path', { name: 'lib', services: { a: { path: '/srv/a', port: 1 } } }],

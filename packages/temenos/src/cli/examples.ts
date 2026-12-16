@@ -21,6 +21,7 @@ export const EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
       'the stack you want, with bun install run for you',
     ],
     ['new plugin fines', 'a plugin package in ./temenos-plugin-fines, ready to publish'],
+    ['new system library-system', 'a workspace for several services, with no service yet'],
   ],
   gen: [
     [
@@ -35,6 +36,10 @@ export const EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
       'a typed error with a stable code, returned as 409',
     ],
     ['gen guard members-only', 'src/common/guards/members-only.ts, with a test'],
+    [
+      'gen service catalog --database postgres --auth jwt --yes',
+      'in a system: a new service app in services/catalog, listed in temenos.workspace.ts',
+    ],
   ],
   add: [
     ['add resend', 'shows every file it will change, asks, then installs'],
@@ -46,7 +51,11 @@ export const EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
     ['remove resend', 'takes out the .use(), the import, the package and its env variables'],
     ['remove redis --force', 'even though code in src/ still imports the package'],
   ],
-  dev: [['dev', 'starts the server and restarts it when a file changes']],
+  dev: [
+    ['dev', 'starts the server and restarts it when a file changes'],
+    ['dev --all', 'in a system: every service, each on its port, in one log'],
+    ['dev loans catalog --grep 7f3a9c', 'two services, only the lines of one request id'],
+  ],
   build: [
     ['build', 'bundles the app into dist/main.js'],
     ['build --binary', 'one executable in dist/, needs no Bun on the server'],
@@ -69,6 +78,10 @@ export const EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
   doctor: [
     ['doctor', 'checks the module rules and versions, then boots the app and calls /ready'],
     ['doctor --static', 'reads the source only: no app, no database (good for CI)'],
+    [
+      'doctor --system',
+      "in a system: no service reads another's tables, every service() call is known, internal routes listed",
+    ],
   ],
   graph: [
     ['graph', 'which module imports which, and any loop between them'],

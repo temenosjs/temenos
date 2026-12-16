@@ -24,6 +24,10 @@ source, so others can import its `App` type without a build step:
 has its own folder inside the workspace and its own port. `broker` (`'postgres'` by default, or
 `'nats'`) is read by the messaging support that comes later.
 
+Start one with the CLI: `tmn new system library-system`, then `tmn gen service catalog` for each
+service, `bun install` at the root, and `tmn dev --all` to run them all with one log. See
+[the CLI guide](./cli.md#a-system-of-services-tmn-new-system-tmn-gen-service-tmn-dev-all-tmn-doctor-system).
+
 ## A service is an app with a name
 
 ```ts include=snippets/microservices/catalog.ts#app
