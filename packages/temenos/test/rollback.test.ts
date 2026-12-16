@@ -40,23 +40,35 @@ const bunSql = definePlugin({
 const app = createApp({ logger: { level: 'silent' } })
   .use(bunSql)
   .use(
-    routes('/members', { public: true }).post(
-      '/',
-      async ({ body }) => {
-        // a normal service write, through the wrapped db and inside a transaction
-        await transaction(async () => {
+    routes('/members', { public: true })
+      .post(
+        '/',
+        async ({ body }) => {
+          // a normal service write, through the wrapped db and inside a transaction
+          await transaction(async () => {
+            await db.insert(body.name)
+          })
+          return { ok: true }
+        },
+        { body: t.Object({ name: t.String() }) },
+      )
+      // a write outside transaction(): it joins the test transaction directly
+      .post(
+        '/plain',
+        async ({ body }) => {
           await db.insert(body.name)
-        })
-        return { ok: true }
-      },
-      { body: t.Object({ name: t.String() }) },
-    ),
+          return { ok: true }
+        },
+        { body: t.Object({ name: t.String() }) },
+      )
+      .get('/count', async () => ({ count: await db.count() })),
   )
 
 describe.skipIf(!reachable)('testApp({ database: "rollback" })', () => {
   beforeAll(async () => {
     await client`drop table if exists rb_members`
-    await client`create table rb_members (id serial primary key, name text not null)`
+    await client`create table rb_members (id serial primary key, name text not null unique)`
+    // name is unique: a second insert of the same name fails in the database, as a real conflict does
   })
   afterAll(async () => {
     if (reachable) await client`drop table if exists rb_members`
@@ -77,6 +89,45 @@ describe.skipIf(!reachable)('testApp({ database: "rollback" })', () => {
       await t1.client.members.post({ name })
       await t1.stop()
     }
+    expect(await raw.count()).toBe(0)
+  })
+
+  it('a failed statement fails only its own request', async () => {
+    const t1 = testApp(app, { database: 'rollback' })
+    expect((await t1.client.members.plain.post({ name: 'Cy' })).status).toBe(201)
+    // a unique violation outside transaction(): Postgres aborts the transaction it ran in
+    expect((await t1.client.members.plain.post({ name: 'Cy' })).status).toBe(500)
+    // the requests after it still work, and see what the earlier ones wrote
+    expect((await t1.client.members.plain.post({ name: 'Dee' })).status).toBe(201)
+    expect((await t1.client.members.post({ name: 'Eve' })).status).toBe(201)
+    expect((await t1.client.members.count.get()).data).toEqual({ count: 3 })
+    // so does the test body, which joins the same transaction
+    expect(await db.count()).toBe(3)
+    await t1.stop()
+    expect(await raw.count()).toBe(0)
+  })
+
+  it('a failed statement inside transaction() fails only its own request', async () => {
+    const t1 = testApp(app, { database: 'rollback' })
+    expect((await t1.client.members.post({ name: 'Flo' })).status).toBe(201)
+    expect((await t1.client.members.post({ name: 'Flo' })).status).toBe(500)
+    expect((await t1.client.members.post({ name: 'Gus' })).status).toBe(201)
+    expect((await t1.client.members.count.get()).data).toEqual({ count: 2 })
+    await t1.stop()
+    expect(await raw.count()).toBe(0)
+  })
+
+  it('requests sent at the same time each get their own savepoint', async () => {
+    const t1 = testApp(app, { database: 'rollback' })
+    const statuses = await Promise.all(
+      ['Hal', 'Hal', 'Ida', 'Hal', 'Jo'].map(
+        async (name) => (await t1.client.members.plain.post({ name })).status,
+      ),
+    )
+    expect(statuses.filter((s) => s === 201)).toHaveLength(3)
+    expect(statuses.filter((s) => s === 500)).toHaveLength(2)
+    expect((await t1.client.members.count.get()).data).toEqual({ count: 3 })
+    await t1.stop()
     expect(await raw.count()).toBe(0)
   })
 

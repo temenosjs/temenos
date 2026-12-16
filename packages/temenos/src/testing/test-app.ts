@@ -177,8 +177,15 @@ export function testApp<const App extends AnyElysia>(
     rollback.enter()
   }
 
+  // in rollback mode each request runs in a savepoint of its own, ended before the response returns
+  const send = (request: Request): Promise<Response> => {
+    const open = registry.testTransaction
+    return open ? open.send(() => app.handle(request)) : app.handle(request)
+  }
+  const target = Object.create(app, { handle: { value: send } }) as App
+
   const clientFor = (user?: TestUser): TestClient<App> =>
-    treaty<App>(app, {
+    treaty<App>(target, {
       headers: user ? { [USER_HEADER]: JSON.stringify(toUser(user)) } : {},
     }) as TestClient<App>
 
@@ -188,7 +195,7 @@ export function testApp<const App extends AnyElysia>(
     request(path, { user, headers, ...init } = {}) {
       const merged = new Headers(headers)
       if (user) merged.set(USER_HEADER, JSON.stringify(toUser(user)))
-      return app.handle(new Request(`http://localhost${path}`, { ...init, headers: merged }))
+      return send(new Request(`http://localhost${path}`, { ...init, headers: merged }))
     },
     ...fakes,
     events: { flush: () => settleEvents(registry) },

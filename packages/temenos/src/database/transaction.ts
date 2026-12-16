@@ -122,7 +122,7 @@ function cancelled(): RequestTimeoutException {
  * Savepoints of one transaction share its connection; run at the same time, a rollback of one
  * silently undoes the others (verified on Postgres). So nested transactions take turns.
  */
-function queued<T>(outer: object, start: () => Promise<T>): Promise<T> {
+export function queued<T>(outer: object, start: () => Promise<T>): Promise<T> {
   const previous = turns.get(outer) ?? Promise.resolve()
   const mine = previous.then(start)
   turns.set(

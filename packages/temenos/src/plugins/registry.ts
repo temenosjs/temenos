@@ -32,8 +32,12 @@ export interface Registry {
    */
   testTransaction?:
     | {
-        /** Puts the open transaction into the request's context. */
+        /** Puts the open transaction into the context of a job run or listener. */
         attach(context: RequestContext): Promise<void>
+        /** Puts the open transaction into a request's context; inside `send` it gets a savepoint. */
+        attachRequest(context: RequestContext): Promise<void>
+        /** Sends a request of the test: it runs in a savepoint that ends before this resolves. */
+        send<T>(request: () => Promise<T>): Promise<T>
         /** Opens it now, starting the plugins first (`testApp().ready()`). */
         ready(startPlugins: () => Promise<void>): Promise<void>
         /** Enters a context for the test body itself; called from `testApp()`. */

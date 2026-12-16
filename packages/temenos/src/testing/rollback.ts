@@ -1,10 +1,22 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { enterContext, generateRequestId, type RequestContext } from '../context'
 import { rawClient } from '../database/database'
-import { Database } from '../plugins/contracts'
+import { queued } from '../database/transaction'
+import { Database, type DatabaseProvider } from '../plugins/contracts'
 import { getProvider, type Registry } from '../plugins/registry'
 
 /** Thrown to roll the test transaction back; never leaves this module. */
 const ROLLBACK = Symbol('temenos.rollback')
+
+/**
+ * A request the test sent through `testApp()`: which test transaction it belongs to, and, once its
+ * context joined that transaction, how to end the savepoint it runs in.
+ */
+interface RequestScope {
+  owner: object
+  end?: () => Promise<void>
+}
+const requestScope = new AsyncLocalStorage<RequestScope>()
 
 /**
  * Opens one transaction on the app's database and keeps it open. Every request of the app joins
@@ -22,6 +34,8 @@ export function openRollback(registry: Registry): NonNullable<Registry['testTran
   const open = new Map<object, unknown>()
   let opening: Promise<void> | undefined
   let close = async () => {}
+  /** The provider, its client and the open transaction's handle, once it is open. */
+  let current: { provider: DatabaseProvider; client: object; tx: unknown } | undefined
 
   const begin = () => {
     const provider = getProvider(registry, Database)
@@ -47,6 +61,7 @@ export function openRollback(registry: Registry): NonNullable<Registry['testTran
     const running = provider
       .transaction(async (tx) => {
         open.set(client, tx)
+        current = { provider, client, tx }
         ready()
         await finished
         throw ROLLBACK
@@ -62,6 +77,7 @@ export function openRollback(registry: Registry): NonNullable<Registry['testTran
 
     close = async () => {
       open.clear()
+      current = undefined
       release()
       await running
     }
@@ -74,12 +90,63 @@ export function openRollback(registry: Registry): NonNullable<Registry['testTran
     return context
   }
 
-  return {
-    /** The map is shared, so a request joins whether or not the transaction is open yet. */
+  /**
+   * Opens a savepoint for one request and waits until it is open. Postgres aborts a whole
+   * transaction when one statement in it fails; inside a savepoint only the savepoint is aborted,
+   * and ending it undoes just that, so one failed request cannot break the requests after it.
+   * Savepoints of one transaction take turns (see `transaction()`), so requests sent at the same
+   * time run one after another.
+   */
+  const openSavepoint = (context: RequestContext, scope: RequestScope) => {
+    if (!current) return Promise.resolve()
+    const { provider, client, tx } = current
+    let release!: () => void
+    const finished = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    return new Promise<void>((resolve, reject) => {
+      const start = () =>
+        provider.transaction(async (savepoint) => {
+          const joined = new Map(open)
+          joined.set(client, savepoint)
+          context.tx = joined
+          resolve()
+          await finished
+        }, tx)
+      const running = typeof tx === 'object' && tx !== null ? queued(tx, start) : start()
+      // a failure before the savepoint opened fails the request; one after is the request's own
+      // failed statement (releasing an aborted savepoint fails, and the provider rolls back to it)
+      running.catch(reject)
+      scope.end = async () => {
+        release()
+        await running.catch(() => {})
+      }
+    })
+  }
+
+  const handle: NonNullable<Registry['testTransaction']> = {
+    /** The map is shared, so work joins whether or not the transaction is open yet. */
     async attach(context: RequestContext) {
       context.tx = open
       opening ??= begin()
       await opening
+    },
+    /** A request: sent through `testApp()`, it runs in a savepoint of its own; otherwise as `attach`. */
+    async attachRequest(context: RequestContext) {
+      context.tx = open
+      opening ??= begin()
+      await opening
+      const scope = requestScope.getStore()
+      if (scope?.owner === handle && !scope.end) await openSavepoint(context, scope)
+    },
+    async send<T>(request: () => Promise<T>): Promise<T> {
+      const scope: RequestScope = { owner: handle }
+      try {
+        return await requestScope.run(scope, request)
+      } finally {
+        // ended before the response reaches the test, so the test's next statement sees a usable transaction
+        await scope.end?.()
+      }
     },
     async ready(startPlugins: () => Promise<void>) {
       await startPlugins()
@@ -90,4 +157,5 @@ export function openRollback(registry: Registry): NonNullable<Registry['testTran
     enter: enterRollbackContext,
     close: () => close(),
   }
+  return handle
 }

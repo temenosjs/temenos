@@ -51,6 +51,11 @@ stops, so tests never see each other's rows and nothing has to be cleaned up.
 opens it early and joins the test body too, so factories and seeds are rolled back with everything
 else. Without it a factory called before the first request commits for real — and nothing warns you.
 
+**A failed request undoes only itself.** Each request sent with `t.client` or `t.request()` runs in a
+savepoint of the test transaction. When one of its SQL statements fails (a unique column, a foreign
+key), that request's writes are undone and the test and the requests after it carry on with
+everything else. Requests sent at the same time take turns.
+
 **Create the app in the test body.** `testApp()` joins the code that called it to the transaction, and `ready()` joins
 the code that awaits it. Inside an `async` helper function that is the helper, not your test, so a query or a job
 handler you run from the test would not see the rows the requests made. Call `testApp()` and `await t.ready()` in the
