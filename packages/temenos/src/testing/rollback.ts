@@ -104,10 +104,13 @@ export function openRollback(registry: Registry): NonNullable<Registry['testTran
     const finished = new Promise<void>((resolve) => {
       release = resolve
     })
+    // The request's own map: work it started that runs on after its response (events delivered
+    // after commit, a file confirmed) still holds it, so ending the savepoint points it back at the
+    // test transaction instead of leaving it on a savepoint that no longer exists.
+    const joined = new Map(open)
     return new Promise<void>((resolve, reject) => {
       const start = () =>
         provider.transaction(async (savepoint) => {
-          const joined = new Map(open)
           joined.set(client, savepoint)
           context.tx = joined
           resolve()
@@ -118,6 +121,7 @@ export function openRollback(registry: Registry): NonNullable<Registry['testTran
       // failed statement (releasing an aborted savepoint fails, and the provider rolls back to it)
       running.catch(reject)
       scope.end = async () => {
+        joined.set(client, tx)
         release()
         await running.catch(() => {})
       }
