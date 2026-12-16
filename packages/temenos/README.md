@@ -114,6 +114,7 @@ one contract, so you can swap it for another provider of the same contract.
 | Data | `@temenosjs/drizzle`, `@temenosjs/prisma`, `@temenosjs/kysely`, `@temenosjs/mongodb` |
 | Auth | `@temenosjs/better-auth`, `@temenosjs/api-keys`, `@temenosjs/oauth`, `@temenosjs/jwt` |
 | Queue | `@temenosjs/pg-boss`, `@temenosjs/bullmq`, `@temenosjs/sqs`, `@temenosjs/rabbitmq` |
+| Broker (events between services) | `@temenosjs/broker-postgres` |
 | Cache | `@temenosjs/cloudflare-kv`, `@temenosjs/memcached`, `@temenosjs/redis` |
 | Mail | `@temenosjs/resend`, `@temenosjs/smtp` |
 | SMS | `@temenosjs/twilio`, `@temenosjs/msg91` |

@@ -14,6 +14,7 @@
     "../../plugins/api-keys/src/index.ts",
     "../../plugins/azure-blob/src/index.ts",
     "../../plugins/better-auth/src/index.ts",
+    "../../plugins/broker-postgres/src/index.ts",
     "../../plugins/bullmq/src/index.ts",
     "../../plugins/cloudflare-kv/src/index.ts",
     "../../plugins/drizzle/src/index.ts",

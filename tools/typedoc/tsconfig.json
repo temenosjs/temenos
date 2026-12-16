@@ -16,6 +16,7 @@
       "@temenosjs/api-keys": ["../../plugins/api-keys/src/index.ts"],
       "@temenosjs/azure-blob": ["../../plugins/azure-blob/src/index.ts"],
       "@temenosjs/better-auth": ["../../plugins/better-auth/src/index.ts"],
+      "@temenosjs/broker-postgres": ["../../plugins/broker-postgres/src/index.ts"],
       "@temenosjs/bullmq": ["../../plugins/bullmq/src/index.ts"],
       "@temenosjs/cloudflare-kv": ["../../plugins/cloudflare-kv/src/index.ts"],
       "@temenosjs/drizzle": ["../../plugins/drizzle/src/index.ts"],
