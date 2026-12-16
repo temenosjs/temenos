@@ -54,8 +54,9 @@ echo "→ tmn new, from the packed CLI"
 mkdir "$OUT/cli"
 TEMENOS_TGZ=$(ls "$OUT"/tarballs/temenos-[0-9]*.tgz)
 printf '{ "private": true, "dependencies": { "temenos": "file:%s" } }\n' "$TEMENOS_TGZ" >"$OUT/cli/package.json"
-(cd "$OUT/cli" && bun install >/dev/null 2>&1)
-(cd "$OUT" && bun cli/node_modules/.bin/tmn new app --database postgres --auth jwt --queue none --cache redis --mail none --no-git --json | grep -q '"ok":true')
+(cd "$OUT/cli" && bun install >"$OUT/cli-install.log" 2>&1) || { cat "$OUT/cli-install.log"; exit 1; }
+(cd "$OUT" && bun cli/node_modules/.bin/tmn new app --database postgres --auth jwt --queue none --cache redis --mail none --no-git --json >"$OUT/new.json" 2>&1) || true
+grep -q '"ok":true' "$OUT/new.json" || { cat "$OUT/new.json"; exit 1; }
 APP="$OUT/app"
 tmn() { (cd "$APP" && bun "$OUT/cli/node_modules/.bin/tmn" "$@"); }
 tmn gen module fines --json | grep -q '"ok":true'
