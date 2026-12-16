@@ -136,7 +136,7 @@
 .vp-doc .command-index a {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 8px;
   padding: 14px 16px;
   border: 1px solid var(--t-border);
   border-radius: 14px;
@@ -154,8 +154,10 @@
 }
 .vp-doc .command-index code {
   align-self: flex-start;
-  padding: 0;
-  background: none;
+  padding: 3px 9px;
+  border: 1px solid var(--t-border);
+  border-radius: 6px;
+  background: var(--t-accent-bg);
   color: var(--t-accent);
   font-size: 14px;
   font-weight: 600;
@@ -219,6 +221,7 @@
 }
 .api-page .vp-doc h2 + ul li > a code {
   padding: 0;
+  border: 0;
   background: none;
 }
 
