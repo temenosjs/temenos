@@ -14,6 +14,7 @@ import { PLUGINS } from '../../packages/temenos/src/cli/plugins'
 import { defaultCode } from '../../packages/temenos/src/errors/http-exception'
 import { REASON_PHRASES } from '../../packages/temenos/src/errors/http-status'
 import { CONTRACTS, monogram } from '../.vitepress/theme/contracts'
+import { tileHtml } from '../.vitepress/theme/logos'
 import { changelogMarkdown, type Pending } from './changelog'
 
 const root = join(import.meta.dir, '..', '..')
@@ -130,7 +131,7 @@ async function apiIndex(modules: string[]) {
         .map((m) => {
           const short = m.replace('@temenosjs/', '')
           const note = m === p.package ? p.summary : `Subpath export of ${p.package}`
-          return `<a class="api-module" href="${link(m)}" style="--h:${c.hue}"><span class="plugin-tile" aria-hidden="true">${monogram(p.name)}</span><span><span class="api-module-name">${short}</span><span class="api-module-note">${inline(note)}</span></span></a>`
+          return `<a class="api-module" href="${link(m)}" style="--h:${c.hue}">${tileHtml(p.name, c.hue, monogram(p.name))}<span><span class="api-module-name">${short}</span><span class="api-module-note">${inline(note)}</span></span></a>`
         }),
     )
     return cards.length
