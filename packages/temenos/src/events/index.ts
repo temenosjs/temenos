@@ -104,7 +104,7 @@ export function emit<const Schema extends TSchema>(
       `emit(${definition.name}): the data does not match the event's schema (${messageOf(definition.schema, data)}). Event data is JSON, so dates must be ISO strings.`,
     )
   }
-  // an event other services subscribe to goes to the broker, through the outbox (ADR-107)
+  // an event other services subscribe to goes to the broker, through the outbox (ADR-108)
   if (definition.version !== undefined && brokerOf(registry)) {
     const entry = brokerEntry(registry, definition, data, context)
     if (context.outbox) context.outbox.push(entry)

@@ -1,5 +1,6 @@
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
+import { openAPI } from 'better-auth/plugins'
 import { env } from '../config/env'
 import { db } from '../database/db'
 import * as schema from './schema'
@@ -21,4 +22,6 @@ export const auth = betterAuth({
   user: { additionalFields: { role: { type: 'string', defaultValue: 'member', input: false } } },
   secret: env.BETTER_AUTH_SECRET,
   baseURL: env.BETTER_AUTH_URL,
+  // lists Better Auth's sign-in, sign-up and session routes in the app's /docs
+  plugins: [openAPI({ disableDefaultReference: true })],
 })

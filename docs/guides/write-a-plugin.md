@@ -20,6 +20,9 @@ bun test
 | A provider of a contract (`Mail`, `Sms`, `Cache`, ...) | Set `provides`, and call `provide(Contract, implementation)` in `setup` ([Providing a contract](/guides/plugins#providing-a-contract)) |
 | A feature with routes | Set `routes` to a function of the options, and keep a `prefix` option so users can move them |
 | An addition to the CLI | Set `commands` with `defineCommand` ([Commands a plugin adds](/guides/cli)) |
+| A library that serves its own routes behind one handler | Hide the catch-all route with `detail: { hide: true }` and set `openapi` to return its OpenAPI `paths`, `components` and `tags`, so `/docs` lists the real routes |
+
+`openapi` receives the resolved options (use the `prefix` in the paths), runs once when `/docs/json` is first asked for and never when the docs are off. Paths, components and tags the app already documents win; a hook that throws is logged and left out.
 
 Read secrets from `env` with `secret: true`, never from options, so they are checked at startup and kept out of logs. Name the package `temenos-plugin-<name>` so people can find it.
 

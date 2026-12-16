@@ -76,6 +76,7 @@ export interface BetterAuthInstance {
             user: unknown;
             session: unknown;
         } | null>;
+        generateOpenAPISchema?: () => Promise<unknown>;
     };
     handler(request: Request): Promise<Response>;
 }

@@ -149,7 +149,7 @@ What the framework does underneath:
   event; it holds for writes the application serializes per key.*
 - **Envelope**: id, type, version, occurredAt, source service, requestId, trace context, actor.
 - Events not exported from `packages/contracts` stay in-process (module-internal events).
-  *M2 (ADR-107): the runtime knows a contract event by its `version` (`event(…, { version: 1 })`);
+  *M2 (ADR-108): the runtime knows a contract event by its `version` (`event(…, { version: 1 })`);
   it travels over the broker only in an app with a broker plugin. The outbox is the existing one
   (one `temenos.publish` row per message, relayed right after commit), and the inbox records each
   listener's handling in that listener's own transaction.*
@@ -434,10 +434,10 @@ Run early as research on 2026-12-14; results in `design/MICROSERVICES-M0.md`.
 rejected call without a service token, acting user visible in the callee.
 
 **M2 — Broker, outbox, inbox**
-- [x] Broker contract + contract suite; in-memory broker for tests (ADR-107)
+- [x] Broker contract + contract suite; in-memory broker for tests (ADR-108)
 - [ ] `@temenosjs/broker-postgres`, then `@temenosjs/nats`
-- [ ] Outbox table + relay; inbox de-duplication; retries; DLQ; envelope; ordering keys *(done in core, ADR-107: the ADR-046 outbox relays to the broker, `inboxTable()`; ordering keys still open)*
-- [x] `emit`/`on` routed to the broker for events exported from contracts (marked by `event(…, { version })`, ADR-107)
+- [ ] Outbox table + relay; inbox de-duplication; retries; DLQ; envelope; ordering keys *(done in core, ADR-108: the ADR-046 outbox relays to the broker, `inboxTable()`; ordering keys still open)*
+- [x] `emit`/`on` routed to the broker for events exported from contracts (marked by `event(…, { version })`, ADR-108)
 - [ ] `tmn dlq …`; metrics: outbox lag, consumer lag, DLQ size
 **Exit:** no publish on rollback; duplicate delivery handled once; broker outage loses nothing;
 poison message lands in DLQ and can be retried; both brokers pass the contract suite.

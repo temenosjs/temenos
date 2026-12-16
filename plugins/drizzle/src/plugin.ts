@@ -38,7 +38,7 @@ export interface DrizzleOptions {
   outbox?: OutboxTable
   /**
    * The table made by `inboxTable()`. With it, a message from a broker is recorded in the same
-   * transaction as its listener's writes, so a message delivered twice runs once (ADR-107).
+   * transaction as its listener's writes, so a message delivered twice runs once (ADR-108).
    */
   inbox?: InboxTable
   /**

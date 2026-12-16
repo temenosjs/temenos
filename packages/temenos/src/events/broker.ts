@@ -21,7 +21,7 @@ import { injectTrace, traced } from '../tracing'
 import { eventsOf, type Listener, startRelay } from './engine'
 import type { EventDefinition } from './index'
 
-/** Delivery settings of events that cross services (ADR-107). The numbers are the owner's (§19). */
+/** Delivery settings of events that cross services (ADR-108). The numbers are the owner's (§19). */
 export const BROKER = {
   /** Deliveries of a message to a group before it goes to the dead-letter queue. */
   attempts: 5,

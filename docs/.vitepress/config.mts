@@ -2,12 +2,13 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import { type DefaultTheme, defineConfig } from 'vitepress'
-import { PLUGINS } from '../../packages/temenos/src/cli/plugins'
+import { PLUGINS, TOOLS } from '../../packages/temenos/src/cli/plugins'
 import { codeTheme } from './code-theme'
 import { GROUPS, SIDEBAR_LABELS } from './guides'
 import { includeSnippets } from './include'
 import { literalInlineCode, placePageMeta, wrapTables } from './markdown'
 import { CONTRACTS, monogram } from './theme/contracts'
+import { tileHtml } from './theme/logos'
 
 const docs = resolve(import.meta.dirname, '..')
 const REPO = 'https://github.com/temenosjs/temenos'
@@ -90,7 +91,7 @@ function apiSidebar(): DefaultTheme.SidebarItem[] {
     const pkg = name.split('/')[0] ?? name
     const hue =
       CONTRACTS.find((c) => c.id === PLUGINS.find((p) => p.name === pkg)?.provides)?.hue ?? 228
-    return `<span class="plugin-tile" style="--h:${hue}" aria-hidden="true">${monogram(pkg)}</span>${name}`
+    return `${tileHtml(pkg, hue, monogram(pkg))}${name}`
   }
   const order = (name: string) => {
     const pkg = name.split('/')[0]
@@ -136,7 +137,7 @@ function pluginSidebar(): DefaultTheme.SidebarItem[] {
   for (const { id, label, hue } of CONTRACTS) {
     // the sidebar renders text as HTML: a tinted tile, then the plugin's short name
     const items = PLUGINS.filter((p) => p.provides === id).map((p) => ({
-      text: `<span class="plugin-tile" style="--h:${hue}" aria-hidden="true">${monogram(p.name)}</span>${p.name}`,
+      text: `${tileHtml(p.name, hue, monogram(p.name))}${p.name}`,
       link: `/reference/plugins/${p.name}`,
     }))
     if (items.length) byContract.set(label, items)
@@ -144,6 +145,13 @@ function pluginSidebar(): DefaultTheme.SidebarItem[] {
   return [
     { text: 'Official plugins', items: [{ text: 'All plugins', link: '/reference/plugins' }] },
     ...[...byContract].map(([text, items]) => ({ text, items })),
+    {
+      text: 'Development tools',
+      items: TOOLS.map((t) => ({
+        text: `<span class="plugin-tile" style="--h:290" aria-hidden="true">${monogram(t.name)}</span>${t.name}`,
+        link: `/reference/plugins/${t.name}`,
+      })),
+    },
   ]
 }
 

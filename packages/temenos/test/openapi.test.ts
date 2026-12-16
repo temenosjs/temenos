@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
+import { Elysia } from 'elysia'
 import * as z from 'zod'
-import { createApp, errors, routes, t } from '../src'
+import { createApp, definePlugin, errors, routes, t } from '../src'
 import { Email, Phone } from '../src/schemas'
 
 // biome-ignore lint/suspicious/noExplicitAny: test helper reads arbitrary JSON
@@ -171,5 +172,79 @@ describe('docs options', () => {
     const [da, db] = [await spec(a), await spec(b)]
     expect([da.info.title, Object.keys(da.paths)]).toEqual(['A', ['/a']])
     expect([db.info.title, Object.keys(db.paths)]).toEqual(['B', ['/b']])
+  })
+})
+
+describe('plugin additions (definePlugin openapi)', () => {
+  // a plugin that serves a library's own routes behind one catch-all, like an auth library
+  const catalog = (calls: { n: number }) =>
+    definePlugin({
+      name: 'catalog-sync',
+      options: t.Object({ prefix: t.String({ default: '/sync' }) }),
+      routes: (o) =>
+        new Elysia({ prefix: o.prefix }).all('/*', () => 'ok', { detail: { hide: true } }),
+      openapi: async (o) => {
+        calls.n++
+        return {
+          paths: {
+            [`${o.prefix}/books`]: { post: { tags: ['Sync'], operationId: 'syncBooks' } },
+            '/loans': { get: { operationId: 'replaced' }, put: { operationId: 'putLoans' } },
+          },
+          components: {
+            schemas: { SyncedBook: { type: 'object' } },
+            securitySchemes: { bearerAuth: { type: 'apiKey' }, syncKey: { type: 'apiKey' } },
+          },
+          tags: [{ name: 'Sync', description: 'Catalogue sync' }],
+        }
+      },
+    })
+
+  it("adds the plugin's paths, components and tags; what the app has wins", async () => {
+    const calls = { n: 0 }
+    const a = createApp({ docs: { enabled: true } })
+      .use(loans)
+      .use(catalog(calls)())
+    const doc = await spec(a)
+    expect(doc.paths['/sync/*']).toBeUndefined()
+    expect(doc.paths['/sync/books'].post).toMatchObject({
+      tags: ['Sync'],
+      operationId: 'syncBooks',
+    })
+    // an existing method is kept, a new one on the same path is added
+    expect(doc.paths['/loans'].get.operationId).not.toBe('replaced')
+    expect(doc.paths['/loans'].put.operationId).toBe('putLoans')
+    expect(doc.components.schemas.SyncedBook).toEqual({ type: 'object' })
+    expect(doc.components.securitySchemes.bearerAuth).toEqual({ type: 'http', scheme: 'bearer' })
+    expect(doc.components.securitySchemes.syncKey).toEqual({ type: 'apiKey' })
+    expect(doc.tags).toEqual([{ name: 'Sync', description: 'Catalogue sync' }])
+    await spec(a)
+    expect(calls.n).toBe(1)
+  })
+
+  it('uses the resolved options', async () => {
+    const a = createApp({ docs: { enabled: true } }).use(catalog({ n: 0 })({ prefix: '/feed' }))
+    expect(Object.keys((await spec(a)).paths)).toEqual(['/feed/books', '/loans'])
+  })
+
+  it('is not called when the docs are off', async () => {
+    const calls = { n: 0 }
+    const a = createApp({ docs: { enabled: false } }).use(catalog(calls)())
+    expect((await a.handle(new Request('http://localhost/docs/json'))).status).toBe(404)
+    expect(calls.n).toBe(0)
+  })
+
+  it('a plugin whose hook throws is left out; the rest of the reference still loads', async () => {
+    const broken = definePlugin({
+      name: 'broken-docs',
+      openapi: () => {
+        throw new Error('no schema')
+      },
+    })
+    const a = createApp({ docs: { enabled: true }, logger: { level: 'silent' } })
+      .use(broken())
+      .use(loans)
+    const res = await a.handle(new Request('http://localhost/docs/json'))
+    expect(res.status).toBe(200)
+    expect(Object.keys(((await res.json()) as Json).paths)).toContain('/loans/{id}')
   })
 })

@@ -65,6 +65,7 @@ export {
 } from './contracts'
 export {
   definePlugin,
+  type OpenAPIAdditions,
   type PluginContext,
   type PluginDefinition,
   type PluginMeta,

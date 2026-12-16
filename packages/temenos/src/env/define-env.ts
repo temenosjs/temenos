@@ -55,8 +55,11 @@ type AnySchema = Record<string | symbol, unknown>
 
 function problemFor(name: string, schema: AnySchema, raw: string, error: unknown): string {
   if (schema.secret === true) return `${name} is invalid (value hidden)`
-  const inner =
-    (error as { error?: { message?: string } }).error?.message ?? (error as Error).message
+  // a failed transform (t.Numeric with minimum, ...) wraps a validation error whose own message
+  // is a JSON report; its first problem is the readable part
+  const wrapped = (error as { error?: { valueError?: { message?: string }; message?: string } })
+    .error
+  const inner = wrapped?.valueError?.message ?? wrapped?.message ?? (error as Error).message
   return `${name} is invalid: ${inner} (got '${raw}')`
 }
 

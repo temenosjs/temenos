@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { withBase } from 'vitepress'
 import { computed, ref } from 'vue'
-import { CONTRACTS, monogram } from './contracts'
+import { CONTRACTS } from './contracts'
+import PluginTile from './PluginTile.vue'
 import { data as plugins } from './plugins.data'
 import { commands, toggle } from './stack'
 
@@ -144,7 +145,7 @@ async function copyTray() {
           :style="{ '--h': hue(p.provides) }"
         >
           <a class="catalog-card-link" :href="withBase(`/reference/plugins/${p.name}`)">
-            <span class="plugin-tile plugin-tile-lg" aria-hidden="true">{{ monogram(p.name) }}</span>
+            <PluginTile :name="p.name" :hue="hue(p.provides)" size="lg" />
             <span class="catalog-name">
               <strong>{{ p.name }}</strong>
               <small>{{ p.package }}</small>
@@ -180,6 +181,12 @@ async function copyTray() {
         </li>
       </ul>
     </section>
+
+    <p class="catalog-credits">
+      Service logos are trademarks of their owners, shown to name the service each plugin connects to.
+      Icons from <a href="https://simpleicons.org" target="_blank" rel="noreferrer">Simple Icons</a> (CC0);
+      the OpenTelemetry logo is CC BY 4.0, © The OpenTelemetry Authors.
+    </p>
 
     <aside v-if="chosen.length" class="catalog-tray" aria-label="Your stack">
       <div class="catalog-tray-head">

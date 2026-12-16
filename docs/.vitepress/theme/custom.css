@@ -517,3 +517,13 @@ pre {
     height: 24px;
   }
 }
+
+/* screenshots taken in both themes: show the one that matches */
+.dark .vp-doc img.light-only,
+html:not(.dark) .vp-doc img.dark-only {
+  display: none;
+}
+.vp-doc img.screenshot {
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 10px;
+}

@@ -181,7 +181,7 @@ describe('event() version', () => {
   })
 })
 
-describe('versioned events over a broker (ADR-107)', () => {
+describe('versioned events over a broker (ADR-108)', () => {
   it('publishes through the outbox after commit, with the envelope, and the other service handles it', async () => {
     const { broker, loans, notifications, settle } = await system()
     expect(await (await send(loans.app, '/loans?id=l-9')).text()).toBe('ok')

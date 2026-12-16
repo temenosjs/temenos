@@ -4,7 +4,17 @@ import { SQL } from 'bun'
 import { sql } from 'drizzle-orm'
 import { drizzle as drizzleClient } from 'drizzle-orm/bun-sql'
 import { drizzle as sqliteClient } from 'drizzle-orm/bun-sqlite'
-import { Broker, type BrokerMessage, createApp, database, emit, event, on, t, transaction } from 'temenos'
+import {
+  Broker,
+  type BrokerMessage,
+  createApp,
+  database,
+  emit,
+  event,
+  on,
+  t,
+  transaction,
+} from 'temenos'
 import { memoryBroker, testApp } from 'temenos/testing'
 import { drizzle, inboxTable, outboxTable } from '../src'
 import { inboxStore } from '../src/inbox'
