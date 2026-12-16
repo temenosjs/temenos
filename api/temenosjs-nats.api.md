@@ -52,7 +52,6 @@ response: {};
 
 // @public
 export interface NatsBroker extends BrokerProvider {
-    // (undocumented)
     backlog(options: {
         topic: string;
         group: string;
