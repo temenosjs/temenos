@@ -133,6 +133,10 @@ export function postgresBroker(sql: SQL, settings: PostgresBrokerSettings): Post
         await tx.unsafe(
           `create index if not exists deliveries_message_idx on ${s}.deliveries (message_id)`,
         )
+        // ordering keys (ADR-112): a delivery of a key waits for the earlier ones of that key
+        await tx.unsafe(`alter table ${s}.deliveries add column if not exists key text`)
+        await tx.unsafe(`create index if not exists deliveries_key_idx
+          on ${s}.deliveries (topic, grp, key, id) where dead_at is null and key is not null`)
       })
       listening = await sql.listen(channel, (topic) => wake(topic))
       pruneTimer = setInterval(() => void this.prune().catch(() => undefined), 10 * 60 * 1000)
@@ -167,17 +171,17 @@ export function postgresBroker(sql: SQL, settings: PostgresBrokerSettings): Post
              insert into ${s}.messages (id, topic, body) values ($1, $2, $3::jsonb)
              on conflict (id) do nothing
              returning id, topic)
-           insert into ${s}.deliveries (message_id, topic, grp)
-           select stored.id, stored.topic, sub.grp
+           insert into ${s}.deliveries (message_id, topic, grp, key)
+           select stored.id, stored.topic, sub.grp, $4::text
            from stored join ${s}.subscriptions sub on sub.topic = stored.topic`,
-          [message.id, message.topic, JSON.stringify(message)],
+          [message.id, message.topic, JSON.stringify(message), message.key ?? null],
         )
         // delivered on commit only
         await tx.unsafe('select pg_notify($1, $2)', [channel, message.topic])
       })
     },
 
-    async subscribe({ topic, group, prefetch }, handler): Promise<BrokerSubscription> {
+    async subscribe({ topic, group, prefetch, ordered }, handler): Promise<BrokerSubscription> {
       await sql.unsafe(
         `insert into ${s}.subscriptions (topic, grp) values ($1, $2) on conflict do nothing`,
         [topic, group],
@@ -194,6 +198,14 @@ export function postgresBroker(sql: SQL, settings: PostgresBrokerSettings): Post
       }
       set.add(signal)
 
+      // an ordered subscription takes only the oldest live delivery of each key
+      const headOfKey = ordered
+        ? `
+               and (key is null or not exists (
+                 select 1 from ${s}.deliveries e
+                 where e.topic = $1 and e.grp = $2 and e.key = deliveries.key
+                   and e.dead_at is null and e.id < deliveries.id))`
+        : ''
       const claim = async (n: number): Promise<Row[]> => {
         const rows = await sql.unsafe(
           // a lease that ran out (its instance crashed) counts as a failed attempt
@@ -204,7 +216,7 @@ export function postgresBroker(sql: SQL, settings: PostgresBrokerSettings): Post
              select id from ${s}.deliveries
              where topic = $1 and grp = $2 and dead_at is null
                and available_at <= clock_timestamp()
-               and (locked_until is null or locked_until < clock_timestamp())
+               and (locked_until is null or locked_until < clock_timestamp())${headOfKey}
              order by available_at, id
              limit $3
              for update skip locked)
@@ -281,6 +293,21 @@ export function postgresBroker(sql: SQL, settings: PostgresBrokerSettings): Post
 
     async ping() {
       await sql`select 1`
+    },
+
+    async backlog({ topic, group }) {
+      const rows = await sql.unsafe(
+        `select count(*)::int as n,
+           (extract(epoch from min(m.published_at)) * 1000)::float8 as oldest
+         from ${s}.deliveries d join ${s}.messages m on m.id = d.message_id
+         where d.topic = $1 and d.grp = $2 and d.dead_at is null`,
+        [topic, group],
+      )
+      const row = rows[0] as { n?: number; oldest?: number | null } | undefined
+      return {
+        pending: Number(row?.n ?? 0),
+        oldestAt: row?.oldest == null ? null : new Date(Number(row.oldest)),
+      }
     },
 
     deadLetters: {

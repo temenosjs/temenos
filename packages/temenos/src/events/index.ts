@@ -18,6 +18,11 @@ export interface EventDefinition<Schema extends TSchema = TSchema> {
    * With a broker plugin installed, it travels over the broker; without one it stays in-process.
    */
   readonly version?: number
+  /**
+   * The payload field whose value orders this event's messages (`event(…, { ordered })`): a service
+   * handles the messages of one value one at a time, in the order they were published.
+   */
+  readonly orderKey?: string
 }
 
 /** Options of `event()`. */
@@ -30,6 +35,34 @@ export interface EventOptions {
    * contracts package.
    */
   version?: number
+  /**
+   * Keeps the messages of one key in order (needs `version`). Each service handles the messages
+   * that share the key one at a time, in the order they were published; a message being retried
+   * holds back the later ones of its key, not the others. `true` uses the first field named `id`
+   * or ending in `Id` (`loanId`); a string names the field. Costs throughput, so use it only when
+   * a consumer needs the order (a status that moves `opened → returned`).
+   */
+  ordered?: boolean | string
+}
+
+/** The field that orders an event's messages: the one named, or the first `id`/`…Id` field. */
+function orderKeyOf(name: string, schema: TSchema, ordered: boolean | string): string {
+  const properties = (schema as { properties?: Record<string, TSchema> }).properties ?? {}
+  const fields = Object.keys(properties)
+  const field =
+    typeof ordered === 'string' ? ordered : fields.find((f) => f === 'id' || /[a-z0-9]Id$/.test(f))
+  if (!field) {
+    throw new TemenosConfigError(
+      `event('${name}'): ordered: true orders by the first field named 'id' or ending in 'Id', and the schema has none. Name the field: { ordered: 'memberId' }.`,
+    )
+  }
+  const type = (properties[field] as { type?: unknown } | undefined)?.type
+  if (type !== 'string' && type !== 'integer' && type !== 'number') {
+    throw new TemenosConfigError(
+      `event('${name}'): ordered by '${field}', which must be a string or number field of the schema${properties[field] ? '' : ' (it has no such field)'}.`,
+    )
+  }
+  return field
 }
 
 const NAME = /^[a-z][a-z0-9]*([.-][a-z0-9]+)*$/
@@ -45,6 +78,13 @@ const NAME = /^[a-z][a-z0-9]*([.-][a-z0-9]+)*$/
  *
  * // packages/contracts: an event other services subscribe to (over the broker)
  * export const LoanOpened = event('loans.loan-opened', t.Object({ loanId: t.String() }), { version: 1 })
+ *
+ * // each service handles the messages of one loan in order
+ * export const LoanStatusChanged = event(
+ *   'loans.loan-status-changed',
+ *   t.Object({ loanId: t.String(), status: t.String() }),
+ *   { version: 1, ordered: true },
+ * )
  */
 export function event<const Schema extends TSchema>(
   name: string,
@@ -56,14 +96,22 @@ export function event<const Schema extends TSchema>(
       `event('${name}'): the name must be lower-case words joined by dots or dashes, such as 'loan.created' or 'fine.paid'.`,
     )
   }
-  const { version } = options
-  if (version === undefined) return Object.freeze({ name, schema })
+  const { version, ordered } = options
+  if (version === undefined) {
+    if (ordered !== undefined && ordered !== false) {
+      throw new TemenosConfigError(
+        `event('${name}'): ordered needs a version. Order is kept between services, over the broker: event('${name}', schema, { version: 1, ordered: true }).`,
+      )
+    }
+    return Object.freeze({ name, schema })
+  }
   if (!Number.isInteger(version) || version < 1) {
     throw new TemenosConfigError(
       `event('${name}'): version must be a whole number from 1, got ${String(version)}.`,
     )
   }
-  return Object.freeze({ name, schema, version })
+  if (ordered === undefined || ordered === false) return Object.freeze({ name, schema, version })
+  return Object.freeze({ name, schema, version, orderKey: orderKeyOf(name, schema, ordered) })
 }
 
 const messageOf = (schema: TSchema, value: unknown): string =>

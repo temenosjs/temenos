@@ -79,6 +79,11 @@ export type JobRef = string | {
 //
 // @public
 export interface MemoryBroker extends BrokerProvider {
+    // Warning: (ae-forgotten-export) The symbol "Backlog" needs to be exported by the entry point index.d.ts
+    backlog(options: {
+        topic: string;
+        group: string;
+    }): Promise<Backlog>;
     down(): void;
     // Warning: (ae-forgotten-export) The symbol "BrokerMessage" needs to be exported by the entry point index.d.ts
     published(topic?: string): BrokerMessage[];

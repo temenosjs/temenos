@@ -170,6 +170,10 @@ describe.skipIf(!reachable)('@temenosjs/drizzle/mysql: outbox and files', () => 
     })
     await outbox.write(undefined, entry('e1'))
     await outbox.write(undefined, entry('e2'))
+    // the backlog for /metrics (ADR-112): both wait, the oldest a moment ago
+    const waiting = await outbox.backlog?.()
+    expect(waiting?.pending).toBe(2)
+    expect(Math.abs(Date.now() - (waiting?.oldestAt?.getTime() ?? 0))).toBeLessThan(60_000)
     const claimed = await outbox.claim({ names: ['loan.created'], limit: 10, leaseMs: 30_000 })
     expect(claimed.map((c) => c.id).sort()).toEqual(['e1', 'e2'])
     expect(claimed[0]).toMatchObject({ attempts: 1, done: [], requestId: 'r', userId: 'u' })
@@ -183,6 +187,7 @@ describe.skipIf(!reachable)('@temenosjs/drizzle/mysql: outbox and files', () => 
     expect(again[0]).toMatchObject({ id: 'e2', attempts: 2, done: ['a'] })
     await outbox.fail('e2', { done: ['a'], error: 'gave up' })
     expect(await outbox.claim({ names: ['loan.created'], limit: 10, leaseMs: 30_000 })).toEqual([])
+    expect(await outbox.backlog?.()).toEqual({ pending: 0, oldestAt: null })
   })
 
   it('stores an event with its data in one transaction, and rolls both back together', async () => {

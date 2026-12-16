@@ -38,6 +38,16 @@ export const BROKER = {
   memoryInboxSize: 100_000,
   /** A subscription that failed (broker down at start) is tried again after this long. */
   resubscribeMs: 5_000,
+  /**
+   * Longest wait of an ordered message for the one before it with the same key to reach the broker;
+   * after it, the message goes back to the outbox to keep its place (ADR-112).
+   */
+  orderWaitMs: 10_000,
+  /**
+   * How long an ordered message whose publish failed holds back the later ones of its key on this
+   * instance (renewed at each failure); past it, another instance is taken to have published it.
+   */
+  orderHoldMs: 120_000,
 } as const
 
 /** The outbox name of a message waiting to be published (its payload is the whole envelope). */
@@ -69,6 +79,18 @@ interface BrokerState {
   /** `/metrics` counters: published by topic, handled by topic and outcome. */
   readonly published: Map<string, number>
   readonly handled: Map<string, number>
+  /** Ordered publishing: the last place taken per topic and key, and the place of each message. */
+  readonly orderTails: Map<string, Promise<boolean>>
+  readonly orderSlots: Map<string, OrderSlot>
+  /** Ordered messages whose publish failed, per topic and key: later ones of the key wait for them. */
+  readonly unpublished: Map<string, Map<string, { occurredAt: string; until: number }>>
+}
+
+/** A message's place in the publishing order of its key. */
+interface OrderSlot {
+  /** Resolves true once the message before it reached the broker (false: it did not, yet). */
+  readonly previous: Promise<boolean>
+  settle(published: boolean): void
 }
 
 const states = new WeakMap<Registry, BrokerState>()
@@ -86,6 +108,9 @@ function brokerStateOf(registry: Registry): BrokerState {
       stopHooked: false,
       published: new Map(),
       handled: new Map(),
+      orderTails: new Map(),
+      orderSlots: new Map(),
+      unpublished: new Map(),
     }
     states.set(registry, state)
   }
@@ -109,23 +134,109 @@ function serviceNameOf(registry: Registry, what: string): string {
   return name
 }
 
+/**
+ * Takes the next place in the publishing order of a message's key. Places are taken when the
+ * emitting transaction commits (commit order), or when the relay hands the message over.
+ */
+const orderKeyOf = (message: BrokerMessage) => `${message.topic}\u0000${message.key}`
+
+function reserve(state: BrokerState, message: BrokerMessage): OrderSlot {
+  const existing = state.orderSlots.get(message.id)
+  if (existing) return existing
+  const key = orderKeyOf(message)
+  const previous = state.orderTails.get(key) ?? Promise.resolve(true)
+  let resolve: (published: boolean) => void = () => undefined
+  const result = new Promise<boolean>((r) => {
+    resolve = r
+  })
+  // a place whose message never comes (its delivery failed before publishing) frees the key
+  const timer = setTimeout(() => resolve(false), BROKER.orderWaitMs)
+  timer.unref?.()
+  const slot: OrderSlot = {
+    previous,
+    settle(published) {
+      clearTimeout(timer)
+      resolve(published)
+    },
+  }
+  state.orderTails.set(key, result)
+  state.orderSlots.set(message.id, slot)
+  void result.then(() => {
+    state.orderSlots.delete(message.id)
+    if (state.orderTails.get(key) === result) state.orderTails.delete(key)
+  })
+  return slot
+}
+
+/** Waits for `promise`, at most `ms`; resolves `fallback` after that. */
+const within = <T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> =>
+  new Promise<T>((resolve) => {
+    const timer = setTimeout(() => resolve(fallback), ms)
+    timer.unref?.()
+    void promise.then((value) => {
+      clearTimeout(timer)
+      resolve(value)
+    })
+  })
+
 /** Registers the outbox listener that hands waiting messages to the broker (once per app). */
 function ensurePublisher(registry: Registry): void {
   const state = brokerStateOf(registry)
   if (state.publisher) return
   state.publisher = true
+  const publish = async (message: BrokerMessage) => {
+    const provider = brokerOf(registry)
+    if (!provider) throw new Error('no Broker provider is installed to publish to')
+    await provider.publish(message)
+    count(state.published, message.topic)
+  }
   const listener: Listener = {
     key: 'broker',
     persistent: true,
     handler: (async (message: BrokerMessage) => {
-      const provider = brokerOf(registry)
-      if (!provider) throw new Error('no Broker provider is installed to publish to')
-      await provider.publish(message)
-      count(state.published, message.topic)
+      if (message.key === undefined) return publish(message)
+      // an ordered message waits for the one before it with the same key (ADR-112)
+      const slot = reserve(state, message)
+      const key = orderKeyOf(message)
+      let published = false
+      try {
+        // first the messages ahead of it in this instance, then any that failed to publish earlier
+        const ready = await within(slot.previous, BROKER.orderWaitMs, false)
+        const now = Date.now()
+        const earlier = [...(state.unpublished.get(key) ?? [])].some(
+          ([id, hold]) =>
+            id !== message.id && hold.until > now && hold.occurredAt < message.occurredAt,
+        )
+        if (!ready || earlier) {
+          throw new Error(
+            `an earlier message of ${message.type} with key '${message.key}' has not reached the broker yet; this one waits its turn`,
+          )
+        }
+        await publish(message)
+        published = true
+      } finally {
+        slot.settle(published)
+        const holds = state.unpublished.get(key) ?? new Map()
+        if (published) holds.delete(message.id)
+        else
+          holds.set(message.id, {
+            occurredAt: message.occurredAt,
+            until: Date.now() + BROKER.orderHoldMs,
+          })
+        for (const [id, hold] of holds) if (hold.until <= Date.now()) holds.delete(id)
+        if (holds.size > 0) state.unpublished.set(key, holds)
+        else state.unpublished.delete(key)
+      }
     }) as Listener['handler'],
   }
   const events = eventsOf(registry)
   events.listeners.set(PUBLISH_EVENT, [listener])
+  events.committed = (entries) => {
+    for (const entry of entries) {
+      const message = entry.payload as BrokerMessage
+      if (entry.name === PUBLISH_EVENT && message.key !== undefined) reserve(state, message)
+    }
+  }
   startRelay(registry)
 }
 
@@ -153,6 +264,9 @@ export function brokerEntry(
     actor: context.user?.id ?? null,
     headers: Object.fromEntries(headers),
     payload,
+    ...(definition.orderKey === undefined
+      ? {}
+      : { key: String((payload as Record<string, unknown>)[definition.orderKey]) }),
   }
   return {
     id: message.id,
@@ -193,7 +307,12 @@ export async function bindSubscriptions(registry: Registry): Promise<void> {
     try {
       const group = serviceNameOf(registry, `on(${definition.name})`)
       slot.subscription = await provider.subscribe(
-        { topic, group, prefetch: BROKER.prefetch },
+        {
+          topic,
+          group,
+          prefetch: BROKER.prefetch,
+          ...(definition.orderKey === undefined ? {} : { ordered: true }),
+        },
         (delivery) => consume(registry, definition, delivery),
       )
       if (events.stopped) await slot.subscription.close()
@@ -274,15 +393,35 @@ const count = (map: Map<string, number>, key: string) => {
 const escapeLabel = (value: string) =>
   value.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('\n', '\\n')
 
+const ageSeconds = (oldestAt: Date | null) =>
+  oldestAt ? Math.max(0, (Date.now() - oldestAt.getTime()) / 1000).toFixed(3) : '0'
+
 /**
- * The broker lines of `/metrics`: messages published and handled (by outcome) by this instance,
- * and the dead letters of this service. Empty for an app with no broker.
+ * The messaging lines of `/metrics`: the outbox backlog (when the database offers it), and with a
+ * broker, messages published and handled (by outcome) by this instance, this service's consumer
+ * backlog per topic and its dead letters (ADR-111, ADR-112). Empty when there is nothing to show.
  */
 export async function renderBrokerMetrics(registry: Registry): Promise<string> {
-  const provider = brokerOf(registry)
-  if (!provider) return ''
-  const state = brokerStateOf(registry)
   const out: string[] = []
+  const outbox = getProvider(registry, Database)?.outbox
+  if (outbox?.backlog) {
+    try {
+      const backlog = await outbox.backlog()
+      out.push('# HELP temenos_outbox_pending Events and messages stored and not delivered yet.')
+      out.push('# TYPE temenos_outbox_pending gauge')
+      out.push(`temenos_outbox_pending ${backlog.pending}`)
+      out.push(
+        '# HELP temenos_outbox_lag_seconds Age of the oldest event not delivered yet (0 when none waits).',
+      )
+      out.push('# TYPE temenos_outbox_lag_seconds gauge')
+      out.push(`temenos_outbox_lag_seconds ${ageSeconds(backlog.oldestAt)}`)
+    } catch (error) {
+      registry.logger.warn('could not read the outbox backlog for /metrics', { err: error })
+    }
+  }
+  const provider = brokerOf(registry)
+  if (!provider) return out.length > 0 ? `${out.join('\n')}\n` : ''
+  const state = brokerStateOf(registry)
   out.push('# HELP temenos_messages_published_total Messages this instance handed to the broker.')
   out.push('# TYPE temenos_messages_published_total counter')
   for (const [topic, n] of state.published)
@@ -298,6 +437,35 @@ export async function renderBrokerMetrics(registry: Registry): Promise<string> {
     )
   }
   const name = getAppConfig(registry.app).service.name
+  if (name && provider.backlog) {
+    const pending: string[] = []
+    const lag: string[] = []
+    for (const definition of state.definitions.values()) {
+      const topic = topicOf(definition)
+      try {
+        const backlog = await provider.backlog({ topic, group: name })
+        pending.push(`temenos_consumer_pending{topic="${escapeLabel(topic)}"} ${backlog.pending}`)
+        lag.push(
+          `temenos_consumer_lag_seconds{topic="${escapeLabel(topic)}"} ${ageSeconds(backlog.oldestAt)}`,
+        )
+      } catch (error) {
+        registry.logger.warn('could not read the consumer backlog for /metrics', {
+          topic,
+          err: error,
+        })
+      }
+    }
+    out.push(
+      '# HELP temenos_consumer_pending Messages waiting for this service on the broker, by topic.',
+    )
+    out.push('# TYPE temenos_consumer_pending gauge')
+    out.push(...pending)
+    out.push(
+      '# HELP temenos_consumer_lag_seconds Age of the oldest message waiting for this service, by topic (0 when none waits or the broker cannot tell).',
+    )
+    out.push('# TYPE temenos_consumer_lag_seconds gauge')
+    out.push(...lag)
+  }
   if (name) {
     try {
       const dead = await provider.deadLetters.count({ group: name })

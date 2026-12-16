@@ -166,6 +166,16 @@ export interface OutboxStore {
   ): Promise<void>
   /** Gives up on an event (a dead letter): kept for inspection, never claimed again. */
   fail(id: string, update: { done: readonly string[]; error: string }): Promise<void>
+  /** Events not delivered yet (dead letters not counted), for `/metrics`. */
+  backlog?(): Promise<Backlog>
+}
+
+/** Work waiting: how many, and since when (`null` when nothing waits or it is not known). */
+export interface Backlog {
+  /** How many are waiting. */
+  readonly pending: number
+  /** When the oldest of them was stored, or `null`. */
+  readonly oldestAt: Date | null
 }
 
 /**
@@ -512,6 +522,11 @@ export interface BrokerMessage {
   readonly headers: Readonly<Record<string, string>>
   /** The event data. */
   readonly payload: unknown
+  /**
+   * Set on a message of an ordered event (`event(…, { ordered: true })`): the value of its key
+   * field. An ordered subscription gets the messages of one key one at a time, in publish order.
+   */
+  readonly key?: string
 }
 
 /** One delivery of a message to a consumer group. */
@@ -571,11 +586,26 @@ export interface BrokerProvider {
    * `{ type: 'retry' }` after a short delay.
    */
   subscribe(
-    options: { topic: string; group: string; prefetch: number },
+    options: {
+      topic: string
+      group: string
+      prefetch: number
+      /**
+       * Deliver messages that share a `key` one at a time, in the order they were published: the
+       * next one waits until the one before is acked or dead, its retries included. Messages of
+       * other keys are not held back.
+       */
+      ordered?: boolean
+    },
     handler: (delivery: BrokerDelivery) => Promise<BrokerOutcome>,
   ): Promise<BrokerSubscription>
   /** Resolves when the broker answers; used by `/ready`. */
   ping(): Promise<void>
+  /**
+   * How far `group` is behind on `topic`: messages stored for it and not yet handled (dead letters
+   * not counted), and when the oldest was published when the broker knows. Read by `/metrics`.
+   */
+  backlog?(options: { topic: string; group: string }): Promise<Backlog>
   /** The dead-letter queue (`tmn dlq`). */
   readonly deadLetters: {
     /** Newest first. */

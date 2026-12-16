@@ -12,6 +12,15 @@ export const LoanOpened = event(
 )
 // #endregion contract
 
+// #region ordered
+// each service handles the messages of one loan one at a time, in the order they were published
+export const LoanStatusChanged = event(
+  'loans.loan-status-changed',
+  t.Object({ loanId: t.String(), status: t.Union([t.Literal('opened'), t.Literal('returned')]) }),
+  { version: 1, ordered: true }, // ordered by loanId, the first id field; or ordered: 'memberId'
+)
+// #endregion ordered
+
 // #region tables
 // src/database/schema.ts of each service
 export const outboxEvents = outboxTable()

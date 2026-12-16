@@ -1,4 +1,5 @@
 import type {
+  Backlog,
   BrokerDelivery,
   BrokerMessage,
   BrokerOutcome,
@@ -19,6 +20,8 @@ export interface MemoryBroker extends BrokerProvider {
   published(topic?: string): BrokerMessage[]
   /** Resolves once no delivery is running or waiting (redeliveries with a delay included). */
   settle(): Promise<void>
+  /** Messages waiting for `group` on `topic`, handed out or not. */
+  backlog(options: { topic: string; group: string }): Promise<Backlog>
   /** Makes `publish` and `ping` fail until `up()` (a broker outage). */
   down(): void
   /** Ends an outage started with `down()`. */
@@ -28,6 +31,8 @@ export interface MemoryBroker extends BrokerProvider {
 interface Pending {
   message: BrokerMessage
   attempt: number
+  /** When it was published, for `backlog`. */
+  at: number
 }
 
 interface Consumer {
@@ -42,6 +47,12 @@ interface Group {
   readonly queue: Pending[]
   readonly consumers: Consumer[]
   next: number
+  /** Deliver messages of one key one at a time (an ordered subscription). */
+  ordered: boolean
+  /** Keys with a message running or waiting to be redelivered (ordered groups). */
+  readonly held: Set<string>
+  /** Messages handed out and not settled yet, for `backlog`. */
+  readonly out: Set<Pending>
 }
 
 /**
@@ -77,7 +88,7 @@ export function memoryBroker(options: MemoryBrokerOptions = {}): MemoryBroker {
     }
     let group = groups.get(name)
     if (!group) {
-      group = { queue: [], consumers: [], next: 0 }
+      group = { queue: [], consumers: [], next: 0, ordered: false, held: new Set(), out: new Set() }
       groups.set(name, group)
     }
     return group
@@ -85,12 +96,32 @@ export function memoryBroker(options: MemoryBrokerOptions = {}): MemoryBroker {
 
   const copy = (message: BrokerMessage): BrokerMessage => JSON.parse(JSON.stringify(message))
 
+  /** The next message that may go out: in an ordered group, the first whose key is not held. */
+  const take = (group: Group): Pending | undefined => {
+    const at = group.ordered
+      ? group.queue.findIndex((p) => p.message.key === undefined || !group.held.has(p.message.key))
+      : group.queue.length > 0
+        ? 0
+        : -1
+    if (at < 0) return undefined
+    const [pending] = group.queue.splice(at, 1)
+    if (group.ordered && pending?.message.key !== undefined) group.held.add(pending.message.key)
+    return pending
+  }
+
+  const release = (group: Group, pending: Pending) => {
+    group.out.delete(pending)
+    if (pending.message.key !== undefined) group.held.delete(pending.message.key)
+  }
+
   const pump = (topic: string, name: string, group: Group) => {
     while (group.queue.length > 0) {
       const open = group.consumers.filter((c) => !c.closed && c.active < c.prefetch)
       if (open.length === 0) return
+      const pending = take(group)
+      if (!pending) return
       const consumer = open[group.next++ % open.length] as Consumer
-      const pending = group.queue.shift() as Pending
+      group.out.add(pending)
       consumer.active++
       const run = (async () => {
         let outcome: BrokerOutcome
@@ -103,16 +134,27 @@ export function memoryBroker(options: MemoryBrokerOptions = {}): MemoryBroker {
           outcome = { type: 'retry', delayMs: 100 }
         }
         if (outcome.type === 'retry') {
+          // an ordered key stays held while it waits, and goes back in front of its later messages
           const timer = setTimeout(
             () => {
               timers.delete(timer)
-              group.queue.push({ message: pending.message, attempt: pending.attempt + 1 })
+              release(group, pending)
+              const again = {
+                message: pending.message,
+                attempt: pending.attempt + 1,
+                at: pending.at,
+              }
+              if (group.ordered) group.queue.unshift(again)
+              else group.queue.push(again)
               pump(topic, name, group)
             },
             Math.max(0, outcome.delayMs),
           )
           timers.add(timer)
-        } else if (outcome.type === 'dead') {
+          return
+        }
+        release(group, pending)
+        if (outcome.type === 'dead') {
           const id = `${name}:${pending.message.id}`
           dead.set(id, {
             id,
@@ -158,12 +200,16 @@ export function memoryBroker(options: MemoryBrokerOptions = {}): MemoryBroker {
       const stored = copy(message)
       log.push(stored)
       for (const [name, group] of topics.get(message.topic) ?? []) {
-        group.queue.push({ message: stored, attempt: 1 })
+        group.queue.push({ message: stored, attempt: 1, at: Date.now() })
         pump(message.topic, name, group)
       }
     },
-    async subscribe({ topic, group: name, prefetch }, handler): Promise<BrokerSubscription> {
+    async subscribe(
+      { topic, group: name, prefetch, ordered },
+      handler,
+    ): Promise<BrokerSubscription> {
       const group = groupOf(topic, name)
+      if (ordered) group.ordered = true
       const consumer: Consumer = {
         handler,
         prefetch: Math.max(1, prefetch),
@@ -185,6 +231,15 @@ export function memoryBroker(options: MemoryBrokerOptions = {}): MemoryBroker {
     async ping() {
       if (isDown) throw new Error('memory broker is down')
     },
+    async backlog({ topic, group: name }) {
+      const group = topics.get(topic)?.get(name)
+      const waiting = group ? [...group.queue, ...group.out] : []
+      const oldest = Math.min(...waiting.map((p) => p.at))
+      return {
+        pending: waiting.length,
+        oldestAt: waiting.length > 0 ? new Date(oldest) : null,
+      }
+    },
     deadLetters: {
       async list(options = {}) {
         return deadList(options.group).slice(0, options.limit ?? 100)
@@ -197,7 +252,7 @@ export function memoryBroker(options: MemoryBrokerOptions = {}): MemoryBroker {
         if (!letter) return false
         dead.delete(id)
         const group = groupOf(letter.message.topic, letter.group)
-        group.queue.push({ message: letter.message, attempt: 1 })
+        group.queue.push({ message: letter.message, attempt: 1, at: Date.now() })
         pump(letter.message.topic, letter.group, group)
         return true
       },

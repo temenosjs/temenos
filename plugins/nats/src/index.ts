@@ -18,6 +18,11 @@ export interface NatsOptions {
   duplicateWindowSeconds?: number
   /** Seconds before a delivery with no outcome (a crashed instance) is delivered again. Default 60. */
   ackWaitSeconds?: number
+  /**
+   * Consumers per service of an ordered event (`event(…, { ordered: true })`), 1 to 64: each
+   * handles its share of the keys one message at a time. Default 8.
+   */
+  orderedPartitions?: number
 }
 
 interface State {
@@ -54,6 +59,7 @@ export const nats = definePlugin({
     retentionDays: t.Number({ default: 7, minimum: 1 }),
     duplicateWindowSeconds: t.Number({ default: 120, minimum: 1 }),
     ackWaitSeconds: t.Number({ default: 60, minimum: 1 }),
+    orderedPartitions: t.Integer({ default: 8, minimum: 1, maximum: 64 }),
   }),
   setup: ({ provide, options, env, app }) => {
     const servers = (options.servers ?? env.NATS_URL ?? 'nats://localhost:4222')
@@ -72,6 +78,7 @@ export const nats = definePlugin({
           retentionDays: options.retentionDays,
           duplicateWindowSeconds: options.duplicateWindowSeconds,
           ackWaitSeconds: options.ackWaitSeconds,
+          orderedPartitions: options.orderedPartitions,
         })
         await state.broker.start()
         return state.broker
@@ -86,6 +93,7 @@ export const nats = definePlugin({
       publish: async (message) => (await broker()).publish(message),
       subscribe: async (options, handler) => (await broker()).subscribe(options, handler),
       ping: async () => (await broker()).ping(),
+      backlog: async (o) => (await broker()).backlog(o),
       deadLetters: {
         list: async (o) => (await broker()).deadLetters.list(o),
         count: async (o) => (await broker()).deadLetters.count(o),

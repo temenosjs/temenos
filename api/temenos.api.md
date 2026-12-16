@@ -52,6 +52,14 @@ export interface AuthUser {
 }
 
 // @public
+export interface Backlog {
+    // (undocumented)
+    readonly oldestAt: Date | null;
+    // (undocumented)
+    readonly pending: number;
+}
+
+// @public
 export class BadGatewayException extends HttpException {
     constructor(message?: string, options?: HttpExceptionOptions);
 }
@@ -75,6 +83,7 @@ export interface BrokerMessage {
     readonly actor: string | null;
     readonly headers: Readonly<Record<string, string>>;
     readonly id: string;
+    readonly key?: string;
     readonly occurredAt: string;
     readonly payload: unknown;
     readonly requestId: string | null;
@@ -97,6 +106,10 @@ export type BrokerOutcome = {
 
 // @public
 export interface BrokerProvider {
+    backlog?(options: {
+        topic: string;
+        group: string;
+    }): Promise<Backlog>;
     readonly deadLetters: {
         list(options?: {
             group?: string;
@@ -114,6 +127,7 @@ export interface BrokerProvider {
         topic: string;
         group: string;
         prefetch: number;
+        ordered?: boolean;
     }, handler: (delivery: BrokerDelivery) => Promise<BrokerOutcome>): Promise<BrokerSubscription>;
 }
 
@@ -522,6 +536,7 @@ export { event_2 as event }
 export interface EventDefinition<Schema extends TSchema = TSchema> {
     // (undocumented)
     readonly name: string;
+    readonly orderKey?: string;
     // (undocumented)
     readonly schema: Schema;
     readonly version?: number;
@@ -529,6 +544,7 @@ export interface EventDefinition<Schema extends TSchema = TSchema> {
 
 // @public
 export interface EventOptions {
+    ordered?: boolean | string;
     version?: number;
 }
 
@@ -1106,6 +1122,7 @@ export interface OutboxEntry {
 
 // @public
 export interface OutboxStore {
+    backlog?(): Promise<Backlog>;
     claim(options: {
         names: readonly string[];
         limit: number;

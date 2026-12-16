@@ -100,6 +100,10 @@ describe.skipIf(!reachable)('the Postgres outbox', () => {
   it('retries later, remembers finished listeners, completes and dead-letters', async () => {
     await store.write(undefined, entry('a'))
     await store.write(undefined, entry('b'))
+    // the backlog for /metrics (ADR-112)
+    const waiting = await store.backlog?.()
+    expect(waiting?.pending).toBe(2)
+    expect(Math.abs(Date.now() - (waiting?.oldestAt?.getTime() ?? 0))).toBeLessThan(60_000)
     await store.claim({ names: ['loan.created'], limit: 5, leaseMs: 60_000 })
     await store.retry('a', {
       done: ['x'],
@@ -118,6 +122,7 @@ describe.skipIf(!reachable)('the Postgres outbox', () => {
     expect(await store.claim({ names: ['loan.created'], limit: 5, leaseMs: 60_000 })).toHaveLength(
       0,
     )
+    expect(await store.backlog?.()).toEqual({ pending: 0, oldestAt: null })
   })
 
   it('ignores events nobody in this app listens to', async () => {
