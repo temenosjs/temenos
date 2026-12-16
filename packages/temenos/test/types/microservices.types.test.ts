@@ -1,0 +1,45 @@
+import { expect, it } from 'bun:test'
+import type { AuthUser } from '../../src'
+import { routes } from '../../src'
+import { service } from '../../src/services'
+import { defineWorkspace } from '../../src/workspace'
+import type { App as CatalogApp } from '../fixtures/library-system/services/catalog/src/app'
+
+type IsAny<T> = 0 extends 1 & T ? true : false
+type Eq<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
+const ok = <T extends true>(_?: T) => {}
+
+async function typedCalls() {
+  const catalog = service<CatalogApp>('catalog')
+  const { data, error } = await catalog.books({ id: 'b1' }).get()
+  if (error) {
+    if (error.status === 404) ok<Eq<typeof error.value.code, 'NOT_FOUND'>>()
+    if (error.status === 410) ok<Eq<typeof error.value.code, 'WITHDRAWN'>>()
+    return
+  }
+  ok<Eq<IsAny<typeof data>, false>>()
+  ok<Eq<typeof data, { id: string; title: string; copies: number }>>()
+  // internal routes are in the type: other services call them
+  const reserved = await catalog.internal.books({ id: 'b1' }).reserve.post()
+  if (reserved.data) ok<Eq<typeof reserved.data.reservedFor, string | null>>()
+  // @ts-expect-error not a route of the catalog
+  await catalog.members.get()
+}
+
+routes('/internal/x', { internal: true }).get('/', ({ user }) => {
+  ok<Eq<typeof user, AuthUser | null>>()
+  return 'ok'
+})
+
+const workspace = defineWorkspace({
+  name: 'library-system',
+  services: {
+    catalog: { path: 'services/catalog', port: 3001 },
+    loans: { path: 'services/loans', port: 3002 },
+  },
+})
+ok<Eq<keyof typeof workspace.services, 'catalog' | 'loans'>>()
+
+it('type-checks (see tsc)', () => {
+  expect(typeof typedCalls).toBe('function')
+})

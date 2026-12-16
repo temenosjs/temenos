@@ -85,8 +85,14 @@ import type { App as CatalogApp } from '@library/catalog'
 const catalog = service<CatalogApp>('catalog')       // typed Eden client, URL from env/workspace
 
 const { data: book, error } = await catalog.books({ id: input.bookId }).get()
-if (error?.value.code === 'NOT_FOUND') throw LoanError.BOOK_NOT_FOUND()
+if (error?.status === 404) throw LoanError.BOOK_NOT_FOUND()   // error.value.code: 'NOT_FOUND'
+if (error) throw error                                          // → 503 (or 502 for a 4xx)
 ```
+
+*M1 (ADR-105): narrow by `status` first (Elysia types `422` with its own shape); no answer
+(timeout, unreachable, circuit open, bulkhead full) is a typed `503`/`504` error; a thrown
+`error` answers `503 SERVICE_UNAVAILABLE` or `502 BAD_GATEWAY`. Breaker and bulkhead are per
+client: make one client per service and share it.*
 
 `service(name)` gives, by default:
 - **Location**: `CATALOG_URL` env (validated at startup); in dev, from `temenos.workspace.ts`;
@@ -242,6 +248,10 @@ await BorrowSaga.start({ memberId, bookId })
 - **Service-to-service authentication**: each service has an identity; calls carry a short-lived
   signed token (audience = target service, expiry ≤ 5 min). Keys from env/secret store, rotation
   supported. Internal routes require it. mTLS supported when the platform provides it, not required.
+  *M1 (ADR-105): HS256 tokens (60 s) signed with one shared `SERVICE_SECRET`
+  (`SERVICE_SECRET_PREVIOUS` during rotation), in `x-service-token`; identity from
+  `createApp({ service: { name } })` or `SERVICE_NAME`; per-service asymmetric keys are an
+  additive option for M5.*
 - **Authorization stays with the data owner**: the service owning the data checks permissions;
   callers can't bypass it.
 - **Broker security**: per-service broker credentials, publish/subscribe permissions limited to

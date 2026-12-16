@@ -10,6 +10,8 @@
       "temenos/testing": ["../../packages/temenos/src/testing/index.ts"],
       "temenos/testing/contracts": ["../../packages/temenos/src/testing/contracts/index.ts"],
       "temenos/time": ["../../packages/temenos/src/time/index.ts"],
+      "temenos/services": ["../../packages/temenos/src/services/index.ts"],
+      "temenos/workspace": ["../../packages/temenos/src/workspace/index.ts"],
       "temenos/cli": ["../../packages/temenos/src/cli/index.ts"],
       "@temenosjs/api-keys": ["../../plugins/api-keys/src/index.ts"],
       "@temenosjs/azure-blob": ["../../plugins/azure-blob/src/index.ts"],

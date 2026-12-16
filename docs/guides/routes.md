@@ -42,6 +42,7 @@ Durations are a number of seconds or a string such as `'500ms'`, `'10s'`, `'5m'`
 | `errors` | Errors documented on every route of the module |
 | `tag` | OpenAPI tag. Default: the prefix capitalized (`/loans` gives `Loans`) |
 | `public` | Make the whole module public |
+| `internal` | Only other services of the system may call it, with a service token ([microservices](./microservices.md#internal-routes)). Hidden from the API reference |
 
 With `errors` set, Eden clients see the exact `code` values per status.
 

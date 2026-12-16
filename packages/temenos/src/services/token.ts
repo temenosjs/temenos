@@ -1,0 +1,135 @@
+import { createHmac, timingSafeEqual } from 'node:crypto'
+import { type AuthUser, type RequestContext, rootContext } from '../context'
+import { TemenosConfigError } from '../errors/config-error'
+import { registerSecretValue } from '../logger/redact'
+
+/** The header a service call carries its token in. */
+export const SERVICE_TOKEN_HEADER = 'x-service-token'
+/** How long a token is valid. Calls are short; a stolen token is useless soon after. */
+export const TOKEN_LIFETIME_SECONDS = 60
+/** The longest lifetime a received token may claim (MICROSERVICES §7: at most 5 minutes). */
+const MAX_LIFETIME_SECONDS = 300
+/** Clocks of two machines may differ this much. */
+const SKEW_SECONDS = 30
+const MIN_SECRET_LENGTH = 32
+
+const CURRENT = 'SERVICE_SECRET'
+const PREVIOUS = 'SERVICE_SECRET_PREVIOUS'
+
+/** What a service token says. */
+export interface ServiceClaims {
+  /** The calling service. */
+  iss: string
+  /** The service the token is for. */
+  aud: string
+  iat: number
+  exp: number
+  /** The user the caller acts for, `null` for the service's own work (a job, a startup task). */
+  usr: AuthUser | null
+}
+
+let cached: { raw: string; secrets: readonly Buffer[] } | undefined
+
+/**
+ * The shared system secret first, then previous ones still accepted while they are rotated out.
+ * Empty when `SERVICE_SECRET` is not set. Read from the environment, parsed once per value.
+ */
+export function serviceSecrets(): readonly Buffer[] {
+  const current = process.env[CURRENT] ?? ''
+  const previous = process.env[PREVIOUS] ?? ''
+  const raw = `${current}\n${previous}`
+  if (cached?.raw === raw) return cached.secrets
+  const list = [current, ...previous.split(',')].map((s) => s.trim()).filter(Boolean)
+  for (const [index, value] of list.entries()) {
+    if (value.length < MIN_SECRET_LENGTH) {
+      throw new TemenosConfigError(
+        `${index === 0 ? CURRENT : PREVIOUS} must be at least ${MIN_SECRET_LENGTH} characters. Generate one with: openssl rand -base64 32`,
+      )
+    }
+    registerSecretValue(value)
+  }
+  const secrets = current.trim() ? list.map((value) => Buffer.from(value)) : []
+  cached = { raw, secrets }
+  return secrets
+}
+
+const base64url = (data: Buffer | string) => Buffer.from(data).toString('base64url')
+const HEADER = base64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))
+
+const sign = (input: string, secret: Buffer) => createHmac('sha256', secret).update(input).digest()
+
+/** A token for one call from `from` to `to`, acting for `user`. A compact HS256 JWT. */
+export function signServiceToken(
+  claims: { from: string; to: string; user: AuthUser | null },
+  secret: Buffer,
+  now = Math.floor(Date.now() / 1000),
+): string {
+  const payload: ServiceClaims = {
+    iss: claims.from,
+    aud: claims.to,
+    iat: now,
+    exp: now + TOKEN_LIFETIME_SECONDS,
+    usr: claims.user,
+  }
+  const input = `${HEADER}.${base64url(JSON.stringify(payload))}`
+  return `${input}.${base64url(sign(input, secret))}`
+}
+
+/** Why a token was refused. */
+export type TokenProblem = 'malformed' | 'signature' | 'expired' | 'audience'
+
+/**
+ * Checks a token's signature with each accepted secret, its times and its audience. Returns the
+ * claims, or why it was refused.
+ */
+export function verifyServiceToken(
+  token: string,
+  audience: string,
+  secrets: readonly Buffer[],
+  now = Math.floor(Date.now() / 1000),
+): ServiceClaims | TokenProblem {
+  const parts = token.split('.')
+  if (parts.length !== 3 || parts[0] !== HEADER) return 'malformed'
+  const [head, body, signature] = parts as [string, string, string]
+  const given = Buffer.from(signature, 'base64url')
+  const input = `${head}.${body}`
+  const valid = secrets.some((secret) => {
+    const expected = sign(input, secret)
+    return expected.length === given.length && timingSafeEqual(expected, given)
+  })
+  if (!valid) return 'signature'
+  let claims: ServiceClaims
+  try {
+    claims = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as ServiceClaims
+  } catch {
+    return 'malformed'
+  }
+  if (
+    typeof claims !== 'object' ||
+    claims === null ||
+    typeof claims.iss !== 'string' ||
+    typeof claims.aud !== 'string' ||
+    typeof claims.iat !== 'number' ||
+    typeof claims.exp !== 'number' ||
+    (claims.usr !== null && (typeof claims.usr !== 'object' || typeof claims.usr?.id !== 'string'))
+  ) {
+    return 'malformed'
+  }
+  if (claims.exp - claims.iat > MAX_LIFETIME_SECONDS) return 'expired'
+  if (claims.exp + SKEW_SECONDS < now || claims.iat - SKEW_SECONDS > now) return 'expired'
+  if (claims.aud !== audience) return 'audience'
+  return claims
+}
+
+/** The calling service of a request that came with a valid token, by the request's own context. */
+const callers = new WeakMap<RequestContext, string>()
+
+/** Notes which service made this request (its token was checked). */
+export function setCaller(context: RequestContext, service: string): void {
+  callers.set(rootContext(context), service)
+}
+
+/** The service that made this request, or `null` for a request without a valid service token. */
+export function callerOf(context: RequestContext | undefined): string | null {
+  return (context && callers.get(rootContext(context))) ?? null
+}

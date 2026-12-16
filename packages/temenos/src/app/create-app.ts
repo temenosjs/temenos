@@ -22,6 +22,7 @@ import { flaggedKeysOf } from '../logger/flagged'
 import { createLogger } from '../logger/logger'
 import { isHiddenKey } from '../logger/redact'
 import { bindRegistry, createRegistry, stopPlugins } from '../plugins/registry'
+import { checkServices } from '../services/registry'
 import { type CreateAppOptions, resolveConfig, setAppConfig } from './config'
 
 /**
@@ -76,6 +77,8 @@ export function createApp(options: CreateAppOptions = {}) {
       const context = getContext()
       if (context) return open.attach(context)
     })
+    // every service() client must know where its service is before the app takes requests
+    .onStart(() => checkServices())
     .onStart(() => installSignalHandlers(app, registry))
     .onStop(() => {
       registry.removeSignals?.()

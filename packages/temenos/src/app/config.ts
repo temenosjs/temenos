@@ -2,6 +2,7 @@ import { type Duration, toMilliseconds } from '../duration'
 import { TemenosConfigError } from '../errors/config-error'
 import type { I18nOptions } from '../i18n'
 import { LEVELS } from '../logger/logger'
+import { assertServiceName } from '../services/names'
 import { type Size, toBytes } from '../size'
 import type { TenantResolver } from '../tenant'
 
@@ -162,6 +163,18 @@ export interface CreateAppOptions {
   storage?: StorageOptions
   /** The `/health`, `/ready` and `/metrics` routes. */
   ops?: OperationsOptions
+  /**
+   * This app's identity in a system of several services: its `name` goes in the tokens of the
+   * calls it makes with `service()`, and calls to it must carry a token made for that name.
+   * Default: the `SERVICE_NAME` environment variable (`tmn dev --all` sets it).
+   */
+  service?: ServiceIdentity
+}
+
+/** `service` of `createApp()`. */
+export interface ServiceIdentity {
+  /** The service's name, as in `temenos.workspace.ts`: `'loans'`. */
+  name: string
 }
 
 /** The options after defaults and validation. */
@@ -193,6 +206,8 @@ export interface AppConfig {
     /** How many proxies to trust; `0` trusts none. */
     trustProxy: number
   }>
+  /** `name` is `undefined` for an app that is not one of a system's services. */
+  readonly service: Readonly<{ name: string | undefined }>
 }
 
 const DEFAULT_CONFIG: AppConfig = {
@@ -213,6 +228,7 @@ const DEFAULT_CONFIG: AppConfig = {
     rateLimit: { max: 300, windowMs: 60_000, by: 'ip' },
     trustProxy: 0,
   },
+  service: { name: undefined },
 }
 
 const DAY = 86_400
@@ -427,7 +443,18 @@ export function resolveConfig(options: CreateAppOptions = {}): AppConfig {
       options.bodyLimit === undefined
         ? DEFAULT_CONFIG.bodyLimit
         : toBytes(options.bodyLimit, 'createApp({ bodyLimit })'),
+    service: resolveService(options.service),
   }
+}
+
+function resolveService(options: ServiceIdentity | undefined): AppConfig['service'] {
+  if (options !== undefined) {
+    assertServiceName(options?.name, 'createApp({ service: { name } })')
+    return { name: options.name }
+  }
+  const name = process.env.SERVICE_NAME || undefined
+  if (name !== undefined) assertServiceName(name, 'The SERVICE_NAME environment variable')
+  return { name }
 }
 
 const configs = new WeakMap<object, AppConfig>()
