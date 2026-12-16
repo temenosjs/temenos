@@ -315,6 +315,28 @@ export function natsBroker(nc: NatsConnection, settings: NatsBrokerSettings): Na
       return { pending, oldestAt: null }
     },
 
+    async replay({ topic, since }, handler) {
+      // an ordered consumer of its own: reads the stream without touching any group's consumer
+      const consumer = await js.consumers.get(settings.stream, {
+        filter_subjects: [`events.${topic}`, `events.${topic}.*`],
+        ...(since
+          ? { deliver_policy: DeliverPolicy.StartTime, opt_start_time: since.toISOString() }
+          : { deliver_policy: DeliverPolicy.All }),
+      })
+      let count = 0
+      try {
+        for (;;) {
+          const next = await consumer.next({ expires: 2000 })
+          if (!next) return count
+          await handler(JSON.parse(decoder.decode(next.data)) as BrokerMessage)
+          count++
+          if (next.info.pending === 0) return count
+        }
+      } finally {
+        await consumer.delete().catch(() => undefined)
+      }
+    },
+
     async ping() {
       await nc.rtt()
     },

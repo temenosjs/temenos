@@ -127,6 +127,10 @@ export interface BrokerProvider {
     };
     ping(): Promise<void>;
     publish(message: BrokerMessage): Promise<void>;
+    replay?(options: {
+        topic: string;
+        since?: Date;
+    }, handler: (message: BrokerMessage) => Promise<void>): Promise<number>;
     subscribe(options: {
         topic: string;
         group: string;
@@ -1397,6 +1401,23 @@ export interface RateLimitOptions {
     by?: 'ip' | 'user';
     max: number;
     per: Duration;
+}
+
+// @public
+export type ReadModel = Elysia & ReadModelApi;
+
+// @public
+export function readModel(name: string, options?: ReadModelOptions): ReadModel;
+
+// @public
+export interface ReadModelApi {
+    from<Schema extends TSchema>(event: EventDefinition<Schema>, handler: (payload: Static<Schema>) => unknown): ReadModel;
+    readonly readModelName: string;
+}
+
+// @public
+export interface ReadModelOptions {
+    reset?: () => unknown;
 }
 
 // @public

@@ -704,6 +704,15 @@ export interface BrokerProvider {
    * not counted), and when the oldest was published when the broker knows. Read by `/metrics`.
    */
   backlog?(options: { topic: string; group: string }): Promise<Backlog>
+  /**
+   * Hands every message of `topic` the broker still keeps (published at or after `since`, when
+   * given) to `handler`, one at a time, oldest first, and resolves how many. Reads only: no group
+   * receives anything. Used by `tmn replay` to rebuild a read model.
+   */
+  replay?(
+    options: { topic: string; since?: Date },
+    handler: (message: BrokerMessage) => Promise<void>,
+  ): Promise<number>
   /** The dead-letter queue (`tmn dlq`). */
   readonly deadLetters: {
     /** Newest first. */

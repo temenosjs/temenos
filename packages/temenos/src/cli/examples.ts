@@ -105,6 +105,17 @@ export const EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
     ['dlq retry 42', 'delivers it again to its service, once the cause is fixed'],
     ['dlq discard 42 --yes', 'deletes it for good'],
   ],
+  replay: [
+    ['replay', 'the read models of the app and the events each copies'],
+    [
+      'replay book-titles --yes',
+      'empties book-titles and fills it again from every message the broker keeps',
+    ],
+    [
+      'replay book-titles --since 2d --keep',
+      'applies the last two days of messages over what is there',
+    ],
+  ],
   sagas: [
     ['sagas list', 'the newest saga runs: status, last step, error'],
     ['sagas list --status failed,compensating', 'the ones that need a look'],

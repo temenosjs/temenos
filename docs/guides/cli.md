@@ -269,6 +269,19 @@ A run stops as `failed` only when an undo kept failing; fix the cause, then `ret
 else carries on by itself. It loads the app and uses its database plugin; an app without a saga
 table keeps its sagas in memory, where the command cannot see them.
 
+## `tmn replay`
+
+Rebuilds a [read model](./microservices.md#read-models) from the messages the broker keeps:
+
+```bash
+tmn replay                               # the read models of the app and the events each copies
+tmn replay book-titles --yes             # empties it (its reset), then applies every kept message
+tmn replay book-titles --since 2d --keep # the last two days, over what is there
+```
+
+It loads the app, reads the broker without taking messages from any service, and runs the read
+model's handlers in order. Without `--keep` it asks for `--yes`, because the reset deletes the copy.
+
 ## `tmn contracts`
 
 The events and commands that cross services live in the system's `packages/contracts`, each with

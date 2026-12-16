@@ -518,6 +518,45 @@ if (mode === 'commands') {
   } catch (error) {
     emit({ error: 'DATABASE_FAILED', message: failure(error) })
   }
+} else if (mode === 'replay') {
+  const request = JSON.parse(process.argv[4] as string) as {
+    name?: string
+    since?: string
+    keep?: boolean
+  }
+  try {
+    // the first request starts the plugins (the broker and the database connect)
+    await target.handle(new Request('http://localhost/__tmn_replay'))
+    const { registryOf } = await import('../plugins/registry')
+    const { readModelsOf, replayReadModel } = await import('../read-models')
+    const registry = registryOf(target as never)
+    if (!registry) emit({ error: 'NO_APP', message: 'could not load the app.' })
+    const models = readModelsOf(registry as NonNullable<typeof registry>)
+    if (request.name === undefined) {
+      emit({
+        readModels: [...models.values()].map((m) => ({
+          name: m.name,
+          resets: m.reset !== undefined,
+          topics: m.handlers.map((h) => `${h.event.name}.v${h.event.version}`),
+        })),
+      })
+    }
+    const result = await replayReadModel(
+      registry as NonNullable<typeof registry>,
+      request.name as string,
+      {
+        ...(request.since ? { since: new Date(request.since) } : {}),
+        ...(request.keep ? { keep: true } : {}),
+      },
+    )
+    emit({ result })
+  } catch (error) {
+    const e = error as { name?: string }
+    emit({
+      error: e?.name === 'TemenosConfigError' ? 'REPLAY_REFUSED' : 'REPLAY_FAILED',
+      message: failure(error),
+    })
+  }
 } else if (mode === 'ready') {
   const response = await target.handle(new Request('http://localhost/ready'))
   emit({ status: response.status, body: await response.text() })

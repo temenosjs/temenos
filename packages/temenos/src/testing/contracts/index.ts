@@ -968,6 +968,30 @@ export function brokerContract(name: string, setup: () => Promise<BrokerHarness>
       await second.close()
     })
 
+    it('replays the messages it keeps, oldest first (when it offers replay)', async () => {
+      const { provider } = h()
+      if (!provider.replay) return
+      const topic = topicName()
+      const sent = [
+        message(topic, { loanId: 'l-1' }),
+        { ...message(topic, { loanId: 'l-2' }), key: 'l-2' },
+      ]
+      for (const m of sent) await provider.publish(m)
+      await sleep(50)
+      const since = new Date()
+      await sleep(50)
+      const later = message(topic, { loanId: 'l-3' })
+      await provider.publish(later)
+      const all: BrokerMessage[] = []
+      expect(await provider.replay({ topic }, async (m) => void all.push(m))).toBe(3)
+      expect(all.map((m) => m.id)).toEqual([...sent, later].map((m) => m.id))
+      expect(all[0]).toEqual(sent[0] as BrokerMessage)
+      const recent: string[] = []
+      await provider.replay({ topic, since }, async (m) => void recent.push(m.id))
+      expect(recent).toEqual([later.id])
+      expect(await provider.replay({ topic: topicName() }, async () => undefined)).toBe(0)
+    })
+
     it('runs at most prefetch deliveries at once per subscription', async () => {
       const { provider } = h()
       const topic = topicName()

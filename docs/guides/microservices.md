@@ -202,6 +202,28 @@ or a status check on the loan gives you. Two instances emitting for the same key
 instant have no order between them. Ordering costs throughput, so use it only where a consumer
 needs it.
 
+### Read models
+
+A service that often reads data another service owns (the loans service shows book titles) keeps
+its own copy, updated by that service's events, instead of calling it on every request. Declare
+the copy as a read model:
+
+```ts include=snippets/microservices/read-models.ts#read-model
+```
+
+`.from` is a listener like `on`, with the same delivery. Marking it a read model lets you rebuild
+the copy from the messages the broker keeps (7 days by default), for a new service, after fixing
+a handler, or after adding a column:
+
+```bash
+tmn replay                              # the read models of the app and the events each copies
+tmn replay book-titles --yes            # reset, then every kept message, in the order it happened
+tmn replay book-titles --since 2d --keep # only the last two days, applied over the copy
+```
+
+Write handlers as upserts and deletes, so a message applied twice, or replayed, leaves the same
+rows.
+
 ### Brokers
 
 `@temenosjs/nats` (NATS JetStream) is the broker for production; `@temenosjs/broker-postgres`

@@ -79,6 +79,12 @@ export {
 export { PaymentFailed, PaymentRefunded, PaymentSucceeded, payments } from './payments'
 export * from './plugins'
 export {
+  type ReadModel,
+  type ReadModelApi,
+  type ReadModelOptions,
+  readModel,
+} from './read-models'
+export {
   type ChannelDefinition,
   defineChannel,
   type PublishOptions,

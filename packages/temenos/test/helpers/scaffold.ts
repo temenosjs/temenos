@@ -17,6 +17,7 @@ import {
 } from '../../src/cli/commands/inspect'
 import { newCommand } from '../../src/cli/commands/new'
 import { pluginCommand } from '../../src/cli/commands/plugin'
+import { replayCommand } from '../../src/cli/commands/replay'
 import { buildCommand, devCommand, startCommand, testCommand } from '../../src/cli/commands/run'
 import { sagasCommand } from '../../src/cli/commands/sagas'
 import { upgradeCommand } from '../../src/cli/commands/upgrade'
@@ -61,6 +62,7 @@ export async function tmn(
       dbCommand,
       dlqCommand,
       sagasCommand,
+      replayCommand,
       contractsCommand,
       ejectCommand,
       pluginCommand,

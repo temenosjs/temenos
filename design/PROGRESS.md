@@ -266,7 +266,7 @@ poison message lands in DLQ and can be retried; both brokers pass the contract s
 
 **M4 — Sagas and read models**
 - [x] `defineSaga` with steps, waitFor, undo, timeout, persistence, resume (ADR-114)
-- [ ] `readModel` + `tmn replay`
+- [x] `readModel` + `tmn replay` (ADR-115)
 - [x] `tmn sagas …` (list, show, retry)
 **Exit:** saga fixture compensates on failure and timeout, resumes after crash; read model rebuilt by replay.
 
@@ -606,3 +606,4 @@ restarts with an edited value; a `tmn build` bundle contains no devtools code.
 - 2026-12-16: Microservices M2 finished (ADR-112): ordering keys, `event(…, { version, ordered: true | '<field>' })`. Consumers get one message per key at a time (memory and Postgres per key, NATS per partition of 64 key buckets, `orderedPartitions` 8); a message that could not be published holds back the later ones of its key. `/metrics` adds `temenos_outbox_pending`/`_lag_seconds` (drizzle `OutboxStore.backlog`) and `temenos_consumer_pending`/`_lag_seconds{topic}` (`Broker.backlog`). Next: M3 (contracts and commands).
 - 2026-12-16: Microservices M3 (ADR-113): `command(name, schema, { owner, version })`, `send`, `handle` (one handler, in the owner: checked at start and by `tmn doctor --system`); versioned listeners keyed by topic; `event(…, { version: 2, alsoAs: { event: V1, map } })` publishes both versions; `tmn contracts check|update|graph` against `packages/contracts/contracts.json`. Fixtures: `test/commands.test.ts` (v1 → v2 migration with a v1 and a v2 consumer), `test/cli-contracts.test.ts` (a breaking change fails check). **M3 is done.** Next: M4 (sagas and read models).
 - 2026-12-16: Microservices M4, sagas (ADR-114): `defineSaga(name, { input, timeout }).step(name, { run, undo, waitFor, failOn, retries })`, typed results, each step in a transaction with the saga's progress, lease + version per run so another instance resumes after a crash, replies matched by the step's request id (`saga:<id>:<step>`) or `match`; `sagaTable()` in `@temenosjs/drizzle` (pg, MySQL, SQLite), `memorySagaStore()`, `sagaStoreContract`; `tmn sagas list|show|retry`. Fixtures: `test/sagas.test.ts` (failure, timeout, failOn, crash resume), drizzle `test/sagas.test.ts` (store contract per dialect, a failed try's writes rolled back). Next: read models and `tmn replay`.
+- 2026-12-16: Microservices M4, read models (ADR-115): `readModel(name, { reset }).from(Event, handler)`, optional `BrokerProvider.replay` (memory, Postgres, NATS ordered consumer), `tmn replay [<name>] [--since 2d] [--keep] --yes`. Fixtures: `test/read-models.test.ts` (copy kept across services, rebuilt by replay in event order), `test/cli-replay.test.ts`, broker contract replay test. **M4 is done.** Next: M5 (security and observability).

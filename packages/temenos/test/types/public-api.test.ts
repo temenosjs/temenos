@@ -76,6 +76,7 @@ it('exports exactly the public API (runtime values)', () => {
     'payments',
     'provider',
     'queue',
+    'readModel',
     'realtime',
     'removeOn',
     'requireTenant',

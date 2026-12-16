@@ -260,6 +260,13 @@ export function memoryBroker(options: MemoryBrokerOptions = {}): MemoryBroker {
         return dead.delete(id)
       },
     },
+    async replay({ topic, since }, handler) {
+      const messages = log.filter(
+        (m) => m.topic === topic && (!since || Date.parse(m.occurredAt) >= since.getTime()),
+      )
+      for (const message of messages) await handler(copy(message))
+      return messages.length
+    },
     published(topic) {
       return log.filter((m) => topic === undefined || m.topic === topic).map(copy)
     },

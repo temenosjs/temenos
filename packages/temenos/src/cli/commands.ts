@@ -9,6 +9,7 @@ import { doctorCommand, graphCommand, openapiCommand, routesCommand } from './co
 import { mcpCommand } from './commands/mcp'
 import { newCommand } from './commands/new'
 import { pluginCommand } from './commands/plugin'
+import { replayCommand } from './commands/replay'
 import { buildCommand, devCommand, startCommand, testCommand } from './commands/run'
 import { sagasCommand } from './commands/sagas'
 import { upgradeCommand } from './commands/upgrade'
@@ -31,6 +32,7 @@ export const commands: readonly Command[] = [
   dbCommand,
   dlqCommand,
   sagasCommand,
+  replayCommand,
   contractsCommand,
   ejectCommand,
   pluginCommand,

@@ -148,3 +148,29 @@ it('the sagas part of the guide behaves as written', async () => {
     await Promise.all(tests.map((t) => t.stop()))
   }
 })
+
+it('the read models part of the guide behaves as written', async () => {
+  const { Broker } = await import('temenos')
+  const { memoryBroker } = await import('temenos/testing')
+  const m = await import('./read-models')
+  const broker = memoryBroker()
+  const [catalogTest, loansTest] = [m.catalog, m.loans].map((app) =>
+    testApp(app, { overrides: [[Broker, broker]] }),
+  ) as [ReturnType<typeof testApp>, ReturnType<typeof testApp>]
+  try {
+    await loansTest.ready()
+    await catalogTest.request('/books/b-1/Dune', { method: 'POST' })
+    await catalogTest.request('/books/b-2/Emma', { method: 'POST' })
+    await catalogTest.request('/books/b-2', { method: 'DELETE' })
+    for (let i = 0; i < 3; i++) {
+      await catalogTest.events.flush()
+      await broker.settle()
+      await loansTest.events.flush()
+    }
+    expect(await (await loansTest.request('/titles/b-1')).json()).toEqual({ title: 'Dune' })
+    expect(await (await loansTest.request('/titles/b-2')).json()).toEqual({ title: null })
+  } finally {
+    await catalogTest.stop()
+    await loansTest.stop()
+  }
+})

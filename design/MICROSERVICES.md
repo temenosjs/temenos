@@ -456,7 +456,7 @@ poison message lands in DLQ and can be retried; both brokers pass the contract s
 
 **M4 — Sagas and read models**
 - [x] `defineSaga` with steps, waitFor, undo, timeout, persistence, resume (ADR-114)
-- [ ] `readModel` + `tmn replay`
+- [x] `readModel` + `tmn replay` (ADR-115)
 - [x] `tmn sagas …` (list, show, retry)
 **Exit:** saga fixture compensates on failure and timeout, resumes after crash; read model rebuilt by replay.
 
