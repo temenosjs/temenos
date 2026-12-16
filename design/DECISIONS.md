@@ -2912,7 +2912,7 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
   6. **Help (plain too).** The command list is grouped (Start, Build features, Run, Inspect, Database, Maintain, AI agents; tool and plugin commands under "From this project"), flag descriptions line up in one column, and an unknown command suggests the closest one (`Did you mean 'tmn gen'?`, one or two edits, a swap counting as one).
 - **Not done:** no full-screen UI, no colour themes, no shell completion, no Windows console checks beyond ANSI (Windows Terminal reads ANSI).
 
-## ADR-105: Plugins add to the API reference: `definePlugin({ openapi })` (2026-12-16)
+## ADR-107: Plugins add to the API reference: `definePlugin({ openapi })` (2026-12-16)
 - Status: accepted (owner asked for Better Auth's routes in `/docs`, 2026-12-16; standing "do what is best for temenos", 2026-12-14). Additive public API change in 1.x (ADR-096): a new optional `PluginDefinition.openapi` field and the `OpenAPIAdditions` type.
 - **Context:** `@temenosjs/better-auth` serves Better Auth behind one catch-all route, so `/docs` showed a single meaningless `GET /api/auth/*`. Better Auth can describe its own routes (its `openAPI()` plugin, `auth.api.generateOpenAPISchema()`), but a plugin had no way to hand that to the app's document, which `createApp()` builds before plugins are used.
 - **Decisions:**
