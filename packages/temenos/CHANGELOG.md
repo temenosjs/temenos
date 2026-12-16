@@ -1,5 +1,25 @@
 # temenos
 
+## 1.1.0
+
+### Minor Changes
+
+- 509cbb4: Better Auth's routes in the API reference. A plugin can add to the app's OpenAPI document with the new `definePlugin({ openapi })` hook (ADR-107); what the app documents wins. `@temenosjs/better-auth` uses it: turn on Better Auth's `openAPI()` plugin and `/docs` lists its sign-up, sign-in, session and plugin routes under the `Auth` tag, with their request bodies and responses, instead of one `GET /api/auth/*`. `tmn new --auth better-auth` turns it on.
+- 4ba9169: Microservices CLI (ADR-106). `tmn new system <folder>` creates a workspace for several services. `tmn gen service <name>` adds a service app in `services/<name>` (the questions of `tmn new`, its package exporting its source, `createApp({ service: { name } })`, its port in `temenos.workspace.ts`). `tmn dev --all` (or `tmn dev <service...>`) runs every service with hot reload in one prefixed log, with `--grep` to follow one request id. `tmn doctor --system` checks that no service imports another's tables, that every `service()` call names a known service, and lists the internal routes.
+- 87f1253: Microservices, first part (ADR-105). `temenos/workspace` adds `defineWorkspace()` for `temenos.workspace.ts`. `temenos/services` adds `service<App>(name)`, a typed client of another service of the system (timeout 3 s, retries, circuit breaker, bulkhead of 100, request id, trace and acting user forwarded; no answer is a typed `503`/`504` error, and `throw error` answers `503`/`502`), and `callerService()`. `createApp({ service: { name } })` (or `SERVICE_NAME`) names the app; calls carry an HS256 service token signed with `SERVICE_SECRET` (`SERVICE_SECRET_PREVIOUS` while rotating), and the token's user becomes the callee's `user`. `routes(prefix, { internal: true })` takes only calls with a valid service token and is hidden from the API reference. Apps that import `temenos/services` need `@elysiajs/eden`.
+- 43d6ea9: Events between services (ADR-108). `event(name, schema, { version: 1 })` declares an event other services subscribe to: in an app with a broker plugin, `emit` publishes it through the outbox (after commit, retried until the broker has it) and `on` subscribes the service to it, with retries (5 deliveries, exponential backoff), a dead-letter queue and de-duplication through an inbox table. Without a broker it stays in-process as before. New `Broker` contract (experimental until the first microservices release), optional `inbox` store on the `Database` contract, and in `temenos/testing` a `memoryBroker()` and a `brokerContract` suite for broker plugins.
+- fc8fb4a: `tmn dlq list|show|retry|discard` works with the dead-letter queue of the app's broker plugin (ADR-111): see why a service gave up on a message, deliver it again once fixed, or discard it (`--yes`). `/metrics` adds `temenos_messages_published_total`, `temenos_messages_handled_total` (by outcome) and `temenos_dead_letters`. The CLI no longer lets an app it loads (`tmn doctor`, `tmn dlq`, plugin commands) subscribe to the broker.
+
+### Patch Changes
+
+- 088e1bb: New plugin `@temenosjs/broker-postgres` (ADR-109): the `Broker` contract on Postgres tables, so events between services need no new infrastructure. Every service points at one broker database; the plugin creates its schema on start, wakes subscribers with `pg_notify`, takes over deliveries of crashed instances after a lease, keeps messages 7 days and dead letters until retried or discarded. `tmn add broker-postgres` adds it.
+- f1d69b4: `tmn routes` now lists an error status that has more than one code (two `409` entries in one `errors()`), as `409 NO_COPY_LEFT|LIMIT_REACHED`. It was left out before.
+  
+  A `cron()` now runs in every `testApp()` of the same app. Before, a second `testApp(app)` in the same test run had no handler for it, and `t.queue.run('<cron name>')` threw `No handler is registered`.
+- 088e1bb: New plugin `@temenosjs/nats` (ADR-110): the `Broker` contract on NATS JetStream (server 2.12+), the default for production. One stream for events with the message id as `Nats-Msg-Id`, one durable pull consumer per service and event, redeliveries through `nak(delay)`, dead letters in their own stream and retried for one service only. `tmn add nats` adds it.
+- 2a0f935: An environment value outside a number range (for example `t.Numeric({ minimum: 0 })` given `-2`) is now reported in one line, `FINE_PER_DAY is invalid: Expected number to be greater or equal to 0 (got '-2')`, at startup and in `tmn env set`, instead of a raw validation JSON report.
+- 90fc998: Rollback tests: each request sent with `t.client` or `t.request()` runs in a savepoint of the test transaction, so a request whose SQL statement fails (a unique column, a foreign key) undoes only its own writes instead of breaking every request after it in the same test.
+
 ## 1.0.0
 
 ### Major Changes

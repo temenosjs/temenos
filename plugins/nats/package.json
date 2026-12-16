@@ -1,6 +1,6 @@
 {
   "name": "@temenosjs/nats",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "NATS JetStream message broker for the services of a Temenos system",
   "keywords": [
     "temenos",

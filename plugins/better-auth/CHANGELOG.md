@@ -1,5 +1,25 @@
 # @temenosjs/better-auth
 
+## 1.1.0
+
+### Minor Changes
+
+- 509cbb4: Better Auth's routes in the API reference. A plugin can add to the app's OpenAPI document with the new `definePlugin({ openapi })` hook (ADR-107); what the app documents wins. `@temenosjs/better-auth` uses it: turn on Better Auth's `openAPI()` plugin and `/docs` lists its sign-up, sign-in, session and plugin routes under the `Auth` tag, with their request bodies and responses, instead of one `GET /api/auth/*`. `tmn new --auth better-auth` turns it on.
+
+### Patch Changes
+
+- Updated dependencies [509cbb4]
+- Updated dependencies [088e1bb]
+- Updated dependencies [f1d69b4]
+- Updated dependencies [4ba9169]
+- Updated dependencies [87f1253]
+- Updated dependencies [43d6ea9]
+- Updated dependencies [088e1bb]
+- Updated dependencies [2a0f935]
+- Updated dependencies [90fc998]
+- Updated dependencies [fc8fb4a]
+  - temenos@1.1.0
+
 ## 1.0.0
 
 ### Major Changes
