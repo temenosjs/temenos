@@ -13,6 +13,13 @@
 </p>
 
 <p align="center">
+  <a href="https://temenosjs.github.io/temenos/"><strong>Documentation</strong></a> ·
+  <a href="https://temenosjs.github.io/temenos/guides/installation">Get started</a> ·
+  <a href="https://temenosjs.github.io/temenos/reference/">Reference</a> ·
+  <a href="https://temenosjs.github.io/temenos/reference/plugins">Plugins</a>
+</p>
+
+<p align="center">
   <a href="https://www.npmjs.com/package/temenos"><img alt="npm" src="https://img.shields.io/npm/v/temenos?color=2952f5&label=npm"></a>
   <a href="https://github.com/temenosjs/temenos/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/temenosjs/temenos/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-2952f5"></a>
@@ -118,7 +125,7 @@ one contract, so you can swap it for another provider of the same contract.
 
 ## Documentation
 
-The docs live in [`docs/`](docs) and build into a site with `bun run docs:dev`.
+Read the docs at **[temenosjs.github.io/temenos](https://temenosjs.github.io/temenos/)**. Their source lives in [`docs/`](docs) and builds locally with `bun run docs:dev`.
 
 - Get started: [Installation](docs/guides/installation.md) · [Your first API](docs/guides/tutorial.md) · [Project structure](docs/guides/project-structure.md) · [Build with AI](docs/guides/build-with-ai.md)
 - Core: [Routes](docs/guides/routes.md) · [Validation](docs/guides/validation.md) · [Errors](docs/guides/errors.md) · [Database](docs/guides/database.md) · [Auth](docs/guides/auth.md) · [Events](docs/guides/events.md) · [Jobs](docs/guides/jobs.md) · [Testing](docs/guides/testing.md)

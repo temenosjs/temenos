@@ -21,7 +21,7 @@ bun add @temenosjs/drizzle drizzle-orm
 
 `@temenosjs/drizzle/mysql` (and `/mysql/columns`) is the same plugin for MySQL 8+ and MariaDB 10.6+:
 `drizzle`, `outboxTable`, `filesTable`, the column helpers, and the same `resource()`, `paginate()`
-and test helpers. See the database guide.
+and test helpers. See the [database guide](https://temenosjs.github.io/temenos/guides/database).
 
 `@temenosjs/drizzle/sqlite` (and `/sqlite/columns`) does the same for SQLite: `bun:sqlite` and libsql / Turso.
 It has no cron lock (one instance, or a queue plugin).
@@ -57,10 +57,10 @@ await transaction(async () => {
 })
 ```
 
-A `transaction()` inside another one is a savepoint. See the Database guide for the full behavior.
+A `transaction()` inside another one is a savepoint. See the [database guide](https://temenosjs.github.io/temenos/guides/database) for the full behavior.
 
 Pass `schema` to Drizzle's `drizzle({ client, schema })` so constraint errors name your schema's
-fields (`memberId`) instead of columns (`member_id`). See the Errors guide.
+fields (`memberId`) instead of columns (`member_id`). See the [errors guide](https://temenosjs.github.io/temenos/guides/errors).
 
 ## Testing
 

@@ -17,4 +17,4 @@ export const app = createApp().use(gcs({ bucket: 'library-files' })).use(loanMod
 
 `GCS_CREDENTIALS` is the contents of a service account key file. Without it, on Google Cloud, the workload's own
 account is used (reading and writing only: signed links need the key). Options: `bucket`, `publicRead`,
-`endpoint` (an emulator). Docs: the storage guide.
+`endpoint` (an emulator). See the [storage guide](https://temenosjs.github.io/temenos/guides/storage).

@@ -13,6 +13,13 @@
 </p>
 
 <p align="center">
+  <a href="https://temenosjs.github.io/temenos/"><strong>Documentation</strong></a> ·
+  <a href="https://temenosjs.github.io/temenos/guides/installation">Get started</a> ·
+  <a href="https://temenosjs.github.io/temenos/reference/">Reference</a> ·
+  <a href="https://temenosjs.github.io/temenos/reference/plugins">Plugins</a>
+</p>
+
+<p align="center">
   <a href="https://www.npmjs.com/package/temenos"><img alt="npm" src="https://img.shields.io/npm/v/temenos?color=2952f5&label=npm"></a>
   <a href="https://github.com/temenosjs/temenos/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/temenosjs/temenos/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="https://github.com/temenosjs/temenos/blob/main/LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-2952f5"></a>
@@ -118,7 +125,7 @@ one contract, so you can swap it for another provider of the same contract.
 
 ## Documentation
 
-The docs live in [`docs/`](https://github.com/temenosjs/temenos/blob/main/docs) and build into a site with `bun run docs:dev`.
+Read the docs at **[temenosjs.github.io/temenos](https://temenosjs.github.io/temenos/)**. Their source lives in [`docs/`](https://github.com/temenosjs/temenos/blob/main/docs) and builds locally with `bun run docs:dev`.
 
 - Get started: [Installation](https://temenosjs.github.io/temenos/guides/installation) · [Your first API](https://temenosjs.github.io/temenos/guides/tutorial) · [Project structure](https://temenosjs.github.io/temenos/guides/project-structure) · [Build with AI](https://temenosjs.github.io/temenos/guides/build-with-ai)
 - Core: [Routes](https://temenosjs.github.io/temenos/guides/routes) · [Validation](https://temenosjs.github.io/temenos/guides/validation) · [Errors](https://temenosjs.github.io/temenos/guides/errors) · [Database](https://temenosjs.github.io/temenos/guides/database) · [Auth](https://temenosjs.github.io/temenos/guides/auth) · [Events](https://temenosjs.github.io/temenos/guides/events) · [Jobs](https://temenosjs.github.io/temenos/guides/jobs) · [Testing](https://temenosjs.github.io/temenos/guides/testing)

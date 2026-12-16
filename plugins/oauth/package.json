@@ -9,6 +9,7 @@
     "elysia",
     "oauth"
   ],
+  "homepage": "https://temenosjs.github.io/temenos/reference/plugins/oauth",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/temenosjs/temenos.git",

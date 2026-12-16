@@ -9,6 +9,7 @@
     "elysia",
     "s3"
   ],
+  "homepage": "https://temenosjs.github.io/temenos/reference/plugins/s3",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/temenosjs/temenos.git",

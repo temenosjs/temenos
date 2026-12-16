@@ -9,6 +9,7 @@
     "elysia",
     "gcs"
   ],
+  "homepage": "https://temenosjs.github.io/temenos/reference/plugins/gcs",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/temenosjs/temenos.git",

@@ -9,6 +9,7 @@
     "elysia",
     "api-keys"
   ],
+  "homepage": "https://temenosjs.github.io/temenos/reference/plugins/api-keys",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/temenosjs/temenos.git",
