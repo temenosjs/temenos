@@ -28,6 +28,12 @@ import { TUnion } from '@sinclair/typebox';
 import type { TUnsafe } from '@sinclair/typebox';
 import { UnwrapRoute } from 'elysia';
 
+// @public
+export interface AlsoAs<Payload, Old extends TSchema = TSchema> {
+    readonly event: EventDefinition<Old>;
+    readonly map: (payload: Payload) => Static<Old>;
+}
+
 // @public (undocumented)
 export const Auth: Contract<"Auth", AuthProvider>;
 
@@ -233,6 +239,25 @@ export class CircuitOpenError extends ServiceUnavailableException {
 
 // @public
 export type CircuitState = 'closed' | 'open' | 'half-open';
+
+// @public
+export function command<const Schema extends TSchema, Old extends TSchema = TSchema>(name: string, schema: Schema, options: CommandOptions<Static<Schema>, Old>): CommandDefinition<Schema>;
+
+// @public
+export interface CommandDefinition<Schema extends TSchema = TSchema> extends EventDefinition<Schema> {
+    // (undocumented)
+    readonly kind: 'command';
+    readonly owner: string;
+    // (undocumented)
+    readonly version: number;
+}
+
+// @public
+export interface CommandOptions<Payload = unknown, Old extends TSchema = TSchema> {
+    alsoAs?: AlsoAs<Payload, Old>;
+    owner: string;
+    version: number;
+}
 
 // @public
 export class ConflictException extends HttpException {
@@ -527,11 +552,15 @@ export interface ErrorTrackerProvider {
 }
 
 // @public
-function event_2<const Schema extends TSchema>(name: string, schema: Schema, options?: EventOptions): EventDefinition<Schema>;
+function event_2<const Schema extends TSchema, Old extends TSchema = TSchema>(name: string, schema: Schema, options?: EventOptions<Static<Schema>, Old>): EventDefinition<Schema>;
 export { event_2 as event }
 
 // @public
 export interface EventDefinition<Schema extends TSchema = TSchema> {
+    readonly alsoAs?: {
+        readonly event: EventDefinition;
+        readonly map: (payload: never) => unknown;
+    };
     // (undocumented)
     readonly name: string;
     readonly orderKey?: string;
@@ -541,7 +570,8 @@ export interface EventDefinition<Schema extends TSchema = TSchema> {
 }
 
 // @public
-export interface EventOptions {
+export interface EventOptions<Payload = unknown, Old extends TSchema = TSchema> {
+    alsoAs?: AlsoAs<Payload, Old>;
     ordered?: boolean | string;
     version?: number;
 }
@@ -631,6 +661,36 @@ export class GatewayTimeoutException extends HttpException {
 export class GoneException extends HttpException {
     constructor(message?: string, options?: HttpExceptionOptions);
 }
+
+// @public
+export function handle<const Schema extends TSchema>(definition: CommandDefinition<Schema>, handler: (payload: Static<Schema>) => unknown, options?: ListenerOptions): default_2<"", {
+decorator: {};
+store: {};
+derive: {};
+resolve: {};
+}, {
+typebox: {};
+error: {};
+}, {
+schema: {};
+standaloneSchema: {};
+macro: {};
+macroFn: {};
+parser: {};
+response: {};
+}, {}, {
+derive: {};
+resolve: {};
+schema: {};
+standaloneSchema: {};
+response: {};
+}, {
+derive: {};
+resolve: {};
+schema: {};
+standaloneSchema: {};
+response: {};
+}>;
 
 // @public
 export const http: HttpClient;
@@ -1893,6 +1953,9 @@ export interface SecurityOptions {
     rateLimit?: false | RateLimitOptions;
     trustProxy?: boolean | number;
 }
+
+// @public
+export function send<const Schema extends TSchema>(definition: CommandDefinition<Schema>, payload: Static<Schema>): void;
 
 // @public
 export interface ServiceIdentity {

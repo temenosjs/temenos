@@ -227,6 +227,60 @@ With `ops: { metrics: true }`, `/metrics` reports:
 | `temenos_messages_published_total{topic}`, `temenos_messages_handled_total{topic,outcome}` | What this instance published and handled (`ack`, `retry`, `dead`) |
 | `temenos_dead_letters{service}` | Messages this service gave up on: alert when above zero |
 
+## Commands
+
+An event says something happened, and any service may react. A command asks one service to do
+something: "charge this late fine". Declare it in the contracts package with the service that
+owns it:
+
+```ts include=snippets/microservices/contracts.ts#command
+```
+
+Any service sends it, the same way it emits an event: inside a transaction it is stored with your
+data and sent after the commit.
+
+```ts include=snippets/microservices/contracts.ts#send
+```
+
+The owner handles it, with exactly one `handle` in the system:
+
+```ts include=snippets/microservices/contracts.ts#handle
+```
+
+Delivery is the same as for events: outbox, at least once, inbox, retries and the dead-letter
+queue. A `handle` in a service other than the owner, or two in one app, stops the app at start;
+`tmn doctor --system` checks the whole system. Without a broker, `send` runs this app's `handle`
+in-process, so a monolith keeps the same code. Use a command when the result is not needed now;
+when it is, call the service over HTTP.
+
+## Contracts and versions
+
+Every service builds against the same `packages/contracts`, so a contract can only change in ways
+its consumers survive: add an event or a command, or add an optional field. Anything else breaks
+a service that has not been redeployed yet: removing or renaming a field, changing a type, making
+a field required, removing a version, moving a command to another owner.
+
+To make such a change, add the next version next to the old one and keep publishing both while
+the consumers move:
+
+```ts include=snippets/microservices/contracts.ts#versions
+```
+
+`emit(LoanReturned, …)` now publishes `loans.loan-returned.v2` and, from the same data,
+`loans.loan-returned.v1`. Services listening to v1 keep working; move them one by one to
+`on(LoanReturned, …)`, then delete v1 and its `alsoAs`.
+
+`packages/contracts/contracts.json` records the contracts as last accepted. `tmn contracts check`
+compares the package with it and fails on a break, so run it in CI (`bun run contracts` in a
+system made with `tmn new system`):
+
+```bash
+tmn contracts check                    # fails (exit 1) on a breaking change
+tmn contracts update                   # records compatible changes; commit contracts.json
+tmn contracts update --accept-breaking # records a break, once no service uses what it removes
+tmn contracts graph                    # which services publish and consume each contract
+```
+
 ## Testing
 
 `test/` of the calling service can start the other service in the same process and point the

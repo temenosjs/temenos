@@ -75,3 +75,31 @@ it('the messaging part of the guide behaves as written', async () => {
   // #endregion test
   await Promise.all([loansTest.stop(), notificationsTest.stop()])
 })
+
+it('the contracts and commands part of the guide behaves as written', async () => {
+  const { Broker } = await import('temenos')
+  const { memoryBroker } = await import('temenos/testing')
+  const m = await import('./contracts')
+  const broker = memoryBroker()
+  const tests = [m.loans, m.billing, m.notifications, m.reports].map((app) =>
+    testApp(app, { overrides: [[Broker, broker]] }),
+  )
+  try {
+    await Promise.all(tests.map((t) => t.ready()))
+    const [loansTest] = tests
+    const late = await loansTest?.request('/loans/l-1/late', {
+      user: { id: 'm1', role: 'member' },
+      method: 'POST',
+    })
+    expect(late?.status).toBe(201)
+    await loansTest?.request('/returns', { method: 'POST' })
+    for (let i = 0; i < 3; i++) {
+      for (const t of tests) await t.events.flush()
+      await broker.settle()
+    }
+    expect(m.charged).toEqual(['m1: 50'])
+    expect(m.returned.sort()).toEqual(['v1 m1', 'v2 m1 late=true'])
+  } finally {
+    await Promise.all(tests.map((t) => t.stop()))
+  }
+})

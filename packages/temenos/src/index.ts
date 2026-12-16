@@ -26,12 +26,18 @@ export type { CacheOptions, ErrorBody, ErrorResponses, ErrorsInput } from './ely
 export { type DefineEnvOptions, defineEnv, type Env } from './env'
 export * from './errors'
 export {
+  type AlsoAs,
+  type CommandDefinition,
+  type CommandOptions,
+  command,
   type EventDefinition,
   type EventOptions,
   emit,
   event,
+  handle,
   type ListenerOptions,
   on,
+  send,
 } from './events'
 export { defineFlag, type FlagDefinition, flags } from './flags'
 export {

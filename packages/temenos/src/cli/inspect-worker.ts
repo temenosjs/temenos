@@ -144,6 +144,36 @@ interface MysqlPool {
   end(): Promise<void>
 }
 
+if (mode === 'contracts') {
+  // the system's contracts package: every exported event and command, as JSON (tmn contracts)
+  try {
+    const exported = (await import(pathToFileURL(file as string).href)) as Record<string, unknown>
+    const found: unknown[] = []
+    for (const [name, value] of Object.entries(exported)) {
+      const d = value as Record<string, unknown> | null
+      if (!d || typeof d !== 'object' || typeof d.name !== 'string') continue
+      if (!d.schema || typeof d.schema !== 'object') continue
+      const also = d.alsoAs as { event?: { version?: number } } | undefined
+      found.push({
+        export: name,
+        kind: d.kind === 'command' ? 'command' : 'event',
+        name: d.name,
+        version: typeof d.version === 'number' ? d.version : null,
+        owner: typeof d.owner === 'string' ? d.owner : null,
+        orderKey: typeof d.orderKey === 'string' ? d.orderKey : null,
+        alsoAs: also?.event?.version ?? null,
+        schema: JSON.parse(JSON.stringify(d.schema)),
+      })
+    }
+    emit({ contracts: found })
+  } catch (error) {
+    emit({
+      error: 'CONTRACTS_FAILED',
+      message: `the contracts package did not load: ${failure(error)}`,
+    })
+  }
+}
+
 if (mode === 'migrations' || mode === 'migrate') {
   const url = process.env.DATABASE_URL
   if (!url) emit({ error: 'NO_DATABASE_URL', message: 'DATABASE_URL is not set (put it in .env).' })

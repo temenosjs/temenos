@@ -6,6 +6,18 @@ import { isServiceName, urlVariable } from '../../services/names'
 import type { Workspace } from '../../workspace'
 import { WORKSPACE_FILE } from '../../workspace/load'
 import { loadProjectConfig } from '../config'
+import {
+  type ContractEntry,
+  commandProblems,
+  compare,
+  contractsPackage,
+  contractUsage,
+  lint,
+  loadContracts,
+  readSnapshot,
+  SNAPSHOT_FILE,
+  snapshotOf,
+} from '../contracts'
 import { launchEnv, readDotenvFiles } from '../dotenv'
 import { CliError } from '../errors'
 import { PACKAGE_RANGE } from '../range'
@@ -55,6 +67,7 @@ export function systemFiles(name: string): { path: string; content: string }[] {
         scripts: {
           dev: 'tmn dev --all',
           doctor: 'tmn doctor --system',
+          contracts: 'tmn contracts check',
           test: "bun run --filter '*' test",
           typecheck: "bun run --filter '*' typecheck",
         },
@@ -79,14 +92,39 @@ export default defineWorkspace({
         private: true,
         type: 'module',
         exports: { '.': './src/index.ts' },
+        dependencies: { temenos: PACKAGE_RANGE },
       }),
     },
     {
       path: 'packages/contracts/src/index.ts',
-      content: `// What the services of ${name} share: event and command definitions and their types.
-// Never tables or services' own code: each service owns its data.
+      content: `// What the services of ${name} share: the events and commands that cross services, each
+// with a version. Never tables or services' own code: each service owns its data.
+//
+//   import { command, event, t } from 'temenos'
+//
+//   // something that happened: emit in the service that owns it, on() in any other
+//   export const LoanOpened = event(
+//     'loans.loan-opened',
+//     t.Object({ loanId: t.String(), memberId: t.String() }),
+//     { version: 1 },
+//   )
+//
+//   // a request to one service: send() from any service, handle() in its owner only
+//   export const ChargeLateFine = command(
+//     'billing.charge-late-fine',
+//     t.Object({ memberId: t.String(), loanId: t.String(), amount: t.Integer() }),
+//     { owner: 'billing', version: 1 },
+//   )
+//
+// Never change a version in a way that breaks its consumers (remove or rename a field, change a
+// type, add a required field): add version 2 next to it, with alsoAs to keep publishing v1.
+// 'tmn contracts check' compares this package with contracts.json and fails on a break.
 export {}
 `,
+    },
+    {
+      path: 'packages/contracts/contracts.json',
+      content: json({ contracts: {} }),
     },
     { path: 'services/.gitkeep', content: '' },
     {
@@ -109,8 +147,13 @@ Each folder in services/ is a whole Temenos app; its own AGENTS.md rules apply i
   \`import type { App } from '@${name}/<name>'\`. Never import another service's code or tables.
 - Routes only other services may call: \`routes('/internal/...', { internal: true })\`.
 - Each service owns its database. Data another service needs is asked for over HTTP.
-- Shared definitions go in packages/contracts.
-- Run everything: 'tmn dev --all'. Check the boundaries: 'tmn doctor --system'.
+- Events and commands between services are declared once, with a version, in packages/contracts:
+  \`event(name, schema, { version: 1 })\` (emit/on) and \`command(name, schema, { owner, version: 1 })\`
+  (send from any service, one handle() in its owner). Never break a version: add the next one with
+  \`alsoAs\` so both are published while consumers move. After changing contracts run
+  'tmn contracts check'; record compatible changes with 'tmn contracts update' and commit contracts.json.
+- Run everything: 'tmn dev --all'. Check the boundaries and commands: 'tmn doctor --system'.
+  Who publishes and consumes what: 'tmn contracts graph'.
 `,
     },
     {
@@ -399,6 +442,72 @@ const lineOf = (source: string, index: number) => source.slice(0, index).split('
 const isData = (path: string) =>
   /\.schema(?:\.[cm]?tsx?)?$|[\\/](?:database|migrations)[\\/]/.test(path)
 
+/** The contracts and commands checks of `tmn doctor --system` (ADR-113). */
+async function contractChecks(found: FoundWorkspace): Promise<Check[]> {
+  let dir: string
+  try {
+    dir = (await contractsPackage(found)).dir
+  } catch {
+    return [{ id: 'contracts', status: 'skipped', message: 'no packages/contracts' }]
+  }
+  let contracts: ContractEntry[]
+  try {
+    contracts = await loadContracts(found)
+  } catch (error) {
+    return [
+      {
+        id: 'contracts',
+        status: 'error',
+        message: error instanceof Error ? error.message : String(error),
+      },
+    ]
+  }
+  const out: Check[] = []
+  const problems = lint(contracts)
+  const recorded = await readSnapshot(dir)
+  const breaking = recorded ? compare(recorded, snapshotOf(contracts)).breaking : []
+  const errors = [
+    ...problems.errors,
+    ...breaking.map((c) => `${c.contract}: ${c.message} (see 'tmn contracts check')`),
+  ]
+  const warnings = [
+    ...problems.warnings,
+    ...(recorded ? [] : [`no ${SNAPSHOT_FILE} yet: run 'tmn contracts update' and commit it`]),
+  ]
+  const shared = contracts.filter((c) => c.version !== null).length
+  out.push(
+    errors.length
+      ? { id: 'contracts', status: 'error', message: errors.concat(warnings).join('\n') }
+      : warnings.length
+        ? { id: 'contracts', status: 'warn', message: warnings.join('\n') }
+        : {
+            id: 'contracts',
+            status: 'ok',
+            message: `${shared} shared contract${shared === 1 ? '' : 's'}, none broken`,
+          },
+  )
+  const commands = commandProblems(found, contracts, await contractUsage(found, contracts))
+  const count = contracts.filter((c) => c.kind === 'command').length
+  out.push(
+    commands.errors.length
+      ? {
+          id: 'commands',
+          status: 'error',
+          message: commands.errors.concat(commands.warnings).join('\n'),
+        }
+      : commands.warnings.length
+        ? { id: 'commands', status: 'warn', message: commands.warnings.join('\n') }
+        : {
+            id: 'commands',
+            status: count ? 'ok' : 'skipped',
+            message: count
+              ? `each of ${count} command${count === 1 ? '' : 's'} has one handler, in its owner`
+              : 'no commands',
+          },
+  )
+  return out
+}
+
 /** `tmn doctor --system`: the boundaries between the services of the workspace. */
 export async function doctorSystem(ctx: CommandContext) {
   const found = await requireWorkspace(ctx.cwd)
@@ -526,6 +635,7 @@ export async function doctorSystem(ctx: CommandContext) {
       ? `${inventory.length} internal module${inventory.length === 1 ? '' : 's'}:\n${inventory.join('\n')}`
       : 'no internal routes',
   })
+  checks.push(...(await contractChecks(found)))
   const secret = (await readDotenvFiles(root, 'development')).some((f) => f.values.SERVICE_SECRET)
   checks.push(
     secret || process.env.SERVICE_SECRET
