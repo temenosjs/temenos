@@ -129,8 +129,6 @@ Open `http://localhost:3000/docs` to see every route with its inputs and errors.
 
 Run `bun test`. Point the tests at a separate database (`DATABASE_URL` in `.env.test`) so they never touch your development data.
 
-**Note:** in a rollback test, a request whose SQL statement fails (a unique column, a foreign key) ends the shared test transaction. Put such a request last in its test.
-
 ## 8. Check your work
 
 `tmn routes` shows who may call each route. Read it before you ship:

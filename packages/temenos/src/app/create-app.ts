@@ -75,7 +75,7 @@ export function createApp(options: CreateAppOptions = {}) {
       const open = registry.testTransaction
       if (!open) return
       const context = getContext()
-      if (context) return open.attach(context)
+      if (context) return open.attachRequest(context)
     })
     // every service() client must know where its service is before the app takes requests
     .onStart(() => checkServices())
