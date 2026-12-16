@@ -8,6 +8,7 @@ import { settleEvents } from '../events/engine'
 import {
   Auth,
   type AuthProvider,
+  type Broker,
   Cache,
   type Contract,
   type Database,
@@ -57,6 +58,7 @@ export type Override = OverrideOf<
   | typeof Payments
   | typeof Flags
   | typeof Realtime
+  | typeof Broker
 >
 
 /** Who a test request is logged in as: a user object, or just an id. */
@@ -110,7 +112,9 @@ export interface TestApp<App extends AnyElysia> {
   /**
    * With `database: 'rollback'`, opens the test transaction now and joins the calling code to it,
    * so factories and seeds in the test body are rolled back like the requests are. Without it the
-   * transaction opens on the first request and only requests join it. A no-op otherwise.
+   * transaction opens on the first request and only requests join it. In every case it starts the
+   * app's plugins, listeners and jobs now, and waits until its broker subscriptions are open, so a
+   * service under test receives messages before its first request.
    */
   ready(): Promise<void>
   /** Stops plugins started by the first request. Call it in `afterAll` when plugins hold resources. */
@@ -192,11 +196,14 @@ export function testApp<const App extends AnyElysia>(
       // A throwaway request starts the plugins, so the Database provider exists. It is run inside
       // a context of its own: the request hook calls `enterWith`, which would otherwise take the
       // store away from the test body for the rest of its scope.
-      await registry.testTransaction?.ready(async () => {
+      const start = async () => {
         await runWithContext({ requestId: generateRequestId() }, () =>
           app.handle(new Request('http://localhost/__temenos_ready')),
         )
-      })
+      }
+      if (registry.testTransaction) await registry.testTransaction.ready(start)
+      else await start()
+      await settleEvents(registry)
     },
     async stop() {
       const open = registry.testTransaction

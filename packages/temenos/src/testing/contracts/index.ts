@@ -19,6 +19,10 @@ import { createApp } from '../../app'
 import { runWithContext } from '../../context'
 import { shutdown } from '../../elysia/shutdown'
 import type {
+  BrokerDelivery,
+  BrokerMessage,
+  BrokerOutcome,
+  BrokerProvider,
   CacheProvider,
   Contract,
   ErrorTrackerProvider,
@@ -625,6 +629,295 @@ export function errorTrackerContract(name: string, setup: ContractSetup<ErrorTra
         nested: { a: [1, 2] },
         big: 'x'.repeat(10_000),
       })
+    })
+  })
+}
+
+/** What a broker's test hands to `brokerContract`. */
+export interface BrokerHarness extends ContractHarness<BrokerProvider> {
+  /** How long a test waits for a delivery. Default 8 s. */
+  timeoutMs?: number
+}
+
+/**
+ * Broker: every group gets every message, the instances of a group share them, a duplicate id is
+ * dropped, the outcomes `retry` and `dead` are applied, dead letters can be retried and discarded,
+ * and a group keeps receiving while none of its instances is connected.
+ */
+export function brokerContract(name: string, setup: () => Promise<BrokerHarness> | BrokerHarness) {
+  suite('Broker', name, setup, (h) => {
+    const wait = (check: () => boolean) => until(check, h().timeoutMs ?? 8000)
+    const message = (topic: string, payload: unknown = { loanId: 'l-1' }): BrokerMessage => ({
+      id: crypto.randomUUID(),
+      topic,
+      type: topic.replace(/\.v\d+$/, ''),
+      version: 1,
+      occurredAt: new Date().toISOString(),
+      source: 'loans',
+      requestId: 'req-1',
+      actor: 'member-7',
+      headers: { traceparent: '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01' },
+      payload,
+    })
+    const topicName = () => `contract.${crypto.randomUUID().slice(0, 8)}.loan-opened.v1`
+    const ack = async (): Promise<BrokerOutcome> => ({ type: 'ack' })
+
+    it('answers ping', async () => {
+      await h().provider.ping()
+    })
+
+    it('delivers the message unchanged to a subscribed group', async () => {
+      const { provider } = h()
+      const topic = topicName()
+      const seen: BrokerDelivery[] = []
+      const sub = await provider.subscribe(
+        { topic, group: 'notifications', prefetch: 5 },
+        async (d) => {
+          seen.push(d)
+          return { type: 'ack' }
+        },
+      )
+      const sent = message(topic, {
+        loanId: 'l-1',
+        dueAt: '2026-12-31T00:00:00.000Z',
+        copies: [1, 2],
+      })
+      await provider.publish(sent)
+      expect(await wait(() => seen.length === 1)).toBe(true)
+      expect(seen[0]?.message).toEqual(sent)
+      expect(seen[0]?.attempt).toBe(1)
+      await sub.close()
+    })
+
+    it('gives every group each message, and splits a group between its instances', async () => {
+      const { provider } = h()
+      const topic = topicName()
+      const a: string[] = []
+      const b: string[] = []
+      const billing: string[] = []
+      const subs = await Promise.all([
+        provider.subscribe({ topic, group: 'notifications', prefetch: 5 }, async (d) => {
+          a.push(d.message.id)
+          return { type: 'ack' }
+        }),
+        provider.subscribe({ topic, group: 'notifications', prefetch: 5 }, async (d) => {
+          b.push(d.message.id)
+          return { type: 'ack' }
+        }),
+        provider.subscribe({ topic, group: 'billing', prefetch: 5 }, async (d) => {
+          billing.push(d.message.id)
+          return { type: 'ack' }
+        }),
+      ])
+      const sent = Array.from({ length: 20 }, () => message(topic))
+      for (const m of sent) await provider.publish(m)
+      expect(await wait(() => a.length + b.length === 20 && billing.length === 20)).toBe(true)
+      await sleep(300)
+      expect(new Set([...a, ...b]).size).toBe(20)
+      expect(a.length + b.length).toBe(20)
+      expect(new Set(billing)).toEqual(new Set(sent.map((m) => m.id)))
+      await Promise.all(subs.map((s) => s.close()))
+    })
+
+    it('drops a second publish with the same id', async () => {
+      const { provider } = h()
+      const topic = topicName()
+      const seen: string[] = []
+      const sub = await provider.subscribe(
+        { topic, group: 'notifications', prefetch: 5 },
+        async (d) => {
+          seen.push(d.message.id)
+          return { type: 'ack' }
+        },
+      )
+      const sent = message(topic)
+      await provider.publish(sent)
+      await provider.publish(sent)
+      expect(await wait(() => seen.length >= 1)).toBe(true)
+      await sleep(500)
+      expect(seen).toEqual([sent.id])
+      await sub.close()
+    })
+
+    it('redelivers after the delay a retry asks for, counting attempts', async () => {
+      const { provider } = h()
+      const topic = topicName()
+      const times: { attempt: number; at: number }[] = []
+      const sub = await provider.subscribe(
+        { topic, group: 'notifications', prefetch: 5 },
+        async (d) => {
+          times.push({ attempt: d.attempt, at: Date.now() })
+          return d.attempt < 3 ? { type: 'retry', delayMs: 400 } : { type: 'ack' }
+        },
+      )
+      await provider.publish(message(topic))
+      expect(await wait(() => times.length === 3)).toBe(true)
+      expect(times.map((t) => t.attempt)).toEqual([1, 2, 3])
+      for (let i = 1; i < times.length; i++) {
+        expect((times[i]?.at ?? 0) - (times[i - 1]?.at ?? 0)).toBeGreaterThanOrEqual(300)
+      }
+      await sleep(600)
+      expect(times.length).toBe(3)
+      await sub.close()
+    })
+
+    it('treats a handler that throws as a retry', async () => {
+      const { provider } = h()
+      const topic = topicName()
+      const attempts: number[] = []
+      const sub = await provider.subscribe(
+        { topic, group: 'notifications', prefetch: 5 },
+        async (d) => {
+          attempts.push(d.attempt)
+          if (d.attempt === 1) throw new Error('boom')
+          return { type: 'ack' }
+        },
+      )
+      await provider.publish(message(topic))
+      expect(await wait(() => attempts.length === 2)).toBe(true)
+      expect(attempts).toEqual([1, 2])
+      await sub.close()
+    })
+
+    it('moves a dead message to the dead-letter queue, then retries it for its group only', async () => {
+      const { provider } = h()
+      const topic = topicName()
+      const group = `notifications-${crypto.randomUUID().slice(0, 8)}`
+      let fail = true
+      const seen: BrokerDelivery[] = []
+      const billing: string[] = []
+      const subs = [
+        await provider.subscribe({ topic, group, prefetch: 5 }, async (d) => {
+          seen.push(d)
+          return fail ? { type: 'dead', reason: 'listener: no such member' } : { type: 'ack' }
+        }),
+        await provider.subscribe({ topic, group: `billing-${group}`, prefetch: 5 }, async (d) => {
+          billing.push(d.message.id)
+          return { type: 'ack' }
+        }),
+      ]
+      const sent = message(topic)
+      await provider.publish(sent)
+      expect(await wait(() => seen.length === 1 && billing.length === 1)).toBe(true)
+      let letters: Awaited<ReturnType<BrokerProvider['deadLetters']['list']>> = []
+      expect(
+        await until(
+          () => letters.length === 1,
+          h().timeoutMs ?? 8000,
+          async () => {
+            letters = await provider.deadLetters.list({ group })
+          },
+        ),
+      ).toBe(true)
+      const [letter] = letters
+      expect(letter?.message).toEqual(sent)
+      expect(letter?.group).toBe(group)
+      expect(letter?.reason).toBe('listener: no such member')
+      expect(letter?.attempts).toBe(1)
+      expect(await provider.deadLetters.count({ group })).toBe(1)
+
+      fail = false
+      expect(await provider.deadLetters.retry(letter?.id as string)).toBe(true)
+      expect(await wait(() => seen.length === 2)).toBe(true)
+      expect(seen[1]?.message.id).toBe(sent.id)
+      expect(seen[1]?.attempt).toBe(1)
+      await sleep(300)
+      expect(billing).toEqual([sent.id])
+      expect(await provider.deadLetters.count({ group })).toBe(0)
+      expect(await provider.deadLetters.retry(letter?.id as string)).toBe(false)
+      await Promise.all(subs.map((s) => s.close()))
+    })
+
+    it('discards a dead letter', async () => {
+      const { provider } = h()
+      const topic = topicName()
+      const group = `notifications-${crypto.randomUUID().slice(0, 8)}`
+      const sub = await provider.subscribe({ topic, group, prefetch: 5 }, async () => ({
+        type: 'dead',
+        reason: 'bad',
+      }))
+      await provider.publish(message(topic))
+      let count = 0
+      expect(
+        await until(
+          () => count === 1,
+          h().timeoutMs ?? 8000,
+          async () => {
+            count = await provider.deadLetters.count({ group })
+          },
+        ),
+      ).toBe(true)
+      const [letter] = await provider.deadLetters.list({ group })
+      expect(await provider.deadLetters.discard(letter?.id as string)).toBe(true)
+      expect(await provider.deadLetters.count({ group })).toBe(0)
+      expect(await provider.deadLetters.discard(letter?.id as string)).toBe(false)
+      await sub.close()
+    })
+
+    it('keeps messages for a group while none of its instances is connected', async () => {
+      const { provider } = h()
+      const topic = topicName()
+      const first = await provider.subscribe({ topic, group: 'notifications', prefetch: 5 }, ack)
+      await first.close()
+      const sent = message(topic)
+      await provider.publish(sent)
+      const seen: string[] = []
+      const second = await provider.subscribe(
+        { topic, group: 'notifications', prefetch: 5 },
+        async (d) => {
+          seen.push(d.message.id)
+          return { type: 'ack' }
+        },
+      )
+      expect(await wait(() => seen.length === 1)).toBe(true)
+      expect(seen).toEqual([sent.id])
+      await second.close()
+    })
+
+    it('stops delivering after close and finishes the deliveries in progress', async () => {
+      const { provider } = h()
+      const topic = topicName()
+      let finished = 0
+      let started = 0
+      const sub = await provider.subscribe(
+        { topic, group: 'notifications', prefetch: 5 },
+        async () => {
+          started++
+          await sleep(200)
+          finished++
+          return { type: 'ack' }
+        },
+      )
+      await provider.publish(message(topic))
+      expect(await wait(() => started === 1)).toBe(true)
+      await sub.close()
+      expect(finished).toBe(1)
+      await provider.publish(message(topic))
+      await sleep(500)
+      expect(started).toBe(1)
+    })
+
+    it('runs at most prefetch deliveries at once per subscription', async () => {
+      const { provider } = h()
+      const topic = topicName()
+      let running = 0
+      let most = 0
+      let done = 0
+      const sub = await provider.subscribe(
+        { topic, group: 'notifications', prefetch: 2 },
+        async () => {
+          running++
+          most = Math.max(most, running)
+          await sleep(100)
+          running--
+          done++
+          return { type: 'ack' }
+        },
+      )
+      for (let i = 0; i < 6; i++) await provider.publish(message(topic))
+      expect(await wait(() => done === 6)).toBe(true)
+      expect(most).toBeLessThanOrEqual(2)
+      await sub.close()
     })
   })
 }

@@ -50,3 +50,28 @@ it('the microservices guide behaves as written', async () => {
   expect(direct.status).toBe(401)
   expect(await direct.json()).toMatchObject({ code: 'SERVICE_TOKEN_REQUIRED' })
 })
+
+it('the messaging part of the guide behaves as written', async () => {
+  const { Broker } = await import('temenos')
+  const { memoryBroker } = await import('temenos/testing')
+  const { loans: loansApp, notifications, notices } = await import('./messaging')
+  // #region test
+  const broker = memoryBroker()
+  const loansTest = testApp(loansApp, { overrides: [[Broker, broker]] })
+  const notificationsTest = testApp(notifications, { overrides: [[Broker, broker]] })
+  await notificationsTest.ready() // subscribes notifications to loans.loan-opened.v1
+
+  const opened = await loansTest.request('/loans', {
+    user: { id: 'm1', role: 'member' },
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ dueAt: '2027-01-15' }),
+  })
+  expect(opened.status).toBe(201)
+  await loansTest.events.flush() // the outbox hands the message to the broker
+  await broker.settle() // notifications handles it
+  expect(broker.published('loans.loan-opened.v1')).toHaveLength(1)
+  expect(notices).toEqual(['m1: due 2027-01-15'])
+  // #endregion test
+  await Promise.all([loansTest.stop(), notificationsTest.stop()])
+})

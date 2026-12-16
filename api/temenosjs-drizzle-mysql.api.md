@@ -101,6 +101,7 @@ export interface DrizzleClient {
 // @public
 export interface DrizzleOptions {
     files?: FilesTable;
+    inbox?: InboxTable;
     outbox?: OutboxTable;
 }
 
@@ -306,6 +307,69 @@ export interface FromTableOptions {
     omit?: readonly string[];
     overrides?: Readonly<Record<string, TSchema>>;
 }
+
+// @public
+export type InboxTable = ReturnType<typeof inboxTable>;
+
+// @public
+export function inboxTable(name?: string): MySqlTableWithColumns<    {
+name: string;
+schema: undefined;
+columns: {
+consumer: MySqlColumn<    {
+name: "consumer";
+tableName: string;
+dataType: "string";
+columnType: "MySqlVarChar";
+data: string;
+driverParam: string | number;
+notNull: true;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: [string, ...string[]];
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+id: MySqlColumn<    {
+name: "id";
+tableName: string;
+dataType: "string";
+columnType: "MySqlVarChar";
+data: string;
+driverParam: string | number;
+notNull: true;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: [string, ...string[]];
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+handledAt: MySqlColumn<    {
+name: "handled_at";
+tableName: string;
+dataType: "date";
+columnType: "MySqlDateTime";
+data: Date;
+driverParam: string | number;
+notNull: true;
+hasDefault: true;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: undefined;
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+};
+dialect: 'mysql';
+}>;
 
 // @public
 export interface ListQueryValues {

@@ -72,3 +72,8 @@ every 5 seconds, and a lease keeps two instances from delivering the same event 
 
 On shutdown the relay stops and deliveries in flight finish (within the shutdown timeout) before
 plugins stop.
+
+## Between services
+
+An event declared with a `version` (`event(name, schema, { version: 1 })`) also travels between
+the services of a system, over a broker. See [Microservices](./microservices.md#events-between-services).

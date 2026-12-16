@@ -4,6 +4,7 @@ import { Database, definePlugin } from 'temenos'
 import { filesCleanup } from '../plugin'
 import { mysqlClassifier } from './classify'
 import { type FilesTable, filesStore } from './files'
+import { type InboxTable, inboxStore } from './inbox'
 import { type OutboxTable, outboxStore } from './outbox'
 import { rowsOf } from './rows'
 
@@ -19,6 +20,8 @@ export interface DrizzleClient {
 export interface DrizzleOptions {
   /** The table made by `outboxTable()`: events emitted inside `transaction()` survive a crash. */
   outbox?: OutboxTable
+  /** The table made by `inboxTable()`: a message from a broker delivered twice runs once. */
+  inbox?: InboxTable
   /** The table made by `filesTable()`: every stored file gets a row, and unkept files are deleted after 24 hours. */
   files?: FilesTable
 }
@@ -74,6 +77,7 @@ export function drizzle(db: DrizzleClient, options: DrizzleOptions = {}) {
           })
         },
         ...(options.outbox ? { outbox: outboxStore(db, options.outbox) } : {}),
+        ...(options.inbox ? { inbox: inboxStore(db, options.inbox) } : {}),
         ...(options.files ? { files: filesStore(db, options.files) } : {}),
         classify: mysqlClassifier(() => db._?.fullSchema),
       }),

@@ -8,6 +8,7 @@ export type {
   JobRef,
   QueuedJob,
 } from './fakes'
+export { type MemoryBroker, type MemoryBrokerOptions, memoryBroker } from './memory-broker'
 export {
   type Override,
   type RawRequestInit,

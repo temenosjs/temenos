@@ -75,6 +75,25 @@ export type JobRef = string | {
     name: string;
 };
 
+// Warning: (ae-forgotten-export) The symbol "BrokerProvider" needs to be exported by the entry point index.d.ts
+//
+// @public
+export interface MemoryBroker extends BrokerProvider {
+    down(): void;
+    // Warning: (ae-forgotten-export) The symbol "BrokerMessage" needs to be exported by the entry point index.d.ts
+    published(topic?: string): BrokerMessage[];
+    settle(): Promise<void>;
+    up(): void;
+}
+
+// @public
+export function memoryBroker(options?: MemoryBrokerOptions): MemoryBroker;
+
+// @public
+export interface MemoryBrokerOptions {
+    dedupSize?: number;
+}
+
 // Warning: (ae-forgotten-export) The symbol "FlagValue" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "FlagContext" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "FlagsProvider" needs to be exported by the entry point index.d.ts
@@ -98,9 +117,10 @@ export function memoryFlags(values?: Record<string, FlagValue | ((context: FlagC
 // Warning: (ae-forgotten-export) The symbol "Payments" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "Flags" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "Realtime" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Broker" needs to be exported by the entry point index.d.ts
 //
 // @public
-export type Override = OverrideOf<typeof Mail | typeof Sms | typeof Storage_2 | typeof Cache_2 | typeof Queue | typeof Auth | typeof ErrorTracker | typeof Database | typeof Tracing | typeof Search | typeof Payments | typeof Flags | typeof Realtime>;
+export type Override = OverrideOf<typeof Mail | typeof Sms | typeof Storage_2 | typeof Cache_2 | typeof Queue | typeof Auth | typeof ErrorTracker | typeof Database | typeof Tracing | typeof Search | typeof Payments | typeof Flags | typeof Realtime | typeof Broker>;
 
 // @public
 export interface QueuedJob {

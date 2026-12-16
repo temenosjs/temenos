@@ -4,6 +4,7 @@ import { Elysia } from 'elysia'
 import { getContext, type PendingEvent } from '../context'
 import { TemenosConfigError } from '../errors/config-error'
 import { currentRegistry, type Registry, registryOf } from '../plugins/registry'
+import { brokerEntry, brokerOf, noteListened } from './broker'
 import { dispatchNow, eventsOf, type Listener, startRelay } from './engine'
 
 export { settleEvents, stopEvents } from './engine'
@@ -12,6 +13,23 @@ export { settleEvents, stopEvents } from './engine'
 export interface EventDefinition<Schema extends TSchema = TSchema> {
   readonly name: string
   readonly schema: Schema
+  /**
+   * Set for an event other services subscribe to (declared in the system's contracts package).
+   * With a broker plugin installed, it travels over the broker; without one it stays in-process.
+   */
+  readonly version?: number
+}
+
+/** Options of `event()`. */
+export interface EventOptions {
+  /**
+   * Makes this an event that crosses services, at this version (a whole number from 1). In an app
+   * with a broker plugin, `emit` publishes it to the topic `<name>.v<version>` and `on` subscribes
+   * this service to that topic, with retries, a dead-letter queue and de-duplication. Without a
+   * broker it is delivered in-process like any event. Declare such events once, in the system's
+   * contracts package.
+   */
+  version?: number
 }
 
 const NAME = /^[a-z][a-z0-9]*([.-][a-z0-9]+)*$/
@@ -24,17 +42,28 @@ const NAME = /^[a-z][a-z0-9]*([.-][a-z0-9]+)*$/
  * import { event, t } from 'temenos'
  *
  * export const LoanCreated = event('loan.created', t.Object({ loanId: t.String() }))
+ *
+ * // packages/contracts: an event other services subscribe to (over the broker)
+ * export const LoanOpened = event('loans.loan-opened', t.Object({ loanId: t.String() }), { version: 1 })
  */
 export function event<const Schema extends TSchema>(
   name: string,
   schema: Schema,
+  options: EventOptions = {},
 ): EventDefinition<Schema> {
   if (!NAME.test(name)) {
     throw new TemenosConfigError(
       `event('${name}'): the name must be lower-case words joined by dots or dashes, such as 'loan.created' or 'fine.paid'.`,
     )
   }
-  return Object.freeze({ name, schema })
+  const { version } = options
+  if (version === undefined) return Object.freeze({ name, schema })
+  if (!Number.isInteger(version) || version < 1) {
+    throw new TemenosConfigError(
+      `event('${name}'): version must be a whole number from 1, got ${String(version)}.`,
+    )
+  }
+  return Object.freeze({ name, schema, version })
 }
 
 const messageOf = (schema: TSchema, value: unknown): string =>
@@ -74,6 +103,13 @@ export function emit<const Schema extends TSchema>(
     throw new TemenosConfigError(
       `emit(${definition.name}): the data does not match the event's schema (${messageOf(definition.schema, data)}). Event data is JSON, so dates must be ISO strings.`,
     )
+  }
+  // an event other services subscribe to goes to the broker, through the outbox (ADR-107)
+  if (definition.version !== undefined && brokerOf(registry)) {
+    const entry = brokerEntry(registry, definition, data, context)
+    if (context.outbox) context.outbox.push(entry)
+    else dispatchNow(registry, entry)
+    return
   }
   const state = eventsOf(registry)
   if (!state.listeners.get(definition.name)?.length) {
@@ -122,6 +158,7 @@ function register(
   list.push(Object.assign({ key, handler }, { token }) as Listener)
   state.listeners.set(definition.name, list)
   startRelay(registry)
+  if (definition.version !== undefined) noteListened(registry, definition)
 }
 
 /**

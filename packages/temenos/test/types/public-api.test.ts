@@ -7,6 +7,7 @@ it('exports exactly the public API (runtime values)', () => {
     'Auth',
     'BadGatewayException',
     'BadRequestException',
+    'Broker',
     'Cache',
     'CircuitOpenError',
     'ConflictException',

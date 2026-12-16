@@ -168,6 +168,21 @@ export interface OutboxStore {
   fail(id: string, update: { done: readonly string[]; error: string }): Promise<void>
 }
 
+/**
+ * Messages a service has handled, so a message the broker delivers twice runs once. Offered by a
+ * database plugin given an inbox table (`inboxTable()` from `@temenosjs/drizzle`).
+ */
+export interface InboxStore {
+  /**
+   * Records that `consumer` handled message `id`, as part of `tx` (the handler's transaction), and
+   * resolves `true`; resolves `false` without writing when it was recorded before. Must not
+   * throw on a duplicate (an insert that ignores a conflict on `(consumer, id)`).
+   */
+  record(tx: unknown, consumer: string, id: string): Promise<boolean>
+  /** Deletes records older than `olderThan`; resolves how many. */
+  prune(olderThan: Date): Promise<number>
+}
+
 /** What the app knows about a stored file; kept by a database provider with a files table. */
 export interface FileRecord {
   readonly key: string
@@ -211,6 +226,8 @@ export interface DatabaseProvider {
   classify?(error: unknown): DatabaseViolation | undefined
   /** The durable event outbox, when the database plugin was given a table for it. */
   readonly outbox?: OutboxStore
+  /** The inbox of messages handled from a broker, when the database plugin was given a table for it. */
+  readonly inbox?: InboxStore
   /** The files metadata table, when the database plugin was given one. */
   readonly files?: FilesStore
   /**
@@ -467,6 +484,110 @@ export interface RealtimeProvider {
   ): Promise<() => void | Promise<void>> | (() => void | Promise<void>)
 }
 
+/**
+ * A message on a broker: the envelope of an event that crosses services (MICROSERVICES §4.1).
+ * Brokers carry it unchanged; `payload` and `headers` are JSON-safe.
+ *
+ * @experimental The broker contract may change in a 1.x minor until the first microservices
+ * release (MICROSERVICES §18 M7). `emit` and `on` in app code are stable.
+ */
+export interface BrokerMessage {
+  /** Unique per message (a UUID). Brokers drop a second publish with the same id. */
+  readonly id: string
+  /** Where it is published: the event name and version, `loans.loan-created.v1`. */
+  readonly topic: string
+  /** The event name, `loans.loan-created`. */
+  readonly type: string
+  /** The event's version (`event(…, { version })`). */
+  readonly version: number
+  /** ISO time of the `emit`. */
+  readonly occurredAt: string
+  /** The service that emitted it. */
+  readonly source: string
+  /** The request id of the work that emitted it; the consumer's logs carry it too. */
+  readonly requestId: string | null
+  /** The id of the user the work was done for, or `null`. */
+  readonly actor: string | null
+  /** Trace context (`traceparent`) and other propagation headers. */
+  readonly headers: Readonly<Record<string, string>>
+  /** The event data. */
+  readonly payload: unknown
+}
+
+/** One delivery of a message to a consumer group. */
+export interface BrokerDelivery {
+  /** The message as published. */
+  readonly message: BrokerMessage
+  /** 1 for the first delivery to this group, then 2, 3 … */
+  readonly attempt: number
+}
+
+/**
+ * What a consumer tells the broker after a delivery: done; deliver it again to this group after
+ * `delayMs`; or move it to the dead-letter queue.
+ */
+export type BrokerOutcome =
+  | { readonly type: 'ack' }
+  | { readonly type: 'retry'; readonly delayMs: number }
+  | { readonly type: 'dead'; readonly reason: string }
+
+/** A message a consumer group gave up on. */
+export interface DeadLetter {
+  /** Names this dead letter in `deadLetters.retry` and `discard`. */
+  readonly id: string
+  readonly group: string
+  readonly message: BrokerMessage
+  readonly attempts: number
+  readonly reason: string
+  /** ISO time it was moved to the dead-letter queue. */
+  readonly failedAt: string
+}
+
+/** An open subscription. */
+export interface BrokerSubscription {
+  /** Stops new deliveries and waits for the ones in progress. */
+  close(): Promise<void>
+}
+
+/**
+ * Carries events between services. Each consumer group (a service) gets every message of a topic
+ * it subscribes to, at least once; the instances of a group share them, each message going to
+ * one. The core decides retries and dead letters; the broker applies them. Every provider passes
+ * `brokerContract` from `temenos/testing/contracts`.
+ *
+ * @experimental See `BrokerMessage`.
+ */
+export interface BrokerProvider {
+  /**
+   * Stores the message for every group subscribed to its topic, now or later (a group that has
+   * subscribed once keeps receiving, even while none of its instances is connected). Resolves when
+   * the broker has it. A second publish with the same `id` (within the broker's de-duplication
+   * window) is dropped.
+   */
+  publish(message: BrokerMessage): Promise<void>
+  /**
+   * Delivers the messages of `topic` for `group` to `handler`, at most `prefetch` at a time per
+   * subscription, and applies the outcome the handler returns. A handler that throws counts as
+   * `{ type: 'retry' }` after a short delay.
+   */
+  subscribe(
+    options: { topic: string; group: string; prefetch: number },
+    handler: (delivery: BrokerDelivery) => Promise<BrokerOutcome>,
+  ): Promise<BrokerSubscription>
+  /** Resolves when the broker answers; used by `/ready`. */
+  ping(): Promise<void>
+  /** The dead-letter queue (`tmn dlq`). */
+  readonly deadLetters: {
+    /** Newest first. */
+    list(options?: { group?: string; limit?: number }): Promise<DeadLetter[]>
+    count(options?: { group?: string }): Promise<number>
+    /** Delivers it again to its group only, as a first attempt, and removes it from the queue. */
+    retry(id: string): Promise<boolean>
+    /** Removes it. */
+    discard(id: string): Promise<boolean>
+  }
+}
+
 export const Mail = contract<MailProvider, 'Mail'>('Mail')
 export const Sms = contract<SmsProvider, 'Sms'>('Sms')
 export const Storage = contract<StorageProvider, 'Storage'>('Storage')
@@ -482,3 +603,5 @@ export const Payments = contract<PaymentsProvider, 'Payments'>('Payments')
 export const Flags = contract<FlagsProvider, 'Flags'>('Flags')
 /** @experimental See `RealtimeProvider`. */
 export const Realtime = contract<RealtimeProvider, 'Realtime'>('Realtime')
+/** @experimental See `BrokerMessage`. */
+export const Broker = contract<BrokerProvider, 'Broker'>('Broker')
