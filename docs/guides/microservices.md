@@ -181,6 +181,27 @@ Make listeners safe to run again: a listener that fails after sending a mail sen
 the retry. Listeners of the same event in one service are retried independently: one that
 finished is not run again when another fails.
 
+### Order
+
+Messages are not ordered by default: a service handles several at once, and a retried one comes
+back after later ones. When a consumer needs the order of the messages about one thing (a loan
+that is opened, then returned), mark the event `ordered`:
+
+```ts include=snippets/microservices/messaging.ts#ordered
+```
+
+Each service then handles the messages of one key one at a time, in the order they were
+published. A message being retried holds back the later messages of its key until it succeeds or
+goes to the dead-letter queue; messages of other keys keep flowing (NATS spreads keys over
+`orderedPartitions` consumers, 8 by default, so a retry also holds the keys that share its
+partition). On the publishing side, messages of one key reach the broker in commit order: one
+that cannot be published yet (the broker is down) holds back the later ones of its key.
+
+Order holds for writes your service makes one after another for a key, which is what a row lock
+or a status check on the loan gives you. Two instances emitting for the same key at the same
+instant have no order between them. Ordering costs throughput, so use it only where a consumer
+needs it.
+
 ### Brokers
 
 `@temenosjs/nats` (NATS JetStream) is the broker for production; `@temenosjs/broker-postgres`
@@ -197,9 +218,14 @@ tmn dlq retry 42                  # deliver it again to its service, once the ca
 tmn dlq discard 42 --yes          # delete it for good
 ```
 
-With `ops: { metrics: true }`, `/metrics` reports `temenos_messages_published_total`,
-`temenos_messages_handled_total` (by outcome: `ack`, `retry`, `dead`) and
-`temenos_dead_letters` for the service: alert when it is above zero.
+With `ops: { metrics: true }`, `/metrics` reports:
+
+| Metric | What it tells you |
+|---|---|
+| `temenos_outbox_pending`, `temenos_outbox_lag_seconds` | Messages written and not handed to the broker yet, and the age of the oldest: rising means the broker is unreachable |
+| `temenos_consumer_pending{topic}`, `temenos_consumer_lag_seconds{topic}` | Messages waiting for this service on the broker: rising means it handles them slower than they arrive (NATS reports 0 for the age) |
+| `temenos_messages_published_total{topic}`, `temenos_messages_handled_total{topic,outcome}` | What this instance published and handled (`ack`, `retry`, `dead`) |
+| `temenos_dead_letters{service}` | Messages this service gave up on: alert when above zero |
 
 ## Testing
 

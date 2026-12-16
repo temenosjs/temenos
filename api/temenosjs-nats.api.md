@@ -4,6 +4,7 @@
 
 ```ts
 
+import type { Backlog } from 'temenos';
 import type { BrokerProvider } from 'temenos';
 import { default as default_2 } from 'elysia';
 import { NatsConnection } from '@nats-io/transport-node';
@@ -17,6 +18,7 @@ export const nats: (options?: Partial<{
     retentionDays: number;
     duplicateWindowSeconds: number;
     ackWaitSeconds: number;
+    orderedPartitions: number;
 }> | undefined) => default_2<"", {
 decorator: {};
 store: {};
@@ -50,6 +52,10 @@ response: {};
 
 // @public
 export interface NatsBroker extends BrokerProvider {
+    backlog(options: {
+        topic: string;
+        group: string;
+    }): Promise<Backlog>;
     start(): Promise<void>;
     stop(): Promise<void>;
 }
@@ -62,6 +68,7 @@ export interface NatsBrokerSettings {
     ackWaitSeconds: number;
     deadLetterStream: string;
     duplicateWindowSeconds: number;
+    orderedPartitions?: number;
     retentionDays: number;
     stream: string;
 }
@@ -71,6 +78,7 @@ export interface NatsOptions {
     ackWaitSeconds?: number;
     deadLetterStream?: string;
     duplicateWindowSeconds?: number;
+    orderedPartitions?: number;
     retentionDays?: number;
     servers?: string;
     stream?: string;

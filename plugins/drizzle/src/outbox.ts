@@ -119,5 +119,17 @@ export function outboxStore(db: DrizzleClient, table: OutboxTable): OutboxStore 
             failed_at = now(), locked_until = null where id = ${id}`,
       )
     },
+    async backlog() {
+      const rows = rowsOf(
+        await db.execute(
+          sql`select count(*)::int as n, (extract(epoch from min(created_at)) * 1000)::float8 as oldest from ${t} where delivered_at is null and failed_at is null`,
+        ),
+      )
+      const row = rows[0]
+      return {
+        pending: Number(row?.n ?? 0),
+        oldestAt: row?.oldest == null ? null : new Date(Number(row.oldest)),
+      }
+    },
   }
 }

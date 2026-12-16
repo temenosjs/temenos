@@ -44,6 +44,8 @@ export interface EventsState {
   warnedMemory: boolean
   /** Run first when the events stop (closing broker subscriptions). */
   readonly beforeStop: Array<() => Promise<void>>
+  /** Told of committed events in commit order, before their delivery starts (ordered publishing). */
+  committed: ((entries: readonly PendingEvent[]) => void) | undefined
 }
 
 const states = new WeakMap<Registry, EventsState>()
@@ -59,6 +61,7 @@ export function eventsOf(registry: Registry): EventsState {
       stopped: false,
       warnedMemory: false,
       beforeStop: [],
+      committed: undefined,
     }
     states.set(registry, state)
   }
@@ -127,14 +130,21 @@ function deliverFromMemory(registry: Registry, entries: readonly PendingEvent[])
   for (const entry of entries) track(state, runListeners(registry, entry, []))
 }
 
+/** When a message for the broker was emitted (they are handed over oldest first, ADR-112). */
+const emittedAt = (entry: OutboxEntry): string =>
+  entry.name === 'temenos.publish'
+    ? String((entry.payload as { occurredAt?: unknown } | null)?.occurredAt ?? '')
+    : ''
+
 /** Delivers events a store has leased, then records the outcome of each. */
 async function deliverClaimed(
   registry: Registry,
   store: OutboxStore,
   claimed: readonly OutboxEntry[],
 ): Promise<void> {
+  const ordered = [...claimed].sort((a, b) => emittedAt(a).localeCompare(emittedAt(b)))
   await Promise.all(
-    claimed.map(async (entry) => {
+    ordered.map(async (entry) => {
       const { done, failures } = await runListeners(registry, entry, entry.done)
       try {
         if (failures.length === 0) return await store.complete(entry.id)
@@ -217,6 +227,7 @@ export async function persistEvents(
 /** Delivers events of a transaction that has committed. */
 export function afterCommit(registry: Registry, entries: readonly PendingEvent[]): void {
   if (entries.length === 0) return
+  eventsOf(registry).committed?.(entries)
   const store = storeOf(registry)
   if (!store) deliverFromMemory(registry, entries)
   else track(eventsOf(registry), deliverStored(registry, store, entries))
@@ -225,6 +236,7 @@ export function afterCommit(registry: Registry, entries: readonly PendingEvent[]
 /** Delivers an event emitted outside any transaction: written on its own, then delivered. */
 export function dispatchNow(registry: Registry, entry: PendingEvent): void {
   const state = eventsOf(registry)
+  state.committed?.([entry])
   const store = storeOf(registry)
   if (!store) {
     deliverFromMemory(registry, [entry])

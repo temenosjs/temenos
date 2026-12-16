@@ -61,6 +61,10 @@ function fakeDb(options: { outbox?: boolean; inbox?: boolean } = {}) {
       const row = rows.get(id)
       if (row) row.state = 'failed'
     },
+    async backlog() {
+      const waiting = [...rows.values()].filter((r) => r.state === 'ready' || r.state === 'leased')
+      return { pending: waiting.length, oldestAt: waiting.length > 0 ? new Date(0) : null }
+    },
   }
   const inboxStore: InboxStore = {
     async record(tx, consumer, id) {
@@ -186,6 +190,127 @@ describe('event() version', () => {
     expect(ShelfChecked.version).toBeUndefined()
     expect(() => event('loans.x', t.Object({}), { version: 0 })).toThrow(TemenosConfigError)
     expect(() => event('loans.x', t.Object({}), { version: 1.5 })).toThrow(TemenosConfigError)
+  })
+})
+
+describe('event() ordered (ADR-112)', () => {
+  it('orders by the first id field, or the field named', () => {
+    const a = event('loans.status', t.Object({ status: t.String(), loanId: t.String() }), {
+      version: 1,
+      ordered: true,
+    })
+    expect(a.orderKey).toBe('loanId')
+    const b = event('loans.status', t.Object({ loanId: t.String(), memberId: t.String() }), {
+      version: 1,
+      ordered: 'memberId',
+    })
+    expect(b.orderKey).toBe('memberId')
+    expect(LoanOpened.orderKey).toBeUndefined()
+  })
+
+  it('refuses an order without a version, a key field, or with a key that is not a scalar', () => {
+    const schema = t.Object({ loanId: t.String(), tags: t.Array(t.String()) })
+    expect(() => event('loans.x', schema, { ordered: true })).toThrow(/needs a version/)
+    expect(() =>
+      event('loans.x', t.Object({ status: t.String() }), { version: 1, ordered: true }),
+    ).toThrow(/has none/)
+    expect(() => event('loans.x', schema, { version: 1, ordered: 'tags' })).toThrow(
+      /string or number/,
+    )
+    expect(() => event('loans.x', schema, { version: 1, ordered: 'nope' })).toThrow(/no such field/)
+  })
+})
+
+describe('ordered events over a broker (ADR-112)', () => {
+  const StatusChanged = event(
+    'loans.status-changed',
+    t.Object({ loanId: t.String(), status: t.String() }),
+    { version: 1, ordered: true },
+  )
+
+  async function orderedSystem(failFirst = false) {
+    const broker = memoryBroker()
+    const loansDb = fakeDb()
+    const loans = createApp({ service: { name: 'loans' }, logger: { level: 'silent' } })
+      .use(loansDb.plugin)
+      .post('/status', async ({ query }) => {
+        await transaction(async () => {
+          emit(StatusChanged, { loanId: query.id ?? 'l-1', status: query.status ?? '?' })
+        })
+        return 'ok'
+      })
+    const seen: string[] = []
+    let failed = !failFirst
+    const notifications = createApp({
+      service: { name: 'notifications' },
+      logger: { level: 'silent' },
+    })
+      .use(fakeDb().plugin)
+      .use(
+        on(StatusChanged, async function track({ loanId, status }) {
+          if (!failed && status === 'opened') {
+            failed = true
+            throw new Error('mail server down')
+          }
+          seen.push(`${loanId}:${status}`)
+        }),
+      )
+      .get('/', () => 'ok')
+    const l = testApp(loans, { overrides: [[Broker, broker]] })
+    const n = testApp(notifications, { overrides: [[Broker, broker]] })
+    stops.push(
+      () => l.stop(),
+      () => n.stop(),
+    )
+    await n.client.get()
+    await n.events.flush()
+    return { broker, loans, loansDb, seen, l, n }
+  }
+
+  it('publishes the key and the consumer handles one key in order, a retry holding it back', async () => {
+    const { broker, loans, seen, l, n } = await orderedSystem(true)
+    for (const status of ['opened', 'renewed', 'returned']) {
+      await send(loans, `/status?id=l-1&status=${status}`)
+      await l.events.flush()
+    }
+    await send(loans, '/status?id=l-2&status=opened')
+    await l.events.flush()
+    expect(broker.published().map((m) => m.key)).toEqual(['l-1', 'l-1', 'l-1', 'l-2'])
+    for (let i = 0; i < 20 && seen.length < 4; i++) {
+      await broker.settle()
+      await n.events.flush()
+    }
+    expect(seen.filter((s) => s.startsWith('l-1'))).toEqual([
+      'l-1:opened',
+      'l-1:renewed',
+      'l-1:returned',
+    ])
+    expect(seen).toContain('l-2:opened')
+  })
+
+  it('keeps the order of a key through a broker outage: a later message never overtakes', async () => {
+    const { broker, loans, loansDb, l } = await orderedSystem()
+    broker.down()
+    await send(loans, '/status?id=l-1&status=opened')
+    await l.events.flush()
+    broker.up()
+    // the first is waiting in the outbox; the second must not go first
+    await send(loans, '/status?id=l-1&status=renewed')
+    await send(loans, '/status?id=l-2&status=opened')
+    await l.events.flush()
+    expect(
+      broker.published().map((m) => `${m.key}:${(m.payload as { status: string }).status}`),
+    ).toEqual(['l-2:opened'])
+    // the relay takes both, oldest first, once they are due
+    for (const row of loansDb.rows.values()) row.retryAt = 0
+    await relayOnce(registryOf(loans) as never)
+    await l.events.flush()
+    expect(
+      broker
+        .published()
+        .filter((m) => m.key === 'l-1')
+        .map((m) => (m.payload as { status: string }).status),
+    ).toEqual(['opened', 'renewed'])
   })
 })
 
@@ -448,13 +573,26 @@ describe('versioned events over a broker (ADR-108)', () => {
       'temenos_messages_published_total{topic="loans.loan-opened.v1"} 1',
     )
     expect(loansMetrics).toContain('temenos_dead_letters{service="loans"} 0')
+    // the outbox backlog (ADR-112): nothing waits once the broker has the message
+    expect(loansMetrics).toContain('temenos_outbox_pending 0')
+    expect(loansMetrics).toContain('temenos_outbox_lag_seconds 0')
     const handled = await (
       await notifications.app.handle(new Request('http://localhost/metrics'))
     ).text()
     expect(handled).toContain(
       'temenos_messages_handled_total{topic="loans.loan-opened.v1",outcome="ack"} 1',
     )
-    void broker
+    expect(handled).toContain('temenos_consumer_pending{topic="loans.loan-opened.v1"} 0')
+    expect(handled).toContain('temenos_consumer_lag_seconds{topic="loans.loan-opened.v1"} 0')
+    // a message waiting for notifications shows in its backlog
+    await notifications.test.stop()
+    await send(loans.app, '/loans?id=l-wait')
+    await settle()
+    expect(
+      await broker.backlog({ topic: 'loans.loan-opened.v1', group: 'notifications' }),
+    ).toMatchObject({
+      pending: 1,
+    })
   })
 
   it('doubles the redelivery wait up to a minute', () => {

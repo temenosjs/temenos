@@ -641,7 +641,7 @@ export interface BrokerHarness extends ContractHarness<BrokerProvider> {
 
 /**
  * Broker: every group gets every message, the instances of a group share them, a duplicate id is
- * dropped, the outcomes `retry` and `dead` are applied, dead letters can be retried and discarded,
+ * dropped, an ordered subscription keeps the order of each key, the outcomes `retry` and `dead` are applied, dead letters can be retried and discarded,
  * and a group keeps receiving while none of its instances is connected.
  */
 export function brokerContract(name: string, setup: () => Promise<BrokerHarness> | BrokerHarness) {
@@ -895,6 +895,75 @@ export function brokerContract(name: string, setup: () => Promise<BrokerHarness>
       await provider.publish(message(topic))
       await sleep(500)
       expect(started).toBe(1)
+    })
+
+    it('delivers the messages of one key in order, a retry holding back only that key', async () => {
+      const { provider } = h()
+      const topic = topicName()
+      const group = `notifications-${crypto.randomUUID().slice(0, 8)}`
+      const seen: string[] = []
+      let failedOnce = false
+      const sub = await provider.subscribe(
+        { topic, group, prefetch: 10, ordered: true },
+        async (d) => {
+          const { n } = d.message.payload as { n: number }
+          if (d.message.key === 'l-1' && n === 1 && !failedOnce) {
+            failedOnce = true
+            return { type: 'retry', delayMs: 600 }
+          }
+          seen.push(`${d.message.key}:${n}`)
+          return { type: 'ack' }
+        },
+      )
+      const keys = ['l-1', 'l-2', 'l-3', 'l-4', 'l-5', 'l-6']
+      for (let n = 0; n < 4; n++) {
+        for (const key of keys) {
+          await provider.publish({ ...message(topic, { loanId: key, n }), key })
+        }
+      }
+      expect(await wait(() => seen.length === 24)).toBe(true)
+      for (const key of keys) {
+        expect(seen.filter((s) => s.startsWith(`${key}:`))).toEqual(
+          [0, 1, 2, 3].map((n) => `${key}:${n}`),
+        )
+      }
+      // other keys did not wait for l-1's retry (a broker that partitions keys may hold a few)
+      const waited = keys.filter((key) => seen.indexOf(`${key}:3`) > seen.indexOf('l-1:1'))
+      expect(waited.length).toBeLessThan(keys.length - 1)
+      await sub.close()
+    })
+
+    it('reports the backlog of a group (when it offers one)', async () => {
+      const { provider } = h()
+      if (!provider.backlog) return
+      const topic = topicName()
+      const group = `reports-${crypto.randomUUID().slice(0, 8)}`
+      const first = await provider.subscribe({ topic, group, prefetch: 5 }, ack)
+      await first.close()
+      expect((await provider.backlog({ topic, group })).pending).toBe(0)
+      for (let i = 0; i < 3; i++) await provider.publish(message(topic))
+      let backlog = await provider.backlog({ topic, group })
+      expect(
+        await until(
+          () => backlog.pending === 3,
+          h().timeoutMs ?? 8000,
+          async () => {
+            backlog = (await provider.backlog?.({ topic, group })) ?? backlog
+          },
+        ),
+      ).toBe(true)
+      if (backlog.oldestAt) expect(Date.now() - backlog.oldestAt.getTime()).toBeLessThan(60_000)
+      const second = await provider.subscribe({ topic, group, prefetch: 5 }, ack)
+      expect(
+        await until(
+          () => backlog.pending === 0,
+          h().timeoutMs ?? 8000,
+          async () => {
+            backlog = (await provider.backlog?.({ topic, group })) ?? backlog
+          },
+        ),
+      ).toBe(true)
+      await second.close()
     })
 
     it('runs at most prefetch deliveries at once per subscription', async () => {

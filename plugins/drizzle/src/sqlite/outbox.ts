@@ -104,5 +104,17 @@ export function outboxStore(db: Executor, table: OutboxTable): OutboxStore {
             failed_at = ${clock}, locked_until = null where id = ${id}`,
       )
     },
+    async backlog() {
+      const rows = rowsOf(
+        await db.all(
+          sql`select count(*) as n, min(created_at) as oldest from ${t} where delivered_at is null and failed_at is null`,
+        ),
+      )
+      const row = rows[0]
+      return {
+        pending: Number(row?.n ?? 0),
+        oldestAt: row?.oldest == null ? null : new Date(Number(row.oldest)),
+      }
+    },
   }
 }

@@ -250,11 +250,11 @@ Spikes run early as research (owner, 2026-12-14): `design/MICROSERVICES-M0.md`, 
 rejected call without a service token, acting user visible in the callee.
 
 **M2 — Broker, outbox, inbox**
-- [ ] Broker contract + contract suite; in-memory broker for tests
-- [ ] `@temenosjs/broker-postgres`, then `@temenosjs/nats`
-- [ ] Outbox table + relay; inbox de-duplication; retries; DLQ; envelope; ordering keys
-- [ ] `emit`/`on` routed to the broker for events exported from contracts
-- [ ] `tmn dlq …`; metrics: outbox lag, consumer lag, DLQ size
+- [x] Broker contract + contract suite; in-memory broker for tests (ADR-108)
+- [x] `@temenosjs/broker-postgres`, then `@temenosjs/nats` (ADR-109, ADR-110)
+- [x] Outbox table + relay; inbox de-duplication; retries; DLQ; envelope; ordering keys (ADR-108, ADR-112)
+- [x] `emit`/`on` routed to the broker for events exported from contracts
+- [x] `tmn dlq …`; metrics: outbox lag, consumer lag, DLQ size (ADR-111, ADR-112)
 **Exit:** no publish on rollback; duplicate delivery handled once; broker outage loses nothing;
 poison message lands in DLQ and can be retried; both brokers pass the contract suite.
 
@@ -603,3 +603,4 @@ restarts with an edited value; a `tmn build` bundle contains no devtools code.
 - 2026-12-16: Microservices M1, runtime half (ADR-105): `temenos/workspace` (`defineWorkspace`), `temenos/services` (`service<App>()`, `callerService()`), `createApp({ service: { name } })`, `routes(prefix, { internal: true })`, HS256 service tokens with one shared `SERVICE_SECRET`, request id + trace + acting user propagated. Two-service fixture system (`test/fixtures/library-system`, `test/microservices.test.ts`) covers the M1 exit list over real ports: typed call, typed error, timeout, open circuit, bulkhead, a call refused without a token, acting user and caller seen by the callee. Next: the CLI half (`tmn new system`, `tmn gen service`, `tmn dev --all`, `tmn doctor --system`).
 - 2026-12-16: Microservices M1, CLI half (ADR-106): `tmn new system`, `tmn gen service` (the `tmn new` questions, `@<system>/<name>` exporting its source, named service, port in the workspace), `tmn dev --all` (one prefixed log, `--grep`, every `<NAME>_URL` and `SERVICE_SECRET` passed), `tmn doctor --system` (static boundary checks, unknown `service()` names, internal routes inventory). `test/cli-system.test.ts` generates a system with two services, runs them with `tmn dev --all` and calls one through the other. **M1 is done.** Next: M2 (broker, outbox, inbox).
 - 2026-12-16: Better Auth's routes in `/docs`: new `definePlugin({ openapi })` hook (ADR-107, additive), `@temenosjs/better-auth` lists Better Auth's own OpenAPI document under the `Auth` tag when its `openAPI()` plugin is on; `tmn new --auth better-auth` turns it on.
+- 2026-12-16: Microservices M2 finished (ADR-112): ordering keys, `event(…, { version, ordered: true | '<field>' })`. Consumers get one message per key at a time (memory and Postgres per key, NATS per partition of 64 key buckets, `orderedPartitions` 8); a message that could not be published holds back the later ones of its key. `/metrics` adds `temenos_outbox_pending`/`_lag_seconds` (drizzle `OutboxStore.backlog`) and `temenos_consumer_pending`/`_lag_seconds{topic}` (`Broker.backlog`). Next: M3 (contracts and commands).

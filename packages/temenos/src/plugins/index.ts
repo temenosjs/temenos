@@ -2,6 +2,7 @@ export {
   Auth,
   type AuthProvider,
   type AuthSession,
+  type Backlog,
   Broker,
   type BrokerDelivery,
   type BrokerMessage,

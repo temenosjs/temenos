@@ -43,6 +43,10 @@ Prometheus text format, from this process's memory:
 - `http_request_duration_seconds` histogram `{method,route}`: use `histogram_quantile(0.99, ...)` for p99.
 - `http_requests_in_flight`.
 - `process_uptime_seconds`, `process_resident_memory_bytes`, `process_heap_used_bytes`, `process_cpu_seconds_total`.
+- With an outbox table: `temenos_outbox_pending` and `temenos_outbox_lag_seconds` (events written
+  and not delivered yet, and the age of the oldest).
+- With a broker plugin: the message counters, consumer backlog and dead letters listed in
+  [Microservices](./microservices.md#dead-letters).
 
 `route` is the route pattern (`/loans/:id`), never the raw path, so the number of series stays small;
 a path no route matches is `unmatched`. The three routes above are not counted. Every instance has
