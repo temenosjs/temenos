@@ -1,0 +1,148 @@
+import { definePlugin, type RateLimitOptions, routes } from 'temenos'
+import { type ForwarderOptions, forwarder } from 'temenos/services'
+import { mergedReference } from './openapi'
+
+/** A route of the gateway: the service it goes to, or that and its own call settings. */
+export type GatewayRoute = string | ({ service: string } & ForwarderOptions)
+
+/** Options of `gateway()`. */
+export interface GatewayOptions {
+  /**
+   * Path prefixes and the service each goes to: `{ '/catalog': 'catalog' }` sends
+   * `/catalog/books/b1` to the catalog service as `/books/b1`. A trailing `/*` is allowed. A value
+   * can be `{ service, timeout, retry, bulkhead, breaker }` to set that service's call settings.
+   */
+  routes: Readonly<Record<string, GatewayRoute>>
+  /**
+   * `'verify'` (default): the gateway checks who the user is once, with its own auth plugin, and
+   * passes the user on in the service token; the `authorization` and `cookie` headers are not
+   * passed on. `'pass'`: those headers go on unchanged, for services that check them themselves.
+   */
+  auth?: 'verify' | 'pass'
+  /**
+   * The limit on calls through the gateway, per client address or per user. Default: the app's
+   * own (`createApp({ security: { rateLimit } })`); `false` turns it off for these routes.
+   */
+  rateLimit?: false | RateLimitOptions
+  /** Merge every service's API reference into the gateway's `/docs`. Default `true`. */
+  docs?: boolean
+}
+
+/** First path segments a service serves that are never reachable from outside. */
+const CLOSED = new Set(['health', 'ready', 'metrics', 'docs', 'internal'])
+
+const notFound = (path: string) =>
+  Response.json(
+    {
+      statusCode: 404,
+      error: 'Not Found',
+      message: `No route ${path}`,
+      code: 'NOT_FOUND',
+    },
+    { status: 404 },
+  )
+
+interface Target {
+  readonly prefix: string
+  readonly service: string
+  readonly send: (request: Request, path: string) => Promise<Response>
+}
+
+function targetsOf(options: GatewayOptions): Target[] {
+  if (!options || typeof options.routes !== 'object' || options.routes === null) {
+    throw new Error(
+      "gateway({ routes }): give the path prefixes and their services, such as { '/catalog': 'catalog' }.",
+    )
+  }
+  const entries = Object.entries(options.routes)
+  if (entries.length === 0) {
+    throw new Error('gateway({ routes }): give at least one route.')
+  }
+  const seen = new Set<string>()
+  return entries.map(([given, route]) => {
+    const prefix = given.replace(/\/\*$/, '').replace(/\/+$/, '')
+    if (!/^(\/[a-z0-9][a-z0-9._-]*)+$/.test(prefix)) {
+      throw new Error(
+        `gateway({ routes }): '${given}' must be a path such as '/catalog' (lower-case segments, optionally ending in /*).`,
+      )
+    }
+    if (seen.has(prefix)) {
+      throw new Error(`gateway({ routes }): '${prefix}' is given twice.`)
+    }
+    seen.add(prefix)
+    const { service, ...settings } = typeof route === 'string' ? { service: route } : route
+    if (typeof service !== 'string') {
+      throw new Error(
+        `gateway({ routes }): '${given}' needs the name of a service, such as 'catalog'.`,
+      )
+    }
+    return { prefix, service, send: forwarder(service, settings) }
+  })
+}
+
+/**
+ * The edge of a system: one public entry point in front of its services. Each path prefix goes to
+ * one service, with the prefix taken off. The user is checked once here (`auth: 'verify'`, with the
+ * gateway app's own auth plugin) and passed on in a signed service token; the services' `internal`,
+ * health, readiness, metrics and docs routes are never reachable through it. Calls go through the
+ * same timeout, retries, circuit breaker and limit of calls in flight as `service()` clients, and
+ * the gateway's `/docs` shows every service's API under its prefix.
+ *
+ * The gateway is a Temenos app of its own: give it a service name and the system's
+ * `SERVICE_SECRET`; each service's address comes from `<NAME>_URL` (or the workspace in
+ * development). For a typed frontend client over the whole system, see `SystemApp` in
+ * `temenos/services`.
+ *
+ * @example
+ * // services/gateway/src/app.ts
+ * import { gateway } from '@temenosjs/gateway'
+ * import { jwt } from '@temenosjs/jwt'
+ *
+ * export const app = createApp({ service: { name: 'gateway' } })
+ *   .use(jwt({ jwks: env.MEMBERS_URL + '/.well-known/jwks.json' }))
+ *   .use(gateway({
+ *     routes: { '/catalog': 'catalog', '/loans': 'loans', '/members': 'members' },
+ *     rateLimit: { max: 120, per: '1m', by: 'user' },
+ *   }))
+ */
+export function gateway(options: GatewayOptions) {
+  const targets = targetsOf(options)
+  const auth = options.auth ?? 'verify'
+  if (auth !== 'verify' && auth !== 'pass') {
+    throw new Error(`gateway({ auth }): 'verify' or 'pass', got '${String(auth)}'.`)
+  }
+  const pass = (target: Target) => async (request: Request) => {
+    const url = new URL(request.url)
+    const rest = url.pathname.slice(target.prefix.length) || '/'
+    const first = rest.split('/')[1] ?? ''
+    if (CLOSED.has(first)) return notFound(url.pathname)
+    let outgoing = request
+    if (auth === 'verify') {
+      const headers = new Headers(request.headers)
+      headers.delete('authorization')
+      headers.delete('cookie')
+      outgoing = new Request(request, { headers })
+    }
+    return target.send(outgoing, rest)
+  }
+  const routeOptions = {
+    parse: 'none' as const,
+    detail: { hide: true },
+    ...(options.rateLimit !== undefined ? { rateLimit: options.rateLimit } : {}),
+  }
+  return definePlugin({
+    name: 'gateway',
+    temenos: '^1',
+    routes: () => {
+      let module = routes('', { public: true, tag: 'Gateway' })
+      for (const target of targets) {
+        const handler = pass(target)
+        module = module
+          .all(target.prefix, ({ request }) => handler(request), routeOptions as never)
+          .all(`${target.prefix}/*`, ({ request }) => handler(request), routeOptions as never)
+      }
+      return module
+    },
+    ...(options.docs === false ? {} : { openapi: () => mergedReference(targets) }),
+  })()
+}

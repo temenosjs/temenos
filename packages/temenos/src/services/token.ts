@@ -26,6 +26,11 @@ export interface ServiceClaims {
   exp: number
   /** The user the caller acts for, `null` for the service's own work (a job, a startup task). */
   usr: AuthUser | null
+  /**
+   * `true` for a request from outside the system passed on by the caller (a gateway): the callee
+   * takes the user from it, but treats it as an outside call, so its internal routes refuse it.
+   */
+  edg?: true
 }
 
 let cached: { raw: string; secrets: readonly Buffer[] } | undefined
@@ -60,7 +65,7 @@ const sign = (input: string, secret: Buffer) => createHmac('sha256', secret).upd
 
 /** A token for one call from `from` to `to`, acting for `user`. A compact HS256 JWT. */
 export function signServiceToken(
-  claims: { from: string; to: string; user: AuthUser | null },
+  claims: { from: string; to: string; user: AuthUser | null; edge?: boolean },
   secret: Buffer,
   now = Math.floor(Date.now() / 1000),
 ): string {
@@ -70,6 +75,7 @@ export function signServiceToken(
     iat: now,
     exp: now + TOKEN_LIFETIME_SECONDS,
     usr: claims.user,
+    ...(claims.edge ? { edg: true as const } : {}),
   }
   const input = `${HEADER}.${base64url(JSON.stringify(payload))}`
   return `${input}.${base64url(sign(input, secret))}`
@@ -111,7 +117,9 @@ export function verifyServiceToken(
     typeof claims.aud !== 'string' ||
     typeof claims.iat !== 'number' ||
     typeof claims.exp !== 'number' ||
-    (claims.usr !== null && (typeof claims.usr !== 'object' || typeof claims.usr?.id !== 'string'))
+    (claims.usr !== null &&
+      (typeof claims.usr !== 'object' || typeof claims.usr?.id !== 'string')) ||
+    (claims.edg !== undefined && claims.edg !== true)
   ) {
     return 'malformed'
   }

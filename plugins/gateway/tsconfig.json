@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "declaration": false,
+    "paths": {
+      "temenos": ["../../packages/temenos/src/index.ts"],
+      "temenos/testing": ["../../packages/temenos/src/testing/index.ts"],
+      "temenos/testing/contracts": ["../../packages/temenos/src/testing/contracts/index.ts"],
+      "temenos/services": ["../../packages/temenos/src/services/index.ts"]
+    }
+  },
+  "include": ["src", "test"]
+}

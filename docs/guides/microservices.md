@@ -440,13 +440,139 @@ tmn contracts update --accept-breaking # records a break, once no service uses w
 tmn contracts graph                    # which services publish and consume each contract
 ```
 
+## The gateway
+
+A system can put one public entry point in front of its services with `@temenosjs/gateway`: a
+Temenos app of its own (so it has health, readiness, metrics, CORS and rate limits) with one plugin.
+
+```ts
+// services/gateway/src/app.ts
+import { gateway } from '@temenosjs/gateway'
+import { jwt } from '@temenosjs/jwt'
+
+export const app = createApp({ service: { name: 'gateway' } })
+  .use(jwt({ jwks: `${env.MEMBERS_URL}/.well-known/jwks.json` }))
+  .use(
+    gateway({
+      routes: { '/catalog': 'catalog', '/loans': 'loans', '/members': 'members' },
+      rateLimit: { max: 120, per: '1m', by: 'user' },
+    }),
+  )
+```
+
+- `/catalog/books/b1` goes to the catalog service as `/books/b1`, found like any `service()` client
+  (`CATALOG_URL`, or the workspace in development), with the same timeout, retries, circuit breaker
+  and limit of calls in flight. A service that is down or slow answers `503` or `504`.
+- The gateway checks who the user is, once, and passes the user on in the service token. The
+  `authorization` and `cookie` headers stay at the gateway. Services see the user with
+  `currentUser()`, but no calling service, so their `internal` routes refuse the call. Their
+  health, readiness, metrics and docs routes are not reachable through it either. With
+  `auth: 'pass'` those headers go on for services that check them themselves.
+- The gateway's `/docs` shows every service's routes under its prefix.
+
+A frontend gets one typed client over the whole system:
+
+```ts
+import { treaty } from '@elysiajs/eden'
+import type { SystemApp } from 'temenos/services'
+import type { App as CatalogApp } from '@library/catalog'
+import type { App as LoansApp } from '@library/loans'
+
+const api = treaty<SystemApp<{ catalog: CatalogApp; loans: LoansApp }>>('https://api.library.example')
+const { data: book } = await api.catalog.books({ id: 'b1' }).get()
+```
+
+The gateway is optional: a system can expose its services directly or put any reverse proxy in front.
+
 ## Testing
 
-`test/` of the calling service can start the other service in the same process and point the
-client at it with `<NAME>_URL`, or answer the address from a small `Bun.serve`. Set
-`SERVICE_SECRET` in the test environment so calls carry tokens.
+### Several services in one test
 
-To test events between services, give both apps the same in-memory broker:
+`testSystem` runs the services of a system in one process. Each is a `testApp`, they share an
+in-memory broker, and every `service('<name>')` client calls the service of that name in the same
+process, still through its timeout, retries and circuit breaker, with a real signed service token.
+Retries and relays wait milliseconds instead of seconds, so a test of an outage ends at once.
+
+```ts
+import { testSystem } from 'temenos/testing'
+
+const system = testSystem({ catalog: catalogApp, loans: loansApp, notifications: notificationsApp })
+await system.ready()
+
+const res = await system.loans.as('member-1').loans.post({ bookId: 'b1' })
+expect(res.status).toBe(201)
+await system.settle() // every message delivered, every listener done
+expect(system.notifications.mail.sent).toHaveLength(1)
+await system.stop()
+```
+
+Name each service as its `service()` clients do; each app's `createApp({ service: { name } })` must
+be the same name.
+
+### Failures
+
+`system.faults` makes things go wrong on purpose; `heal()` ends it.
+
+| Fault | What happens |
+|---|---|
+| `down('catalog')` | calls fail as if it were not running: `503 SERVICE_UNAVAILABLE` after retries |
+| `slow('catalog', '5s')` | it answers after 5 s: past the caller's timeout, `504` |
+| `failing('catalog', 500)` | it answers every call with that status |
+| `brokerDown()` | publishes fail; with an outbox nothing is lost and the messages go out once healed |
+| `duplicate()` | every message is delivered again; the inbox runs each listener once |
+| `outOfOrder(async () => { ... })` | the messages the work publishes arrive in reverse |
+
+```ts
+system.faults.down('catalog')
+const res = await system.loans.as('member-1').loans.post({ bookId: 'b1' })
+expect(res.status).toBe(503)
+system.faults.heal()
+```
+
+### A fake of another service
+
+To test one service alone, fake the services it calls. The fake is typed by the other service's
+`App`: answers must match its routes.
+
+```ts
+import { fakeService, testApp } from 'temenos/testing'
+import type { App as CatalogApp } from '@library/catalog'
+
+const catalog = fakeService<CatalogApp>('catalog')
+catalog.books({ id: 'b1' }).get.returns({ id: 'b1', title: 'Dune', copies: 2 })
+catalog.books().get.fails(404, { code: 'NOT_FOUND' }) // any other id
+
+const t = testApp(loansApp)
+await t.as('member-1').loans.post({ bookId: 'b1' })
+expect(catalog.books({ id: 'b1' }).get.calls).toHaveLength(1)
+catalog.restore()
+```
+
+A route with no answer gets `501 FAKE_NOT_SET`, so a missing stub is easy to spot.
+
+### Sagas
+
+`runSaga` starts a saga in a test app and waits until it has finished. `faults` makes chosen steps
+fail, to test the undo path:
+
+```ts
+import { runSaga } from 'temenos/testing'
+
+const run = await runSaga(t, BorrowSaga, { memberId: 'm1', bookId: 'b1' }, {
+  faults: { 'charge-deposit': 'fail' },
+})
+expect(run.status).toBe('compensated')
+expect(run.log.map((l) => `${l.step} ${l.outcome}`)).toContain('reserve-copy undone')
+```
+
+`'error'` throws on every try (the retries run out, then the saga is undone), `'error-once'` only
+on the first (the retry works), `'fail'` fails the step at once, `'undo-error'` makes the step's
+undo throw (the saga stops as `failed`, for a person). In a system, pass `settle: system.settle` so
+events the saga waits for are delivered.
+
+### Two apps and a broker by hand
+
+To test events between two services without `testSystem`, give both apps the same in-memory broker:
 
 ```ts include=snippets/microservices/microservices.test.ts#test
 ```

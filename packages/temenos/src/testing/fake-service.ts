@@ -8,12 +8,15 @@ type Method = 'get' | 'post' | 'put' | 'patch' | 'delete' | 'head' | 'options'
 
 /** One call a fake service received. */
 export interface FakeCall {
+  /** `GET`, `POST`, ... */
   readonly method: string
   /** The path called, such as `/books/b1`. */
   readonly path: string
+  /** The query string, as an object. */
   readonly query: Record<string, string>
   /** The JSON body, or `undefined` for a call without one. */
   readonly body: unknown
+  /** The headers it came with (the service token included). */
   readonly headers: Headers
 }
 

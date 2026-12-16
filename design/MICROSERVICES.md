@@ -469,8 +469,8 @@ poison message lands in DLQ and can be retried; both brokers pass the contract s
 another service's topic; PII absent from message logs.
 
 **M6 — Gateway and testing**
-- [ ] `@temenosjs/gateway`: routing, auth at edge, rate limits, merged OpenAPI, combined client (after the first microservices release, §19)
-- [ ] `testSystem`, service fakes, saga runner, fault helpers
+- [x] `@temenosjs/gateway`: routing, auth at edge, rate limits, merged OpenAPI, combined client (ADR-117; shipped after the first microservices release, 1.1.0, as §19 asked)
+- [x] `testSystem`, service fakes, saga runner, fault helpers (ADR-117)
 **Exit:** fixture system tested end to end in one process; fault tests pass.
 
 **M7 — Deployment, extraction, docs, release**
