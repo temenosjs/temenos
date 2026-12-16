@@ -1,6 +1,6 @@
 import { Value } from '@sinclair/typebox/value'
 import { getAppConfig } from '../app/config'
-import type { PendingEvent, RequestContext } from '../context'
+import type { AuthUser, PendingEvent, RequestContext } from '../context'
 import { activeTransaction, rawClient } from '../database/database'
 import { transaction } from '../database/transaction'
 import { TemenosConfigError } from '../errors/config-error'
@@ -17,9 +17,16 @@ import {
 } from '../plugins/contracts'
 import { getProvider, type Registry, warnOnce } from '../plugins/registry'
 import { runBound } from '../plugins/run-bound'
+import {
+  MESSAGE_USER_HEADER,
+  serviceSecrets,
+  signMessageUser,
+  verifyMessageUser,
+} from '../services/token'
 import { injectTrace, traced } from '../tracing'
 import { eventsOf, type Listener, startRelay } from './engine'
-import type { EventDefinition } from './index'
+import { type EventDefinition, encryptedFields } from './index'
+import { ENCRYPTED_HEADER, openFields, sealFields } from './secure'
 
 /** Delivery settings of events that cross services (ADR-108). The numbers are the owner's (§19). */
 export const BROKER = {
@@ -274,10 +281,23 @@ export function brokerEntry(
     requestId: context.requestId,
     actor: context.user?.id ?? null,
     headers: Object.fromEntries(headers),
-    payload,
+    // fields marked encrypt: true leave the service encrypted with the system's message key
+    payload: sealFields(encryptedFields.get(definition) ?? [], payload),
     ...(definition.orderKey === undefined
       ? {}
       : { key: String((payload as Record<string, unknown>)[definition.orderKey]) }),
+  }
+  if (encryptedFields.has(definition)) {
+    ;(message.headers as Record<string, string>)[ENCRYPTED_HEADER] = '1'
+  }
+  // the acting user travels whole and signed, so the consumer gets the same user (§7)
+  const secret = context.user ? serviceSecrets()[0] : undefined
+  if (context.user && secret) {
+    ;(message.headers as Record<string, string>)[MESSAGE_USER_HEADER] = signMessageUser(
+      message.id,
+      context.user,
+      secret,
+    )
   }
   return {
     id: message.id,
@@ -286,6 +306,11 @@ export function brokerEntry(
     requestId: message.requestId,
     userId: message.actor,
   }
+}
+
+/** The versioned event or command this app listens to on `topic`, if any. */
+export function definitionOfTopic(registry: Registry, topic: string): EventDefinition | undefined {
+  return brokerStateOf(registry).definitions.get(topic)
 }
 
 /** Remembers a versioned event that has a listener, so `bindSubscriptions` subscribes to it. */
@@ -502,14 +527,44 @@ export async function renderBrokerMetrics(registry: Registry): Promise<string> {
   return `${out.join('\n')}\n`
 }
 
+/**
+ * Who a message's work runs as: the signed user of its header when a system secret verifies it
+ * (with the user's roles and the rest), else just the `actor` id.
+ */
+function actingUser(message: BrokerMessage): { user: AuthUser | null; userId: string | null } {
+  const header = message.headers?.[MESSAGE_USER_HEADER]
+  if (typeof header === 'string') {
+    const user = verifyMessageUser(message.id, header, serviceSecrets())
+    if (user && user.id === message.actor) return { user, userId: user.id }
+  }
+  return { user: null, userId: message.actor }
+}
+
 /** Handles one delivery and says what the broker should do with it. */
 async function decide(
   registry: Registry,
   definition: EventDefinition,
   delivery: BrokerDelivery,
 ): Promise<BrokerOutcome> {
-  const { message, attempt } = delivery
-  const log = registry.logger.child({ requestId: message.requestId ?? undefined })
+  const { attempt } = delivery
+  const log = registry.logger.child({ requestId: delivery.message.requestId ?? undefined })
+  let message = delivery.message
+  if (message.headers?.[ENCRYPTED_HEADER]) {
+    try {
+      message = {
+        ...message,
+        payload: openFields(encryptedFields.get(definition) ?? [], message.payload),
+      }
+    } catch (error) {
+      const reason = `could not decrypt the message: ${errorText(error)}`
+      log.error('message moved to the dead-letter queue', {
+        topic: message.topic,
+        id: message.id,
+        reason,
+      })
+      return { type: 'dead', reason }
+    }
+  }
   if (!Value.Check(definition.schema, message.payload)) {
     const reason = `the payload does not match ${definition.name} v${definition.version}: ${
       [...Value.Errors(definition.schema, message.payload)]
@@ -529,7 +584,7 @@ async function decide(
   const tracker = getProvider(registry, ErrorTracker)
   await Promise.all(
     listeners.map((listener) =>
-      runBound(registry, { requestId: message.requestId, userId: message.actor }, () =>
+      runBound(registry, { requestId: message.requestId, ...actingUser(message) }, () =>
         traced(
           `consume ${message.topic}`,
           {

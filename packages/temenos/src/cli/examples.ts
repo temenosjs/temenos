@@ -140,6 +140,10 @@ export const EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
       'records a break on purpose, once no service uses what it removes',
     ],
     ['contracts graph', 'which services publish and consume each event and command'],
+    [
+      'contracts permissions --out infra/nats/auth.conf',
+      'a NATS user per service that may publish only what its code emits or sends',
+    ],
   ],
   eject: [
     ['eject books', 'lists what turning resource() into plain code would change'],

@@ -431,12 +431,26 @@ if (mode === 'commands') {
       })
     const letters = (broker as NonNullable<typeof broker>).deadLetters
     const group = request.group === undefined ? {} : { group: request.group }
+    // a person reads these: fields marked pii, secret or encrypt are replaced (MICROSERVICES §7)
+    const { definitionOfTopic } = await import('../events/broker')
+    const { redactPayload } = await import('../events/secure')
+    const registry = registryOf(target as never)
+    const shown = (l: import('../plugins/contracts').DeadLetter) => ({
+      ...l,
+      message: {
+        ...l.message,
+        payload: redactPayload(
+          registry && definitionOfTopic(registry, l.message.topic)?.schema,
+          l.message.payload,
+        ),
+      },
+    })
     if (request.action === 'list') {
       const list = await letters.list({ ...group, limit: request.limit ?? 50 })
-      emit({ letters: list, total: await letters.count(group) })
+      emit({ letters: list.map(shown), total: await letters.count(group) })
     }
     // `show`, `retry` and `discard` name one letter, found among the newest 10 000
-    const all = await letters.list({ ...group, limit: 10_000 })
+    const all = (await letters.list({ ...group, limit: 10_000 })).map(shown)
     const letter = all.find((l) => l.id === request.id)
     if (!letter)
       emit({

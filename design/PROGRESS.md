@@ -271,10 +271,10 @@ poison message lands in DLQ and can be retried; both brokers pass the contract s
 **Exit:** saga fixture compensates on failure and timeout, resumes after crash; read model rebuilt by replay.
 
 **M5 — Security and observability**
-- [ ] JWKS user verification across services; acting-user claims in messages
-- [ ] Broker credentials/permissions generation
-- [ ] `@temenosjs/opentelemetry` implements `Tracer`: traces across HTTP, broker, jobs, DB; `traceId` in logs
-- [ ] Message log redaction; optional payload encryption
+- [x] JWKS user verification across services; acting-user claims in messages (ADR-116)
+- [x] Broker credentials/permissions generation (`tmn contracts permissions`, NATS)
+- [x] `@temenosjs/opentelemetry` implements `Tracer`: traces across HTTP, broker, jobs, DB; `traceId` in logs
+- [x] Message log redaction; optional payload encryption
 **Exit:** one trace covers caller → loans → broker → notifications; a service can't publish to
 another service's topic; PII absent from message logs.
 
@@ -607,3 +607,4 @@ restarts with an edited value; a `tmn build` bundle contains no devtools code.
 - 2026-12-16: Microservices M3 (ADR-113): `command(name, schema, { owner, version })`, `send`, `handle` (one handler, in the owner: checked at start and by `tmn doctor --system`); versioned listeners keyed by topic; `event(…, { version: 2, alsoAs: { event: V1, map } })` publishes both versions; `tmn contracts check|update|graph` against `packages/contracts/contracts.json`. Fixtures: `test/commands.test.ts` (v1 → v2 migration with a v1 and a v2 consumer), `test/cli-contracts.test.ts` (a breaking change fails check). **M3 is done.** Next: M4 (sagas and read models).
 - 2026-12-16: Microservices M4, sagas (ADR-114): `defineSaga(name, { input, timeout }).step(name, { run, undo, waitFor, failOn, retries })`, typed results, each step in a transaction with the saga's progress, lease + version per run so another instance resumes after a crash, replies matched by the step's request id (`saga:<id>:<step>`) or `match`; `sagaTable()` in `@temenosjs/drizzle` (pg, MySQL, SQLite), `memorySagaStore()`, `sagaStoreContract`; `tmn sagas list|show|retry`. Fixtures: `test/sagas.test.ts` (failure, timeout, failOn, crash resume), drizzle `test/sagas.test.ts` (store contract per dialect, a failed try's writes rolled back). Next: read models and `tmn replay`.
 - 2026-12-16: Microservices M4, read models (ADR-115): `readModel(name, { reset }).from(Event, handler)`, optional `BrokerProvider.replay` (memory, Postgres, NATS ordered consumer), `tmn replay [<name>] [--since 2d] [--keep] --yes`. Fixtures: `test/read-models.test.ts` (copy kept across services, rebuilt by replay in event order), `test/cli-replay.test.ts`, broker contract replay test. **M4 is done.** Next: M5 (security and observability).
+- 2026-12-16: Microservices M5 (ADR-116): `jwt({ privateKey })` signs with a key pair and serves `/.well-known/jwks.json` (other services: `jwt({ jwks })`); messages carry the acting user signed (`temenos-user`, `SERVICE_SECRET`); `tmn contracts permissions` writes NATS users that may publish only what each service emits (checked against a real nats-server); `encrypt: true` contract fields encrypted with `MESSAGE_ENCRYPTION_KEY`, `pii`/`secret`/`encrypt` fields redacted in logs and `tmn dlq`; a two-service OpenTelemetry test proves one trace. **M5 is done.** Next: M6 (gateway and testing).

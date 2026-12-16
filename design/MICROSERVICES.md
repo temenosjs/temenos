@@ -461,10 +461,10 @@ poison message lands in DLQ and can be retried; both brokers pass the contract s
 **Exit:** saga fixture compensates on failure and timeout, resumes after crash; read model rebuilt by replay.
 
 **M5 — Security and observability**
-- [ ] JWKS user verification across services; acting-user claims in messages
-- [ ] Broker credentials/permissions generation
-- [ ] `@temenosjs/opentelemetry` traces through `Tracing`: traces across HTTP, broker, jobs, DB; `traceId` in logs
-- [ ] Message log redaction; optional payload encryption
+- [x] JWKS user verification across services; acting-user claims in messages (ADR-116)
+- [x] Broker credentials/permissions generation (`tmn contracts permissions`, NATS)
+- [x] `@temenosjs/opentelemetry` traces through `Tracing`: traces across HTTP, broker, jobs, DB; `traceId` in logs
+- [x] Message log redaction; optional payload encryption
 **Exit:** one trace covers caller → loans → broker → notifications; a service can't publish to
 another service's topic; PII absent from message logs.
 

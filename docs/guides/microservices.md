@@ -118,6 +118,82 @@ the token is for it. A call with a token that fails any check is refused with
 as if they had logged in to this service. `callerService()` from `temenos/services` names the
 calling service.
 
+## Security across services
+
+### Users: sign in once, verify everywhere
+
+One service signs in users (say `members`). Give it a key pair instead of a shared secret: it
+signs tokens with the private key and publishes the public one, so every other service can check
+a token and none of them holds anything that could forge one.
+
+```ts
+// services/members/src/app.ts: signs in users
+import { jwt, sign } from '@temenosjs/jwt'
+
+app.use(jwt({ privateKey: env.JWT_PRIVATE_KEY, issuer: 'members' }))
+// in the login route
+const token = await sign({ sub: member.id, role: member.role }, { privateKey: env.JWT_PRIVATE_KEY, issuer: 'members' })
+
+// services/loans/src/app.ts: only verifies
+app.use(jwt({ jwks: `${env.MEMBERS_URL}/.well-known/jwks.json`, issuer: 'members' }))
+```
+
+Make the key with `openssl genpkey -algorithm ed25519` (EC P-256 and RSA work too); an env file
+can hold it on one line with `\n` for the line breaks. To change it, set the new key and put the
+old public key in `previousKeys` until the old tokens have expired.
+
+### The acting user travels with messages
+
+A message carries the user the work was done for. With `SERVICE_SECRET` set, the whole user
+(roles included) is signed into the message, and the consumer's listener runs as that user, the
+same as a call between services. Without it, or when the signature does not check, only the user
+id is known. The user is stored with the message, so keep the user object small: the id, roles and
+tenant, not the email address.
+
+### Who may publish what
+
+`tmn contracts permissions` writes a NATS `authorization` block with one user per service. Each may
+publish only the events and commands its own code emits or sends, plus its own retries and dead
+letters, so a service cannot publish on another service's topic:
+
+```bash
+tmn contracts permissions --out infra/nats/auth.conf   # include it in nats-server.conf
+```
+
+Each service connects with its own user (`NATS_URL=nats://loans:<password>@nats:4222`); the server
+reads the passwords from `NATS_PASSWORD_<SERVICE>`. Run it again when a service starts emitting
+something new.
+
+### Personal data in messages
+
+Mark fields in the contracts package:
+
+```ts
+export const MemberJoined = event(
+  'members.member-joined',
+  t.Object({
+    memberId: t.String(),
+    email: t.String({ encrypt: true }), // stored and sent encrypted
+    phone: t.String({ pii: true }), // never in logs or dead-letter views
+  }),
+  { version: 1 },
+)
+```
+
+- `encrypt: true` (string fields) are encrypted with `MESSAGE_ENCRYPTION_KEY` (AES-256-GCM, the
+  same key in every service; `MESSAGE_ENCRYPTION_KEYS_PREVIOUS` during a change) before the message
+  leaves the outbox, and decrypted before the listener runs. The broker, its storage and the
+  dead-letter queue only ever hold the encrypted text. A service without the key sends such a
+  message to the dead-letter queue.
+- `pii: true`, `secret: true` and `encrypt: true` fields are replaced with `[REDACTED]` in every
+  log line of the app and in `tmn dlq list` and `show`.
+
+### One trace across services
+
+With `@temenosjs/opentelemetry` in each service, a message continues the trace of the request that
+emitted it: the consumer's span hangs under that request, so one trace shows caller → loans →
+broker → notifications. Log lines inside it carry `traceId` and `spanId`.
+
 ## Internal routes
 
 Routes that only other services may call go in a module with `internal: true`:

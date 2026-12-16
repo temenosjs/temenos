@@ -1,3 +1,5 @@
+import { messageFlagged } from '../events/secure'
+
 type Schema = Record<string, unknown>
 type RouteInfo = { hooks?: Record<string, unknown> }
 
@@ -33,6 +35,9 @@ function collect(schema: unknown, out: Set<string>, depth = 0): void {
 export function flaggedKeysOf(app: object): () => ReadonlySet<string> {
   let count = -1
   let keys: ReadonlySet<string> = new Set()
+  // and the fields events and commands mark pii, secret or encrypt (MICROSERVICES §7)
+  let merged: { base: ReadonlySet<string>; all: ReadonlySet<string> } = { base: keys, all: keys }
+  let messageSize = -1
   return () => {
     const routes = (app as { routes?: RouteInfo[] }).routes ?? []
     if (routes.length !== count) {
@@ -44,6 +49,11 @@ export function flaggedKeysOf(app: object): () => ReadonlySet<string> {
       keys = found
       count = routes.length
     }
-    return keys
+    if (messageFlagged.size === 0) return keys
+    if (messageSize !== messageFlagged.size || merged.base !== keys) {
+      merged = { base: keys, all: new Set([...keys, ...messageFlagged]) }
+      messageSize = messageFlagged.size
+    }
+    return merged.all
   }
 }

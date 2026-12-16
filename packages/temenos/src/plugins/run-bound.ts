@@ -9,13 +9,18 @@ import { bindRegistry, type Registry } from './registry'
  */
 export function runBound<T>(
   registry: Registry,
-  who: { requestId?: string | null | undefined; userId?: string | null | undefined },
+  who: {
+    requestId?: string | null | undefined
+    userId?: string | null | undefined
+    /** The whole user, when known (a signed claim); wins over `userId`. */
+    user?: AuthUser | null | undefined
+  },
   fn: () => Promise<T>,
 ): Promise<T> {
   return runWithContext(
     {
       requestId: who.requestId ?? generateRequestId(),
-      user: who.userId ? ({ id: who.userId } as AuthUser) : null,
+      user: who.user ?? (who.userId ? ({ id: who.userId } as AuthUser) : null),
     },
     async () => {
       const context = getContext()

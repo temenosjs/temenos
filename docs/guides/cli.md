@@ -293,6 +293,7 @@ tmn contracts check                    # fails (exit 1) when a change breaks a c
 tmn contracts update                   # records compatible changes in contracts.json
 tmn contracts update --accept-breaking # records a break on purpose
 tmn contracts graph                    # who publishes and who consumes each contract
+tmn contracts permissions --out infra/nats/auth.conf # a NATS user per service, publishing only its own
 ```
 
 A break is a removed contract, a field removed or renamed, a changed type, a field that became

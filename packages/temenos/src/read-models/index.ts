@@ -2,7 +2,8 @@ import type { Static, TSchema } from '@sinclair/typebox'
 import { Value } from '@sinclair/typebox/value'
 import { Elysia } from 'elysia'
 import { TemenosConfigError } from '../errors/config-error'
-import { addListener, type EventDefinition } from '../events/index'
+import { addListener, type EventDefinition, encryptedFields } from '../events/index'
+import { ENCRYPTED_HEADER, openFields } from '../events/secure'
 import { Broker, type BrokerMessage } from '../plugins/contracts'
 import { currentRegistry, getProvider, type Registry, registryOf } from '../plugins/registry'
 import { runBound } from '../plugins/run-bound'
@@ -167,6 +168,7 @@ export async function replayReadModel(
     message: BrokerMessage
     handler: (payload: unknown) => unknown
     schema: TSchema
+    event: EventDefinition
   }> = []
   const topics: string[] = []
   for (const { event, handler } of definition.handlers) {
@@ -175,7 +177,7 @@ export async function replayReadModel(
     await broker.replay(
       { topic, ...(options.since ? { since: options.since } : {}) },
       async (message) => {
-        messages.push({ message, handler, schema: event.schema })
+        messages.push({ message, handler, schema: event.schema, event })
       },
     )
   }
@@ -184,8 +186,11 @@ export async function replayReadModel(
   if (reset) await runBound(registry, {}, async () => definition.reset?.())
   let applied = 0
   let skipped = 0
-  for (const { message, handler, schema } of messages) {
-    if (!Value.Check(schema, message.payload)) {
+  for (const { message, handler, schema, event } of messages) {
+    const payload = message.headers?.[ENCRYPTED_HEADER]
+      ? openFields(encryptedFields.get(event) ?? [], message.payload)
+      : message.payload
+    if (!Value.Check(schema, payload)) {
       skipped++
       registry.logger.warn('replay skipped a message that does not match its event', {
         topic: message.topic,
@@ -194,7 +199,7 @@ export async function replayReadModel(
       continue
     }
     await runBound(registry, { requestId: message.requestId, userId: message.actor }, async () =>
-      handler(message.payload),
+      handler(payload),
     )
     applied++
   }

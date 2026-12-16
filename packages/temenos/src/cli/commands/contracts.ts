@@ -1,4 +1,6 @@
-import { relative } from 'node:path'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { dirname, relative, resolve } from 'node:path'
+import { natsAuthorization, natsPasswordVariable, publishedTopics } from '../broker-permissions'
 import {
   type Change,
   type Comparison,
@@ -18,7 +20,7 @@ import type { Command, CommandContext } from '../runner'
 import { note, success } from '../ui'
 import { requireWorkspace } from '../workspace'
 
-const SUBCOMMANDS = ['check', 'update', 'graph'] as const
+const SUBCOMMANDS = ['check', 'update', 'graph', 'permissions'] as const
 
 const changeLine = (c: Change) => `  ${c.contract}: ${c.message}`
 
@@ -116,15 +118,44 @@ async function graph(ctx: CommandContext) {
   return { contracts: rows }
 }
 
+/** `tmn contracts permissions`: broker users that may publish only what each service emits. */
+async function permissions(ctx: CommandContext) {
+  const { found, contracts } = await load(ctx)
+  const usage = await contractUsage(found, contracts)
+  const services = Object.keys(found.workspace.services).sort()
+  const topics = publishedTopics(services, contracts, usage)
+  const config = natsAuthorization(topics)
+  const out = typeof ctx.flags.out === 'string' ? ctx.flags.out : undefined
+  if (out) {
+    const path = resolve(found.root, out)
+    await mkdir(dirname(path), { recursive: true })
+    await writeFile(path, config)
+    ctx.print(success(`wrote ${relative(found.root, path)}: one NATS user per service`))
+  } else ctx.print(config.trimEnd())
+  return {
+    services: Object.fromEntries(
+      [...topics].map(([service, list]) => [
+        service,
+        { publishes: list, passwordVariable: natsPasswordVariable(service) },
+      ]),
+    ),
+    ...(out ? { file: out } : { config }),
+  }
+}
+
 /** `tmn contracts`: the system's shared events and commands (MICROSERVICES §12, ADR-113). */
 export const contractsCommand: Command = {
   name: 'contracts',
   summary: "Check the system's shared events and commands for breaking changes; show who uses them",
-  usage: 'contracts check | update [--accept-breaking] | graph',
+  usage: 'contracts check | update [--accept-breaking] | graph | permissions [--out <file>]',
   flags: {
     'accept-breaking': {
       type: 'boolean',
       description: 'update: record the contracts even though they break a consumer',
+    },
+    out: {
+      type: 'string',
+      description: 'permissions: write the NATS authorization file here instead of printing it',
     },
   },
   async run(ctx) {
@@ -132,6 +163,7 @@ export const contractsCommand: Command = {
     if (sub === 'check') return check(ctx)
     if (sub === 'update') return update(ctx)
     if (sub === 'graph') return graph(ctx)
+    if (sub === 'permissions') return permissions(ctx)
     throw new CliError(
       'USAGE',
       `use one of: ${SUBCOMMANDS.map((s) => `tmn contracts ${s}`).join(', ')}.`,

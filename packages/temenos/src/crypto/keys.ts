@@ -29,25 +29,32 @@ function toKey(text: string, where: string): Key {
   return { bytes, id: createHash('sha256').update(bytes).digest('hex').slice(0, 8) }
 }
 
-let cached: { raw: string; keys: readonly Key[] } | undefined
+const cached = new Map<string, { raw: string; keys: readonly Key[] }>()
 
-/** The current key first, then the previous ones. Read from the environment, parsed once per value. */
-export function loadKeys(): readonly Key[] {
-  const current = process.env[CURRENT]
-  const previous = process.env[PREVIOUS] ?? ''
+/**
+ * The current key first, then the previous ones. Read from the environment, parsed once per value.
+ * `ENCRYPTION_KEY` for stored values; another pair of variables for another purpose (messages).
+ */
+export function loadKeys(
+  names: { current: string; previous: string } = { current: CURRENT, previous: PREVIOUS },
+): readonly Key[] {
+  const current = process.env[names.current]
+  const previous = process.env[names.previous] ?? ''
   const raw = `${current ?? ''}\n${previous}`
-  if (cached?.raw === raw) return cached.keys
+  const found = cached.get(names.current)
+  if (found?.raw === raw) return found.keys
   if (!current) {
     throw new TemenosConfigError(
-      `Encryption needs a key: set ${CURRENT}. ${HOW} Keep it secret and out of the repository.`,
+      `Encryption needs a key: set ${names.current}. ${HOW} Keep it secret and out of the repository.`,
     )
   }
-  const keys = [toKey(current, CURRENT)]
+  const keys = [toKey(current, names.current)]
   const old = previous
     .split(',')
     .map((entry) => entry.trim())
     .filter(Boolean)
-  for (const [i, entry] of old.entries()) keys.push(toKey(entry, `${PREVIOUS} entry #${i + 1}`))
-  cached = { raw, keys }
+  for (const [i, entry] of old.entries())
+    keys.push(toKey(entry, `${names.previous} entry #${i + 1}`))
+  cached.set(names.current, { raw, keys })
   return keys
 }

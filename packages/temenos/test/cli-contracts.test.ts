@@ -1,7 +1,7 @@
 // MICROSERVICES §18 M3: tmn contracts check | update | graph, and the commands check of
 // tmn doctor --system. The system is written by hand: these commands read source, never run it.
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
-import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { t } from '../src'
 import { compareSchemas } from '../src/cli/contracts'
@@ -207,6 +207,25 @@ describe('tmn contracts', () => {
     ])
     const text = await tmn(['contracts', 'graph'], { cwd: system })
     expect(text.out).toContain('loans → notifications')
+  })
+})
+
+describe('tmn contracts permissions', () => {
+  it('gives each service a NATS user that may publish only what its code emits or sends', async () => {
+    const r = await json(system, 'contracts', 'permissions', '--out', 'infra/nats/auth.conf')
+    expect(r.data.services).toEqual({
+      billing: { publishes: [], passwordVariable: 'NATS_PASSWORD_BILLING' },
+      loans: {
+        publishes: ['billing.charge-late-fine.v1', 'loans.loan-opened.v1'],
+        passwordVariable: 'NATS_PASSWORD_LOANS',
+      },
+      notifications: { publishes: [], passwordVariable: 'NATS_PASSWORD_NOTIFICATIONS' },
+    })
+    const config = await readFile(join(system, 'infra/nats/auth.conf'), 'utf8')
+    expect(config).toContain('user: "loans"')
+    expect(config).toContain('password: $NATS_PASSWORD_LOANS')
+    expect(config).toContain('"events.loans.loan-opened.v1", "events.loans.loan-opened.v1.*"')
+    expect(config).toContain('"retry.billing.>", "dlq.billing.>"')
   })
 })
 
