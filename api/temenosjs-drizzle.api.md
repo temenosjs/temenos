@@ -101,6 +101,7 @@ export interface DrizzleClient {
 // @public
 export interface DrizzleOptions {
     files?: FilesTable;
+    inbox?: InboxTable;
     outbox?: OutboxTable;
     tenant?: TenantOptions;
 }
@@ -307,6 +308,69 @@ export interface FromTableOptions {
     omit?: readonly string[];
     overrides?: Readonly<Record<string, TSchema>>;
 }
+
+// @public
+export type InboxTable = ReturnType<typeof inboxTable>;
+
+// @public
+export function inboxTable(name?: string): PgTableWithColumns<    {
+name: string;
+schema: undefined;
+columns: {
+consumer: PgColumn<    {
+name: "consumer";
+tableName: string;
+dataType: "string";
+columnType: "PgText";
+data: string;
+driverParam: string;
+notNull: true;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: [string, ...string[]];
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+id: PgColumn<    {
+name: "id";
+tableName: string;
+dataType: "string";
+columnType: "PgText";
+data: string;
+driverParam: string;
+notNull: true;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: [string, ...string[]];
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+handledAt: PgColumn<    {
+name: "handled_at";
+tableName: string;
+dataType: "date";
+columnType: "PgTimestamp";
+data: Date;
+driverParam: string;
+notNull: true;
+hasDefault: true;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: undefined;
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+};
+dialect: 'pg';
+}>;
 
 // @public
 export interface ListQueryValues {

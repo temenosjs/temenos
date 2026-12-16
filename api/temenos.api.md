@@ -62,6 +62,67 @@ export class BadRequestException extends HttpException {
 }
 
 // @public
+export const Broker: Contract<"Broker", BrokerProvider>;
+
+// @public
+export interface BrokerDelivery {
+    readonly attempt: number;
+    readonly message: BrokerMessage;
+}
+
+// @public
+export interface BrokerMessage {
+    readonly actor: string | null;
+    readonly headers: Readonly<Record<string, string>>;
+    readonly id: string;
+    readonly occurredAt: string;
+    readonly payload: unknown;
+    readonly requestId: string | null;
+    readonly source: string;
+    readonly topic: string;
+    readonly type: string;
+    readonly version: number;
+}
+
+// @public
+export type BrokerOutcome = {
+    readonly type: 'ack';
+} | {
+    readonly type: 'retry';
+    readonly delayMs: number;
+} | {
+    readonly type: 'dead';
+    readonly reason: string;
+};
+
+// @public
+export interface BrokerProvider {
+    readonly deadLetters: {
+        list(options?: {
+            group?: string;
+            limit?: number;
+        }): Promise<DeadLetter[]>;
+        count(options?: {
+            group?: string;
+        }): Promise<number>;
+        retry(id: string): Promise<boolean>;
+        discard(id: string): Promise<boolean>;
+    };
+    ping(): Promise<void>;
+    publish(message: BrokerMessage): Promise<void>;
+    subscribe(options: {
+        topic: string;
+        group: string;
+        prefetch: number;
+    }, handler: (delivery: BrokerDelivery) => Promise<BrokerOutcome>): Promise<BrokerSubscription>;
+}
+
+// @public
+export interface BrokerSubscription {
+    close(): Promise<void>;
+}
+
+// @public
 export const cache: {
     get<T = unknown>(key: string): Promise<T | undefined>;
     set(key: string, value: unknown, options?: {
@@ -307,6 +368,7 @@ export interface DatabaseProvider {
     classify?(error: unknown): DatabaseViolation | undefined;
     readonly client: object;
     readonly files?: FilesStore;
+    readonly inbox?: InboxStore;
     // (undocumented)
     migrate?(): Promise<void>;
     readonly outbox?: OutboxStore;
@@ -323,6 +385,20 @@ export interface DatabaseViolation {
     // (undocumented)
     readonly kind: 'unique' | 'foreign-key' | 'not-null' | 'check';
     readonly referenced?: boolean;
+}
+
+// @public
+export interface DeadLetter {
+    // (undocumented)
+    readonly attempts: number;
+    readonly failedAt: string;
+    // (undocumented)
+    readonly group: string;
+    readonly id: string;
+    // (undocumented)
+    readonly message: BrokerMessage;
+    // (undocumented)
+    readonly reason: string;
 }
 
 // @public
@@ -439,7 +515,7 @@ export interface ErrorTrackerProvider {
 }
 
 // @public
-function event_2<const Schema extends TSchema>(name: string, schema: Schema): EventDefinition<Schema>;
+function event_2<const Schema extends TSchema>(name: string, schema: Schema, options?: EventOptions): EventDefinition<Schema>;
 export { event_2 as event }
 
 // @public
@@ -448,6 +524,12 @@ export interface EventDefinition<Schema extends TSchema = TSchema> {
     readonly name: string;
     // (undocumented)
     readonly schema: Schema;
+    readonly version?: number;
+}
+
+// @public
+export interface EventOptions {
+    version?: number;
 }
 
 // @public
@@ -704,6 +786,12 @@ export class ImATeapotException extends HttpException {
 
 // @public
 export type ImplementationOf<C extends Contract> = NonNullable<C['~implementation']>;
+
+// @public
+export interface InboxStore {
+    prune(olderThan: Date): Promise<number>;
+    record(tx: unknown, consumer: string, id: string): Promise<boolean>;
+}
 
 // @public
 export interface IndexDefinition {

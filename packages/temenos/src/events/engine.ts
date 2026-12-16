@@ -17,6 +17,8 @@ export const EVENTS = {
   /** First retry after this long, doubling each time up to the cap. */
   backoffBaseMs: 10_000,
   backoffCapMs: 3_600_000,
+  /** Longest wait between tries to hand a message to the broker (they never give up). */
+  publishRetryCapMs: 30_000,
 } as const
 
 /** How long to wait before the next try, after `attempts` tries have failed. */
@@ -28,6 +30,8 @@ export interface Listener {
   /** Stable name, so a retry skips listeners that already handled the event. */
   readonly key: string
   readonly handler: (payload: never) => unknown
+  /** Never given up on: retried until it succeeds (handing a message to the broker). */
+  readonly persistent?: boolean
 }
 
 /** Per-app event state. */
@@ -38,6 +42,8 @@ export interface EventsState {
   ticking: boolean
   stopped: boolean
   warnedMemory: boolean
+  /** Run first when the events stop (closing broker subscriptions). */
+  readonly beforeStop: Array<() => Promise<void>>
 }
 
 const states = new WeakMap<Registry, EventsState>()
@@ -52,6 +58,7 @@ export function eventsOf(registry: Registry): EventsState {
       ticking: false,
       stopped: false,
       warnedMemory: false,
+      beforeStop: [],
     }
     states.set(registry, state)
   }
@@ -134,6 +141,20 @@ async function deliverClaimed(
         const error = failures
           .map((f) => `${f.key}: ${f.error instanceof Error ? f.error.message : String(f.error)}`)
           .join('; ')
+        const listeners = eventsOf(registry).listeners.get(entry.name) ?? []
+        const persistent = failures.every(
+          (f) => listeners.find((l) => l.key === f.key)?.persistent === true,
+        )
+        if (persistent) {
+          // a message for the broker is kept until the broker has it: an outage loses nothing
+          return await store.retry(entry.id, {
+            done,
+            error,
+            retryAt: new Date(
+              Date.now() + Math.min(backoffMs(entry.attempts), EVENTS.publishRetryCapMs),
+            ),
+          })
+        }
         if (entry.attempts >= EVENTS.maxAttempts) {
           registry.logger.error('event gave up after repeated failures', {
             event: entry.name,
@@ -263,6 +284,14 @@ export async function settleEvents(registry: Registry): Promise<void> {
 export async function stopEvents(registry: Registry): Promise<void> {
   const state = eventsOf(registry)
   state.stopped = true
+  // stop taking messages from the broker first, so what is in flight can finish
+  for (const hook of state.beforeStop.splice(0)) {
+    try {
+      await hook()
+    } catch (error) {
+      registry.logger.error('could not stop a broker subscription', { err: error })
+    }
+  }
   if (state.timer) clearInterval(state.timer)
   state.timer = undefined
   await settleEvents(registry)

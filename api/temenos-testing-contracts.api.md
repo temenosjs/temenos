@@ -6,6 +6,16 @@
 
 import type { AnyElysia } from 'elysia';
 
+// @public
+export function brokerContract(name: string, setup: () => Promise<BrokerHarness> | BrokerHarness): void;
+
+// Warning: (ae-forgotten-export) The symbol "BrokerProvider" needs to be exported by the entry point index.d.ts
+//
+// @public
+export interface BrokerHarness extends ContractHarness<BrokerProvider> {
+    timeoutMs?: number;
+}
+
 // Warning: (ae-forgotten-export) The symbol "CacheProvider" needs to be exported by the entry point index.d.ts
 //
 // @public

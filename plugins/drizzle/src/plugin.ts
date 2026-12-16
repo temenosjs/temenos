@@ -3,6 +3,7 @@ import { cron, currentTenant, Database, definePlugin, provider, storage } from '
 import { postgresClassifier } from './classify'
 import { TENANT_SETTING } from './columns/tenant'
 import { type FilesTable, filesStore } from './files'
+import { type InboxTable, inboxStore } from './inbox'
 import { type OutboxTable, outboxStore } from './outbox'
 
 /** What the plugin needs from a Drizzle client (any Postgres driver: `bun-sql`, `node-postgres`, …). */
@@ -35,6 +36,11 @@ export interface DrizzleOptions {
    * with your data and survive a crash; without it they are delivered from memory only.
    */
   outbox?: OutboxTable
+  /**
+   * The table made by `inboxTable()`. With it, a message from a broker is recorded in the same
+   * transaction as its listener's writes, so a message delivered twice runs once (ADR-108).
+   */
+  inbox?: InboxTable
   /**
    * Keeps tenants' data apart (needs `createApp({ tenant })`). It takes effect inside `transaction()`:
    * run a tenant's queries there. Without a tenant nothing is set, so a tenant's tables show no rows.
@@ -134,6 +140,7 @@ export function drizzle(db: DrizzleClient, options: DrizzleOptions = {}) {
           })
         },
         ...(options.outbox ? { outbox: outboxStore(db, options.outbox) } : {}),
+        ...(options.inbox ? { inbox: inboxStore(db, options.inbox) } : {}),
         ...(options.files ? { files: filesStore(db, options.files) } : {}),
         // unique → 409 DUPLICATE, foreign key → 409 REFERENCE_ERROR, not-null/check → 400
         classify: postgresClassifier(() => db._?.fullSchema),

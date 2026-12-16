@@ -2,9 +2,9 @@
 
 Start with one app and clean modules. When a module needs its own scaling, team or release pace,
 it can become a **service**: a normal Temenos app that other services call with a typed client.
-This page covers the first part of microservices support: the workspace, calls between services,
-service tokens and internal routes. Messaging between services (events and commands over a
-broker) comes in a later 1.x release.
+This page covers the workspace, calls between services, service tokens, internal routes and
+events between services. Commands, sagas and the broker plugins for Postgres and NATS come in
+later 1.x releases.
 
 ## The workspace
 
@@ -131,8 +131,64 @@ Routes that only other services may call go in a module with `internal: true`:
 - They are left out of the API reference, and `tmn routes` shows their access as `internal`.
 - A module cannot be both `public` and `internal`.
 
+## Events between services
+
+Use an event when other services should react to something that happened, without the caller
+waiting for them. Declare it once, in the system's contracts package, with a `version`:
+
+```ts include=snippets/microservices/messaging.ts#contract
+```
+
+The version is what makes it an event between services. In an app with a broker plugin, `emit`
+publishes it to the topic `loans.loan-opened.v1`, and every service with an `on` for it receives
+it. In an app without a broker it is delivered in-process like any other event, so a module keeps
+the same code when it becomes a service. Events without a version never leave their app.
+
+The service that emits uses `emit` as always, inside the transaction that writes the data:
+
+```ts include=snippets/microservices/messaging.ts#emit
+```
+
+The service that reacts uses `on` as always:
+
+```ts include=snippets/microservices/messaging.ts#on
+```
+
+Each service needs a name (it names the consumer group and the source of its messages) and, for
+reliable delivery, two tables in its own database:
+
+```ts include=snippets/microservices/messaging.ts#tables
+```
+
+```ts include=snippets/microservices/messaging.ts#apps
+```
+
+What happens underneath:
+
+- **Outbox.** `emit` writes the message to the outbox table in your transaction. It is handed to
+  the broker right after the commit, and nothing is published for work that rolled back. If the
+  broker is down, the message waits in the outbox and is retried until the broker takes it.
+- **At least once, once per service.** Every subscribing service receives each message; when a
+  service runs several instances, one of them handles it.
+- **Inbox.** Each listener records the message in the inbox table in the same transaction as its
+  own writes, so a message delivered twice is handled once. Records are kept for 7 days.
+- **Retries and dead letters.** A listener that throws is retried with a growing delay (1 s, 2 s,
+  4 s, 8 s). After 5 deliveries, or at once when the data does not match the event's schema, the
+  message goes to the broker's dead-letter queue, from where it can be retried or discarded.
+- **Context.** The listener runs as the user the work was done for, with the request id of the
+  request that emitted it, and continues its trace when a tracing plugin is installed.
+
+Make listeners safe to run again: a listener that fails after sending a mail sends it again on
+the retry. Listeners of the same event in one service are retried independently: one that
+finished is not run again when another fails.
+
 ## Testing
 
 `test/` of the calling service can start the other service in the same process and point the
 client at it with `<NAME>_URL`, or answer the address from a small `Bun.serve`. Set
 `SERVICE_SECRET` in the test environment so calls carry tokens.
+
+To test events between services, give both apps the same in-memory broker:
+
+```ts include=snippets/microservices/microservices.test.ts#test
+```

@@ -12,5 +12,6 @@ export {
 } from '../resource'
 export { defineSeed, type Seed } from '../seed'
 export { type FilesTable, filesTable } from './files'
+export { type InboxTable, inboxTable } from './inbox'
 export { type OutboxTable, outboxTable } from './outbox'
 export { type DrizzleClient, type DrizzleOptions, drizzle } from './plugin'
