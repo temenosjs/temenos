@@ -41,6 +41,8 @@ Every tool and its inputs are listed in [MCP tools](/reference/mcp-tools).
 
 ## Related
 
+- [Example: build a feature with a coding agent](/guides/example-coding-agent)
+- [Example: an AI feature with Claude](/guides/example-ai), to call a model from your app
 - [The `tmn ai` and `tmn mcp` commands](/guides/cli)
 - [Project structure](/guides/project-structure)
 - [Test your routes](/guides/testing)

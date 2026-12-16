@@ -11,9 +11,17 @@ You will split the [library API](/guides/example-library) into two services: **c
 
 **Split only when you need to.** One app with clean modules is simpler to run, test and change. A module becomes a service when it needs to scale, deploy or be owned on its own. Because modules already talk only through their services, the split below changes little code.
 
-## 1. The workspace
+## 1. Create the system
 
-One repository, one folder per service, and a file at the root that names them:
+```bash
+bunx temenos new system library
+cd library
+bunx tmn gen service catalog --database postgres --auth jwt --queue none --yes
+bunx tmn gen service loans --database postgres --auth jwt --queue none --yes
+bun install
+```
+
+`tmn new system` writes the root of the repository: a `package.json` with workspaces and a `temenos.workspace.ts` that names the services. Each `tmn gen service` writes a whole Temenos app in `services/<name>` and adds it to the workspace with the next free port:
 
 ```ts include=snippets/examples/services/temenos.workspace.ts#workspace
 ```
@@ -21,23 +29,23 @@ One repository, one folder per service, and a file at the root that names them:
 ```
 temenos.workspace.ts
 services/
-  catalog/   package.json  src/app.ts  src/modules/books/
-  loans/     package.json  src/app.ts  src/modules/loans/
+  catalog/   package.json (@library/catalog)  src/app.ts  src/modules/
+  loans/     package.json (@library/loans)    src/app.ts  src/modules/
 ```
 
-Each service is a whole Temenos app with its own `package.json`, `.env`, database and migrations. Move `src/modules/books` from the library app to `services/catalog`, and `src/modules/loans` to `services/loans`.
+Each service has its own `.env`, database and migrations. Move `src/modules/books` from the library app to `services/catalog/src/modules/`, and `src/modules/loans` to `services/loans/src/modules/`.
 
 ## 2. Give each service a name and a shared secret
 
 ```ts include=snippets/examples/services/services/catalog/src/config/env.ts#env
 ```
 
-`SERVICE_SECRET` is the same long random value in every service (`openssl rand -base64 32`). It signs every call between them, so a service can tell a call from another service apart from a call from the internet.
+Add `SERVICE_SECRET` to the `env.ts` that `tmn gen service` wrote, so a service refuses to start without it. It is the same long random value in every service (`openssl rand -base64 32`, in the system's `.env`). It signs every call between them, so a service can tell a call from another service apart from a call from the internet.
 
 ```ts include=snippets/examples/services/services/catalog/src/app.ts#app
 ```
 
-`service: { name: 'catalog' }` is the app's identity: its calls are signed with it, and a call is accepted only if it is meant for it.
+`tmn gen service` already wrote `service: { name: 'catalog' }`. It is the app's identity: its calls are signed with it, and a call is accepted only if it is meant for it.
 
 ## 3. The catalog: an internal route
 
@@ -53,7 +61,7 @@ The loans service needs a book's title and number of copies. Give it a route of 
 
 ## 4. Loans: call the catalog
 
-One client per service, typed with the other service's `App`. Only the type is imported, so no catalog code runs in the loans service:
+One client per service, typed with the other service's `App`. Only the type is imported, so no catalog code runs in the loans service. Add `"@library/catalog": "workspace:*"` to the loans service's `package.json` to import it by name:
 
 ```ts include=snippets/examples/services/services/loans/src/clients.ts#client
 ```
@@ -78,11 +86,17 @@ The routes do not change at all:
 ```ts include=snippets/examples/services/services/loans/src/modules/loans/loans.routes.ts#routes
 ```
 
-## 5. Run both
+## 5. Run and check the system
 
-Start each service in its folder with `bun run dev`. Locally, the loans service finds the catalog at the port in `temenos.workspace.ts`. In production, set `CATALOG_URL` in the loans service's environment; with `NODE_ENV=production` the app refuses to start without it, naming the variable.
+```bash
+bunx tmn dev --all                  # every service on its port, one log
+bunx tmn dev --all --grep k3j9x0a1  # only the lines of one request, across services
+bunx tmn doctor --system            # the boundaries between the services
+```
 
-Every call has a 3 second timeout, retries for safe methods, a circuit breaker and a limit of 100 calls in flight. [Microservices](/guides/microservices) lists the defaults and how to change them.
+`tmn dev --all` gives each service its `PORT`, every other service's address as `<NAME>_URL` and the system's `SERVICE_SECRET`. `tmn doctor --system` fails when a service imports another service's tables or migrations, or calls a service the workspace does not have, and lists every `internal` module so you can review what other services may call.
+
+In production, set `CATALOG_URL` in the loans service's environment. With `NODE_ENV=production` the app refuses to start without it, naming the variable. Every call has a 3 second timeout, retries for safe methods, a circuit breaker and a limit of 100 calls in flight; [Microservices](/guides/microservices) lists the defaults and how to change them.
 
 ## 6. Test across services
 
