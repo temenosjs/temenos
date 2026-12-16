@@ -1,5 +1,6 @@
 import { addCommand, removeCommand } from './commands/add'
 import { aiCommand } from './commands/ai'
+import { contractsCommand } from './commands/contracts'
 import { dbCommand } from './commands/db'
 import { dlqCommand } from './commands/dlq'
 import { ejectCommand } from './commands/eject'
@@ -28,6 +29,7 @@ export const commands: readonly Command[] = [
   openapiCommand,
   dbCommand,
   dlqCommand,
+  contractsCommand,
   ejectCommand,
   pluginCommand,
   upgradeCommand,

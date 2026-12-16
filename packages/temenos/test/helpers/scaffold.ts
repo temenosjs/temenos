@@ -4,6 +4,7 @@ import { PassThrough } from 'node:stream'
 import { SQL } from 'bun'
 import { addCommand, removeCommand } from '../../src/cli/commands/add'
 import { aiCommand } from '../../src/cli/commands/ai'
+import { contractsCommand } from '../../src/cli/commands/contracts'
 import { dbCommand } from '../../src/cli/commands/db'
 import { dlqCommand } from '../../src/cli/commands/dlq'
 import { ejectCommand } from '../../src/cli/commands/eject'
@@ -58,6 +59,7 @@ export async function tmn(
       openapiCommand,
       dbCommand,
       dlqCommand,
+      contractsCommand,
       ejectCommand,
       pluginCommand,
       upgradeCommand,

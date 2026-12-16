@@ -253,6 +253,25 @@ tmn dlq discard 42 --yes           # deletes it for good
 It loads the app and uses its broker plugin, so run it in any service of the system with that
 service's `.env`. The app's listeners do not run inside the command.
 
+## `tmn contracts`
+
+The events and commands that cross services live in the system's `packages/contracts`, each with
+a version ([contracts and commands](./microservices.md#contracts-and-versions)).
+`packages/contracts/contracts.json` records them as last accepted; commit it.
+
+```bash
+tmn contracts check                    # fails (exit 1) when a change breaks a consumer
+tmn contracts update                   # records compatible changes in contracts.json
+tmn contracts update --accept-breaking # records a break on purpose
+tmn contracts graph                    # who publishes and who consumes each contract
+```
+
+A break is a removed contract, a field removed or renamed, a changed type, a field that became
+required or is no longer required, a required field added, or a command that changed owner. A new
+contract or a new optional field is compatible. Run `tmn contracts check` in CI (the system's
+`bun run contracts`). `tmn doctor --system` runs the same comparison and also checks that each
+command has exactly one `handle`, in its owner service.
+
 ## `tmn eject`
 
 | Command | Does |

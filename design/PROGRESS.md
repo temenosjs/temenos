@@ -259,9 +259,9 @@ rejected call without a service token, acting user visible in the callee.
 poison message lands in DLQ and can be retried; both brokers pass the contract suite.
 
 **M3 — Contracts and commands**
-- [ ] `packages/contracts` template; event `version`; `command`/`send`/`handle`
-- [ ] `tmn contracts check|graph`; dual-version publishing
-- [ ] doctor: one handler per command, in its owner service
+- [x] `packages/contracts` template; event `version`; `command`/`send`/`handle` (ADR-113)
+- [x] `tmn contracts check|graph`; dual-version publishing *(ADR-113: against `contracts.json`, plus `update`; `alsoAs` on the definition)*
+- [x] doctor: one handler per command, in its owner service
 **Exit:** CI fails on a breaking contract change; v1 → v2 migration fixture passes.
 
 **M4 — Sagas and read models**
@@ -604,3 +604,4 @@ restarts with an edited value; a `tmn build` bundle contains no devtools code.
 - 2026-12-16: Microservices M1, CLI half (ADR-106): `tmn new system`, `tmn gen service` (the `tmn new` questions, `@<system>/<name>` exporting its source, named service, port in the workspace), `tmn dev --all` (one prefixed log, `--grep`, every `<NAME>_URL` and `SERVICE_SECRET` passed), `tmn doctor --system` (static boundary checks, unknown `service()` names, internal routes inventory). `test/cli-system.test.ts` generates a system with two services, runs them with `tmn dev --all` and calls one through the other. **M1 is done.** Next: M2 (broker, outbox, inbox).
 - 2026-12-16: Better Auth's routes in `/docs`: new `definePlugin({ openapi })` hook (ADR-107, additive), `@temenosjs/better-auth` lists Better Auth's own OpenAPI document under the `Auth` tag when its `openAPI()` plugin is on; `tmn new --auth better-auth` turns it on.
 - 2026-12-16: Microservices M2 finished (ADR-112): ordering keys, `event(…, { version, ordered: true | '<field>' })`. Consumers get one message per key at a time (memory and Postgres per key, NATS per partition of 64 key buckets, `orderedPartitions` 8); a message that could not be published holds back the later ones of its key. `/metrics` adds `temenos_outbox_pending`/`_lag_seconds` (drizzle `OutboxStore.backlog`) and `temenos_consumer_pending`/`_lag_seconds{topic}` (`Broker.backlog`). Next: M3 (contracts and commands).
+- 2026-12-16: Microservices M3 (ADR-113): `command(name, schema, { owner, version })`, `send`, `handle` (one handler, in the owner: checked at start and by `tmn doctor --system`); versioned listeners keyed by topic; `event(…, { version: 2, alsoAs: { event: V1, map } })` publishes both versions; `tmn contracts check|update|graph` against `packages/contracts/contracts.json`. Fixtures: `test/commands.test.ts` (v1 → v2 migration with a v1 and a v2 consumer), `test/cli-contracts.test.ts` (a breaking change fails check). **M3 is done.** Next: M4 (sagas and read models).

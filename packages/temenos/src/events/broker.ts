@@ -62,6 +62,10 @@ export function brokerBackoffMs(attempt: number): number {
 export const topicOf = (definition: Pick<EventDefinition, 'name' | 'version'>): string =>
   `${definition.name}.v${definition.version}`
 
+/** Where an app keeps an event's listeners: the topic for a versioned event (v1 and v2 differ). */
+export const listenerKeyOf = (definition: Pick<EventDefinition, 'name' | 'version'>): string =>
+  definition.version === undefined ? definition.name : topicOf(definition)
+
 interface BrokerState {
   /** Versioned events this app listens to, by name. */
   readonly definitions: Map<string, EventDefinition>
@@ -286,12 +290,15 @@ export function brokerEntry(
 
 /** Remembers a versioned event that has a listener, so `bindSubscriptions` subscribes to it. */
 export function noteListened(registry: Registry, definition: EventDefinition): void {
-  brokerStateOf(registry).definitions.set(definition.name, definition)
+  brokerStateOf(registry).definitions.set(topicOf(definition), definition)
   const events = eventsOf(registry)
   const work = (async () => {
     // the broker plugin starts first when it was added first; wait for plugins already starting
     await registry.startQueue.catch(() => undefined)
-    await bindSubscriptions(registry)
+    await bindSubscriptions(registry).catch((error: unknown) => {
+      // a configuration mistake: nothing would ever be consumed, so say it loudly
+      registry.logger.error('could not subscribe to the broker', { err: error })
+    })
   })()
   events.inflight.add(work)
   void work.finally(() => events.inflight.delete(work))
@@ -312,7 +319,16 @@ export async function bindSubscriptions(registry: Registry): Promise<void> {
     const slot: { provider: BrokerProvider; subscription?: BrokerSubscription } = { provider }
     state.subscriptions.set(topic, slot)
     try {
-      const group = serviceNameOf(registry, `on(${definition.name})`)
+      const command = definition as { kind?: string; owner?: string }
+      const group = serviceNameOf(
+        registry,
+        `${command.kind === 'command' ? 'handle' : 'on'}(${definition.name})`,
+      )
+      if (command.kind === 'command' && command.owner !== group) {
+        throw new TemenosConfigError(
+          `handle(${definition.name}) is in the '${group}' service, but the command belongs to '${command.owner}' (command(…, { owner })). Handle it in ${command.owner}, or change its owner in the contracts package.`,
+        )
+      }
       slot.subscription = await provider.subscribe(
         {
           topic,
@@ -508,7 +524,7 @@ async function decide(
     })
     return { type: 'dead', reason }
   }
-  const listeners = eventsOf(registry).listeners.get(definition.name) ?? []
+  const listeners = eventsOf(registry).listeners.get(listenerKeyOf(definition)) ?? []
   const failures: { key: string; error: unknown }[] = []
   const tracker = getProvider(registry, ErrorTracker)
   await Promise.all(

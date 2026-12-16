@@ -105,6 +105,21 @@ export const EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
     ['dlq retry 42', 'delivers it again to its service, once the cause is fixed'],
     ['dlq discard 42 --yes', 'deletes it for good'],
   ],
+  contracts: [
+    [
+      'contracts check',
+      'fails when packages/contracts breaks a consumer of what contracts.json records',
+    ],
+    [
+      'contracts update',
+      'records compatible changes (a new event, an optional field) in contracts.json',
+    ],
+    [
+      'contracts update --accept-breaking',
+      'records a break on purpose, once no service uses what it removes',
+    ],
+    ['contracts graph', 'which services publish and consume each event and command'],
+  ],
   eject: [
     ['eject books', 'lists what turning resource() into plain code would change'],
     ['eject books --yes', 'does it: schemas, service and routes you can edit'],

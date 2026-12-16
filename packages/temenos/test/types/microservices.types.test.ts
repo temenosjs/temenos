@@ -43,3 +43,38 @@ ok<Eq<keyof typeof workspace.services, 'catalog' | 'loans'>>()
 it('type-checks (see tsc)', () => {
   expect(typeof typedCalls).toBe('function')
 })
+
+// M3 (ADR-113): commands and alsoAs are typed from their schemas
+import { command, event, handle, send, t } from '../../src'
+
+const FineV1 = event('fines.fine-added', t.Object({ fineId: t.String(), memberId: t.String() }), {
+  version: 1,
+})
+event('fines.fine-added', t.Object({ fineId: t.String(), borrowerId: t.String() }), {
+  version: 2,
+  alsoAs: {
+    event: FineV1,
+    map: (v2) => {
+      ok<Eq<typeof v2, { fineId: string; borrowerId: string }>>()
+      return { fineId: v2.fineId, memberId: v2.borrowerId }
+    },
+  },
+})
+event('fines.fine-added', t.Object({ fineId: t.String() }), {
+  version: 3,
+  // @ts-expect-error map must return v1's data
+  alsoAs: { event: FineV1, map: (v3) => ({ fineId: v3.fineId }) },
+})
+const Charge = command('billing.charge', t.Object({ loanId: t.String() }), {
+  owner: 'billing',
+  version: 1,
+})
+function commandTypes() {
+  send(Charge, { loanId: 'l-1' })
+  // @ts-expect-error the data must match the command
+  send(Charge, { loanId: 1 })
+  // @ts-expect-error send takes a command, not an event
+  send(FineV1, { fineId: 'f', memberId: 'm' })
+  handle(Charge, (cmd) => ok<Eq<typeof cmd, { loanId: string }>>())
+}
+it('types commands and alsoAs', () => expect(typeof commandTypes).toBe('function'))

@@ -344,7 +344,8 @@ apps).
 - **Compatible changes** (minor): add optional fields, add events/commands.
 - **Breaking changes**: publish a new version (`{ version: 2 }`) alongside the old; consumers
   move; the old version is removed after a deprecation window. Publishers can emit both versions
-  during migration (`emit` with `alsoAs: 1` mapping).
+  during migration (`emit` with `alsoAs: 1` mapping). *ADR-113: declared on the new version,
+  `event(…, { version: 2, alsoAs: { event: V1, map } })`, so every publisher sends both.*
 - `tmn contracts check` runs in CI; `tmn contracts graph` shows who publishes/consumes what.
 - HTTP API changes between services are caught at compile time through Eden types, plus
   `tmn doctor` warnings for routes called by other services (`internal` routes inventory).
@@ -445,9 +446,9 @@ rejected call without a service token, acting user visible in the callee.
 poison message lands in DLQ and can be retried; both brokers pass the contract suite.
 
 **M3 — Contracts and commands**
-- [ ] `packages/contracts` template; event `version`; `command`/`send`/`handle`
-- [ ] `tmn contracts check|graph`; dual-version publishing
-- [ ] doctor: one handler per command, in its owner service
+- [x] `packages/contracts` template; event `version`; `command`/`send`/`handle` (ADR-113)
+- [x] `tmn contracts check|graph`; dual-version publishing *(ADR-113: against `contracts.json`, plus `update`; `alsoAs` on the definition)*
+- [x] doctor: one handler per command, in its owner service
 **Exit:** CI fails on a breaking contract change; v1 → v2 migration fixture passes.
 
 **M4 — Sagas and read models**

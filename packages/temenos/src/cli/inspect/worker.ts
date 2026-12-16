@@ -42,7 +42,8 @@ export async function inspectApp<T extends Record<string, unknown>>(
     | 'run'
     | 'plugin'
     | 'env'
-    | 'dlq',
+    | 'dlq'
+    | 'contracts',
   extra?: string,
   /** More variables for the app; they win over the environment and the dotenv files. */
   env: Record<string, string> = {},
