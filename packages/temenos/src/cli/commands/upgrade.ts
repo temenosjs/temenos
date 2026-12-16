@@ -15,6 +15,7 @@ import {
 import { unifiedDiff } from '../diff'
 import { CliError } from '../errors'
 import type { Command, CommandContext } from '../runner'
+import { colorDiff, out, steps as stepList, success } from '../ui'
 
 interface Package {
   name: string
@@ -100,8 +101,9 @@ async function runCodemods(ctx: CommandContext, pending: readonly Codemod[], loc
     return { pending: [], changes: [], applied: false }
   }
   const { changes, after } = await plan(root, pending)
-  for (const c of pending) ctx.print(`codemod ${c.id} (since ${c.since}): ${c.summary}`)
-  for (const change of changes) ctx.print(`\n${change.diff.trimEnd()}`)
+  for (const c of pending)
+    ctx.print(`${out.bold(`codemod ${c.id}`)} ${out.dim(`(since ${c.since})`)}: ${c.summary}`)
+  for (const change of changes) ctx.print(`\n${colorDiff(change.diff.trimEnd())}`)
   ctx.print(
     changes.length
       ? `\n${changes.length} file${changes.length === 1 ? '' : 's'} would change.`
@@ -111,7 +113,9 @@ async function runCodemods(ctx: CommandContext, pending: readonly Codemod[], loc
   let apply = ctx.yes
   if (!apply && ctx.interactive) apply = await ctx.ask.confirm('\nApply these changes?', false)
   if (!apply) {
-    ctx.print('Nothing was changed. Run it again with --yes to apply.')
+    ctx.print(
+      `${out.yellow('Nothing was changed.')} Run it again with ${out.cyan('--yes')} to apply.`,
+    )
     return { ...summary, applied: false }
   }
   for (const [file, text] of after) await writeFile(join(root, file), text)
@@ -121,7 +125,9 @@ async function runCodemods(ctx: CommandContext, pending: readonly Codemod[], loc
     lockText([...lock, ...pending.map((c) => c.id)], (await readLock(root)).skills),
   )
   ctx.print(
-    `Applied ${pending.length} codemod${pending.length === 1 ? '' : 's'}. Now run 'tmn doctor' and your tests.`,
+    success(
+      `Applied ${pending.length} codemod${pending.length === 1 ? '' : 's'}. Now run 'tmn doctor' and your tests.`,
+    ),
   )
   return { ...summary, applied: true }
 }
@@ -149,7 +155,9 @@ export const upgradeCommand: Command = {
 
     const packages = await temenosPackages(root)
     for (const p of packages)
-      ctx.print(`${p.name} ${p.installed ?? '(not installed)'}  (package.json: ${p.range})`)
+      ctx.print(
+        `${out.bold(p.name)} ${p.installed ?? out.yellow('(not installed)')}  ${out.dim(`(package.json: ${p.range})`)}`,
+      )
     if (packages.length === 0) ctx.print('package.json lists no temenos packages.')
     ctx.print(
       pending.length
@@ -163,7 +171,7 @@ export const upgradeCommand: Command = {
       'tmn doctor',
       'bun test',
     ]
-    ctx.print(`\nTo upgrade:\n${steps.map((s) => `  ${s}`).join('\n')}`)
+    ctx.print(`\n${stepList('To upgrade:', steps)}`)
     return {
       packages,
       pending: pending.map((c) => ({ id: c.id, since: c.since, summary: c.summary })),

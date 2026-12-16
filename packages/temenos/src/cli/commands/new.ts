@@ -8,6 +8,7 @@ import { CliError } from '../errors'
 import type { Choice } from '../prompts'
 import type { Command, CommandContext } from '../runner'
 import { readTemplate, type TemplateFile, templatesRoot } from '../templates'
+import { out, spawnStep, steps, success } from '../ui'
 import { addPluginToNewApp } from './add'
 import { newPlugin } from './plugin'
 
@@ -323,8 +324,7 @@ export const newCommand: Command = {
     }
     let installed = false
     if (ctx.flags.install === true) {
-      ctx.log('bun install ...')
-      installed = await run(['bun', 'install'], dir, false)
+      installed = await spawnStep('bun install', ['bun', 'install'], dir)
       if (!installed)
         ctx.log('bun install failed: the app is created, run it again from the folder.')
     }
@@ -335,11 +335,11 @@ export const newCommand: Command = {
       'cp .env.example .env   # then fill in the values',
       'bun run dev',
     ]
-    ctx.print(`Created ${name} in ${where} (${files.length} files).`)
+    ctx.print(success(`Created ${name} in ${where} (${files.length} files).`))
     ctx.print(
-      `\nMore providers (storage, search, payments, tracing, other databases and queues...): tmn add <plugin>, see 'tmn add --help'.`,
+      `\nMore providers (storage, search, payments, tracing, other databases and queues...):\n  ${out.cyan('tmn add <plugin>')}${out.dim(", see 'tmn add --help'")}`,
     )
-    ctx.print(`\nNext:\n${nextSteps.map((step) => `  ${step}`).join('\n')}`)
+    ctx.print(`\n${steps('Next:', nextSteps)}`)
     return {
       name,
       dir,

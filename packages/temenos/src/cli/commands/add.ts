@@ -18,6 +18,7 @@ import {
 import { findPlugin, findTool, PLUGINS, type PluginSpec, TOOLS, type ToolSpec } from '../plugins'
 import type { Command, CommandContext } from '../runner'
 import { readTemplate, templatesRoot } from '../templates'
+import { note, out, spawnStep, success } from '../ui'
 
 /** One line of the preview: the file and what happens to it. */
 interface Change {
@@ -469,14 +470,6 @@ async function planRemove(ctx: CommandContext, spec: PluginSpec): Promise<Plugin
   return plan
 }
 
-async function run(cmd: string[], cwd: string): Promise<boolean> {
-  try {
-    return (await Bun.spawn(cmd, { cwd, stdout: 'ignore', stderr: 'inherit' }).exited) === 0
-  } catch {
-    return false
-  }
-}
-
 function describe(plan: PluginPlan): string[] {
   const { spec } = plan
   const lines = [
@@ -492,8 +485,8 @@ function describe(plan: PluginPlan): string[] {
     if (!spec.adds.routes?.length && !spec.adds.tables?.length && !spec.adds.events?.length)
       lines.push('  adds no routes, tables or events')
   }
-  lines.push('Changes:')
-  for (const c of plan.changes) lines.push(`  ${c.file.padEnd(24)} ${c.change}`)
+  lines.push(out.bold('Changes:'))
+  for (const c of plan.changes) lines.push(`  ${out.cyan(c.file.padEnd(24))} ${c.change}`)
   return lines
 }
 
@@ -573,26 +566,27 @@ async function executeTool(ctx: CommandContext, action: 'add' | 'remove', spec: 
   ctx.print(
     `${action === 'add' ? 'Adding' : 'Removing'} ${spec.name} (${spec.package}): ${spec.summary}`,
   )
-  ctx.print('Changes:')
-  for (const c of changes) ctx.print(`  ${c.file.padEnd(24)} ${c.change}`)
-  for (const note of notes) ctx.print(`Note: ${note}`)
+  ctx.print(out.bold('Changes:'))
+  for (const c of changes) ctx.print(`  ${out.cyan(c.file.padEnd(24))} ${c.change}`)
+  for (const n of notes) ctx.print(note(n))
   let apply = ctx.yes
   if (!apply && ctx.interactive) apply = await ctx.ask.confirm(`\nApply these changes?`, false)
   const base = { action, plugin: spec.name, package: spec.package, tool: true, changes, notes }
   if (!apply) {
-    ctx.print(`\nNothing was changed. Run it again with --yes to apply.`)
+    ctx.print(
+      `\n${out.yellow('Nothing was changed.')} Run it again with ${out.cyan('--yes')} to apply.`,
+    )
     return { ...base, applied: false, installed: false }
   }
   for (const [path, content] of writes) await writeFile(path, content)
   let installed = false
   if (ctx.flags['no-install'] !== true) {
-    ctx.log('bun install ...')
-    installed = await run(['bun', 'install'], p.root)
+    installed = await spawnStep('bun install', ['bun', 'install'], p.root)
     if (!installed)
       ctx.log('bun install failed: the files are changed, run it again from the folder.')
   }
   ctx.print(
-    `\n${action === 'add' ? 'Added' : 'Removed'} ${spec.name}.${installed || action === 'remove' ? '' : ' Run bun install.'}`,
+    `\n${success(`${action === 'add' ? 'Added' : 'Removed'} ${spec.name}.`)}${installed || action === 'remove' ? '' : ` Run ${out.cyan('bun install')}.`}`,
   )
   return { ...base, applied: true, installed }
 }
@@ -612,7 +606,7 @@ async function execute(ctx: CommandContext, action: 'add' | 'remove') {
   const plan = action === 'add' ? await planAdd(ctx, spec) : await planRemove(ctx, spec)
   const preview = describe(plan)
   for (const line of preview) ctx.print(line)
-  for (const note of plan.notes) ctx.print(`Note: ${note}`)
+  for (const n of plan.notes) ctx.print(note(n))
 
   let apply = ctx.yes
   if (!apply && ctx.interactive) apply = await ctx.ask.confirm(`\nApply these changes?`, false)
@@ -625,7 +619,9 @@ async function execute(ctx: CommandContext, action: 'add' | 'remove') {
     notes: plan.notes,
   }
   if (!apply) {
-    ctx.print(`\nNothing was changed. Run it again with --yes to apply.`)
+    ctx.print(
+      `\n${out.yellow('Nothing was changed.')} Run it again with ${out.cyan('--yes')} to apply.`,
+    )
     return { ...base, applied: false, installed: false, skills: [], removedSkills: [] }
   }
   for (const [path, content] of plan.writes) {
@@ -634,8 +630,7 @@ async function execute(ctx: CommandContext, action: 'add' | 'remove') {
   }
   let installed = false
   if (ctx.flags['no-install'] !== true) {
-    ctx.log('bun install ...')
-    installed = await run(['bun', 'install'], ctx.project().root)
+    installed = await spawnStep('bun install', ['bun', 'install'], ctx.project().root)
     if (!installed)
       ctx.log('bun install failed: the files are changed, run it again from the folder.')
   }
@@ -647,13 +642,14 @@ async function execute(ctx: CommandContext, action: 'add' | 'remove') {
     const found = await installPluginSkills(root, spec.package)
     skills = found.installed
     for (const s of found.skipped) ctx.log(`skipped skill ${s.skill}: ${s.reason}`)
-    for (const name of skills) ctx.print(`Installed the skill ${name} (.agents/skills/${name}).`)
+    for (const name of skills)
+      ctx.print(success(`Installed the skill ${name} (.agents/skills/${name}).`))
   } else {
     removedSkills = await removePluginSkills(root, spec.package)
-    for (const name of removedSkills) ctx.print(`Removed the skill ${name}.`)
+    for (const name of removedSkills) ctx.print(success(`Removed the skill ${name}.`))
   }
   ctx.print(
-    `\n${action === 'add' ? 'Added' : 'Removed'} ${spec.name}.${installed || action === 'remove' ? '' : ' Run bun install.'}`,
+    `\n${success(`${action === 'add' ? 'Added' : 'Removed'} ${spec.name}.`)}${installed || action === 'remove' ? '' : ` Run ${out.cyan('bun install')}.`}`,
   )
   if (action === 'add' && !installed && skills.length === 0 && hasKit(root))
     ctx.print('If the plugin ships skills, run `tmn ai update` after bun install to add them.')

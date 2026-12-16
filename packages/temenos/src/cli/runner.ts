@@ -3,6 +3,7 @@ import { loadProjectConfig, type ResolvedProjectConfig } from './config'
 import { CliError } from './errors'
 import type { Example } from './examples'
 import { createPrompter, type Prompter } from './prompts'
+import { configureUi, err, out } from './ui'
 
 export { CliError }
 
@@ -91,6 +92,11 @@ export interface RunOptions {
   tools?: (cwd: string) => Promise<{ commands: readonly Command[]; missing: readonly string[] }>
   /** Where answers to questions are read from. Default: the process's stdin. */
   stdin?: NodeJS.ReadableStream
+  /**
+   * Colour per stream (decided by `wantsColor`: a terminal, no `NO_COLOR`). `live` lets a spinner redraw
+   * its line on stderr. Default: none, the plain output. `--json` always turns colour off.
+   */
+  color?: { stdout: boolean; stderr: boolean; live?: boolean }
   /** Worked examples by command name, printed by `<command> --help` (the built-in commands' own). */
   examples?: Readonly<Record<string, readonly Example[]>>
 }
@@ -103,38 +109,125 @@ const GLOBAL = {
   cwd: { type: 'string' },
 } as const
 
-function helpText(commands: readonly Command[]): string {
-  const width = Math.max(0, ...commands.map((c) => c.name.length))
-  const list = commands.length
-    ? commands.map((c) => `  ${c.name.padEnd(width)}  ${c.summary}`).join('\n')
-    : '  (none yet)'
-  return `Usage: tmn <command> [arguments] [flags]
+/** The built-in commands under headings, in the order a project meets them. */
+const GROUPS: readonly (readonly [string, readonly string[]])[] = [
+  ['Start', ['new']],
+  ['Build features', ['gen', 'add', 'remove', 'eject']],
+  ['Run', ['dev', 'build', 'start', 'test']],
+  ['Inspect', ['routes', 'doctor', 'graph', 'openapi']],
+  ['Database', ['db']],
+  ['Maintain', ['upgrade', 'plugin']],
+  ['AI agents', ['ai', 'mcp']],
+]
 
-Commands:
-${list}
+const GLOBAL_HELP: readonly (readonly [string, string])[] = [
+  [
+    '--json',
+    'print one JSON object ({ "ok": true, "data": ... } or { "ok": false, "error": ... }), no prompts',
+  ],
+  ['-y, --yes', 'take the default for every question'],
+  ['--cwd <dir>', 'run as if started in <dir>'],
+  ['-h, --help', "show this help (or a command's help after its name)"],
+  ['-v, --version', 'show the version'],
+]
 
-Flags for every command:
-  --json         print one JSON object ({ "ok": true, "data": ... } or { "ok": false, "error": ... }), no prompts
-  -y, --yes      take the default for every question
-  --cwd <dir>    run as if started in <dir>
-  -h, --help     show this help (or a command's help after its name)
-  -v, --version  show the version
+/** `<placeholders>` and `[optional parts]` dimmed, the rest of a usage line as it is. */
+function usageLine(text: string): string {
+  return out.enabled ? text.replace(/(<[^>]+>|\[[^\]]+\])/g, (part) => out.dim(part)) : text
+}
 
-Run 'tmn <command> --help' for its flags and examples.
+function helpText(builtIn: readonly Command[], all: readonly Command[], version: string): string {
+  const width = Math.max(0, ...all.map((c) => c.name.length))
+  const row = (c: Command) => `  ${out.cyan(c.name.padEnd(width))}  ${c.summary}`
+  const sections: string[] = []
+  const placed = new Set<Command>()
+  for (const [title, names] of GROUPS) {
+    const found = names
+      .map((n) => builtIn.find((c) => c.name === n))
+      .filter((c): c is Command => c !== undefined)
+    if (!found.length) continue
+    for (const c of found) placed.add(c)
+    sections.push(`${out.bold(`${title}:`)}\n${found.map(row).join('\n')}`)
+  }
+  const rest = builtIn.filter((c) => !placed.has(c))
+  if (rest.length) sections.push(`${out.bold('Commands:')}\n${rest.map(row).join('\n')}`)
+  const project = all.filter((c) => !builtIn.includes(c))
+  if (project.length)
+    sections.push(
+      `${out.bold('From this project (tools and plugins):')}\n${project.map(row).join('\n')}`,
+    )
+  if (!sections.length) sections.push(`${out.bold('Commands:')}\n  (none yet)`)
+  const flagWidth = Math.max(...GLOBAL_HELP.map(([f]) => f.length))
+  const flags = GLOBAL_HELP.map(([f, d]) => `  ${out.yellow(f.padEnd(flagWidth))}  ${d}`)
+  const header = out.enabled
+    ? `${out.bold(out.cyan('tmn'))} ${out.dim(version)}  ${out.dim('the Temenos command line')}\n\n`
+    : ''
+  return `${header}${out.bold('Usage:')} tmn ${usageLine('<command> [arguments] [flags]')}
+
+${sections.join('\n\n')}
+
+${out.bold('Flags for every command:')}
+${flags.join('\n')}
+
+Run ${out.enabled ? `'${out.cyan('tmn <command> --help')}'` : "'tmn <command> --help'"} for its flags and examples.
 `
 }
 
 function commandHelp(command: Command, examples: readonly Example[] = []): string {
   const flags = Object.entries(command.flags ?? {})
-  const lines = flags.map(
-    ([name, f]) =>
-      `  ${f.short ? `-${f.short}, ` : '    '}--${name}${f.type === 'string' ? ' <value>' : ''}  ${f.description}`,
+  const names = flags.map(
+    ([name, f]) => [`${f.short ? `-${f.short}, ` : ''}--${name}`, f.type === 'string'] as const,
   )
-  const shown = examples.map(([line, does]) => `  tmn ${line}\n      ${does}`)
-  return `Usage: tmn ${command.usage ?? command.name}
+  const width = Math.max(0, ...names.map(([n, v]) => n.length + (v ? 8 : 0)))
+  const lines = flags.map(([, f], i) => {
+    const [name, value] = names[i] ?? ['', false]
+    const room = ' '.repeat(width - name.length - (value ? 8 : 0))
+    return `  ${out.yellow(name)}${value ? out.dim(' <value>') : ''}${room}  ${f.description}`
+  })
+  const shown = examples.map(
+    ([line, does]) => `  ${out.cyan(`tmn ${line}`)}\n      ${out.dim(does)}`,
+  )
+  return `${out.bold('Usage:')} tmn ${usageLine(command.usage ?? command.name)}
 
 ${command.summary}
-${lines.length ? `\nFlags:\n${lines.join('\n')}\n` : ''}${shown.length ? `\nExamples:\n${shown.join('\n')}\n` : ''}`
+${lines.length ? `\n${out.bold('Flags:')}\n${lines.join('\n')}\n` : ''}${shown.length ? `\n${out.bold('Examples:')}\n${shown.join('\n')}\n` : ''}`
+}
+
+/** ` Did you mean 'tmn gen'?` for a name one or two typos away from a command, else ''. */
+function closest(name: string, names: readonly string[]): string {
+  const distance = (a: string, b: string): number => {
+    // edits, with two swapped letters as one
+    let before: number[] = []
+    let row = Array.from({ length: b.length + 1 }, (_, i) => i)
+    for (let i = 1; i <= a.length; i++) {
+      const next = [i]
+      for (let j = 1; j <= b.length; j++) {
+        next[j] = Math.min(
+          (row[j] ?? 0) + 1,
+          (next[j - 1] ?? 0) + 1,
+          (row[j - 1] ?? 0) + (a[i - 1] === b[j - 1] ? 0 : 1),
+        )
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1])
+          next[j] = Math.min(next[j] ?? 0, (before[j - 2] ?? 0) + 1)
+      }
+      before = row
+      row = next
+    }
+    return row[b.length] ?? 0
+  }
+  const best = names
+    .map((n) => [n, distance(name.toLowerCase(), n)] as const)
+    .filter(([n, d]) => d <= (n.length > 4 ? 2 : 1))
+    .sort((a, b) => a[1] - b[1])[0]
+  return best ? ` Did you mean 'tmn ${best[0]}'?` : ''
+}
+
+/** An error for a person: `error: message (CODE)`, or with colour a red mark and the code dimmed. */
+function errorText(e: CliError): string {
+  const code = e.code === 'USAGE' || e.code === 'INTERNAL' ? '' : e.code
+  if (!err.enabled) return `error: ${e.message}${code ? ` (${code})` : ''}\n`
+  const [first, ...rest] = e.message.split('\n')
+  return `${err.red(err.bold('✗ error'))} ${err.commands(first ?? '')}${rest.length ? `\n${rest.map((l) => `  ${l}`).join('\n')}` : ''}${code ? `  ${err.dim(code)}` : ''}\n`
 }
 
 /**
@@ -151,6 +244,13 @@ export async function runCli(argv: readonly string[], options: RunOptions): Prom
     allowPositionals: true,
   })
   const json = first.values.json === true
+  const color = options.color
+  configureUi({
+    stdout: !json && color?.stdout === true,
+    stderr: !json && color?.stderr === true,
+    live: !json && color?.stderr === true && color.live === true,
+    write: stderr,
+  })
 
   const fail = (error: unknown): number => {
     const e =
@@ -161,10 +261,7 @@ export async function runCli(argv: readonly string[], options: RunOptions): Prom
       stdout(
         `${JSON.stringify({ ok: false, error: { code: e.code, message: e.message, ...(e.details === undefined ? {} : { details: e.details }) } })}\n`,
       )
-    else
-      stderr(
-        `error: ${e.message}${e.code === 'USAGE' || e.code === 'INTERNAL' ? '' : ` (${e.code})`}\n`,
-      )
+    else stderr(errorText(e))
     return e.exitCode
   }
 
@@ -203,14 +300,17 @@ export async function runCli(argv: readonly string[], options: RunOptions): Prom
       name === undefined ||
       (first.values.help === true && !commands.some((c) => c.name === name))
     ) {
-      stdout(helpText(commands))
+      stdout(helpText(options.commands, commands, options.version))
       return 0
     }
     const command = commands.find((c) => c.name === name)
     if (!command)
       throw new CliError(
         'USAGE',
-        `unknown command '${name}'. Commands: ${commands.map((c) => c.name).join(', ') || '(none yet)'}. Try 'tmn --help'.${missingTools.length ? ` Not installed (listed in 'tools' in temenos.config.ts): ${missingTools.join(', ')}; run 'bun install'.` : ''}`,
+        `unknown command '${name}'.${closest(
+          name,
+          commands.map((c) => c.name),
+        )} Commands: ${commands.map((c) => c.name).join(', ') || '(none yet)'}. Try 'tmn --help'.${missingTools.length ? ` Not installed (listed in 'tools' in temenos.config.ts): ${missingTools.join(', ')}; run 'bun install'.` : ''}`,
         2,
       )
     if (first.values.help === true) {
@@ -245,7 +345,10 @@ export async function runCli(argv: readonly string[], options: RunOptions): Prom
     const yes = parsed.values.yes === true
     let prompter: Prompter | undefined
     const prompts = (): Prompter => {
-      if (!prompter) prompter = createPrompter(options.stdin ?? process.stdin, stderr)
+      if (!prompter)
+        prompter = createPrompter(options.stdin ?? process.stdin, stderr, {
+          keys: err.enabled && options.color?.live === true,
+        })
       return prompter
     }
     const ask: Prompter = {

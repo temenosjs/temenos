@@ -14,6 +14,7 @@ import {
 } from '../inspect/source'
 import { inspectApp } from '../inspect/worker'
 import type { Command, CommandContext } from '../runner'
+import { checkLines, method, success, table, out as ui } from '../ui'
 
 function requireApp(ctx: CommandContext): { root: string; app: string } {
   const project = ctx.project()
@@ -23,18 +24,6 @@ function requireApp(ctx: CommandContext): { root: string; app: string } {
       `${relative(project.root, project.app)} does not exist. Set 'app' in temenos.config.ts to the file that exports the app.`,
     )
   return { root: project.root, app: project.app }
-}
-
-function table(rows: string[][]): string {
-  const widths = rows[0]?.map((_, i) => Math.max(...rows.map((r) => (r[i] ?? '').length))) ?? []
-  return rows
-    .map((row) =>
-      row
-        .map((cell, i) => (i === row.length - 1 ? cell : cell.padEnd(widths[i] ?? 0)))
-        .join('  ')
-        .trimEnd(),
-    )
-    .join('\n')
 }
 
 // ---------------------------------------------------------------- tmn routes
@@ -68,7 +57,19 @@ export const routesCommand: Command = {
         r.errors.map((e) => e.split(' ')[0]).join(' '),
       ])
     }
-    ctx.print(shown.length ? table(rows) : 'no routes')
+    ctx.print(
+      shown.length
+        ? table(rows, (cell, column) =>
+            column === 0
+              ? method(cell)
+              : column === 1
+                ? ui.bold(cell)
+                : column === 5
+                  ? ui.dim(cell)
+                  : cell,
+          )
+        : 'no routes',
+    )
     return { routes: shown }
   },
 }
@@ -95,7 +96,7 @@ export const openapiCommand: Command = {
     const out = resolve(root, typeof ctx.flags.out === 'string' ? ctx.flags.out : 'openapi.json')
     await writeFile(out, `${JSON.stringify(spec, null, 2)}\n`)
     const paths = Object.keys(spec.paths ?? {}).length
-    ctx.print(`wrote ${relative(root, out)} (${paths} paths)`)
+    ctx.print(success(`wrote ${relative(root, out)} (${paths} paths)`))
     return { output: relative(root, out), paths }
   },
 }
@@ -176,11 +177,12 @@ export const graphCommand: Command = {
       for (const m of graph.modules) {
         ctx.print(
           m.dependsOn.length
-            ? `${m.name} -> ${m.dependsOn.map((d) => d.module).join(', ')}`
-            : `${m.name}`,
+            ? `${ui.cyan(m.name)} ${ui.dim('->')} ${m.dependsOn.map((d) => d.module).join(', ')}`
+            : ui.cyan(m.name),
         )
       }
-      for (const loop of graph.cycles) ctx.print(`circular: ${[...loop, loop[0]].join(' -> ')}`)
+      for (const loop of graph.cycles)
+        ctx.print(`${ui.red('circular:')} ${[...loop, loop[0]].join(' -> ')}`)
     }
     return graph
   },
@@ -680,12 +682,7 @@ export const doctorCommand: Command = {
         })
       }
     }
-    const mark = { ok: 'ok   ', warn: 'warn ', error: 'FAIL ', skipped: 'skip ' } as const
-    for (const c of checks) {
-      const [first, ...rest] = c.message.split('\n')
-      ctx.print(`${mark[c.status]} ${c.id}: ${first}`)
-      for (const line of rest) ctx.print(`       ${line}`)
-    }
+    for (const line of checkLines(checks)) ctx.print(line)
     const failed = checks.filter((c) => c.status === 'error')
     if (failed.length)
       throw new CliError(

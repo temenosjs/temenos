@@ -361,6 +361,24 @@ Prompts appear only when a person is at a terminal and has given neither `--json
 script or an AI agent therefore never waits for input: whatever a command would ask, it also takes
 as a flag.
 
+## Colour and plain output
+
+At a terminal `tmn` uses colour: commands in cyan, a mark before each `tmn doctor` check (`✓`, `!`,
+`✗`), coloured HTTP methods in `tmn routes`, a spinner while `bun install` runs (its output is shown
+only if it fails), and questions you answer with the arrow keys (or a choice's number) and Enter.
+Ctrl+C at a question stops the command with `CANCELLED`.
+
+The words are the same with and without colour. Colour is left out when:
+
+- the output is not a terminal (a pipe, a file, most CI logs);
+- `NO_COLOR` is set to anything ([no-color.org](https://no-color.org));
+- `TERM=dumb`;
+- `--json` is given.
+
+`FORCE_COLOR=1` turns colour on without a terminal, and `FORCE_COLOR=0` turns it off. Without a
+terminal, questions are read as lines (a number or a name, Enter for the default) and the checks
+of `tmn doctor` print as `ok`, `warn`, `FAIL` and `skip`, so a script can match them.
+
 ## `--json`
 
 ```json

@@ -14,6 +14,7 @@ import { CliError } from '../errors'
 import { migrationFiles, scanMigrations } from '../inspect/migrations'
 import { inspectApp } from '../inspect/worker'
 import type { Command, CommandContext } from '../runner'
+import { err, success } from '../ui'
 
 /** The driver packages Drizzle Studio can use per database, and the one to install when there is none. */
 const STUDIO_DRIVERS: Readonly<Record<Dialect, readonly [string[], string]>> = {
@@ -175,7 +176,8 @@ async function generate(ctx: CommandContext) {
   const warnings = (await scanMigrations(folder, readDialect(root) ?? 'postgres'))
     .filter((w) => created.includes(w.file))
     .map((w) => ({ ...w, file: relative(root, join(folder, w.file)) }))
-  for (const w of warnings) ctx.log(`warning: ${w.file}:${w.line} ${w.problem}`)
+  for (const w of warnings)
+    ctx.log(`${err.yellow('warning:')} ${err.cyan(`${w.file}:${w.line}`)} ${w.problem}`)
   if (created.length === 0) ctx.print('The schema matches the migrations: nothing to generate.')
   return { created: created.map((f) => relative(root, join(folder, f))), warnings }
 }
@@ -196,9 +198,11 @@ async function migrate(ctx: CommandContext) {
     'migrate',
   )
   ctx.print(
-    result.applied > 0
-      ? `Applied ${result.applied} migration${result.applied === 1 ? '' : 's'} (${result.total} in total).`
-      : 'The database is up to date.',
+    success(
+      result.applied > 0
+        ? `Applied ${result.applied} migration${result.applied === 1 ? '' : 's'} (${result.total} in total).`
+        : 'The database is up to date.',
+    ),
   )
   return { total: result.total, applied: result.applied }
 }
@@ -222,7 +226,9 @@ async function seed(ctx: CommandContext) {
   const result = await inspectApp<{ ran: string[] }>(root, file, 'seed')
   ctx.print(
     result.ran.length
-      ? `Ran ${result.ran.length} seed${result.ran.length === 1 ? '' : 's'}: ${result.ran.join(', ')}.`
+      ? success(
+          `Ran ${result.ran.length} seed${result.ran.length === 1 ? '' : 's'}: ${result.ran.join(', ')}.`,
+        )
       : `No seeds exported from ${relative(root, file)}.`,
   )
   return { ran: result.ran }

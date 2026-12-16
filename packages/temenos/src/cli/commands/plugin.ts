@@ -7,6 +7,7 @@ import { camel, pascal, title } from '../gen/names'
 import { inspectApp } from '../inspect/worker'
 import type { Command, CommandContext } from '../runner'
 import { readTemplate, templatesRoot } from '../templates'
+import { checkLines, spawnStep, steps, success } from '../ui'
 
 const NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
 const RANGE = '^0'
@@ -60,8 +61,7 @@ export async function newPlugin(ctx: CommandContext, name: string | undefined) {
     repository = await git(['git', 'init', '-q'], dir)
   let installed = false
   if (ctx.flags.install === true) {
-    ctx.log('bun install ...')
-    installed = await git(['bun', 'install'], dir)
+    installed = await spawnStep('bun install', ['bun', 'install'], dir, { quiet: true })
     if (!installed)
       ctx.log('bun install failed: the plugin is created, run it again from the folder.')
   }
@@ -71,8 +71,8 @@ export async function newPlugin(ctx: CommandContext, name: string | undefined) {
     'bun test',
     'bunx tmn plugin check',
   ]
-  ctx.print(`Created the ${name} plugin in ${where} (${files.length} files).`)
-  ctx.print(`\nNext:\n${nextSteps.map((s) => `  ${s}`).join('\n')}`)
+  ctx.print(success(`Created the ${name} plugin in ${where} (${files.length} files).`))
+  ctx.print(`\n${steps('Next:', nextSteps)}`)
   return { name, dir, files: files.map((f) => f.path), git: repository, installed, nextSteps }
 }
 
@@ -268,12 +268,7 @@ async function checkPlugin(ctx: CommandContext) {
       ),
     )
   }
-  const mark = { ok: 'ok   ', warn: 'warn ', error: 'FAIL ', skipped: 'skip ' } as const
-  for (const c of checks) {
-    const [first, ...rest] = c.message.split('\n')
-    ctx.print(`${mark[c.status]} ${c.id}: ${first}`)
-    for (const line of rest) ctx.print(`       ${line}`)
-  }
+  for (const line of checkLines(checks)) ctx.print(line)
   const failed = checks.filter((c) => c.status === 'error')
   if (failed.length)
     throw new CliError(
