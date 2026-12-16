@@ -210,6 +210,33 @@ Review a generated migration before you apply it, and ask before running `migrat
 `tmn doctor` reports migrations that are not applied yet and risky statements in them.
 `tmn db` expects `drizzle.config.ts` to keep `out: './src/database/migrations'`.
 
+## A system of services: `tmn new system`, `tmn gen service`, `tmn dev --all`, `tmn doctor --system`
+
+For several services in one repository ([microservices](./microservices.md)):
+
+```bash
+tmn new system library-system      # package.json with workspaces, temenos.workspace.ts, packages/contracts
+cd library-system
+tmn gen service catalog --database postgres --auth jwt --yes
+tmn gen service loans --yes        # the same questions as tmn new; the next free port
+bun install
+tmn dev --all                      # every service on its port, one log
+tmn doctor --system                # the boundaries between them
+```
+
+- `tmn gen service <name>` writes a whole app in `services/<name>`: package `@<system>/<name>` exporting
+  its source (`"exports": { ".": "./src/app.ts" }`), `createApp({ service: { name } })`, `@elysiajs/eden`
+  for `service()`, and its port as the `PORT` default. It adds the service to `temenos.workspace.ts`
+  (`--port` to choose the port). It takes the flags of `tmn new` and asks the same questions.
+- `tmn dev --all` (or `tmn dev loans catalog`) runs each service with hot reload and gives each
+  `PORT`, `SERVICE_NAME`, every service's address as `<NAME>_URL`, and `SERVICE_SECRET` from the
+  system's `.env` (one made for the run when there is none). Each line starts with the service's
+  name; `--grep <text>` keeps only the lines with that text, such as one request id.
+- `tmn doctor --system` fails when a service imports another service's tables or migrations, or
+  calls `service()` with a name the workspace does not have; it warns when a service imports
+  another's code (other than `import type`), when an app does not name its service, or has more
+  than 60 `.use()` calls on one chain; and it lists every `internal` routes module.
+
 ## `tmn eject`
 
 | Command | Does |

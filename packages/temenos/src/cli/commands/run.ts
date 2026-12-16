@@ -87,9 +87,20 @@ function noJson(ctx: CommandContext, name: string) {
 export const devCommand: Command = {
   name: 'dev',
   summary: 'Run the app and restart it when a file changes',
-  usage: 'dev',
+  usage: 'dev\n  dev --all | dev <service...> [--grep <text>]   (in a system of services)',
+  flags: {
+    all: { type: 'boolean', description: 'run every service of the workspace, one log' },
+    grep: {
+      type: 'string',
+      description: 'with --all or services: only show lines with this text (a request id)',
+    },
+  },
   async run(ctx) {
     noJson(ctx, 'dev')
+    if (ctx.flags.all === true || ctx.args.length > 0) {
+      const { devSystem } = await import('./system')
+      return devSystem(ctx)
+    }
     const entry = requireEntry(ctx)
     const config = ctx.project()
     // first, before anything can change a dotenv file: what tmn's own Bun loaded from them
