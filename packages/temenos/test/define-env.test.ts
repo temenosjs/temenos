@@ -79,6 +79,19 @@ describe('defineEnv errors', () => {
     expect(text).toContain('BETTER_AUTH_SECRET is invalid')
   })
 
+  it('reports a value outside a number range in one readable line', () => {
+    const text = message(() =>
+      defineEnv(
+        { FINE_PER_DAY: t.Numeric({ default: 5, minimum: 0 }) },
+        { source: { FINE_PER_DAY: '-2' } },
+      ),
+    )
+    expect(text).toContain(
+      "FINE_PER_DAY is invalid: Expected number to be greater or equal to 0 (got '-2')",
+    )
+    expect(text).not.toContain('{')
+  })
+
   it('never prints the value of a secret', () => {
     const text = message(() =>
       defineEnv(schema, { source: { ...good, BETTER_AUTH_SECRET: 'tooshort-secret-value' } }),
