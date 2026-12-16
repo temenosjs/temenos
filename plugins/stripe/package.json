@@ -1,6 +1,6 @@
 {
   "name": "@temenosjs/stripe",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Stripe Checkout payments for Temenos",
   "keywords": [
     "temenos",
@@ -35,7 +35,7 @@
     "bun": ">=1.2"
   },
   "peerDependencies": {
-    "temenos": "^0.3.1",
+    "temenos": "^0.3.2",
     "elysia": "^1.4"
   },
   "sideEffects": false,

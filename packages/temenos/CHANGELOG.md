@@ -1,5 +1,13 @@
 # temenos
 
+## 0.3.2
+
+### Patch Changes
+
+- 956001a: `tmn <command> --help` now prints worked examples after the flags, and `tmn --help` points to them.
+- e5081df: `tmn` looks better at a terminal: colour, grouped `tmn --help`, aligned flags, arrow-key questions, a spinner for `bun install`, marks and a count for `tmn doctor`, coloured `tmn routes` and diffs, and "Did you mean" for a mistyped command. Pipes, CI, `NO_COLOR` and `--json` get the same plain output as before.
+- 98c24c3: npm now links to the docs site: `homepage` points at https://temenosjs.github.io/temenos/ (each plugin at its own page there), and every README links to the matching guide.
+
 ## 0.3.1
 
 ### Patch Changes
