@@ -240,6 +240,13 @@ function ensurePublisher(registry: Registry): void {
   startRelay(registry)
 }
 
+let lastOccurredAt = 0
+/** The emit time, strictly increasing in this process, so two emits of one key never tie. */
+function nextOccurredAt(): number {
+  lastOccurredAt = Math.max(Date.now(), lastOccurredAt + 1)
+  return lastOccurredAt
+}
+
 /**
  * Makes the outbox entry of a versioned event: the envelope, with the trace of the current work,
  * stored and relayed like any event (written with the transaction, retried until the broker has it).
@@ -258,7 +265,7 @@ export function brokerEntry(
     topic: topicOf(definition),
     type: definition.name,
     version: definition.version as number,
-    occurredAt: new Date().toISOString(),
+    occurredAt: new Date(nextOccurredAt()).toISOString(),
     source: serviceNameOf(registry, `emit(${definition.name})`),
     requestId: context.requestId,
     actor: context.user?.id ?? null,
