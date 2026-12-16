@@ -323,6 +323,18 @@ export const PLUGINS: readonly PluginSpec[] = [
     },
   },
   {
+    name: 'nats',
+    package: '@temenosjs/nats',
+    summary: 'Events between the services of a system, on NATS JetStream (production)',
+    provides: 'Broker',
+    call: 'nats',
+    use: 'nats()',
+    position: 'before-modules',
+    dependencies: { '@temenosjs/nats': PACKAGE_RANGE },
+    env: [{ name: 'NATS_URL', example: 'nats://localhost:4222' }],
+    adds: {},
+  },
+  {
     name: 'bullmq',
     package: '@temenosjs/bullmq',
     summary: 'Durable jobs on Redis (BullMQ)',

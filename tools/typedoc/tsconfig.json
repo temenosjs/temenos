@@ -27,6 +27,7 @@
       "@temenosjs/memcached": ["../../plugins/memcached/src/index.ts"],
       "@temenosjs/mongodb": ["../../plugins/mongodb/src/index.ts"],
       "@temenosjs/msg91": ["../../plugins/msg91/src/index.ts"],
+      "@temenosjs/nats": ["../../plugins/nats/src/index.ts"],
       "@temenosjs/oauth": ["../../plugins/oauth/src/index.ts"],
       "@temenosjs/opentelemetry": ["../../plugins/opentelemetry/src/index.ts"],
       "@temenosjs/pg-boss": ["../../plugins/pg-boss/src/index.ts"],

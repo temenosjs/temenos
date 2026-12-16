@@ -119,7 +119,7 @@
     },
     "plugins/broker-postgres": {
       "name": "@temenosjs/broker-postgres",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "devDependencies": {
         "elysia": "^1.4.32",
         "temenos": "workspace:*",
@@ -295,6 +295,22 @@
       "peerDependencies": {
         "elysia": "^1.4",
         "temenos": "^1.0.0",
+      },
+    },
+    "plugins/nats": {
+      "name": "@temenosjs/nats",
+      "version": "1.0.0",
+      "dependencies": {
+        "@nats-io/jetstream": "^3.5.0",
+        "@nats-io/transport-node": "^3.5.0",
+      },
+      "devDependencies": {
+        "elysia": "^1.4.32",
+        "temenos": "workspace:*",
+      },
+      "peerDependencies": {
+        "elysia": "^1.4",
+        "temenos": "^1.1.0",
       },
     },
     "plugins/oauth": {
@@ -1283,6 +1299,8 @@
     "@temenosjs/mongodb": ["@temenosjs/mongodb@workspace:plugins/mongodb"],
 
     "@temenosjs/msg91": ["@temenosjs/msg91@workspace:plugins/msg91"],
+
+    "@temenosjs/nats": ["@temenosjs/nats@workspace:plugins/nats"],
 
     "@temenosjs/oauth": ["@temenosjs/oauth@workspace:plugins/oauth"],
 

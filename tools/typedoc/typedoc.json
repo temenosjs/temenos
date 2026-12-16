@@ -25,6 +25,7 @@
     "../../plugins/memcached/src/index.ts",
     "../../plugins/mongodb/src/index.ts",
     "../../plugins/msg91/src/index.ts",
+    "../../plugins/nats/src/index.ts",
     "../../plugins/oauth/src/index.ts",
     "../../plugins/opentelemetry/src/index.ts",
     "../../plugins/pg-boss/src/index.ts",

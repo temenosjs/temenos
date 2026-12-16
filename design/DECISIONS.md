@@ -2968,3 +2968,14 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
   4. **Retention by delete, not daily partitions.** ADR-099 proposed partitioning `messages` by day. A prune every 10 minutes deletes messages older than `retentionDays` (7) that no delivery still references (dead letters keep their message), with an index on `published_at`. Partitions can come later if bloat shows up in a long run; they change no API.
   5. **Dead letters** are `deliveries` rows with `dead_at`; their id is the delivery id, `retry` resets the row (attempt 1, due now) for that group only, `discard` deletes it.
 - **Consequences:** passes `brokerContract`; positioned for about 1,000 events/s (ADR-099), NATS above that. Not done here: per-key ordering, broker metrics (`/metrics`), `tmn dlq`.
+
+## ADR-110: `@temenosjs/nats` (2026-12-16)
+- Status: accepted (owner, 2026-12-15: "NATS JetStream first", §19; standing "do what is best for temenos"). The production provider of the `Broker` contract (ADR-108), as ADR-098 mapped it. New package; deps `@nats-io/jetstream` and `@nats-io/transport-node` 3.x.
+- **Decisions:**
+  1. **Two streams**, created or updated on start: `TEMENOS` (subjects `events.>` and `retry.>`, limits retention with `max_age` 7 days, `duplicate_window` 120 s) and `TEMENOS_DLQ` (`dlq.>`, `allow_direct` so dead letters are read without a consumer). Names are options, so several systems can share a server.
+  2. **Publish** to `events.<topic>` with `msgID` = the message id (the outbox's row id), so a relay that publishes twice stores one message.
+  3. **One durable pull consumer per service and event** (`<group>__<topic>`), `filter_subjects` = `events.<topic>` and `retry.<group>.<topic>`, `deliver_policy: new`, explicit acks, `ack_wait` 60 s (a crashed instance's delivery comes back), `max_deliver` 50 only as a backstop (core decides dead letters after 5). The service's instances share it. At most `prefetch` handlers run at once per subscription.
+  4. **Outcomes:** `ack` is `ackAck`; `retry` is `nak(delayMs)` (ADR-098: the consumer `backoff` does not apply to `nak`); `dead` publishes the message to `dlq.<group>.<topic>` with the group, reason and attempts in headers, then `term()`.
+  5. **Dead letters** are named by their sequence in the DLQ stream. `retry` publishes the message to `retry.<group>.<topic>` (only that group's consumer reads it, as a first delivery) and deletes it from the DLQ; `discard` deletes it.
+  6. **Connection:** `NATS_URL` or `servers` (credentials in the URL). The connection opens on start; every call waits for it. `/ready` pings with `rtt()`. Shutdown closes the subscriptions (in-flight handlers finish) and drains the connection.
+- **Not done:** per-key ordering (partitioned subjects, ADR-098), account/permission generation (M5), broker metrics and `tmn dlq` (next change). CI and `docker-compose.yml` gain a `nats` service (port 14222).
