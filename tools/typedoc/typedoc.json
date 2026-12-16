@@ -8,6 +8,8 @@
     "../../packages/temenos/src/testing/index.ts",
     "../../packages/temenos/src/testing/contracts/index.ts",
     "../../packages/temenos/src/time/index.ts",
+    "../../packages/temenos/src/services/index.ts",
+    "../../packages/temenos/src/workspace/index.ts",
     "../../packages/temenos/src/cli/index.ts",
     "../../plugins/api-keys/src/index.ts",
     "../../plugins/azure-blob/src/index.ts",

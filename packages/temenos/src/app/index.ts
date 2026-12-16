@@ -9,6 +9,7 @@ export type {
   RateLimitOptions,
   ScanInfo,
   SecurityOptions,
+  ServiceIdentity,
   StorageOptions,
 } from './config'
 export { createApp } from './create-app'

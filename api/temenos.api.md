@@ -233,6 +233,7 @@ export interface CreateAppOptions {
     logger?: LoggerOptions;
     ops?: OperationsOptions;
     security?: SecurityOptions;
+    service?: ServiceIdentity;
     storage?: StorageOptions;
     tenant?: TenantResolver;
     timezone?: string;
@@ -1683,7 +1684,7 @@ export function routes<const Prefix extends string, const Options extends Routes
 }, {
     derive: {};
     resolve: {
-        user: Options['public'] extends true ? undefined : AuthUser;
+        user: Options['public'] extends true ? undefined : Options['internal'] extends true ? AuthUser | null : AuthUser;
     };
     schema: UnwrapRoute<    {
     detail: {
@@ -1696,13 +1697,14 @@ export function routes<const Prefix extends string, const Options extends Routes
     }, {}, "">;
     standaloneSchema: {};
     response: ExtractErrorFromHandle<    {
-    user: Options['public'] extends true ? undefined : AuthUser;
+    user: Options['public'] extends true ? undefined : Options['internal'] extends true ? AuthUser | null : AuthUser;
     }>;
 }>;
 
 // @public
 export interface RoutesOptions {
     errors?: ErrorsInput;
+    internal?: boolean;
     public?: boolean;
     tag?: string;
 }
@@ -1787,6 +1789,11 @@ export interface SecurityOptions {
     headers?: false | Record<string, string | false>;
     rateLimit?: false | RateLimitOptions;
     trustProxy?: boolean | number;
+}
+
+// @public
+export interface ServiceIdentity {
+    name: string;
 }
 
 // @public
@@ -2010,7 +2017,7 @@ export function withTenant<T>(tenantId: string, fn: () => T): T;
 
 // Warnings were encountered during analysis:
 //
-// dist/routes/routes.d.ts:63:9 - (ae-forgotten-export) The symbol "RoleOf" needs to be exported by the entry point index.d.ts
+// dist/routes/routes.d.ts:70:9 - (ae-forgotten-export) The symbol "RoleOf" needs to be exported by the entry point index.d.ts
 // dist/schemas/t.d.ts:22:5 - (ae-forgotten-export) The symbol "CommaList" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)

@@ -1,0 +1,52 @@
+import { afterAll, beforeAll, expect, it } from 'bun:test'
+import { testApp } from 'temenos/testing'
+import { app as catalog } from './catalog'
+import { app as loans } from './loans'
+import workspace from './workspace'
+
+const saved = { secret: process.env.SERVICE_SECRET, url: process.env.CATALOG_URL }
+beforeAll(() => {
+  process.env.SERVICE_SECRET = 'one-long-random-secret-shared-by-the-system'
+  catalog.listen(0)
+  process.env.CATALOG_URL = `http://localhost:${catalog.server?.port}`
+})
+afterAll(async () => {
+  await catalog.stop()
+  process.env.SERVICE_SECRET = saved.secret
+  process.env.CATALOG_URL = saved.url
+  if (saved.secret === undefined) delete process.env.SERVICE_SECRET
+  if (saved.url === undefined) delete process.env.CATALOG_URL
+})
+
+// loans runs in the test as a member; its calls go to the real catalog over a socket
+const borrow = (bookId: string) =>
+  testApp(loans).request('/loans', {
+    user: { id: 'm1', role: 'member' },
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ bookId }),
+  })
+
+it('the workspace lists the services and their ports', () => {
+  expect(workspace.services.loans).toEqual({ path: 'services/loans', port: 3002 })
+})
+
+it('the microservices guide behaves as written', async () => {
+  const ok = await borrow('b1')
+  expect(ok.status).toBe(201)
+  expect(await ok.json()).toEqual({ memberId: 'm1', title: 'The Dispossessed', reservedFor: 'm1' })
+
+  const missing = await borrow('nope')
+  expect(missing.status).toBe(404)
+  expect(await missing.json()).toMatchObject({ code: 'BOOK_NOT_FOUND' })
+
+  const withdrawn = await borrow('b2')
+  expect(withdrawn.status).toBe(502)
+  expect(await withdrawn.json()).toMatchObject({ code: 'BAD_GATEWAY' })
+
+  const direct = await fetch(`${process.env.CATALOG_URL}/internal/books/b1/reserve`, {
+    method: 'POST',
+  })
+  expect(direct.status).toBe(401)
+  expect(await direct.json()).toMatchObject({ code: 'SERVICE_TOKEN_REQUIRED' })
+})

@@ -1,13 +1,50 @@
 import type { AnyElysia } from 'elysia'
+import { getAppConfig } from '../app/config'
 import { type AuthProvider, getAuthProvider } from '../auth/provider'
-import { type AuthUser, setUser } from '../context'
+import { type AuthUser, getContext, setUser } from '../context'
 import { UnauthorizedException } from '../errors'
+import { logger } from '../logger'
+import {
+  SERVICE_TOKEN_HEADER,
+  serviceSecrets,
+  setCaller,
+  verifyServiceToken,
+} from '../services/token'
 
 type RouteInfo = { method: string; path: string; hooks?: { detail?: { security?: unknown[] } } }
 
+const refused = (reason: string) => {
+  logger.warn('service call refused', { reason })
+  return new UnauthorizedException('The service token is not valid', {
+    code: 'INVALID_SERVICE_TOKEN',
+  })
+}
+
+/**
+ * A call from another service of the system: checks its token (signature, times, audience = this
+ * service), notes the calling service and takes the acting user from the token. A token that does
+ * not pass is refused with 401, never ignored.
+ */
+function fromServiceToken(app: AnyElysia, token: string) {
+  const name = getAppConfig(app).service.name
+  if (!name)
+    throw refused(
+      'this app has no service name: set createApp({ service: { name } }) or SERVICE_NAME',
+    )
+  const secrets = serviceSecrets()
+  if (secrets.length === 0) throw refused('SERVICE_SECRET is not set')
+  const claims = verifyServiceToken(token, name, secrets)
+  if (typeof claims === 'string') throw refused(claims)
+  const context = getContext()
+  if (context) setCaller(context, claims.iss)
+  if (claims.usr) setUser(claims.usr)
+  return { user: claims.usr as unknown as AuthUser }
+}
+
 /**
  * Resolves the logged-in user for every request (a `null` user when there is no auth provider or
- * no session) and keeps it in the request context for `currentUser()`. Part of `createApp()`.
+ * no session) and keeps it in the request context for `currentUser()`. A call from another service
+ * (`x-service-token`) acts for the user its token names. Part of `createApp()`.
  */
 export function resolveUser<const App extends AnyElysia>(app: App): App {
   const withSession = async (provider: AuthProvider, request: Request) => {
@@ -18,6 +55,8 @@ export function resolveUser<const App extends AnyElysia>(app: App): App {
   }
   // Not `async`: an app without an auth provider answers at once, without building a promise.
   return app.derive({ as: 'global' }, ({ request }) => {
+    const token = request.headers.get(SERVICE_TOKEN_HEADER)
+    if (token !== null) return fromServiceToken(app, token)
     const provider = getAuthProvider(app)
     if (!provider) return { user: null as unknown as AuthUser }
     return withSession(provider, request)

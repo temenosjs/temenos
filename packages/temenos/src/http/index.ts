@@ -108,11 +108,16 @@ const merge = (a: HttpOptions, b: HttpOptions): HttpOptions => ({
   query: { ...a.query, ...b.query },
 })
 
-async function send(
+/**
+ * One call with retries. `errorBodyLimit` caps the body kept in an `HttpError` (`service()` keeps
+ * all of it, to hand the callee's error body to its typed client).
+ */
+export async function send(
   method: string,
   url: string,
   options: HttpOptions,
   base?: string,
+  errorBodyLimit = BODY_LIMIT_IN_ERROR,
 ): Promise<HttpResponse> {
   if (options.json !== undefined && options.body !== undefined) {
     throw new TemenosConfigError('http: pass json or body, not both.')
@@ -202,7 +207,7 @@ async function send(
         url: shown,
         status: answer.status,
         headers: answer.headers,
-        body: new TextDecoder().decode(bytes.slice(0, BODY_LIMIT_IN_ERROR)),
+        body: new TextDecoder().decode(bytes.slice(0, errorBodyLimit)),
       })
       retryable = RETRY_STATUS.has(answer.status)
       wait = retryAfterMs(answer.headers) ?? 0

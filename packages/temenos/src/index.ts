@@ -14,6 +14,7 @@ export {
   type RateLimitOptions,
   type ScanInfo,
   type SecurityOptions,
+  type ServiceIdentity,
   type StorageOptions,
 } from './app'
 export { cache, type MemoryCacheOptions, memoryCache } from './cache'

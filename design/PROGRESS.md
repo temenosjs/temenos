@@ -224,7 +224,7 @@ Exit: DESIGN §3/§10/§11/§12 updated, `tmn new` and `tmn doctor` know every p
 ## Microservices (1.x) — after 1.0 (ADR-092, proposed)
 
 Design: `design/MICROSERVICES.md` (§18 phases, §19 owner decisions). All additive to 1.0.
-**M0 is done (run early). Do not start M1 until `temenos@1.0.0` is published.** §19 decisions answered 2026-12-15: NATS first, gateway later, Compose only in M7, default numbers kept.
+**M0 is done (run early). M1 started 2026-12-16, after `temenos@1.0.0` was published.** §19 decisions answered 2026-12-15: NATS first, gateway later, Compose only in M7, default numbers kept.
 Same workflow as the core build: tests first, fixtures only, quality gates, changesets, ADRs.
 
 **M0 — Spikes**
@@ -240,10 +240,10 @@ Spikes run early as research (owner, 2026-12-14): `design/MICROSERVICES-M0.md`, 
 **Exit:** every [VERIFY] resolved.
 
 **M1 — Workspace and typed HTTP**
-- [ ] `defineWorkspace`, `tmn new system`, `tmn gen service`
-- [ ] `service<App>()` with location from env/workspace, timeouts, retries, circuit breaker, bulkhead
-- [ ] Service identity + service tokens; `internal: true` routes
-- [ ] Propagation: requestId, acting user, trace context
+- [ ] `defineWorkspace`, `tmn new system`, `tmn gen service` (`defineWorkspace` done, ADR-105; the CLI commands are next)
+- [x] `service<App>()` with location from env/workspace, timeouts, retries, circuit breaker, bulkhead (ADR-105)
+- [x] Service identity + service tokens; `internal: true` routes (ADR-105)
+- [x] Propagation: requestId, acting user, trace context (ADR-105)
 - [ ] `tmn dev --all` with combined logs
 - [ ] `tmn doctor --system`: cross-service table imports, internal routes inventory
 **Exit (fixtures):** two-service fixture system; typed call, typed error, timeout, open circuit,
@@ -600,4 +600,5 @@ restarts with an edited value; a `tmn build` bundle contains no devtools code.
 - 2026-12-14: AI kit evaluation Runs 2 and 3 (design/AI-EVAL.md): Claude Sonnet and Haiku, cold, only the eval folder, 16/16 each. Their reports gave 15 gaps, each checked against the code and fixed in the kit (AGENTS.md, new-app/feature/debug/upgrade skills, MCP tool descriptions, testing/jobs/lists/common-schemas/tutorial guides), plus the 0.2.0 behaviour changes (`resource()` PATCH needs `version`; a failed plugin start exits 1). `add_plugin`'s MCP description now lists the plugins from the registry (it had drifted to 15 of 28 and lacked devtools). A run with another vendor's agent stays open.
 - 2026-12-14: API review for 1.0 (design/API-REVIEW.md, ADR-095, ADR-096): API Extractor reports of all 41 published entry points in `api/`, `bun run api:check` in CI. Verdicts: almost everything kept; 12 leaked plugin helpers removed, mongodb `database` → `mongoDatabase`, `WebhookGuard` narrowed, 8 type additions, `Duration` widening, `Flags`/`Realtime` contracts experimental. Those land in 0.3.0 after 0.2.0 is published. Next: 0.2.0 release, then the 0.3.0 API PR.
 - 2026-12-14: Real-user end-to-end check, `bun run e2e` (scripts/e2e.sh), a CI job and a release.yml step before publish. It packs every package, writes an app with the packed `tmn new` (Postgres, JWT, Redis), installs it from the tarballs and checks it over a real port as a bundle (`NODE_ENV` production and development), `bun run start`, `bun run dev`, the compiled binary alone in an empty folder, the generated Docker image, and two instances behind a round-robin proxy sharing Postgres and Redis (one rate-limit budget, one Idempotency-Key also under a race, one cache, one cron run per occurrence). With the PR 12 fixes reverted it fails 13 checks (params 500, stacks and `/docs` in production). Found: the cron lock is held 5 s past each occurrence (clock skew), so a cron more frequent than that runs about every 6 s.
+- 2026-12-16: Microservices M1, runtime half (ADR-105): `temenos/workspace` (`defineWorkspace`), `temenos/services` (`service<App>()`, `callerService()`), `createApp({ service: { name } })`, `routes(prefix, { internal: true })`, HS256 service tokens with one shared `SERVICE_SECRET`, request id + trace + acting user propagated. Two-service fixture system (`test/fixtures/library-system`, `test/microservices.test.ts`) covers the M1 exit list over real ports: typed call, typed error, timeout, open circuit, bulkhead, a call refused without a token, acting user and caller seen by the callee. Next: the CLI half (`tmn new system`, `tmn gen service`, `tmn dev --all`, `tmn doctor --system`).
 - 2026-12-16: Better Auth's routes in `/docs`: new `definePlugin({ openapi })` hook (ADR-107, additive), `@temenosjs/better-auth` lists Better Auth's own OpenAPI document under the `Auth` tag when its `openAPI()` plugin is on; `tmn new --auth better-auth` turns it on.
