@@ -56,8 +56,9 @@ callee's `'NOT_FOUND'`.
 | `CATALOG_URL` | Set (`<NAME>_URL`, with `-` as `_`) |
 | `http://localhost:<port>` from `temenos.workspace.ts` | `NODE_ENV` is not `production` and the app runs inside the workspace |
 
-When the app starts (`listen()`), it checks that every client has an address and refuses to start
-otherwise, naming the variable to set. Test runs (`NODE_ENV=test`) skip that check.
+With `NODE_ENV=production`, the app checks at `listen()` that every client has an address and
+refuses to start otherwise, naming the variable to set. Elsewhere the first call to a service
+without an address fails with that message.
 
 ### What every call does
 

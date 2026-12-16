@@ -32,6 +32,8 @@ beforeAll(() => {
 afterAll(async () => {
   await loans.stop()
   await catalog.stop()
+  // the fixture's client must not reach the startup check of apps in later test files
+  forgetService('catalog')
   for (const [key, value] of Object.entries(saved)) {
     if (value === undefined) delete process.env[key]
     else process.env[key] = value
@@ -214,10 +216,10 @@ describe('internal routes and service tokens', () => {
 })
 
 describe('where a service is found', () => {
-  it('refuses to start when a declared service has no address (outside tests)', async () => {
+  it('refuses to start in production when a declared service has no address', async () => {
     service('nowhere-to-be-found')
     const app = createApp({ logger: { level: 'silent' } })
-    process.env.NODE_ENV = 'development'
+    process.env.NODE_ENV = 'production'
     try {
       expect(() => app.listen(0)).toThrow(/NOWHERE_TO_BE_FOUND_URL/)
     } finally {

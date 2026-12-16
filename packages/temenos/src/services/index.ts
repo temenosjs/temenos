@@ -265,7 +265,7 @@ function tagged<T extends object>(client: T, name: string): T {
  * body; `throw error` in a handler then answers `503 SERVICE_UNAVAILABLE`.
  *
  * The address comes from `<NAME>_URL` (`CATALOG_URL`), or in development from the service's port in
- * `temenos.workspace.ts`. The app checks it when it starts.
+ * `temenos.workspace.ts`. With `NODE_ENV=production` the app checks it when it starts.
  *
  * @example
  * import { service } from 'temenos/services'

@@ -13,11 +13,12 @@ export function declareService(name: string, check: () => void): void {
 }
 
 /**
- * Throws the first `TemenosConfigError` of a client whose address cannot be found. Skipped when
- * `NODE_ENV` is `test`: a test suite loads services it never calls, and fakes the ones it does.
+ * Throws the first `TemenosConfigError` of a client whose address cannot be found. Only when
+ * `NODE_ENV` is `production`, where one app runs per process and a missing address is a deployment
+ * mistake. Elsewhere a process may hold several apps (tests) and a call names the variable itself.
  */
 export function checkServices(): void {
-  if (process.env.NODE_ENV === 'test') return
+  if (process.env.NODE_ENV !== 'production') return
   for (const check of declared.values()) check()
 }
 
