@@ -1,5 +1,23 @@
 # @temenosjs/drizzle
 
+## 1.2.0
+
+### Minor Changes
+
+- 6b60e77: Sagas (ADR-114). `defineSaga(name, { input, timeout }).step(name, { run, undo, waitFor, failOn, retries })` runs steps across services in order and undoes the finished ones in reverse when a step fails for good or the saga times out. Results are typed (`ctx.results`, `undo`'s argument); each step runs in a transaction with the saga's progress; a `waitFor` step finds its reply through the step's request id, or `match`. With `sagaTable()` from `@temenosjs/drizzle` (`drizzle(db, { sagas })`, Postgres, MySQL, SQLite) a saga resumes on another instance after a crash. New `tmn sagas list | show | retry`. `memorySagaStore()` in `temenos/testing`, `sagaStoreContract()` in `temenos/testing/contracts`.
+- 467fd22: Ordering keys and lag metrics for events between services (ADR-112). `event(name, schema, { version: 1, ordered: true })` keeps the messages of one key (the first `id`/`…Id` field, or `ordered: 'memberId'`) in order: each service handles them one at a time, a retry holds back only its key, and a message that could not be published holds back the later ones of its key. `/metrics` adds `temenos_outbox_pending` and `temenos_outbox_lag_seconds` (drizzle outbox tables), and `temenos_consumer_pending` and `temenos_consumer_lag_seconds` per topic. The Postgres broker adds a `key` column on start; NATS publishes keyed messages to `events.<topic>.k<nn>` and gains the `orderedPartitions` option (default 8).
+
+### Patch Changes
+
+- Updated dependencies [4afdafb]
+- Updated dependencies [6b60e77]
+- Updated dependencies [6b60e77]
+- Updated dependencies [6b60e77]
+- Updated dependencies [6b60e77]
+- Updated dependencies [6b60e77]
+- Updated dependencies [467fd22]
+  - temenos@1.2.0
+
 ## 1.1.0
 
 ### Minor Changes

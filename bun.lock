@@ -45,7 +45,7 @@
     },
     "packages/temenos": {
       "name": "temenos",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "bin": {
         "tmn": "./dist/cli/bin.js",
         "temenos": "./dist/cli/bin.js",
@@ -123,14 +123,14 @@
     },
     "plugins/broker-postgres": {
       "name": "@temenosjs/broker-postgres",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "devDependencies": {
         "elysia": "^1.4.32",
         "temenos": "workspace:*",
       },
       "peerDependencies": {
         "elysia": "^1.4",
-        "temenos": "^1.1.0",
+        "temenos": "^1.2.0",
       },
     },
     "plugins/bullmq": {
@@ -173,7 +173,7 @@
     },
     "plugins/drizzle": {
       "name": "@temenosjs/drizzle",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "dependencies": {
         "drizzle-typebox": "^0.3.3",
       },
@@ -198,7 +198,7 @@
         "drizzle-orm": "^0.45",
         "elysia": "^1.4",
         "mysql2": ">=3",
-        "temenos": "^1.1.0",
+        "temenos": "^1.2.0",
       },
       "optionalPeers": [
         "@libsql/client",
@@ -207,7 +207,7 @@
     },
     "plugins/gateway": {
       "name": "@temenosjs/gateway",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "devDependencies": {
         "@elysiajs/eden": "^1.4.9",
         "elysia": "^1.4.32",
@@ -233,7 +233,7 @@
     },
     "plugins/jwt": {
       "name": "@temenosjs/jwt",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": {
         "jose": "^6.3.1",
       },
@@ -243,7 +243,7 @@
       },
       "peerDependencies": {
         "elysia": "^1.4",
-        "temenos": "^1.0.0",
+        "temenos": "^1.2.0",
       },
     },
     "plugins/kysely": {
@@ -317,7 +317,7 @@
     },
     "plugins/nats": {
       "name": "@temenosjs/nats",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "dependencies": {
         "@nats-io/jetstream": "^3.5.0",
         "@nats-io/transport-node": "^3.5.0",
@@ -328,7 +328,7 @@
       },
       "peerDependencies": {
         "elysia": "^1.4",
-        "temenos": "^1.1.0",
+        "temenos": "^1.2.0",
       },
     },
     "plugins/oauth": {

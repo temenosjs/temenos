@@ -1,6 +1,6 @@
 {
   "name": "@temenosjs/nats",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "NATS JetStream message broker for the services of a Temenos system",
   "keywords": [
     "temenos",
@@ -38,7 +38,7 @@
     "bun": ">=1.4"
   },
   "peerDependencies": {
-    "temenos": "^1.1.0",
+    "temenos": "^1.2.0",
     "elysia": "^1.4"
   },
   "sideEffects": false,
