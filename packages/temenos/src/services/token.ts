@@ -26,6 +26,11 @@ export interface ServiceClaims {
   exp: number
   /** The user the caller acts for, `null` for the service's own work (a job, a startup task). */
   usr: AuthUser | null
+  /**
+   * `true` for a request from outside the system passed on by the caller (a gateway): the callee
+   * takes the user from it, but treats it as an outside call, so its internal routes refuse it.
+   */
+  edg?: true
 }
 
 let cached: { raw: string; secrets: readonly Buffer[] } | undefined
@@ -60,7 +65,7 @@ const sign = (input: string, secret: Buffer) => createHmac('sha256', secret).upd
 
 /** A token for one call from `from` to `to`, acting for `user`. A compact HS256 JWT. */
 export function signServiceToken(
-  claims: { from: string; to: string; user: AuthUser | null },
+  claims: { from: string; to: string; user: AuthUser | null; edge?: boolean },
   secret: Buffer,
   now = Math.floor(Date.now() / 1000),
 ): string {
@@ -70,6 +75,7 @@ export function signServiceToken(
     iat: now,
     exp: now + TOKEN_LIFETIME_SECONDS,
     usr: claims.user,
+    ...(claims.edge ? { edg: true as const } : {}),
   }
   const input = `${HEADER}.${base64url(JSON.stringify(payload))}`
   return `${input}.${base64url(sign(input, secret))}`
@@ -111,7 +117,9 @@ export function verifyServiceToken(
     typeof claims.aud !== 'string' ||
     typeof claims.iat !== 'number' ||
     typeof claims.exp !== 'number' ||
-    (claims.usr !== null && (typeof claims.usr !== 'object' || typeof claims.usr?.id !== 'string'))
+    (claims.usr !== null &&
+      (typeof claims.usr !== 'object' || typeof claims.usr?.id !== 'string')) ||
+    (claims.edg !== undefined && claims.edg !== true)
   ) {
     return 'malformed'
   }
@@ -132,4 +140,39 @@ export function setCaller(context: RequestContext, service: string): void {
 /** The service that made this request, or `null` for a request without a valid service token. */
 export function callerOf(context: RequestContext | undefined): string | null {
   return (context && callers.get(rootContext(context))) ?? null
+}
+
+/** The header of a broker message that carries its acting user, signed (MICROSERVICES §7, ADR-116). */
+export const MESSAGE_USER_HEADER = 'temenos-user'
+
+/**
+ * Signs the acting user of a message: `<base64url(user)>.<HMAC(messageId.user)>` with the system
+ * secret. Bound to the message id, so it cannot be moved to another message; it does not expire,
+ * because a message can wait in a queue for days.
+ */
+export function signMessageUser(messageId: string, user: AuthUser, secret: Buffer): string {
+  const body = base64url(JSON.stringify(user))
+  return `${body}.${base64url(sign(`${messageId}.${body}`, secret))}`
+}
+
+/** The user of a message's `temenos-user` header, if any accepted secret signed it; else `null`. */
+export function verifyMessageUser(
+  messageId: string,
+  header: string,
+  secrets: readonly Buffer[],
+): AuthUser | null {
+  const [body, signature, extra] = header.split('.')
+  if (!body || !signature || extra !== undefined) return null
+  const given = Buffer.from(signature, 'base64url')
+  const valid = secrets.some((secret) => {
+    const expected = sign(`${messageId}.${body}`, secret)
+    return expected.length === given.length && timingSafeEqual(expected, given)
+  })
+  if (!valid) return null
+  try {
+    const user = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as AuthUser
+    return user && typeof user === 'object' && typeof user.id === 'string' ? user : null
+  } catch {
+    return null
+  }
 }

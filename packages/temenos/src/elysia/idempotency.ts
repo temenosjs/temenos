@@ -61,7 +61,7 @@ export function idempotency<const App extends AnyElysia>(app: App): App {
     const id = `${method} ${route}`
     if (marks.has(id)) return marks.get(id)
     const found = (app as unknown as { routes: RouteInfo[] }).routes.find(
-      (r) => r.method === method && r.path === route,
+      (r) => (r.method === method || r.method === 'ALL') && r.path === route,
     )
     const detail = found?.hooks?.detail
     const mark = detail?.['x-idempotent'] as boolean | undefined

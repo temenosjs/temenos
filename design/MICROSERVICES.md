@@ -219,18 +219,21 @@ Default is choreography (services react to each other's events). When a workflow
 explicit steps and undo, use an orchestrated saga:
 
 ```ts
-// services/loans/src/modules/loans/loans.service.ts
+// services/loans/src/modules/loans/borrow.saga.ts (as built, ADR-114: a builder, so results are typed)
 export const BorrowSaga = defineSaga('borrow-book', {
   input: t.Object({ memberId: t.String(), bookId: t.String() }),
-  steps: [
-    { name: 'check-member', run: ({ memberId }) => members.standing(memberId) },
-    { name: 'reserve-copy', run: (i, ctx) => send(ReserveCopy, i, { id: ctx.key }),
-      undo: (i, _r, ctx) => send(ReleaseCopy, i, { id: ctx.key }), waitFor: CopyReserved },
-    { name: 'create-loan',  run: (i, ctx) => loanService.create(i, { idempotencyKey: ctx.key }),
-      undo: (i, r) => loanService.cancel(r.loanId) },
-  ],
   timeout: '2m',
 })
+  .step('check-member', { run: ({ memberId }) => members.standing(memberId) })
+  .step('reserve-copy', {
+    run: ({ bookId }) => send(ReserveCopy, { bookId }),
+    waitFor: CopyReserved, failOn: CopyUnavailable,
+    undo: (_i, copy) => copy && send(ReleaseCopy, { copyId: copy.copyId }),
+  })
+  .step('create-loan', {
+    run: (i, ctx) => loanService.create({ ...i, copyId: ctx.results['reserve-copy'].copyId }),
+    undo: (_i, loan) => loanService.cancel(loan.loanId),
+  })
 await BorrowSaga.start({ memberId, bookId })
 ```
 
@@ -452,28 +455,28 @@ poison message lands in DLQ and can be retried; both brokers pass the contract s
 **Exit:** CI fails on a breaking contract change; v1 → v2 migration fixture passes.
 
 **M4 — Sagas and read models**
-- [ ] `defineSaga` with steps, waitFor, undo, timeout, persistence, resume
-- [ ] `readModel` + `tmn replay`
-- [ ] `tmn sagas …`
+- [x] `defineSaga` with steps, waitFor, undo, timeout, persistence, resume (ADR-114)
+- [x] `readModel` + `tmn replay` (ADR-115)
+- [x] `tmn sagas …` (list, show, retry)
 **Exit:** saga fixture compensates on failure and timeout, resumes after crash; read model rebuilt by replay.
 
 **M5 — Security and observability**
-- [ ] JWKS user verification across services; acting-user claims in messages
-- [ ] Broker credentials/permissions generation
-- [ ] `@temenosjs/opentelemetry` traces through `Tracing`: traces across HTTP, broker, jobs, DB; `traceId` in logs
-- [ ] Message log redaction; optional payload encryption
+- [x] JWKS user verification across services; acting-user claims in messages (ADR-116)
+- [x] Broker credentials/permissions generation (`tmn contracts permissions`, NATS)
+- [x] `@temenosjs/opentelemetry` traces through `Tracing`: traces across HTTP, broker, jobs, DB; `traceId` in logs
+- [x] Message log redaction; optional payload encryption
 **Exit:** one trace covers caller → loans → broker → notifications; a service can't publish to
 another service's topic; PII absent from message logs.
 
 **M6 — Gateway and testing**
-- [ ] `@temenosjs/gateway`: routing, auth at edge, rate limits, merged OpenAPI, combined client (after the first microservices release, §19)
-- [ ] `testSystem`, service fakes, saga runner, fault helpers
+- [x] `@temenosjs/gateway`: routing, auth at edge, rate limits, merged OpenAPI, combined client (ADR-117; shipped after the first microservices release, 1.1.0, as §19 asked)
+- [x] `testSystem`, service fakes, saga runner, fault helpers (ADR-117)
 **Exit:** fixture system tested end to end in one process; fault tests pass.
 
 **M7 — Deployment, extraction, docs, release**
-- [ ] `tmn build --all`, `tmn gen infra --target compose` (probes, migration jobs, secret refs); `--target k8s` in a later 1.x (§19)
-- [ ] `tmn extract` with boundary checks, bridge and data migration plan
-- [ ] Docs: "Splitting into services" guide, messaging, sagas, contracts, deployment; AI kit skill
+- [x] `tmn build --all`, `tmn gen infra --target compose` (probes, migration jobs, secret refs); `--target k8s` in a later 1.x (§19) (ADR-118)
+- [x] `tmn extract` with boundary checks, bridge and data migration plan (ADR-118; the plan is `EXTRACTED.md`, data moves by hand)
+- [x] Docs: "Splitting into services" guide, messaging, sagas, contracts, deployment; AI kit skill (`temenos-microservices`)
 - [ ] Release as 1.x minor with the owner's approval
 **Exit:** fixture monolith → `tmn extract` → two services → generated compose stack runs and
 passes the system tests; docs and AI kit updated.

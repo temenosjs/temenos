@@ -1,0 +1,76 @@
+---
+name: temenos-microservices
+description: Work on a system of several Temenos services - decide whether to split, add a service, call another service, add events, commands and sagas across services, extract a module into its own service, test the system and deploy it with Compose. Use in a repository with temenos.workspace.ts, or when the user asks to split an app into services.
+---
+
+# A system of Temenos services
+
+## 1. Should it be a separate service at all?
+
+Default to one app with clean modules. Split a module out only for a reason the user can name:
+another team owns it, it must scale or deploy on its own, it needs a different runtime limit, or a
+failure in it must not take the rest down. "It is a different domain" alone is a module, not a
+service. Say so before splitting.
+
+## 2. Orient (always)
+
+- Read the root `AGENTS.md` and `temenos.workspace.ts` (the services, their ports, the broker).
+- `tmn doctor --system --json`: boundaries, service calls, internal routes, contracts, commands.
+- `tmn contracts graph`: who publishes and consumes each event and command.
+- Inside one service, its own rules apply as in any Temenos app (the `temenos-feature` skill).
+
+## 3. Common tasks
+
+| The user wants… | Do |
+|---|---|
+| A new service | `tmn gen service <name>` (same flags as `tmn new`), then `bun install` |
+| Data another service owns | `service<App>('<name>')` from `temenos/services`, with `import type { App }` from that service's package; an `internal: true` route on the other side if only services may call it |
+| To tell other services something happened | an `event(...)` with `{ version: 1 }` in `packages/contracts`, `emit` it inside the `transaction()` that writes the data, `on(...)` in each reacting service |
+| To ask one service to do something, without waiting | a `command(...)` with `{ owner, version: 1 }` in `packages/contracts`, `send(...)` from anywhere, one `handle(...)` in the owner |
+| Work across services that must be undone if a later part fails | a saga: `defineSaga(...).step(...)`, `.use(Saga)`, `Saga.start(input)` |
+| A local copy of another service's data | `readModel('<name>', { reset }).from(Event, upsert)`; `tmn replay <name> --yes` rebuilds it |
+| To move a module of an app into its own service | `tmn extract <module> --check`, fix what it lists, then `tmn extract <module>`; follow `EXTRACTED.md` |
+| One public entry point | a `gateway` service with `gateway({ routes })` from `@temenosjs/gateway` |
+| To deploy | `tmn build --all`, `tmn gen infra --target compose` |
+
+## 4. Rules that keep a system healthy
+
+- Each service owns its tables. Never import another service's code or tables; only its `App` type.
+- A contract version never breaks: removing or renaming a field, changing a type or adding a
+  required field is a new version (`{ version: 2, alsoAs: { event: V1, map } }`). After any
+  change: `tmn contracts check`, then `tmn contracts update` and commit `contracts.json`.
+- Listeners and command handlers may run twice: write them as upserts, or check before writing.
+  Add `inbox: inboxTable()` and `outbox: outboxTable()` to `drizzle(db, { ... })` in every service.
+- Only add `ordered: true` to an event when a consumer needs one thing's messages in order.
+- Every service needs `createApp({ service: { name } })` and the same `SERVICE_SECRET`.
+- Personal data in a contract: `t.String({ encrypt: true })` or `{ pii: true }`.
+- Data moves between databases are planned and run by a person, never by you: `tmn extract`
+  writes the plan in `EXTRACTED.md`; show it to the user.
+
+## 5. Test
+
+- One service, with the others faked:
+  `const catalog = fakeService<CatalogApp>('catalog')`, `catalog.books({ id: 'b1' }).get.returns({...})`,
+  `catalog.restore()` at the end (from `temenos/testing`).
+- The whole system in one process: `const system = testSystem({ catalog: catalogApp, loans: loansApp })`,
+  `await system.ready()`, `await system.settle()` after work that sends messages, `await system.stop()`.
+- Failures: `system.faults.down('catalog')`, `slow('catalog', '5s')`, `failing('catalog', 500)`,
+  `brokerDown()`, `duplicate()`, `outOfOrder(async () => { ... })`, then `heal()`.
+- Sagas: `await runSaga(t, BorrowSaga, input, { faults: { 'open-loan': 'fail' } })` and check
+  `status`, `results` and `log`.
+
+## 6. Run and deploy
+
+- Locally: `tmn dev --all` (every service, one log; `--grep <requestId>` follows one request).
+- Inspect: `tmn dlq list`, `tmn sagas list`, `/metrics` of each service.
+- Build: `tmn build --all` (or `--binary`).
+- Compose: `tmn gen infra --target compose` writes `infra/compose.yml` (each service, its
+  migration job, Postgres with a database per service, the broker), `infra/service.Dockerfile`
+  and `infra/.env.example`. Then `cp infra/.env.example infra/.env`, fill it in, and
+  `docker compose -f infra/compose.yml --env-file infra/.env up --build`.
+- Broker permissions: `tmn contracts permissions --out infra/nats/auth.conf`.
+
+## 7. Before you say it is done
+
+`tmn doctor --system`, `tmn contracts check`, each service's `bun test` and type check, and a
+`testSystem` test for any flow that crosses services.

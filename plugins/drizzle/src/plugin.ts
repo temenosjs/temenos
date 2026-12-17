@@ -5,6 +5,7 @@ import { TENANT_SETTING } from './columns/tenant'
 import { type FilesTable, filesStore } from './files'
 import { type InboxTable, inboxStore } from './inbox'
 import { type OutboxTable, outboxStore } from './outbox'
+import { type SagaTable, sagaStore } from './sagas'
 
 /** What the plugin needs from a Drizzle client (any Postgres driver: `bun-sql`, `node-postgres`, …). */
 export interface DrizzleClient {
@@ -51,6 +52,8 @@ export interface DrizzleOptions {
    * files that were stored but never kept are deleted after 24 hours.
    */
   files?: FilesTable
+  /** The table made by `sagaTable()`: sagas keep their state there and resume after a crash. */
+  sagas?: SagaTable
 }
 
 /** Neon's HTTP driver cannot hold a transaction open; say which driver to use instead of its bare message. */
@@ -142,6 +145,7 @@ export function drizzle(db: DrizzleClient, options: DrizzleOptions = {}) {
         ...(options.outbox ? { outbox: outboxStore(db, options.outbox) } : {}),
         ...(options.inbox ? { inbox: inboxStore(db, options.inbox) } : {}),
         ...(options.files ? { files: filesStore(db, options.files) } : {}),
+        ...(options.sagas ? { sagas: sagaStore(db, options.sagas) } : {}),
         // unique → 409 DUPLICATE, foreign key → 409 REFERENCE_ERROR, not-null/check → 400
         classify: postgresClassifier(() => db._?.fullSchema),
       }),

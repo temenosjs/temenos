@@ -98,7 +98,7 @@ export function securityDefaults<const App extends AnyElysia>(app: App, config: 
     let off = optedOut.get(key)
     if (off === undefined) {
       const found = (app as unknown as { routes: RouteInfo[] }).routes.find(
-        (r) => r.method === request.method && r.path === route,
+        (r) => (r.method === request.method || r.method === 'ALL') && r.path === route,
       )
       off = found?.hooks?.detail?.['x-csrf'] === false
       optedOut.set(key, off)

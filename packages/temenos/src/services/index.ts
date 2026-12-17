@@ -8,6 +8,10 @@ import { type CircuitBreakerOptions, CircuitOpenError, circuitBreaker } from '..
 import { HttpError } from '../http/error'
 import { logger } from '../logger'
 import { findWorkspaceFile, readWorkspace } from '../workspace/load'
+
+export type { OperationalPath, SystemApp, SystemClient } from '../elysia/system-client'
+
+import { type LocalService, localFetch, localServices } from './local'
 import { assertServiceName, urlVariable } from './names'
 import { declareService, markServiceError, ownServiceName } from './registry'
 import { callerOf, SERVICE_TOKEN_HEADER, serviceSecrets, signServiceToken } from './token'
@@ -139,10 +143,10 @@ function targetOf(name: string, options: ServiceOptions): Target {
 }
 
 /** The headers of a call: the caller's token for `to`, acting for the current user. */
-function tokenHeader(to: string): string | undefined {
+function tokenHeader(to: string, edge = false): string | undefined {
   const from = ownServiceName()
   const secret = serviceSecrets()[0]
-  if (from && secret) return signServiceToken({ from, to, user: currentUser() }, secret)
+  if (from && secret) return signServiceToken({ from, to, user: currentUser(), edge }, secret)
   warnOnce(
     `token:${to}`,
     `calls to '${to}' carry no service token: ${from ? 'SERVICE_SECRET is not set' : 'this app has no service name (createApp({ service: { name } }) or SERVICE_NAME)'}`,
@@ -153,14 +157,19 @@ function tokenHeader(to: string): string | undefined {
 /** Eden needs an absolute address to build paths on; the fetcher swaps it for the real one. */
 const placeholder = (name: string) => `http://${name}.service`
 
-function fetcherFor(name: string, options: ServiceOptions, url: () => string): typeof fetch {
+function fetcherFor(
+  name: string,
+  options: ServiceOptions,
+  url: () => string,
+  edge = false,
+): typeof fetch {
   const timeout = options.timeout ?? '3s'
   toMilliseconds(timeout, `service('${name}') timeout`)
   const target = targetOf(name, options)
   const call = async (input: string | URL | Request, init: RequestInit = {}) => {
     const method = (init.method ?? 'GET').toUpperCase()
     const headers = new Headers(init.headers)
-    const token = tokenHeader(name)
+    const token = tokenHeader(name, edge)
     if (token) headers.set(SERVICE_TOKEN_HEADER, token)
     const idempotencyKey = headers.get('idempotency-key') ?? undefined
     headers.delete('idempotency-key')
@@ -178,8 +187,11 @@ function fetcherFor(name: string, options: ServiceOptions, url: () => string): t
     target.active++
     const address =
       typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    // a service answered in this process (a system test) needs no address
+    const local: LocalService | undefined = localServices.get(name)
     // the base is resolved here, so a missing address fails this call, not the import
-    const absolute = `${url()}${address.slice(placeholder(name).length)}`
+    const base = local ? placeholder(name) : url()
+    const absolute = `${base}${address.slice(placeholder(name).length)}`
     const work = () =>
       send(
         method,
@@ -193,6 +205,7 @@ function fetcherFor(name: string, options: ServiceOptions, url: () => string): t
         },
         undefined,
         Number.POSITIVE_INFINITY,
+        local ? localFetch(local) : undefined,
       )
     try {
       const answer = await (target.guard ? target.guard(work) : work())
@@ -294,4 +307,72 @@ export function service<const App extends AnyElysia>(
  */
 export function callerService(): string | null {
   return callerOf(getContext())
+}
+
+/** Headers that belong to one connection, never passed on. */
+const HOP_BY_HOP = new Set([
+  'connection',
+  'keep-alive',
+  'proxy-authenticate',
+  'proxy-authorization',
+  'te',
+  'trailer',
+  'transfer-encoding',
+  'upgrade',
+  'host',
+  'content-length',
+])
+
+/** Options of `forwarder()`: those of `service()`. */
+export type ForwarderOptions = ServiceOptions
+
+/**
+ * Passes requests from outside the system on to one service, for a gateway. Each call goes through
+ * the same address lookup, timeout, retries, circuit breaker and limit of calls in flight as a
+ * `service()` client, and carries a service token that names the current user and marks the call
+ * as coming from outside: the service sees the user, and its `internal` routes refuse the call.
+ * The answer is returned as it came (the service's own status, headers and body).
+ *
+ * @example
+ * import { forwarder } from 'temenos/services'
+ *
+ * const catalog = forwarder('catalog')
+ * app.all('/catalog/*', ({ request, params }) => catalog(request, `/${params['*']}`))
+ */
+export function forwarder(
+  name: string,
+  options: ForwarderOptions = {},
+): (request: Request, path: string) => Promise<Response> {
+  assertServiceName(name, 'forwarder()')
+  const url = locator(name, options.url)
+  declareService(name, () => void url())
+  const call = fetcherFor(name, options, url, true)
+  return async (request, path) => {
+    if (!path.startsWith('/')) {
+      throw new TemenosConfigError(
+        `forwarder('${name}'): the path must start with /, got '${path}'.`,
+      )
+    }
+    const headers = new Headers()
+    request.headers.forEach((value, key) => {
+      if (!HOP_BY_HOP.has(key)) headers.set(key, value)
+    })
+    const method = request.method.toUpperCase()
+    const body =
+      method === 'GET' || method === 'HEAD'
+        ? undefined
+        : new Uint8Array(await request.arrayBuffer())
+    const query = new URL(request.url).search
+    const answer = await call(`${placeholder(name)}${path}${query}`, {
+      method,
+      headers,
+      ...(body && body.byteLength > 0 ? { body } : {}),
+    })
+    // the body was read whole, so its encoding and length headers no longer describe it
+    const out = new Headers(answer.headers)
+    out.delete('content-encoding')
+    out.delete('content-length')
+    out.delete('transfer-encoding')
+    return new Response(answer.body, { status: answer.status, headers: out })
+  }
 }

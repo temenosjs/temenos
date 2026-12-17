@@ -40,6 +40,10 @@ export const EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
       'gen service catalog --database postgres --auth jwt --yes',
       'in a system: a new service app in services/catalog, listed in temenos.workspace.ts',
     ],
+    [
+      'gen infra --target compose',
+      'in a system: infra/compose.yml with every service, its migrations, Postgres and the broker',
+    ],
   ],
   add: [
     ['add resend', 'shows every file it will change, asks, then installs'],
@@ -63,6 +67,8 @@ export const EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
       'build --binary --target bun-linux-x64 --outfile out/library-api',
       'for a Linux server, from any machine',
     ],
+    ['build --all', 'in a system: every service, each into its own dist/'],
+    ['build --all --binary', 'in a system: one executable per service'],
   ],
   start: [['start', 'runs dist/main.js with NODE_ENV=production']],
   test: [
@@ -105,6 +111,34 @@ export const EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
     ['dlq retry 42', 'delivers it again to its service, once the cause is fixed'],
     ['dlq discard 42 --yes', 'deletes it for good'],
   ],
+  extract: [
+    ['extract loans --check', 'what ties the loans module to the rest of the app; changes nothing'],
+    [
+      'extract loans',
+      'a new service in services/loans with the module, and EXTRACTED.md: the data migration plan',
+    ],
+  ],
+  replay: [
+    ['replay', 'the read models of the app and the events each copies'],
+    [
+      'replay book-titles --yes',
+      'empties book-titles and fills it again from every message the broker keeps',
+    ],
+    [
+      'replay book-titles --since 2d --keep',
+      'applies the last two days of messages over what is there',
+    ],
+  ],
+  sagas: [
+    ['sagas list', 'the newest saga runs: status, last step, error'],
+    ['sagas list --status failed,compensating', 'the ones that need a look'],
+    ['sagas list --name borrow-book --limit 10', 'only the runs of one saga'],
+    ['sagas show 3f2a…', 'one run step by step: what ran, retried, waited, was undone'],
+    [
+      'sagas retry 3f2a…',
+      'a run that stopped as failed carries on undoing, once the cause is fixed',
+    ],
+  ],
   contracts: [
     [
       'contracts check',
@@ -119,6 +153,10 @@ export const EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
       'records a break on purpose, once no service uses what it removes',
     ],
     ['contracts graph', 'which services publish and consume each event and command'],
+    [
+      'contracts permissions --out infra/nats/auth.conf',
+      'a NATS user per service that may publish only what its code emits or sends',
+    ],
   ],
   eject: [
     ['eject books', 'lists what turning resource() into plain code would change'],

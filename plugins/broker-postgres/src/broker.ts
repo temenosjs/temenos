@@ -310,6 +310,29 @@ export function postgresBroker(sql: SQL, settings: PostgresBrokerSettings): Post
       }
     },
 
+    async replay({ topic, since }, handler) {
+      // pages in publish order: (published_at, id) is the key, so equal times never repeat or skip
+      let after: { at: string; id: string } | undefined
+      let count = 0
+      for (;;) {
+        const rows = (await sql.unsafe(
+          `select id, body, published_at::text as at from ${s}.messages
+           where topic = $1 and ($2::timestamptz is null or published_at >= $2::timestamptz)
+             and ($3::timestamptz is null or (published_at, id) > ($3::timestamptz, $4::text))
+           order by published_at, id limit 500`,
+          [topic, since?.toISOString() ?? null, after?.at ?? null, after?.id ?? ''],
+        )) as { id: string; body: unknown; at: string }[]
+        for (const row of rows) {
+          const body = typeof row.body === 'string' ? JSON.parse(row.body) : row.body
+          await handler(body as BrokerMessage)
+          count++
+        }
+        const last = rows.at(-1)
+        if (!last || rows.length < 500) return count
+        after = { at: last.at, id: last.id }
+      }
+    },
+
     deadLetters: {
       async list(options = {}) {
         const rows = await sql.unsafe(

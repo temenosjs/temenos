@@ -218,8 +218,10 @@ export const startCommand: Command = {
 export const buildCommand: Command = {
   name: 'build',
   summary: 'Bundle the app into dist/, or into one executable with --binary',
-  usage: 'build [--binary [--target <bun-target>] [--outfile <path>]]',
+  usage:
+    'build [--binary [--target <bun-target>] [--outfile <path>]]\n  build --all | build <service...> [--binary [--target <bun-target>]]   (in a system of services)',
   flags: {
+    all: { type: 'boolean', description: 'build every service of the workspace' },
     binary: {
       type: 'boolean',
       description: 'compile one executable that needs no Bun or node_modules',
@@ -234,6 +236,12 @@ export const buildCommand: Command = {
     },
   },
   async run(ctx) {
+    if (ctx.flags.all === true || ctx.args.length > 0) {
+      if (ctx.flags.outfile !== undefined)
+        throw new CliError('USAGE', '--outfile names one file: use it in one service.', 2)
+      const { buildSystem } = await import('./system')
+      return buildSystem(ctx)
+    }
     const { root } = ctx.project()
     const entry = requireEntry(ctx)
     const binary = ctx.flags.binary === true

@@ -1,6 +1,7 @@
 import { connect, type NatsConnection } from '@nats-io/transport-node'
 import { Broker, definePlugin, t } from 'temenos'
 import { type NatsBroker, natsBroker } from './broker'
+import { serversOf } from './servers'
 
 export { type NatsBroker, type NatsBrokerSettings, natsBroker } from './broker'
 
@@ -62,15 +63,15 @@ export const nats = definePlugin({
     orderedPartitions: t.Integer({ default: 8, minimum: 1, maximum: 64 }),
   }),
   setup: ({ provide, options, env, app }) => {
-    const servers = (options.servers ?? env.NATS_URL ?? 'nats://localhost:4222')
-      .split(',')
-      .map((s) => s.trim())
+    const { servers, credentials } = serversOf(
+      options.servers ?? env.NATS_URL ?? 'nats://localhost:4222',
+    )
     const state: State = {}
     booted.set(app, state)
     let ready: Promise<NatsBroker> | undefined
     const broker = () => {
       ready ??= (async () => {
-        const connection = await connect({ servers, name: 'temenos' })
+        const connection = await connect({ servers, name: 'temenos', ...credentials })
         state.connection = connection
         state.broker = natsBroker(connection, {
           stream: options.stream,

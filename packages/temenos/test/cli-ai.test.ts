@@ -15,6 +15,7 @@ afterAll(async () => {
 const SKILLS = [
   'temenos-debug',
   'temenos-feature',
+  'temenos-microservices',
   'temenos-new-app',
   'temenos-plugin',
   'temenos-upgrade',

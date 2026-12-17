@@ -2,8 +2,9 @@
 
 Start with one app and clean modules. When a module needs its own scaling, team or release pace,
 it can become a **service**: a normal Temenos app that other services call with a typed client.
-This page covers the workspace, calls between services, service tokens, internal routes and
-events between services over a broker. Commands and sagas come in later 1.x releases.
+This page covers the workspace, calls between services, service tokens, internal routes,
+events and commands over a broker, sagas, the gateway, testing, moving a module out of an app and
+deploying the system.
 
 ## The workspace
 
@@ -25,7 +26,7 @@ has its own folder inside the workspace and its own port. `broker` (`'postgres'`
 
 Start one with the CLI: `tmn new system library-system`, then `tmn gen service catalog` for each
 service, `bun install` at the root, and `tmn dev --all` to run them all with one log. See
-[the CLI guide](./cli.md#a-system-of-services-tmn-new-system-tmn-gen-service-tmn-dev-all-tmn-doctor-system).
+[the CLI guide](./cli.md#a-system-of-services-tmn-new-system-tmn-gen-service-tmn-dev-all-tmn-doctor-system-tmn-build-all).
 
 ## A service is an app with a name
 
@@ -118,6 +119,82 @@ the token is for it. A call with a token that fails any check is refused with
 as if they had logged in to this service. `callerService()` from `temenos/services` names the
 calling service.
 
+## Security across services
+
+### Users: sign in once, verify everywhere
+
+One service signs in users (say `members`). Give it a key pair instead of a shared secret: it
+signs tokens with the private key and publishes the public one, so every other service can check
+a token and none of them holds anything that could forge one.
+
+```ts
+// services/members/src/app.ts: signs in users
+import { jwt, sign } from '@temenosjs/jwt'
+
+app.use(jwt({ privateKey: env.JWT_PRIVATE_KEY, issuer: 'members' }))
+// in the login route
+const token = await sign({ sub: member.id, role: member.role }, { privateKey: env.JWT_PRIVATE_KEY, issuer: 'members' })
+
+// services/loans/src/app.ts: only verifies
+app.use(jwt({ jwks: `${env.MEMBERS_URL}/.well-known/jwks.json`, issuer: 'members' }))
+```
+
+Make the key with `openssl genpkey -algorithm ed25519` (EC P-256 and RSA work too); an env file
+can hold it on one line with `\n` for the line breaks. To change it, set the new key and put the
+old public key in `previousKeys` until the old tokens have expired.
+
+### The acting user travels with messages
+
+A message carries the user the work was done for. With `SERVICE_SECRET` set, the whole user
+(roles included) is signed into the message, and the consumer's listener runs as that user, the
+same as a call between services. Without it, or when the signature does not check, only the user
+id is known. The user is stored with the message, so keep the user object small: the id, roles and
+tenant, not the email address.
+
+### Who may publish what
+
+`tmn contracts permissions` writes a NATS `authorization` block with one user per service. Each may
+publish only the events and commands its own code emits or sends, plus its own retries and dead
+letters, so a service cannot publish on another service's topic:
+
+```bash
+tmn contracts permissions --out infra/nats/auth.conf   # include it in nats-server.conf
+```
+
+Each service connects with its own user (`NATS_URL=nats://loans:<password>@nats:4222`); the server
+reads the passwords from `NATS_PASSWORD_<SERVICE>`. Run it again when a service starts emitting
+something new.
+
+### Personal data in messages
+
+Mark fields in the contracts package:
+
+```ts
+export const MemberJoined = event(
+  'members.member-joined',
+  t.Object({
+    memberId: t.String(),
+    email: t.String({ encrypt: true }), // stored and sent encrypted
+    phone: t.String({ pii: true }), // never in logs or dead-letter views
+  }),
+  { version: 1 },
+)
+```
+
+- `encrypt: true` (string fields) are encrypted with `MESSAGE_ENCRYPTION_KEY` (AES-256-GCM, the
+  same key in every service; `MESSAGE_ENCRYPTION_KEYS_PREVIOUS` during a change) before the message
+  leaves the outbox, and decrypted before the listener runs. The broker, its storage and the
+  dead-letter queue only ever hold the encrypted text. A service without the key sends such a
+  message to the dead-letter queue.
+- `pii: true`, `secret: true` and `encrypt: true` fields are replaced with `[REDACTED]` in every
+  log line of the app and in `tmn dlq list` and `show`.
+
+### One trace across services
+
+With `@temenosjs/opentelemetry` in each service, a message continues the trace of the request that
+emitted it: the consumer's span hangs under that request, so one trace shows caller → loans →
+broker → notifications. Log lines inside it carry `traceId` and `spanId`.
+
 ## Internal routes
 
 Routes that only other services may call go in a module with `internal: true`:
@@ -202,6 +279,28 @@ or a status check on the loan gives you. Two instances emitting for the same key
 instant have no order between them. Ordering costs throughput, so use it only where a consumer
 needs it.
 
+### Read models
+
+A service that often reads data another service owns (the loans service shows book titles) keeps
+its own copy, updated by that service's events, instead of calling it on every request. Declare
+the copy as a read model:
+
+```ts include=snippets/microservices/read-models.ts#read-model
+```
+
+`.from` is a listener like `on`, with the same delivery. Marking it a read model lets you rebuild
+the copy from the messages the broker keeps (7 days by default), for a new service, after fixing
+a handler, or after adding a column:
+
+```bash
+tmn replay                              # the read models of the app and the events each copies
+tmn replay book-titles --yes            # reset, then every kept message, in the order it happened
+tmn replay book-titles --since 2d --keep # only the last two days, applied over the copy
+```
+
+Write handlers as upserts and deletes, so a message applied twice, or replayed, leaves the same
+rows.
+
 ### Brokers
 
 `@temenosjs/nats` (NATS JetStream) is the broker for production; `@temenosjs/broker-postgres`
@@ -253,6 +352,67 @@ queue. A `handle` in a service other than the owner, or two in one app, stops th
 in-process, so a monolith keeps the same code. Use a command when the result is not needed now;
 when it is, call the service over HTTP.
 
+## Sagas
+
+Some work spans services and must not stop half done: borrowing a book checks the member, reserves
+a copy in the catalog service and opens a loan. If the loan cannot be opened, the copy has to be
+released again. A saga runs such steps in order, and when one fails for good, or the saga times
+out, it undoes the finished steps in reverse order.
+
+```ts include=snippets/microservices/sagas.ts#saga
+```
+
+Add it to the app and start it from a route or a service. `start` stores the saga and returns its
+id at once; the steps run in the background. Inside `transaction()` the saga is stored with your
+data and starts after the commit.
+
+```ts include=snippets/microservices/sagas.ts#start
+```
+
+How the steps behave:
+
+- **Results.** What a step's `run` returns is its result. Later steps read it, typed, in
+  `ctx.results`, and its `undo` gets it.
+- **Retries.** A step that throws is tried again (3 more times by default, `retries` to change it,
+  with a growing delay); then the saga undoes. `ctx.fail(reason)` fails at once, for a refusal
+  that a retry would not change.
+- **Waiting.** A step with `waitFor` runs, then waits until the event arrives; the event's data is
+  its result. An event in `failOn` fails the step instead (its own undo does not run: the work was
+  refused). The reply is found automatically: work a step starts runs with the request id
+  `saga:<id>:<step>`, the command's handler keeps it, and so does the event it emits. When the
+  event comes from other work, give `waitFor: { event, match: (data, input) => … }`.
+- **Timeout.** With `timeout`, a saga that has not finished in time is undone, including the step
+  it is waiting on (its `undo` gets `undefined` when the event never came).
+- **Undo.** Undos are retried 10 times; if one keeps failing the saga stops as `failed` and needs
+  a person: `tmn sagas show <id>` says why, `tmn sagas retry <id>` carries on once it is fixed.
+
+Each step's `run` runs in a database transaction together with the saga's progress, so the step's
+own writes happen exactly once. A crash can still run a step again on another instance: anything
+it does outside the service (a command, a call) should be safe to repeat, using `ctx.key` as the
+idempotency key. Commands are already de-duplicated by the receiving service's inbox.
+
+To survive restarts, sagas are stored in a table of the service's own database. Without one they
+are kept in memory, which is fine for tests and lost on restart:
+
+```ts
+// src/database/schema.ts
+export const sagaRuns = sagaTable() // from @temenosjs/drizzle
+
+// src/app.ts
+createApp({ service: { name: 'loans' } })
+  .use(drizzle(db, { outbox: outboxEvents, inbox: inboxMessages, sagas: sagaRuns }))
+```
+
+Every instance looks for sagas that are due every few seconds: one whose instance crashed (its
+lease ran out), a retry, a timeout. So a saga carries on after a restart, on whichever instance
+gets to it first.
+
+```bash
+tmn sagas list --status failed,compensating   # the runs that need a look
+tmn sagas show 3f2a…                          # one run step by step
+tmn sagas retry 3f2a…                         # a failed run carries on undoing
+```
+
 ## Contracts and versions
 
 Every service builds against the same `packages/contracts`, so a contract can only change in ways
@@ -281,13 +441,177 @@ tmn contracts update --accept-breaking # records a break, once no service uses w
 tmn contracts graph                    # which services publish and consume each contract
 ```
 
+## The gateway
+
+A system can put one public entry point in front of its services with `@temenosjs/gateway`: a
+Temenos app of its own (so it has health, readiness, metrics, CORS and rate limits) with one plugin.
+
+```ts
+// services/gateway/src/app.ts
+import { gateway } from '@temenosjs/gateway'
+import { jwt } from '@temenosjs/jwt'
+
+export const app = createApp({ service: { name: 'gateway' } })
+  .use(jwt({ jwks: `${env.MEMBERS_URL}/.well-known/jwks.json` }))
+  .use(
+    gateway({
+      routes: { '/catalog': 'catalog', '/loans': 'loans', '/members': 'members' },
+      rateLimit: { max: 120, per: '1m', by: 'user' },
+    }),
+  )
+```
+
+- `/catalog/books/b1` goes to the catalog service as `/books/b1`, found like any `service()` client
+  (`CATALOG_URL`, or the workspace in development), with the same timeout, retries, circuit breaker
+  and limit of calls in flight. A service that is down or slow answers `503` or `504`.
+- The gateway checks who the user is, once, and passes the user on in the service token. The
+  `authorization` and `cookie` headers stay at the gateway. Services see the user with
+  `currentUser()`, but no calling service, so their `internal` routes refuse the call. Their
+  health, readiness, metrics and docs routes are not reachable through it either. With
+  `auth: 'pass'` those headers go on for services that check them themselves.
+- The gateway's `/docs` shows every service's routes under its prefix.
+
+A frontend gets one typed client over the whole system:
+
+```ts
+import { treaty } from '@elysiajs/eden'
+import type { SystemApp } from 'temenos/services'
+import type { App as CatalogApp } from '@library/catalog'
+import type { App as LoansApp } from '@library/loans'
+
+const api = treaty<SystemApp<{ catalog: CatalogApp; loans: LoansApp }>>('https://api.library.example')
+const { data: book } = await api.catalog.books({ id: 'b1' }).get()
+```
+
+The gateway is optional: a system can expose its services directly or put any reverse proxy in front.
+
 ## Testing
 
-`test/` of the calling service can start the other service in the same process and point the
-client at it with `<NAME>_URL`, or answer the address from a small `Bun.serve`. Set
-`SERVICE_SECRET` in the test environment so calls carry tokens.
+### Several services in one test
 
-To test events between services, give both apps the same in-memory broker:
+`testSystem` runs the services of a system in one process. Each is a `testApp`, they share an
+in-memory broker, and every `service('<name>')` client calls the service of that name in the same
+process, still through its timeout, retries and circuit breaker, with a real signed service token.
+Retries and relays wait milliseconds instead of seconds, so a test of an outage ends at once.
+
+```ts
+import { testSystem } from 'temenos/testing'
+
+const system = testSystem({ catalog: catalogApp, loans: loansApp, notifications: notificationsApp })
+await system.ready()
+
+const res = await system.loans.as('member-1').loans.post({ bookId: 'b1' })
+expect(res.status).toBe(201)
+await system.settle() // every message delivered, every listener done
+expect(system.notifications.mail.sent).toHaveLength(1)
+await system.stop()
+```
+
+Name each service as its `service()` clients do; each app's `createApp({ service: { name } })` must
+be the same name.
+
+### Failures
+
+`system.faults` makes things go wrong on purpose; `heal()` ends it.
+
+| Fault | What happens |
+|---|---|
+| `down('catalog')` | calls fail as if it were not running: `503 SERVICE_UNAVAILABLE` after retries |
+| `slow('catalog', '5s')` | it answers after 5 s: past the caller's timeout, `504` |
+| `failing('catalog', 500)` | it answers every call with that status |
+| `brokerDown()` | publishes fail; with an outbox nothing is lost and the messages go out once healed |
+| `duplicate()` | every message is delivered again; the inbox runs each listener once |
+| `outOfOrder(async () => { ... })` | the messages the work publishes arrive in reverse |
+
+```ts
+system.faults.down('catalog')
+const res = await system.loans.as('member-1').loans.post({ bookId: 'b1' })
+expect(res.status).toBe(503)
+system.faults.heal()
+```
+
+### A fake of another service
+
+To test one service alone, fake the services it calls. The fake is typed by the other service's
+`App`: answers must match its routes.
+
+```ts
+import { fakeService, testApp } from 'temenos/testing'
+import type { App as CatalogApp } from '@library/catalog'
+
+const catalog = fakeService<CatalogApp>('catalog')
+catalog.books({ id: 'b1' }).get.returns({ id: 'b1', title: 'Dune', copies: 2 })
+catalog.books().get.fails(404, { code: 'NOT_FOUND' }) // any other id
+
+const t = testApp(loansApp)
+await t.as('member-1').loans.post({ bookId: 'b1' })
+expect(catalog.books({ id: 'b1' }).get.calls).toHaveLength(1)
+catalog.restore()
+```
+
+A route with no answer gets `501 FAKE_NOT_SET`, so a missing stub is easy to spot.
+
+### Sagas
+
+`runSaga` starts a saga in a test app and waits until it has finished. `faults` makes chosen steps
+fail, to test the undo path:
+
+```ts
+import { runSaga } from 'temenos/testing'
+
+const run = await runSaga(t, BorrowSaga, { memberId: 'm1', bookId: 'b1' }, {
+  faults: { 'charge-deposit': 'fail' },
+})
+expect(run.status).toBe('compensated')
+expect(run.log.map((l) => `${l.step} ${l.outcome}`)).toContain('reserve-copy undone')
+```
+
+`'error'` throws on every try (the retries run out, then the saga is undone), `'error-once'` only
+on the first (the retry works), `'fail'` fails the step at once, `'undo-error'` makes the step's
+undo throw (the saga stops as `failed`, for a person). In a system, pass `settle: system.settle` so
+events the saga waits for are delivered.
+
+### Two apps and a broker by hand
+
+To test events between two services without `testSystem`, give both apps the same in-memory broker:
 
 ```ts include=snippets/microservices/microservices.test.ts#test
 ```
+
+## Moving a module into its own service
+
+Split when a module needs its own scaling, team or release pace, not before. `tmn extract` does
+the mechanical part:
+
+```bash
+tmn extract loans --check   # what ties loans to the rest of the app
+tmn extract loans           # services/loans, with the module and a data migration plan
+```
+
+`--check` lists what stands in the way: another module that imports the module's tables, or its
+files other than `service` and `schema`, and a module that imports other modules. Change those
+first: call the module through its service, or listen to its events. Then `tmn extract loans`
+makes `services/loans` with the app's database, mounts the module there and copies its files.
+
+The old module keeps working in the app until the cut-over. `services/loans/EXTRACTED.md` lists
+the calls to change, the tables that move, and the steps for moving the rows. Run them yourself:
+tmn never moves data. Remove the module from the app, and drop its tables in a later
+migration, only when nothing reads them any more.
+
+## Deploying the system
+
+```bash
+tmn build --all                    # every service, each into its own dist/ (--binary for executables)
+tmn gen infra --target compose     # infra/compose.yml, one Dockerfile, database init scripts
+cp infra/.env.example infra/.env   # fill in SERVICE_SECRET and the other secrets
+docker compose -f infra/compose.yml --env-file infra/.env up --build
+```
+
+`tmn gen infra` reads the workspace and each service: its database, its migrations, Redis, and
+the variables its env schema asks for. Each service gets a `<service>-migrate` job that runs its
+migrations before it starts, and a health check on `/ready`. Each service on Postgres or MySQL
+gets its own database on one server, and the broker gets its own too. Only the gateway gets a
+port on the host when the system has one; the other services reach each other by name.
+Secrets stay in `infra/.env`, which compose reads; compose refuses to start while a required
+one is empty. Run it again after adding a service. A file you changed by hand is kept unless you
+pass `--force`. See [the CLI guide](./cli.md#tmn-gen-infra).

@@ -20,7 +20,7 @@ bun add @temenosjs/drizzle drizzle-orm
 ## Other databases
 
 `@temenosjs/drizzle/mysql` (and `/mysql/columns`) is the same plugin for MySQL 8+ and MariaDB 10.6+:
-`drizzle`, `outboxTable`, `filesTable`, the column helpers, and the same `resource()`, `paginate()`
+`drizzle`, `outboxTable`, `inboxTable`, `sagaTable`, `filesTable`, the column helpers, and the same `resource()`, `paginate()`
 and test helpers. See the [database guide](https://temenosjs.github.io/temenos/guides/database).
 
 `@temenosjs/drizzle/sqlite` (and `/sqlite/columns`) does the same for SQLite: `bun:sqlite` and libsql / Turso.
@@ -28,8 +28,15 @@ It has no cron lock (one instance, or a queue plugin).
 
 ## Options
 
-`drizzle(db)` takes your `db`, the Drizzle client wrapped with `database()` from `temenos`. No other
-options.
+`drizzle(db, options)` takes your `db`, the Drizzle client wrapped with `database()` from `temenos`,
+and the tables the framework keeps its own rows in, each made by a function of this package:
+
+| Option | Table | What it is for |
+|---|---|---|
+| `outbox` | `outboxTable()` | events stored with your data, delivered after the commit |
+| `inbox` | `inboxTable()` | messages from a broker handled once ([microservices](https://temenosjs.github.io/temenos/guides/microservices)) |
+| `sagas` | `sagaTable()` | saga state, so a saga resumes after a crash ([sagas](https://temenosjs.github.io/temenos/guides/microservices#sagas)) |
+| `files` | `filesTable()` | metadata of stored files |
 
 ## Usage
 

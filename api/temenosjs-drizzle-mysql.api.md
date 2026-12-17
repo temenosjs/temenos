@@ -103,6 +103,7 @@ export interface DrizzleOptions {
     files?: FilesTable;
     inbox?: InboxTable;
     outbox?: OutboxTable;
+    sagas?: SagaTable;
 }
 
 // @public (undocumented)
@@ -1214,6 +1215,154 @@ export type ResourceQuery = TObject<{
     search: TOptional<TString>;
     from: TOptional<TDate>;
     to: TOptional<TDate>;
+}>;
+
+// @public
+export type SagaTable = ReturnType<typeof sagaTable>;
+
+// @public
+export function sagaTable(name?: string): MySqlTableWithColumns<    {
+name: string;
+schema: undefined;
+columns: {
+id: MySqlColumn<    {
+name: "id";
+tableName: string;
+dataType: "string";
+columnType: "MySqlVarChar";
+data: string;
+driverParam: string | number;
+notNull: true;
+hasDefault: false;
+isPrimaryKey: true;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: [string, ...string[]];
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+name: MySqlColumn<    {
+name: "name";
+tableName: string;
+dataType: "string";
+columnType: "MySqlVarChar";
+data: string;
+driverParam: string | number;
+notNull: true;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: [string, ...string[]];
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+status: MySqlColumn<    {
+name: "status";
+tableName: string;
+dataType: "string";
+columnType: "MySqlVarChar";
+data: string;
+driverParam: string | number;
+notNull: true;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: [string, ...string[]];
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+version: MySqlColumn<    {
+name: "version";
+tableName: string;
+dataType: "number";
+columnType: "MySqlInt";
+data: number;
+driverParam: string | number;
+notNull: true;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: undefined;
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+wakeAt: MySqlColumn<    {
+name: "wake_at";
+tableName: string;
+dataType: "date";
+columnType: "MySqlDateTime";
+data: Date;
+driverParam: string | number;
+notNull: false;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: undefined;
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+data: MySqlColumn<    {
+name: "data";
+tableName: string;
+dataType: "json";
+columnType: "MySqlJson";
+data: unknown;
+driverParam: string;
+notNull: true;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: undefined;
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+createdAt: MySqlColumn<    {
+name: "created_at";
+tableName: string;
+dataType: "date";
+columnType: "MySqlDateTime";
+data: Date;
+driverParam: string | number;
+notNull: true;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: undefined;
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+updatedAt: MySqlColumn<    {
+name: "updated_at";
+tableName: string;
+dataType: "date";
+columnType: "MySqlDateTime";
+data: Date;
+driverParam: string | number;
+notNull: true;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: undefined;
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+};
+dialect: 'mysql';
 }>;
 
 // @public

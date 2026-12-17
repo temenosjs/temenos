@@ -26,6 +26,18 @@ export interface MemoryBroker extends BrokerProvider {
   down(): void
   /** Ends an outage started with `down()`. */
   up(): void
+  /**
+   * Delivers messages already published once more to every group (a duplicate delivery, as after
+   * a lost acknowledgement): every message, or those `which` picks. Returns how many.
+   */
+  redeliver(which?: (message: BrokerMessage) => boolean): number
+  /** Keeps messages published from now on from being delivered until `release()`. */
+  hold(): void
+  /**
+   * Delivers the messages kept since `hold()`: in the order they were published, or `'reverse'`
+   * (out-of-order delivery). Returns how many.
+   */
+  release(options?: { order?: 'published' | 'reverse' }): number
 }
 
 interface Pending {
@@ -79,6 +91,7 @@ export function memoryBroker(options: MemoryBrokerOptions = {}): MemoryBroker {
   const dead = new Map<string, DeadLetter>()
   const timers = new Set<ReturnType<typeof setTimeout>>()
   let isDown = false
+  let holding: BrokerMessage[] | undefined
 
   const groupOf = (topic: string, name: string): Group => {
     let groups = topics.get(topic)
@@ -175,6 +188,13 @@ export function memoryBroker(options: MemoryBrokerOptions = {}): MemoryBroker {
     }
   }
 
+  const enqueue = (message: BrokerMessage) => {
+    for (const [name, group] of topics.get(message.topic) ?? []) {
+      group.queue.push({ message, attempt: 1, at: Date.now() })
+      pump(message.topic, name, group)
+    }
+  }
+
   const busy = () => {
     if (timers.size > 0) return true
     for (const groups of topics.values())
@@ -199,10 +219,8 @@ export function memoryBroker(options: MemoryBrokerOptions = {}): MemoryBroker {
       }
       const stored = copy(message)
       log.push(stored)
-      for (const [name, group] of topics.get(message.topic) ?? []) {
-        group.queue.push({ message: stored, attempt: 1, at: Date.now() })
-        pump(message.topic, name, group)
-      }
+      if (holding) holding.push(stored)
+      else enqueue(stored)
     },
     async subscribe(
       { topic, group: name, prefetch, ordered },
@@ -260,6 +278,13 @@ export function memoryBroker(options: MemoryBrokerOptions = {}): MemoryBroker {
         return dead.delete(id)
       },
     },
+    async replay({ topic, since }, handler) {
+      const messages = log.filter(
+        (m) => m.topic === topic && (!since || Date.parse(m.occurredAt) >= since.getTime()),
+      )
+      for (const message of messages) await handler(copy(message))
+      return messages.length
+    },
     published(topic) {
       return log.filter((m) => topic === undefined || m.topic === topic).map(copy)
     },
@@ -271,6 +296,21 @@ export function memoryBroker(options: MemoryBrokerOptions = {}): MemoryBroker {
     },
     up() {
       isDown = false
+    },
+    redeliver(which) {
+      const chosen = log.filter((m) => which === undefined || which(copy(m)))
+      for (const message of chosen) enqueue(message)
+      return chosen.length
+    },
+    hold() {
+      holding ??= []
+    },
+    release(options = {}) {
+      const kept = holding ?? []
+      holding = undefined
+      const order = options.order === 'reverse' ? [...kept].reverse() : kept
+      for (const message of order) enqueue(message)
+      return kept.length
     },
   }
 }

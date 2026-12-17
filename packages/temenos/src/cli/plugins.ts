@@ -36,6 +36,7 @@ export interface PluginSpec {
     | 'Search'
     | 'Payments'
     | 'Broker'
+    | 'Gateway'
   /** Other plugins that must be added first. */
   needs?: readonly string[]
   /** The function the plugin exports, and the expression `.use()`d in `src/app.ts`. */
@@ -333,6 +334,17 @@ export const PLUGINS: readonly PluginSpec[] = [
     dependencies: { '@temenosjs/nats': PACKAGE_RANGE },
     env: [{ name: 'NATS_URL', example: 'nats://localhost:4222' }],
     adds: {},
+  },
+  {
+    name: 'gateway',
+    package: '@temenosjs/gateway',
+    summary: 'One public entry point for a system: routes to its services, auth once, rate limits',
+    provides: 'Gateway',
+    call: 'gateway',
+    use: "gateway({ routes: { '/catalog': 'catalog' } })",
+    position: 'end',
+    dependencies: { '@temenosjs/gateway': PACKAGE_RANGE },
+    adds: { routes: ['/<prefix>/* for each service in routes'] },
   },
   {
     name: 'bullmq',

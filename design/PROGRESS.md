@@ -265,28 +265,28 @@ poison message lands in DLQ and can be retried; both brokers pass the contract s
 **Exit:** CI fails on a breaking contract change; v1 → v2 migration fixture passes.
 
 **M4 — Sagas and read models**
-- [ ] `defineSaga` with steps, waitFor, undo, timeout, persistence, resume
-- [ ] `readModel` + `tmn replay`
-- [ ] `tmn sagas …`
+- [x] `defineSaga` with steps, waitFor, undo, timeout, persistence, resume (ADR-114)
+- [x] `readModel` + `tmn replay` (ADR-115)
+- [x] `tmn sagas …` (list, show, retry)
 **Exit:** saga fixture compensates on failure and timeout, resumes after crash; read model rebuilt by replay.
 
 **M5 — Security and observability**
-- [ ] JWKS user verification across services; acting-user claims in messages
-- [ ] Broker credentials/permissions generation
-- [ ] `@temenosjs/opentelemetry` implements `Tracer`: traces across HTTP, broker, jobs, DB; `traceId` in logs
-- [ ] Message log redaction; optional payload encryption
+- [x] JWKS user verification across services; acting-user claims in messages (ADR-116)
+- [x] Broker credentials/permissions generation (`tmn contracts permissions`, NATS)
+- [x] `@temenosjs/opentelemetry` implements `Tracer`: traces across HTTP, broker, jobs, DB; `traceId` in logs
+- [x] Message log redaction; optional payload encryption
 **Exit:** one trace covers caller → loans → broker → notifications; a service can't publish to
 another service's topic; PII absent from message logs.
 
 **M6 — Gateway and testing**
-- [ ] `@temenosjs/gateway`: routing, auth at edge, rate limits, merged OpenAPI, combined client (after the first microservices release, §19)
-- [ ] `testSystem`, service fakes, saga runner, fault helpers
+- [x] `@temenosjs/gateway`: routing, auth at edge, rate limits, merged OpenAPI, combined client (ADR-117; shipped after the first microservices release, 1.1.0, as §19 asked)
+- [x] `testSystem`, service fakes, saga runner, fault helpers (ADR-117)
 **Exit:** fixture system tested end to end in one process; fault tests pass.
 
 **M7 — Deployment, extraction, docs, release**
-- [ ] `tmn build --all`, `tmn gen infra --target compose` (probes, migration jobs, secret refs); `--target k8s` in a later 1.x (§19)
-- [ ] `tmn extract` with boundary checks, bridge and data migration plan
-- [ ] Docs: "Splitting into services" guide, messaging, sagas, contracts, deployment; AI kit skill
+- [x] `tmn build --all`, `tmn gen infra --target compose` (probes, migration jobs, secret refs); `--target k8s` in a later 1.x (§19) (ADR-118)
+- [x] `tmn extract` with boundary checks, bridge and data migration plan (ADR-118; the plan is `EXTRACTED.md`, data moves by hand)
+- [x] Docs: "Splitting into services" guide, messaging, sagas, contracts, deployment; AI kit skill (`temenos-microservices`)
 - [ ] Release as 1.x minor with the owner's approval
 **Exit:** fixture monolith → `tmn extract` → two services → generated compose stack runs and
 passes the system tests; docs and AI kit updated.
@@ -605,3 +605,8 @@ restarts with an edited value; a `tmn build` bundle contains no devtools code.
 - 2026-12-16: Better Auth's routes in `/docs`: new `definePlugin({ openapi })` hook (ADR-107, additive), `@temenosjs/better-auth` lists Better Auth's own OpenAPI document under the `Auth` tag when its `openAPI()` plugin is on; `tmn new --auth better-auth` turns it on.
 - 2026-12-16: Microservices M2 finished (ADR-112): ordering keys, `event(…, { version, ordered: true | '<field>' })`. Consumers get one message per key at a time (memory and Postgres per key, NATS per partition of 64 key buckets, `orderedPartitions` 8); a message that could not be published holds back the later ones of its key. `/metrics` adds `temenos_outbox_pending`/`_lag_seconds` (drizzle `OutboxStore.backlog`) and `temenos_consumer_pending`/`_lag_seconds{topic}` (`Broker.backlog`). Next: M3 (contracts and commands).
 - 2026-12-16: Microservices M3 (ADR-113): `command(name, schema, { owner, version })`, `send`, `handle` (one handler, in the owner: checked at start and by `tmn doctor --system`); versioned listeners keyed by topic; `event(…, { version: 2, alsoAs: { event: V1, map } })` publishes both versions; `tmn contracts check|update|graph` against `packages/contracts/contracts.json`. Fixtures: `test/commands.test.ts` (v1 → v2 migration with a v1 and a v2 consumer), `test/cli-contracts.test.ts` (a breaking change fails check). **M3 is done.** Next: M4 (sagas and read models).
+- 2026-12-16: Microservices M4, sagas (ADR-114): `defineSaga(name, { input, timeout }).step(name, { run, undo, waitFor, failOn, retries })`, typed results, each step in a transaction with the saga's progress, lease + version per run so another instance resumes after a crash, replies matched by the step's request id (`saga:<id>:<step>`) or `match`; `sagaTable()` in `@temenosjs/drizzle` (pg, MySQL, SQLite), `memorySagaStore()`, `sagaStoreContract`; `tmn sagas list|show|retry`. Fixtures: `test/sagas.test.ts` (failure, timeout, failOn, crash resume), drizzle `test/sagas.test.ts` (store contract per dialect, a failed try's writes rolled back). Next: read models and `tmn replay`.
+- 2026-12-16: Microservices M4, read models (ADR-115): `readModel(name, { reset }).from(Event, handler)`, optional `BrokerProvider.replay` (memory, Postgres, NATS ordered consumer), `tmn replay [<name>] [--since 2d] [--keep] --yes`. Fixtures: `test/read-models.test.ts` (copy kept across services, rebuilt by replay in event order), `test/cli-replay.test.ts`, broker contract replay test. **M4 is done.** Next: M5 (security and observability).
+- 2026-12-16: Microservices M5 (ADR-116): `jwt({ privateKey })` signs with a key pair and serves `/.well-known/jwks.json` (other services: `jwt({ jwks })`); messages carry the acting user signed (`temenos-user`, `SERVICE_SECRET`); `tmn contracts permissions` writes NATS users that may publish only what each service emits (checked against a real nats-server); `encrypt: true` contract fields encrypted with `MESSAGE_ENCRYPTION_KEY`, `pii`/`secret`/`encrypt` fields redacted in logs and `tmn dlq`; a two-service OpenTelemetry test proves one trace. **M5 is done.** Next: M6 (gateway and testing).
+- 2026-12-16: Microservices M6 (ADR-117): `testSystem({ catalog, loans, … })` runs a system in one process (service clients reach the in-process services by name, real tokens, shared memory broker, millisecond retries); `system.faults` down/slow/failing/brokerDown/duplicate/outOfOrder; `fakeService<App>(name)` typed fakes; `runSaga` with step faults; `@temenosjs/gateway` (prefix routing through `forwarder`, auth once at the edge with edge-marked service tokens that internal routes refuse, rate limits, merged `/docs`) and `SystemApp`/`SystemClient` types. Route lookups now match `.all()` routes. **M6 is done.** Next: M7 (deployment, extraction, docs).
+- 2026-12-16: Microservices M7 (ADR-118): `tmn build --all`; `tmn gen infra --target compose` (migration jobs, `/ready` probes, one Dockerfile from the workspace root, a database per service, secrets as references); `tmn extract <module>` with boundary checks and an `EXTRACTED.md` data plan; guide sections "Moving a module into its own service" and "Deploying the system"; AI kit skill `temenos-microservices`. Checked end to end with the packed CLI: monolith → extract → compose stack healthy with real reads and writes. Left: the 1.x minor release (owner's go-ahead).

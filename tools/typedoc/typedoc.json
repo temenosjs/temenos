@@ -18,6 +18,7 @@
     "../../plugins/bullmq/src/index.ts",
     "../../plugins/cloudflare-kv/src/index.ts",
     "../../plugins/drizzle/src/index.ts",
+    "../../plugins/gateway/src/index.ts",
     "../../plugins/gcs/src/index.ts",
     "../../plugins/jwt/src/index.ts",
     "../../plugins/kysely/src/index.ts",

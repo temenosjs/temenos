@@ -29,6 +29,8 @@ import type {
   ImplementationOf,
   MailProvider,
   QueueProvider,
+  SagaRecord,
+  SagaStore,
   SearchProvider,
   SearchRequest,
   SmsProvider,
@@ -966,6 +968,30 @@ export function brokerContract(name: string, setup: () => Promise<BrokerHarness>
       await second.close()
     })
 
+    it('replays the messages it keeps, oldest first (when it offers replay)', async () => {
+      const { provider } = h()
+      if (!provider.replay) return
+      const topic = topicName()
+      const sent = [
+        message(topic, { loanId: 'l-1' }),
+        { ...message(topic, { loanId: 'l-2' }), key: 'l-2' },
+      ]
+      for (const m of sent) await provider.publish(m)
+      await sleep(50)
+      const since = new Date()
+      await sleep(50)
+      const later = message(topic, { loanId: 'l-3' })
+      await provider.publish(later)
+      const all: BrokerMessage[] = []
+      expect(await provider.replay({ topic }, async (m) => void all.push(m))).toBe(3)
+      expect(all.map((m) => m.id)).toEqual([...sent, later].map((m) => m.id))
+      expect(all[0]).toEqual(sent[0] as BrokerMessage)
+      const recent: string[] = []
+      await provider.replay({ topic, since }, async (m) => void recent.push(m.id))
+      expect(recent).toEqual([later.id])
+      expect(await provider.replay({ topic: topicName() }, async () => undefined)).toBe(0)
+    })
+
     it('runs at most prefetch deliveries at once per subscription', async () => {
       const { provider } = h()
       const topic = topicName()
@@ -987,6 +1013,133 @@ export function brokerContract(name: string, setup: () => Promise<BrokerHarness>
       expect(await wait(() => done === 6)).toBe(true)
       expect(most).toBeLessThanOrEqual(2)
       await sub.close()
+    })
+  })
+}
+
+/** What `sagaStoreContract` needs: a clean store, and a way to run work in a transaction. */
+export interface SagaStoreHarness {
+  /** The store under test, empty or holding only other tests' sagas. */
+  readonly store: SagaStore
+  /**
+   * Runs `fn` in a database transaction with its handle, and rolls it back when `rollback` is
+   * true (resolving normally). Leave it out for a store that has no transactions.
+   */
+  transaction?(fn: (tx: unknown) => Promise<void>, rollback: boolean): Promise<void>
+}
+
+/**
+ * Saga store (`DatabaseProvider.sagas`): a record comes back as it was stored, an id is stored
+ * once, `update` checks the version, `due` and `list` find the right sagas, and writes made with a
+ * transaction handle commit and roll back with it.
+ */
+export function sagaStoreContract(
+  name: string,
+  setup: () => Promise<SagaStoreHarness> | SagaStoreHarness,
+) {
+  describe(`SagaStore contract: ${name}`, () => {
+    let harness: SagaStoreHarness | undefined
+    beforeAll(async () => {
+      harness = await setup()
+    })
+    const h = () => harness as SagaStoreHarness
+    const at = (offsetMs: number) => new Date(Math.floor(Date.now() / 1000) * 1000 + offsetMs)
+    const record = (overrides: Partial<SagaRecord> = {}): SagaRecord => ({
+      id: `saga-${crypto.randomUUID()}`,
+      name: 'borrow-book',
+      status: 'running',
+      step: 0,
+      input: { memberId: 'm-1', bookId: 'b-1', copies: [1, 2] },
+      results: {},
+      attempts: 0,
+      error: null,
+      deadline: null,
+      wakeAt: at(-60_000),
+      leaseOwner: null,
+      version: 1,
+      requestId: 'req-1',
+      actor: 'member-7',
+      tenantId: null,
+      received: null,
+      log: [],
+      createdAt: at(0),
+      updatedAt: at(0),
+      ...overrides,
+    })
+
+    it('stores a saga once and gives it back unchanged', async () => {
+      const saga = record({
+        deadline: at(120_000),
+        results: { reserve: { copyId: 'c-1' }, check: null },
+        log: [{ step: 'reserve', outcome: 'done', at: at(0).toISOString() }],
+      })
+      expect(await h().store.insert(undefined, saga)).toBe(true)
+      expect(await h().store.insert(undefined, { ...saga, step: 5 })).toBe(false)
+      expect(await h().store.get(saga.id)).toEqual(saga)
+      expect(await h().store.get('saga-that-does-not-exist')).toBeUndefined()
+    })
+
+    it('updates only from the version it expects', async () => {
+      const saga = record()
+      await h().store.insert(undefined, saga)
+      const next: SagaRecord = { ...saga, step: 1, version: 2, results: { reserve: 'copy-1' } }
+      expect(await h().store.update(undefined, next, 1)).toBe(true)
+      // a second writer that read version 1 loses
+      expect(await h().store.update(undefined, { ...saga, step: 7, version: 2 }, 1)).toBe(false)
+      expect(await h().store.get(saga.id)).toEqual(next)
+    })
+
+    it('finds the sagas that are due, oldest first', async () => {
+      const name = `due-${crypto.randomUUID().slice(0, 8)}`
+      const late = record({ name, wakeAt: at(-30_000) })
+      const later = record({ name, wakeAt: at(-10_000) })
+      const future = record({ name, wakeAt: at(60_000) })
+      const never = record({ name, status: 'waiting', wakeAt: null })
+      const done = record({ name, status: 'done', wakeAt: at(-50_000) })
+      for (const saga of [later, future, never, done, late]) await h().store.insert(undefined, saga)
+      const due = (await h().store.due({ now: at(0), limit: 1000 })).filter((s) => s.name === name)
+      expect(due.map((s) => s.id)).toEqual([late.id, later.id])
+      expect((await h().store.due({ now: at(0), limit: 1 })).length).toBe(1)
+    })
+
+    it('lists sagas newest first, by name and status', async () => {
+      const name = `list-${crypto.randomUUID().slice(0, 8)}`
+      const first = record({ name, createdAt: at(-2000), status: 'done' })
+      const second = record({ name, createdAt: at(-1000), status: 'failed' })
+      const third = record({ name, createdAt: at(0), status: 'running' })
+      for (const saga of [second, third, first]) await h().store.insert(undefined, saga)
+      const all = await h().store.list({ name, limit: 10 })
+      expect(all.map((s) => s.id)).toEqual([third.id, second.id, first.id])
+      const stuck = await h().store.list({ name, status: ['failed', 'running'], limit: 10 })
+      expect(stuck.map((s) => s.id)).toEqual([third.id, second.id])
+      expect((await h().store.list({ name, limit: 1 })).map((s) => s.id)).toEqual([third.id])
+    })
+
+    it('writes with a transaction handle commit and roll back with it', async () => {
+      const transaction = h().transaction
+      if (!transaction) return
+      const kept = record()
+      const dropped = record()
+      await transaction(
+        (tx) =>
+          h()
+            .store.insert(tx, kept)
+            .then(() => undefined),
+        false,
+      )
+      await transaction(
+        (tx) =>
+          h()
+            .store.insert(tx, dropped)
+            .then(() => undefined),
+        true,
+      )
+      expect(await h().store.get(kept.id)).toEqual(kept)
+      expect(await h().store.get(dropped.id)).toBeUndefined()
+      await transaction(async (tx) => {
+        expect(await h().store.update(tx, { ...kept, step: 3, version: 2 }, 1)).toBe(true)
+      }, true)
+      expect((await h().store.get(kept.id))?.step).toBe(0)
     })
   })
 }

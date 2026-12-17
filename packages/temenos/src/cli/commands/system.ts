@@ -658,3 +658,161 @@ export async function doctorSystem(ctx: CommandContext) {
     )
   return { checks, internalRoutes: inventory }
 }
+
+// ---------------------------------------------------------------------------------------------
+// tmn gen infra --target compose
+
+const INFRA_MARK = 'tmn gen infra'
+
+/** `tmn gen infra --target compose`: a production Compose stack for every service. */
+export async function genInfra(ctx: CommandContext) {
+  const found = await requireWorkspace(ctx.cwd)
+  const target = typeof ctx.flags.target === 'string' ? ctx.flags.target : 'compose'
+  if (target === 'k8s')
+    throw new CliError(
+      'NOT_YET',
+      "'--target k8s' comes in a later 1.x release. Use '--target compose' now; its images and probes work on any platform.",
+    )
+  if (target !== 'compose') throw usage(`--target is 'compose', not '${target}'.`)
+  const entries = Object.entries(found.workspace.services)
+  if (entries.length === 0)
+    throw new CliError(
+      'NO_SERVICES',
+      `${WORKSPACE_FILE} lists no service yet: run 'tmn gen service <name>'.`,
+    )
+  const { readInfraService, composeFiles } = await import('../infra')
+  const { describeEnv } = await import('../describe-env')
+  const notes: string[] = []
+  const services = []
+  for (const [name, service] of entries) {
+    let declared: { name: string; required: boolean; secret: boolean }[] | undefined
+    try {
+      const described = await describeEnv(join(found.root, service.path), {
+        nodeEnv: 'production',
+      })
+      if (described.loaded)
+        declared = described.variables.map((v) => ({
+          name: v.name,
+          required: v.required,
+          secret: v.secret,
+        }))
+    } catch {
+      // the app could not be loaded (not installed yet): its .env.example is used instead
+    }
+    if (!declared)
+      notes.push(
+        `${name}: could not load the app to read its env schema (run 'bun install'); used ${service.path}/.env.example.`,
+      )
+    services.push(await readInfraService(found.root, name, service, declared))
+  }
+  const files = composeFiles(found.workspace, services)
+  const created: string[] = []
+  const changed: string[] = []
+  const skipped: string[] = []
+  for (const file of files) {
+    const path = join(found.root, file.path)
+    if (existsSync(path)) {
+      const current = await readFile(path, 'utf8')
+      if (current === file.content) continue
+      // a file you wrote yourself is never replaced; ours are written again
+      if (!current.includes(INFRA_MARK) && ctx.flags.force !== true) {
+        skipped.push(file.path)
+        continue
+      }
+      changed.push(file.path)
+    } else created.push(file.path)
+    await mkdir(dirname(path), { recursive: true })
+    await writeFile(path, file.content)
+  }
+  const rel = (p: string) => relative(ctx.cwd, join(found.root, p)) || p
+  for (const path of created) ctx.print(`${out.green('created')}  ${rel(path)}`)
+  for (const path of changed) ctx.print(`${out.yellow('changed')}  ${rel(path)}`)
+  for (const path of skipped)
+    ctx.print(`${out.yellow('skipped')}  ${rel(path)} (not written by tmn; --force replaces it)`)
+  for (const note of notes) ctx.log(`${err.yellow('!')} ${note}`)
+  const where = relative(ctx.cwd, found.root)
+  const nextSteps = [
+    ...(where ? [`cd ${where}`] : []),
+    'cp infra/.env.example infra/.env   # and fill it in',
+    'docker compose -f infra/compose.yml --env-file infra/.env up --build',
+  ]
+  ctx.print(`\n${steps('Next:', nextSteps)}`)
+  return {
+    target,
+    services: services.map((s) => ({
+      name: s.name,
+      database: s.database,
+      migrates: s.migrates,
+      env: s.env.map((v) => v.name),
+    })),
+    created,
+    changed,
+    skipped,
+    notes,
+    nextSteps,
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// tmn build --all
+
+/** `tmn build --all`: `tmn build` in every service (or the ones named), one after another. */
+export async function buildSystem(ctx: CommandContext) {
+  const found = await requireWorkspace(ctx.cwd)
+  const all = Object.keys(found.workspace.services)
+  const chosen = ctx.flags.all === true ? all : [...ctx.args]
+  for (const name of chosen)
+    if (!all.includes(name))
+      throw usage(`'${name}' is not a service of ${found.workspace.name}: ${all.join(', ')}.`)
+  if (chosen.length === 0)
+    throw new CliError(
+      'NO_SERVICES',
+      `${WORKSPACE_FILE} lists no service yet: run 'tmn gen service <name>'.`,
+    )
+  const { buildCommand } = await import('./run')
+  const flags: Record<string, string | boolean | undefined> = {
+    binary: ctx.flags.binary,
+    target: ctx.flags.target,
+  }
+  const results: { service: string; ok: boolean; output?: string; error?: string }[] = []
+  for (const name of chosen) {
+    const service = found.workspace.services[name] as { path: string }
+    const dir = join(found.root, service.path)
+    const config = await loadProjectConfig(dir)
+    const own: CommandContext = {
+      ...ctx,
+      args: [],
+      flags,
+      cwd: dir,
+      config,
+      project() {
+        if (!config.file)
+          throw new CliError('NO_PROJECT', `${service.path} has no temenos.config.ts.`)
+        return config as typeof config & { readonly file: string }
+      },
+      print: () => undefined,
+    }
+    try {
+      const built = (await buildCommand.run(own)) as { output: string; bytes: number }
+      const size =
+        built.bytes < 1024 * 1024
+          ? `${Math.max(1, Math.round(built.bytes / 1024))} KB`
+          : `${(built.bytes / 1024 / 1024).toFixed(1)} MB`
+      ctx.print(
+        `${out.green('built')}   ${name.padEnd(14)} ${join(service.path, built.output)} (${size})`,
+      )
+      results.push({ service: name, ok: true, output: join(service.path, built.output) })
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      ctx.print(`${out.red('failed')}  ${name.padEnd(14)} ${message}`)
+      results.push({ service: name, ok: false, error: message })
+    }
+  }
+  const failed = results.filter((r) => !r.ok)
+  if (failed.length)
+    throw new CliError(
+      'COMMAND_FAILED',
+      `${failed.length} of ${results.length} services did not build: ${failed.map((f) => f.service).join(', ')}.`,
+    )
+  return { services: results }
+}

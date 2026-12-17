@@ -431,12 +431,26 @@ if (mode === 'commands') {
       })
     const letters = (broker as NonNullable<typeof broker>).deadLetters
     const group = request.group === undefined ? {} : { group: request.group }
+    // a person reads these: fields marked pii, secret or encrypt are replaced (MICROSERVICES §7)
+    const { definitionOfTopic } = await import('../events/broker')
+    const { redactPayload } = await import('../events/secure')
+    const registry = registryOf(target as never)
+    const shown = (l: import('../plugins/contracts').DeadLetter) => ({
+      ...l,
+      message: {
+        ...l.message,
+        payload: redactPayload(
+          registry && definitionOfTopic(registry, l.message.topic)?.schema,
+          l.message.payload,
+        ),
+      },
+    })
     if (request.action === 'list') {
       const list = await letters.list({ ...group, limit: request.limit ?? 50 })
-      emit({ letters: list, total: await letters.count(group) })
+      emit({ letters: list.map(shown), total: await letters.count(group) })
     }
     // `show`, `retry` and `discard` name one letter, found among the newest 10 000
-    const all = await letters.list({ ...group, limit: 10_000 })
+    const all = (await letters.list({ ...group, limit: 10_000 })).map(shown)
     const letter = all.find((l) => l.id === request.id)
     if (!letter)
       emit({
@@ -451,6 +465,111 @@ if (mode === 'commands') {
     emit({ letter, done })
   } catch (error) {
     emit({ error: 'BROKER_FAILED', message: failure(error) })
+  }
+} else if (mode === 'sagas') {
+  const request = JSON.parse(process.argv[4] as string) as {
+    action: 'list' | 'show' | 'retry'
+    id?: string
+    name?: string
+    status?: import('../plugins/contracts').SagaStatus[]
+    limit?: number
+  }
+  try {
+    // the first request starts the plugins (the database connects)
+    await target.handle(new Request('http://localhost/__tmn_sagas'))
+    const { registryOf, getProvider } = await import('../plugins/registry')
+    const { Database } = await import('../plugins/contracts')
+    const store = getProvider(registryOf(target as never), Database)?.sagas
+    if (!store)
+      emit({
+        error: 'NO_SAGA_TABLE',
+        message:
+          'this app keeps its sagas in memory, so only the running process sees them. Add a saga table: sagaTable() from @temenosjs/drizzle, passed to drizzle(db, { sagas }).',
+      })
+    const sagas = store as NonNullable<typeof store>
+    if (request.action === 'list') {
+      emit({
+        sagas: await sagas.list({
+          limit: request.limit ?? 50,
+          ...(request.name === undefined ? {} : { name: request.name }),
+          ...(request.status === undefined ? {} : { status: request.status }),
+        }),
+      })
+    }
+    const saga = await sagas.get(request.id as string)
+    if (!saga)
+      emit({
+        error: 'NOT_FOUND',
+        message: `no saga run '${request.id}'. 'tmn sagas list' shows them.`,
+      })
+    const found = saga as NonNullable<typeof saga>
+    if (request.action === 'show') emit({ saga: found })
+    if (found.status !== 'failed')
+      emit({
+        error: 'NOT_FAILED',
+        message: `saga run '${found.id}' is ${found.status}: only a run that stopped as failed (an undo that kept failing) is retried by hand. The others carry on by themselves.`,
+      })
+    const now = new Date()
+    const retried = await sagas.update(
+      undefined,
+      {
+        ...found,
+        status: 'compensating',
+        attempts: 0,
+        wakeAt: now,
+        leaseOwner: null,
+        version: found.version + 1,
+        updatedAt: now,
+        log: [...found.log, { step: '', outcome: 'retry' as const, at: now.toISOString() }].slice(
+          -50,
+        ),
+      },
+      found.version,
+    )
+    if (!retried)
+      emit({ error: 'CHANGED', message: `saga run '${found.id}' changed meanwhile; look again.` })
+    emit({ saga: found, retried: true })
+  } catch (error) {
+    emit({ error: 'DATABASE_FAILED', message: failure(error) })
+  }
+} else if (mode === 'replay') {
+  const request = JSON.parse(process.argv[4] as string) as {
+    name?: string
+    since?: string
+    keep?: boolean
+  }
+  try {
+    // the first request starts the plugins (the broker and the database connect)
+    await target.handle(new Request('http://localhost/__tmn_replay'))
+    const { registryOf } = await import('../plugins/registry')
+    const { readModelsOf, replayReadModel } = await import('../read-models')
+    const registry = registryOf(target as never)
+    if (!registry) emit({ error: 'NO_APP', message: 'could not load the app.' })
+    const models = readModelsOf(registry as NonNullable<typeof registry>)
+    if (request.name === undefined) {
+      emit({
+        readModels: [...models.values()].map((m) => ({
+          name: m.name,
+          resets: m.reset !== undefined,
+          topics: m.handlers.map((h) => `${h.event.name}.v${h.event.version}`),
+        })),
+      })
+    }
+    const result = await replayReadModel(
+      registry as NonNullable<typeof registry>,
+      request.name as string,
+      {
+        ...(request.since ? { since: new Date(request.since) } : {}),
+        ...(request.keep ? { keep: true } : {}),
+      },
+    )
+    emit({ result })
+  } catch (error) {
+    const e = error as { name?: string }
+    emit({
+      error: e?.name === 'TemenosConfigError' ? 'REPLAY_REFUSED' : 'REPLAY_FAILED',
+      message: failure(error),
+    })
   }
 } else if (mode === 'ready') {
   const response = await target.handle(new Request('http://localhost/ready'))

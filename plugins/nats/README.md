@@ -16,7 +16,7 @@ export const app = createApp({ service: { name: 'loans' } })
   .use(loanModule)
 ```
 
-- `NATS_URL` (or the `servers` option; comma-separated, credentials in the URL). Options: `stream`
+- `NATS_URL` (or the `servers` option; comma-separated, credentials in the URL: `nats://loans:<password>@nats:4222`; `tmn contracts permissions` makes a user per service). Options: `stream`
   (default `TEMENOS`), `deadLetterStream` (`TEMENOS_DLQ`), `retentionDays` (7),
   `duplicateWindowSeconds` (120), `ackWaitSeconds` (60), `orderedPartitions` (8).
 - Creates or updates the two streams on start. Events are published to `events.<topic>` with the

@@ -79,6 +79,12 @@ export {
 export { PaymentFailed, PaymentRefunded, PaymentSucceeded, payments } from './payments'
 export * from './plugins'
 export {
+  type ReadModel,
+  type ReadModelApi,
+  type ReadModelOptions,
+  readModel,
+} from './read-models'
+export {
   type ChannelDefinition,
   defineChannel,
   type PublishOptions,
@@ -86,6 +92,16 @@ export {
   type StreamOptions,
 } from './realtime'
 export { type RoutesOptions, routes } from './routes/routes'
+export {
+  defineSaga,
+  type Saga,
+  type SagaApi,
+  type SagaOptions,
+  type SagaStepContext,
+  type SagaStepOptions,
+  type SagaWait,
+  type SagaWaitStepOptions,
+} from './sagas'
 export { t } from './schemas/t'
 export {
   defineIndex,

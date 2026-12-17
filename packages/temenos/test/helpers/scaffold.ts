@@ -8,6 +8,7 @@ import { contractsCommand } from '../../src/cli/commands/contracts'
 import { dbCommand } from '../../src/cli/commands/db'
 import { dlqCommand } from '../../src/cli/commands/dlq'
 import { ejectCommand } from '../../src/cli/commands/eject'
+import { extractCommand } from '../../src/cli/commands/extract'
 import { genCommand } from '../../src/cli/commands/gen'
 import {
   doctorCommand,
@@ -17,7 +18,9 @@ import {
 } from '../../src/cli/commands/inspect'
 import { newCommand } from '../../src/cli/commands/new'
 import { pluginCommand } from '../../src/cli/commands/plugin'
+import { replayCommand } from '../../src/cli/commands/replay'
 import { buildCommand, devCommand, startCommand, testCommand } from '../../src/cli/commands/run'
+import { sagasCommand } from '../../src/cli/commands/sagas'
 import { upgradeCommand } from '../../src/cli/commands/upgrade'
 import { loadProjectConfig } from '../../src/cli/config'
 import { discoverPluginCommands } from '../../src/cli/plugin-commands'
@@ -59,6 +62,9 @@ export async function tmn(
       openapiCommand,
       dbCommand,
       dlqCommand,
+      sagasCommand,
+      replayCommand,
+      extractCommand,
       contractsCommand,
       ejectCommand,
       pluginCommand,

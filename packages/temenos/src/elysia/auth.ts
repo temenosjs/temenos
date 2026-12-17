@@ -36,7 +36,9 @@ function fromServiceToken(app: AnyElysia, token: string) {
   const claims = verifyServiceToken(token, name, secrets)
   if (typeof claims === 'string') throw refused(claims)
   const context = getContext()
-  if (context) setCaller(context, claims.iss)
+  // a request from outside passed on by a gateway: the user is vouched for, but it is no service's
+  // own call, so internal routes refuse it
+  if (context && !claims.edg) setCaller(context, claims.iss)
   if (claims.usr) setUser(claims.usr)
   return { user: claims.usr as unknown as AuthUser }
 }
@@ -84,7 +86,7 @@ export function requireLogin<const App extends AnyElysia>(module: App): App {
     let open = isPublic.get(key)
     if (open === undefined) {
       const found = (module as unknown as { routes: RouteInfo[] }).routes.find(
-        (r) => r.method === request.method && r.path === route,
+        (r) => (r.method === request.method || r.method === 'ALL') && r.path === route,
       )
       open = found?.hooks?.detail?.security?.length === 0
       isPublic.set(key, open)

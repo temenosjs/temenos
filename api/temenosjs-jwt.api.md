@@ -5,7 +5,8 @@
 ```ts
 
 import { AuthUser } from 'temenos';
-import { default as default_2 } from 'elysia';
+import { Elysia } from 'elysia';
+import { JWK } from 'jose';
 import { JWTPayload } from 'jose';
 import { PluginMeta } from 'temenos';
 
@@ -13,33 +14,47 @@ import { PluginMeta } from 'temenos';
 export type Claims = JWTPayload & Record<string, unknown>;
 
 // @public
-export function jwt(options: JwtOptions): default_2<"", {
-decorator: {};
-store: {};
-derive: {};
-resolve: {};
+export function jwt(options: JwtOptions): Elysia<"", {
+    decorator: {};
+    store: {};
+    derive: {};
+    resolve: {};
 }, {
-typebox: {};
-error: {};
+    typebox: {};
+    error: {};
 }, {
-schema: {};
-standaloneSchema: {};
-macro: {};
-macroFn: {};
-parser: {};
-response: {};
-}, {}, {
-derive: {};
-resolve: {};
-schema: {};
-standaloneSchema: {};
-response: {};
+    schema: {};
+    standaloneSchema: {};
+    macro: {};
+    macroFn: {};
+    parser: {};
+    response: {};
 }, {
-derive: {};
-resolve: {};
-schema: {};
-standaloneSchema: {};
-response: {};
+    [x: string]: {
+        get: {
+            body: unknown;
+            params: {};
+            query: unknown;
+            headers: unknown;
+            response: {
+                200: {
+                    keys: JWK[];
+                };
+            };
+        };
+    };
+}, {
+    derive: {};
+    resolve: {};
+    schema: {};
+    standaloneSchema: {};
+    response: {};
+}, {
+    derive: {};
+    resolve: {};
+    schema: {};
+    standaloneSchema: {};
+    response: {};
 }> & {
     readonly pluginMeta: PluginMeta;
 };
@@ -49,6 +64,9 @@ export interface JwtOptions {
     audience?: string;
     issuer?: string;
     jwks?: string;
+    jwksPath?: string;
+    previousKeys?: readonly string[];
+    privateKey?: string;
     secret?: string;
     token?: (request: Request) => string | null | undefined;
     user?: (claims: Claims) => AuthUser;
@@ -66,7 +84,8 @@ export interface SignOptions {
     expiresIn?: string;
     // (undocumented)
     issuer?: string;
-    secret: string;
+    privateKey?: string;
+    secret?: string;
 }
 
 // (No @packageDocumentation comment for this package)

@@ -106,7 +106,7 @@ export function rateLimiting<const App extends AnyElysia>(app: App, config: AppC
     const key = `${method} ${route}`
     if (perRoute.has(key)) return perRoute.get(key)
     const found = (app as unknown as { routes: RouteInfo[] }).routes.find(
-      (r) => r.method === method && r.path === route,
+      (r) => (r.method === method || r.method === 'ALL') && r.path === route,
     )
     const marked = found?.hooks?.detail?.['x-rate-limit'] as false | RateLimitOptions | undefined
     const own =

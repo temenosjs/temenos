@@ -5,10 +5,20 @@
 ```ts
 
 import type { AnyElysia } from 'elysia';
+import type { Elysia } from 'elysia';
 import { Treaty } from '@elysiajs/eden';
 
 // @public
 export function callerService(): string | null;
+
+// @public
+export function forwarder(name: string, options?: ForwarderOptions): (request: Request, path: string) => Promise<Response>;
+
+// @public
+export type ForwarderOptions = ServiceOptions;
+
+// @public
+export type OperationalPath = 'health' | 'ready' | 'metrics' | 'docs' | 'internal';
 
 // @public
 export function service<const App extends AnyElysia>(name: string, options?: ServiceOptions): ServiceClient<App>;
@@ -27,6 +37,20 @@ export interface ServiceOptions {
     timeout?: Duration;
     url?: string;
 }
+
+// @public
+export type SystemApp<Services extends Record<string, AnyElysia>> = Elysia & {
+    '~Routes': {
+        [Name in keyof Services]: PublicRoutes<Services[Name]>;
+    };
+};
+
+// @public
+export type SystemClient<Services extends Record<string, AnyElysia>> = Treaty.Create<SystemApp<Services>>;
+
+// Warnings were encountered during analysis:
+//
+// dist/elysia/system-client.d.ts:27:5 - (ae-forgotten-export) The symbol "PublicRoutes" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

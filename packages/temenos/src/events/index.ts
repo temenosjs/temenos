@@ -7,6 +7,10 @@ import { TemenosConfigError } from '../errors/config-error'
 import { currentRegistry, type Registry, registryOf } from '../plugins/registry'
 import { brokerEntry, brokerOf, listenerKeyOf, noteListened } from './broker'
 import { dispatchNow, eventsOf, type Listener, startRelay } from './engine'
+import { encryptedPaths, flaggedNames, messageFlagged } from './secure'
+
+/** The `encrypt: true` fields of each versioned event or command (ADR-116). */
+export const encryptedFields = new WeakMap<EventDefinition, string[][]>()
 
 export { settleEvents, stopEvents } from './engine'
 
@@ -166,7 +170,10 @@ export function define<const Schema extends TSchema>(
       )
     }
   }
-  return Object.freeze({
+  // logs redact the fields a message marks pii, secret or encrypt
+  for (const key of flaggedNames(schema)) messageFlagged.add(key)
+  const encrypted = encryptedPaths(name, schema)
+  const definition = Object.freeze({
     name,
     schema,
     version,
@@ -176,6 +183,8 @@ export function define<const Schema extends TSchema>(
     ...(alsoAs ? { alsoAs: Object.freeze({ event: alsoAs.event, map: alsoAs.map }) } : {}),
     ...extra,
   })
+  if (encrypted.length > 0) encryptedFields.set(definition, encrypted)
+  return definition
 }
 
 const messageOf = (schema: TSchema, value: unknown): string =>
@@ -281,6 +290,17 @@ export interface ListenerOptions {
 }
 
 let listenerId = 0
+
+/** Adds a listener from inside temenos (a saga's wait), once per `token`. */
+export function addListener(
+  registry: Registry,
+  definition: EventDefinition,
+  handler: (payload: unknown) => unknown,
+  options: ListenerOptions,
+  token: object,
+): void {
+  register(registry, definition, handler as Listener['handler'], options, token)
+}
 
 function register(
   registry: Registry,

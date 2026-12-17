@@ -103,7 +103,9 @@ export function validationDefaults<const App extends Elysia>(app: App): App {
             app as unknown as {
               routes: { method: string; path: string; hooks?: Record<string, unknown> }[]
             }
-          ).routes.find((r) => r.method === c.request.method && r.path === c.route)
+          ).routes.find(
+            (r) => (r.method === c.request.method || r.method === 'ALL') && r.path === c.route,
+          )
           schemas = []
           for (const part of ['body', 'query', 'params'] as const) {
             const schema = route?.hooks?.[part]

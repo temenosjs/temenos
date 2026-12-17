@@ -5,7 +5,11 @@
 ```ts
 
 import type { AnyElysia } from 'elysia';
+import { Elysia } from 'elysia';
+import type { Static } from '@sinclair/typebox';
+import { Treaty } from '@elysiajs/eden';
 import { treaty } from '@elysiajs/eden';
+import type { TSchema } from '@sinclair/typebox';
 
 // Warning: (ae-forgotten-export) The symbol "CacheProvider" needs to be exported by the entry point index.d.ts
 //
@@ -13,6 +17,15 @@ import { treaty } from '@elysiajs/eden';
 export interface FakeCache extends CacheProvider {
     // (undocumented)
     clear(): void;
+}
+
+// @public
+export interface FakeCall {
+    readonly body: unknown;
+    readonly headers: Headers;
+    readonly method: string;
+    readonly path: string;
+    readonly query: Record<string, string>;
 }
 
 // Warning: (ae-forgotten-export) The symbol "MailProvider" needs to be exported by the entry point index.d.ts
@@ -26,6 +39,14 @@ export interface FakeMail extends MailProvider {
     // (undocumented)
     readonly sent: MailMessage[];
 }
+
+// Warning: (ae-forgotten-export) The symbol "Method" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "DataOf" needs to be exported by the entry point index.d.ts
+//
+// @public
+export type FakeOf<T> = (T extends (...args: infer Args) => infer Next ? Next extends Promise<unknown> ? unknown : (...args: Partial<Args>) => FakeOf<Next> : unknown) & {
+    readonly [Key in keyof T]: Key extends Method ? FakeRoute<DataOf<T[Key]>> : FakeOf<T[Key]>;
+};
 
 // Warning: (ae-forgotten-export) The symbol "QueueProvider" needs to be exported by the entry point index.d.ts
 //
@@ -45,6 +66,31 @@ export interface FakeQueue extends Omit<QueueProvider, 'schedule'> {
     schedule(...args: Parameters<NonNullable<QueueProvider['schedule']>>): Promise<void>;
     scheduled(job: JobRef): QueuedJob[];
 }
+
+// @public
+export interface FakeRoute<Data> {
+    readonly calls: readonly FakeCall[];
+    fails(status: number, body?: {
+        code?: string;
+        message?: string;
+        [field: string]: unknown;
+    }): void;
+    returns(data: Data | ((call: FakeCall) => Data | Promise<Data>), options?: {
+        status?: number;
+    }): void;
+}
+
+// Warning: (ae-forgotten-export) The symbol "ServiceClient" needs to be exported by the entry point index.d.ts
+//
+// @public
+export type FakeService<App extends AnyElysia> = FakeOf<ServiceClient<App>> & {
+    readonly calls: readonly FakeCall[];
+    reset(): void;
+    restore(): void;
+};
+
+// @public
+export function fakeService<const App extends AnyElysia>(name: string): FakeService<App>;
 
 // Warning: (ae-forgotten-export) The symbol "SmsProvider" needs to be exported by the entry point index.d.ts
 //
@@ -85,8 +131,13 @@ export interface MemoryBroker extends BrokerProvider {
         group: string;
     }): Promise<Backlog>;
     down(): void;
+    hold(): void;
     // Warning: (ae-forgotten-export) The symbol "BrokerMessage" needs to be exported by the entry point index.d.ts
     published(topic?: string): BrokerMessage[];
+    redeliver(which?: (message: BrokerMessage) => boolean): number;
+    release(options?: {
+        order?: 'published' | 'reverse';
+    }): number;
     settle(): Promise<void>;
     up(): void;
 }
@@ -107,6 +158,11 @@ export interface MemoryBrokerOptions {
 export function memoryFlags(values?: Record<string, FlagValue | ((context: FlagContext) => FlagValue)>): FlagsProvider & {
     set(name: string, value: FlagValue | undefined): void;
 };
+
+// Warning: (ae-forgotten-export) The symbol "SagaStore" needs to be exported by the entry point index.d.ts
+//
+// @public
+export function memorySagaStore(): SagaStore;
 
 // Warning: (ae-forgotten-export) The symbol "OverrideOf" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "Mail" needs to be exported by the entry point index.d.ts
@@ -140,6 +196,36 @@ export interface QueuedJob {
 // @public (undocumented)
 export interface RawRequestInit extends RequestInit {
     user?: TestUser;
+}
+
+// Warning: (ae-forgotten-export) The symbol "SagaApi" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "SagaRecord" needs to be exported by the entry point index.d.ts
+//
+// @public
+export function runSaga<Input>(t: TestApp<AnyElysia>, saga: Pick<SagaApi<Input, never>, 'start'>, input: Input, options?: RunSagaOptions): Promise<SagaRecord>;
+
+// @public
+export interface RunSagaOptions {
+    faults?: Readonly<Record<string, StepFault>>;
+    id?: string;
+    settle?: () => Promise<void>;
+    // Warning: (ae-forgotten-export) The symbol "Duration" needs to be exported by the entry point index.d.ts
+    timeout?: Duration;
+    user?: TestUser;
+}
+
+// @public
+export type StepFault = 'error' | 'error-once' | 'fail' | 'undo-error';
+
+// @public
+export interface SystemFaults<Name extends string> {
+    brokerDown(): void;
+    down(service: Name): void;
+    duplicate(which?: (message: BrokerMessage) => boolean): Promise<void>;
+    failing(service: Name, status?: number): void;
+    heal(service?: Name): void;
+    outOfOrder(work: () => Promise<unknown>): Promise<void>;
+    slow(service: Name, delay: Duration): void;
 }
 
 // @public
@@ -185,6 +271,29 @@ export function testModule<const Module extends AnyElysia>(module: Module, optio
 // @public (undocumented)
 export interface TestModuleOptions extends TestAppOptions {
     user?: TestUser;
+}
+
+// @public
+export type TestSystem<Apps extends Record<string, AnyElysia>> = {
+    readonly [Name in keyof Apps]: TestApp<Apps[Name]>;
+} & {
+    readonly broker: MemoryBroker;
+    readonly faults: SystemFaults<Extract<keyof Apps, string>>;
+    ready(): Promise<void>;
+    settle(): Promise<void>;
+    stop(): Promise<void>;
+};
+
+// @public
+export function testSystem<const Apps extends Record<string, AnyElysia>>(apps: Apps, options?: TestSystemOptions<Apps>): TestSystem<Apps>;
+
+// @public
+export interface TestSystemOptions<Apps extends Record<string, AnyElysia>> {
+    broker?: MemoryBroker;
+    fastRetries?: boolean;
+    overrides?: {
+        readonly [Name in keyof Apps]?: readonly Override[];
+    };
 }
 
 // Warning: (ae-forgotten-export) The symbol "AuthUser" needs to be exported by the entry point index.d.ts

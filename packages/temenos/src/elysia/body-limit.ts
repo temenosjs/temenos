@@ -31,7 +31,7 @@ export function bodyLimits<const App extends AnyElysia>(app: App, config: AppCon
     const known = perRoute.get(key)
     if (known !== undefined) return known
     const found = (app as unknown as { routes: RouteInfo[] }).routes.find(
-      (r) => r.method === method && r.path === route,
+      (r) => (r.method === method || r.method === 'ALL') && r.path === route,
     )
     const limit = (found?.hooks?.detail?.['x-body-limit'] as number | undefined) ?? appLimit
     perRoute.set(key, limit)

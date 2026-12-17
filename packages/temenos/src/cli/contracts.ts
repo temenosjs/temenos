@@ -266,7 +266,9 @@ async function sourceFiles(dir: string): Promise<string[]> {
 }
 
 const IMPORTS = /import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['"]([^'"]+)['"]/g
-const USE = /\b(emit|send|on|handle)\s*\(\s*([A-Za-z_$][\w$]*)\b/g
+const USE = /\b(emit|send|on|handle|from)\s*\(\s*([A-Za-z_$][\w$]*)\b/g
+/** A saga step that waits for (or fails on) a contract: `waitFor: X` or `waitFor: { event: X`. */
+const WAIT = /\b(?:waitFor|failOn)\s*:\s*(?:\{\s*event\s*:\s*)?([A-Za-z_$][\w$]*)\b/g
 
 /**
  * Reads each service's source for the contracts it imports from `@<system>/contracts` and the
@@ -301,6 +303,10 @@ export async function contractUsage(
         }
       }
       if (local.size === 0) continue
+      for (const match of source.matchAll(WAIT)) {
+        const contract = local.get(match[1] ?? '')
+        if (contract) add(usage.consumers, contractKey(contract), service)
+      }
       for (const match of source.matchAll(USE)) {
         const contract = local.get(match[2] ?? '')
         if (!contract) continue
@@ -312,6 +318,7 @@ export async function contractUsage(
           if (contract.alsoAs !== null)
             add(usage.publishers, contractKey({ ...contract, version: contract.alsoAs }), service)
         } else {
+          // on, handle, and a read model's .from
           add(usage.consumers, key, service)
           if (verb === 'handle') {
             const line = source.slice(0, match.index).split('\n').length
