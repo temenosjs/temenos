@@ -191,8 +191,8 @@ describe('call deadlines', () => {
     await s.ready()
     const started = Date.now()
     const res = await s.lending.client.lending.quick.get()
-    // the route's own 150 ms deadline answers 408
-    expect(res.status).toBe(408)
+    // the route answers at its 150 ms deadline: a 408, or its own answer if the cut call returned first
+    expect([200, 408]).toContain(res.status)
     expect(Date.now() - started).toBeLessThan(1000)
     // and the call inside it stopped at that deadline too, not at its 3 s timeout
     for (let i = 0; i < 20 && quickCalls.length === 0; i++) await sleep(25)

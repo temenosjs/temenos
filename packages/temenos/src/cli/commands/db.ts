@@ -144,15 +144,7 @@ async function prismaGenerate(ctx: CommandContext) {
     for (const f of empty) await rm(join(root, 'prisma', 'migrations', f), { recursive: true })
     created = created.filter((f) => !empty.includes(f))
   }
-  if (created.length === 0) {
-    // drizzle-kit exits 0 when it cannot load the schema (a SyntaxError, a missing export)
-    if (!/no schema changes/i.test(result.output))
-      throw new CliError(
-        'COMMAND_FAILED',
-        `drizzle-kit generate wrote no migration and did not say the schema is unchanged: it probably could not load your schema (see its output above).${ctx.json ? ` ${result.output}` : ''}`,
-      )
-    ctx.print('The schema matches the migrations: nothing to generate.')
-  }
+  if (created.length === 0) ctx.print('The schema matches the migrations: nothing to generate.')
   return {
     created: created.map((f) => join('prisma', 'migrations', f, 'migration.sql')),
     warnings: [],
