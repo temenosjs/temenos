@@ -6,6 +6,10 @@ This page covers the workspace, calls between services, service tokens, internal
 events and commands over a broker, sagas, the gateway, testing, moving a module out of an app and
 deploying the system.
 
+New to services? [Microservices from the start](/guides/microservices-start) explains the ideas in
+plain words, and [Example: a library system of services](/guides/example-system) builds a whole
+system step by step.
+
 ## The workspace
 
 A system is one repository with a folder per service and a `temenos.workspace.ts` at its root:
