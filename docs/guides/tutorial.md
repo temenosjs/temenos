@@ -1,6 +1,6 @@
 # Your first API
 
-You will build a small library API in about half an hour: a list of books anyone can read, an admin who adds books, and members who borrow them. You will use typed errors, validation, roles, a test, the API reference and a typed client.
+This is part 1 of 2. You will build a small library API in about half an hour: a list of books anyone can read, an admin who adds books, and members who borrow them. You will use typed errors, validation, roles, a test, the API reference and a typed client.
 
 Before you start, create an app as in [Install Temenos](/guides/installation), with a JWT login and no database so there is nothing else to set up:
 
@@ -108,11 +108,15 @@ bunx tmn routes     # who may call each route
 bunx tmn doctor     # the module rules, then boots the app
 ```
 
+## Next: part 2
+
+[Part 2](/guides/tutorial-2) takes this same app to production. The books go into Postgres, borrowing gets its own error code, members sign up and log in with a password, and the app is built and deployed.
+
 ## Where to go next
 
 | You want to | Read |
 |---|---|
-| Store the books in Postgres | [Database](/guides/database) and [Resources](/guides/resource) |
+| Store the books in Postgres, log in for real and deploy | [Your first API, part 2](/guides/tutorial-2) |
 | Give a rule its own error code | [Errors](/guides/errors) |
 | Log people in | [Authentication](/guides/auth) |
 | Send an email when a book is borrowed | [Mail](/guides/mail) and [Events](/guides/events) |
@@ -121,6 +125,7 @@ bunx tmn doctor     # the module rules, then boots the app
 
 ## Related
 
+- [Your first API, part 2](/guides/tutorial-2)
 - [Project structure](/guides/project-structure)
 - [Routes](/guides/routes)
 - [Test your routes](/guides/testing)
