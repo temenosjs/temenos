@@ -67,12 +67,14 @@ export async function prepareDatabases(
   service: string,
   dir: string,
   shared: Record<string, string>,
+  /** The shell's variables, which win over the files (`tmn`'s own environment by default). */
+  shell: Record<string, string | undefined> = process.env,
 ): Promise<PreparedService> {
   const env: Record<string, string> = {}
   for (const { values } of (await readDotenvFiles(dir, 'development')).reverse())
     Object.assign(env, values)
   for (const [key, value] of Object.entries(shared)) env[key] = value
-  for (const [key, value] of Object.entries(process.env)) if (value && key in env) env[key] = value
+  for (const [key, value] of Object.entries(shell)) if (value && key in env) env[key] = value
   const test: Record<string, string> = {}
   for (const { values } of (await readDotenvFiles(dir, 'test')).reverse())
     Object.assign(test, values)

@@ -122,7 +122,8 @@ describe('a service run on its own', () => {
     )
     try {
       const values = await systemDefaults(dir, 'development')
-      expect(values.SERVICE_SECRET).toMatch(/\S{32,}/) // the empty one does not hide the system's
+      // the empty one does not hide the system's (unless another suite set it in this process's shell)
+      if (!process.env.SERVICE_SECRET) expect(values.SERVICE_SECRET).toMatch(/\S{32,}/)
       expect(values.BROKER_DATABASE_URL).toBeUndefined() // the service's own wins
       expect(values.LOANS_URL).toBe('http://localhost:3001')
       expect(values.SERVICE_NAME).toBe('loans')
@@ -170,14 +171,27 @@ describe('tmn dev --all setup', () => {
       const dir = join(system, 'services/loans')
       await writeFile(join(dir, '.env'), `DATABASE_URL=${at('setup_loans')}\n`)
       await writeFile(join(dir, '.env.test'), `DATABASE_URL=${at('setup_loans_test')}\n`)
-      const first = await prepareDatabases('loans', dir, {
-        BROKER_DATABASE_URL: at('setup_broker'),
+      const first = await prepareDatabases(
+        'loans',
+        dir,
+        {
+          BROKER_DATABASE_URL: at('setup_broker'),
+        },
+        {},
+      )
+      // the shell of the test run (other suites set DATABASE_URL) is left out: {}
+      expect({ created: first.created.sort(), notes: first.notes }).toMatchObject({
+        created: [...names].sort(),
       })
-      expect(first.created.sort()).toEqual([...names].sort())
       expect(first.notes.join(' ')).toContain("run 'tmn db generate'")
-      const again = await prepareDatabases('loans', dir, {
-        BROKER_DATABASE_URL: at('setup_broker'),
-      })
+      const again = await prepareDatabases(
+        'loans',
+        dir,
+        {
+          BROKER_DATABASE_URL: at('setup_broker'),
+        },
+        {},
+      )
       expect(again.created).toEqual([])
       expect(await ensurePostgresDatabase(at('postgres'), 'setup_loans')).toBe(false)
     } finally {
