@@ -10,6 +10,11 @@ export interface BullMqOptions {
   prefix?: string
   /** Jobs one worker runs at the same time, per job name. Default 5. */
   concurrency?: number
+  /**
+   * `false`: this app adds jobs but never runs them, so another app (a worker) does the work. The
+   * jobs must still be added with `.use()`. Default `true`.
+   */
+  process?: boolean
 }
 
 interface Booted {
@@ -37,7 +42,9 @@ const idOf = (key: string) => `k-${key.replaceAll('%', '%25').replaceAll(':', '%
  * instance of the app. Add it before the modules that define jobs.
  *
  * BullMQ opens its own Redis connections (it needs blocking ones), so it does not share the
- * `redis()` cache plugin's. A job's `key` is its id: while a job with that key exists (waiting, delayed
+ * `redis()` cache plugin's. With `process: false` the app adds jobs and runs none of them, so a
+ * separate worker app (with the same jobs and `process` left on) does the work. A job's `key` is
+ * its id: while a job with that key exists (waiting, delayed
  * or running) another `queue.add` with the same key is ignored, and `queue.cancel(key)` removes it.
  *
  * @example
@@ -54,6 +61,7 @@ export const bullmq = definePlugin({
     url: t.Optional(t.String({ minLength: 1 })),
     prefix: t.String({ default: 'bull', minLength: 1 }),
     concurrency: t.Number({ default: 5, minimum: 1 }),
+    process: t.Boolean({ default: true }),
   }),
   env: { REDIS_URL: t.Optional(t.String({ minLength: 1 })) },
   setup: ({ provide, options, env, logger, app }) => {
@@ -103,6 +111,9 @@ export const bullmq = definePlugin({
         })
       },
       async process(job, handler) {
+        queueFor(job) // so `cancel` can find the jobs of every name this process works on
+        // an app that only adds jobs starts no worker; another app runs them
+        if (!options.process) return
         const worker = new Worker<Stored>(
           job,
           async (item) => {
@@ -112,7 +123,6 @@ export const bullmq = definePlugin({
         )
         worker.on('error', (error) => logger.error('bullmq worker error', { err: error }))
         state.workers.push(worker)
-        queueFor(job) // so `cancel` can find the jobs of every name this process works on
         await worker.waitUntilReady()
       },
       async schedule(job, cron, { timezone } = {}) {

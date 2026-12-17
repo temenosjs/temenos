@@ -26,10 +26,10 @@ const until = async (check: () => boolean, ms = 8000) => {
 }
 
 /** An app with BullMQ, one job and a route that adds it, started for real so workers run. */
-function start(handler: (payload: { n: number }) => unknown) {
+function start(handler: (payload: { n: number }) => unknown, process = true) {
   const work = job('count', handler)
   const app = createApp(quiet)
-    .use(bullmq({ url: URL, prefix: PREFIX }))
+    .use(bullmq({ url: URL, prefix: PREFIX, process }))
     .use(work)
     .post('/add', async ({ query }) => {
       const q = query as Record<string, string>
@@ -75,6 +75,21 @@ describe.skipIf(!reachable)('@temenosjs/bullmq on Redis', () => {
     expect(await until(() => seen.length >= 3)).toBe(true)
     await Bun.sleep(500)
     expect(seen.sort()).toEqual([1, 2, 3])
+  })
+
+  it('adds jobs without running them with process: false, for a worker app to run', async () => {
+    const onApi: number[] = []
+    const onWorker: number[] = []
+    const api = start((p) => void onApi.push(p.n), false)
+    await api.post('/add?n=1')
+    await api.post('/add?n=2')
+    await Bun.sleep(500)
+    expect(onApi).toEqual([])
+    const worker = start((p) => void onWorker.push(p.n))
+    await worker.post('/add?n=3') // starts the worker app
+    expect(await until(() => onWorker.length >= 3)).toBe(true)
+    expect(onWorker.sort()).toEqual([1, 2, 3])
+    expect(onApi).toEqual([])
   })
 
   it('ignores a second add while a job with the same key exists', async () => {

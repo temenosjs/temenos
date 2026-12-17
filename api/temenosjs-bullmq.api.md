@@ -12,6 +12,7 @@ export const bullmq: (options?: Partial<{
     url?: string;
     prefix: string;
     concurrency: number;
+    process: boolean;
 }> | undefined) => default_2<"", {
 decorator: {};
 store: {};
@@ -47,6 +48,7 @@ response: {};
 export interface BullMqOptions {
     concurrency?: number;
     prefix?: string;
+    process?: boolean;
     url?: string;
 }
 

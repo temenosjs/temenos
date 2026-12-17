@@ -90,8 +90,12 @@ connection pool and creates its tables in its own schema (`pgboss`) when the app
 ```ts
 import { bullmq } from '@temenosjs/bullmq'
 
-app.use(bullmq()) // REDIS_URL; or bullmq({ url, prefix, concurrency })
+app.use(bullmq()) // REDIS_URL; or bullmq({ url, prefix, concurrency, process })
 ```
+
+To run jobs in a separate worker, give the API `bullmq({ process: false })`: it adds jobs and runs
+none. The worker is another app with the same jobs `.use()`d and `bullmq()` as usual; it runs every
+job the API adds. Both need the same `prefix`.
 
 BullMQ opens its own Redis connections (it needs blocking ones), so it does not share the `redis()`
 cache plugin's. A job's `key` is its id: while a job with that key exists (waiting, delayed or
