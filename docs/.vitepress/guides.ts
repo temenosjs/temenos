@@ -4,7 +4,10 @@ export const GROUPS: { text: string; pages: string[] }[] = [
     text: 'Get started',
     pages: [
       'installation',
+      'start',
+      'setup',
       'tutorial',
+      'tutorial-2',
       'project-structure',
       'build-with-ai',
       'create-app',
@@ -12,6 +15,17 @@ export const GROUPS: { text: string; pages: string[] }[] = [
       'devtools',
       'plugins',
       'write-a-plugin',
+    ],
+  },
+  {
+    text: 'Paths',
+    pages: [
+      'path-api',
+      'path-saas',
+      'path-ai',
+      'path-background',
+      'path-integrations',
+      'path-services',
     ],
   },
   {
@@ -93,6 +107,16 @@ export const GROUPS: { text: string; pages: string[] }[] = [
 /** A shorter name for the sidebar, where a guide's title is too long to fit on one line. */
 export const SIDEBAR_LABELS: Record<string, string> = {
   installation: 'Installation',
+  start: 'What are you building?',
+  setup: 'Choose your setup',
+  tutorial: 'Your first API',
+  'tutorial-2': 'Your first API, part 2',
+  'path-api': 'An API for an app',
+  'path-saas': 'A SaaS backend',
+  'path-ai': 'An AI feature',
+  'path-background': 'Jobs, schedules, events',
+  'path-integrations': 'Webhooks, integrations',
+  'path-services': 'A system of services',
   'build-with-ai': 'Build with an AI agent',
   'write-a-plugin': 'Write a plugin',
   'request-context': 'The current user',

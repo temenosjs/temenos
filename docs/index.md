@@ -21,7 +21,7 @@ aside: false
 <div class="home-start">
 <a class="home-button primary" href="./guides/installation">Get started <IconArrowRight class="t-icon t-arrow" aria-hidden="true" /></a>
 <a class="home-button" href="./guides/tutorial">Build your first API</a>
-<a class="home-button" href="./guides/examples">See examples</a>
+<a class="home-button" href="./guides/start">What are you building?</a>
 </div>
 <InstallBox command="bunx temenos new library-api" />
 <HomeFacts />
@@ -51,6 +51,13 @@ aside: false
 <p class="home-caption">One module is four files, the same four in every app.</p>
 </div>
 </div>
+</section>
+
+<section class="home-section">
+<p class="eyebrow">Start from your goal</p>
+<h2>What are you building?</h2>
+<p class="home-sub">Each path gives you the command that creates the app, the plugins to add, the guides to read in order and a finished example. Not sure which plugins you need? <a href="./guides/setup">Choose your setup</a> prints the commands.</p>
+<div class="home-paths"><PathChooser /></div>
 </section>
 
 <section class="home-section">

@@ -9,8 +9,18 @@ Home                         one-screen pitch: what Temenos is, 15-line code sam
 
 Get started
   Installation               requirements (Bun version), `bunx temenos new`, what was created
+  What are you building?     (start) one card per path; links every path-* page
+  Choose your setup          (setup) builder that prints `tmn new` + `tmn add` commands
   Your first API (tutorial)  build a small API in ~30 min: one resource, one module with a rule,
                              typed errors, auth, a test, docs at /docs, Eden client
+  Your first API, part 2     (tutorial-2) the same app on Postgres, own error code, sign-up and
+                             login, seed, rollback tests, deploy
+
+Paths (path-*, one per goal: create command, plugins, guides in order, example, before you ship)
+  api · saas · ai · background · integrations · services
+  The cards and the builder read docs/.vitepress/theme/start.ts; docs/scripts/start.test.ts runs
+  every `bunx temenos new` and `tmn add` on these pages against the real CLI. A new `tmn new`
+  choice or plugin goes there too.
   Project structure          the folders and the 4-file module rule
   Build with AI              using the AI kit: AGENTS.md, skills, llms.txt, tmn mcp; prompts that
                              work; works with Claude, Codex, Cursor, others
