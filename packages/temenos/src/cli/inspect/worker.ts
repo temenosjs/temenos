@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { launchEnv } from '../dotenv'
 import { CliError } from '../errors'
+import { systemDefaults } from '../workspace'
 
 const MARK = '\u0001tmn'
 
@@ -51,6 +52,8 @@ export async function inspectApp<T extends Record<string, unknown>>(
   env: Record<string, string> = {},
 ): Promise<T> {
   const base = await launchEnv(root)
+  // a service of a system also gets the system's settings, as under tmn dev --all
+  const system = await systemDefaults(root)
   const child = Bun.spawn(
     [process.execPath, findWorker(), mode, appFile, ...(extra ? [extra] : [])],
     {
@@ -58,7 +61,7 @@ export async function inspectApp<T extends Record<string, unknown>>(
       stdin: 'ignore',
       stdout: 'pipe',
       stderr: 'pipe',
-      env: { ...base, ...env, LOG_LEVEL: process.env.LOG_LEVEL ?? 'silent' },
+      env: { ...base, ...system, ...env, LOG_LEVEL: process.env.LOG_LEVEL ?? 'silent' },
     },
   )
   const timer = setTimeout(() => child.kill(), 60_000)

@@ -175,6 +175,13 @@ export interface CreateAppOptions {
 export interface ServiceIdentity {
   /** The service's name, as in `temenos.workspace.ts`: `'loans'`. */
   name: string
+  /**
+   * The most messages from the broker (events and commands) one instance handles at once, across
+   * all of them. Each holds a database connection while it runs, so the default, 5, leaves most of
+   * a default pool (10) to requests. Raise it with the pool, or for handlers that mostly wait on
+   * other services.
+   */
+  concurrency?: number
 }
 
 /** The options after defaults and validation. */
@@ -207,7 +214,7 @@ export interface AppConfig {
     trustProxy: number
   }>
   /** `name` is `undefined` for an app that is not one of a system's services. */
-  readonly service: Readonly<{ name: string | undefined }>
+  readonly service: Readonly<{ name: string | undefined; concurrency: number }>
 }
 
 const DEFAULT_CONFIG: AppConfig = {
@@ -228,7 +235,7 @@ const DEFAULT_CONFIG: AppConfig = {
     rateLimit: { max: 300, windowMs: 60_000, by: 'ip' },
     trustProxy: 0,
   },
-  service: { name: undefined },
+  service: { name: undefined, concurrency: 5 },
 }
 
 const DAY = 86_400
@@ -448,13 +455,19 @@ export function resolveConfig(options: CreateAppOptions = {}): AppConfig {
 }
 
 function resolveService(options: ServiceIdentity | undefined): AppConfig['service'] {
+  const concurrency = options?.concurrency ?? DEFAULT_CONFIG.service.concurrency
+  if (!Number.isInteger(concurrency) || concurrency < 1) {
+    throw new TemenosConfigError(
+      `createApp({ service: { concurrency } }): a whole number of messages, 1 or more, got ${String(concurrency)}.`,
+    )
+  }
   if (options !== undefined) {
     assertServiceName(options?.name, 'createApp({ service: { name } })')
-    return { name: options.name }
+    return { name: options.name, concurrency }
   }
   const name = process.env.SERVICE_NAME || undefined
   if (name !== undefined) assertServiceName(name, 'The SERVICE_NAME environment variable')
-  return { name }
+  return { name, concurrency }
 }
 
 const configs = new WeakMap<object, AppConfig>()

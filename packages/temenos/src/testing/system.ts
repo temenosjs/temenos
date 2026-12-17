@@ -39,7 +39,13 @@ function fastRetries(): () => void {
     backoffCapMs: 100,
     publishRetryCapMs: 50,
   })
-  Object.assign(broker, { backoffBaseMs: 5, backoffCapMs: 50, resubscribeMs: 25 })
+  Object.assign(broker, {
+    backoffBaseMs: 5,
+    backoffCapMs: 50,
+    resubscribeMs: 25,
+    pauseCheckMs: 25,
+    pausedRetryMs: 10,
+  })
   Object.assign(SAGAS, { sweepMs: 25, backoffBaseMs: 5, backoffCapMs: 20 })
   return () => {
     Object.assign(events, saved.events)

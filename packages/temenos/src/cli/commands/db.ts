@@ -73,12 +73,14 @@ async function runKit(
 ): Promise<{ exitCode: number; output: string }> {
   const root = ctx.project().root
   const script = usesPrisma(root) ? prismaCli(root) : drizzleKit(root)
+  // the output is kept (and shown as it comes, without --json): drizzle-kit can fail with exit code 0
+  const shown = !ctx.json && !forward
   const child = Bun.spawn([process.execPath, script, ...args], {
     cwd: root,
     env: process.env,
     stdin: forward && !ctx.json ? 'inherit' : 'ignore',
-    stdout: ctx.json ? 'pipe' : 'inherit',
-    stderr: ctx.json ? 'pipe' : 'inherit',
+    stdout: forward && !ctx.json ? 'inherit' : 'pipe',
+    stderr: forward && !ctx.json ? 'inherit' : 'pipe',
   })
   const handlers = forward
     ? (['SIGINT', 'SIGTERM'] as const).map((signal) => {
@@ -87,13 +89,21 @@ async function runKit(
         return [signal, handler] as const
       })
     : []
+  const collect = async (stream: unknown, echo: NodeJS.WriteStream): Promise<string> => {
+    if (!(stream instanceof ReadableStream)) return ''
+    const decoder = new TextDecoder()
+    let text = ''
+    for await (const chunk of stream as ReadableStream<Uint8Array>) {
+      if (shown) echo.write(chunk)
+      text += decoder.decode(chunk, { stream: true })
+    }
+    return text + decoder.decode()
+  }
   try {
-    const collected = ctx.json
-      ? Promise.all([
-          new Response(child.stdout as ReadableStream).text(),
-          new Response(child.stderr as ReadableStream).text(),
-        ])
-      : Promise.resolve(['', ''])
+    const collected = Promise.all([
+      collect(child.stdout, process.stdout),
+      collect(child.stderr, process.stderr),
+    ])
     const exitCode = await child.exited
     const [out, err] = await collected
     return { exitCode, output: `${out}${err}`.slice(-4000) }
@@ -178,7 +188,15 @@ async function generate(ctx: CommandContext) {
     .map((w) => ({ ...w, file: relative(root, join(folder, w.file)) }))
   for (const w of warnings)
     ctx.log(`${err.yellow('warning:')} ${err.cyan(`${w.file}:${w.line}`)} ${w.problem}`)
-  if (created.length === 0) ctx.print('The schema matches the migrations: nothing to generate.')
+  if (created.length === 0) {
+    // drizzle-kit exits 0 when it cannot load the schema (a SyntaxError, a missing export)
+    if (!/no schema changes/i.test(result.output))
+      throw new CliError(
+        'COMMAND_FAILED',
+        `drizzle-kit generate wrote no migration and did not say the schema is unchanged: it probably could not load your schema (see its output above).${ctx.json ? ` ${result.output}` : ''}`,
+      )
+    ctx.print('The schema matches the migrations: nothing to generate.')
+  }
   return { created: created.map((f) => relative(root, join(folder, f))), warnings }
 }
 

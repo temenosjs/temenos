@@ -99,7 +99,9 @@ client: make one client per service and share it.*
   in Kubernetes, the service's DNS name. No discovery system needed.
 - **Timeouts** (default 3 s), **retries** with backoff + jitter for safe methods (GET/HEAD and
   POST with `Idempotency-Key`), **circuit breaker** per target service.
-- **Propagation**: `requestId`, trace context and the acting user (as a signed claim, §7).
+- **Propagation**: `requestId`, trace context, the acting user and the tenant (as signed claims,
+  §7, ADR-121) and the time the request has left (`x-timeout-ms`, ADR-123: no call outlives its
+  request, down the whole chain).
 - **Service authentication**: a short-lived service token on every call (§7).
 - **Typed errors**: the callee's error codes are typed in `error.value.code`.
 - **Bulkhead**: max concurrent calls per target (default 100) so one slow service can't exhaust
@@ -261,6 +263,8 @@ await BorrowSaga.start({ memberId, bookId })
   (`SERVICE_SECRET_PREVIOUS` during rotation), in `x-service-token`; identity from
   `createApp({ service: { name } })` or `SERVICE_NAME`; per-service asymmetric keys are an
   additive option for M5.*
+- **Tenant propagation** (ADR-121): the tenant of the work goes in the service token (`tnt`) and in
+  a signed `temenos-tenant` message header; the callee and the consumer work for that tenant.
 - **Authorization stays with the data owner**: the service owning the data checks permissions;
   callers can't bypass it.
 - **Broker security**: per-service broker credentials, publish/subscribe permissions limited to
@@ -305,8 +309,10 @@ createApp()
 - **Dead-letter queue**: `tmn dlq list|show|retry|discard`; alerts via metrics.
 - **Replay**: `tmn replay <event> --since <time> --to <service>` rebuilds read models
   (needs broker retention; Postgres broker keeps 7 days by default).
-- **Backpressure**: per-consumer `prefetch` and concurrency limits; consumers pause when the
-  service's DB pool is saturated.
+- **Backpressure** (ADR-123): at most `createApp({ service: { concurrency } })` messages (default 5)
+  per instance across all subscriptions, prefetch never above it; while the service's database
+  does not answer, the instance closes its subscriptions instead of dead-lettering messages, and
+  subscribes again once it answers.
 - **Graceful shutdown**: stop taking HTTP and new messages, finish in-flight work, flush the
   outbox relay, then close plugins.
 - **Failure defaults**: broker down → outbox keeps writing (nothing lost), relay retries;
@@ -321,8 +327,9 @@ tmn dev loans catalog      # only some services; others proxied or stubbed
 
 - One terminal with logs from all services, colored and prefixed by service, filterable by
   `requestId`/`traceId`.
-- Infra via generated `infra/compose.yml`: Postgres (one database per service in one
-  container), the chosen broker, Redis if used, a local tracing UI.
+- Infra for development: `tmn new system` writes `compose.yml` (Postgres, NATS when chosen) and a
+  `.env` with the secret and broker address; `tmn dev --all` creates each service's local databases
+  and applies migrations first (ADR-122). `infra/compose.yml` from `tmn gen infra` is for deploys.
 - `broker: 'postgres'` works locally with no extra container.
 - Inspecting messages, DLQ and sagas locally is done with `tmn dlq`, `tmn sagas` and the local
   tracing UI. A devtools UI is not part of 1.x (see §17); `@temenosjs/devtools` could host one later (`design/DEVTOOLS.md` §6).

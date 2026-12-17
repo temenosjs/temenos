@@ -23,7 +23,8 @@ service. Say so before splitting.
 
 | The user wants… | Do |
 |---|---|
-| A new service | `tmn gen service <name>` (same flags as `tmn new`), then `bun install` |
+| A new system | `tmn new system <folder>` (`--broker nats` for NATS), then `docker compose up -d` for its development Postgres |
+| A new service | `tmn gen service <name>` (same flags as `tmn new`; it adds the broker, the outbox/inbox/saga tables and the contracts package), then `bun install` and `tmn db generate` in the service |
 | Data another service owns | `service<App>('<name>')` from `temenos/services`, with `import type { App }` from that service's package; an `internal: true` route on the other side if only services may call it |
 | To tell other services something happened | an `event(...)` with `{ version: 1 }` in `packages/contracts`, `emit` it inside the `transaction()` that writes the data, `on(...)` in each reacting service |
 | To ask one service to do something, without waiting | a `command(...)` with `{ owner, version: 1 }` in `packages/contracts`, `send(...)` from anywhere, one `handle(...)` in the owner |
@@ -43,6 +44,10 @@ service. Say so before splitting.
   Add `inbox: inboxTable()` and `outbox: outboxTable()` to `drizzle(db, { ... })` in every service.
 - Only add `ordered: true` to an event when a consumer needs one thing's messages in order.
 - Every service needs `createApp({ service: { name } })` and the same `SERVICE_SECRET`.
+- The tenant (`createApp({ tenant })`) travels with calls and messages on its own: never put it in
+  a contract's payload to pass it along, and do not resolve it again in a service behind the gateway.
+- A flood of messages is limited per instance by `service: { concurrency }` (default 5): raise it
+  with the database pool, never above it. A call inside a request gets only the request's time left.
 - Personal data in a contract: `t.String({ encrypt: true })` or `{ pii: true }`.
 - Data moves between databases are planned and run by a person, never by you: `tmn extract`
   writes the plan in `EXTRACTED.md`; show it to the user.
@@ -61,8 +66,11 @@ service. Say so before splitting.
 
 ## 6. Run and deploy
 
-- Locally: `tmn dev --all` (every service, one log; `--grep <requestId>` follows one request).
-- Inspect: `tmn dlq list`, `tmn sagas list`, `/metrics` of each service.
+- Locally: `tmn dev --all` (creates missing local databases and applies migrations, then runs every
+  service with one log; `--grep <requestId>` follows one request). Run `tmn` commands such as
+  `tmn sagas list` inside a service folder: they get the system's `.env` there.
+- Inspect: `tmn dlq list`, `tmn sagas list`, `/metrics` of each service (`temenos_messaging_paused`
+  is 1 while a service waits for its database).
 - Build: `tmn build --all` (or `--binary`).
 - Compose: `tmn gen infra --target compose` writes `infra/compose.yml` (each service, its
   migration job, Postgres with a database per service, the broker), `infra/service.Dockerfile`

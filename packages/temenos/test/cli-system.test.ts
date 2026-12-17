@@ -10,7 +10,7 @@ import { freePort, GENERATED, linkToRepo, read, tmn, waitForServer } from './hel
 // biome-ignore lint/suspicious/noExplicitAny: tests read arbitrary JSON
 type Json = any
 const CLI = join(import.meta.dir, '../src/cli/bin.ts')
-const BARE = ['--database', 'none', '--auth', 'none', '--queue', 'none', '--yes']
+const BARE = ['--database', 'none', '--auth', 'none', '--queue', 'none', '--no-broker', '--yes']
 const json = async (cwd: string, ...args: string[]) =>
   JSON.parse((await tmn([...args, '--json'], { cwd })).out) as Json
 
@@ -173,6 +173,8 @@ export const loanRoutes = routes('/loans', { public: true }).get('/book/:id', as
   })
 
   it('tmn dev --all runs every service with one prefixed log, and loans reaches catalog', async () => {
+    // without the .env tmn new system wrote, dev --all makes a secret for the run
+    await rm(join(system, '.env'), { force: true })
     const child = Bun.spawn(['bun', CLI, 'dev', '--all', '--cwd', system], {
       stdout: 'pipe',
       stderr: 'pipe',

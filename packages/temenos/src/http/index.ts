@@ -119,6 +119,10 @@ export async function send(
   base?: string,
   errorBodyLimit = BODY_LIMIT_IN_ERROR,
   fetcher: typeof fetch = globalThis.fetch,
+  /** Epoch ms after which no try starts and none runs on: the caller's request deadline (ADR-123). */
+  deadline?: number,
+  /** Header that tells the callee how much time is left (sent only with a `deadline`). */
+  budgetHeader?: string,
 ): Promise<HttpResponse> {
   if (options.json !== undefined && options.body !== undefined) {
     throw new TemenosConfigError('http: pass json or body, not both.')
@@ -150,6 +154,17 @@ export async function send(
     let wait = 0
     let response: Response | undefined
     let bytes = new Uint8Array()
+    const left = deadline === undefined ? Number.POSITIVE_INFINITY : deadline - Date.now()
+    if (left <= 0) {
+      // the request this call is for has run out of time: nobody waits for the answer
+      throw new HttpError({
+        reason: 'timeout',
+        method,
+        url: shown,
+        cause: new Error('no time left before the request deadline'),
+      })
+    }
+    const limit = Math.min(timeout, left)
     try {
       // one span per try, so a retry shows up as its own step; the trace continues in the callee
       response = await traced(
@@ -165,11 +180,13 @@ export async function send(
         async (span) => {
           const sent = new Headers(headers)
           injectTrace(sent)
+          if (budgetHeader && Number.isFinite(left))
+            sent.set(budgetHeader, String(Math.floor(left)))
           const answer = await fetcher(target, {
             method,
             headers: sent,
             ...(body !== undefined && { body }),
-            signal: AbortSignal.timeout(timeout),
+            signal: AbortSignal.timeout(limit),
             redirect: 'follow',
           })
           bytes = new Uint8Array(await answer.arrayBuffer())
@@ -217,6 +234,8 @@ export async function send(
     if (!retryable || attempt >= attempts) throw failure
     const backoff = Math.min(maxDelay, baseDelay * 2 ** (attempt - 1)) * (0.5 + Math.random() / 2)
     const pause = Math.min(maxDelay, Math.max(backoff, wait))
+    // no retry that could only start after the deadline
+    if (deadline !== undefined && Date.now() + pause >= deadline) throw failure
     logger.warn('http call failed, retrying', {
       method,
       url: shown,

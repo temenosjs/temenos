@@ -70,3 +70,10 @@ plain identifier. Both options can be used together.
 
 Row-level security and schema per tenant are Postgres only; MySQL and SQLite apps keep `currentTenant()` and write
 their own `where`.
+
+## Across services
+
+In a [system of services](./microservices.md#the-tenant-travels-too) the tenant goes with every
+`service()` call and every event and command, signed with `SERVICE_SECRET`: the other service works
+for the same tenant without resolving it again. Behind the gateway, only the gateway needs
+`createApp({ tenant })`.

@@ -275,6 +275,8 @@ async function planAdd(ctx: CommandContext, spec: PluginSpec): Promise<PluginPla
       validation: 'typebox',
       docs: 'yes',
       redis: 'no',
+      service: 'no',
+      broker: 'none',
     }
     for (const folder of spec.templates) {
       for (const file of await readTemplate(
@@ -453,6 +455,8 @@ async function planRemove(ctx: CommandContext, spec: PluginSpec): Promise<Plugin
         validation: 'typebox',
         docs: 'yes',
         redis: 'no',
+        service: 'no',
+        broker: 'none',
         name: 'app',
         title: 'app',
         dbname: 'app',

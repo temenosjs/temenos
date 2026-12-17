@@ -28,8 +28,9 @@ source, so others can import its `App` type without a build step:
 has its own folder inside the workspace and its own port. `broker` (`'postgres'` by default, or
 `'nats'`) is read by the messaging support that comes later.
 
-Start one with the CLI: `tmn new system library-system`, then `tmn gen service catalog` for each
-service, `bun install` at the root, and `tmn dev --all` to run them all with one log. See
+Start one with the CLI: `tmn new system library-system`, `docker compose up -d` for its development
+Postgres, then `tmn gen service catalog` for each service, `bun install` at the root, and
+`tmn dev --all` to create the databases, apply the migrations and run every service with one log. See
 [the CLI guide](./cli.md#a-system-of-services-tmn-new-system-tmn-gen-service-tmn-dev-all-tmn-doctor-system-tmn-build-all).
 
 ## A service is an app with a name
@@ -76,10 +77,17 @@ without an address fails with that message.
 | Retries | `GET`, `HEAD`, `PUT`, `DELETE`; `POST`/`PATCH` only with an `Idempotency-Key` header; on a network failure, a timeout, `408`, `429`, `502`, `503`, `504`; 3 tries | `retry` (`false` or `{ attempts, delay, maxDelay }`) |
 | Circuit breaker | Opens after 5 failures in 30 s, for 15 s. A `4xx` answer is not a failure | `breaker` (`false` or `{ failures, within, resetAfter }`) |
 | Bulkhead | At most 100 calls in flight from this process | `bulkhead` |
-| Forwarded | `x-request-id`, the trace (`traceparent`), a service token with the current user | |
+| Deadline | Inside a request, no try runs past the request's own deadline (30 s, or the route's `timeout`), and no retry starts after it | |
+| Forwarded | `x-request-id`, the trace (`traceparent`), a service token with the current user and tenant, the time left as `x-timeout-ms` | |
 
 The breaker and the bulkhead belong to the client, which is why each service gets one shared
 client.
+
+The deadline travels down the chain. A route with `timeout: '2s'` that calls `loans`, which calls
+`catalog`, gives `loans` what is left of the 2 seconds, and `loans` gives `catalog` what is left of
+that: each service's request deadline is no later than its caller's. When the end client has given
+up, nobody down the chain keeps working or retrying for it; the call answers `504 SERVICE_TIMEOUT` at
+once. Calls made outside a request (a listener, a saga step, a job) have only their own timeout.
 
 ### When there is no answer
 
@@ -154,6 +162,20 @@ A message carries the user the work was done for. With `SERVICE_SECRET` set, the
 same as a call between services. Without it, or when the signature does not check, only the user
 id is known. The user is stored with the message, so keep the user object small: the id, roles and
 tenant, not the email address.
+
+### The tenant travels too
+
+In a multi-tenant system (`createApp({ tenant })`, see [multi-tenancy](./multi-tenancy.md)), the
+tenant of the work goes with every call and message, signed like the user: in the service token of a
+`service()` call, and in a `temenos-tenant` header of each event and command. The other service runs
+the call or the listener for that tenant, so `currentTenant()` answers it, and row-level security or
+the tenant's schema apply in its transactions as they do in the first service. A service behind the
+gateway needs no tenant resolver of its own: the gateway finds the tenant once and passes it on.
+
+The caller's tenant wins over the callee's own resolver, so a header naming another tenant cannot
+change it. A message whose tenant does not check against `SERVICE_SECRET` goes to the dead-letter
+queue instead of running for no tenant (or the wrong one). Without `SERVICE_SECRET` the tenant
+travels unsigned.
 
 ### Who may publish what
 
@@ -312,6 +334,22 @@ needs nothing but a Postgres database that every service reaches, for small syst
 development. Add one to every service with `tmn add nats` or `tmn add broker-postgres`; switching
 changes that one line, never a handler.
 
+### How much an instance takes at once
+
+One instance handles at most 5 messages at once, across all its events and commands, because each
+holds a database connection while it runs and requests need the rest of the pool (10 by default).
+Raise it with the pool, or for handlers that mostly wait on other services:
+
+```ts
+createApp({ service: { name: 'notifications', concurrency: 20 } })
+```
+
+When the database stops answering, a failing listener does not burn its 5 tries on the outage: the
+instance stops taking messages (its subscriptions close and the messages wait in the broker), checks
+the database every 2 seconds, and takes messages again once it answers. The message that found the
+outage is delivered again later. A listener that fails while the database answers is retried and
+dead-lettered as before.
+
 ### Dead letters
 
 ```bash
@@ -329,6 +367,11 @@ With `ops: { metrics: true }`, `/metrics` reports:
 | `temenos_consumer_pending{topic}`, `temenos_consumer_lag_seconds{topic}` | Messages waiting for this service on the broker: rising means it handles them slower than they arrive (NATS reports 0 for the age) |
 | `temenos_messages_published_total{topic}`, `temenos_messages_handled_total{topic,outcome}` | What this instance published and handled (`ack`, `retry`, `dead`) |
 | `temenos_dead_letters{service}` | Messages this service gave up on: alert when above zero |
+| `temenos_messages_in_progress` | Messages this instance is handling now: at its `concurrency` for long means it is the bottleneck |
+| `temenos_messaging_paused` | `1` while this instance takes no messages because its database does not answer |
+
+Each handled message also logs one line, `message handled`, with its topic, id, sending service,
+attempt and duration, so `tmn dev --all` shows the flow across services.
 
 ## Commands
 

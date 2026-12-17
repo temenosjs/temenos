@@ -153,6 +153,9 @@ const PATHS = {
   '@temenosjs/azure-blob': 'plugins/azure-blob/src/index.ts',
   '@temenosjs/sentry': 'plugins/sentry/src/index.ts',
   '@temenosjs/devtools': 'plugins/devtools/src/index.ts',
+  '@temenosjs/broker-postgres': 'plugins/broker-postgres/src/index.ts',
+  '@temenosjs/nats': 'plugins/nats/src/index.ts',
+  '@temenosjs/gateway': 'plugins/gateway/src/index.ts',
 }
 
 /** Points a generated app at this repository's sources instead of the npm packages (not published yet). */

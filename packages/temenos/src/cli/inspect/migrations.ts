@@ -78,14 +78,22 @@ export async function scanMigrations(
         ? [...text.matchAll(/CREATE\s+TABLE\s+[`"]?__new_(\w+)/gi)].map((m) => m[1])
         : [],
     )
+    // an index on a table the same migration creates builds on an empty table: nothing to block
+    const created = new Set(
+      [...text.matchAll(/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:"?\w+"?\.)?"?(\w+)"?/gi)].map(
+        (m) => m[1],
+      ),
+    )
     text.split('\n').forEach((line, i) => {
       if (line.trimStart().startsWith('--')) return
+      const indexed = /\bINDEX\b[^;]*?\bON\s+(?:"?\w+"?\.)?"?(\w+)"?/i.exec(line)?.[1]
       const dropped = /\bDROP\s+TABLE\s+[`"]?(\w+)/i.exec(line)?.[1]
       const renamedNew = /\bRENAME\s+TO\b/i.test(line) && /__new_/.test(line)
       for (const rule of RULES[dialect]) {
         if (!rule.test.test(line)) continue
         if (dropped && rebuilt.has(dropped) && rule.problem.startsWith('drops a table')) continue
         if (renamedNew && rule.problem.startsWith('renames')) continue
+        if (indexed && created.has(indexed) && rule.problem.startsWith('creates an index')) continue
         out.push({ file, line: i + 1, problem: rule.problem })
       }
     })

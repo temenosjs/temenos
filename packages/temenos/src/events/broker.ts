@@ -18,11 +18,15 @@ import {
 import { getProvider, type Registry, warnOnce } from '../plugins/registry'
 import { runBound } from '../plugins/run-bound'
 import {
+  MESSAGE_TENANT_HEADER,
   MESSAGE_USER_HEADER,
   serviceSecrets,
+  signMessageTenant,
   signMessageUser,
+  verifyMessageTenant,
   verifyMessageUser,
 } from '../services/token'
+import { TENANT_ID } from '../tenant/validate'
 import { injectTrace, traced } from '../tracing'
 import { eventsOf, type Listener, startRelay } from './engine'
 import { type EventDefinition, encryptedFields } from './index'
@@ -55,6 +59,12 @@ export const BROKER = {
    * instance (renewed at each failure); past it, another instance is taken to have published it.
    */
   orderHoldMs: 120_000,
+  /** While the database does not answer, how often an instance checks it again (ADR-123). */
+  pauseCheckMs: 2_000,
+  /** When a message that failed because the database was down is delivered again. */
+  pausedRetryMs: 5_000,
+  /** How long the database has to answer the check before it counts as down. */
+  pingTimeoutMs: 2_000,
 } as const
 
 /** The outbox name of a message waiting to be published (its payload is the whole envelope). */
@@ -95,6 +105,11 @@ interface BrokerState {
   readonly orderSlots: Map<string, OrderSlot>
   /** Ordered messages whose publish failed, per topic and key: later ones of the key wait for them. */
   readonly unpublished: Map<string, Map<string, { occurredAt: string; until: number }>>
+  /** Messages being handled now, and the ones waiting for a free place (ADR-123). */
+  active: number
+  readonly waiting: Array<() => void>
+  /** Set while the database does not answer: subscriptions are closed until it does. */
+  pauseTimer: ReturnType<typeof setInterval> | undefined
 }
 
 /** A message's place in the publishing order of its key. */
@@ -122,6 +137,9 @@ function brokerStateOf(registry: Registry): BrokerState {
       orderTails: new Map(),
       orderSlots: new Map(),
       unpublished: new Map(),
+      active: 0,
+      waiting: [],
+      pauseTimer: undefined,
     }
     states.set(registry, state)
   }
@@ -299,6 +317,14 @@ export function brokerEntry(
       secret,
     )
   }
+  // so does the tenant: the consumer works for the same one (ADR-121). Without a system secret it
+  // travels unsigned, as the user's id does
+  if (context.tenantId) {
+    const tenantSecret = serviceSecrets()[0]
+    ;(message.headers as Record<string, string>)[MESSAGE_TENANT_HEADER] = tenantSecret
+      ? signMessageTenant(message.id, context.tenantId, tenantSecret)
+      : context.tenantId
+  }
   return {
     id: message.id,
     name: PUBLISH_EVENT,
@@ -335,6 +361,8 @@ export async function bindSubscriptions(registry: Registry): Promise<void> {
   const events = eventsOf(registry)
   if (!provider || events.stopped || inspecting()) return
   const state = brokerStateOf(registry)
+  // paused while the database does not answer: the pause subscribes again when it ends
+  if (state.pauseTimer) return
   hookStop(registry, state)
   ensurePublisher(registry)
   let failed = false
@@ -358,7 +386,8 @@ export async function bindSubscriptions(registry: Registry): Promise<void> {
         {
           topic,
           group,
-          prefetch: BROKER.prefetch,
+          // no subscription takes more than the instance can handle at once (ADR-123)
+          prefetch: Math.min(BROKER.prefetch, getAppConfig(registry.app).service.concurrency),
           ...(definition.orderKey === undefined ? {} : { ordered: true }),
         },
         (delivery) => consume(registry, definition, delivery),
@@ -392,8 +421,10 @@ function hookStop(registry: Registry, state: BrokerState): void {
   eventsOf(registry).beforeStop.push(async () => {
     if (state.pruneTimer) clearInterval(state.pruneTimer)
     if (state.retryTimer) clearTimeout(state.retryTimer)
+    if (state.pauseTimer) clearInterval(state.pauseTimer)
     state.pruneTimer = undefined
     state.retryTimer = undefined
+    state.pauseTimer = undefined
     const open = [...state.subscriptions.values()]
     state.subscriptions.clear()
     await Promise.allSettled(open.map((slot) => slot.subscription?.close()))
@@ -428,9 +459,84 @@ export async function consume(
   definition: EventDefinition,
   delivery: BrokerDelivery,
 ): Promise<BrokerOutcome> {
-  const outcome = await decide(registry, definition, delivery)
-  count(brokerStateOf(registry).handled, `${delivery.message.topic}\u0000${outcome.type}`)
+  const state = brokerStateOf(registry)
+  // taken before the pause closed its subscription: back to the broker, untouched
+  if (state.pauseTimer) return { type: 'retry', delayMs: BROKER.pausedRetryMs }
+  await takePlace(registry, state)
+  let outcome: BrokerOutcome
+  try {
+    outcome = await decide(registry, definition, delivery)
+  } finally {
+    state.active--
+    state.waiting.shift()?.()
+  }
+  count(state.handled, `${delivery.message.topic}\u0000${outcome.type}`)
   return outcome
+}
+
+/** Waits for one of the instance's places for messages (`createApp({ service: { concurrency } })`). */
+async function takePlace(registry: Registry, state: BrokerState): Promise<void> {
+  const limit = getAppConfig(registry.app).service.concurrency
+  while (state.active >= limit) await new Promise<void>((resolve) => state.waiting.push(resolve))
+  state.active++
+}
+
+/** `true` when the app has a database and it does not answer a ping in time. */
+async function databaseDown(registry: Registry): Promise<boolean> {
+  const database = getProvider(registry, Database)
+  if (!database) return false
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    await Promise.race([
+      database.ping(),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('no answer')), BROKER.pingTimeoutMs)
+      }),
+    ])
+    return false
+  } catch {
+    return true
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/**
+ * Stops taking messages while the database does not answer (ADR-123): the subscriptions close, so
+ * messages wait in the broker instead of failing their way to the dead-letter queue, and open
+ * again once a ping answers.
+ */
+function pauseConsuming(registry: Registry, state: BrokerState): void {
+  if (state.pauseTimer || eventsOf(registry).stopped) return
+  registry.logger.warn(
+    'the database does not answer: this instance stops taking messages until it does',
+  )
+  const open = [...state.subscriptions.values()]
+  state.subscriptions.clear()
+  // not awaited: a subscription's close waits for the handlers in progress, this one among them
+  void Promise.allSettled(open.map((slot) => slot.subscription?.close()))
+  let checking = false
+  state.pauseTimer = setInterval(async () => {
+    if (checking) return
+    checking = true
+    try {
+      if (await databaseDown(registry)) return
+      clearInterval(state.pauseTimer)
+      state.pauseTimer = undefined
+      registry.logger.info('the database answers again: taking messages')
+      await bindSubscriptions(registry).catch((error: unknown) =>
+        registry.logger.error('could not subscribe to the broker again', { err: error }),
+      )
+    } finally {
+      checking = false
+    }
+  }, BROKER.pauseCheckMs)
+  state.pauseTimer.unref?.()
+}
+
+/** `true` while this instance does not take messages because its database does not answer. */
+export function messagingPaused(registry: Registry): boolean {
+  return brokerStateOf(registry).pauseTimer !== undefined
 }
 
 const count = (map: Map<string, number>, key: string) => {
@@ -470,6 +576,16 @@ export async function renderBrokerMetrics(registry: Registry): Promise<string> {
   const provider = brokerOf(registry)
   if (!provider) return out.length > 0 ? `${out.join('\n')}\n` : ''
   const state = brokerStateOf(registry)
+  out.push(
+    '# HELP temenos_messages_in_progress Messages this instance is handling now (at most its concurrency).',
+  )
+  out.push('# TYPE temenos_messages_in_progress gauge')
+  out.push(`temenos_messages_in_progress ${state.active}`)
+  out.push(
+    '# HELP temenos_messaging_paused 1 while this instance takes no messages because its database does not answer.',
+  )
+  out.push('# TYPE temenos_messaging_paused gauge')
+  out.push(`temenos_messaging_paused ${state.pauseTimer ? 1 : 0}`)
   out.push('# HELP temenos_messages_published_total Messages this instance handed to the broker.')
   out.push('# TYPE temenos_messages_published_total counter')
   for (const [topic, n] of state.published)
@@ -540,6 +656,18 @@ function actingUser(message: BrokerMessage): { user: AuthUser | null; userId: st
   return { user: null, userId: message.actor }
 }
 
+/**
+ * The tenant a message's work runs for: its `temenos-tenant` header, checked with the system secret
+ * when there is one. `false` when the header does not check: the message must not run.
+ */
+function messageTenant(message: BrokerMessage): string | null | false {
+  const header = message.headers?.[MESSAGE_TENANT_HEADER]
+  if (typeof header !== 'string') return null
+  const secrets = serviceSecrets()
+  if (secrets.length === 0) return TENANT_ID.test(header) ? header : false
+  return verifyMessageTenant(message.id, header, secrets)
+}
+
 /** Handles one delivery and says what the broker should do with it. */
 async function decide(
   registry: Registry,
@@ -547,6 +675,7 @@ async function decide(
   delivery: BrokerDelivery,
 ): Promise<BrokerOutcome> {
   const { attempt } = delivery
+  const started = performance.now()
   const log = registry.logger.child({ requestId: delivery.message.requestId ?? undefined })
   let message = delivery.message
   if (message.headers?.[ENCRYPTED_HEADER]) {
@@ -564,6 +693,17 @@ async function decide(
       })
       return { type: 'dead', reason }
     }
+  }
+  const tenantId = messageTenant(message)
+  if (tenantId === false) {
+    // running it as no tenant (or another) could read or write the wrong tenant's data
+    const reason = 'the tenant header is not signed by this system (SERVICE_SECRET)'
+    log.error('message moved to the dead-letter queue', {
+      topic: message.topic,
+      id: message.id,
+      reason,
+    })
+    return { type: 'dead', reason }
   }
   if (!Value.Check(definition.schema, message.payload)) {
     const reason = `the payload does not match ${definition.name} v${definition.version}: ${
@@ -584,7 +724,7 @@ async function decide(
   const tracker = getProvider(registry, ErrorTracker)
   await Promise.all(
     listeners.map((listener) =>
-      runBound(registry, { requestId: message.requestId, ...actingUser(message) }, () =>
+      runBound(registry, { requestId: message.requestId, tenantId, ...actingUser(message) }, () =>
         traced(
           `consume ${message.topic}`,
           {
@@ -617,8 +757,29 @@ async function decide(
       }),
     ),
   )
-  if (failures.length === 0) return { type: 'ack' }
+  if (failures.length === 0) {
+    // one line per handled message, so the flow across services shows in the log (tmn dev --all)
+    log.info('message handled', {
+      topic: message.topic,
+      id: message.id,
+      from: message.source,
+      listeners: listeners.length,
+      attempt,
+      durationMs: Math.round(performance.now() - started),
+    })
+    return { type: 'ack' }
+  }
   const reason = failures.map((f) => `${f.key}: ${errorText(f.error)}`).join('; ')
+  // the database is down, not the message: keep it, and stop taking more until it is back
+  if (await databaseDown(registry)) {
+    log.warn('message not handled: the database does not answer; it will be delivered again', {
+      topic: message.topic,
+      id: message.id,
+      attempt,
+    })
+    pauseConsuming(registry, brokerStateOf(registry))
+    return { type: 'retry', delayMs: BROKER.pausedRetryMs }
+  }
   if (attempt >= BROKER.attempts) {
     log.error('message moved to the dead-letter queue', {
       topic: message.topic,

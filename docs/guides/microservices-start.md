@@ -170,6 +170,10 @@ export const BorrowBook = defineSaga('borrow-book', { input: BorrowInput, timeou
 | A listener throws (a bug, the mail provider is down) | The message is lost | **Retries, then dead letters.** It is retried with growing waits; after 5 tries it is parked for a person: `tmn dlq list`, `tmn dlq retry 42`. |
 | A service is down or slow | Every request hangs | **Timeouts and a circuit breaker.** A call gives up after 3 seconds; after repeated failures the breaker answers `503` at once until the service recovers. |
 | A process crashes in the middle of a saga | A copy stays reserved for ever | **Stored sagas.** Progress is saved after every step; another instance carries on, or undoes. |
+| The database of a service goes down for a minute | Every message fails 5 times and lands in the dead-letter queue | **Pause.** The service stops taking messages until its database answers again; they wait in the broker. |
+| A flood of messages arrives | Message handlers take every database connection, and requests wait | **Concurrency.** An instance handles at most 5 messages at once (`service: { concurrency }`); the rest wait in the broker. |
+| The end client gives up while a chain of calls is still running | Each service keeps working, and retrying, for nobody | **Deadlines.** Each call gets only the time its request has left, and tells the next service. |
+| One tenant's request calls another service | The other service does not know the tenant and reads the wrong rows | **The tenant travels.** It goes, signed, with every call and message. |
 | Someone calls an internal route from the internet | Anyone can ask for any member's standing | **Service tokens.** `internal: true` routes refuse calls without a valid token signed with the system's secret. The gateway never forwards to them. |
 
 Two habits are still yours:

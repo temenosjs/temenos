@@ -1,9 +1,11 @@
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import { parseSync } from 'oxc-parser'
+import { urlVariable } from '../services/names'
 import { defineWorkspace, type Workspace } from '../workspace'
 import { findWorkspaceFile, readWorkspace, WORKSPACE_FILE } from '../workspace/load'
+import { launchEnv, readDotenvFiles } from './dotenv'
 import { CliError } from './errors'
 
 interface Node {
@@ -126,4 +128,43 @@ export function addWorkspaceService(
   const after = source.slice(last.end).match(/^\s*,/)
   const at = last.end + (after ? after[0].length : 0)
   return `${source.slice(0, last.end)}${after ? '' : ','}${source.slice(last.end, at)}\n${indent}  ${entry}${source.slice(at)}`
+}
+
+/**
+ * What a service of a system gets from the system when a `tmn` command runs it on its own (`tmn db
+ * migrate`, `tmn sagas`, `tmn dev` in its folder): the root's dotenv values (`SERVICE_SECRET`,
+ * `BROKER_DATABASE_URL`), every service's `<NAME>_URL` and its `SERVICE_NAME`, as `tmn dev --all`
+ * gives them. Only keys the service's own dotenv files and the shell do not set: those win. Empty
+ * outside a system, or for a folder that is not one of its services.
+ */
+export async function systemDefaults(
+  dir: string,
+  nodeEnv: string | undefined = process.env.NODE_ENV,
+): Promise<Record<string, string>> {
+  const file = findWorkspaceFile(dir)
+  if (!file) return {}
+  const root = dirname(file)
+  let workspace: Workspace
+  try {
+    workspace = parseWorkspace(file, await readFile(file, 'utf8'))
+  } catch {
+    return {}
+  }
+  const own = Object.entries(workspace.services).find(
+    ([, service]) => resolve(root, service.path) === resolve(dir),
+  )
+  if (!own) return {}
+  const values: Record<string, string> = {}
+  for (const { values: found } of (await readDotenvFiles(root, nodeEnv)).reverse())
+    Object.assign(values, found)
+  for (const [name, service] of Object.entries(workspace.services))
+    values[urlVariable(name)] ??= `http://localhost:${service.port}`
+  values.SERVICE_NAME ??= own[0]
+  const mine = new Set<string>()
+  // an empty value (SERVICE_SECRET= copied from .env.example) does not hide the system's
+  for (const { values: found } of await readDotenvFiles(dir, nodeEnv))
+    for (const [key, value] of Object.entries(found)) if (value !== '') mine.add(key)
+  const shell = await launchEnv(dir)
+  for (const key of Object.keys(values)) if (mine.has(key) || key in shell) delete values[key]
+  return values
 }

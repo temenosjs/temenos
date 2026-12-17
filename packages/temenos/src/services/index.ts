@@ -1,7 +1,8 @@
 import { type Treaty, treaty } from '@elysiajs/eden'
 import type { AnyElysia } from 'elysia'
-import { currentUser, getContext } from '../context'
+import { currentTenant, currentUser, getContext } from '../context'
 import { type Duration, toMilliseconds } from '../duration'
+import { BUDGET_HEADER, requestDeadline } from '../elysia/timeout'
 import { TemenosConfigError } from '../errors/config-error'
 import { type HttpRetry, send } from '../http'
 import { type CircuitBreakerOptions, CircuitOpenError, circuitBreaker } from '../http/breaker'
@@ -148,7 +149,11 @@ function targetOf(name: string, options: ServiceOptions): Target {
 function tokenHeader(to: string, edge = false): string | undefined {
   const from = ownServiceName()
   const secret = serviceSecrets()[0]
-  if (from && secret) return signServiceToken({ from, to, user: currentUser(), edge }, secret)
+  if (from && secret)
+    return signServiceToken(
+      { from, to, user: currentUser(), edge, tenant: currentTenant() },
+      secret,
+    )
   warnOnce(
     `token:${to}`,
     `calls to '${to}' carry no service token: ${from ? 'SERVICE_SECRET is not set' : 'this app has no service name (createApp({ service: { name } }) or SERVICE_NAME)'}`,
@@ -208,6 +213,9 @@ function fetcherFor(
         undefined,
         Number.POSITIVE_INFINITY,
         local ? localFetch(local) : undefined,
+        // inside a request: no more time than the request has left, and the callee is told (ADR-123)
+        requestDeadline(getContext()),
+        BUDGET_HEADER,
       )
     try {
       const answer = await (target.guard ? target.guard(work) : work())

@@ -14,6 +14,8 @@ export function runBound<T>(
     userId?: string | null | undefined
     /** The whole user, when known (a signed claim); wins over `userId`. */
     user?: AuthUser | null | undefined
+    /** The tenant the work was started for (a broker message's signed tenant). */
+    tenantId?: string | null | undefined
   },
   fn: () => Promise<T>,
 ): Promise<T> {
@@ -21,6 +23,7 @@ export function runBound<T>(
     {
       requestId: who.requestId ?? generateRequestId(),
       user: who.user ?? (who.userId ? ({ id: who.userId } as AuthUser) : null),
+      tenantId: who.tenantId ?? null,
     },
     async () => {
       const context = getContext()
