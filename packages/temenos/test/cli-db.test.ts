@@ -109,6 +109,27 @@ describe('tmn db generate', () => {
     })
   }, 60_000)
 
+  it("refuses while a module's table is missing from src/database/schema.ts", async () => {
+    const dir = await app()
+    await mkdir(join(dir, 'src/modules/fines'), { recursive: true })
+    await write(
+      dir,
+      'src/modules/fines/fines.schema.ts',
+      "import { integer, pgTable } from 'drizzle-orm/pg-core'\nimport { t } from 'temenos'\nexport const fines = pgTable('fines', { id: integer('id').primaryKey() })\nexport const FineItem = t.Object({ id: t.Number() })\n",
+    )
+    const refused = await run(dir, 'db', 'generate')
+    expect(refused.error.code).toBe('TABLE_NOT_EXPORTED')
+    expect(refused.error.message).toContain("export { fines } from '../modules/fines/fines.schema'")
+    const index = await read(dir, 'src/database/schema.ts')
+    await write(
+      dir,
+      'src/database/schema.ts',
+      `${index}export { fines } from '../modules/fines/fines.schema'\n`,
+    )
+    const r = await run(dir, 'db', 'generate')
+    expect(await read(dir, r.data.created[0])).toContain('CREATE TABLE "fines"')
+  }, 60_000)
+
   it('--custom makes an empty migration', async () => {
     const dir = await app()
     const r = await run(dir, 'db', 'generate', '--custom', '--name', 'backfill')

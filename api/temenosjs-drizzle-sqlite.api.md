@@ -27,6 +27,7 @@ import { PluginMeta } from 'temenos';
 import { RateLimitOptions } from 'temenos';
 import { redirect } from 'elysia';
 import { ResolvePath } from 'elysia';
+import { RouteGuard } from 'temenos';
 import { Server } from 'elysia/universal/server';
 import { Size } from 'temenos';
 import { SQL } from 'drizzle-orm';
@@ -710,6 +711,7 @@ standaloneSchema: {};
 macro: Partial<{
 readonly public: boolean;
 readonly role: string | readonly string[];
+readonly guard: readonly RouteGuard[] | RouteGuard;
 readonly errors: ErrorsInput;
 readonly bodyLimit: Size;
 readonly rateLimit: false | RateLimitOptions;
@@ -733,6 +735,9 @@ security: [];
 readonly role: (allowed: string | readonly string[]) => {
 readonly detail: never;
 readonly transform: () => void;
+};
+readonly guard: (guards: RouteGuard | readonly RouteGuard[]) => {
+readonly transform: never;
 };
 readonly errors: <const Input extends ErrorsInput>(input: Input) => {
 response: ErrorResponses<Input>;
@@ -1418,8 +1423,8 @@ export interface Seed {
 
 // Warnings were encountered during analysis:
 //
-// dist/resource.d.ts:490:21 - (ae-forgotten-export) The symbol "Hidden" needs to be exported by the entry point index.d.ts
-// dist/resource.d.ts:538:9 - (ae-forgotten-export) The symbol "InputOf" needs to be exported by the entry point index.d.ts
+// dist/resource.d.ts:494:21 - (ae-forgotten-export) The symbol "Hidden" needs to be exported by the entry point index.d.ts
+// dist/resource.d.ts:542:9 - (ae-forgotten-export) The symbol "InputOf" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

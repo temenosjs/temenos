@@ -13,6 +13,7 @@ import {
 } from '../dialect'
 import { CliError } from '../errors'
 import { migrationFiles, scanMigrations } from '../inspect/migrations'
+import { missingTableExports } from '../inspect/table-exports'
 import { inspectApp } from '../inspect/worker'
 import type { Command, CommandContext } from '../runner'
 import { err, success } from '../ui'
@@ -177,6 +178,16 @@ async function generate(ctx: CommandContext) {
   if (usesPrisma(root)) return prismaGenerate(ctx)
   needDrizzleConfig(project.database)
   const folder = migrationsFolder(project)
+  // drizzle-kit reads only src/database/schema.ts: a module's table missing there is left out
+  const missing = await missingTableExports(project.srcDir)
+  if (missing.length > 0)
+    throw new CliError(
+      'TABLE_NOT_EXPORTED',
+      [
+        `${missing.map((m) => `'${m.table}' (${relative(root, m.file)})`).join(', ')} ${missing.length === 1 ? 'is' : 'are'} not exported from ${relative(root, join(project.srcDir, 'database', 'schema.ts'))}, so the migration would leave ${missing.length === 1 ? 'it' : 'them'} out. Add:`,
+        ...missing.map((m) => `  ${m.fix}`),
+      ].join('\n'),
+    )
   const before = new Set(await migrationFiles(folder))
   const args = ['generate']
   if (typeof ctx.flags.name === 'string') args.push('--name', ctx.flags.name)

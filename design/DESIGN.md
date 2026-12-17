@@ -62,12 +62,12 @@ the code stays plain TypeScript and Elysia stays visible underneath.
 | Metrics | `metrics` (`counter`, `gauge`, `histogram`) on `/metrics`; `resetMetrics` from `temenos/testing` (ADR-120) |
 | Services | `mail`, `sms`, `storage`, `cache` (`memoryCache` for development and as a fallback, ADR-053), `search`, `logger`, `http` (`http.create`, `circuitBreaker`, `HttpError`, `CircuitOpenError`, ADR-059) |
 | Request context | `currentUser` (the logged-in user or `null`, for public routes and background code) |
-| Tenancy | `createApp({ tenant })` with `tenantFromHeader`, `tenantFromSubdomain`, `tenantFromUser`; `currentTenant`, `withTenant`, `requireTenant` (ADR-078) |
+| Tenancy | `createApp({ tenant })` with `tenantFromHeader`, `tenantFromSubdomain`, `tenantFromUser`, `tenantFromPath`; `currentTenant`, `withTenant`, `requireTenant`, `requireMembership` and the type `MembershipCheck` (ADR-078, ADR-128) |
 | Plugins | `definePlugin`, `provider` (read a contract's implementation), contract objects (`Mail`, `Sms`, `Storage`, `Cache`, `Queue`, `Auth`, `Database`, `ErrorTracker`, `Tracing`, `Search`, `Payments`, `Ai`, `Flags`, `Realtime`; `Flags` and `Realtime` are experimental until a provider package ships, API-REVIEW §8, and the `Ai` provider contract until more providers ship, ADR-119); the types a plugin's own declarations must name: `Duration`, `Size`, `CacheOptions`, `ErrorBody`, `ErrorResponses`, `ErrorsInput` |
 | Schemas | `temenos/schemas`: `Phone`, `Email`, `Url`, `IdParam`, `Pagination`, `DateRange`, `Money`, `rupees`, `formatMoney`, `paginated`, `listQuery`, `refine`, `transform` |
 | Crypto | `temenos/crypto`: `hash`, `verify`, `encrypt`, `decrypt`, `reencrypt` (keys: `ENCRYPTION_KEY`, `ENCRYPTION_KEYS_PREVIOUS`) |
 | Time | `temenos/time`: `localDay`, `localHour`, `formatLocal`, `addMinutes`, `hoursUntil`, `hoursBefore`, `isOnTheHour` |
-| Testing | `temenos/testing`: `testApp`, `testModule`, `memoryFlags`, `fakeAi`, `resetMetrics`; `temenos/testing/contracts`: the provider suites and `startProvider`; `defineFactory`, `defineSeed` (from `@temenosjs/drizzle`) |
+| Testing | `temenos/testing`: `testApp` (options `database: 'rollback'`, `auth: 'real'`; `serve()`, ADR-128), `testModule`, `memoryFlags`, `fakeAi`, `resetMetrics`; `temenos/testing/contracts`: the provider suites and `startProvider`; `defineFactory`, `defineSeed` (from `@temenosjs/drizzle`) |
 | CLI config | `temenos/cli`: `defineProjectConfig`, `defineCommand`; for development tools `defineTool` and `describeEnv` (ADR-093, ADR-094) |
 
 Anything not in this table is internal. Adding a public export requires an ADR. The exact surface,
@@ -183,7 +183,8 @@ export const loanRoutes = routes('/loans', { errors: LoanError, tag: 'Loans' })
 ```
 
 Module options: `errors` (one `errors()` object or a list — documented on every route of the
-module), `tag` (OpenAPI tag, default derived from prefix), `public` (whole module public).
+module), `tag` (OpenAPI tag, default derived from prefix), `public` (whole module public),
+`guard` (checks before validation on every route of the module, ADR-128).
 Jobs, listeners and cron are registered with `.use()` in the module's service file or in
 `app.ts` (ADR-009).
 
@@ -193,6 +194,7 @@ Jobs, listeners and cron are registered with `.use()` in the module's service fi
 |---|---|---|
 | `public: true` | No login required | Login required on every route |
 | `role: 'admin' \| [...]` | Role check → 403 | none |
+| `guard: check \| [...]` | Runs before validation, after login and `role`; throw to refuse. Types `RouteGuard`, `GuardContext` (ADR-128) | none |
 | `errors: [...]` | Extra documented errors for this route | module `errors` |
 | `rateLimit: { max, per, by } \| false` | 429 when exceeded; `by: 'ip' \| 'user'`; `false` exempts | global default |
 | `idempotent: boolean` | Honors `Idempotency-Key` (replay, 422 on another body, 409 while running; ADR-058) | POST: on; other methods: off |

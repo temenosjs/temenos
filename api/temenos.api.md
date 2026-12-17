@@ -814,6 +814,15 @@ export class GoneException extends HttpException {
 }
 
 // @public
+export interface GuardContext {
+    readonly params: Readonly<Record<string, string | undefined>>;
+    // (undocumented)
+    readonly request: Request;
+    readonly tenant: string | null;
+    readonly user: AuthUser | null;
+}
+
+// @public
 export function handle<const Schema extends TSchema>(definition: CommandDefinition<Schema>, handler: (payload: Static<Schema>) => unknown, options?: ListenerOptions): default_2<"", {
 decorator: {};
 store: {};
@@ -1236,6 +1245,9 @@ export function mailTemplate<const Schema extends TSchema>(name: string, definit
     render: (props: Static<Schema>) => unknown;
     text?: (props: Static<Schema>) => string;
 }): MailTemplate<Schema>;
+
+// @public
+export type MembershipCheck = (user: AuthUser, tenant: string) => boolean | Promise<boolean>;
 
 // @public
 export function memoryCache(options?: MemoryCacheOptions): CacheProvider & {
@@ -1677,7 +1689,13 @@ export class RequestTimeoutException extends HttpException {
 }
 
 // @public
+export function requireMembership(isMember: MembershipCheck): RouteGuard;
+
+// @public
 export function requireTenant(): string;
+
+// @public
+export type RouteGuard = (context: GuardContext) => unknown;
 
 // @public
 export function routes<const Prefix extends string, const Options extends RoutesOptions = Record<never, never>>(prefix: Prefix, options?: Options): Elysia<Prefix, {
@@ -1701,6 +1719,7 @@ export function routes<const Prefix extends string, const Options extends Routes
     macro: Partial<{
         readonly public: boolean;
         readonly role: string | readonly string[];
+        readonly guard: readonly RouteGuard[] | RouteGuard;
         readonly errors: ErrorsInput;
         readonly bodyLimit: Size;
         readonly rateLimit: false | RateLimitOptions;
@@ -1724,6 +1743,9 @@ export function routes<const Prefix extends string, const Options extends Routes
         readonly role: (allowed: RoleOf | readonly RoleOf[]) => {
             readonly detail: never;
             readonly transform: () => void;
+        };
+        readonly guard: (guards: RouteGuard | readonly RouteGuard[]) => {
+            readonly transform: never;
         };
         readonly errors: <const Input extends ErrorsInput>(input: Input) => {
             response: ErrorResponses<Input>;
@@ -2083,6 +2105,7 @@ export function routes<const Prefix extends string, const Options extends Routes
 // @public
 export interface RoutesOptions {
     errors?: ErrorsInput;
+    guard?: RouteGuard | readonly RouteGuard[];
     internal?: boolean;
     public?: boolean;
     tag?: string;
@@ -2439,6 +2462,9 @@ export type TemplateMail<Schema extends TSchema = TSchema> = MailAddressing & {
 export function tenantFromHeader(name?: string): TenantResolver;
 
 // @public
+export function tenantFromPath(prefix: string): TenantResolver;
+
+// @public
 export function tenantFromSubdomain(options?: {
     base?: string;
 }): TenantResolver;
@@ -2519,7 +2545,7 @@ export function withTenant<T>(tenantId: string, fn: () => T): T;
 // Warnings were encountered during analysis:
 //
 // dist/ai/index.d.ts:102:5 - (ae-forgotten-export) The symbol "stream" needs to be exported by the entry point index.d.ts
-// dist/routes/routes.d.ts:72:9 - (ae-forgotten-export) The symbol "RoleOf" needs to be exported by the entry point index.d.ts
+// dist/routes/routes.d.ts:79:9 - (ae-forgotten-export) The symbol "RoleOf" needs to be exported by the entry point index.d.ts
 // dist/schemas/t.d.ts:22:5 - (ae-forgotten-export) The symbol "CommaList" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)

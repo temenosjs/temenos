@@ -372,9 +372,10 @@ describe('what the generators write compiles and passes', () => {
   it('on the default app (Postgres, Better Auth): adds a resource, type-checks, and its tests pass', async () => {
     const app = await everything('gen-kinds-default', [], true)
     const schemaIndex = await read(app, 'src/database/schema.ts')
-    expect(schemaIndex).toContain("export * from '../modules/books/books.schema'")
-    // a plain module is registered too, so a table added to it later reaches tmn db generate
-    expect(schemaIndex).toContain("export * from '../modules/loans/loans.schema'")
+    // tables only: the module's API shapes stay out of the database schema
+    expect(schemaIndex).toContain("export { books } from '../modules/books/books.schema'")
+    // a plain module has no table yet; tmn db generate asks for its tables once it has some
+    expect(schemaIndex).not.toContain('loans.schema')
     // writes start admin-only: nobody gets create or update by accident
     expect(await read(app, 'src/modules/books/books.routes.ts')).toContain(
       "access: { list: 'auth', view: 'auth', create: 'admin', update: 'admin', delete: 'admin' }",

@@ -266,6 +266,10 @@ export interface TestApp<App extends AnyElysia> {
     readonly queue: FakeQueue;
     ready(): Promise<void>;
     request(path: string, init?: RawRequestInit): Promise<Response>;
+    serve(port?: number): Promise<{
+        url: string;
+        port: number;
+    }>;
     // (undocumented)
     readonly sms: FakeSms;
     stop(): Promise<void>;
@@ -280,6 +284,7 @@ export function testApp<const App extends AnyElysia>(app: App, options?: TestApp
 
 // @public (undocumented)
 export interface TestAppOptions {
+    auth?: 'real';
     database?: 'rollback';
     overrides?: readonly Override[];
 }
