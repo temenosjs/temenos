@@ -23,11 +23,13 @@ import { h } from 'vue'
 import HomeFacts from './HomeFacts.vue'
 import InstallBox from './InstallBox.vue'
 import PageMeta from './PageMeta.vue'
+import PathChooser from './PathChooser.vue'
 import PluginCatalog from './PluginCatalog.vue'
 import PluginFlow from './PluginFlow.vue'
 import PluginHeader from './PluginHeader.vue'
 import ProviderWall from './ProviderWall.vue'
 import RequestExplorer from './RequestExplorer.vue'
+import SetupBuilder from './SetupBuilder.vue'
 import TableFilter from './TableFilter.vue'
 import ToolCatalog from './ToolCatalog.vue'
 import ToolHeader from './ToolHeader.vue'
@@ -49,6 +51,8 @@ export default {
     app.component('HomeFacts', HomeFacts)
     app.component('ProviderWall', ProviderWall)
     app.component('RequestExplorer', RequestExplorer)
+    app.component('PathChooser', PathChooser)
+    app.component('SetupBuilder', SetupBuilder)
     // Lucide icons for markdown pages (index.md); components import their own
     app.component('IconArrowRight', ArrowRight)
     app.component('IconArrowUpRight', ArrowUpRight)

@@ -837,3 +837,8 @@
 .home-cli .home-start {
   justify-content: flex-start;
 }
+
+/* "What are you building?": the cards themselves are PathChooser.vue */
+.home-paths {
+  margin-top: 40px;
+}

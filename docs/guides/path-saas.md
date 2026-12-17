@@ -1,0 +1,38 @@
+# Path: a SaaS backend
+
+You are building one app that serves many customers. Each customer (a tenant) sees only its own data, people in a customer have roles, the customer pays you, and the app sends email. At the end the database itself keeps tenants apart, payments arrive through a verified webhook, and every mail is retried until it is sent.
+
+## 1. Create the app
+
+```bash
+bunx temenos new library-cloud --database postgres --auth better-auth --queue pg-boss --mail resend --yes
+cd library-cloud && bun install && cp .env.example .env
+bunx tmn add stripe --yes       # or: bunx tmn add razorpay --yes
+```
+
+## 2. Build it, in this order
+
+1. [Your first API](/guides/tutorial) and [part 2](/guides/tutorial-2), if you have not built a Temenos app yet.
+2. [Multi-tenancy](/guides/multi-tenancy): find the tenant of each request, and let Postgres row-level security keep tenants apart, so a forgotten `where` cannot leak another tenant's rows.
+3. [Authentication](/guides/auth#better-auth) and [Authorization](/guides/authorization): users, sessions and roles inside a tenant.
+4. [Payments](/guides/payments): send the customer to the provider's page. Card details never reach your server.
+5. [Webhooks](/guides/webhooks): hear that a payment succeeded, with the signature checked.
+6. [Mail](/guides/mail) and [Background jobs](/guides/jobs): welcome mails, receipts and reminders, sent in the background and retried.
+7. [Idempotency keys](/guides/idempotency): a retried request does not create a second invoice.
+8. [Feature flags](/guides/flags): turn a feature on for one tenant before everyone.
+
+## 3. Copy a finished example
+
+[Add plugins](/guides/example-plugins) adds a queue, email, a shared cache and Stripe to the library API, with a cron that fines late returns every morning and a page where members pay the fine.
+
+## 4. Before you ship
+
+- Run `bunx tmn add redis` before the second instance, so rate limits, idempotency keys and the cache are shared. `tmn doctor` warns you until you do.
+- Send errors and traces somewhere: `bunx tmn add sentry` and [Tracing](/guides/tracing).
+- [Deploy to production](/guides/deployment), with migrations before the new version starts.
+
+## Related
+
+- [What are you building?](/guides/start)
+- [Security](/guides/security)
+- [Health and metrics](/guides/operations)
