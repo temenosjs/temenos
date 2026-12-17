@@ -1,6 +1,7 @@
 export { memoryFlags } from '../flags'
 export { resetMetrics } from '../metrics'
 export { memorySagaStore } from '../sagas/memory'
+export { withEnv } from './env'
 export { type FakeAi, type FakeAiReply, fakeAi } from './fake-ai'
 export {
   type FakeCall,

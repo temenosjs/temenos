@@ -286,12 +286,17 @@ export const newCommand: Command = {
     '        [--cache redis|memcached|none] [--mail resend|smtp|none] [--validation typebox|zod] [--no-docs]\n' +
     '        [--install] [--no-git] [--no-ai] [--yes] [--json]\n' +
     '  new plugin <name> [--install] [--no-git]\n' +
-    '  new system <folder> [--broker postgres|nats] [--install] [--no-git]',
+    '  new system <folder> [--broker postgres|nats] [--db-port <port>] [--install] [--no-git]',
   flags: {
     database: { type: 'string', description: 'postgres (default), mysql, sqlite or none' },
     broker: {
       type: 'string',
       description: 'new system: postgres (default) or nats, the broker its services share',
+    },
+    'db-port': {
+      type: 'string',
+      description:
+        "new system: the development Postgres's port (default 5432, or the next free one)",
     },
     auth: {
       type: 'string',

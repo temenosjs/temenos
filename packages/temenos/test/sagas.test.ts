@@ -14,6 +14,7 @@ import {
   send,
   t,
 } from '../src'
+import { getContext } from '../src/context'
 import { TemenosConfigError } from '../src/errors/config-error'
 import type { SagaRecord, SagaStore } from '../src/plugins/contracts'
 import { SAGAS } from '../src/sagas/runner'
@@ -264,6 +265,65 @@ describe('defineSaga()', () => {
   })
 })
 
+describe('onDone, onUndone and the request id', () => {
+  it('runs onDone with the results once every step finished', async () => {
+    const seen: unknown[] = []
+    const saga = defineSaga('borrow-book', { input: Input })
+      .step('open-loan', { run: () => ({ loanId: 'l-1' }) })
+      .onDone((input, results, ctx) => {
+        seen.push(input.memberId, results['open-loan'].loanId, ctx.sagaId)
+      })
+    const test = start(serve(saga))
+    const id = await run(test)
+    await until(async () => (await status(test, id)).status === 'done')
+    expect(seen).toEqual(['m-1', 'l-1', id])
+  })
+
+  it('runs onUndone with the reason, and tries it again when it throws', async () => {
+    const seen: string[] = []
+    let tries = 0
+    const saga = defineSaga('borrow-book', { input: Input })
+      .step('reserve', { run: () => ({ copyId: 'c-1' }), undo: () => seen.push('release') })
+      .step('charge', { run: (_input, ctx) => ctx.fail('card declined') })
+      .onUndone((_input, reason) => {
+        tries++
+        if (tries === 1) throw new Error('orders table locked')
+        seen.push(`cancelled: ${reason}`)
+      })
+    const test = start(serve(saga))
+    const id = await run(test)
+    await until(async () => (await status(test, id)).status === 'compensated')
+    expect(seen).toEqual(['release', 'cancelled: charge: card declined'])
+    expect(tries).toBe(2)
+    expect((await status(test, id)).log.map((l) => `${l.step}:${l.outcome}`)).toContain(
+      'onUndone:retry',
+    )
+  })
+
+  it('refuses a second hook and a hook that is not a function', () => {
+    const saga = defineSaga('borrow-book', { input: Input }).step('one', { run: () => 1 })
+    expect(() => saga.onDone('nope' as never)).toThrow(TemenosConfigError)
+    saga.onDone(() => undefined)
+    expect(() => saga.onDone(() => undefined)).toThrow(/already has one/)
+  })
+
+  it("runs each step under the starting request's id, so one id finds the whole flow", async () => {
+    const ids: string[] = []
+    const saga = defineSaga('borrow-book', { input: Input })
+      .step('check-member', { run: () => ids.push(getContext()?.requestId ?? '') })
+      .step('open-loan', { run: () => ids.push(getContext()?.requestId ?? '') })
+    const test = start(serve(saga))
+    const response = await test.request('/start', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-request-id': 'order-42' },
+      body: JSON.stringify({ memberId: 'm-1', bookId: 'b-1' }),
+    })
+    const { id } = (await response.json()) as { id: string }
+    await until(async () => (await status(test, id)).status === 'done')
+    expect(ids).toEqual([`order-42.saga:${id}:0`, `order-42.saga:${id}:1`])
+  })
+})
+
 describe('steps that wait for an event', () => {
   /** The copies part of the app: answers ReserveCopy with CopyReserved, or CopyUnavailable. */
   const copies = (answer: 'reserved' | 'unavailable' | 'silent') =>
@@ -331,7 +391,44 @@ describe('steps that wait for an event', () => {
     await until(async () => (await status(test, id)).status === 'compensated')
     // the reservation was refused, so there is nothing to release
     expect(calls).toEqual(['check', 'undo check'])
-    expect((await status(test, id)).error).toBe('reserve-copy: copies.copy-unavailable arrived')
+    // the refusal's data is in the reason, so the order can say why
+    expect((await status(test, id)).error).toBe(
+      'reserve-copy: copies.copy-unavailable: {"bookId":"b-1"}',
+    )
+  })
+
+  it("keeps a refusal's reason: its reason field, or what failOn's reason() makes of it", async () => {
+    const StockUnavailable = event(
+      'copies.stock-unavailable',
+      t.Object({ bookId: t.String(), available: t.Integer(), reason: t.String() }),
+      { version: 1 },
+    )
+    const refuse = handle(ReserveCopy, async function reserveCopy({ bookId }) {
+      emit(StockUnavailable, { bookId, available: 0, reason: 'only 0 left' })
+    })
+    const saga = (reason?: (p: { available: number }) => string) =>
+      defineSaga('borrow-book', { input: Input }).step('reserve-copy', {
+        run: ({ bookId }) => send(ReserveCopy, { bookId }),
+        waitFor: CopyReserved,
+        failOn: reason ? { event: StockUnavailable, reason } : StockUnavailable,
+      })
+    const plain = start(serve(saga(), (app) => app.use(refuse)))
+    const first = await run(plain)
+    await until(async () => (await status(plain, first)).status === 'compensated')
+    expect((await status(plain, first)).error).toBe(
+      'reserve-copy: copies.stock-unavailable: only 0 left',
+    )
+    const mapped = start(
+      serve(
+        saga((p) => `${p.available} copies left`),
+        (app) => app.use(refuse),
+      ),
+    )
+    const second = await run(mapped)
+    await until(async () => (await status(mapped, second)).status === 'compensated')
+    expect((await status(mapped, second)).error).toBe(
+      'reserve-copy: copies.stock-unavailable: 0 copies left',
+    )
   })
 
   it('times out while waiting and undoes the waiting step too', async () => {

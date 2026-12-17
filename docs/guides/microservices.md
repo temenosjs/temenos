@@ -28,9 +28,10 @@ source, so others can import its `App` type without a build step:
 has its own folder inside the workspace and its own port. `broker` (`'postgres'` by default, or
 `'nats'`) is read by the messaging support that comes later.
 
-Start one with the CLI: `tmn new system library-system`, `docker compose up -d` for its development
-Postgres, then `tmn gen service catalog` for each service, `bun install` at the root, and
-`tmn dev --all` to create the databases, apply the migrations and run every service with one log. See
+Start one with the CLI: `bunx temenos new system library-system`, `docker compose up -d` for its
+development Postgres, `bun install`, then `bunx tmn gen service catalog` for each service, `bun install`
+again, and `bunx tmn dev --all` to create the databases and first migrations and run every service
+with one log. See
 [the CLI guide](./cli.md#a-system-of-services-tmn-new-system-tmn-gen-service-tmn-dev-all-tmn-doctor-system-tmn-build-all).
 
 ## A service is an app with a name
@@ -371,7 +372,9 @@ With `ops: { metrics: true }`, `/metrics` reports:
 | `temenos_messaging_paused` | `1` while this instance takes no messages because its database does not answer |
 
 Each handled message also logs one line, `message handled`, with its topic, id, sending service,
-attempt and duration, so `tmn dev --all` shows the flow across services.
+attempt and duration, so `tmn dev --all` shows the flow across services. A message still being
+handled after 10 seconds gets the database checked: when it does not answer, a warning says so
+(`the database does not answer: messages wait until it does`), and another line when it is back.
 
 ## Commands
 
@@ -425,9 +428,15 @@ How the steps behave:
   that a retry would not change.
 - **Waiting.** A step with `waitFor` runs, then waits until the event arrives; the event's data is
   its result. An event in `failOn` fails the step instead (its own undo does not run: the work was
-  refused). The reply is found automatically: work a step starts runs with the request id
-  `saga:<id>:<step>`, the command's handler keeps it, and so does the event it emits. When the
-  event comes from other work, give `waitFor: { event, match: (data, input) => … }`.
+  refused), and the saga's error says why: the event's `reason` or `message` field when it has
+  one (`reserve-copy: catalog.copy-unavailable: no copy left`), else its data. To word it
+  yourself, give ``failOn: { event, reason: (data, input) => `only ${data.available} left` }``.
+  The reply is found automatically: work a step starts runs with the request id
+  `<request>.saga:<id>:<step>`, the command's handler keeps it, and so does the event it emits.
+  When the event comes from other work, give `waitFor: { event, match: (data, input) => … }`.
+- **One request id for the whole flow.** That request id starts with the id of the request that
+  started the saga, so `tmn dev --all --grep <id of POST /loans>` shows every step, command and
+  event of that borrow, in every service.
 - **Timeout.** With `timeout`, a saga that has not finished in time is undone, including the step
   it is waiting on (its `undo` gets `undefined` when the event never came).
 - **A reply that comes too late.** The other service may only have been down: its command waited
@@ -439,6 +448,18 @@ How the steps behave:
   with `match`, a late reply is not tied to a saga and is ignored.
 - **Undo.** Undos are retried 10 times; if one keeps failing the saga stops as `failed` and needs
   a person: `tmn sagas show <id>` says why, `tmn sagas retry <id>` carries on once it is fixed.
+- **The end.** `.onDone((input, results, ctx) => …)` runs once every step finished, and
+  `.onUndone((input, reason, ctx) => …)` once the saga has been undone, with why. Each runs in a
+  transaction with the saga's final state and is tried again if it throws: the place to mark the
+  loan open, or cancelled with its reason.
+
+```ts
+export const BorrowSaga = defineSaga('borrow-book', { input: BorrowInput, timeout: '2m' })
+  .step('reserve-copy', { run, waitFor: CopyReserved, failOn: CopyUnavailable })
+  .step('open-loan', { run: openLoan, undo: cancelLoan })
+  .onDone((input, results) => borrowRequests.markOpen(input, results['open-loan'].loanId))
+  .onUndone((input, reason) => borrowRequests.markRefused(input, reason))
+```
 
 Each step's `run` runs in a database transaction together with the saga's progress, so the step's
 own writes happen exactly once. A crash can still run a step again on another instance: anything
@@ -569,6 +590,30 @@ await system.stop()
 Name each service as its `service()` clients do; each app's `createApp({ service: { name } })` must
 be the same name.
 
+Each service is a `testApp`, with the same clients: `system.loans.client` calls it with nobody
+logged in (a public route, or a check that a route needs a login), and `system.loans.as(user)` as
+that user.
+
+```ts
+const res = await system.catalog.client.books.get()
+expect(res.status).toBe(200)
+```
+
+When each service reads its own settings at import, such as a database per service, import each
+app with its own variables in `withEnv`, which puts the old values back after the import:
+
+```ts
+import { testSystem, withEnv } from 'temenos/testing'
+
+const { app: loans } = await withEnv({ DATABASE_URL: process.env.LOANS_TEST_URL }, () =>
+  import('@library/loans'),
+)
+const { app: catalog } = await withEnv({ DATABASE_URL: process.env.CATALOG_TEST_URL }, () =>
+  import('@library/catalog'),
+)
+const system = testSystem({ loans, catalog })
+```
+
 ### Failures
 
 `system.faults` makes things go wrong on purpose; `heal()` ends it.
@@ -579,7 +624,8 @@ be the same name.
 | `slow('catalog', '5s')` | it answers after 5 s: past the caller's timeout, `504` |
 | `failing('catalog', 500)` | it answers every call with that status |
 | `brokerDown()` | publishes fail; with an outbox nothing is lost and the messages go out once healed |
-| `duplicate()` | every message is delivered again; the inbox runs each listener once |
+| `duplicate()` | every message published so far is delivered again; the inbox runs each listener once |
+| `duplicate((m) => m.topic === 'loans.loan-opened.v1')` | only the messages it picks are delivered again |
 | `outOfOrder(async () => { ... })` | the messages the work publishes arrive in reverse |
 
 ```ts

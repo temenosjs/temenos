@@ -65,6 +65,11 @@ export const BROKER = {
   pausedRetryMs: 5_000,
   /** How long the database has to answer the check before it counts as down. */
   pingTimeoutMs: 2_000,
+  /**
+   * A message still being handled after this long gets the database checked: when it does not
+   * answer (a database that hangs instead of refusing), a warning says why the log went quiet.
+   */
+  stalledMs: 10_000,
 } as const
 
 /** The outbox name of a message waiting to be published (its payload is the whole envelope). */
@@ -94,6 +99,8 @@ interface BrokerState {
   /** Message keys the in-memory inbox has seen, oldest first. */
   readonly memoryInbox: Set<string>
   pruneTimer: ReturnType<typeof setInterval> | undefined
+  /** A message is stuck on a database that does not answer (warned once, until one finishes). */
+  stalled?: boolean
   retryTimer: ReturnType<typeof setTimeout> | undefined
   publisher: boolean
   stopHooked: boolean
@@ -738,6 +745,17 @@ async function decide(
   const listeners = eventsOf(registry).listeners.get(listenerKeyOf(definition)) ?? []
   const failures: { key: string; error: unknown }[] = []
   const tracker = getProvider(registry, ErrorTracker)
+  const state = brokerStateOf(registry)
+  const watch = setTimeout(async () => {
+    if (state.stalled || !(await databaseDown(registry))) return
+    state.stalled = true
+    log.warn('the database does not answer: messages wait until it does', {
+      topic: message.topic,
+      id: message.id,
+      waitedMs: BROKER.stalledMs,
+    })
+  }, BROKER.stalledMs)
+  watch.unref?.()
   await Promise.all(
     listeners.map((listener) =>
       runBound(registry, { requestId: message.requestId, tenantId, ...actingUser(message) }, () =>
@@ -773,6 +791,11 @@ async function decide(
       }),
     ),
   )
+  clearTimeout(watch)
+  if (state.stalled && failures.length === 0) {
+    state.stalled = false
+    log.info('the database answers again: messages are handled')
+  }
   if (failures.length === 0) {
     // one line per handled message, so the flow across services shows in the log (tmn dev --all)
     log.info('message handled', {

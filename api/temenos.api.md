@@ -2093,12 +2093,18 @@ export type Saga<Input, Results = Record<never, never>> = Elysia & SagaApi<Input
 
 // @public
 export interface SagaApi<Input, Results> {
+    onDone(handler: (input: Input, results: Results, ctx: {
+        readonly sagaId: string;
+    }) => unknown): Saga<Input, Results>;
+    onUndone(handler: (input: Input, reason: string, ctx: {
+        readonly sagaId: string;
+    }) => unknown): Saga<Input, Results>;
     readonly sagaName: string;
     start(input: Input, options?: {
         id?: string;
     }): Promise<string>;
     status(id: string): Promise<SagaRecord | undefined>;
-    step<const Name extends string, Schema extends TSchema>(name: Name, step: SagaWaitStepOptions<Input, Results, Schema>): Saga<Input, Results & {
+    step<const Name extends string, Schema extends TSchema, FailSchema extends TSchema = TSchema>(name: Name, step: SagaWaitStepOptions<Input, Results, Schema, FailSchema>): Saga<Input, Results & {
         [K in Name]: Static<Schema>;
     }>;
     step<const Name extends string, Result>(name: Name, step: SagaStepOptions<Input, Results, Result>): Saga<Input, Results & {
@@ -2188,11 +2194,12 @@ export interface SagaStore {
 export interface SagaWait<Input, Schema extends TSchema> {
     readonly event: EventDefinition<Schema>;
     readonly match?: (payload: Static<Schema>, input: Input) => boolean;
+    readonly reason?: (payload: Static<Schema>, input: Input) => string;
 }
 
 // @public
-export interface SagaWaitStepOptions<Input, Results, Schema extends TSchema> {
-    failOn?: EventDefinition | SagaWait<Input, TSchema>;
+export interface SagaWaitStepOptions<Input, Results, Schema extends TSchema, FailSchema extends TSchema = TSchema> {
+    failOn?: EventDefinition<FailSchema> | SagaWait<Input, FailSchema>;
     retries?: number;
     run(input: Input, ctx: SagaStepContext<Results>): unknown;
     undo?(input: Input, result: Static<Schema> | undefined, ctx: SagaStepContext<Results>): unknown;

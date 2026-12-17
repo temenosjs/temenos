@@ -1,5 +1,7 @@
 import { existsSync } from 'node:fs'
-import { join } from 'node:path'
+import { readdir } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
 import { SQL } from 'bun'
 import { readDotenvFiles } from './dotenv'
 import { inspectApp } from './inspect/worker'
@@ -14,6 +16,8 @@ export interface PreparedService {
   readonly created: string[]
   /** Migrations applied to the development database. */
   readonly applied: number
+  /** The first migration, written here because the service had none yet (`0000_init.sql`). */
+  readonly generated?: string
   /** Something a person has to do (a schema without migrations, a database that cannot be reached). */
   readonly notes: string[]
 }
@@ -61,7 +65,8 @@ export async function ensurePostgresDatabase(server: string, name: string): Prom
 /**
  * Gets a service ready to run in development: creates its local Postgres databases (development,
  * `.env.test`'s and the broker's) when missing, then applies its migrations. Never touches a
- * database on another host, and never writes a migration (`tmn db generate` is a person's step).
+ * database on another host. Writes a migration only when the service has none at all (a new
+ * service's tables, outbox and inbox included); every later one is a person's `tmn db generate`.
  */
 export async function prepareDatabases(
   service: string,
@@ -98,8 +103,15 @@ export async function prepareDatabases(
   }
 
   let applied = 0
+  let generated: string | undefined
   const folder = join(dir, 'src', 'database', 'migrations')
   const drizzle = existsSync(join(dir, 'drizzle.config.ts'))
+  // no .sql file yet (drizzle-kit leaves an empty journal behind when it could not load the schema)
+  if (drizzle && reachable && (await sqlFiles(folder)).length === 0) {
+    const first = await firstMigration(dir, folder, env)
+    if (typeof first === 'string') generated = first
+    else notes.push(first.note)
+  }
   if (drizzle && reachable) {
     if (existsSync(join(folder, 'meta', '_journal.json'))) {
       try {
@@ -116,11 +128,51 @@ export async function prepareDatabases(
           `migrations not applied: ${error instanceof Error ? error.message : String(error)}`,
         )
       }
-    } else {
+    } else if (!notes.length) {
       notes.push(
         `no migrations yet: run 'tmn db generate' and 'tmn db migrate' in ${service}'s folder (its tables, the outbox and inbox included, do not exist until then).`,
       )
     }
   }
-  return { service, created, applied, notes }
+  return { service, created, applied, notes, ...(generated ? { generated } : {}) }
+}
+
+const sqlFiles = async (folder: string): Promise<string[]> =>
+  existsSync(folder) ? (await readdir(folder)).filter((f) => f.endsWith('.sql')).sort() : []
+
+/**
+ * Writes a new service's first migration with its own drizzle-kit (`drizzle-kit generate --name
+ * init`): the file's name, or a note saying why it could not.
+ */
+async function firstMigration(
+  dir: string,
+  folder: string,
+  env: Record<string, string>,
+): Promise<string | { note: string }> {
+  let kit: string
+  try {
+    const pkg = createRequire(join(dir, 'package.json')).resolve('drizzle-kit/package.json')
+    kit = join(dirname(pkg), 'bin.cjs')
+  } catch {
+    return { note: "no migrations yet, and drizzle-kit is not installed: run 'bun install' first." }
+  }
+  const child = Bun.spawn([process.execPath, kit, 'generate', '--name', 'init'], {
+    cwd: dir,
+    env: { ...process.env, ...env },
+    stdin: 'ignore',
+    stdout: 'pipe',
+    stderr: 'pipe',
+  })
+  const [output, errors, code] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ])
+  const sql = await sqlFiles(folder)
+  if (code === 0 && sql.length > 0 && existsSync(join(folder, 'meta', '_journal.json')))
+    return sql[0] as string
+  const why = `${output}${errors}`.trim().split('\n').slice(-3).join(' ').slice(0, 300)
+  return {
+    note: `no migrations yet, and writing the first one failed: run 'tmn db generate' in the service's folder to see why.${why ? ` (${why})` : ''}`,
+  }
 }

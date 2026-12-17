@@ -323,6 +323,9 @@ export interface TestSystemOptions<Apps extends Record<string, AnyElysia>> {
 // @public
 export type TestUser = string | AuthUser;
 
+// @public
+export function withEnv<T>(vars: Readonly<Record<string, string | undefined>>, load: () => T | Promise<T>): Promise<T>;
+
 // (No @packageDocumentation comment for this package)
 
 ```
