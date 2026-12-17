@@ -2,7 +2,7 @@ import { createApp, metrics, routes, t } from 'temenos'
 
 // #region metric
 // loans.metrics.ts: defined once, at the top of a module file
-export const loansOpened = metrics.counter('library_loans_opened_total', {
+export const loansOpened = metrics.counter('library_branch_loans_total', {
   help: 'Loans opened, by branch',
   labels: ['branch'],
 })

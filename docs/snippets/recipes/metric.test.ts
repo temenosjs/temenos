@@ -12,7 +12,7 @@ it('each loan is counted on /metrics, by branch', async () => {
   const scrape = await t.request('/metrics', {
     headers: { authorization: 'Bearer a-long-random-token-from-env' },
   })
-  expect(await scrape.text()).toContain('library_loans_opened_total{branch="kochi"} 2')
+  expect(await scrape.text()).toContain('library_branch_loans_total{branch="kochi"} 2')
   await t.stop()
 })
 // #endregion test
