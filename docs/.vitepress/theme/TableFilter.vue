@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 
-defineProps<{ label: string }>()
+// `scope`: only the tables inside this selector (default: every table of the page)
+const props = withDefaults(defineProps<{ label: string; scope?: string }>(), { scope: '.vp-doc' })
 const query = ref('')
 const matches = ref<number | null>(null)
 
@@ -9,7 +10,7 @@ const matches = ref<number | null>(null)
 watch(query, (value) => {
   const words = value.trim().toLowerCase().split(/\s+/)
   let shown = 0
-  for (const box of document.querySelectorAll<HTMLElement>('.vp-doc .table-wrap')) {
+  for (const box of document.querySelectorAll<HTMLElement>(`${props.scope} .table-wrap`)) {
     let rows = 0
     for (const row of box.querySelectorAll<HTMLElement>('tbody tr')) {
       const text = row.textContent?.toLowerCase() ?? ''

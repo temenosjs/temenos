@@ -61,6 +61,14 @@ describe('inlineIncludes', () => {
     expect(all).not.toContain('#region')
   })
 
+  it('keeps code that looks like a replacement pattern ($&, $1, $$) as it is', async () => {
+    const code = "const quoted = text.replace(/^[=+]/, \"'$&\").replace(/(a)/, '$1$$')"
+    const dir = await docs({}, code)
+    expect(await inlineIncludes('```ts include=snippets/a/x.ts\n```', dir)).toBe(
+      `\`\`\`ts\n${code}\n\`\`\``,
+    )
+  })
+
   it('fails loudly on a missing file, a missing region, or an include that escapes the docs', async () => {
     const dir = await docs({}, SNIPPET)
     await expect(inlineIncludes('```ts include=snippets/a/nope.ts#one\n```', dir)).rejects.toThrow(

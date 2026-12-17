@@ -49,7 +49,8 @@ export async function inlineIncludes(page: string, docsDir: string): Promise<str
     } catch {
       throw new Error(`${path}: include file not found`)
     }
-    out = out.replace(block, `\`\`\`${lang}\n${region(path, source, name)}\n\`\`\``)
+    // a function, so `$&` or `$1` in the code is not read as a replacement pattern
+    out = out.replace(block, () => `\`\`\`${lang}\n${region(path, source, name)}\n\`\`\``)
   }
   return out
 }
