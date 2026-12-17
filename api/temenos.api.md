@@ -1619,6 +1619,7 @@ export interface RealtimeMessage {
 // @public
 export interface RealtimeProvider {
     publish(message: RealtimeMessage): Promise<void>;
+    recent?(channel: string): Promise<RealtimeMessage[]> | RealtimeMessage[];
     subscribe(channel: string, handler: (message: RealtimeMessage) => void): Promise<() => void | Promise<void>> | (() => void | Promise<void>);
 }
 

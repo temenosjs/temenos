@@ -1,5 +1,6 @@
 import { RedisClient } from 'bun'
-import { Cache, definePlugin, memoryCache, t } from 'temenos'
+import { Cache, definePlugin, memoryCache, Realtime, t } from 'temenos'
+import { type RedisRealtime, redisRealtime } from './realtime'
 
 /** Options of `redis()`. */
 export interface RedisOptions {
@@ -23,6 +24,7 @@ return n`
 
 interface Booted {
   client: RedisClient
+  realtime: RedisRealtime
   /** Set when `optional` and Redis has no URL or could not be reached at start. */
   fallback?: ReturnType<typeof memoryCache>
 }
@@ -33,7 +35,8 @@ const booted = new WeakMap<object, Booted>()
 /**
  * Keeps the app's cache in Redis, shared by every instance: `cache.get/set/wrap/increment`, and,
  * because they count through the cache, rate limits and webhook replay protection that hold across
- * instances. Uses Bun's built-in Redis client (no dependency). A Redis that fails never fails a
+ * instances. It also carries `realtime.publish` messages to the streams of every instance (Redis
+ * pub/sub), with the last 100 messages of each channel kept 5 minutes for `Last-Event-ID` replay. Uses Bun's built-in Redis client (no dependency). A Redis that fails never fails a
  * request: the cache answers as a miss, a rate limit lets the request through, and a webhook is
  * checked against this instance's memory.
  *
@@ -46,7 +49,7 @@ const booted = new WeakMap<object, Booted>()
 export const redis = definePlugin({
   name: 'redis',
   temenos: '^1',
-  provides: Cache,
+  provides: [Cache, Realtime],
   options: t.Object({
     url: t.Optional(t.String({ minLength: 1 })),
     optional: t.Boolean({ default: false }),
@@ -60,6 +63,7 @@ export const redis = definePlugin({
       logger.warn('REDIS_URL is not set; using an in-memory cache. Set it to share the cache.')
       const fallback = memoryCache()
       provide(Cache, fallback)
+      provide(Realtime, localRealtime(logger))
       return
     }
     if (!url) {
@@ -72,8 +76,16 @@ export const redis = definePlugin({
       enableOfflineQueue: false,
       connectionTimeout: options.timeout * 5,
     })
-    const state: Booted = { client }
+    const realtime = redisRealtime({
+      url,
+      client,
+      prefix: options.prefix,
+      timeout: options.timeout,
+      logger,
+    })
+    const state: Booted = { client, realtime }
     booted.set(app, state)
+    provide(Realtime, realtime)
 
     const name = (key: string) => `${options.prefix}${key}`
     // The timer is cleared as soon as Redis answers: left running, every command kept a timer and a
@@ -137,6 +149,7 @@ export const redis = definePlugin({
       })
       state.client.close()
       state.fallback = memoryCache()
+      state.realtime.goLocal()
     }
   },
   health: async ({ app }) => {
@@ -151,6 +164,21 @@ export const redis = definePlugin({
     return answer === 'PONG'
   },
   onStop: ({ app }) => {
-    booted.get(app)?.client.close()
+    const state = booted.get(app)
+    state?.realtime.close()
+    state?.client.close()
   },
 })
+
+/** Realtime inside this process only: `optional` with no Redis. */
+function localRealtime(logger: Parameters<typeof redisRealtime>[0]['logger']) {
+  const realtime = redisRealtime({
+    url: 'redis://unused',
+    client: undefined as never,
+    prefix: '',
+    timeout: 1000,
+    logger,
+  })
+  realtime.goLocal()
+  return realtime
+}

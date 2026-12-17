@@ -93,7 +93,8 @@ function frame(message: RealtimeMessage): string {
  * Sends to browsers listening on a channel (Server-Sent Events). The browser opens a route that
  * returns `realtime.stream(channel, request)` and listens with `EventSource`. A message is fire and
  * forget: a browser that is not connected misses it, so keep the truth in your database and use
- * this to say "something changed". Nothing is replayed after a reconnect.
+ * this to say "something changed". A browser that reconnects within a few minutes gets the messages
+ * it missed (the last 100 of the channel, through `Last-Event-ID`); after a longer gap it does not.
  *
  * With no Realtime plugin messages are delivered inside this process, which is right for one
  * instance only.
@@ -160,16 +161,41 @@ export const realtime = {
     const streams = openStreams.get(registry) ?? new Set<Open>()
     openStreams.set(registry, streams)
 
+    const allowed = (message: RealtimeMessage) => {
+      const to = message.to
+      if (to?.userId !== undefined && to.userId !== who.userId) return false
+      if (to?.tenantId !== undefined && to.tenantId !== who.tenantId) return false
+      return true
+    }
+
     // subscribe before answering, so nothing sent right after the browser connects is missed
-    const pending: string[] = []
+    let pending: RealtimeMessage[] = []
     let sink: ((text: string) => void) | undefined
     const unsubscribe = await provider.subscribe(channel.name, (message) => {
-      const to = message.to
-      if (to?.userId !== undefined && to.userId !== who.userId) return
-      if (to?.tenantId !== undefined && to.tenantId !== who.tenantId) return
+      if (!allowed(message)) return
       if (sink) sink(frame(message))
-      else pending.push(frame(message))
+      else pending.push(message)
     })
+
+    // a browser that reconnects says the last id it saw: send what it missed, if still kept
+    const lastId = request.headers.get('last-event-id')?.trim()
+    if (lastId && provider.recent) {
+      const kept = await Promise.resolve()
+        .then(() => provider.recent?.(channel.name) ?? [])
+        .catch((error: unknown) => {
+          registry.logger.warn('realtime: could not read recent messages to replay', {
+            channel: channel.name,
+            err: error,
+          })
+          return [] as RealtimeMessage[]
+        })
+      const at = kept.findIndex((message) => message.id === lastId)
+      if (at >= 0) {
+        const live = new Set(pending.map((message) => message.id))
+        const missed = kept.slice(at + 1).filter((m) => allowed(m) && !live.has(m.id))
+        pending = [...missed, ...pending]
+      }
+    }
 
     let end: () => void = () => {}
     const body = new ReadableStream<Uint8Array>({
@@ -201,7 +227,7 @@ export const realtime = {
         streams.add(handle)
         request.signal.addEventListener('abort', end)
         send('retry: 3000\n\n')
-        for (const text of pending.splice(0)) send(text)
+        for (const message of pending.splice(0)) send(frame(message))
         sink = send
         timer = setInterval(() => send(': keep-alive\n\n'), heartbeat)
         if (request.signal.aborted) end()

@@ -179,6 +179,61 @@ describe('realtime', () => {
     expect(live.text).not.toContain('"loanId":"4"')
   })
 
+  it('a browser that reconnects with Last-Event-ID gets the messages it missed, filtered for it', async () => {
+    const t1 = await testApp(app())
+    const first = listen(await t1.request('/loans/updates', { user: 'ada' }))
+    await first.until('retry')
+    await t1.request('/loans/20/return', { method: 'POST', user: 'ada' })
+    expect(await first.until('"loanId":"20"')).toBe(true)
+    const lastId = /id: (\S+)/.exec(first.text)?.[1] as string
+    await first.cancel()
+    await t1.request('/loans/21/return', { method: 'POST', user: 'ada' })
+    await t1.request('/loans/22/return?to=bob', { method: 'POST', user: 'ada' })
+    await t1.request('/loans/23/return?to=ada', { method: 'POST', user: 'ada' })
+    const again = listen(
+      await t1.request('/loans/updates', { user: 'ada', headers: { 'last-event-id': lastId } }),
+    )
+    expect(await again.until('"loanId":"23"')).toBe(true)
+    const seen = [...again.text.matchAll(/"loanId":"(\d+)"/g)].map((m) => m[1])
+    expect(seen).toEqual(['21', '23'])
+    await again.cancel()
+    // an id no longer kept (or never sent) replays nothing
+    const stale = listen(
+      await t1.request('/loans/updates', { user: 'ada', headers: { 'last-event-id': 'gone' } }),
+    )
+    await stale.until('retry')
+    await Bun.sleep(30)
+    expect(stale.text).not.toContain('loanId')
+    await stale.cancel()
+  })
+
+  it('a provider without recent() replays nothing and still streams', async () => {
+    const handlers: ((m: unknown) => void)[] = []
+    const plugin = definePlugin({
+      name: 'plain-realtime',
+      temenos: '^1',
+      provides: Realtime,
+      setup: ({ provide }) =>
+        provide(Realtime, {
+          async publish(message) {
+            for (const h of handlers) h(message)
+          },
+          subscribe(_channel, handler) {
+            handlers.push(handler as never)
+            return () => {}
+          },
+        }),
+    })()
+    const t1 = await testApp(app().use(plugin))
+    const live = listen(
+      await t1.request('/loans/updates', { user: 'ada', headers: { 'last-event-id': 'x' } }),
+    )
+    await live.until('retry')
+    await t1.request('/loans/24/return', { method: 'POST', user: 'ada' })
+    expect(await live.until('"loanId":"24"')).toBe(true)
+    await live.cancel()
+  })
+
   it('shutdown ends open streams instead of waiting for the time limit', async () => {
     const open = createApp(quiet)
       .use(

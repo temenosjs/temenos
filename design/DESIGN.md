@@ -447,7 +447,7 @@ export const dailySchedule = cron('daily-schedule', '0 6 * * *', async () => { .
 | `Payments` | `checkout` (hosted page), `get`, `refund` | Stripe (Checkout), Razorpay (Payment Links); none by default | `payments`; the plugin mounts a verified webhook route and emits `PaymentSucceeded`/`PaymentFailed`/`PaymentRefunded` (ADR-082) |
 | `Ai` | `generate(request)`; optional `stream` | Anthropic, OpenAI; none by default (`fakeAi` in tests) | `ai.generate` (schema-checked JSON answers, timeout, `AiError`), `ai.stream` (SSE with `yield*`), token metrics and spans (ADR-119) |
 | `Flags` | `evaluate(name, context)` returning a boolean, string, number or nothing | environment variables (default, no plugin), memory (tests) | `defineFlag`, `flags.enabled/value`; unknown or failing means the declared default (ADR-083) |
-| `Realtime` | `publish(message)`, `subscribe(channel, handler)` | in-process (default; one instance), none else yet | `defineChannel`, `realtime.publish/stream`; SSE only, no replay, targeting by user or tenant (ADR-084) |
+| `Realtime` | `publish(message)`, `subscribe(channel, handler)`, optional `recent(channel)` | in-process (default; one instance), Redis (`@temenosjs/redis`, ADR-124) | `defineChannel`, `realtime.publish/stream`; SSE, `Last-Event-ID` replay of the last 100 messages per channel for 5 minutes, targeting by user or tenant (ADR-084, ADR-124) |
 | `Tracing` | `startRequest(name, { headers })`, `span(name, options, fn)`, `inject(headers)`, `active()` | OpenTelemetry | server span per request, client span per `http` try (sends `traceparent`), `transaction()` and job spans, `traceId`/`spanId` in log lines; no provider, no cost (ADR-080) |
 | `Database`, `Auth` | see §11, §12 | Drizzle; Better Auth, JWT | see §11, §12 |
 

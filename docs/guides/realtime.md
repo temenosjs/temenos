@@ -51,16 +51,39 @@ channel's schema (JSON only: dates as ISO strings).
 
 ## What to expect
 
-- **Fire and forget.** A browser that is offline or between reconnects misses messages; nothing is
-  replayed. Keep the truth in your database and have the browser refetch when it hears a message
-  (or when the connection reopens).
+- **Missed messages are replayed for a few minutes.** When the connection drops, the browser
+  reconnects by itself and sends the id of the last message it saw (`Last-Event-ID`). The stream
+  first sends what that browser missed, then carries on. The last 100 messages of each channel are
+  kept for 5 minutes. After a longer gap, or once more than 100 messages went by, nothing is
+  replayed, so keep the truth in your database and have the browser refetch when it hears a
+  message (or when the connection reopens after a long time).
 - **Keep-alive.** A comment is sent every 15 seconds (`heartbeat` option: seconds, or a duration such as `'30s'`) so proxies do
   not close a quiet stream. If your proxy buffers responses, turn that off for the route
   (`X-Accel-Buffering: no` is already sent).
 - **Slow readers** that stop reading are cut off after 256 unread messages.
 - **Shutdown** ends every open stream first, so a deploy is not held up by connected browsers.
-- **One instance.** Messages are delivered inside the process. With several instances a message
-  reaches only the browsers connected to the instance that published it. A provider for the
-  `Realtime` contract (for example over Redis) lifts that; in production the app warns once.
+
+## More than one instance
+
+Without a plugin, messages are delivered inside the process: with several instances a message
+reaches only the browsers connected to the instance that published it, and the app warns once in
+production. Add Redis and every instance hears every message:
+
+```sh
+tmn add redis
+```
+
+```ts
+// src/app.ts
+import { redis } from '@temenosjs/redis'
+
+export const app = createApp().use(redis()).use(loanModule)
+```
+
+The same `redis()` that shares the cache carries realtime messages (Redis pub/sub) and keeps the
+replay window in Redis, so a browser that reconnects to another instance still gets what it
+missed. Nothing in your modules changes. If Redis goes away, a message still reaches the browsers
+on the instance that sent it, and the connection comes back by itself; messages sent while an
+instance was cut off are handed to its browsers when it reconnects (within the replay window).
 
 There is no WebSocket support.
