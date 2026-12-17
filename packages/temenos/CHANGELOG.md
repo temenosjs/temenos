@@ -1,5 +1,13 @@
 # temenos
 
+## 1.3.0
+
+### Minor Changes
+
+- eea8b54: `ai.generate()` and `ai.stream()` (ADR-119): call a language model from your services with a timeout, schema-checked JSON answers typed from a TypeBox schema, one `AiError` (`503 AI_UNAVAILABLE`, with a `reason`), token counts on `/metrics` and spans when tracing is on. New plugins `@temenosjs/anthropic` (Claude, refusal fallbacks and system prompt caching on by default) and `@temenosjs/openai` (Responses API, nothing stored), added with `tmn add anthropic|openai`. `fakeAi()` in `temenos/testing` answers in tests; `tmn doctor` flags `ai.*` calls without a provider.
+- eea8b54: Your own metrics on `/metrics` (ADR-120): `metrics.counter`, `metrics.gauge` and `metrics.histogram` with typed labels, checked names, a cap of 1,000 label sets per metric, and `histogram.time(fn)`. `resetMetrics()` in `temenos/testing` clears the values between tests.
+- 0e0b1aa: Sagas undo work whose reply comes too late. When a step's `waitFor` reply arrives after the saga gave up on it (it timed out, or a later step failed), for example a charge that ran once the payments service came back, the step's `undo` now runs with the reply as its result, so the money is refunded. Before, the late reply was ignored. The saga log shows it as `undone` with the reason. Write each `undo` to do nothing for an `undefined` result and to be safe to run twice (`ctx.key` is the same both times). Only replies tied to the saga through the request id are handled; a reply found with `match` is not.
+
 ## 1.2.0
 
 ### Minor Changes

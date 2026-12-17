@@ -1,6 +1,6 @@
 {
   "name": "@temenosjs/openai",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "OpenAI provider for Temenos ai",
   "keywords": [
     "temenos",
@@ -35,7 +35,7 @@
     "bun": ">=1.2"
   },
   "peerDependencies": {
-    "temenos": "^1.0.0",
+    "temenos": "^1.3.0",
     "elysia": "^1.4"
   },
   "sideEffects": false,
