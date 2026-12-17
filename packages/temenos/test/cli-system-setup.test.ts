@@ -7,6 +7,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { SQL } from 'bun'
+import { freePort } from '../src/cli/commands/system'
 import { ensurePostgresDatabase, localPostgres, prepareDatabases } from '../src/cli/dev-databases'
 import { parseWorkspace, systemDefaults } from '../src/cli/workspace'
 import { databaseReachable, TEST_DATABASE_URL } from './db-support'
@@ -19,17 +20,21 @@ const json = async (cwd: string, ...args: string[]) =>
 
 const system = join(GENERATED, 'setup-system')
 const natsSystem = join(GENERATED, 'setup-nats')
+const portSystem = join(GENERATED, 'setup-port')
 
 beforeAll(async () => {
   await mkdir(GENERATED, { recursive: true })
   for (const dir of [system, natsSystem]) await rm(dir, { recursive: true, force: true })
-  expect((await json(GENERATED, 'new', 'system', 'setup-system', '--no-git')).ok).toBe(true)
+  expect(
+    (await json(GENERATED, 'new', 'system', 'setup-system', '--db-port', '5432', '--no-git')).ok,
+  ).toBe(true)
   expect(
     (await json(GENERATED, 'new', 'system', 'setup-nats', '--broker', 'nats', '--no-git')).ok,
   ).toBe(true)
 })
 afterAll(async () => {
-  for (const dir of [system, natsSystem]) await rm(dir, { recursive: true, force: true })
+  for (const dir of [system, natsSystem, portSystem])
+    await rm(dir, { recursive: true, force: true })
 })
 
 describe('tmn new system', () => {
@@ -43,6 +48,47 @@ describe('tmn new system', () => {
     expect(env).toContain('BROKER_DATABASE_URL=postgres://postgres:postgres@localhost:5432/broker')
     expect(await read(system, '.env.example')).toMatch(/^SERVICE_SECRET=$/m)
     expect(await read(system, '.gitignore')).toContain('.env\n')
+  })
+
+  it('puts tmn on the machine (bun install) before the first tmn command', async () => {
+    await rm(join(GENERATED, 'setup-order'), { recursive: true, force: true })
+    const r = await json(GENERATED, 'new', 'system', 'setup-order', '--no-git')
+    await rm(join(GENERATED, 'setup-order'), { recursive: true, force: true })
+    const steps = r.data.nextSteps as string[]
+    expect(steps.indexOf('bun install')).toBeLessThan(steps.indexOf('bunx tmn gen service catalog'))
+    expect(steps.at(-1)).toBe('bunx tmn dev --all')
+  })
+
+  it('--db-port: compose publishes Postgres there, and new services take it from the .env', async () => {
+    await rm(portSystem, { recursive: true, force: true })
+    const r = await json(GENERATED, 'new', 'system', 'setup-port', '--db-port', '5433', '--no-git')
+    expect(r.data.dbPort).toBe(5433)
+    // compose reads POSTGRES_PORT from the .env next to it
+    expect(await read(portSystem, 'compose.yml')).toContain(`"$\{POSTGRES_PORT:-5432}:5432"`)
+    const env = await read(portSystem, '.env')
+    expect(env).toMatch(/^POSTGRES_PORT=5433$/m)
+    expect(env).toContain('localhost:5433/broker')
+    expect((await json(portSystem, 'gen', 'service', 'fines', '--auth', 'none', '--yes')).ok).toBe(
+      true,
+    )
+    const dir = join(portSystem, 'services/fines')
+    for (const file of ['.env', '.env.test', '.env.example'])
+      expect(await read(dir, file)).not.toContain('localhost:5432')
+    expect(await read(dir, '.env')).toContain('localhost:5433/fines')
+    expect(await read(dir, '.env.test')).toContain('localhost:5433/fines_test')
+    expect((await json(GENERATED, 'new', 'system', 'setup-y', '--db-port', 'big')).error.code).toBe(
+      'USAGE',
+    )
+  }, 60_000)
+
+  it('picks the next free port when 5432 is taken', async () => {
+    const taken = Bun.listen({ hostname: '0.0.0.0', port: 0, socket: { data() {} } })
+    try {
+      expect(await freePort(taken.port)).toBeGreaterThan(taken.port)
+    } finally {
+      taken.stop(true)
+    }
+    expect(await freePort(taken.port)).toBe(taken.port)
   })
 
   it('--broker nats: the workspace, the compose file and the .env name NATS', async () => {
@@ -183,7 +229,9 @@ describe('tmn dev --all setup', () => {
       expect({ created: first.created.sort(), notes: first.notes }).toMatchObject({
         created: [...names].sort(),
       })
+      // not installed here (@temenosjs/drizzle cannot be found): it says what to run
       expect(first.notes.join(' ')).toContain("run 'tmn db generate'")
+      expect(first.generated).toBeUndefined()
       const again = await prepareDatabases(
         'loans',
         dir,

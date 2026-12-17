@@ -40,6 +40,37 @@ export const SAGAS = {
 export interface WaitDefinition {
   readonly event: EventDefinition
   readonly match?: (payload: never, input: never) => boolean
+  readonly reason?: (payload: never, input: never) => string
+}
+
+/**
+ * Why a `failOn` event failed its step: `reason(payload, input)` when the wait has one, else the
+ * event's own `reason` or `message` field when it has a text one, else its data as JSON, so the
+ * saga's error (and `onUndone`) says why, not only which event came.
+ */
+function refusalReason(
+  step: string,
+  wait: WaitDefinition,
+  payload: unknown,
+  input: unknown,
+): string {
+  const head = `${step}: ${wait.event.name}`
+  let why: string | undefined
+  try {
+    why = wait.reason?.(payload as never, input as never)
+  } catch {
+    why = undefined
+  }
+  if (typeof why !== 'string' || why === '') {
+    const data = payload as Record<string, unknown> | null
+    const own = data && typeof data === 'object' ? (data.reason ?? data.message) : undefined
+    if (typeof own === 'string' && own !== '') why = own
+    else if (payload !== undefined && payload !== null) {
+      const json = JSON.stringify(payload)
+      why = json.length > 300 ? `${json.slice(0, 299)}…` : json
+    }
+  }
+  return why ? `${head}: ${why}` : `${head} arrived`
 }
 
 export interface StepDefinition {
@@ -56,6 +87,10 @@ export interface SagaDefinition {
   readonly input: TSchema
   readonly timeoutMs: number | undefined
   readonly steps: StepDefinition[]
+  /** Runs once every step finished, before the saga is stored as `done`. */
+  onDone?: (input: never, results: never, ctx: { sagaId: string }) => unknown
+  /** Runs once every finished step was undone, before the saga is stored as `compensated`. */
+  onUndone?: (input: never, reason: string, ctx: { sagaId: string }) => unknown
 }
 
 /** Thrown by `ctx.fail()`: the step failed for good, so the saga undoes without more tries. */
@@ -323,24 +358,11 @@ async function drive(registry: Registry, id: string): Promise<void> {
       throw error
     }
     if (leased.status === 'running' && leased.step >= definition.steps.length) {
-      await save(store, leased, undefined, (r) => ({
-        status: 'done',
-        leaseOwner: null,
-        wakeAt: null,
-        error: null,
-        log: logged(r, { step: '', outcome: 'done' }),
-      }))
-      registry.logger.info('saga finished', { saga: id, name: definition.name })
+      await finish(registry, definition, store, durable, leased, 'done')
       return
     }
     if (leased.status === 'compensating' && leased.step < 0) {
-      await save(store, leased, undefined, (r) => ({
-        status: 'compensated',
-        leaseOwner: null,
-        wakeAt: null,
-        log: logged(r, { step: '', outcome: 'undone' }),
-      }))
-      registry.logger.warn('saga undone', { saga: id, name: definition.name, reason: leased.error })
+      await finish(registry, definition, store, durable, leased, 'undone')
       return
     }
     try {
@@ -398,6 +420,79 @@ async function save(
     current = fresh
   }
   throw new LeaseLost(`saga ${base.id} kept changing while it was saved`)
+}
+
+/**
+ * Ends a saga as `done` or `compensated`, after its `onDone` / `onUndone` hook, which runs in the
+ * same transaction. A hook that throws is tried again later, like a step.
+ */
+async function finish(
+  registry: Registry,
+  definition: SagaDefinition,
+  store: SagaStore,
+  durable: boolean,
+  leased: SagaRecord,
+  outcome: 'done' | 'undone',
+): Promise<void> {
+  const log = registry.logger.child({ requestId: leased.requestId ?? undefined })
+  const ctx = { sagaId: leased.id }
+  const reason = leased.error ?? 'undone'
+  const hook =
+    outcome === 'done'
+      ? definition.onDone &&
+        (() => definition.onDone?.(leased.input as never, leased.results as never, ctx))
+      : definition.onUndone && (() => definition.onUndone?.(leased.input as never, reason, ctx))
+  const patch = (r: SagaRecord): Partial<SagaRecord> =>
+    outcome === 'done'
+      ? {
+          status: 'done',
+          leaseOwner: null,
+          wakeAt: null,
+          error: null,
+          log: logged(r, { step: '', outcome: 'done' }),
+        }
+      : {
+          status: 'compensated',
+          leaseOwner: null,
+          wakeAt: null,
+          log: logged(r, { step: '', outcome: 'undone' }),
+        }
+  if (!hook) {
+    await save(store, leased, undefined, patch)
+  } else {
+    const database = getProvider(registry, Database)
+    const work = async () => {
+      await hook()
+      return save(store, leased, durable ? openTransaction(registry) : undefined, patch)
+    }
+    try {
+      await runBound(registry, { requestId: leased.requestId, userId: leased.actor }, () => {
+        const scoped = () => (database ? transaction(work) : work())
+        return leased.tenantId ? withTenant(leased.tenantId, scoped) : scoped()
+      })
+    } catch (error) {
+      if (error instanceof LeaseLost) throw error
+      const attempts = leased.attempts + 1
+      const hookName = outcome === 'done' ? 'onDone' : 'onUndone'
+      log.warn(`saga ${hookName} failed; trying again`, {
+        saga: leased.id,
+        name: definition.name,
+        attempt: attempts,
+        err: error,
+      })
+      const retryAt = new Date(Date.now() + sagaBackoffMs(attempts))
+      await save(store, leased, undefined, (r) => ({
+        attempts,
+        leaseOwner: null,
+        wakeAt: retryAt,
+        log: logged(r, { step: hookName, outcome: 'retry', error: errorText(error) }),
+      }))
+      wakeAt(registry, leased.id, retryAt)
+      return
+    }
+  }
+  if (outcome === 'done') log.info('saga finished', { saga: leased.id, name: definition.name })
+  else log.warn('saga undone', { saga: leased.id, name: definition.name, reason })
 }
 
 /** Runs the current step (or its undo), with its progress written in the same transaction. */
@@ -460,14 +555,10 @@ async function runStep(
     return save(store, current, tx, (r) => (undoing ? undone(r, step) : advanced(r, step, value)))
   }
   const bound = () =>
-    runBound(
-      registry,
-      { requestId: `saga:${leased.id}:${leased.step}`, userId: leased.actor },
-      async () => {
-        const scoped = () => (database ? transaction(work) : work())
-        return leased.tenantId ? withTenant(leased.tenantId, scoped) : scoped()
-      },
-    )
+    runBound(registry, { requestId: stepRequestId(leased), userId: leased.actor }, async () => {
+      const scoped = () => (database ? transaction(work) : work())
+      return leased.tenantId ? withTenant(leased.tenantId, scoped) : scoped()
+    })
   let saved: SagaRecord
   try {
     saved = await bound()
@@ -576,7 +667,21 @@ async function failed(
 }
 
 /** The saga ids of a running request: a step's work runs as request `saga:<id>:<step>`. */
-const SAGA_REQUEST = /^saga:([A-Za-z0-9._-]+):(\d+)$/
+const SAGA_REQUEST = /(?:^|\.)saga:([A-Za-z0-9._-]+):(\d+)$/
+
+/**
+ * The request id a step runs under: the id of the request that started the saga, then
+ * `saga:<id>:<step>`, which correlates the step's reply. Every message a step sends carries it, so
+ * one id (the `POST /orders` one) finds the whole flow in every service's log. Kept within the 128
+ * characters an `x-request-id` may have, so calls to other services keep it too.
+ */
+function stepRequestId(record: Pick<SagaRecord, 'id' | 'step' | 'requestId'>): string {
+  const own = `saga:${record.id}:${record.step}`
+  // a saga started by another saga's step keeps the first request's id, not a chain of steps
+  const origin = (record.requestId ?? '').replace(SAGA_REQUEST, '')
+  const room = 128 - own.length - 1
+  return origin && room > 0 ? `${origin.slice(0, room)}.${own}` : own
+}
 
 /** An event a step waits for (or fails on) arrived: moves the waiting saga on. */
 async function received(
@@ -692,7 +797,9 @@ async function arrive(
   first: SagaRecord,
 ): Promise<boolean> {
   const step = definition.steps[index] as StepDefinition
-  const reason = `${step.name}: ${wait.event.name} arrived`
+  const reason = failedOn
+    ? refusalReason(step.name, wait, payload, first.input)
+    : `${step.name}: ${wait.event.name} arrived`
   let record: SagaRecord | undefined = first
   for (let attempt = 0; attempt < 10 && record; attempt++) {
     if (record.step !== index || (record.status !== 'running' && record.status !== 'waiting'))

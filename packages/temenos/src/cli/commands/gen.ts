@@ -96,6 +96,27 @@ function existingModule(ctx: CommandContext): { name: string; paths: ModulePaths
   return { name, paths }
 }
 
+/** The plugins that log people in: without one, a resource's routes are public (no 401 to test). */
+const AUTH_PLUGINS = [
+  '@temenosjs/better-auth',
+  '@temenosjs/jwt',
+  '@temenosjs/oauth',
+  '@temenosjs/api-keys',
+]
+
+async function hasAuth(root: string): Promise<boolean> {
+  try {
+    const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8')) as Record<
+      string,
+      Record<string, string> | undefined
+    >
+    const deps = { ...pkg.dependencies, ...pkg.devDependencies }
+    return AUTH_PLUGINS.some((name) => name in deps)
+  } catch {
+    return true
+  }
+}
+
 async function planModule(
   ctx: CommandContext,
   plan: Plan,
@@ -117,6 +138,7 @@ async function planModule(
     title: title(name),
     table: snake(name),
     database: readDialect(config.root) ?? 'postgres',
+    auth: (await hasAuth(config.root)) ? 'yes' : 'none',
   }
   const folder = kind === 'resource' ? 'resource' : 'module'
   const targets: [string, string][] = [

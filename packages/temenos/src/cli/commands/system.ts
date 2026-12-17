@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:net'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { isServiceName, urlVariable } from '../../services/names'
 import type { Workspace } from '../../workspace'
@@ -58,11 +59,12 @@ const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
 export function systemFiles(
   name: string,
   broker: 'postgres' | 'nats' = 'postgres',
+  dbPort = 5432,
 ): { path: string; content: string }[] {
   const brokerEnv =
     broker === 'nats'
       ? 'NATS_URL=nats://localhost:4222\n'
-      : 'BROKER_DATABASE_URL=postgres://postgres:postgres@localhost:5432/broker\n'
+      : `BROKER_DATABASE_URL=postgres://postgres:postgres@localhost:${dbPort}/broker\n`
   return [
     {
       path: 'package.json',
@@ -140,6 +142,9 @@ export {}
 # One secret for the calls between services, at least 32 characters: openssl rand -base64 32
 # (without it, tmn dev --all makes a new one each time it starts)
 SERVICE_SECRET=
+# The port of the development Postgres on this machine (compose.yml publishes it there, and
+# 'tmn gen service' writes it into each service's database address). Change it if 5432 is taken.
+POSTGRES_PORT=${dbPort}
 # The broker the services share (compose.yml runs it for development)
 ${brokerEnv}`,
     },
@@ -175,11 +180,11 @@ Each folder in services/ is a whole Temenos app; its own AGENTS.md rules apply i
 A system of Temenos services.
 
 \`\`\`bash
-docker compose up -d     # Postgres${broker === 'nats' ? ' and NATS' : ''} for development
+docker compose up -d     # Postgres${broker === 'nats' ? ' and NATS' : ''} for development (port ${dbPort}, POSTGRES_PORT in .env)
+bun install              # installs tmn too
+bunx tmn gen service catalog
 bun install
-tmn gen service catalog
-bun install
-tmn dev --all            # creates the databases, applies migrations, starts every service
+bunx tmn dev --all       # creates the databases and the first migrations, starts every service
 \`\`\`
 `,
     },
@@ -200,7 +205,8 @@ services:
     # a database and a pool per service add up: room for several services, their tests and the broker
     command: postgres -c max_connections=300
     ports:
-      - "5432:5432"
+      # POSTGRES_PORT in .env (docker compose reads it): another port when 5432 is taken
+      - "\${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres:/var/lib/postgresql/data
     healthcheck:
@@ -223,6 +229,21 @@ ${
 ${broker === 'nats' ? '  nats:\n' : ''}`
 }
 
+/** `true` when nothing on this machine listens on `port` (it can be bound on every address). */
+function portFree(port: number): Promise<boolean> {
+  return new Promise((done) => {
+    const server = createServer()
+    server.once('error', () => done(false))
+    server.listen({ port, host: '0.0.0.0', exclusive: true }, () => server.close(() => done(true)))
+  })
+}
+
+/** `from` when it is free, else the next free port within 100 above it (`from` when none is). */
+export async function freePort(from: number): Promise<number> {
+  for (let port = from; port < from + 100; port++) if (await portFree(port)) return port
+  return from
+}
+
 /** `tmn new system <folder>` */
 export async function newSystem(ctx: CommandContext, folder: string | undefined) {
   if (!folder)
@@ -239,7 +260,20 @@ export async function newSystem(ctx: CommandContext, folder: string | undefined)
   if (broker !== 'postgres' && broker !== 'nats')
     throw usage(`--broker is postgres or nats, not '${String(broker)}'.`)
   await emptyFolder(dir)
-  const files = systemFiles(name, broker)
+  let dbPort: number
+  let movedFrom: number | undefined
+  if (ctx.flags['db-port'] !== undefined) {
+    dbPort = Number(ctx.flags['db-port'])
+    if (!Number.isInteger(dbPort) || dbPort < 1 || dbPort > 65535)
+      throw usage(
+        `--db-port must be a whole number from 1 to 65535, not '${String(ctx.flags['db-port'])}'.`,
+      )
+  } else {
+    // another Postgres on this machine (a common case) has 5432: take the next free port
+    dbPort = await freePort(5432)
+    if (dbPort !== 5432) movedFrom = 5432
+  }
+  const files = systemFiles(name, broker, dbPort)
   // a ready .env for development (ignored by git): the services share its secret and broker address
   const example = files.find((f) => f.path === '.env.example')?.content ?? ''
   files.push({
@@ -258,16 +292,22 @@ export async function newSystem(ctx: CommandContext, folder: string | undefined)
   if (ctx.flags.install === true)
     installed = await spawnStep('bun install', ['bun', 'install'], dir)
   const where = relative(ctx.cwd, dir) || '.'
+  // tmn comes with the system's packages: install before the first tmn command
   const nextSteps = [
     ...(where === '.' ? [] : [`cd ${where}`]),
     'docker compose up -d',
-    'tmn gen service catalog',
+    ...(installed ? [] : ['bun install']),
+    'bunx tmn gen service catalog',
     'bun install',
-    'tmn dev --all',
+    'bunx tmn dev --all',
   ]
   ctx.print(success(`Created the system ${name} in ${where} (${files.length} files).`))
+  if (movedFrom !== undefined)
+    ctx.print(
+      `${out.yellow('!')} Port ${movedFrom} is taken on this machine (another Postgres?): the system's Postgres uses ${dbPort} (POSTGRES_PORT in .env).`,
+    )
   ctx.print(`\n${steps('Next:', nextSteps)}`)
-  return { name, dir, files: files.map((f) => f.path), git, installed, nextSteps }
+  return { name, dir, dbPort, files: files.map((f) => f.path), git, installed, nextSteps }
 }
 
 /**
@@ -300,6 +340,26 @@ async function serviceDotenv(dir: string): Promise<string> {
     )
   }
   return `${lines.join('\n').trimEnd()}\n`
+}
+
+/**
+ * `host:port` of the system's development Postgres: `POSTGRES_PORT` of its `.env`, else the address
+ * of its broker's database, else `localhost:5432`.
+ */
+async function systemPostgres(root: string): Promise<string> {
+  const values: Record<string, string> = {}
+  for (const file of (await readDotenvFiles(root, 'development')).reverse())
+    Object.assign(values, file.values)
+  const port = Number(process.env.POSTGRES_PORT || values.POSTGRES_PORT)
+  if (Number.isInteger(port) && port > 0 && port < 65536) return `localhost:${port}`
+  try {
+    const url = new URL(values.BROKER_DATABASE_URL ?? '')
+    if (url.protocol.startsWith('postgres') && url.hostname)
+      return `${url.hostname}:${url.port || 5432}`
+  } catch {
+    // no broker database: the default
+  }
+  return 'localhost:5432'
 }
 
 /** The next free development port: one above the highest, from 3001. */
@@ -354,6 +414,15 @@ export async function genService(ctx: CommandContext, name: string) {
       )
     }
   }
+  // the database address of the system's Postgres (POSTGRES_PORT in its .env), not always 5432
+  const address = await systemPostgres(found.root)
+  if (address !== 'localhost:5432')
+    for (const file of ['.env.example', '.env.test']) {
+      const path = join(dir, file)
+      if (!existsSync(path)) continue
+      const text = await readFile(path, 'utf8')
+      await writeFile(path, text.replaceAll('@localhost:5432/', `@${address}/`))
+    }
   // a ready .env for development (ignored by git), from the .env.example the plugins filled in
   await writeFile(join(dir, '.env'), await serviceDotenv(dir))
   const rel = (p: string) => relative(ctx.cwd, p) || p
@@ -450,6 +519,10 @@ export async function devSystem(ctx: CommandContext): Promise<void> {
       const ready = await prepareDatabases(name, join(found.root, service.path), shared)
       if (ready.created.length > 0)
         ctx.log(`${err.green('created')}  ${name}: database ${ready.created.join(', ')}`)
+      if (ready.generated)
+        ctx.log(
+          `${err.green('wrote')}    ${name}: its first migration, ${ready.generated} (commit it with the service)`,
+        )
       if (ready.applied > 0)
         ctx.log(
           `${err.green('migrated')} ${name}: ${ready.applied} migration${ready.applied === 1 ? '' : 's'}`,

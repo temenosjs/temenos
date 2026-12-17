@@ -391,8 +391,26 @@ describe('what the generators write compiles and passes', () => {
 
   it('a resource also type-checks in an app with a database but no auth', async () => {
     const app = await everything('gen-kinds-noauth', ['--auth', 'none', '--queue', 'none'], true)
+    // no logins in this app: nothing can be 'auth' or 'admin', and no test expects a 401
+    expect(await read(app, 'src/modules/books/books.routes.ts')).toContain(
+      "access: { list: 'public', view: 'public', create: 'public', update: 'public', delete: 'public' }",
+    )
+    const test = await read(app, 'src/modules/books/books.test.ts')
+    expect(test).not.toContain('401')
+    expect(test).toContain('toBe(400)')
     const checked = await typecheck(app)
     expect(checked.text.trim()).toBe('')
+    // the validation test answers before the database, so it passes without one
+    const tests = await exec(['bun', 'test', 'src/modules/books'], app, {
+      DATABASE_URL,
+    })
+    expect(tests.text).toMatch(/\b1 pass/)
+    expect(tests.code).toBe(0)
+    // adding auth later says which resources are still open to everyone
+    const added = JSON.parse(
+      (await tmn(['add', 'jwt', '--yes', '--no-install', '--json'], { cwd: app })).out,
+    )
+    expect(added.data.notes.join(' ')).toContain('src/modules/books/books.routes.ts')
   }, 90_000)
 
   it('refuses a resource when the app has no database, writing nothing', async () => {

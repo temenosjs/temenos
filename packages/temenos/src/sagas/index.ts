@@ -49,6 +49,12 @@ export interface SagaWait<Input, Schema extends TSchema> {
   readonly event: EventDefinition<Schema>
   /** Whether this event (its data) belongs to the saga run started with `input`. */
   readonly match?: (payload: Static<Schema>, input: Input) => boolean
+  /**
+   * `failOn` only: why the step failed, made from the event's data (such as how many were left).
+   * Without it, the event's `reason` or `message` field is used when it has one, else its data.
+   * The saga's error (and `onUndone`'s reason) is `<step>: <event>: <reason>`.
+   */
+  readonly reason?: (payload: Static<Schema>, input: Input) => string
 }
 
 /** A step that does its work in `run`. */
@@ -62,13 +68,18 @@ export interface SagaStepOptions<Input, Results, Result> {
 }
 
 /** A step that starts work elsewhere in `run` (usually `send` of a command) and waits for its event. */
-export interface SagaWaitStepOptions<Input, Results, Schema extends TSchema> {
+export interface SagaWaitStepOptions<
+  Input,
+  Results,
+  Schema extends TSchema,
+  FailSchema extends TSchema = TSchema,
+> {
   /** Starts the work. Its return value is not kept: the step's result is the event's data. */
   run(input: Input, ctx: SagaStepContext<Results>): unknown
   /** The event that finishes the step; its data is the step's result. */
   waitFor: EventDefinition<Schema> | SagaWait<Input, Schema>
   /** An event that fails the step (the work was refused): the saga undoes the steps before it. */
-  failOn?: EventDefinition | SagaWait<Input, TSchema>
+  failOn?: EventDefinition<FailSchema> | SagaWait<Input, FailSchema>
   /** Undoes the step (also when the saga times out while waiting); gets the event's data, if it came. */
   undo?(input: Input, result: Static<Schema> | undefined, ctx: SagaStepContext<Results>): unknown
   /** Tries of `run` after the first (default 3). */
@@ -91,15 +102,30 @@ export interface SagaApi<Input, Results> {
    * Adds a step that waits for an event after its `run`: the saga stays `waiting` until the event
    * arrives (or `failOn` arrives, or the saga times out).
    */
-  step<const Name extends string, Schema extends TSchema>(
+  step<const Name extends string, Schema extends TSchema, FailSchema extends TSchema = TSchema>(
     name: Name,
-    step: SagaWaitStepOptions<Input, Results, Schema>,
+    step: SagaWaitStepOptions<Input, Results, Schema, FailSchema>,
   ): Saga<Input, Results & { [K in Name]: Static<Schema> }>
   /** Adds a step. Its result is what `run` returns, and later steps see it in `ctx.results`. */
   step<const Name extends string, Result>(
     name: Name,
     step: SagaStepOptions<Input, Results, Result>,
   ): Saga<Input, Results & { [K in Name]: Awaited<Result> }>
+  /**
+   * Runs once when every step has finished, in a transaction with the saga's `done` (mark the order
+   * confirmed here). Throwing tries it again later, like a step.
+   */
+  onDone(
+    handler: (input: Input, results: Results, ctx: { readonly sagaId: string }) => unknown,
+  ): Saga<Input, Results>
+  /**
+   * Runs once when the saga has been undone (a step failed, a `failOn` event arrived or it timed
+   * out), with the reason, in a transaction with its `compensated` (mark the order cancelled here).
+   * Throwing tries it again later. Not run when an undo itself gave up (the saga is `failed`).
+   */
+  onUndone(
+    handler: (input: Input, reason: string, ctx: { readonly sagaId: string }) => unknown,
+  ): Saga<Input, Results>
   /**
    * Starts a saga run and resolves its id; the steps run in the background. Inside
    * `transaction()` the run is stored with your data and starts after the commit. Starting twice
@@ -206,6 +232,18 @@ export function defineSaga<const Schema extends TSchema>(
     .onRequest(() => attach(currentRegistry()))
     .onStart((app) => attach(registryOf(app)))
 
+  const end = (hook: 'onDone' | 'onUndone', handler: unknown) => {
+    const what = `defineSaga('${name}').${hook}()`
+    if (started)
+      throw new TemenosConfigError(
+        `${what}: the saga is already running in an app. Set it where the saga is defined.`,
+      )
+    if (typeof handler !== 'function') throw new TemenosConfigError(`${what} needs a function.`)
+    if (definition[hook])
+      throw new TemenosConfigError(`${what}: the saga already has one; put all of it in one.`)
+    definition[hook] = handler as never
+    return plugin
+  }
   const api = {
     sagaName: name,
     step(stepName: string, step: Record<string, unknown>) {
@@ -249,6 +287,12 @@ export function defineSaga<const Schema extends TSchema>(
         retries,
       })
       return plugin
+    },
+    onDone(handler: unknown) {
+      return end('onDone', handler)
+    },
+    onUndone(handler: unknown) {
+      return end('onUndone', handler)
     },
     async start(input: unknown, startOptions: { id?: string } = {}): Promise<string> {
       const registry = currentRegistry()

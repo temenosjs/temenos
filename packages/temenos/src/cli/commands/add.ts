@@ -139,6 +139,20 @@ function editPackage(
 
 const lineName = (line: string) => /^#?\s*([A-Z][A-Z0-9_]*)=/.exec(line)?.[1]
 
+/** Routes files whose `resource()` is public for every operation (`tmn gen resource` without auth). */
+async function publicResources(srcDir: string): Promise<string[]> {
+  const modules = join(srcDir, 'modules')
+  if (!existsSync(modules)) return []
+  const found: string[] = []
+  for (const name of await readdir(modules)) {
+    const file = join(modules, name, `${name}.routes.ts`)
+    if (!existsSync(file)) continue
+    const text = await readFile(file, 'utf8')
+    if (/resource\(/.test(text) && /list: 'public'.*create: 'public'/.test(text)) found.push(file)
+  }
+  return found
+}
+
 async function planAdd(ctx: CommandContext, spec: PluginSpec): Promise<PluginPlan> {
   const p = projectOf(ctx)
   const rel = (path: string) => relative(ctx.cwd, path)
@@ -253,6 +267,15 @@ async function planAdd(ctx: CommandContext, spec: PluginSpec): Promise<PluginPla
         `There is no .env.example: set ${lines.map(lineName).filter(Boolean).join(', ')} where the app reads its settings.`,
       )
     }
+  }
+
+  // resources generated while the app had no logins are open to everyone: say which, now it has one
+  if (spec.provides === 'Auth') {
+    const open = await publicResources(p.srcDir)
+    if (open.length)
+      plan.notes.push(
+        `These resources were made without auth and are public to everyone: ${open.map(rel).join(', ')}. Set their access ('auth', 'admin', a role list, { owner }) now.`,
+      )
   }
 
   // files from the app templates, only where nothing exists yet

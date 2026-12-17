@@ -1,7 +1,7 @@
 // ADR-123: overload protection. A service takes at most `concurrency` messages at once, stops
 // taking messages while its database does not answer (instead of dead-lettering them), and a
 // call to another service gets no more time than the request it is made for.
-import { afterEach, describe, expect, it } from 'bun:test'
+import { afterEach, describe, expect, it, spyOn } from 'bun:test'
 import {
   Broker,
   createApp,
@@ -139,6 +139,65 @@ describe('the database down', () => {
     }
     expect(s.stats().handled).toBe(3)
     expect(await s.broker.deadLetters.count()).toBe(0)
+  })
+
+  it('says so when a message hangs on a database that does not answer, and when it is back', async () => {
+    Object.assign(BROKER, { stalledMs: 30, pingTimeoutMs: 20 })
+    const spy = spyOn(process.stdout, 'write').mockImplementation(() => true)
+    try {
+      const broker = memoryBroker()
+      const db = { down: true }
+      let release: () => void = () => undefined
+      const hung = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      const loans = testApp(
+        createApp({ service: { name: 'loans' }, logger: { level: 'silent' } }).use(
+          routes('/loans', { public: true }).post('/:id/return', ({ params }) => {
+            emit(BookReturned, { loanId: params.id })
+            return 'ok'
+          }),
+        ),
+        { overrides: [[Broker, broker]] },
+      )
+      const fines = testApp(
+        createApp({ service: { name: 'fines' }, logger: { level: 'info' } }).use(
+          on(BookReturned, async function settleFine() {
+            await hung // a paused database: the query neither answers nor fails
+          }),
+        ),
+        {
+          overrides: [
+            [Broker, broker],
+            [Database, fakeDatabase(db)],
+          ],
+        },
+      )
+      stops.push(
+        () => loans.stop(),
+        () => fines.stop(),
+      )
+      await fines.ready()
+      await loans.request('/loans/l1/return', { method: 'POST' })
+      await loans.events.flush()
+      const messages = () =>
+        spy.mock.calls
+          .map((c: unknown[]) => String(c[0]))
+          .flatMap((text) => text.split('\n'))
+          .filter((line) => line.startsWith('{'))
+          .map((line) => (JSON.parse(line) as { msg: string }).msg)
+      for (let i = 0; i < 40 && !messages().some((m) => m.includes('does not answer')); i++)
+        await sleep(10)
+      expect(messages()).toContain('the database does not answer: messages wait until it does')
+      db.down = false
+      release()
+      for (let i = 0; i < 40 && !messages().some((m) => m.includes('answers again')); i++)
+        await sleep(10)
+      expect(messages()).toContain('the database answers again: messages are handled')
+    } finally {
+      for (const stop of stops.splice(0)) await stop()
+      spy.mockRestore()
+    }
   })
 
   it('still dead-letters a message that fails while the database answers', async () => {

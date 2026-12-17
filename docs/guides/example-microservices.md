@@ -16,6 +16,7 @@ You will split the [library API](/guides/example-library) into two services: **c
 ```bash
 bunx temenos new system library
 cd library
+bun install   # tmn comes with the system's packages
 bunx tmn gen service catalog --database postgres --auth jwt --queue none --yes
 bunx tmn gen service loans --database postgres --auth jwt --queue none --yes
 bun install

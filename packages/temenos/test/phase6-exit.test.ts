@@ -33,7 +33,7 @@ afterAll(async () => {
 })
 
 describe.skipIf(!databaseReachable)('Phase 6 exit: an app grown through the CLI only', () => {
-  it('new → gen module → gen resource → add jwt → db generate → db migrate → test → build --binary → run', async () => {
+  it('new → gen module → add jwt → gen resource → db generate → db migrate → test → build --binary → run', async () => {
     const step = async (...args: string[]) => {
       const r = await tmn([...args, '--json'], { cwd: dir })
       const body = JSON.parse(r.out) as Json
@@ -49,9 +49,10 @@ describe.skipIf(!databaseReachable)('Phase 6 exit: an app grown through the CLI 
     await writeFile(join(dir, '.env'), `DATABASE_URL=${dbUrl}\nJWT_SECRET=${'s'.repeat(40)}\n`)
 
     await step('gen', 'module', 'loans')
-    await step('gen', 'resource', 'books')
     await step('add', 'jwt', '--yes', '--no-install')
     expect(await read(dir, 'src/app.ts')).toContain('jwt(')
+    // with auth in the app, a generated resource is private (without it, it would be public)
+    await step('gen', 'resource', 'books')
 
     await step('db', 'generate', '--name', 'init')
     const migrated = await step('db', 'migrate')
