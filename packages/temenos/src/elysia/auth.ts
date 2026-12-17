@@ -17,6 +17,7 @@ import {
   setCaller,
   verifyServiceToken,
 } from '../services/token'
+import { routeMethod } from './route-method'
 
 type RouteInfo = { method: string; path: string; hooks?: { detail?: { security?: unknown[] } } }
 
@@ -102,11 +103,12 @@ export function requireLogin<const App extends AnyElysia>(module: App): App {
       user?: AuthUser | null
     }
     if (user) return {}
-    const key = `${request.method} ${route}`
+    const method = routeMethod(request)
+    const key = `${method} ${route}`
     let open = isPublic.get(key)
     if (open === undefined) {
       const found = (module as unknown as { routes: RouteInfo[] }).routes.find(
-        (r) => (r.method === request.method || r.method === 'ALL') && r.path === route,
+        (r) => (r.method === method || r.method === 'ALL') && r.path === route,
       )
       open = found?.hooks?.detail?.security?.length === 0
       isPublic.set(key, open)

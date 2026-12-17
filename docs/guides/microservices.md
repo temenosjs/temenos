@@ -524,6 +524,11 @@ export const app = createApp({ service: { name: 'gateway' } })
   health, readiness, metrics and docs routes are not reachable through it either. With
   `auth: 'pass'` those headers go on for services that check them themselves.
 - The gateway's `/docs` shows every service's routes under its prefix.
+- Live connections pass through. An event stream (`realtime.stream`) is sent on as it arrives, and
+  the call's timeout only covers the wait for the service to answer. A WebSocket is joined to the
+  service's own `.ws()` route, with the user in the service token; the service still checks the
+  login, role and messages. Sockets need the service's real address, so `testSystem` (services
+  inside one process) cannot carry them: test them over ports.
 
 A frontend gets one typed client over the whole system:
 

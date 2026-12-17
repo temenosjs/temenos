@@ -6,6 +6,7 @@
 
 import { AuthUser } from 'temenos';
 import { CacheOptions } from 'temenos';
+import { ChannelDefinition } from 'temenos';
 import { Cookie } from 'elysia';
 import { default as default_2 } from 'elysia';
 import { Duration } from 'temenos';
@@ -15,12 +16,14 @@ import { ErrorResponses } from 'temenos';
 import { ErrorsInput } from 'temenos';
 import { ExtractErrorFromHandle } from 'elysia';
 import { HTTPHeaders } from 'elysia';
+import { MessageLimitOptions } from 'temenos';
 import { PluginMeta } from 'temenos';
 import { RateLimitOptions } from 'temenos';
 import { redirect } from 'elysia';
 import { Server } from 'elysia/universal/server';
 import { Size } from 'temenos';
 import { StatusMap } from 'elysia';
+import { TSchema } from 'elysia';
 import { UnwrapRoute } from 'elysia';
 import { WebhookGuard } from 'temenos';
 
@@ -52,6 +55,8 @@ readonly rateLimit: false | RateLimitOptions;
 readonly idempotent: boolean;
 readonly webhook: WebhookGuard;
 readonly csrf: false;
+readonly channels: readonly ChannelDefinition<TSchema>[];
+readonly messageLimit: false | MessageLimitOptions;
 readonly timeout: Duration;
 readonly cache: CacheOptions;
 }>;
@@ -91,6 +96,12 @@ readonly transform: never;
 readonly afterResponse: never;
 };
 readonly csrf: (enabled: false) => {
+readonly detail: never;
+};
+readonly channels: (list: readonly ChannelDefinition[]) => {
+readonly detail: never;
+};
+readonly messageLimit: (option: false | MessageLimitOptions) => {
 readonly detail: never;
 };
 readonly timeout: (limit: Duration) => {
