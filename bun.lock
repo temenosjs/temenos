@@ -47,7 +47,7 @@
     },
     "packages/temenos": {
       "name": "temenos",
-      "version": "1.3.0",
+      "version": "1.4.0",
       "bin": {
         "tmn": "./dist/cli/bin.js",
         "temenos": "./dist/cli/bin.js",
@@ -224,7 +224,7 @@
     },
     "plugins/gateway": {
       "name": "@temenosjs/gateway",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "devDependencies": {
         "@elysiajs/eden": "^1.4.9",
         "elysia": "^1.4.32",
@@ -233,7 +233,7 @@
       "peerDependencies": {
         "@elysiajs/eden": "^1.4",
         "elysia": "^1.4",
-        "temenos": "^1.2.0",
+        "temenos": "^1.4.0",
       },
     },
     "plugins/gcs": {
@@ -453,14 +453,14 @@
     },
     "plugins/redis": {
       "name": "@temenosjs/redis",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "devDependencies": {
         "elysia": "^1.4.32",
         "temenos": "workspace:*",
       },
       "peerDependencies": {
         "elysia": "^1.4",
-        "temenos": "^1.0.0",
+        "temenos": "^1.4.0",
       },
     },
     "plugins/resend": {

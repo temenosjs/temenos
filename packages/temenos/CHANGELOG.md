@@ -1,5 +1,22 @@
 # temenos
 
+## 1.4.0
+
+### Minor Changes
+
+- 0be737b: Production gaps in systems of services:
+  
+  - The tenant travels with `service()` calls and with events and commands, signed, so the other service works for the same tenant.
+  - Overload protection: an instance handles at most `createApp({ service: { concurrency } })` messages at once (default 5); it stops taking messages while its database does not answer instead of dead-lettering them; a call to another service gets no more time than its request has left (`x-timeout-ms`), down the whole chain.
+  - Day-one setup: `tmn new system` writes a development `compose.yml` and a ready `.env` (`--broker nats`); `tmn gen service` adds the broker, the outbox/inbox/saga tables, the contracts package, `.env` and `.env.test`; `tmn dev --all` creates local databases and applies migrations first; `tmn` commands inside a service get the system's `.env`.
+  - A `message handled` log line per consumed message; `tmn db generate` fails when drizzle-kit could not load the schema; no `CONCURRENTLY` warning for indexes on new tables.
+- a7bd180: Realtime across instances and replay: `redis()` from `@temenosjs/redis` now carries `realtime.publish` messages to the streams of every instance (Redis pub/sub, reconnected on its own). A browser that reconnects gets the messages it missed through `Last-Event-ID` (the last 100 per channel, kept 5 minutes), also on another instance. `RealtimeProvider` gains an optional `recent(channel)`.
+- a7bd180: WebSockets with the route rules, and live connections through the gateway. A `.ws()` route on a `routes()` module now runs its handlers as the user and tenant who connected (so `currentUser()`, the database and `realtime.publish` work), checks each message against `body` and answers bad messages and thrown errors with an `{ error }` frame, limits messages per socket (`messageLimit`, default 100 per 10 s), forwards realtime `channels`, refuses cross-site upgrades that ride a login cookie, honours `public` and `rateLimit`, and is closed at shutdown. `@temenosjs/gateway` passes event streams on as they arrive and joins WebSockets to the service's own socket route; `socketForwarder()` in `temenos/services` does the same for any app.
+
+### Patch Changes
+
+- a7bd180: `testApp().stop()` now puts back the app's own login and providers, so a later test file that imports the same app sees the real ones whatever order the files run in.
+
 ## 1.3.0
 
 ### Minor Changes
