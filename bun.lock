@@ -47,7 +47,7 @@
     },
     "packages/temenos": {
       "name": "temenos",
-      "version": "1.4.0",
+      "version": "1.5.0",
       "bin": {
         "tmn": "./dist/cli/bin.js",
         "temenos": "./dist/cli/bin.js",
@@ -87,7 +87,7 @@
     },
     "plugins/anthropic": {
       "name": "@temenosjs/anthropic",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "dependencies": {
         "@anthropic-ai/sdk": "^1.16.0",
       },
@@ -97,7 +97,7 @@
       },
       "peerDependencies": {
         "elysia": "^1.4",
-        "temenos": "^1.3.0",
+        "temenos": "^1.5.0",
       },
     },
     "plugins/api-keys": {
@@ -152,7 +152,7 @@
     },
     "plugins/bullmq": {
       "name": "@temenosjs/bullmq",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "dependencies": {
         "bullmq": "^6.7.11",
         "ioredis": "^6.1.1",
@@ -163,7 +163,7 @@
       },
       "peerDependencies": {
         "elysia": "^1.4",
-        "temenos": "^1.0.0",
+        "temenos": "^1.5.0",
       },
     },
     "plugins/cloudflare-kv": {
@@ -190,7 +190,7 @@
     },
     "plugins/drizzle": {
       "name": "@temenosjs/drizzle",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "dependencies": {
         "drizzle-typebox": "^0.3.3",
       },
@@ -215,7 +215,7 @@
         "drizzle-orm": "^0.45",
         "elysia": "^1.4",
         "mysql2": ">=3",
-        "temenos": "^1.2.0",
+        "temenos": "^1.5.0",
       },
       "optionalPeers": [
         "@libsql/client",
@@ -250,7 +250,7 @@
     },
     "plugins/jwt": {
       "name": "@temenosjs/jwt",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "dependencies": {
         "jose": "^6.2.19",
       },
@@ -260,7 +260,7 @@
       },
       "peerDependencies": {
         "elysia": "^1.4",
-        "temenos": "^1.3.0",
+        "temenos": "^1.5.0",
       },
     },
     "plugins/kysely": {
@@ -362,7 +362,7 @@
     },
     "plugins/openai": {
       "name": "@temenosjs/openai",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "dependencies": {
         "openai": "^7.68.0",
       },
@@ -372,7 +372,7 @@
       },
       "peerDependencies": {
         "elysia": "^1.4",
-        "temenos": "^1.3.0",
+        "temenos": "^1.5.0",
       },
     },
     "plugins/opentelemetry": {
@@ -396,7 +396,7 @@
     },
     "plugins/pg-boss": {
       "name": "@temenosjs/pg-boss",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "dependencies": {
         "pg-boss": "^12.40.1",
       },
@@ -406,7 +406,7 @@
       },
       "peerDependencies": {
         "elysia": "^1.4",
-        "temenos": "^1.0.0",
+        "temenos": "^1.5.0",
       },
     },
     "plugins/prisma": {
@@ -489,7 +489,7 @@
     },
     "plugins/sentry": {
       "name": "@temenosjs/sentry",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "dependencies": {
         "@sentry/bun": "^11.23.0",
       },
@@ -499,7 +499,7 @@
       },
       "peerDependencies": {
         "elysia": "^1.4",
-        "temenos": "^1.0.0",
+        "temenos": "^1.5.0",
       },
     },
     "plugins/smtp": {

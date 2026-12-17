@@ -1,5 +1,33 @@
 # temenos
 
+## 1.5.0
+
+### Minor Changes
+
+- 12034f1: Fixes from building a real app on Temenos.
+  
+  - `@temenosjs/drizzle`: a nested `transaction()` and each request of a rollback test now run with their own tenant, so row-level security and schema per tenant apply there too.
+  - Every export has a `default` condition, so drizzle-kit can load `@temenosjs/drizzle/columns`.
+  - Dependency minimums are at least 14 days old, so apps that refuse fresh releases (`minimumReleaseAge`) can install Temenos.
+  - An app can listen, or be tested again, after `testApp().stop()`: its plugins, crons, jobs and broker subscriptions start again.
+  - New `guard` route and module option: checks that run before validation, so a stranger gets your `404`, not a `400`.
+  - New `tenantFromPath('/orgs')` and `requireMembership(check)` for organizations as tenants.
+  - `testApp(app, { auth: 'real' })` keeps the app's own login, and `t.serve()` puts the test app on a real port (rolled back too in rollback mode).
+  - `temenos.config.ts` takes `database`, the folder with `drizzle.config.ts` in a monorepo; `tmn doctor` and `tmn db` work there.
+  - `tmn gen module` no longer puts the module's API shapes into `src/database/schema.ts`; `tmn db generate` stops and prints the line to add when a module's table is not exported there.
+  - The Better Auth template and docs say to pass `admin({ defaultRole: 'member' })`.
+- 50b3fcb: Fixes from the 1.4.0 retest of a three-service shop.
+  
+  - Sagas: `.onDone((input, results) => …)` and `.onUndone((input, reason) => …)` run once when a saga finishes or has been undone, in a transaction with its final state, so an order can be marked confirmed or cancelled with its reason.
+  - Sagas: a `failOn` refusal keeps its reason. The saga's error is `<step>: <event>: <reason>`, from the event's `reason` or `message` field, its data, or `failOn: { event, reason: (data) => … }`.
+  - Sagas: steps run under the id of the request that started the saga, so `tmn dev --all --grep <request id>` follows one order through every service.
+  - `tmn new system` publishes Postgres on 5432 or, when that port is taken, the next free one (`--db-port` to choose); `tmn gen service` writes database addresses with the system's port.
+  - `tmn new system` lists `bun install` before the first `tmn` command.
+  - `tmn dev --all` writes and applies a new service's first migration.
+  - `tmn gen resource` in an app without auth writes public routes and a test that does not expect a 401.
+  - A message stuck on a database that does not answer logs a warning, and a line when it is back.
+  - `withEnv(vars, () => import(...))` in `temenos/testing` imports a service with its own settings, for `testSystem` with a database per service.
+
 ## 1.4.0
 
 ### Minor Changes
