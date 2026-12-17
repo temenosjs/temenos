@@ -2269,6 +2269,7 @@ export function send<const Schema extends TSchema>(definition: CommandDefinition
 
 // @public
 export interface ServiceIdentity {
+    concurrency?: number;
     name: string;
 }
 

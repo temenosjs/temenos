@@ -217,21 +217,36 @@ For several services in one repository ([microservices](./microservices.md)):
 ```bash
 tmn new system library-system      # package.json with workspaces, temenos.workspace.ts, packages/contracts
 cd library-system
+docker compose up -d               # Postgres (and NATS with --broker nats) for development
 tmn gen service catalog --database postgres --auth jwt --yes
 tmn gen service loans --yes        # the same questions as tmn new; the next free port
 bun install
-tmn dev --all                      # every service on its port, one log
+tmn dev --all                      # creates the databases, applies migrations, runs every service
 tmn doctor --system                # the boundaries between them
 ```
 
+- `tmn new system <folder>` also writes `compose.yml` (development Postgres, and NATS with
+  `--broker nats`) and a `.env` that every service shares: a random `SERVICE_SECRET` and the
+  broker's address (`BROKER_DATABASE_URL`, or `NATS_URL`). `.env` is never committed;
+  `.env.example` is.
 - `tmn gen service <name>` writes a whole app in `services/<name>`: package `@<system>/<name>` exporting
   its source (`"exports": { ".": "./src/app.ts" }`), `createApp({ service: { name } })`, `@elysiajs/eden`
   for `service()`, and its port as the `PORT` default. It adds the service to `temenos.workspace.ts`
-  (`--port` to choose the port). It takes the flags of `tmn new` and asks the same questions.
-- `tmn dev --all` (or `tmn dev loans catalog`) runs each service with hot reload and gives each
-  `PORT`, `SERVICE_NAME`, every service's address as `<NAME>_URL`, and `SERVICE_SECRET` from the
-  system's `.env` (one made for the run when there is none). Each line starts with the service's
-  name; `--grep <text>` keeps only the lines with that text, such as one request id.
+  (`--port` to choose the port). It takes the flags of `tmn new` and asks the same questions. It is
+  ready for messages: the system's broker plugin (`--no-broker` leaves it out), the outbox, inbox and
+  saga tables in its schema, `@<system>/contracts` as a dependency, a `.env` for development, a
+  `.env.test` that gives the tests a database of their own, and a test that runs on a broker in memory.
+- `tmn dev --all` (or `tmn dev loans catalog`) first gets each service's databases ready: it creates
+  the missing ones on a local Postgres (the service's, its tests', the broker's) and applies its
+  migrations. It never touches a database on another host and never writes a migration: a new
+  service needs `tmn db generate` once. `--no-setup` skips this. Then it runs each service with hot
+  reload and gives each `PORT`, `SERVICE_NAME`, every service's address as `<NAME>_URL`, and the
+  system's `.env` (`SERVICE_SECRET`, the broker's address; a secret is made for the run when there is
+  none). Each line starts with the service's name; `--grep <text>` keeps only the lines with that
+  text, such as one request id.
+- Every `tmn` command run inside a service (`tmn db migrate`, `tmn sagas list`, `tmn dlq list`,
+  `tmn dev`) gets the same system settings, below the service's own `.env` and the shell. At the
+  root of a system such a command says which service folder to run it in (`--cwd services/loans`).
 - `tmn doctor --system` fails when a service imports another service's tables or migrations, or
   calls `service()` with a name the workspace does not have; it warns when a service imports
   another's code (other than `import type`), when an app does not name its service, or has more
