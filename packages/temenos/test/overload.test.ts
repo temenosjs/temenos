@@ -28,7 +28,7 @@ const saved = { ...BROKER }
 afterEach(async () => {
   for (const stop of stops.splice(0)) await stop()
   Object.assign(BROKER, saved)
-  forgetService('stock')
+  forgetService('catalog')
 })
 
 function fakeDatabase(state: { down: boolean }): DatabaseProvider {
@@ -151,34 +151,34 @@ describe('the database down', () => {
   })
 })
 
-function stockApp() {
-  return createApp({ service: { name: 'stock' }, logger: { level: 'silent' } }).use(
-    routes('/internal/stock', { internal: true }).get('/', async ({ request }) => {
+function catalogApp() {
+  return createApp({ service: { name: 'catalog' }, logger: { level: 'silent' } }).use(
+    routes('/internal/copies', { internal: true }).get('/', async ({ request }) => {
       const budget = request.headers.get('x-timeout-ms')
       await sleep(400)
       return { budget: budget === null ? null : Number(budget) }
     }),
   )
 }
-type StockApp = ReturnType<typeof stockApp>
-const stock = service<StockApp>('stock', { timeout: '3s', breaker: false })
+type CatalogApp = ReturnType<typeof catalogApp>
+const catalog = service<CatalogApp>('catalog', { timeout: '3s', breaker: false })
 const quickCalls: Array<{ status: number; tookMs: number }> = []
 
-function shopApp() {
-  return createApp({ service: { name: 'shop' }, logger: { level: 'silent' } }).use(
-    routes('/shop', { public: true })
+function loansApp() {
+  return createApp({ service: { name: 'lending' }, logger: { level: 'silent' } }).use(
+    routes('/lending', { public: true })
       .get(
         '/quick',
         async () => {
           const started = Date.now()
-          const { error } = await stock.internal.stock.get()
+          const { error } = await catalog.internal.copies.get()
           quickCalls.push({ status: error?.status ?? 200, tookMs: Date.now() - started })
           return 'done'
         },
         { timeout: '150ms' },
       )
       .get('/', async () => {
-        const { data } = await stock.internal.stock.get()
+        const { data } = await catalog.internal.copies.get()
         return data
       }),
   )
@@ -186,12 +186,12 @@ function shopApp() {
 
 describe('call deadlines', () => {
   it("a call gets no more time than the caller's request, and the callee is told", async () => {
-    const s = testSystem({ stock: stockApp(), shop: shopApp() })
+    const s = testSystem({ catalog: catalogApp(), lending: loansApp() })
     stops.push(() => s.stop())
     await s.ready()
     const started = Date.now()
-    const res = await s.shop.client.shop.quick.get()
-    // the shop's own 150 ms deadline answers 408
+    const res = await s.lending.client.lending.quick.get()
+    // the route's own 150 ms deadline answers 408
     expect(res.status).toBe(408)
     expect(Date.now() - started).toBeLessThan(1000)
     // and the call inside it stopped at that deadline too, not at its 3 s timeout
@@ -201,10 +201,10 @@ describe('call deadlines', () => {
   })
 
   it('passes the time left as x-timeout-ms, under the default 30 s', async () => {
-    const s = testSystem({ stock: stockApp(), shop: shopApp() })
+    const s = testSystem({ catalog: catalogApp(), lending: loansApp() })
     stops.push(() => s.stop())
     await s.ready()
-    const res = await s.shop.client.shop.get()
+    const res = await s.lending.client.lending.get()
     expect(res.data?.budget).toBeGreaterThan(29_000)
     expect(res.data?.budget).toBeLessThanOrEqual(30_000)
   })

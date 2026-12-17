@@ -58,9 +58,9 @@ describe('tmn new system', () => {
 
 describe('tmn gen service', () => {
   it('wires the broker, the messaging tables, the contracts package, .env and .env.test', async () => {
-    const r = await json(system, 'gen', 'service', 'orders', '--auth', 'none', '--yes')
+    const r = await json(system, 'gen', 'service', 'loans', '--auth', 'none', '--yes')
     expect(r.ok).toBe(true)
-    const dir = join(system, 'services/orders')
+    const dir = join(system, 'services/loans')
     const app = await read(dir, 'src/app.ts')
     expect(app).toContain('brokerPostgres({ url: env.BROKER_DATABASE_URL })')
     expect(app).toContain(
@@ -74,10 +74,10 @@ describe('tmn gen service', () => {
     expect(pkg.dependencies['@temenosjs/broker-postgres']).toBeDefined()
     // the root .env gives the secret and the broker: the service's own .env leaves them out
     const env = await read(dir, '.env')
-    expect(env).toContain('DATABASE_URL=postgres://postgres:postgres@localhost:5432/orders')
+    expect(env).toContain('DATABASE_URL=postgres://postgres:postgres@localhost:5432/loans')
     expect(env).not.toContain('SERVICE_SECRET')
     expect(env).not.toContain('BROKER_DATABASE_URL')
-    expect(await read(dir, '.env.test')).toContain('localhost:5432/orders_test')
+    expect(await read(dir, '.env.test')).toContain('localhost:5432/loans_test')
     // the generated test runs on a broker in memory
     const test = await read(dir, 'test/app.test.ts')
     expect(test).toContain('overrides: [[Broker, memoryBroker()]]')
@@ -85,17 +85,17 @@ describe('tmn gen service', () => {
   }, 60_000)
 
   it('uses NATS in a NATS system, and --no-broker leaves the broker out', async () => {
-    expect((await json(natsSystem, 'gen', 'service', 'stock', '--auth', 'none', '--yes')).ok).toBe(
-      true,
-    )
-    expect(await read(natsSystem, 'services/stock/src/app.ts')).toContain('.use(nats())')
+    expect(
+      (await json(natsSystem, 'gen', 'service', 'catalog', '--auth', 'none', '--yes')).ok,
+    ).toBe(true)
+    expect(await read(natsSystem, 'services/catalog/src/app.ts')).toContain('.use(nats())')
     expect(
       (
         await json(
           natsSystem,
           'gen',
           'service',
-          'search',
+          'fines',
           '--database',
           'none',
           '--auth',
@@ -107,15 +107,15 @@ describe('tmn gen service', () => {
         )
       ).ok,
     ).toBe(true)
-    const app = await read(natsSystem, 'services/search/src/app.ts')
+    const app = await read(natsSystem, 'services/fines/src/app.ts')
     expect(app).not.toContain('nats(')
-    expect(existsSync(join(natsSystem, 'services/search/.env.test'))).toBe(false)
+    expect(existsSync(join(natsSystem, 'services/fines/.env.test'))).toBe(false)
   }, 60_000)
 })
 
 describe('a service run on its own', () => {
   it("gets the system's .env values, the addresses and its name, below its own .env and the shell", async () => {
-    const dir = join(system, 'services/orders')
+    const dir = join(system, 'services/loans')
     await writeFile(
       join(dir, '.env.local'),
       'BROKER_DATABASE_URL=postgres://postgres:postgres@localhost:5432/mine\nSERVICE_SECRET=\n',
@@ -124,8 +124,8 @@ describe('a service run on its own', () => {
       const values = await systemDefaults(dir, 'development')
       expect(values.SERVICE_SECRET).toMatch(/\S{32,}/) // the empty one does not hide the system's
       expect(values.BROKER_DATABASE_URL).toBeUndefined() // the service's own wins
-      expect(values.ORDERS_URL).toBe('http://localhost:3001')
-      expect(values.SERVICE_NAME).toBe('orders')
+      expect(values.LOANS_URL).toBe('http://localhost:3001')
+      expect(values.SERVICE_NAME).toBe('loans')
     } finally {
       await rm(join(dir, '.env.local'), { force: true })
     }
@@ -136,18 +136,18 @@ describe('a service run on its own', () => {
   it('a service command at the root of the system says where to run it', async () => {
     const r = await json(system, 'sagas', 'list')
     expect(r.error.code).toBe('NO_PROJECT')
-    expect(r.error.message).toContain('--cwd services/orders')
+    expect(r.error.message).toContain('--cwd services/loans')
   })
 })
 
 describe('tmn dev --all setup', () => {
   it('knows which addresses are local Postgres databases', () => {
-    expect(localPostgres('postgres://u:p@localhost:5432/orders')).toEqual({
+    expect(localPostgres('postgres://u:p@localhost:5432/loans')).toEqual({
       server: 'postgres://u:p@localhost:5432/postgres',
-      name: 'orders',
+      name: 'loans',
     })
-    expect(localPostgres('postgres://u:p@db.example.com/orders')).toBeUndefined()
-    expect(localPostgres('mysql://root@localhost/orders')).toBeUndefined()
+    expect(localPostgres('postgres://u:p@db.example.com/loans')).toBeUndefined()
+    expect(localPostgres('mysql://root@localhost/loans')).toBeUndefined()
     expect(localPostgres('postgres://u:p@localhost/x;drop')).toBeUndefined()
     expect(localPostgres(undefined)).toBeUndefined()
   })
@@ -163,23 +163,23 @@ describe('tmn dev --all setup', () => {
       url.pathname = `/${name}`
       return url.href
     }
-    const names = ['setup_orders', 'setup_orders_test', 'setup_broker']
+    const names = ['setup_loans', 'setup_loans_test', 'setup_broker']
     const admin = new SQL(at('postgres'))
     try {
       for (const name of names) await admin.unsafe(`drop database if exists "${name}"`)
-      const dir = join(system, 'services/orders')
-      await writeFile(join(dir, '.env'), `DATABASE_URL=${at('setup_orders')}\n`)
-      await writeFile(join(dir, '.env.test'), `DATABASE_URL=${at('setup_orders_test')}\n`)
-      const first = await prepareDatabases('orders', dir, {
+      const dir = join(system, 'services/loans')
+      await writeFile(join(dir, '.env'), `DATABASE_URL=${at('setup_loans')}\n`)
+      await writeFile(join(dir, '.env.test'), `DATABASE_URL=${at('setup_loans_test')}\n`)
+      const first = await prepareDatabases('loans', dir, {
         BROKER_DATABASE_URL: at('setup_broker'),
       })
       expect(first.created.sort()).toEqual([...names].sort())
       expect(first.notes.join(' ')).toContain("run 'tmn db generate'")
-      const again = await prepareDatabases('orders', dir, {
+      const again = await prepareDatabases('loans', dir, {
         BROKER_DATABASE_URL: at('setup_broker'),
       })
       expect(again.created).toEqual([])
-      expect(await ensurePostgresDatabase(at('postgres'), 'setup_orders')).toBe(false)
+      expect(await ensurePostgresDatabase(at('postgres'), 'setup_loans')).toBe(false)
     } finally {
       for (const name of names) await admin.unsafe(`drop database if exists "${name}"`)
       await admin.close()
