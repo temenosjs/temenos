@@ -194,9 +194,10 @@ describe('call deadlines', () => {
     // the route answers at its 150 ms deadline: a 408, or its own answer if the cut call returned first
     expect([200, 408]).toContain(res.status)
     expect(Date.now() - started).toBeLessThan(1000)
-    // and the call inside it stopped at that deadline too, not at its 3 s timeout
+    // and the call inside it stopped at that deadline too, not at its 3 s timeout: a 504 when the
+    // caller cut it, or the callee's own 408 when the budget it was told ran out first
     for (let i = 0; i < 20 && quickCalls.length === 0; i++) await sleep(25)
-    expect(quickCalls[0]?.status).toBe(504)
+    expect([504, 408]).toContain(quickCalls[0]?.status)
     expect(quickCalls[0]?.tookMs).toBeLessThan(350)
   })
 
