@@ -1,5 +1,7 @@
 export { memoryFlags } from '../flags'
+export { resetMetrics } from '../metrics'
 export { memorySagaStore } from '../sagas/memory'
+export { type FakeAi, type FakeAiReply, fakeAi } from './fake-ai'
 export {
   type FakeCall,
   type FakeOf,

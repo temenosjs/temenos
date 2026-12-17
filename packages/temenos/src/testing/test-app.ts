@@ -6,6 +6,7 @@ import { generateRequestId, runWithContext } from '../context'
 import { shutdown } from '../elysia/shutdown'
 import { settleEvents } from '../events/engine'
 import {
+  type Ai,
   Auth,
   type AuthProvider,
   type Broker,
@@ -45,6 +46,7 @@ type OverrideOf<C> = C extends Contract ? readonly [C, ImplementationOf<C>] : ne
 
 /** `[Contract, implementation]` pairs that replace a provider for one test app. */
 export type Override = OverrideOf<
+  | typeof Ai
   | typeof Mail
   | typeof Sms
   | typeof Storage

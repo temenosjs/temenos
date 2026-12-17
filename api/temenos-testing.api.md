@@ -11,6 +11,24 @@ import { Treaty } from '@elysiajs/eden';
 import { treaty } from '@elysiajs/eden';
 import type { TSchema } from '@sinclair/typebox';
 
+// Warning: (ae-forgotten-export) The symbol "AiProvider" needs to be exported by the entry point index.d.ts
+//
+// @public
+export interface FakeAi extends AiProvider {
+    // Warning: (ae-forgotten-export) The symbol "AiRequest" needs to be exported by the entry point index.d.ts
+    readonly calls: AiRequest[];
+    // (undocumented)
+    clear(): void;
+    // Warning: (ae-forgotten-export) The symbol "AiResponse" needs to be exported by the entry point index.d.ts
+    next(answer: Partial<AiResponse> | Error): void;
+}
+
+// @public
+export function fakeAi(reply?: FakeAiReply | ((request: AiRequest) => FakeAiReply | Promise<FakeAiReply>)): FakeAi;
+
+// @public
+export type FakeAiReply = string | number | boolean | object | null;
+
 // Warning: (ae-forgotten-export) The symbol "CacheProvider" needs to be exported by the entry point index.d.ts
 //
 // @public
@@ -165,6 +183,7 @@ export function memoryFlags(values?: Record<string, FlagValue | ((context: FlagC
 export function memorySagaStore(): SagaStore;
 
 // Warning: (ae-forgotten-export) The symbol "OverrideOf" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Ai" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "Mail" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "Sms" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "Storage_2" needs to be exported by the entry point index.d.ts
@@ -181,7 +200,7 @@ export function memorySagaStore(): SagaStore;
 // Warning: (ae-forgotten-export) The symbol "Broker" needs to be exported by the entry point index.d.ts
 //
 // @public
-export type Override = OverrideOf<typeof Mail | typeof Sms | typeof Storage_2 | typeof Cache_2 | typeof Queue | typeof Auth | typeof ErrorTracker | typeof Database | typeof Tracing | typeof Search | typeof Payments | typeof Flags | typeof Realtime | typeof Broker>;
+export type Override = OverrideOf<typeof Ai | typeof Mail | typeof Sms | typeof Storage_2 | typeof Cache_2 | typeof Queue | typeof Auth | typeof ErrorTracker | typeof Database | typeof Tracing | typeof Search | typeof Payments | typeof Flags | typeof Realtime | typeof Broker>;
 
 // @public
 export interface QueuedJob {
@@ -197,6 +216,9 @@ export interface QueuedJob {
 export interface RawRequestInit extends RequestInit {
     user?: TestUser;
 }
+
+// @public
+export function resetMetrics(): void;
 
 // Warning: (ae-forgotten-export) The symbol "SagaApi" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "SagaRecord" needs to be exported by the entry point index.d.ts

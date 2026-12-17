@@ -425,8 +425,8 @@ async function sharedStateCheck(root: string): Promise<Check> {
 }
 
 /**
- * Services the code calls that need a provider to do real work: payments always (there is no
- * stand-in), search and realtime messages only work in this process's memory without one.
+ * Services the code calls that need a provider to do real work: payments and ai always (there is
+ * no stand-in), search and realtime messages only work in this process's memory without one.
  */
 async function providersCheck(root: string, srcDir: string): Promise<Check> {
   const pkgFile = join(root, 'package.json')
@@ -435,12 +435,13 @@ async function providersCheck(root: string, srcDir: string): Promise<Check> {
     : {}
   const installed = { ...pkg.dependencies, ...pkg.devDependencies }
   const has = (...names: string[]) => names.some((name) => installed[name])
-  const used = { payments: false, search: false, realtime: false }
+  const used = { payments: false, ai: false, search: false, realtime: false }
   for (const source of await readSources(srcDir)) {
     if (source.kind === 'test') continue
     const text = await readFile(source.file, 'utf8').catch(() => '')
     if (!/from ['"]temenos['"]/.test(text)) continue
     if (/\bpayments\s*\.\s*(checkout|get|refund)\s*\(/.test(text)) used.payments = true
+    if (/\bai\s*\.\s*(generate|stream)\s*\(/.test(text)) used.ai = true
     if (/\bsearch\s*\.\s*(query|upsert|remove)\s*\(|\b(indexOn|removeOn)\s*\(/.test(text))
       used.search = true
     if (/\brealtime\s*\.\s*(publish|stream)\s*\(/.test(text)) used.realtime = true
@@ -450,6 +451,10 @@ async function providersCheck(root: string, srcDir: string): Promise<Check> {
   if (used.payments && !has('@temenosjs/stripe', '@temenosjs/razorpay'))
     errors.push(
       "the code calls payments.* but no payments plugin is installed: run 'tmn add stripe' or 'tmn add razorpay'",
+    )
+  if (used.ai && !has('@temenosjs/anthropic', '@temenosjs/openai'))
+    errors.push(
+      "the code calls ai.* but no AI plugin is installed: run 'tmn add anthropic' or 'tmn add openai'",
     )
   if (used.search && !has('@temenosjs/meilisearch', '@temenosjs/typesense'))
     warnings.push(
@@ -463,11 +468,11 @@ async function providersCheck(root: string, srcDir: string): Promise<Check> {
   if (warnings.length > 0) return { id: 'providers', status: 'warn', message: warnings.join('; ') }
   return {
     id: 'providers',
-    status: used.payments || used.search || used.realtime ? 'ok' : 'skipped',
+    status: used.payments || used.ai || used.search || used.realtime ? 'ok' : 'skipped',
     message:
-      used.payments || used.search || used.realtime
+      used.payments || used.ai || used.search || used.realtime
         ? 'every service the code calls has the provider it needs'
-        : 'no payments, search or realtime calls in the code',
+        : 'no payments, ai, search or realtime calls in the code',
   }
 }
 

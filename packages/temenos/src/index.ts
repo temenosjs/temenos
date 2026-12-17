@@ -3,6 +3,15 @@
 // The type of a schema's value (`Static<typeof Book>`), so app code needs no direct TypeBox import.
 export type { Static } from '@sinclair/typebox'
 export {
+  AiError,
+  type AiFailure,
+  type AiGenerateOptions,
+  type AiResult,
+  type AiStream,
+  type AiStreamOptions,
+  ai,
+} from './ai'
+export {
   type CorsOptions,
   type CreateAppOptions,
   type CsrfOptions,
@@ -76,6 +85,15 @@ export {
   type PlainMail,
   type TemplateMail,
 } from './mail'
+export {
+  type Counter,
+  type Gauge,
+  type Histogram,
+  type HistogramOptions,
+  type MetricLabels,
+  type MetricOptions,
+  metrics,
+} from './metrics'
 export { PaymentFailed, PaymentRefunded, PaymentSucceeded, payments } from './payments'
 export * from './plugins'
 export {

@@ -70,7 +70,7 @@ export const GROUPS: { text: string; pages: string[] }[] = [
   { text: 'Microservices', pages: ['microservices'] },
   {
     text: 'Services',
-    pages: ['mail', 'sms', 'storage', 'cache', 'search', 'payments', 'flags'],
+    pages: ['mail', 'sms', 'storage', 'cache', 'search', 'payments', 'ai', 'flags'],
   },
   {
     text: 'Running in production',

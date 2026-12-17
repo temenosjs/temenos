@@ -725,6 +725,74 @@ export interface BrokerProvider {
   }
 }
 
+/** One turn of a conversation with a model. */
+export interface AiMessage {
+  role: 'user' | 'assistant'
+  content: string
+}
+
+/** How hard a model thinks before it answers. Providers map it to their own setting. */
+export type AiEffort = 'low' | 'medium' | 'high'
+
+/** What `ai.generate()` and `ai.stream()` hand the provider: plain JSON, no TypeBox. */
+export interface AiRequest {
+  /** The model id. Always set: `ai.*` fills in the plugin's default. */
+  model: string
+  /** Instructions that frame the conversation (trusted text: never put user input here). */
+  system?: string
+  /** Oldest first; the last one is the user's. */
+  messages: AiMessage[]
+  /** The most tokens the answer may use. */
+  maxTokens: number
+  effort?: AiEffort
+  /**
+   * The answer must be JSON in this shape (a JSON Schema made from the TypeBox schema given to
+   * `ai.generate`). Providers use their structured-output feature; temenos checks the answer again.
+   */
+  schema?: { name: string; schema: Record<string, unknown> }
+  /** Aborted when the call's `timeout` passes or the caller gives up. */
+  signal: AbortSignal
+}
+
+/** Why the model stopped: `end` (finished), `length` (hit `maxTokens`), `refusal` (declined) or `other`. */
+export type AiStop = 'end' | 'length' | 'refusal' | 'other'
+
+/** Tokens a call used, as the provider counted them. */
+export interface AiUsage {
+  inputTokens: number
+  outputTokens: number
+  /** Input tokens read from the provider's prompt cache (included in `inputTokens`), when it says. */
+  cachedInputTokens?: number
+}
+
+/** A finished answer. */
+export interface AiResponse {
+  text: string
+  /** The model that answered (a fallback may differ from the one asked for). */
+  model: string
+  stop: AiStop
+  usage: AiUsage
+}
+
+/** What a streaming provider yields: pieces of text, then the finished answer once. */
+export type AiStreamEvent = { type: 'text'; text: string } | { type: 'done'; response: AiResponse }
+
+/**
+ * A language model behind `ai.generate()` and `ai.stream()`.
+ *
+ * @experimental The provider contract may change in a 1.x minor while more providers ship
+ * (ADR-119). `ai.*` in app code is stable.
+ */
+export interface AiProvider {
+  /** Short and lower-case (`anthropic`, `openai`): the `provider` label on `/metrics`. */
+  readonly name: string
+  /** The model used when a call names none. */
+  readonly defaultModel: string
+  generate(request: AiRequest): Promise<AiResponse>
+  /** Without it, `ai.stream()` yields the whole answer at once. */
+  stream?(request: AiRequest): AsyncIterable<AiStreamEvent>
+}
+
 export const Mail = contract<MailProvider, 'Mail'>('Mail')
 export const Sms = contract<SmsProvider, 'Sms'>('Sms')
 export const Storage = contract<StorageProvider, 'Storage'>('Storage')
@@ -736,6 +804,8 @@ export const Auth = contract<AuthProvider, 'Auth'>('Auth')
 export const Tracing = contract<TracingProvider, 'Tracing'>('Tracing')
 export const Search = contract<SearchProvider, 'Search'>('Search')
 export const Payments = contract<PaymentsProvider, 'Payments'>('Payments')
+/** @experimental See `AiProvider`. */
+export const Ai = contract<AiProvider, 'Ai'>('Ai')
 /** @experimental See `FlagsProvider`. */
 export const Flags = contract<FlagsProvider, 'Flags'>('Flags')
 /** @experimental See `RealtimeProvider`. */

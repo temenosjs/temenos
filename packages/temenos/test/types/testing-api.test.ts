@@ -5,10 +5,12 @@ import { fakeService, type Override, testApp, testModule, testSystem } from '../
 
 it('exports exactly the public testing API (runtime values)', () => {
   expect(Object.keys(testing).sort()).toEqual([
+    'fakeAi',
     'fakeService',
     'memoryBroker',
     'memoryFlags',
     'memorySagaStore',
+    'resetMetrics',
     'runSaga',
     'testApp',
     'testModule',

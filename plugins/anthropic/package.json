@@ -1,0 +1,59 @@
+{
+  "name": "@temenosjs/anthropic",
+  "version": "1.0.0",
+  "description": "Anthropic Claude provider for Temenos ai",
+  "keywords": [
+    "temenos",
+    "temenos-plugin",
+    "bun",
+    "elysia",
+    "anthropic"
+  ],
+  "homepage": "https://temenosjs.github.io/temenos/reference/plugins/anthropic",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/temenosjs/temenos.git",
+    "directory": "plugins/anthropic"
+  },
+  "bugs": {
+    "url": "https://github.com/temenosjs/temenos/issues"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "bun": ">=1.2"
+  },
+  "peerDependencies": {
+    "temenos": "^1.0.0",
+    "elysia": "^1.4"
+  },
+  "sideEffects": false,
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test:types": "tsc --noEmit -p .",
+    "build": "rm -rf dist && bun build ./src/index.ts --outdir dist --target bun --define process.env.NODE_ENV=process.env.NODE_ENV --packages external --tsconfig-override tsconfig.build.json && tsc -p tsconfig.build.json",
+    "pack:check": "npm pack --dry-run"
+  },
+  "devDependencies": {
+    "elysia": "^1.4.32",
+    "temenos": "workspace:*"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0"
+  }
+}

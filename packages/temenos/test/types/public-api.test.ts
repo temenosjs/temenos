@@ -4,6 +4,8 @@ import * as api from '../../src/index'
 // DESIGN §3 is the public API. Adding an export means an ADR; this snapshot makes it deliberate.
 it('exports exactly the public API (runtime values)', () => {
   expect(Object.keys(api).sort()).toEqual([
+    'Ai',
+    'AiError',
     'Auth',
     'BadGatewayException',
     'BadRequestException',
@@ -46,6 +48,7 @@ it('exports exactly the public API (runtime values)', () => {
     'UnauthorizedException',
     'UnprocessableEntityException',
     'UnsupportedMediaTypeException',
+    'ai',
     'cache',
     'circuitBreaker',
     'command',
@@ -72,6 +75,7 @@ it('exports exactly the public API (runtime values)', () => {
     'mail',
     'mailTemplate',
     'memoryCache',
+    'metrics',
     'on',
     'payments',
     'provider',
