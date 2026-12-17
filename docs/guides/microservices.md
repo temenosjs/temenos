@@ -387,6 +387,13 @@ How the steps behave:
   event comes from other work, give `waitFor: { event, match: (data, input) => … }`.
 - **Timeout.** With `timeout`, a saga that has not finished in time is undone, including the step
   it is waiting on (its `undo` gets `undefined` when the event never came).
+- **A reply that comes too late.** The other service may only have been down: its command waited
+  in the broker and ran when it came back, after the saga had given up. When that step's reply
+  arrives, its `undo` runs again, now with the reply as the result, so a charge taken late is
+  refunded and a copy reserved late is put back. The log shows it as `undone` with the reason. So
+  write each `undo` to do nothing when its result is `undefined` (as above), and to be safe to run
+  twice (`ctx.key` is the same both times). This works for replies found through the request id;
+  with `match`, a late reply is not tied to a saga and is ignored.
 - **Undo.** Undos are retried 10 times; if one keeps failing the saga stops as `failed` and needs
   a person: `tmn sagas show <id>` says why, `tmn sagas retry <id>` carries on once it is fixed.
 
