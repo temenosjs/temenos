@@ -309,7 +309,8 @@ export const genCommand: Command = {
     database: { type: 'string', description: 'service: as tmn new --database' },
     'no-broker': {
       type: 'boolean',
-      description: "service: do not add the system's broker plugin (a service with no events or commands)",
+      description:
+        "service: do not add the system's broker plugin (a service with no events or commands)",
     },
     auth: { type: 'string', description: 'service: as tmn new --auth' },
     queue: { type: 'string', description: 'service: as tmn new --queue' },
