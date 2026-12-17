@@ -23,12 +23,12 @@ service. Say so before splitting.
 
 | The user wants… | Do |
 |---|---|
-| A new system | `tmn new system <folder>` (`--broker nats` for NATS), then `docker compose up -d` for its development Postgres |
-| A new service | `tmn gen service <name>` (same flags as `tmn new`; it adds the broker, the outbox/inbox/saga tables and the contracts package), then `bun install` and `tmn db generate` in the service |
+| A new system | `bunx temenos new system <folder>` (`--broker nats` for NATS; `--db-port` when 5432 is taken, else it picks the next free port), then `docker compose up -d` for its development Postgres and `bun install` |
+| A new service | `bunx tmn gen service <name>` (same flags as `tmn new`; it adds the broker, the outbox/inbox/saga tables and the contracts package, with the system's Postgres port), then `bun install`; `tmn dev --all` writes and applies its first migration |
 | Data another service owns | `service<App>('<name>')` from `temenos/services`, with `import type { App }` from that service's package; an `internal: true` route on the other side if only services may call it |
 | To tell other services something happened | an `event(...)` with `{ version: 1 }` in `packages/contracts`, `emit` it inside the `transaction()` that writes the data, `on(...)` in each reacting service |
 | To ask one service to do something, without waiting | a `command(...)` with `{ owner, version: 1 }` in `packages/contracts`, `send(...)` from anywhere, one `handle(...)` in the owner |
-| Work across services that must be undone if a later part fails | a saga: `defineSaga(...).step(...)`, `.use(Saga)`, `Saga.start(input)` |
+| Work across services that must be undone if a later part fails | a saga: `defineSaga(...).step(...)`, `.use(Saga)`, `Saga.start(input)`; `.onDone((input, results) => ...)` / `.onUndone((input, reason) => ...)` to mark the result (never a no-op step's undo); `failOn: { event, reason: (data) => ... }` words a refusal |
 | A local copy of another service's data | `readModel('<name>', { reset }).from(Event, upsert)`; `tmn replay <name> --yes` rebuilds it |
 | To move a module of an app into its own service | `tmn extract <module> --check`, fix what it lists, then `tmn extract <module>`; follow `EXTRACTED.md` |
 | One public entry point | a `gateway` service with `gateway({ routes })` from `@temenosjs/gateway` |
@@ -59,15 +59,18 @@ service. Say so before splitting.
   `catalog.restore()` at the end (from `temenos/testing`).
 - The whole system in one process: `const system = testSystem({ catalog: catalogApp, loans: loansApp })`,
   `await system.ready()`, `await system.settle()` after work that sends messages, `await system.stop()`.
+  `system.loans.client` calls with nobody logged in, `system.loans.as(user)` as a user. A database
+  per service: import each app inside `withEnv({ DATABASE_URL }, () => import('@sys/loans'))`.
 - Failures: `system.faults.down('catalog')`, `slow('catalog', '5s')`, `failing('catalog', 500)`,
-  `brokerDown()`, `duplicate()`, `outOfOrder(async () => { ... })`, then `heal()`.
+  `brokerDown()`, `duplicate()` (or `duplicate((m) => m.topic === ...)` for some), `outOfOrder(async () => { ... })`, then `heal()`.
 - Sagas: `await runSaga(t, BorrowSaga, input, { faults: { 'open-loan': 'fail' } })` and check
   `status`, `results` and `log`.
 
 ## 6. Run and deploy
 
 - Locally: `tmn dev --all` (creates missing local databases and applies migrations, then runs every
-  service with one log; `--grep <requestId>` follows one request). Run `tmn` commands such as
+  service with one log; `--grep <requestId>` follows one request, its saga steps, commands and
+  events included, through every service). Run `tmn` commands such as
   `tmn sagas list` inside a service folder: they get the system's `.env` there.
 - Inspect: `tmn dlq list`, `tmn sagas list`, `/metrics` of each service (`temenos_messaging_paused`
   is 1 while a service waits for its database).

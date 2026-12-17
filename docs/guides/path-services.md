@@ -9,6 +9,7 @@ You are building several apps that work together: each owns its data, they call 
 ```bash
 bunx temenos new system library
 cd library
+bun install   # tmn comes with the system's packages
 bunx tmn gen service gateway --port 3000 --database none --auth jwt --queue none --yes
 bunx tmn gen service catalog --database postgres --auth none --queue none --yes
 bunx tmn gen service loans --database postgres --auth none --queue none --yes

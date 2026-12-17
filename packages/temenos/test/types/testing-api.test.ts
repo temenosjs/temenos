@@ -15,7 +15,27 @@ it('exports exactly the public testing API (runtime values)', () => {
     'testApp',
     'testModule',
     'testSystem',
+    'withEnv',
   ])
+})
+
+it('withEnv sets variables while load runs, then puts them back', async () => {
+  process.env.WITH_ENV_KEPT = 'before'
+  delete process.env.WITH_ENV_NEW
+  const seen = await testing.withEnv({ WITH_ENV_KEPT: undefined, WITH_ENV_NEW: 'x' }, () => [
+    process.env.WITH_ENV_KEPT,
+    process.env.WITH_ENV_NEW,
+  ])
+  expect(seen).toEqual([undefined, 'x'])
+  expect(process.env.WITH_ENV_KEPT).toBe('before')
+  expect(process.env.WITH_ENV_NEW).toBeUndefined()
+  await expect(
+    testing.withEnv({ WITH_ENV_KEPT: 'during' }, async () => {
+      throw new Error('import failed')
+    }),
+  ).rejects.toThrow('import failed')
+  expect(process.env.WITH_ENV_KEPT).toBe('before')
+  delete process.env.WITH_ENV_KEPT
 })
 
 const app = createApp().use(

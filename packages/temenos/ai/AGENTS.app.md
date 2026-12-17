@@ -27,7 +27,8 @@ src/modules/<name>/<name>.routes.ts | .service.ts | .schema.ts | .test.ts
   `tmn db generate` finds tables. A schema file you create by hand needs that `export * from '...'` line too, or the
   migration silently leaves its tables out.
 - `tmn gen resource` starts with `access: { list: 'auth', view: 'auth', create: 'admin', update: 'admin', delete: 'admin' }`:
-  open each write deliberately (`'auth'`, a role list, `{ owner: 'memberId' }`).
+  open each write deliberately (`'auth'`, a role list, `{ owner: 'memberId' }`). In an app without auth it writes
+  `'public'` for all five instead (there is no login to ask for).
 - Module dependencies go one way. `tmn doctor` fails on circular file imports and warns (`module-loops`) on loops
   between modules (a `fines` table with a foreign key to `loans` while the loans service imports the fines service);
   `tmn graph --json` shows the imports. Test files do not count. Break a loop with an event, or keep both tables in

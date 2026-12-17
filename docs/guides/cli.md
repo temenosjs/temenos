@@ -215,20 +215,23 @@ Review a generated migration before you apply it, and ask before running `migrat
 For several services in one repository ([microservices](./microservices.md)):
 
 ```bash
-tmn new system library-system      # package.json with workspaces, temenos.workspace.ts, packages/contracts
+bunx temenos new system library-system   # package.json with workspaces, temenos.workspace.ts, packages/contracts
 cd library-system
 docker compose up -d               # Postgres (and NATS with --broker nats) for development
-tmn gen service catalog --database postgres --auth jwt --yes
-tmn gen service loans --yes        # the same questions as tmn new; the next free port
+bun install                        # tmn comes with the system's packages
+bunx tmn gen service catalog --database postgres --auth jwt --yes
+bunx tmn gen service loans --yes   # the same questions as tmn new; the next free port
 bun install
-tmn dev --all                      # creates the databases, applies migrations, runs every service
-tmn doctor --system                # the boundaries between them
+bunx tmn dev --all                 # creates the databases and first migrations, runs every service
+bunx tmn doctor --system           # the boundaries between them
 ```
 
 - `tmn new system <folder>` also writes `compose.yml` (development Postgres, and NATS with
   `--broker nats`) and a `.env` that every service shares: a random `SERVICE_SECRET` and the
   broker's address (`BROKER_DATABASE_URL`, or `NATS_URL`). `.env` is never committed;
-  `.env.example` is.
+  `.env.example` is. Postgres is published on port 5432, or on the next free port when another
+  Postgres already has 5432 on this machine; `--db-port <port>` chooses it. The port is
+  `POSTGRES_PORT` in `.env`, which `compose.yml` reads.
 - `tmn gen service <name>` writes a whole app in `services/<name>`: package `@<system>/<name>` exporting
   its source (`"exports": { ".": "./src/app.ts" }`), `createApp({ service: { name } })`, `@elysiajs/eden`
   for `service()`, and its port as the `PORT` default. It adds the service to `temenos.workspace.ts`
@@ -236,14 +239,20 @@ tmn doctor --system                # the boundaries between them
   ready for messages: the system's broker plugin (`--no-broker` leaves it out), the outbox, inbox and
   saga tables in its schema, `@<system>/contracts` as a dependency, a `.env` for development, a
   `.env.test` that gives the tests a database of their own, and a test that runs on a broker in memory.
+  Their database addresses use the system's Postgres port (`POSTGRES_PORT` in the system's `.env`).
+  In a service without auth (`--auth none`), `tmn gen resource` makes the routes `'public'` and
+  writes no test that expects a `401`.
 - `tmn dev --all` (or `tmn dev loans catalog`) first gets each service's databases ready: it creates
   the missing ones on a local Postgres (the service's, its tests', the broker's) and applies its
-  migrations. It never touches a database on another host and never writes a migration: a new
-  service needs `tmn db generate` once. `--no-setup` skips this. Then it runs each service with hot
+  migrations. It never touches a database on another host. A service with no migration at all gets
+  its first one written (`0000_init.sql`: its tables, the outbox, inbox and saga tables); commit it
+  with the service. Every later change to the schema is yours: `tmn db generate`. `--no-setup` skips
+  this. Then it runs each service with hot
   reload and gives each `PORT`, `SERVICE_NAME`, every service's address as `<NAME>_URL`, and the
   system's `.env` (`SERVICE_SECRET`, the broker's address; a secret is made for the run when there is
   none). Each line starts with the service's name; `--grep <text>` keeps only the lines with that
-  text, such as one request id.
+  text, such as one request id: a saga's steps and the commands and events they cause carry the id
+  of the request that started it, so one id follows an order through every service.
 - Every `tmn` command run inside a service (`tmn db migrate`, `tmn sagas list`, `tmn dlq list`,
   `tmn dev`) gets the same system settings, below the service's own `.env` and the shell. At the
   root of a system such a command says which service folder to run it in (`--cwd services/loans`).
