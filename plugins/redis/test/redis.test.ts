@@ -133,6 +133,10 @@ describe.skipIf(!reachable)('@temenosjs/redis against a real Redis', () => {
   it('shares the rate limit between two instances', async () => {
     const a = await start()
     const b = await start()
+    // windows are aligned to the clock (every instance ends them at the same moment): start well
+    // inside one, or the fourth request may land in the next minute and pass
+    const intoMinute = Date.now() % 60_000
+    if (intoMinute > 55_000) await Bun.sleep(60_000 - intoMinute + 50)
     const statuses = [
       (await a.get('/loans')).status,
       (await b.get('/loans')).status,
@@ -140,7 +144,7 @@ describe.skipIf(!reachable)('@temenosjs/redis against a real Redis', () => {
       (await b.get('/loans')).status,
     ]
     expect(statuses).toEqual([200, 200, 200, 429])
-  })
+  }, 15_000)
 
   it('catches a webhook replayed to the other instance', async () => {
     const SECRET = 'whsec_redis_test'
