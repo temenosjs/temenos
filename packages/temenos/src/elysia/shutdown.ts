@@ -86,10 +86,6 @@ export function shutdown(
  * the same app over a real port.
  */
 function reopen(registry: Registry): void {
-  registry.stopping = false
-  registry.shutdown = undefined
-  registry.startQueue = Promise.resolve()
-  registry.generation++
   registry.reopening = true
 }
 

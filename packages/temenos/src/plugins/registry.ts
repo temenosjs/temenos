@@ -57,7 +57,7 @@ export interface Registry {
    * subscriptions and sagas start again with it.
    */
   readonly reopen: Array<() => void>
-  /** True between a finished shutdown and the app's next start. */
+  /** True between a finished shutdown and the app's next start (`stopping` stays true until then). */
   reopening?: boolean
   removeSignals?: (() => void) | undefined
   /** Warnings already logged (see `warnOnce`). */
@@ -68,6 +68,11 @@ export interface Registry {
 export function resume(registry: Registry): void {
   if (!registry.reopening) return
   registry.reopening = false
+  registry.stopping = false
+  registry.shutdown = undefined
+  registry.startQueue = Promise.resolve()
+  // plugins compare it with the generation they started in, and start again
+  registry.generation++
   for (const step of registry.reopen) step()
 }
 
