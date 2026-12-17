@@ -178,7 +178,7 @@ export async function stopPlugins(registry: Registry): Promise<void> {
 }
 
 /** Runs every plugin health check. A check that throws or returns `false` is unhealthy. */
-/** How long one plugin's health check may take before `/ready` counts it as failing (ADR-129). */
+/** How long one plugin's health check may take before `/ready` counts it as failing (ADR-130). */
 export const HEALTH_TIMEOUT_MS = 2_000
 
 /**

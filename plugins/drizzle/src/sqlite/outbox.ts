@@ -24,7 +24,7 @@ export function outboxTable(name = 'outbox_events') {
       payload: text('payload').notNull(),
       requestId: text('request_id'),
       userId: text('user_id'),
-      /** The tenant the event was emitted in: its listeners run in that tenant (ADR-129). */
+      /** The tenant the event was emitted in: its listeners run in that tenant (ADR-130). */
       tenantId: text('tenant_id'),
       createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull().default(now),
       attempts: integer('attempts').notNull().default(0),

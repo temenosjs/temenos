@@ -100,7 +100,7 @@ describe('/ready', () => {
     expect(body.checks).toEqual([{ plugin: 'mailer', ok: false }])
   })
 
-  it('counts a health check that hangs as failing, without hanging /ready (ADR-129)', async () => {
+  it('counts a health check that hangs as failing, without hanging /ready (ADR-130)', async () => {
     const app = createApp(base)
       .use(withHealth('database', () => new Promise(() => {}))())
       .use(withHealth('cache', () => true)())

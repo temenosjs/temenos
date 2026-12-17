@@ -1,4 +1,4 @@
-// ADR-129: a message larger than service.maxMessageSize is refused when it is emitted, not left in the
+// ADR-130: a message larger than service.maxMessageSize is refused when it is emitted, not left in the
 // outbox for a broker that refuses it on every try.
 import { describe, expect, it } from 'bun:test'
 import { Broker, createApp, emit, event, routes, t } from '../src'
@@ -34,7 +34,7 @@ function app(maxMessageSize?: number | `${number}kb`) {
   return { server, broker, post }
 }
 
-describe('service.maxMessageSize (ADR-129)', () => {
+describe('service.maxMessageSize (ADR-130)', () => {
   it('defaults to 1 MB and reads sizes', () => {
     expect(getAppConfig(createApp()).service.maxMessageSize).toBe(1024 ** 2)
     expect(

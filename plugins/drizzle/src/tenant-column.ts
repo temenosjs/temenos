@@ -1,7 +1,7 @@
 import { logger } from 'temenos'
 
 /**
- * Whether the outbox table has the `tenant_id` column (added in ADR-129), asked once. A table made
+ * Whether the outbox table has the `tenant_id` column (added in ADR-130), asked once. A table made
  * before it still works: events are stored without their tenant, with one warning to migrate. The
  * question is asked on the caller's own connection (inside its transaction when there is one), so
  * it never waits for a second connection from the pool.

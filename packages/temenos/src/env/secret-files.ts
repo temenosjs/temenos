@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { registerSecretValue } from '../logger'
 
 /**
- * Variables Temenos itself reads from the environment, which may also come from a file (ADR-129):
+ * Variables Temenos itself reads from the environment, which may also come from a file (ADR-130):
  * `SERVICE_SECRET_FILE=/run/secrets/service_secret` when `SERVICE_SECRET` is not set.
  */
 export const FRAMEWORK_SECRETS = [

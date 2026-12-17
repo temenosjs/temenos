@@ -186,7 +186,7 @@ export interface ServiceIdentity {
    * The largest message this service publishes to the broker (an event or command, with its
    * headers): bytes or `'512kb'`. Default `'1mb'`, the default limit of most brokers. `emit` and
    * `send` of a larger one throw at once, instead of a message the broker refuses on every retry.
-   * Keep messages small: send ids and let consumers read the rest (ADR-129).
+   * Keep messages small: send ids and let consumers read the rest (ADR-130).
    */
   maxMessageSize?: Size
 }

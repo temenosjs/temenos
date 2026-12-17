@@ -418,7 +418,7 @@ describe('backoffMs()', () => {
   })
 })
 
-describe('the tenant of an in-process event (ADR-129)', () => {
+describe('the tenant of an in-process event (ADR-130)', () => {
   it('runs listeners in the tenant it was emitted in, inside a transaction or not', async () => {
     const seen: Array<[string, string | null]> = []
     const app = createApp({ logger: { level: 'silent' }, tenant: tenantFromHeader('x-tenant') })

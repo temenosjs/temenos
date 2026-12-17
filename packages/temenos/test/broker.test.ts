@@ -600,7 +600,7 @@ describe('versioned events over a broker (ADR-108)', () => {
     })
   })
 
-  it('/metrics leaves out what hangs instead of hanging with it (ADR-129)', async () => {
+  it('/metrics leaves out what hangs instead of hanging with it (ADR-130)', async () => {
     const { broker, loans, settle } = await system()
     await send(loans.app, '/loans?id=l-h')
     await settle()

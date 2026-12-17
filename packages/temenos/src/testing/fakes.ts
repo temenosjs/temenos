@@ -41,7 +41,7 @@ export interface QueuedJob {
   readonly job: string
   readonly payload: unknown
   readonly options: Parameters<QueueProvider['add']>[2]
-  /** The tenant the job was added in; it runs in that tenant (ADR-129). */
+  /** The tenant the job was added in; it runs in that tenant (ADR-130). */
   readonly tenantId?: string
 }
 

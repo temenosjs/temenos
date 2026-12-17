@@ -39,7 +39,7 @@ import { type CreateAppOptions, resolveConfig, setAppConfig } from './config'
  * export type App = typeof app
  */
 export function createApp(options: CreateAppOptions = {}) {
-  // SERVICE_SECRET_FILE, DATABASE_URL_FILE, ...: the framework's own secrets from files (ADR-129)
+  // SERVICE_SECRET_FILE, DATABASE_URL_FILE, ...: the framework's own secrets from files (ADR-130)
   loadFrameworkSecretFiles()
   const config = resolveConfig(options)
   const base = new Elysia().use(requestContext).use(requestTimeout).use(responseDefaults)

@@ -1,4 +1,4 @@
-# Prometheus alert rules for Temenos apps and services (ADR-129).
+# Prometheus alert rules for Temenos apps and services (ADR-130).
 #
 # Load this file in Prometheus (`rule_files:`) or, with the Prometheus Operator, wrap the `groups`
 # in a PrometheusRule. Every rule groups by `job`, the scrape job of one app or service, so one alert

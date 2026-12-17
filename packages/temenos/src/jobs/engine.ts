@@ -81,7 +81,7 @@ export function jobsOf(registry: Registry): JobsState {
 }
 
 /**
- * The key a job's stored data keeps the tenant it was added in under (ADR-129). An object payload
+ * The key a job's stored data keeps the tenant it was added in under (ADR-130). An object payload
  * gets the key beside its own fields, so an instance still on an older version runs the job as
  * before; any other payload is wrapped. Added only when there is a tenant to keep.
  */
@@ -236,7 +236,7 @@ export async function enqueue(
   payload: unknown,
   options: EnqueueOptions = {},
 ): Promise<void> {
-  // the worker sees what a stored job would give it: plain JSON, run in the caller's tenant (ADR-129)
+  // the worker sees what a stored job would give it: plain JSON, run in the caller's tenant (ADR-130)
   const data: unknown = withJobTenant(
     JSON.parse(JSON.stringify(payload ?? null)),
     getContext()?.tenantId,

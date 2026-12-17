@@ -25,7 +25,7 @@ export function outboxTable(name = 'outbox_events') {
       payload: json('payload').notNull(),
       requestId: varchar('request_id', { length: 255 }),
       userId: varchar('user_id', { length: 255 }),
-      /** The tenant the event was emitted in: its listeners run in that tenant (ADR-129). */
+      /** The tenant the event was emitted in: its listeners run in that tenant (ADR-130). */
       tenantId: varchar('tenant_id', { length: 255 }),
       createdAt: datetime('created_at', { fsp: 3 }).notNull().default(now),
       attempts: int('attempts').notNull().default(0),

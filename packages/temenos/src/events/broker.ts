@@ -360,7 +360,7 @@ export function brokerEntry(
 }
 
 /**
- * Refuses a message larger than `service.maxMessageSize` when it is emitted (ADR-129): a broker
+ * Refuses a message larger than `service.maxMessageSize` when it is emitted (ADR-130): a broker
  * refuses it on every try, so in the outbox it would hold back the messages after it for ever.
  */
 function checkMessageSize(registry: Registry, definition: EventDefinition, message: BrokerMessage) {
@@ -612,7 +612,7 @@ function readable(registry: Registry, figure: string): void {
   }
 }
 
-/** How long `/metrics` waits for one figure from the database or the broker (ADR-129). */
+/** How long `/metrics` waits for one figure from the database or the broker (ADR-130). */
 export const METRICS_READ_TIMEOUT_MS = 2_000
 
 /**
@@ -627,7 +627,7 @@ export async function renderBrokerMetrics(registry: Registry): Promise<string> {
   const name = getAppConfig(registry.app).service.name
   const state = brokerStateOf(registry)
   // every figure read from the database or the broker is asked for at once, each within a time limit:
-  // a database that hangs leaves its lines out instead of hanging the scrape (ADR-129)
+  // a database that hangs leaves its lines out instead of hanging the scrape (ADR-130)
   const read = <T>(work: () => Promise<T> | undefined, what: string) =>
     withinTime(Promise.resolve().then(work), METRICS_READ_TIMEOUT_MS, what)
   const outboxBacklog = outbox?.backlog

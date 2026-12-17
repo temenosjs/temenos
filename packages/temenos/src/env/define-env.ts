@@ -107,7 +107,7 @@ export function defineEnvOf<const Schema extends TProperties>(
   for (const [name, property] of Object.entries(schema)) {
     const prop = property as unknown as AnySchema
     const before = problems.length
-    // `NAME_FILE=/run/secrets/name`: the value is in a file (Docker and Kubernetes secrets, ADR-129)
+    // `NAME_FILE=/run/secrets/name`: the value is in a file (Docker and Kubernetes secrets, ADR-130)
     const fromFile = readFromFile(name, source)
     if (fromFile?.problem !== undefined) {
       problems.push(fromFile.problem)

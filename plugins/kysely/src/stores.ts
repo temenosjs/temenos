@@ -128,7 +128,7 @@ export function filesStore(db: Executor, name: string): FilesStore {
   }
 }
 
-/** Whether the outbox table has the `tenant_id` column (ADR-129), asked once on the caller's connection. */
+/** Whether the outbox table has the `tenant_id` column (ADR-130), asked once on the caller's connection. */
 function tenantColumn(
   table: string,
   ask: (tx?: unknown) => Promise<boolean>,

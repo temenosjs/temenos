@@ -220,7 +220,7 @@ describe('jobs in tests', () => {
     await t.stop()
   })
 
-  describe('the tenant it was added in (ADR-129)', () => {
+  describe('the tenant it was added in (ADR-130)', () => {
     const tenantApp = (
       seen: Array<{ payload: unknown; tenant: string | null }>,
       q?: ReturnType<typeof recordingQueue>,

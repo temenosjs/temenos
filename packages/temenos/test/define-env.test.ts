@@ -183,7 +183,7 @@ describe('startup behavior', () => {
   })
 })
 
-describe('values from files: NAME_FILE (ADR-129)', () => {
+describe('values from files: NAME_FILE (ADR-130)', () => {
   const dir = mkdtempSync(join(tmpdir(), 'temenos-secrets-'))
   const file = (name: string, content: string) => {
     const path = join(dir, name)

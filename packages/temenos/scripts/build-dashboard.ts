@@ -1,4 +1,4 @@
-// Writes ops/grafana/temenos.json, the Grafana dashboard of a Temenos app or service (ADR-129).
+// Writes ops/grafana/temenos.json, the Grafana dashboard of a Temenos app or service (ADR-130).
 // Run: bun scripts/build-dashboard.ts. A test checks the file is up to date and names only real metrics.
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'

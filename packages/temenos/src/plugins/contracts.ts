@@ -130,7 +130,7 @@ export interface OutboxEntry {
   readonly requestId: string | null
   readonly userId: string | null
   /**
-   * The tenant the event was emitted in, so its listeners run in that tenant (ADR-129). Optional for
+   * The tenant the event was emitted in, so its listeners run in that tenant (ADR-130). Optional for
    * stores written before it: without it, listeners run with no tenant.
    */
   readonly tenantId?: string | null

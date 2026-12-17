@@ -1,4 +1,4 @@
-// ADR-129: the Grafana dashboard and Prometheus alert rules that ship in the package stay in step
+// ADR-130: the Grafana dashboard and Prometheus alert rules that ship in the package stay in step
 // with the metrics GET /metrics serves.
 import { describe, expect, it } from 'bun:test'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
@@ -28,7 +28,7 @@ const metricNames = (text: string) =>
       .filter((name) => name !== 'temenos_service'),
   )
 
-describe('ops files (ADR-129)', () => {
+describe('ops files (ADR-130)', () => {
   it('the dashboard is the one scripts/build-dashboard.ts writes', () => {
     expect(JSON.parse(dashboard)).toEqual(JSON.parse(dashboardJson))
   })

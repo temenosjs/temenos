@@ -1,4 +1,4 @@
-// ADR-129: an in-process event's listeners run in the tenant it was emitted in, through the outbox
+// ADR-130: an in-process event's listeners run in the tenant it was emitted in, through the outbox
 // (first delivery and the relay's retry), and an outbox table made before the tenant_id column keeps working.
 
 import { Database as BunDatabase } from 'bun:sqlite'
@@ -90,7 +90,7 @@ afterAll(async () => {
   await client.close()
 })
 
-describe.skipIf(!reachable)('tenants of in-process events (ADR-129)', () => {
+describe.skipIf(!reachable)('tenants of in-process events (ADR-130)', () => {
   beforeEach(async () => {
     await client`drop table if exists obt_events`
   })
@@ -180,7 +180,7 @@ describe.skipIf(!reachable)('tenants of in-process events (ADR-129)', () => {
   })
 })
 
-describe('tenants in the SQLite outbox (ADR-129)', () => {
+describe('tenants in the SQLite outbox (ADR-130)', () => {
   const entry = (id: string, tenantId: string | null) => ({
     id,
     name: 'fine.paid',
