@@ -1,5 +1,15 @@
 # @temenosjs/jwt
 
+## 1.1.1
+
+### Patch Changes
+
+- df95388: `jwt({ jwks })` reads its URL on first use instead of when the app loads, so a gateway built as `jwt({ jwks: \`${env.MEMBERS_URL}/.well-known/jwks.json\` })` no longer stops `tmn gen infra` from reading its environment. A `jwks` value that is not a URL now answers `500` with the cause in the log, instead of treating every token as nobody.
+- Updated dependencies [eea8b54]
+- Updated dependencies [eea8b54]
+- Updated dependencies [0e0b1aa]
+  - temenos@1.3.0
+
 ## 1.1.0
 
 ### Minor Changes
