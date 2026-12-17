@@ -2,6 +2,7 @@ import { getTableName, type SQL, sql } from 'drizzle-orm'
 import { index, integer, jsonb, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
 import type { OutboxEntry, OutboxStore } from 'temenos'
 import type { DrizzleClient } from './plugin'
+import { tenantColumn } from './tenant-column'
 
 /**
  * The table that makes events durable. Spread it into your schema, generate a migration, and pass
@@ -24,6 +25,8 @@ export function outboxTable(name = 'outbox_events') {
       payload: jsonb('payload').notNull(),
       requestId: text('request_id'),
       userId: text('user_id'),
+      /** The tenant the event was emitted in: its listeners run in that tenant (ADR-129). */
+      tenantId: text('tenant_id'),
       createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
       attempts: integer('attempts').notNull().default(0),
       nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }).notNull().defaultNow(),
@@ -56,8 +59,24 @@ type Executor = { execute(query: SQL): PromiseLike<unknown> }
 export function outboxStore(db: DrizzleClient, table: OutboxTable): OutboxStore {
   const t = sql.identifier(getTableName(table))
   const run = (query: SQL, tx?: unknown) => ((tx as Executor | undefined) ?? db).execute(query)
+  const tenants = tenantColumn(getTableName(table), (tx) =>
+    run(
+      sql`select 1 as found from information_schema.columns
+          where table_name = ${getTableName(table)} and column_name = 'tenant_id'
+            and table_schema = any(current_schemas(false)) limit 1`,
+      tx,
+    ).then((result) => rowsOf(result).length > 0),
+  )
   return {
     async write(tx, entry) {
+      if (entry.tenantId && (await tenants(tx, true))) {
+        await run(
+          sql`insert into ${t} (id, name, payload, request_id, user_id, tenant_id)
+              values (${entry.id}, ${entry.name}, ${JSON.stringify(entry.payload)}::text::jsonb, ${entry.requestId}, ${entry.userId}, ${entry.tenantId})`,
+          tx,
+        )
+        return
+      }
       await run(
         sql`insert into ${t} (id, name, payload, request_id, user_id)
             values (${entry.id}, ${entry.name}, ${JSON.stringify(entry.payload)}::text::jsonb, ${entry.requestId}, ${entry.userId})`,
@@ -76,6 +95,7 @@ export function outboxStore(db: DrizzleClient, table: OutboxTable): OutboxStore 
             sql`, `,
           )})`
         : sql``
+      const tenant = (await tenants()) ? sql`, tenant_id` : sql``
       const result = await db.execute(sql`
         update ${t} set attempts = attempts + 1,
           locked_until = clock_timestamp() + make_interval(secs => ${leaseMs / 1000})
@@ -89,7 +109,7 @@ export function outboxStore(db: DrizzleClient, table: OutboxTable): OutboxStore 
           limit ${limit}
           for update skip locked
         )
-        returning id, name, payload, request_id, user_id, attempts, done`)
+        returning id, name, payload, request_id, user_id, attempts, done${tenant}`)
       return rowsOf(result).map(
         (r): OutboxEntry => ({
           id: String(r.id),
@@ -97,6 +117,7 @@ export function outboxStore(db: DrizzleClient, table: OutboxTable): OutboxStore 
           payload: typeof r.payload === 'string' ? JSON.parse(r.payload) : r.payload,
           requestId: (r.request_id as string | null) ?? null,
           userId: (r.user_id as string | null) ?? null,
+          tenantId: (r.tenant_id as string | null | undefined) ?? null,
           attempts: Number(r.attempts),
           done: (typeof r.done === 'string' ? JSON.parse(r.done) : r.done) as string[],
         }),

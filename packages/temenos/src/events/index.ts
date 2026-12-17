@@ -275,6 +275,8 @@ export function emitChecked(
     payload: data,
     requestId: context.requestId,
     userId: context.user?.id ?? null,
+    // listeners run in the tenant the event was emitted in, as a broker consumer does (ADR-121, ADR-129)
+    tenantId: context.tenantId ?? null,
   }
   if (context.outbox) context.outbox.push(entry)
   else dispatchNow(registry, entry)

@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'bun:test'
-import { createApp, Database, definePlugin, emit, event, on, t, transaction } from '../src'
+import {
+  createApp,
+  currentTenant,
+  Database,
+  definePlugin,
+  emit,
+  event,
+  on,
+  t,
+  tenantFromHeader,
+  transaction,
+} from '../src'
 import { TemenosConfigError } from '../src/errors/config-error'
 import { backoffMs, EVENTS, relayOnce } from '../src/events/engine'
 import type { OutboxEntry, OutboxStore } from '../src/plugins/contracts'
@@ -404,5 +415,34 @@ describe('backoffMs()', () => {
     expect(backoffMs(2)).toBe(EVENTS.backoffBaseMs * 2)
     expect(backoffMs(3)).toBe(EVENTS.backoffBaseMs * 4)
     expect(backoffMs(30)).toBe(EVENTS.backoffCapMs)
+  })
+})
+
+describe('the tenant of an in-process event (ADR-129)', () => {
+  it('runs listeners in the tenant it was emitted in, inside a transaction or not', async () => {
+    const seen: Array<[string, string | null]> = []
+    const app = createApp({ logger: { level: 'silent' }, tenant: tenantFromHeader('x-tenant') })
+      .use(
+        on(LoanCreated, async function recordTenant(p) {
+          seen.push([p.loanId, currentTenant()])
+        }),
+      )
+      .get('/now/:id', ({ params }) => {
+        emit(LoanCreated, { loanId: params.id })
+        return 'ok'
+      })
+    const tapp = testApp(app)
+    const get = (path: string, tenant?: string) =>
+      app.handle(
+        new Request(`http://localhost${path}`, { headers: tenant ? { 'x-tenant': tenant } : {} }),
+      )
+    await get('/now/a', 'acme')
+    await get('/now/b')
+    await tapp.events.flush()
+    expect(seen.sort()).toEqual([
+      ['a', 'acme'],
+      ['b', null],
+    ])
+    await tapp.stop()
   })
 })

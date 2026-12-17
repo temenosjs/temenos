@@ -1,3 +1,4 @@
+import { readJobTenant } from '../jobs/engine'
 import type {
   CacheProvider,
   MailMessage,
@@ -40,6 +41,8 @@ export interface QueuedJob {
   readonly job: string
   readonly payload: unknown
   readonly options: Parameters<QueueProvider['add']>[2]
+  /** The tenant the job was added in; it runs in that tenant (ADR-129). */
+  readonly tenantId?: string
 }
 
 /** In-memory queue. Jobs are recorded, never run, so a test decides when work happens. */
@@ -149,6 +152,7 @@ export function fakeCache(): FakeCache {
 
 export function fakeQueue(): FakeQueue {
   const all: QueuedJob[] = []
+  const storedOf = new WeakMap<QueuedJob, unknown>()
   const handlers = new Map<string, (payload: unknown) => Promise<void> | void>()
   const cron: FakeQueue['cron'] = []
   const nameOf = (job: JobRef) =>
@@ -156,8 +160,12 @@ export function fakeQueue(): FakeQueue {
   return {
     all,
     cron,
-    async add(job, payload, options) {
-      all.push({ job, payload, options })
+    async add(job, stored, options) {
+      // a test reads the payload it gave, and the tenant beside it
+      const { payload, tenantId } = readJobTenant(stored)
+      const entry: QueuedJob = { job, payload, options, ...(tenantId ? { tenantId } : {}) }
+      storedOf.set(entry, stored)
+      all.push(entry)
     },
     async process(job, handler) {
       handlers.set(job, handler)
@@ -183,7 +191,7 @@ export function fakeQueue(): FakeQueue {
         return void (await handler(undefined))
       for (const entry of due) {
         all.splice(all.indexOf(entry), 1)
-        await handler(entry.payload)
+        await handler(storedOf.get(entry) ?? entry.payload)
       }
     },
     clear() {

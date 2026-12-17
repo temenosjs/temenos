@@ -1,6 +1,7 @@
 import { getTableName, type SQL, sql } from 'drizzle-orm'
 import { datetime, index, int, json, mysqlTable, text, varchar } from 'drizzle-orm/mysql-core'
 import type { OutboxEntry, OutboxStore } from 'temenos'
+import { tenantColumn } from '../tenant-column'
 import type { DrizzleClient } from './plugin'
 import { type Executor, rowsOf, utc } from './rows'
 
@@ -24,6 +25,8 @@ export function outboxTable(name = 'outbox_events') {
       payload: json('payload').notNull(),
       requestId: varchar('request_id', { length: 255 }),
       userId: varchar('user_id', { length: 255 }),
+      /** The tenant the event was emitted in: its listeners run in that tenant (ADR-129). */
+      tenantId: varchar('tenant_id', { length: 255 }),
       createdAt: datetime('created_at', { fsp: 3 }).notNull().default(now),
       attempts: int('attempts').notNull().default(0),
       nextAttemptAt: datetime('next_attempt_at', { fsp: 3 }).notNull().default(now),
@@ -51,8 +54,23 @@ export function outboxStore(db: DrizzleClient, table: OutboxTable): OutboxStore 
       values.map((v) => sql`${v}`),
       sql`, `,
     )
+  const tenants = tenantColumn(getTableName(table), (tx) =>
+    run(
+      sql`select 1 as found from information_schema.columns
+          where table_schema = database() and table_name = ${getTableName(table)} and column_name = 'tenant_id' limit 1`,
+      tx,
+    ).then((result) => rowsOf(result).length > 0),
+  )
   return {
     async write(tx, entry) {
+      if (entry.tenantId && (await tenants(tx, true))) {
+        await run(
+          sql`insert into ${t} (id, name, payload, request_id, user_id, tenant_id)
+              values (${entry.id}, ${entry.name}, ${JSON.stringify(entry.payload)}, ${entry.requestId}, ${entry.userId}, ${entry.tenantId})`,
+          tx,
+        )
+        return
+      }
       await run(
         sql`insert into ${t} (id, name, payload, request_id, user_id)
             values (${entry.id}, ${entry.name}, ${JSON.stringify(entry.payload)}, ${entry.requestId}, ${entry.userId})`,
@@ -63,6 +81,7 @@ export function outboxStore(db: DrizzleClient, table: OutboxTable): OutboxStore 
       if (names.length === 0) return []
       const idFilter = ids?.length ? sql` and id in (${list(ids)})` : sql``
       // MySQL cannot update from a `LIMIT` subquery or return rows, so: lock, update, read, in one transaction
+      const tenant = (await tenants()) ? sql`, tenant_id` : sql``
       return db.transaction(async (raw) => {
         const tx = raw as Executor
         const due = rowsOf(
@@ -83,7 +102,7 @@ export function outboxStore(db: DrizzleClient, table: OutboxTable): OutboxStore 
           where id in (${list(due)})`)
         const rows = rowsOf(
           await tx.execute(
-            sql`select id, name, payload, request_id, user_id, attempts, done from ${t} where id in (${list(due)})`,
+            sql`select id, name, payload, request_id, user_id, attempts, done${tenant} from ${t} where id in (${list(due)})`,
           ),
         )
         return rows.map(
@@ -93,6 +112,7 @@ export function outboxStore(db: DrizzleClient, table: OutboxTable): OutboxStore 
             payload: parse(r.payload),
             requestId: (r.request_id as string | null) ?? null,
             userId: (r.user_id as string | null) ?? null,
+            tenantId: (r.tenant_id as string | null | undefined) ?? null,
             attempts: Number(r.attempts),
             done: parse(r.done) as string[],
           }),

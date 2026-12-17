@@ -31,6 +31,7 @@ model OutboxEvent {
   payload       Json
   requestId     String?   @map("request_id")
   userId        String?   @map("user_id")
+  tenantId      String?   @map("tenant_id")
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz()
   attempts      Int       @default(0)
   nextAttemptAt DateTime  @default(now()) @map("next_attempt_at") @db.Timestamptz()

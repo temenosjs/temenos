@@ -1,3 +1,4 @@
+import { getContext } from '../context'
 import { type Duration, toMilliseconds } from '../duration'
 import { sanitizeError } from '../logger/redact'
 import { ErrorTracker, type JobRetry, Queue, type QueueProvider } from '../plugins/contracts'
@@ -79,11 +80,47 @@ export function jobsOf(registry: Registry): JobsState {
   return state
 }
 
-/** Runs the handler of a job in a context of its own. Throws what the handler throws. */
-export async function runJob(registry: Registry, entry: JobEntry, payload: unknown): Promise<void> {
+/**
+ * The key a job's stored data keeps the tenant it was added in under (ADR-129). An object payload
+ * gets the key beside its own fields, so an instance still on an older version runs the job as
+ * before; any other payload is wrapped. Added only when there is a tenant to keep.
+ */
+export const JOB_TENANT_KEY = '$temenosTenant'
+const WRAPPED_KEY = '$temenosPayload'
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** The data a queue stores for a job: its payload, with the tenant of the caller when there is one. */
+export function withJobTenant(payload: unknown, tenantId: string | null | undefined): unknown {
+  if (!tenantId) return payload
+  if (isPlainObject(payload) && !(WRAPPED_KEY in payload)) {
+    return { ...payload, [JOB_TENANT_KEY]: tenantId }
+  }
+  return { [JOB_TENANT_KEY]: tenantId, [WRAPPED_KEY]: payload }
+}
+
+/** Splits stored job data back into the payload the handler gets and the tenant it runs in. */
+export function readJobTenant(stored: unknown): { payload: unknown; tenantId: string | null } {
+  if (!isPlainObject(stored) || typeof stored[JOB_TENANT_KEY] !== 'string') {
+    return { payload: stored, tenantId: null }
+  }
+  const { [JOB_TENANT_KEY]: tenantId, ...rest } = stored
+  if (WRAPPED_KEY in rest && Object.keys(rest).length === 1) {
+    return { payload: rest[WRAPPED_KEY], tenantId: tenantId as string }
+  }
+  return { payload: rest, tenantId: tenantId as string }
+}
+
+/**
+ * Runs the handler of a job in a context of its own, in the tenant the job was added in. Throws what
+ * the handler throws.
+ */
+export async function runJob(registry: Registry, entry: JobEntry, stored: unknown): Promise<void> {
   const log = registry.logger.child({ job: entry.name })
+  const { payload, tenantId } = readJobTenant(stored)
   try {
-    await runBound(registry, {}, () =>
+    await runBound(registry, { tenantId }, () =>
       traced(
         `job ${entry.name}`,
         { kind: 'consumer', attributes: { 'job.name': entry.name } },
@@ -199,8 +236,11 @@ export async function enqueue(
   payload: unknown,
   options: EnqueueOptions = {},
 ): Promise<void> {
-  // the worker sees what a stored job would give it: plain JSON
-  const data: unknown = JSON.parse(JSON.stringify(payload ?? null))
+  // the worker sees what a stored job would give it: plain JSON, run in the caller's tenant (ADR-129)
+  const data: unknown = withJobTenant(
+    JSON.parse(JSON.stringify(payload ?? null)),
+    getContext()?.tenantId,
+  )
   const delayMs = options.delay === undefined ? 0 : toMilliseconds(options.delay, 'delay')
   const provider = getProvider(registry, Queue)
   if (!provider) {

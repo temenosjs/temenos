@@ -490,6 +490,23 @@ baseColumn: never;
 identity: undefined;
 generated: undefined;
 }, {}, {}>;
+tenantId: MySqlColumn<    {
+name: "tenant_id";
+tableName: string;
+dataType: "string";
+columnType: "MySqlVarChar";
+data: string;
+driverParam: string | number;
+notNull: false;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: [string, ...string[]];
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
 createdAt: MySqlColumn<    {
 name: "created_at";
 tableName: string;

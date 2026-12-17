@@ -1,10 +1,15 @@
 import { afterEach, describe, expect, it } from 'bun:test'
 import { Broker, createApp, Database, definePlugin, emit, event, on, t, transaction } from '../src'
 import { TemenosConfigError } from '../src/errors/config-error'
-import { BROKER, brokerBackoffMs, PUBLISH_EVENT } from '../src/events/broker'
+import {
+  BROKER,
+  brokerBackoffMs,
+  METRICS_READ_TIMEOUT_MS,
+  PUBLISH_EVENT,
+} from '../src/events/broker'
 import { relayOnce, settleEvents } from '../src/events/engine'
 import type { InboxStore, OutboxEntry, OutboxStore } from '../src/plugins/contracts'
-import { registryOf } from '../src/plugins/registry'
+import { getProvider, registryOf } from '../src/plugins/registry'
 import { memoryBroker, testApp } from '../src/testing'
 import { brokerContract } from '../src/testing/contracts'
 
@@ -593,6 +598,24 @@ describe('versioned events over a broker (ADR-108)', () => {
     ).toMatchObject({
       pending: 1,
     })
+  })
+
+  it('/metrics leaves out what hangs instead of hanging with it (ADR-129)', async () => {
+    const { broker, loans, settle } = await system()
+    await send(loans.app, '/loans?id=l-h')
+    await settle()
+    const registry = registryOf(loans.app)
+    const outbox = registry && getProvider(registry, Database)?.outbox
+    if (!outbox) throw new Error('no outbox')
+    const hang = () => new Promise<never>(() => {})
+    outbox.backlog = hang
+    broker.deadLetters.count = hang
+    const started = performance.now()
+    const text = await (await loans.app.handle(new Request('http://localhost/metrics'))).text()
+    expect(performance.now() - started).toBeLessThan(METRICS_READ_TIMEOUT_MS + 1000)
+    expect(text).toContain('temenos_messages_published_total{topic="loans.loan-opened.v1"} 1')
+    expect(text).not.toContain('temenos_outbox_pending')
+    expect(text).not.toContain('temenos_dead_letters')
   })
 
   it('doubles the redelivery wait up to a minute', () => {

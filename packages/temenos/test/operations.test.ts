@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'bun:test'
 import { createApp, definePlugin, routes } from '../src'
 import { TemenosConfigError } from '../src/errors/config-error'
-import { registryOf } from '../src/plugins/registry'
+import { HEALTH_TIMEOUT_MS, registryOf } from '../src/plugins/registry'
 
 // biome-ignore lint/suspicious/noExplicitAny: tests read arbitrary JSON bodies
 type Json = any
@@ -100,6 +100,25 @@ describe('/ready', () => {
     expect(body.checks).toEqual([{ plugin: 'mailer', ok: false }])
   })
 
+  it('counts a health check that hangs as failing, without hanging /ready (ADR-129)', async () => {
+    const app = createApp(base)
+      .use(withHealth('database', () => new Promise(() => {}))())
+      .use(withHealth('cache', () => true)())
+    const started = performance.now()
+    const res = await get(app, '/ready')
+    expect(performance.now() - started).toBeLessThan(HEALTH_TIMEOUT_MS + 1000)
+    expect(res.status).toBe(503)
+    const body = (await res.json()) as Json
+    expect(body.checks).toEqual([
+      {
+        plugin: 'database',
+        ok: false,
+        error: `the health check did not answer within ${HEALTH_TIMEOUT_MS} ms`,
+      },
+      { plugin: 'cache', ok: true },
+    ])
+  })
+
   it('gives a plugin its context in the health check', async () => {
     let seen: unknown
     const plugin = definePlugin({
@@ -135,6 +154,19 @@ describe('/metrics', () => {
 
   it('is off unless asked for', async () => {
     expect((await get(createApp(base), '/metrics')).status).toBe(404)
+  })
+
+  it('counts the status of a returned Response or status(), not 200', async () => {
+    const app = createApp({ ...base, ops: { metrics: true }, security: { rateLimit: false } }).use(
+      routes('/books', { public: true })
+        .get('/gone', () => new Response(null, { status: 404 }))
+        .get('/teapot', ({ status }) => status(418, 'short and stout')),
+    )
+    await get(app, '/books/gone')
+    await get(app, '/books/teapot')
+    const body = await text(app)
+    expect(body).toContain('http_requests_total{method="GET",route="/books/gone",status="404"} 1')
+    expect(body).toContain('http_requests_total{method="GET",route="/books/teapot",status="418"} 1')
   })
 
   it('counts requests by method, route pattern and status, not by raw path', async () => {

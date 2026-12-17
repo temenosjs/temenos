@@ -17,6 +17,7 @@ import { resolveTenant } from '../elysia/tenant'
 import { requestTimeout } from '../elysia/timeout'
 import { requestTracing } from '../elysia/tracing'
 import { validationDefaults } from '../elysia/validation'
+import { loadFrameworkSecretFiles } from '../env/secret-files'
 import { resolveI18n } from '../i18n'
 import { flaggedKeysOf } from '../logger/flagged'
 import { createLogger } from '../logger/logger'
@@ -38,6 +39,8 @@ import { type CreateAppOptions, resolveConfig, setAppConfig } from './config'
  * export type App = typeof app
  */
 export function createApp(options: CreateAppOptions = {}) {
+  // SERVICE_SECRET_FILE, DATABASE_URL_FILE, ...: the framework's own secrets from files (ADR-129)
+  loadFrameworkSecretFiles()
   const config = resolveConfig(options)
   const base = new Elysia().use(requestContext).use(requestTimeout).use(responseDefaults)
   const app = resolveUser(validationDefaults(base)).use(errorHandler)

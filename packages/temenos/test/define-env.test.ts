@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'bun:test'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { inspect } from 'node:util'
+import { createApp } from '../src'
 import { defineEnv, getEnvMeta } from '../src/env/define-env'
 import { TemenosConfigError } from '../src/errors/config-error'
 import { t } from '../src/schemas/t'
@@ -176,5 +180,68 @@ describe('startup behavior', () => {
     })
     expect(r.code).toBe(0)
     expect(r.out).toContain('started on 3000 with 1 origins')
+  })
+})
+
+describe('values from files: NAME_FILE (ADR-129)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'temenos-secrets-'))
+  const file = (name: string, content: string) => {
+    const path = join(dir, name)
+    writeFileSync(path, content)
+    return path
+  }
+
+  it('reads a variable from the file NAME_FILE points at, without the trailing newline', () => {
+    const env = defineEnv(
+      {
+        AUTH_SECRET: t.String({ minLength: 8, secret: true }),
+        PORT: t.Numeric({ default: 3000 }),
+      },
+      {
+        source: {
+          AUTH_SECRET_FILE: file('auth', 'from-a-file-123\n'),
+          PORT_FILE: file('port', '8080'),
+        },
+      },
+    )
+    expect(env.AUTH_SECRET).toBe('from-a-file-123')
+    expect(env.PORT).toBe(8080)
+  })
+
+  it('refuses both set, a missing file and an empty one', () => {
+    const run = (source: Record<string, string>) => () =>
+      defineEnv({ AUTH_SECRET: t.String() }, { source })
+    expect(run({ AUTH_SECRET: 'x', AUTH_SECRET_FILE: file('a', 'y') })).toThrow(
+      'AUTH_SECRET and AUTH_SECRET_FILE are both set',
+    )
+    expect(run({ AUTH_SECRET_FILE: join(dir, 'missing') })).toThrow('cannot be read (ENOENT)')
+    expect(run({ AUTH_SECRET_FILE: file('empty', '\n') })).toThrow('which is empty')
+  })
+
+  it('never shows a value from a file in a problem', () => {
+    let message = ''
+    try {
+      defineEnv({ PORT: t.Numeric() }, { source: { PORT_FILE: file('bad-port', 'hunter2') } })
+    } catch (error) {
+      message = (error as Error).message
+    }
+    expect(message).toContain('PORT is invalid (value hidden)')
+    expect(message).not.toContain('hunter2')
+  })
+
+  it('createApp fills the framework secrets (SERVICE_SECRET_FILE, ...) from their files', () => {
+    const saved = { ...process.env }
+    try {
+      delete process.env.SERVICE_SECRET
+      process.env.SERVICE_SECRET_FILE = file('service', 'a-long-shared-secret-from-a-file\n')
+      createApp({ logger: { level: 'silent' } })
+      expect(String(process.env.SERVICE_SECRET)).toBe('a-long-shared-secret-from-a-file')
+      process.env.SERVICE_SECRET_FILE = join(dir, 'nope')
+      delete process.env.SERVICE_SECRET
+      expect(() => createApp()).toThrow('SERVICE_SECRET_FILE points at')
+    } finally {
+      for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key]
+      Object.assign(process.env, saved)
+    }
   })
 })

@@ -1,0 +1,50 @@
+# Unit tests of the alert rules: promtool test rules temenos-alerts.test.yml
+rule_files:
+  - temenos-alerts.yml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'http_requests_total{job="loans",method="GET",route="/loans",status="200"}'
+        values: "0+90x20"
+      - series: 'http_requests_total{job="loans",method="GET",route="/loans",status="500"}'
+        values: "0+10x20"
+      - series: 'http_requests_total{job="members",method="GET",route="/members",status="200"}'
+        values: "0+100x20"
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: TemenosHighErrorRate
+        exp_alerts:
+          - exp_labels: { job: loans, severity: page }
+            exp_annotations:
+              summary: "loans: more than 5% of requests fail with a 5xx"
+              description: "10% of requests to loans answered 5xx over the last 5 minutes. Check its logs for 'request failed' and the error tracker."
+  - interval: 1m
+    input_series:
+      - series: 'temenos_dead_letters{job="fines",instance="a:3000",service="fines"}'
+        values: "0 0 2 2 2"
+      - series: 'temenos_outbox_lag_seconds{job="fines",instance="a:3000"}'
+        values: "0 400 400 400 400 400 400 400 400 400 400"
+      - series: 'temenos_messaging_paused{job="fines",instance="a:3000"}'
+        values: "0 0 0 0 0"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: TemenosDeadLetters
+        exp_alerts:
+          - exp_labels: { job: fines, service: fines, severity: ticket }
+            exp_annotations:
+              summary: "fines: 2 messages in the dead-letter queue"
+              description: "Messages that failed every retry wait in fines's dead-letter queue. Read them with `tmn dlq list`, fix the cause, then `tmn dlq retry`."
+      - eval_time: 3m
+        alertname: TemenosOutboxBacklog
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: TemenosOutboxBacklog
+        exp_alerts:
+          - exp_labels: { job: fines, severity: page }
+            exp_annotations:
+              summary: "fines: events wait over 5 minutes in the outbox"
+              description: "The oldest event not delivered by fines is 6m 40s old. The broker may be down, or a listener keeps failing (logs: 'event listener failed')."
+      - eval_time: 4m
+        alertname: TemenosMessagingPaused
+        exp_alerts: []
