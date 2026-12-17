@@ -90,4 +90,16 @@ describe('jwt({ privateKey })', () => {
   it('refuses two key sources at once', () => {
     expect(() => jwt({ privateKey: current.privateKey, secret: 'x'.repeat(40) })).toThrow(/one of/)
   })
+  it('reads a jwks URL on first use, so the app loads without its environment', async () => {
+    // tmn gen infra loads the app with no variables set: `${env.MEMBERS_URL}/...` is 'undefined/...'
+    const app = createApp({ logger: { level: 'silent' } })
+      .use(jwt({ jwks: 'undefined/.well-known/jwks.json' }))
+      .use(routes('/me').get('/', ({ user }) => user.id))
+    const token = await sign({ sub: 'm-5' }, { privateKey: current.privateKey, issuer: 'members' })
+    const res = await app.handle(
+      new Request('http://localhost/me', { headers: { authorization: `Bearer ${token}` } }),
+    )
+    // a wrong URL is the app's mistake: a 500 with the cause in the log, not "nobody is logged in"
+    expect(res.status).toBe(500)
+  })
 })

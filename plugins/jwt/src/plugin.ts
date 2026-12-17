@@ -156,8 +156,21 @@ function keyFor(options: JwtOptions) {
     }
   }
   if (options.jwks) {
-    const remote = createRemoteJWKSet(new URL(options.jwks))
-    return () => remote
+    const url = options.jwks
+    // made on first use, so loading the app without its environment (tmn gen infra reads the env
+    // schema that way) does not fail on a URL built from a variable that is not set there
+    let remote: ReturnType<typeof createRemoteJWKSet> | undefined
+    return () => {
+      if (!remote) {
+        if (!URL.canParse(url)) {
+          throw new Error(
+            `jwt(): jwks must be a URL, such as https://members.example/.well-known/jwks.json (got '${url}').`,
+          )
+        }
+        remote = createRemoteJWKSet(new URL(url))
+      }
+      return remote
+    }
   }
   if (!options.secret) {
     throw new Error(
@@ -258,8 +271,10 @@ export function jwt(options: JwtOptions) {
           if (!token) return null
           let payload = verified.get(token)
           if (!payload) {
+            // outside the try: a wrong jwks URL is the app's mistake, not an unknown user
+            const verifyWith = await key()
             try {
-              const result = await jwtVerify(token, (await key()) as never, {
+              const result = await jwtVerify(token, verifyWith as never, {
                 // pinned, so a token cannot choose a weaker algorithm; and it must expire
                 algorithms: options.jwks || options.privateKey ? KEY_PAIR_ALGORITHMS : ['HS256'],
                 requiredClaims: ['exp'],
