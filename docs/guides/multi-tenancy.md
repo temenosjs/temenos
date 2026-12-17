@@ -57,6 +57,11 @@ Three things to get right:
   security. Run migrations as the owner and give the app's role `select, insert, update, delete`.
 - Reads that need every tenant's rows (a platform report) use a separate connection or role on purpose.
 
+A nested `transaction()` (a savepoint) keeps its transaction's tenant. One that runs for another tenant, such as
+`withTenant('zed', () => transaction(...))` inside a request of `acme`, sees `zed`'s rows for its own length and
+`acme`'s again after it. That is also why `testApp(app, { database: 'rollback' })` applies each request's tenant,
+although every request runs inside the test's one transaction.
+
 ## Schema per tenant
 
 ```ts
