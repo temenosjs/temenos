@@ -1,13 +1,21 @@
 import { Elysia } from 'elysia'
-import { cancelRequest, type RequestContext } from '../context'
+import { cancelRequest, type RequestContext, rootContext } from '../context'
 import { TemenosConfigError } from '../errors/config-error'
 import { REASON_PHRASES } from '../errors/http-status'
 
 export const DEFAULT_TIMEOUT_MS = 30_000
 
+/**
+ * The header a service call carries the time its caller has left in (milliseconds, ADR-123): the
+ * callee's request deadline is no later, so work nobody waits for any more stops everywhere.
+ */
+export const BUDGET_HEADER = 'x-timeout-ms'
+
 interface State {
   start: number
   ms: number
+  /** The most time the caller gave this request (`x-timeout-ms`); no route option goes past it. */
+  cap?: number
   timer: ReturnType<typeof setTimeout> | undefined
   fire: (() => void) | undefined
   requestId?: string
@@ -17,6 +25,17 @@ interface State {
 }
 
 const states = new WeakMap<Request, State>()
+/** The same states by request context, so code inside the request can read its deadline. */
+const byContext = new WeakMap<RequestContext, State>()
+
+/**
+ * When the current request must be answered (epoch ms), or `undefined` outside a request. A
+ * `service()` call made inside it gets no more time than this (ADR-123).
+ */
+export function requestDeadline(context: RequestContext | undefined): number | undefined {
+  const state = context && byContext.get(rootContext(context))
+  return state ? state.start + state.ms : undefined
+}
 
 /** Remembers the request id so the timeout response can carry it (the timer has no request context). */
 export function noteRequestId(request: Request, requestId: string): void {
@@ -27,7 +46,9 @@ export function noteRequestId(request: Request, requestId: string): void {
 /** Remembers the request's context so the timeout can mark it cancelled (its transactions then roll back). */
 export function noteRequestContext(request: Request, context: RequestContext): void {
   const state = states.get(request)
-  if (state) state.context = context
+  if (!state) return
+  state.context = context
+  byContext.set(rootContext(context), state)
 }
 
 /** Calls `fn` if the request is cut short by the timeout (used to log the 408). */
@@ -51,7 +72,7 @@ function arm(state: State): void {
 export function setRequestTimeout(request: Request, ms: number): void {
   const state = states.get(request)
   if (!state) return
-  state.ms = ms
+  state.ms = state.cap === undefined ? ms : Math.min(ms, state.cap)
   arm(state)
 }
 
@@ -101,6 +122,12 @@ requestTimeout.wrap((handle, request) => {
       ms: DEFAULT_TIMEOUT_MS,
       timer: undefined,
       fire: undefined,
+    }
+    // a caller that gives this request less time than the default: its deadline is ours
+    const budget = request.headers.get(BUDGET_HEADER)
+    if (budget !== null && /^\d{1,9}$/.test(budget)) {
+      state.cap = Number(budget)
+      state.ms = Math.min(state.ms, state.cap)
     }
     states.set(request, state)
     // biome-ignore lint/complexity/noArguments: avoids an array on every request

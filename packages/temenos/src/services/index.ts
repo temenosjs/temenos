@@ -2,6 +2,7 @@ import { type Treaty, treaty } from '@elysiajs/eden'
 import type { AnyElysia } from 'elysia'
 import { currentTenant, currentUser, getContext } from '../context'
 import { type Duration, toMilliseconds } from '../duration'
+import { BUDGET_HEADER, requestDeadline } from '../elysia/timeout'
 import { TemenosConfigError } from '../errors/config-error'
 import { type HttpRetry, send } from '../http'
 import { type CircuitBreakerOptions, CircuitOpenError, circuitBreaker } from '../http/breaker'
@@ -210,6 +211,9 @@ function fetcherFor(
         undefined,
         Number.POSITIVE_INFINITY,
         local ? localFetch(local) : undefined,
+        // inside a request: no more time than the request has left, and the callee is told (ADR-123)
+        requestDeadline(getContext()),
+        BUDGET_HEADER,
       )
     try {
       const answer = await (target.guard ? target.guard(work) : work())
