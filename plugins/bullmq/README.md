@@ -12,7 +12,7 @@ import { bullmq } from '@temenosjs/bullmq'
 export const app = createApp().use(bullmq()).use(loanModule) // REDIS_URL
 ```
 
-- Options: `url` (default `REDIS_URL`), `prefix` (default `bull`), `concurrency` (default 5).
+- Options: `url` (default `REDIS_URL`), `prefix` (default `bull`), `concurrency` (default 5), `process` (default `true`; `false` adds jobs without running them, for an API whose jobs a separate worker app runs).
 - Retries use the job's policy (`job(name, handler, { retry })`); delivery is at least once.
 - A job's `key` is its BullMQ id: a repeated `add` with a key that still exists is ignored; `cancel(key)` removes the waiting job.
 - Add it before the modules that define jobs.
