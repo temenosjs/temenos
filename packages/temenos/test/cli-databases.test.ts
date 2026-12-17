@@ -176,6 +176,19 @@ describe('migration warnings follow the database', () => {
     )
   })
 
+  it('postgres: an index on a table the same migration creates is not flagged', async () => {
+    const dir = await sql(
+      '0001.sql',
+      [
+        'CREATE TABLE "outbox_events" ("id" text PRIMARY KEY);',
+        'CREATE INDEX "outbox_due_idx" ON "outbox_events" USING btree ("id");',
+        'CREATE INDEX "books_title_idx" ON "books" USING btree ("title");',
+      ].join('\n'),
+    )
+    const found = await scanMigrations(dir, 'postgres')
+    expect(found.map((w) => w.line)).toEqual([3])
+  })
+
   it('sqlite: a table rebuild is one warning, and its DROP TABLE is not a second one', async () => {
     const dir = await sql(
       '0001.sql',
