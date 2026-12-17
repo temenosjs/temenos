@@ -39,6 +39,26 @@ export interface ServiceOptions {
 }
 
 // @public
+export function socketForwarder(name: string, options?: SocketForwarderOptions): {
+    messageLimit: false;
+    open(ws: {
+        raw: object;
+        data: {
+            request: Request;
+        };
+    }): void;
+    close(ws: {
+        raw: object;
+    }): void;
+};
+
+// @public
+export interface SocketForwarderOptions extends Pick<ServiceOptions, 'url' | 'timeout'> {
+    credentials?: boolean;
+    path?: (url: URL) => string;
+}
+
+// @public
 export type SystemApp<Services extends Record<string, AnyElysia>> = Elysia & {
     '~Routes': {
         [Name in keyof Services]: PublicRoutes<Services[Name]>;

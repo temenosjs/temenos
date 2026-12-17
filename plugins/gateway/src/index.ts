@@ -1,5 +1,5 @@
 import { definePlugin, type RateLimitOptions, routes } from 'temenos'
-import { type ForwarderOptions, forwarder } from 'temenos/services'
+import { type ForwarderOptions, forwarder, socketForwarder } from 'temenos/services'
 import { mergedReference } from './openapi'
 
 /** A route of the gateway: the service it goes to, or that and its own call settings. */
@@ -45,6 +45,7 @@ const notFound = (path: string) =>
 interface Target {
   readonly prefix: string
   readonly service: string
+  readonly settings: ForwarderOptions
   readonly send: (request: Request, path: string) => Promise<Response>
 }
 
@@ -76,7 +77,7 @@ function targetsOf(options: GatewayOptions): Target[] {
         `gateway({ routes }): '${given}' needs the name of a service, such as 'catalog'.`,
       )
     }
-    return { prefix, service, send: forwarder(service, settings) }
+    return { prefix, service, settings, send: forwarder(service, settings) }
   })
 }
 
@@ -86,7 +87,9 @@ function targetsOf(options: GatewayOptions): Target[] {
  * gateway app's own auth plugin) and passed on in a signed service token; the services' `internal`,
  * health, readiness, metrics and docs routes are never reachable through it. Calls go through the
  * same timeout, retries, circuit breaker and limit of calls in flight as `service()` clients, and
- * the gateway's `/docs` shows every service's API under its prefix.
+ * the gateway's `/docs` shows every service's API under its prefix. Event streams (SSE) are passed
+ * on as they arrive, and WebSockets are joined to the service's own WebSocket route, with the user
+ * in the service token.
  *
  * The gateway is a Temenos app of its own: give it a service name and the system's
  * `SERVICE_SECRET`; each service's address comes from `<NAME>_URL` (or the workspace in
@@ -125,6 +128,24 @@ export function gateway(options: GatewayOptions) {
     }
     return target.send(outgoing, rest)
   }
+  /** A browser's WebSocket, passed on to the service under the prefix (ADR-126). */
+  const socket = (target: Target) => {
+    const rest = (url: URL) => url.pathname.slice(target.prefix.length) || '/'
+    return {
+      ...socketForwarder(target.service, {
+        ...(target.settings.url !== undefined && { url: target.settings.url }),
+        ...(target.settings.timeout !== undefined && { timeout: target.settings.timeout }),
+        credentials: auth === 'pass',
+        path: rest,
+      }),
+      beforeHandle: ({ request }: { request: Request }) => {
+        const url = new URL(request.url)
+        if (CLOSED.has(rest(url).split('/')[1] ?? '')) return notFound(url.pathname)
+      },
+      detail: { hide: true },
+      ...(options.rateLimit !== undefined ? { rateLimit: options.rateLimit } : {}),
+    }
+  }
   const routeOptions = {
     parse: 'none' as const,
     detail: { hide: true },
@@ -140,6 +161,7 @@ export function gateway(options: GatewayOptions) {
         module = module
           .all(target.prefix, ({ request }) => handler(request), routeOptions as never)
           .all(`${target.prefix}/*`, ({ request }) => handler(request), routeOptions as never)
+          .ws(`${target.prefix}/*`, socket(target) as never)
       }
       return module
     },

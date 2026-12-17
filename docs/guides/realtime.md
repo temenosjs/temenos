@@ -3,7 +3,8 @@
 `realtime` pushes small messages from the server to browsers over **Server-Sent Events**: a normal
 HTTP response that stays open. It goes through proxies, reconnects by itself and uses your login
 and CSRF rules like any route. Use it to say "something changed" (a fine was paid, a job finished).
-Messages from the browser stay ordinary `POST` routes.
+Messages from the browser stay ordinary `POST` routes. When the browser needs to talk back
+constantly (a chat, a live desk, collaborative editing), use a [WebSocket route](#websockets).
 
 ## Declare, listen, publish
 
@@ -86,4 +87,58 @@ missed. Nothing in your modules changes. If Redis goes away, a message still rea
 on the instance that sent it, and the connection comes back by itself; messages sent while an
 instance was cut off are handed to its browsers when it reconnects (within the replay window).
 
-There is no WebSocket support.
+## WebSockets
+
+A WebSocket route is `.ws()` on a module, with the same rules as any other route of the module:
+login unless `public`, `role`, the tenant, the rate limit on connecting, and the CSRF origin check
+when the login is a cookie (a page on another site cannot open a socket as your user).
+
+```ts
+// src/modules/loans/loans.socket.ts
+import { currentUser, realtime, routes, t } from 'temenos'
+import { LoanError } from './loan.errors'
+import { loanUpdates } from './loan.schema'
+
+export const loanSocket = routes('/loans').ws('/desk', {
+  role: 'staff',
+  body: t.Object({ type: t.Literal('return'), loanId: t.String() }),
+  channels: [loanUpdates],
+  async message(ws, body) {
+    const loan = await loans.findById(body.loanId)
+    if (!loan) throw LoanError.NOT_FOUND()
+    await loans.markReturned(loan, currentUser().id)
+    await realtime.publish(loanUpdates, { loanId: loan.id, status: 'returned' })
+    return { ok: true }
+  },
+})
+```
+
+```js
+// in the browser
+const socket = new WebSocket('wss://api.library.example/loans/desk')
+socket.onmessage = (e) => {
+  const frame = JSON.parse(e.data)
+  if (frame.event === 'loan-updates') showLoan(frame.data)
+  else if (frame.error) showError(frame.error.message)
+}
+socket.onopen = () => socket.send(JSON.stringify({ type: 'return', loanId: 'L1' }))
+```
+
+- **Handlers run as the user.** `open`, `message` and `close` run as the user and tenant who
+  opened the socket: `currentUser()`, the database, `emit` and `realtime.publish` work as in a
+  request. A value returned from `message` is sent back.
+- **Messages are checked.** A message that does not match `body` gets
+  `{ error: { statusCode: 400, code: 'VALIDATION_FAILED', details } }` and the socket stays open.
+  A thrown error gets the same `{ error }` frame as the HTTP error body: your module's code, or a
+  bare `500` that is reported and never shows the message.
+- **Messages are limited.** `messageLimit: { max, per }` per socket, default 100 per 10 seconds
+  (`false` turns it off). Over it the socket gets `RATE_LIMITED` and is closed with code 1008.
+- **Channels.** `channels: [loanUpdates]` sends the channel's messages to the socket as
+  `{ event, id, data }`, for this user and tenant only, like a stream. With `@temenosjs/redis`
+  they come from every instance. There is no replay on a socket: refetch when it reconnects.
+- **Shutdown** closes open sockets with code 1001 first.
+- Keep socket routes in a module without `errors`: a module's `errors` describe its HTTP answers
+  and would narrow the type of what `ws.send` accepts. Throwing those errors works anywhere.
+
+Use SSE when the browser only listens: it reconnects and catches up by itself and passes through
+every proxy. Use a socket when it also sends a lot.

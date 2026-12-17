@@ -5,6 +5,7 @@ import { sharedCounterOf } from '../cache'
 import { currentUser } from '../context'
 import { HttpException } from '../errors'
 import { currentRegistry, warnPerInstance } from '../plugins/registry'
+import { routeMethod } from './route-method'
 
 type Resolved = { max: number; windowMs: number; by: 'ip' | 'user' }
 type RouteInfo = { method: string; path: string; hooks?: { detail?: Record<string, unknown> } }
@@ -126,7 +127,7 @@ export function rateLimiting<const App extends AnyElysia>(app: App, config: AppC
       set: { headers: Record<string, string> }
       server: Parameters<typeof clientAddress>[1]
     }
-    const own = routeLimit(request.method, route)
+    const own = routeLimit(routeMethod(request), route)
     if (own === false) return
     const limit = own ?? fallback
     if (!limit) return

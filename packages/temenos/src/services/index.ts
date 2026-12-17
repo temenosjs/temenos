@@ -11,9 +11,11 @@ import { findWorkspaceFile, readWorkspace } from '../workspace/load'
 
 export type { OperationalPath, SystemApp, SystemClient } from '../elysia/system-client'
 
+import { pipeSocket } from '../elysia/ws-proxy'
 import { type LocalService, localFetch, localServices } from './local'
 import { assertServiceName, urlVariable } from './names'
 import { declareService, markServiceError, ownServiceName } from './registry'
+import { forwardStream, wantsStream } from './stream'
 import { callerOf, SERVICE_TOKEN_HEADER, serviceSecrets, signServiceToken } from './token'
 
 /** Options of `service()`. Every one has a default; most apps pass none. */
@@ -357,6 +359,7 @@ export function forwarder(
     request.headers.forEach((value, key) => {
       if (!HOP_BY_HOP.has(key)) headers.set(key, value)
     })
+    if (wantsStream(request)) return streamTo(name, options, url, request, path, headers)
     const method = request.method.toUpperCase()
     const body =
       method === 'GET' || method === 'HEAD'
@@ -374,5 +377,108 @@ export function forwarder(
     out.delete('content-length')
     out.delete('transfer-encoding')
     return new Response(answer.body, { status: answer.status, headers: out })
+  }
+}
+
+/** An event stream through a gateway: sent on as it arrives (ADR-125). */
+function streamTo(
+  name: string,
+  options: ForwarderOptions,
+  url: () => string,
+  request: Request,
+  path: string,
+  headers: Headers,
+): Promise<Response> {
+  const token = tokenHeader(name, true)
+  if (token) headers.set(SERVICE_TOKEN_HEADER, token)
+  const local = localServices.get(name)
+  let base: string
+  try {
+    base = local ? placeholder(name) : url()
+  } catch (error) {
+    return Promise.reject(error)
+  }
+  return forwardStream({
+    name,
+    url: `${base}${path}${new URL(request.url).search}`,
+    headers,
+    signal: request.signal,
+    timeout: toMilliseconds(options.timeout ?? '3s', `forwarder('${name}') timeout`),
+    fetch: local ? localFetch(local) : fetch,
+    fail: (status, code, message) => localFailure(status, code, message),
+  })
+}
+
+/** Options of `socketForwarder()`: those of `forwarder()`, and what to pass on. */
+export interface SocketForwarderOptions extends Pick<ServiceOptions, 'url' | 'timeout'> {
+  /** The service's path for a browser's request. Default: the request's own path. */
+  path?: (url: URL) => string
+  /**
+   * Pass the browser's `cookie` and `authorization` headers on, for services that check them
+   * themselves. Default `false`: the user goes in the service token only.
+   */
+  credentials?: boolean
+}
+
+/** Browser headers that describe the browser's own connection, never passed on. */
+const SOCKET_OWN = new Set([
+  ...HOP_BY_HOP,
+  'sec-websocket-key',
+  'sec-websocket-version',
+  'sec-websocket-extensions',
+  'sec-websocket-protocol',
+])
+
+/**
+ * The options of a WebSocket route that passes the socket on to one service, for a gateway: give
+ * them to `.ws()`. The service's socket is opened with a service token that names the user the
+ * route let in (marked as coming from outside, like `forwarder()`), and messages go both ways
+ * untouched until either side closes. The service's own WebSocket route checks the user, role and
+ * messages. Needs the service's address (`<NAME>_URL` or `url`); a service answered inside the
+ * process (`testSystem`) cannot take a socket.
+ *
+ * @example
+ * import { socketForwarder } from 'temenos/services'
+ *
+ * routes('', { public: true }).ws('/loans/*', socketForwarder('loans', {
+ *   path: (url) => url.pathname.slice('/loans'.length),
+ * }))
+ */
+export function socketForwarder(name: string, options: SocketForwarderOptions = {}) {
+  assertServiceName(name, 'socketForwarder()')
+  const url = locator(name, options.url)
+  declareService(name, () => void url())
+  const timeout = toMilliseconds(options.timeout ?? '3s', `socketForwarder('${name}') timeout`)
+  const stops = new WeakMap<object, () => void>()
+  return {
+    /** The service limits its own messages. */
+    messageLimit: false as const,
+    open(ws: { raw: object; data: { request: Request } }) {
+      const request = ws.data.request
+      const headers: Record<string, string> = {}
+      request.headers.forEach((value, key) => {
+        if (SOCKET_OWN.has(key)) return
+        if (!options.credentials && (key === 'cookie' || key === 'authorization')) return
+        headers[key] = value
+      })
+      const token = tokenHeader(name, true)
+      if (token) headers[SERVICE_TOKEN_HEADER] = token
+      const incoming = new URL(request.url)
+      const path = options.path ? options.path(incoming) : incoming.pathname
+      const address = `${url().replace(/^http/, 'ws')}${path.startsWith('/') ? path : `/${path}`}${incoming.search}`
+      const protocols = (request.headers.get('sec-websocket-protocol') ?? '')
+        .split(',')
+        .map((p) => p.trim())
+        .filter(Boolean)
+      const upstream = new WebSocket(address, {
+        headers,
+        ...(protocols.length > 0 && { protocols }),
+      } as never)
+      stops.set(ws.raw, pipeSocket(ws as never, upstream, timeout))
+    },
+    close(ws: { raw: object }) {
+      stops.get(ws.raw)?.()
+      stops.delete(ws.raw)
+    },
   }
 }

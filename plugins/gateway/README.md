@@ -29,6 +29,9 @@ export const app = createApp({ service: { name: 'gateway' } })
   breaker }`; calls get the same timeout (3 s), retries of safe methods, circuit breaker and limit
   of calls in flight as `service()` clients. A service that is down or too slow answers `503`/`504`
   in the standard error body.
+- **Streams and sockets.** An event stream (`Accept: text/event-stream`) is passed on as it
+  arrives; the timeout covers only the wait for the service's headers. A WebSocket is joined to
+  the service's own `.ws()` route with the user in the service token, messages untouched both ways.
 - **Auth at the edge** (`auth: 'verify'`, the default). The gateway's own auth plugin checks who
   the user is, once. The user goes on in a signed service token (`SERVICE_SECRET`), and the
   `authorization` and `cookie` headers stay at the gateway. The service sees the user

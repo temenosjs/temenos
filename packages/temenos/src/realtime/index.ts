@@ -76,6 +76,44 @@ function providerOf(method: string): { registry: Registry; provider: RealtimePro
   return { registry, provider: local }
 }
 
+/** Who a stream or socket belongs to: messages sent with `to` reach only theirs. */
+interface Listener {
+  userId: string | undefined
+  tenantId: string | undefined
+}
+
+function listenerNow(): Listener {
+  const userId = currentUser()?.id
+  return {
+    userId: userId === undefined || userId === null ? undefined : String(userId),
+    tenantId: currentTenant() ?? undefined,
+  }
+}
+
+function allowedFor(who: Listener) {
+  return (message: RealtimeMessage) => {
+    const to = message.to
+    if (to?.userId !== undefined && to.userId !== who.userId) return false
+    if (to?.tenantId !== undefined && to.tenantId !== who.tenantId) return false
+    return true
+  }
+}
+
+/**
+ * Hands the channel's messages that the current user and tenant may see to `deliver`, until the
+ * returned function is called. Used by WebSocket routes with `channels` (ADR-126).
+ */
+export async function listenChannel(
+  channel: ChannelDefinition,
+  deliver: (message: RealtimeMessage) => void,
+): Promise<() => void | Promise<void>> {
+  const { provider } = providerOf('stream')
+  const allowed = allowedFor(listenerNow())
+  return provider.subscribe(channel.name, (message) => {
+    if (allowed(message)) deliver(message)
+  })
+}
+
 /** Ends every open stream of the app, so a shutdown does not wait for browsers to leave. */
 export function closeStreams(registry: Registry): void {
   for (const stream of [...(openStreams.get(registry) ?? [])]) stream.close()
@@ -153,20 +191,9 @@ export const realtime = {
     if (!(heartbeat >= 1000)) {
       throw new TemenosConfigError('realtime.stream(): heartbeat is 1 second or more.')
     }
-    const userId = currentUser()?.id
-    const who = {
-      userId: userId === undefined || userId === null ? undefined : String(userId),
-      tenantId: currentTenant() ?? undefined,
-    }
+    const allowed = allowedFor(listenerNow())
     const streams = openStreams.get(registry) ?? new Set<Open>()
     openStreams.set(registry, streams)
-
-    const allowed = (message: RealtimeMessage) => {
-      const to = message.to
-      if (to?.userId !== undefined && to.userId !== who.userId) return false
-      if (to?.tenantId !== undefined && to.tenantId !== who.tenantId) return false
-      return true
-    }
 
     // subscribe before answering, so nothing sent right after the browser connects is missed
     let pending: RealtimeMessage[] = []

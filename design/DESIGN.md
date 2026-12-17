@@ -55,7 +55,7 @@ the code stays plain TypeScript and Elysia stays visible underneath.
 | Data | `database`, `transaction`; `listQuery` (from `temenos/schemas`); `fromTable`, `paginate`, `resource` (from `@temenosjs/drizzle`) |
 | Background | `event`, `emit`, `on`, `job`, `cron`, `queue` |
 | Search | `defineIndex`, `search` (`query`, `upsert`, `remove`), `indexOn`, `removeOn` |
-| Realtime | `defineChannel`, `realtime` (`publish`, `stream`): Server-Sent Events to browsers |
+| Realtime | `defineChannel`, `realtime` (`publish`, `stream`): Server-Sent Events to browsers; WebSocket routes are `.ws()` on a `routes()` module with the route rules, `channels` and `messageLimit` options and the type `MessageLimitOptions` (ADR-126) |
 | Flags | `defineFlag`, `flags` (`enabled`, `value`); `memoryFlags` from `temenos/testing` |
 | Payments | `payments` (`checkout`, `get`, `refund`), the events `PaymentSucceeded`, `PaymentFailed`, `PaymentRefunded` |
 | AI | `ai` (`generate`, `stream`), `AiError`; `fakeAi` from `temenos/testing` (ADR-119) |

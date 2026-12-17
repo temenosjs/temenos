@@ -6,6 +6,7 @@
 
 import { AuthUser } from 'temenos';
 import { CacheOptions } from 'temenos';
+import { ChannelDefinition } from 'temenos';
 import { Cookie } from 'elysia';
 import { CreateEden } from 'elysia';
 import { currentUser } from 'temenos';
@@ -21,6 +22,7 @@ import { HTTPHeaders } from 'elysia';
 import { IntersectIfObject } from 'elysia/types';
 import { IsNever } from 'elysia/types';
 import { JoinPath } from 'elysia/types';
+import { MessageLimitOptions } from 'temenos';
 import { PgColumn } from 'drizzle-orm/pg-core';
 import { PgTableWithColumns } from 'drizzle-orm/pg-core';
 import { PluginMeta } from 'temenos';
@@ -38,6 +40,7 @@ import type { TInteger } from '@sinclair/typebox';
 import type { TObject } from '@sinclair/typebox';
 import type { TOptional } from '@sinclair/typebox';
 import type { TSchema } from '@sinclair/typebox';
+import { TSchema as TSchema_2 } from 'elysia';
 import type { TString } from '@sinclair/typebox';
 import type { TUnsafe } from '@sinclair/typebox';
 import { UnwrapBodySchema } from 'elysia';
@@ -690,6 +693,8 @@ readonly rateLimit: false | RateLimitOptions;
 readonly idempotent: boolean;
 readonly webhook: WebhookGuard;
 readonly csrf: false;
+readonly channels: readonly ChannelDefinition<TSchema_2>[];
+readonly messageLimit: false | MessageLimitOptions;
 readonly timeout: Duration;
 readonly cache: CacheOptions;
 }>;
@@ -729,6 +734,12 @@ readonly transform: never;
 readonly afterResponse: never;
 };
 readonly csrf: (enabled: false) => {
+readonly detail: never;
+};
+readonly channels: (list: readonly ChannelDefinition[]) => {
+readonly detail: never;
+};
+readonly messageLimit: (option: false | MessageLimitOptions) => {
 readonly detail: never;
 };
 readonly timeout: (limit: Duration) => {
@@ -1382,8 +1393,8 @@ export interface TenantOptions {
 
 // Warnings were encountered during analysis:
 //
-// dist/resource.d.ts:482:21 - (ae-forgotten-export) The symbol "Hidden" needs to be exported by the entry point index.d.ts
-// dist/resource.d.ts:530:9 - (ae-forgotten-export) The symbol "InputOf" needs to be exported by the entry point index.d.ts
+// dist/resource.d.ts:490:21 - (ae-forgotten-export) The symbol "Hidden" needs to be exported by the entry point index.d.ts
+// dist/resource.d.ts:538:9 - (ae-forgotten-export) The symbol "InputOf" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 
