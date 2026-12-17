@@ -1,6 +1,7 @@
 import { BadRequestException } from '../errors/exceptions'
 
-const TENANT_ID = /^[A-Za-z0-9_-]{1,64}$/
+/** What a tenant id may be: letters, digits, `_` and `-`, up to 64 characters. */
+export const TENANT_ID = /^[A-Za-z0-9_-]{1,64}$/
 
 /** Throws unless `id` is a plain identifier: letters, digits, `_` and `-`, up to 64 characters. */
 export function assertTenantId(id: string): string {

@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import { type AuthUser, type RequestContext, rootContext } from '../context'
 import { TemenosConfigError } from '../errors/config-error'
 import { registerSecretValue } from '../logger/redact'
+import { TENANT_ID } from '../tenant/validate'
 
 /** The header a service call carries its token in. */
 export const SERVICE_TOKEN_HEADER = 'x-service-token'
@@ -31,6 +32,8 @@ export interface ServiceClaims {
    * takes the user from it, but treats it as an outside call, so its internal routes refuse it.
    */
   edg?: true
+  /** The tenant the caller works for (`createApp({ tenant })`), when it has one: the callee takes it. */
+  tnt?: string
 }
 
 let cached: { raw: string; secrets: readonly Buffer[] } | undefined
@@ -65,7 +68,13 @@ const sign = (input: string, secret: Buffer) => createHmac('sha256', secret).upd
 
 /** A token for one call from `from` to `to`, acting for `user`. A compact HS256 JWT. */
 export function signServiceToken(
-  claims: { from: string; to: string; user: AuthUser | null; edge?: boolean },
+  claims: {
+    from: string
+    to: string
+    user: AuthUser | null
+    edge?: boolean
+    tenant?: string | null
+  },
   secret: Buffer,
   now = Math.floor(Date.now() / 1000),
 ): string {
@@ -76,6 +85,7 @@ export function signServiceToken(
     exp: now + TOKEN_LIFETIME_SECONDS,
     usr: claims.user,
     ...(claims.edge ? { edg: true as const } : {}),
+    ...(claims.tenant ? { tnt: claims.tenant } : {}),
   }
   const input = `${HEADER}.${base64url(JSON.stringify(payload))}`
   return `${input}.${base64url(sign(input, secret))}`
@@ -119,7 +129,8 @@ export function verifyServiceToken(
     typeof claims.exp !== 'number' ||
     (claims.usr !== null &&
       (typeof claims.usr !== 'object' || typeof claims.usr?.id !== 'string')) ||
-    (claims.edg !== undefined && claims.edg !== true)
+    (claims.edg !== undefined && claims.edg !== true) ||
+    (claims.tnt !== undefined && (typeof claims.tnt !== 'string' || !TENANT_ID.test(claims.tnt)))
   ) {
     return 'malformed'
   }
@@ -175,4 +186,34 @@ export function verifyMessageUser(
   } catch {
     return null
   }
+}
+
+/** The header of a broker message that carries its tenant, signed (ADR-121). */
+export const MESSAGE_TENANT_HEADER = 'temenos-tenant'
+
+/**
+ * Signs the tenant of a message: `<tenant>.<HMAC(messageId.tenant:<tenant>)>` with the system
+ * secret, bound to the message id like the user (and never valid as a user signature).
+ */
+export function signMessageTenant(messageId: string, tenant: string, secret: Buffer): string {
+  return `${tenant}.${base64url(sign(`${messageId}.tenant:${tenant}`, secret))}`
+}
+
+/**
+ * The tenant of a message's `temenos-tenant` header when an accepted secret signed it; `false` when
+ * the header is there but does not check (the message must not run as no tenant or another one).
+ */
+export function verifyMessageTenant(
+  messageId: string,
+  header: string,
+  secrets: readonly Buffer[],
+): string | false {
+  const [tenant, signature, extra] = header.split('.')
+  if (!tenant || !signature || extra !== undefined || !TENANT_ID.test(tenant)) return false
+  const given = Buffer.from(signature, 'base64url')
+  const valid = secrets.some((secret) => {
+    const expected = sign(`${messageId}.tenant:${tenant}`, secret)
+    return expected.length === given.length && timingSafeEqual(expected, given)
+  })
+  return valid ? tenant : false
 }

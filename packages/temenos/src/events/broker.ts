@@ -18,11 +18,15 @@ import {
 import { getProvider, type Registry, warnOnce } from '../plugins/registry'
 import { runBound } from '../plugins/run-bound'
 import {
+  MESSAGE_TENANT_HEADER,
   MESSAGE_USER_HEADER,
   serviceSecrets,
+  signMessageTenant,
   signMessageUser,
+  verifyMessageTenant,
   verifyMessageUser,
 } from '../services/token'
+import { TENANT_ID } from '../tenant/validate'
 import { injectTrace, traced } from '../tracing'
 import { eventsOf, type Listener, startRelay } from './engine'
 import { type EventDefinition, encryptedFields } from './index'
@@ -299,6 +303,14 @@ export function brokerEntry(
       secret,
     )
   }
+  // so does the tenant: the consumer works for the same one (ADR-121). Without a system secret it
+  // travels unsigned, as the user's id does
+  if (context.tenantId) {
+    const tenantSecret = serviceSecrets()[0]
+    ;(message.headers as Record<string, string>)[MESSAGE_TENANT_HEADER] = tenantSecret
+      ? signMessageTenant(message.id, context.tenantId, tenantSecret)
+      : context.tenantId
+  }
   return {
     id: message.id,
     name: PUBLISH_EVENT,
@@ -540,6 +552,18 @@ function actingUser(message: BrokerMessage): { user: AuthUser | null; userId: st
   return { user: null, userId: message.actor }
 }
 
+/**
+ * The tenant a message's work runs for: its `temenos-tenant` header, checked with the system secret
+ * when there is one. `false` when the header does not check: the message must not run.
+ */
+function messageTenant(message: BrokerMessage): string | null | false {
+  const header = message.headers?.[MESSAGE_TENANT_HEADER]
+  if (typeof header !== 'string') return null
+  const secrets = serviceSecrets()
+  if (secrets.length === 0) return TENANT_ID.test(header) ? header : false
+  return verifyMessageTenant(message.id, header, secrets)
+}
+
 /** Handles one delivery and says what the broker should do with it. */
 async function decide(
   registry: Registry,
@@ -565,6 +589,17 @@ async function decide(
       return { type: 'dead', reason }
     }
   }
+  const tenantId = messageTenant(message)
+  if (tenantId === false) {
+    // running it as no tenant (or another) could read or write the wrong tenant's data
+    const reason = 'the tenant header is not signed by this system (SERVICE_SECRET)'
+    log.error('message moved to the dead-letter queue', {
+      topic: message.topic,
+      id: message.id,
+      reason,
+    })
+    return { type: 'dead', reason }
+  }
   if (!Value.Check(definition.schema, message.payload)) {
     const reason = `the payload does not match ${definition.name} v${definition.version}: ${
       [...Value.Errors(definition.schema, message.payload)]
@@ -584,7 +619,7 @@ async function decide(
   const tracker = getProvider(registry, ErrorTracker)
   await Promise.all(
     listeners.map((listener) =>
-      runBound(registry, { requestId: message.requestId, ...actingUser(message) }, () =>
+      runBound(registry, { requestId: message.requestId, tenantId, ...actingUser(message) }, () =>
         traced(
           `consume ${message.topic}`,
           {

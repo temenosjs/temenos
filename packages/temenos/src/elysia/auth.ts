@@ -1,7 +1,14 @@
 import type { AnyElysia } from 'elysia'
 import { getAppConfig } from '../app/config'
 import { type AuthProvider, getAuthProvider } from '../auth/provider'
-import { type AuthUser, getContext, setUser } from '../context'
+import {
+  type AuthUser,
+  getContext,
+  type RequestContext,
+  rootContext,
+  setTenant,
+  setUser,
+} from '../context'
 import { UnauthorizedException } from '../errors'
 import { logger } from '../logger'
 import {
@@ -12,6 +19,14 @@ import {
 } from '../services/token'
 
 type RouteInfo = { method: string; path: string; hooks?: { detail?: { security?: unknown[] } } }
+
+/** Requests whose tenant came with a service token: `createApp({ tenant })` does not look again. */
+const tenantFromToken = new WeakSet<RequestContext>()
+
+/** `true` when this request's tenant was set from the calling service's token. */
+export function tenantFromServiceToken(context: RequestContext | undefined): boolean {
+  return context !== undefined && tenantFromToken.has(rootContext(context))
+}
 
 const refused = (reason: string) => {
   logger.warn('service call refused', { reason })
@@ -40,6 +55,11 @@ function fromServiceToken(app: AnyElysia, token: string) {
   // own call, so internal routes refuse it
   if (context && !claims.edg) setCaller(context, claims.iss)
   if (claims.usr) setUser(claims.usr)
+  // the caller's tenant goes with the call: the callee works for the same tenant (ADR-121)
+  if (claims.tnt) {
+    setTenant(claims.tnt)
+    if (context) tenantFromToken.add(rootContext(context))
+  }
   return { user: claims.usr as unknown as AuthUser }
 }
 
