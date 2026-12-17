@@ -8,6 +8,7 @@ import { integer, pgTable, serial, text } from 'drizzle-orm/pg-core'
 import { createApp, database, routes, t, tenantFromHeader, transaction, withTenant } from 'temenos'
 import { testApp } from 'temenos/testing'
 import { runWithContext } from '../../../packages/temenos/src/context'
+import { testApp } from '../../../packages/temenos/src/testing'
 import { drizzle } from '../src'
 import { tenantId, tenantPolicy } from '../src/columns'
 
@@ -174,9 +175,9 @@ describe.skipIf(!reachable)('row-level security per tenant', () => {
   })
 
   it('a nested transaction for another tenant sees that tenant, and the outer one gets its own back', async () => {
-    await send(app(), 'POST', '/loans', 'zed', { bookId: 31 })
+    await send(app(), 'POST', '/loans', 'zed', { bookId: 61 })
     const mixed = app().get(
-      '/mixed',
+      '/mixed2',
       () =>
         transaction(async () => {
           const inner = await withTenant('zed', () =>
@@ -187,9 +188,9 @@ describe.skipIf(!reachable)('row-level security per tenant', () => {
         }),
       { public: true },
     )
-    const res = await send(mixed, 'GET', '/mixed', 'acme')
-    expect(res.data.inner).toContain(31)
-    expect(res.data.outer).not.toContain(31)
+    const res = await send(mixed, 'GET', '/mixed2', 'acme')
+    expect(res.data.inner).toContain(61)
+    expect(res.data.outer).not.toContain(61)
     expect(res.data.outer.length).toBeGreaterThan(0)
   })
 
@@ -254,6 +255,85 @@ describe.skipIf(!reachable)('row-level security per tenant', () => {
 })
 
 const bookIdsOf = (rows: { bookId: number }[]) => rows.map((l) => l.bookId)
+
+// A savepoint of another tenant (withTenant() inside a request, or every request of a test that
+// runs in one rollback transaction) gets that tenant for its own length, then the outer one again.
+describe.skipIf(!reachable)('row-level security in savepoints', () => {
+  const app = () =>
+    createApp({ tenant: tenantFromHeader('x-tenant') })
+      .use(drizzle(db, { tenant: { rls: true } }))
+      .use(loanRoutes)
+
+  it('a savepoint of another tenant sees only that tenant, then the outer tenant again', async () => {
+    await send(app(), 'POST', '/loans', 'acme', { bookId: 31 })
+    await send(app(), 'POST', '/loans', 'zed', { bookId: 32 })
+    const mixed = app().get('/mixed', () =>
+      transaction(async () => {
+        const inner = await withTenant('zed', () =>
+          transaction(async () => bookIdsOf(await db.select().from(loans))),
+        )
+        const after = bookIdsOf(await db.select().from(loans))
+        return { inner, after }
+      }),
+    )
+    const { data } = await send(mixed, 'GET', '/mixed', 'acme')
+    expect(data.inner).toContain(32)
+    expect(data.inner).not.toContain(31)
+    expect(data.after).toContain(31)
+    expect(data.after).not.toContain(32)
+  })
+
+  it('a savepoint of another tenant that rolls back leaves the outer tenant in place', async () => {
+    const failing = app().get('/failing', () =>
+      transaction(async () => {
+        await withTenant('zed', () =>
+          transaction(async () => {
+            throw new Error('undo')
+          }),
+        ).catch(() => {})
+        return bookIdsOf(await db.select().from(loans))
+      }),
+    )
+    const { data } = await send(failing, 'GET', '/failing', 'acme')
+    expect(data).toContain(31)
+    expect(data).not.toContain(32)
+  })
+
+  it('applies to each request of a rollback test, and leaves nothing behind', async () => {
+    const t = testApp(app(), { database: 'rollback' })
+    await t.ready()
+    const created = await t.request('/loans', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-tenant': 'acme' },
+      body: JSON.stringify({ bookId: 41 }),
+    })
+    expect(created.status).toBe(201)
+    expect(await created.json()).toMatchObject({ tenantId: 'acme', bookId: 41 })
+    await t.request('/loans', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-tenant': 'zed' },
+      body: JSON.stringify({ bookId: 42 }),
+    })
+    const list = async (tenant: string) =>
+      bookIdsOf(
+        (await (await t.request('/loans', { headers: { 'x-tenant': tenant } })).json()) as {
+          bookId: number
+        }[],
+      )
+    const acme = await list('acme')
+    expect(acme).toContain(41)
+    expect(acme).not.toContain(42)
+    const zed = await list('zed')
+    expect(zed).toContain(42)
+    expect(zed).not.toContain(41)
+    // a request with no tenant after them still sees nothing
+    expect(await (await t.request('/loans')).json()).toEqual([])
+    await t.stop()
+    expect(await admin`select count(*)::int as n from tn_loans where book_id in (41, 42)`).toEqual([
+      { n: 0 },
+    ])
+  })
+})
 
 // After a transaction that set the tenant, Postgres keeps the setting on that connection as '' (not
 // unset). With one connection every request reuses it, so "no tenant" must still fail closed there.
