@@ -260,7 +260,7 @@ describe('tmn doctor', () => {
     })
   })
 
-  it('checks that payments, search and realtime calls have what they need', async () => {
+  it('checks that payments, ai, search and realtime calls have what they need', async () => {
     const dir = await library()
     const providers = async () => {
       const r = await run(dir, 'doctor', '--static')
@@ -284,6 +284,21 @@ describe('tmn doctor', () => {
     expect(await providers()).toMatchObject({ status: 'ok' })
     await write(
       dir,
+      'src/blurb.ts',
+      "import { ai } from 'temenos'\nexport const blurb = () => ai.generate({ prompt: 'x' })\n",
+    )
+    expect(await providers()).toMatchObject({
+      status: 'error',
+      message: expect.stringContaining('tmn add anthropic'),
+    })
+    await write(
+      dir,
+      'package.json',
+      JSON.stringify({ dependencies: { '@temenosjs/razorpay': '*', '@temenosjs/openai': '*' } }),
+    )
+    expect(await providers()).toMatchObject({ status: 'ok' })
+    await write(
+      dir,
       'src/find.ts',
       "import { search } from 'temenos'\nexport const find = () => search.query({} as never)\n",
     )
@@ -294,7 +309,13 @@ describe('tmn doctor', () => {
     await write(
       dir,
       'package.json',
-      JSON.stringify({ dependencies: { '@temenosjs/razorpay': '*', '@temenosjs/typesense': '*' } }),
+      JSON.stringify({
+        dependencies: {
+          '@temenosjs/razorpay': '*',
+          '@temenosjs/openai': '*',
+          '@temenosjs/typesense': '*',
+        },
+      }),
     )
     expect(await providers()).toMatchObject({ status: 'ok' })
     await write(

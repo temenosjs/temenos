@@ -12,6 +12,7 @@ export const CONTRACTS = [
   { id: 'Storage', label: 'Storage', calls: 'storage.put()', hue: 18 },
   { id: 'Search', label: 'Search', calls: 'search.query()', hue: 196 },
   { id: 'Payments', label: 'Payments', calls: 'payments.checkout()', hue: 158 },
+  { id: 'Ai', label: 'AI', calls: 'ai.generate()', hue: 30 },
   { id: 'Broker', label: 'Messaging', calls: 'emit() between services', hue: 290 },
   { id: 'Gateway', label: 'Gateway', calls: 'one entry point for a system', hue: 210 },
   { id: 'Tracing', label: 'Tracing', calls: 'automatic', hue: 244 },

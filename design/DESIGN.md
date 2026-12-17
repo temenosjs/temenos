@@ -58,14 +58,16 @@ the code stays plain TypeScript and Elysia stays visible underneath.
 | Realtime | `defineChannel`, `realtime` (`publish`, `stream`): Server-Sent Events to browsers |
 | Flags | `defineFlag`, `flags` (`enabled`, `value`); `memoryFlags` from `temenos/testing` |
 | Payments | `payments` (`checkout`, `get`, `refund`), the events `PaymentSucceeded`, `PaymentFailed`, `PaymentRefunded` |
+| AI | `ai` (`generate`, `stream`), `AiError`; `fakeAi` from `temenos/testing` (ADR-119) |
+| Metrics | `metrics` (`counter`, `gauge`, `histogram`) on `/metrics`; `resetMetrics` from `temenos/testing` (ADR-120) |
 | Services | `mail`, `sms`, `storage`, `cache` (`memoryCache` for development and as a fallback, ADR-053), `search`, `logger`, `http` (`http.create`, `circuitBreaker`, `HttpError`, `CircuitOpenError`, ADR-059) |
 | Request context | `currentUser` (the logged-in user or `null`, for public routes and background code) |
 | Tenancy | `createApp({ tenant })` with `tenantFromHeader`, `tenantFromSubdomain`, `tenantFromUser`; `currentTenant`, `withTenant`, `requireTenant` (ADR-078) |
-| Plugins | `definePlugin`, `provider` (read a contract's implementation), contract objects (`Mail`, `Sms`, `Storage`, `Cache`, `Queue`, `Auth`, `Database`, `ErrorTracker`, `Tracing`, `Search`, `Payments`, `Flags`, `Realtime`; `Flags` and `Realtime` are experimental until a provider package ships, API-REVIEW §8); the types a plugin's own declarations must name: `Duration`, `Size`, `CacheOptions`, `ErrorBody`, `ErrorResponses`, `ErrorsInput` |
+| Plugins | `definePlugin`, `provider` (read a contract's implementation), contract objects (`Mail`, `Sms`, `Storage`, `Cache`, `Queue`, `Auth`, `Database`, `ErrorTracker`, `Tracing`, `Search`, `Payments`, `Ai`, `Flags`, `Realtime`; `Flags` and `Realtime` are experimental until a provider package ships, API-REVIEW §8, and the `Ai` provider contract until more providers ship, ADR-119); the types a plugin's own declarations must name: `Duration`, `Size`, `CacheOptions`, `ErrorBody`, `ErrorResponses`, `ErrorsInput` |
 | Schemas | `temenos/schemas`: `Phone`, `Email`, `Url`, `IdParam`, `Pagination`, `DateRange`, `Money`, `rupees`, `formatMoney`, `paginated`, `listQuery`, `refine`, `transform` |
 | Crypto | `temenos/crypto`: `hash`, `verify`, `encrypt`, `decrypt`, `reencrypt` (keys: `ENCRYPTION_KEY`, `ENCRYPTION_KEYS_PREVIOUS`) |
 | Time | `temenos/time`: `localDay`, `localHour`, `formatLocal`, `addMinutes`, `hoursUntil`, `hoursBefore`, `isOnTheHour` |
-| Testing | `temenos/testing`: `testApp`, `testModule`, `memoryFlags`; `temenos/testing/contracts`: the provider suites and `startProvider`; `defineFactory`, `defineSeed` (from `@temenosjs/drizzle`) |
+| Testing | `temenos/testing`: `testApp`, `testModule`, `memoryFlags`, `fakeAi`, `resetMetrics`; `temenos/testing/contracts`: the provider suites and `startProvider`; `defineFactory`, `defineSeed` (from `@temenosjs/drizzle`) |
 | CLI config | `temenos/cli`: `defineProjectConfig`, `defineCommand`; for development tools `defineTool` and `describeEnv` (ADR-093, ADR-094) |
 
 Anything not in this table is internal. Adding a public export requires an ADR. The exact surface,
@@ -443,6 +445,7 @@ export const dailySchedule = cron('daily-schedule', '0 6 * * *', async () => { .
 | `ErrorTracker` | `capture(error, context)` | Sentry | 500s reported with requestId/user/route |
 | `Search` | `ensureIndex`, `upsert`, `remove`, `query` (words, filter, sort, page, facets) | memory (default, dev and tests), Meilisearch, Typesense | `defineIndex`, `search`, `indexOn`/`removeOn` fed from events (so from the outbox), one portable filter language (ADR-081) |
 | `Payments` | `checkout` (hosted page), `get`, `refund` | Stripe (Checkout), Razorpay (Payment Links); none by default | `payments`; the plugin mounts a verified webhook route and emits `PaymentSucceeded`/`PaymentFailed`/`PaymentRefunded` (ADR-082) |
+| `Ai` | `generate(request)`; optional `stream` | Anthropic, OpenAI; none by default (`fakeAi` in tests) | `ai.generate` (schema-checked JSON answers, timeout, `AiError`), `ai.stream` (SSE with `yield*`), token metrics and spans (ADR-119) |
 | `Flags` | `evaluate(name, context)` returning a boolean, string, number or nothing | environment variables (default, no plugin), memory (tests) | `defineFlag`, `flags.enabled/value`; unknown or failing means the declared default (ADR-083) |
 | `Realtime` | `publish(message)`, `subscribe(channel, handler)` | in-process (default; one instance), none else yet | `defineChannel`, `realtime.publish/stream`; SSE only, no replay, targeting by user or tenant (ADR-084) |
 | `Tracing` | `startRequest(name, { headers })`, `span(name, options, fn)`, `inject(headers)`, `active()` | OpenTelemetry | server span per request, client span per `http` try (sends `traceparent`), `transaction()` and job spans, `traceId`/`spanId` in log lines; no provider, no cost (ADR-080) |
@@ -490,8 +493,8 @@ confirm route. `files` table records metadata; scheduled orphan cleanup. 413/415
 ## 17. Operations
 
 - `/health` (process up), `/ready` (DB + plugins' health checks), `/metrics` (Prometheus format:
-  rate, latency histogram for p95/p99, errors per route, in-flight, process figures; DB pool and queue
-  depth later). Protected/disabled via `createApp({ ops })` (ADR-056).
+  rate, latency histogram for p95/p99, errors per route, in-flight, process figures, the app's own
+  `metrics.counter/gauge/histogram` (ADR-120) and AI token counts; DB pool and queue depth later). Protected/disabled via `createApp({ ops })` (ADR-056).
 - JSON logs with `requestId`, method, path, status, duration, user id; PII + secrets redacted.
 - Graceful shutdown: stop accepting, finish in-flight, stop jobs, close plugins in reverse order.
 - `http` client: timeouts, retries with backoff, requestId forwarding; `circuitBreaker(fn, opts)` (ADR-059).

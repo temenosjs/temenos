@@ -3,6 +3,7 @@ import type { AnyElysia } from 'elysia'
 import type { AppConfig } from '../app/config'
 import { UnauthorizedException } from '../errors'
 import { renderBrokerMetrics } from '../events/broker'
+import { renderAppMetrics } from '../metrics'
 import { checkHealth, type Registry } from '../plugins/registry'
 import { createMetrics } from './metrics'
 
@@ -111,9 +112,12 @@ export function operations<const App extends AnyElysia>(
       metricsRoute.path,
       async ({ request }) => {
         requireToken(request, metricsRoute.token)
-        return new Response(metrics.render() + (await renderBrokerMetrics(registry)), {
-          headers: { 'content-type': 'text/plain; version=0.0.4; charset=utf-8' },
-        })
+        return new Response(
+          metrics.render() + (await renderBrokerMetrics(registry)) + renderAppMetrics(),
+          {
+            headers: { 'content-type': 'text/plain; version=0.0.4; charset=utf-8' },
+          },
+        )
       },
       { detail },
     )

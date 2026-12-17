@@ -1,4 +1,13 @@
 export {
+  Ai,
+  type AiEffort,
+  type AiMessage,
+  type AiProvider,
+  type AiRequest,
+  type AiResponse,
+  type AiStop,
+  type AiStreamEvent,
+  type AiUsage,
   Auth,
   type AuthProvider,
   type AuthSession,

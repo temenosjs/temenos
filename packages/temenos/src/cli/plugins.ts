@@ -35,6 +35,7 @@ export interface PluginSpec {
     | 'Tracing'
     | 'Search'
     | 'Payments'
+    | 'Ai'
     | 'Broker'
     | 'Gateway'
   /** Other plugins that must be added first. */
@@ -476,6 +477,30 @@ export const PLUGINS: readonly PluginSpec[] = [
         comment: 'the secret set on the webhook POST /payments/webhook',
       },
     ],
+    adds: {},
+  },
+  {
+    name: 'anthropic',
+    package: '@temenosjs/anthropic',
+    summary: 'Claude models for ai.generate and ai.stream (structured output, refusal fallbacks)',
+    provides: 'Ai',
+    call: 'anthropic',
+    use: 'anthropic()',
+    position: 'before-modules',
+    dependencies: { '@temenosjs/anthropic': PACKAGE_RANGE },
+    env: [{ name: 'ANTHROPIC_API_KEY', example: 'sk-ant-...' }],
+    adds: {},
+  },
+  {
+    name: 'openai',
+    package: '@temenosjs/openai',
+    summary: 'OpenAI models for ai.generate and ai.stream (Responses API, structured output)',
+    provides: 'Ai',
+    call: 'openai',
+    use: 'openai()',
+    position: 'before-modules',
+    dependencies: { '@temenosjs/openai': PACKAGE_RANGE },
+    env: [{ name: 'OPENAI_API_KEY', example: 'sk-...' }],
     adds: {},
   },
   {

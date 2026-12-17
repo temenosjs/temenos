@@ -29,6 +29,129 @@ import type { TUnsafe } from '@sinclair/typebox';
 import { UnwrapRoute } from 'elysia';
 
 // @public
+export const Ai: Contract<"Ai", AiProvider>;
+
+// @public
+export const ai: {
+    generate: {
+        <S extends TSchema>(options: AiGenerateOptions<S> & {
+            schema: S;
+        }): Promise<AiResult<Static<S>>>;
+        (options: AiGenerateOptions): Promise<AiResult<string>>;
+    };
+    stream: typeof stream;
+};
+
+// @public
+export type AiEffort = 'low' | 'medium' | 'high';
+
+// @public
+export class AiError extends HttpException {
+    constructor(reason: AiFailure, message: string, options?: {
+        cause?: unknown;
+    });
+    // (undocumented)
+    readonly name = "AiError";
+    // (undocumented)
+    readonly reason: AiFailure;
+}
+
+// @public
+export type AiFailure = 'refused' | 'truncated' | 'invalid_output' | 'timeout' | 'failed';
+
+// @public
+export interface AiGenerateOptions<S extends TSchema | undefined = undefined> {
+    effort?: AiEffort;
+    maxTokens?: number;
+    messages?: AiMessage[];
+    model?: string;
+    prompt?: string;
+    schema?: S;
+    signal?: AbortSignal;
+    system?: string;
+    timeout?: Duration;
+}
+
+// @public
+export interface AiMessage {
+    // (undocumented)
+    content: string;
+    // (undocumented)
+    role: 'user' | 'assistant';
+}
+
+// @public
+export interface AiProvider {
+    readonly defaultModel: string;
+    // (undocumented)
+    generate(request: AiRequest): Promise<AiResponse>;
+    readonly name: string;
+    stream?(request: AiRequest): AsyncIterable<AiStreamEvent>;
+}
+
+// @public
+export interface AiRequest {
+    // (undocumented)
+    effort?: AiEffort;
+    maxTokens: number;
+    messages: AiMessage[];
+    model: string;
+    schema?: {
+        name: string;
+        schema: Record<string, unknown>;
+    };
+    signal: AbortSignal;
+    system?: string;
+}
+
+// @public
+export interface AiResponse {
+    model: string;
+    // (undocumented)
+    stop: AiStop;
+    // (undocumented)
+    text: string;
+    // (undocumented)
+    usage: AiUsage;
+}
+
+// @public
+export interface AiResult<T = string> extends AiResponse {
+    // (undocumented)
+    output: T;
+}
+
+// @public
+export type AiStop = 'end' | 'length' | 'refusal' | 'other';
+
+// @public
+export interface AiStream extends AsyncIterable<string> {
+    // (undocumented)
+    readonly response: Promise<AiResponse>;
+}
+
+// @public
+export type AiStreamEvent = {
+    type: 'text';
+    text: string;
+} | {
+    type: 'done';
+    response: AiResponse;
+};
+
+// @public
+export type AiStreamOptions = Omit<AiGenerateOptions, 'schema'>;
+
+// @public
+export interface AiUsage {
+    cachedInputTokens?: number;
+    // (undocumented)
+    inputTokens: number;
+    // (undocumented)
+    outputTokens: number;
+}
+
+// @public
 export interface AlsoAs<Payload, Old extends TSchema = TSchema> {
     readonly event: EventDefinition<Old>;
     readonly map: (payload: Payload) => Static<Old>;
@@ -280,6 +403,13 @@ export interface Contract<Name extends string = string, Implementation = unknown
 export interface CorsOptions {
     credentials?: boolean;
     origins: readonly string[];
+}
+
+// @public
+export interface Counter<L extends string = never> {
+    inc(...args: [L] extends [never] ? [by?: number] : [labels: MetricLabels<L>, by?: number]): void;
+    // (undocumented)
+    readonly name: string;
 }
 
 // @public
@@ -666,6 +796,18 @@ export class GatewayTimeoutException extends HttpException {
 }
 
 // @public
+export interface Gauge<L extends string = never> {
+    // (undocumented)
+    dec(...args: [L] extends [never] ? [by?: number] : [labels: MetricLabels<L>, by?: number]): void;
+    // (undocumented)
+    inc(...args: [L] extends [never] ? [by?: number] : [labels: MetricLabels<L>, by?: number]): void;
+    // (undocumented)
+    readonly name: string;
+    // (undocumented)
+    set(...args: [L] extends [never] ? [value: number] : [value: number, labels: MetricLabels<L>]): void;
+}
+
+// @public
 export class GoneException extends HttpException {
     constructor(message?: string, options?: HttpExceptionOptions);
 }
@@ -699,6 +841,20 @@ schema: {};
 standaloneSchema: {};
 response: {};
 }>;
+
+// @public
+export interface Histogram<L extends string = never> {
+    // (undocumented)
+    readonly name: string;
+    // (undocumented)
+    observe(...args: [L] extends [never] ? [value: number] : [value: number, labels: MetricLabels<L>]): void;
+    time<T>(...args: [L] extends [never] ? [fn: () => Promise<T> | T] : [labels: MetricLabels<L>, fn: () => Promise<T> | T]): Promise<T>;
+}
+
+// @public (undocumented)
+export interface HistogramOptions<L extends string> extends MetricOptions<L> {
+    buckets?: readonly number[];
+}
 
 // @public
 export const http: HttpClient;
@@ -1094,6 +1250,24 @@ export interface MemoryCacheOptions {
 export class MethodNotAllowedException extends HttpException {
     constructor(message?: string, options?: HttpExceptionOptions);
 }
+
+// @public
+export type MetricLabels<L extends string> = {
+    readonly [K in L]: string | number;
+};
+
+// @public
+export interface MetricOptions<L extends string> {
+    help: string;
+    labels?: readonly L[];
+}
+
+// @public
+export const metrics: {
+    counter<const L extends string = never>(name: string, options: MetricOptions<L>): Counter<L>;
+    gauge<const L extends string = never>(name: string, options: MetricOptions<L>): Gauge<L>;
+    histogram<const L extends string = never>(name: string, options: HistogramOptions<L>): Histogram<L>;
+};
 
 // @public
 export class MisdirectedException extends HttpException {
@@ -2319,6 +2493,7 @@ export function withTenant<T>(tenantId: string, fn: () => T): T;
 
 // Warnings were encountered during analysis:
 //
+// dist/ai/index.d.ts:102:5 - (ae-forgotten-export) The symbol "stream" needs to be exported by the entry point index.d.ts
 // dist/routes/routes.d.ts:70:9 - (ae-forgotten-export) The symbol "RoleOf" needs to be exported by the entry point index.d.ts
 // dist/schemas/t.d.ts:22:5 - (ae-forgotten-export) The symbol "CommaList" needs to be exported by the entry point index.d.ts
 
