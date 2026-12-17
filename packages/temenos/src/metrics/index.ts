@@ -84,7 +84,7 @@ interface Metric {
 
 const defined = new Map<string, Metric>()
 
-const escape = (value: string) =>
+const escapeLabel = (value: string) =>
   value.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('\n', '\\n')
 const escapeHelp = (value: string) => value.replaceAll('\\', '\\\\').replaceAll('\n', '\\n')
 
@@ -324,8 +324,8 @@ export const frameworkMetrics = {
 }
 
 const labelText = (names: readonly string[], values: string[], extra?: [string, string]) => {
-  const pairs = names.map((n, i) => `${n}="${escape(values[i] ?? '')}"`)
-  if (extra) pairs.push(`${extra[0]}="${escape(extra[1])}"`)
+  const pairs = names.map((n, i) => `${n}="${escapeLabel(values[i] ?? '')}"`)
+  if (extra) pairs.push(`${extra[0]}="${escapeLabel(extra[1])}"`)
   return pairs.length ? `{${pairs.join(',')}}` : ''
 }
 
