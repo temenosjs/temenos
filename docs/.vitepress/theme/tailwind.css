@@ -4,6 +4,9 @@
 @import "tailwindcss/theme.css" layer(theme);
 /* important: VitePress's own rules are unlayered and would otherwise beat every utility */
 @import "tailwindcss/utilities.css" layer(utilities) important;
+/* VitePress uses `.container` for its own layout boxes; Tailwind's `container` utility would cap
+   them (with !important) at its breakpoint widths, so it is never generated */
+@source not inline("container");
 
 /* `dark:` follows VitePress's .dark class, not the OS setting */
 @custom-variant dark (&:where(.dark, .dark *));

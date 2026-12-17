@@ -61,7 +61,8 @@
   --vp-code-tab-hover-text-color: #e6e8ee;
   --vp-code-tab-active-text-color: #e6e8ee;
   --vp-code-tab-active-bar-color: #7c9cff;
-  --vp-layout-max-width: 1480px;
+  /* the layout spans the whole window; pages set their own reading widths */
+  --vp-layout-max-width: 100vw;
 }
 
 .dark {
