@@ -1,5 +1,23 @@
 # @temenosjs/broker-postgres
 
+## 1.2.0
+
+### Minor Changes
+
+- 6b60e77: Read models and replay (ADR-115). `readModel(name, { reset }).from(Event, handler)` keeps a local copy of another service's data from its events. `tmn replay <name> --yes` rebuilds it from the messages the broker keeps (reset, then every message in the order it happened); `--since 2d --keep` applies recent ones over it. Brokers gain an optional `replay`: the memory broker, `@temenosjs/broker-postgres` and `@temenosjs/nats` implement it.
+- 467fd22: Ordering keys and lag metrics for events between services (ADR-112). `event(name, schema, { version: 1, ordered: true })` keeps the messages of one key (the first `id`/`…Id` field, or `ordered: 'memberId'`) in order: each service handles them one at a time, a retry holds back only its key, and a message that could not be published holds back the later ones of its key. `/metrics` adds `temenos_outbox_pending` and `temenos_outbox_lag_seconds` (drizzle outbox tables), and `temenos_consumer_pending` and `temenos_consumer_lag_seconds` per topic. The Postgres broker adds a `key` column on start; NATS publishes keyed messages to `events.<topic>.k<nn>` and gains the `orderedPartitions` option (default 8).
+
+### Patch Changes
+
+- Updated dependencies [4afdafb]
+- Updated dependencies [6b60e77]
+- Updated dependencies [6b60e77]
+- Updated dependencies [6b60e77]
+- Updated dependencies [6b60e77]
+- Updated dependencies [6b60e77]
+- Updated dependencies [467fd22]
+  - temenos@1.2.0
+
 ## 1.1.0
 
 ### Minor Changes
