@@ -26,10 +26,29 @@ typed client, so a test reads like a user story and sends nothing real.
 | `t.storage.files` | stored files by key |
 | `t.cache` | an in-memory cache (`get`, `set` with ttl, `delete`) |
 | `t.queue.scheduled(job)` | jobs added for that name, each `{ job, payload, options: { at, delay, key } }`; `t.queue.run(job)` runs their handler now |
-| `t.stop()` | stops plugins and ends the rollback transaction (call it in `afterEach`, so a failed test cannot leave its transaction open) |
+| `t.serve(port?)` | serves the test app on a real port (any free one by default) and answers `{ url, port }`, for a browser or another process; with `database: 'rollback'` those requests are rolled back too |
+| `t.stop()` | stops plugins, closes `serve()` and ends the rollback transaction (call it in `afterEach`, so a failed test cannot leave its transaction open). The app can be used again afterwards: another `testApp()`, or `app.listen()` in the same test run, starts its plugins again |
 
 Each `testApp()` has its own fakes. A fake replaces a real provider plugin too, so tests never send
 real email even if the app installs a mail plugin.
+
+## Test with the real login
+
+By default a fake login stands in for the app's own, so `t.as(user)` needs no account. To test the real
+thing (a Better Auth session cookie, a signed JWT), keep it:
+
+```ts
+const t = testApp(app, { auth: 'real' })
+const signUp = await t.request('/api/auth/sign-up/email', {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ email: 'ada@example.com', password: 'a long password', name: 'Ada' }),
+})
+const cookie = signUp.headers.get('set-cookie') ?? ''
+const me = await t.request('/me', { headers: { cookie } })
+```
+
+With `auth: 'real'`, `t.as(user)` and `{ user }` throw: they would mean nothing to the real login.
 
 ## Replace a provider
 
@@ -61,6 +80,10 @@ the code that awaits it. Inside an `async` helper function that is the helper, n
 handler you run from the test would not see the rows the requests made. Call `testApp()` and `await t.ready()` in the
 test (or in a plain function that is not `async`) and pass the app to your helpers. Stop it with `t.stop()` after each
 test: an app holds a database connection until then, and a suite that never stops them runs the pool dry.
+
+**Over a real port too.** `await t.serve()` answers a URL; requests sent there from a browser, a
+Playwright test or another process run in savepoints of the same transaction, and `t.stop()` rolls
+them back with the rest.
 
 ## Factories
 

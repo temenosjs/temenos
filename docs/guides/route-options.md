@@ -18,6 +18,7 @@ routes('/loans', { tag: 'Loans' })
 |---|---|---|---|
 | `public` | `true` | login required | No login; `user` is not available, use `currentUser()` |
 | `role` | one role or a list | any logged-in user | `403 FORBIDDEN` for other users; checked before the body is validated |
+| `guard` | a function or a list | none | Runs before validation, after login and `role`: throw to refuse (`404` for a stranger, not `400`) |
 | `errors` | an `errors()` object or a list | none | Extra errors documented in the API reference and typed for clients |
 | `timeout` | duration (`'10s'`, `500`) | `30s` | `408` when the route runs longer; the open transaction rolls back |
 | `cache` | `{ maxAge, vary? }` | none | `Cache-Control`, `Vary`, `ETag` and `304`; GET and HEAD only |
@@ -31,7 +32,7 @@ A duration is a number of seconds or a string such as `'500ms'`, `'10s'`, `'5m'`
 
 ## Module options
 
-`routes(prefix, options)` takes `tag` (OpenAPI tag, default the capitalized prefix), `errors` (documented on every route) and `public` (the whole module).
+`routes(prefix, options)` takes `tag` (OpenAPI tag, default the capitalized prefix), `errors` (documented on every route), `public` (the whole module), `internal` (only other services) and `guard` (checks every route runs before validation).
 
 ## What each option adds to the API reference
 
@@ -41,7 +42,7 @@ A duration is a number of seconds or a string such as `'500ms'`, `'10s'`, `'5m'`
 
 | Option | Guide |
 |---|---|
-| `public`, `role`, `errors`, `timeout`, `cache` | [Routes](/guides/routes) |
+| `public`, `role`, `guard`, `errors`, `timeout`, `cache` | [Routes](/guides/routes) |
 | `rateLimit` | [Rate limiting](/guides/rate-limiting) |
 | `bodyLimit` | [Limits](/guides/limits) |
 | `idempotent` | [Idempotency keys](/guides/idempotency) |

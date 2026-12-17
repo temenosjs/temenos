@@ -49,6 +49,15 @@ function cronsOf(registry: Registry): CronsState {
       warnedNoLock: false,
     }
     states.set(registry, state)
+    const own = state
+    // started again after a shutdown: each cron arms its timer (or binds to the queue) anew
+    registry.reopen.push(() => {
+      own.stopped = false
+      for (const entry of own.crons.values()) {
+        entry.boundTo = undefined
+        entry.job.boundTo = undefined
+      }
+    })
   }
   return state
 }

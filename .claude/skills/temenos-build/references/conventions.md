@@ -59,11 +59,11 @@
   "name": "temenos",
   "type": "module",
   "exports": {
-    ".":         { "types": "./dist/index.d.ts",   "import": "./dist/index.js" },
-    "./schemas": { "types": "./dist/schemas.d.ts", "import": "./dist/schemas.js" },
-    "./time":    { "types": "./dist/time.d.ts",    "import": "./dist/time.js" },
-    "./testing": { "types": "./dist/testing/index.d.ts", "import": "./dist/testing/index.js" },
-    "./cli":     { "types": "./dist/cli/config.d.ts", "import": "./dist/cli/config.js" }
+    ".":         { "types": "./dist/index.d.ts",   "import": "./dist/index.js", "default": "./dist/index.js" },
+    "./schemas": { "types": "./dist/schemas.d.ts", "import": "./dist/schemas.js", "default": "./dist/schemas.js" },
+    "./time":    { "types": "./dist/time.d.ts",    "import": "./dist/time.js", "default": "./dist/time.js" },
+    "./testing": { "types": "./dist/testing/index.d.ts", "import": "./dist/testing/index.js", "default": "./dist/testing/index.js" },
+    "./cli":     { "types": "./dist/cli/config.d.ts", "import": "./dist/cli/config.js", "default": "./dist/cli/config.js" }
   },
   "bin": { "tmn": "./dist/cli/bin.js", "temenos": "./dist/cli/bin.js" },
   "files": ["dist", "README.md", "LICENSE"],

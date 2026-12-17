@@ -149,6 +149,22 @@ function brokerStateOf(registry: Registry): BrokerState {
       pauseTimer: undefined,
     }
     states.set(registry, state)
+    const own = state
+    // started again after a shutdown: subscribe again once the plugins (the broker among them) start
+    registry.reopen.push(() => {
+      own.stopHooked = false
+      if (own.definitions.size === 0) return
+      const events = eventsOf(registry)
+      const work = (async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0))
+        await registry.startQueue.catch(() => undefined)
+        await bindSubscriptions(registry).catch((error: unknown) =>
+          registry.logger.error('could not subscribe to the broker again', { err: error }),
+        )
+      })()
+      events.inflight.add(work)
+      void work.finally(() => events.inflight.delete(work))
+    })
   }
   return state
 }

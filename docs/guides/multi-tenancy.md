@@ -15,6 +15,7 @@ export const app = createApp({ tenant: tenantFromHeader('x-tenant-id') })
 | Resolver | The tenant is |
 |---|---|
 | `tenantFromHeader(name = 'x-tenant-id')` | a request header |
+| `tenantFromPath(prefix)` | `acme` in `/orgs/acme/books` (with `tenantFromPath('/orgs')`) |
 | `tenantFromSubdomain({ base })` | `acme` in `acme.library.example.com` (with `base: 'library.example.com'`) |
 | `tenantFromUser(field = 'tenantId')` | a field of the logged-in user |
 | your own function | `(request, user) => string \| null`, sync or async |
@@ -57,6 +58,12 @@ Three things to get right:
   security. Run migrations as the owner and give the app's role `select, insert, update, delete`.
 - Reads that need every tenant's rows (a platform report) use a separate connection or role on purpose.
 
+A nested `transaction()` (a savepoint) keeps its transaction's tenant. One that runs for another tenant, such as
+`withTenant('zed', () => transaction(...))` inside a request of `acme`, sees `zed`'s rows for its own length and
+`acme`'s again after it. That is also why `testApp(app, { database: 'rollback' })` applies each request's tenant,
+although every request runs inside the test's one transaction. A savepoint with no tenant runs
+with none, never with the tenant around it.
+
 ## Schema per tenant
 
 ```ts
@@ -70,6 +77,35 @@ plain identifier. Both options can be used together.
 
 Row-level security and schema per tenant are Postgres only; MySQL and SQLite apps keep `currentTenant()` and write
 their own `where`.
+
+## Organizations as tenants
+
+When people sign up and join organizations (a library consortium's branches, a team), the organization in the URL
+is the tenant, and a guard lets in its members only:
+
+```ts
+import { createApp, requireMembership, routes, t, tenantFromPath } from 'temenos'
+
+export const app = createApp({ tenant: tenantFromPath('/orgs') })
+
+export const bookRoutes = routes('/orgs/:org/books', {
+  guard: requireMembership((user, org) => memberService.isMember(user.id, org)),
+}).post('/', ({ body }) => bookService.add(body), { body: NewBook })
+```
+
+`requireMembership(check)` answers `401` to a visitor and `404 NOT_FOUND` to anyone who is not a member, or to a
+path with no organization, the same answer as for an organization that does not exist, so a stranger cannot find
+out which exist. It is a [guard](./routes.md#guards): it runs before the body is validated, so a stranger never
+gets a `400` that describes the route. `check` is your own lookup; with row-level security on, run it in
+`transaction()` like any other tenant query, or read a membership table that has no tenant policy.
+
+With Better Auth's `organization()` plugin, its organization `slug` makes a readable path segment and its `member`
+table answers `check`. Invitations have a catch: listing your own invitations from the client always needs a
+verified email, and accepting, rejecting or opening one by id needs one too when invitation ids are not Better
+Auth's default random ones (serial ids, your own `generateId`) or when you set
+`requireEmailVerificationOnInvitation: true`. With `emailAndPassword` and no verification mail set up, nobody is
+ever verified, so invited users get `403`. Send the verification mail (`emailVerification.sendVerificationEmail`,
+with [Mail](./mail.md)) before you rely on invitations.
 
 ## Across services
 

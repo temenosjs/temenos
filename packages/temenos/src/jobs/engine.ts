@@ -69,6 +69,12 @@ export function jobsOf(registry: Registry): JobsState {
       warnedMemory: false,
     }
     states.set(registry, state)
+    const own = state
+    // started again after a shutdown: the jobs are handed to the queue in use then
+    registry.reopen.push(() => {
+      own.stopped = false
+      for (const entry of own.jobs.values()) entry.boundTo = undefined
+    })
   }
   return state
 }

@@ -64,6 +64,12 @@ export function eventsOf(registry: Registry): EventsState {
       committed: undefined,
     }
     states.set(registry, state)
+    const own = state
+    // started again after a shutdown: the relay runs again while listeners exist
+    registry.reopen.push(() => {
+      own.stopped = false
+      if (own.listeners.size > 0) startRelay(registry)
+    })
   }
   return state
 }

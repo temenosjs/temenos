@@ -7,6 +7,7 @@ import { BadRequestException, ForbiddenException } from '../errors'
 import { Auth } from '../plugins/contracts'
 import { currentRegistry, getProvider } from '../plugins/registry'
 import type { ChannelDefinition } from '../realtime'
+import { type RouteGuard, runGuards } from '../routes/guard'
 import { type Size, toBytes } from '../size'
 import type { WebhookGuard, WebhookVerifier } from '../webhook'
 import { routeRateLimitDetail } from './rate-limit'
@@ -158,6 +159,15 @@ export const macros = new Elysia({ name: 'temenos:macros' }).macro({
       const has = rolesOf(currentUser())
       if (!wanted.some((role) => has.includes(role as string))) throw new ForbiddenException()
     },
+  }),
+  /**
+   * Checks that run before the request is validated, after the login and `role` checks: throw to
+   * refuse. A stranger to an organization gets the guard's answer (`404`), not a `400` that says
+   * what the route validates.
+   */
+  guard: (guards: RouteGuard | readonly RouteGuard[]) => ({
+    transform: (({ request, params }: { request: Request; params?: Record<string, string> }) =>
+      runGuards(guards, request, params)) as never,
   }),
   /**
    * Extra documented errors for this route: one `errors()` object or a list.

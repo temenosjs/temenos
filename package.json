@@ -21,6 +21,7 @@
     "api:update": "bun tools/api-report/index.ts --update",
     "changeset": "changeset",
     "pack:smoke": "bash scripts/pack-smoke.sh",
+    "deps:age": "bun scripts/check-dep-age.ts",
     "docker:smoke": "bash scripts/docker-smoke.sh",
     "e2e": "bash scripts/e2e.sh",
     "eval": "bun scripts/eval.ts",

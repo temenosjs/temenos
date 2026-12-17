@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 
 /** The SQL databases an app can be created on (the `database` answer of `tmn new`). */
 export const DIALECTS = ['postgres', 'mysql', 'sqlite'] as const
@@ -19,6 +19,19 @@ export function readDialect(root: string): Dialect | undefined {
   if (!existsSync(file)) return undefined
   const name = /\bdialect:\s*['"](\w+)['"]/.exec(readFileSync(file, 'utf8'))?.[1]
   return name ? KIT_NAMES[name] : undefined
+}
+
+/**
+ * The migrations folder: the `out` of `drizzle.config.ts` in `database` (the folder holding it),
+ * else `<srcDir>/database/migrations`, where `tmn new` puts them.
+ */
+export function migrationsFolder(project: { database: string; srcDir: string }): string {
+  const file = join(project.database, 'drizzle.config.ts')
+  if (existsSync(file)) {
+    const out = /\bout:\s*['"]([^'"]+)['"]/.exec(readFileSync(file, 'utf8'))?.[1]
+    if (out) return resolve(project.database, out)
+  }
+  return join(project.srcDir, 'database', 'migrations')
 }
 
 /** What each dialect's database plugin is, for messages. */

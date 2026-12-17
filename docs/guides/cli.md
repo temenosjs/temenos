@@ -97,7 +97,7 @@ Adds to an existing app, in the places the module rules put things. Run it insid
 
 | Command | Does |
 |---|---|
-| `tmn gen module <name>` | The four files in `src/modules/<name>/` and `.use(<name>Routes)` in `src/app.ts`; in a Drizzle app the schema file is exported from `src/database/schema.ts`, so tables you add to it reach `tmn db generate` |
+| `tmn gen module <name>` | The four files in `src/modules/<name>/` and `.use(<name>Routes)` in `src/app.ts`; in a Drizzle app, add a table you write in the schema file to `src/database/schema.ts` too (`export { fines } from '../modules/fines/fines.schema'`): only tables go there, never the module's API shapes, and `tmn db generate` stops until it is exported |
 | `tmn gen resource <name>` | The same four files with a Drizzle table and a `resource()` (needs a database); the table is exported from `src/database/schema.ts`. `access` starts with list and view for any login and every write for `admin`: open writes deliberately |
 | `tmn gen job <name> --module <m>` | A `job()` at the end of the module's service file, `.use()`d by the module's routes |
 | `tmn gen event <name> --module <m>` | An `event()` in the module's schema file (`loan.created` → `LoanCreated`) |
@@ -201,7 +201,7 @@ dev dependency; `tmn add drizzle` does the same for an existing app).
 
 | Command | Does |
 |---|---|
-| `tmn db generate [--name <name>] [--custom]` | Compares `src/database/schema.ts` with the migrations and writes the next SQL file into `src/database/migrations/` (`drizzle-kit generate`). It warns about statements that are risky on a live database (dropping or renaming, a new `NOT NULL` column with no default, an index built without `CONCURRENTLY`). `--custom` writes an empty file to fill in by hand |
+| `tmn db generate [--name <name>] [--custom]` | Compares `src/database/schema.ts` with the migrations and writes the next SQL file into `src/database/migrations/` (`drizzle-kit generate`). It warns about statements that are risky on a live database (dropping or renaming, a new `NOT NULL` column with no default, an index built without `CONCURRENTLY`). `--custom` writes an empty file to fill in by hand. It stops with `TABLE_NOT_EXPORTED` when a module's `*.schema.ts` declares a table that `src/database/schema.ts` does not export, and prints the line to add |
 | `tmn db migrate` | Applies the migrations that are not applied yet, using `DATABASE_URL` (from `.env` or the environment). It uses Drizzle's own migrator on Bun's built-in client, so no Postgres driver package is needed |
 | `tmn db seed [--file <path>]` | Runs every seed exported from `src/database/seed.ts` (made with `defineSeed` from `@temenosjs/drizzle`), in the order they are written in the file. Write seeds so a second run changes nothing |
 | `tmn db studio` | Opens Drizzle Studio (`drizzle-kit studio`). Studio cannot use Bun's client, so the project needs `pg` or `postgres` (`bun add -d pg`) |
@@ -563,6 +563,7 @@ folder and the folders above it, so it works from any subfolder.
 | `entry` | `'./src/main.ts'` | The file that starts the server (`app.listen(...)`); `tmn dev`, `build` and `start` run it. |
 | `srcDir` | `'./src'` | The folder with `modules/`, `db.ts` and the rest. |
 | `validation` | `'typebox'` | Which schema library generated code uses: `'typebox'` or `'zod'`. |
+| `database` | `'.'` | The folder with `drizzle.config.ts`, when the schema lives in another package of a monorepo (`'../../packages/db'`). `tmn doctor` and `tmn db` read the dialect, the schema and the migrations (its `out`) there. |
 
 Every setting is optional. A key that is not in the table is an error (so a typo is not ignored).
 Paths are relative to the config file.

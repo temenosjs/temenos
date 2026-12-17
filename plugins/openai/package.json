@@ -22,7 +22,8 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
     }
   },
   "files": [
@@ -54,6 +55,6 @@
     "temenos": "workspace:*"
   },
   "dependencies": {
-    "openai": "^7.77.0"
+    "openai": "^7.68.0"
   }
 }

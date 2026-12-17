@@ -85,6 +85,46 @@ async function scopeToTenant(tx: DrizzleClient, options: TenantOptions, tenant: 
   }
 }
 
+/** One row's first column of a raw query, whatever shape the driver returns rows in. */
+async function firstValue(tx: DrizzleClient, query: SQL): Promise<string | null> {
+  const result = await tx.execute(query)
+  const rows = Array.isArray(result) ? result : ((result as { rows?: unknown[] }).rows ?? [])
+  const value = (rows[0] as { value?: unknown } | undefined)?.value
+  return typeof value === 'string' ? value : null
+}
+
+/**
+ * Applies the tenant (or none) inside a savepoint. A savepoint that rolls back undoes the settings by
+ * itself; one that is released would leave them on the outer transaction, so the returned function
+ * puts the outer transaction's own values back. Nothing is run when the setting is already right.
+ */
+async function rescopeToTenant(
+  tx: DrizzleClient,
+  options: TenantOptions,
+  tenant: string | null,
+): Promise<() => Promise<void>> {
+  const undo: Array<() => PromiseLike<unknown>> = []
+  if (options.rls) {
+    const setting = options.rls === true ? TENANT_SETTING : options.rls
+    const previous =
+      (await firstValue(tx, sql`select current_setting(${setting}, true) as value`)) ?? ''
+    const wanted = tenant ?? ''
+    if (previous !== wanted) {
+      await tx.execute(sql`select set_config(${setting}, ${wanted}, true)`)
+      undo.push(() => tx.execute(sql`select set_config(${setting}, ${previous}, true)`))
+    }
+  }
+  if (options.schema) {
+    const previous = await firstValue(tx, sql`select current_setting('search_path') as value`)
+    if (tenant === null) await tx.execute(sql.raw('set local search_path to default'))
+    else await scopeToTenant(tx, { schema: options.schema }, tenant)
+    undo.push(() => tx.execute(sql`select set_config('search_path', ${previous ?? ''}, true)`))
+  }
+  return async () => {
+    for (const step of undo) await step()
+  }
+}
+
 /** Files stored but not kept (their transaction rolled back, or `storage.keep` was never called) older than this are deleted. */
 const ORPHAN_AFTER_MS = 24 * 60 * 60 * 1000
 
@@ -116,14 +156,24 @@ export function drizzle(db: DrizzleClient, options: DrizzleOptions = {}) {
         client: db,
         // a Drizzle transaction's own `.transaction()` opens a savepoint
         transaction: (fn, outer) => {
-          const tenant = outer === undefined ? currentTenant() : null
-          const open =
-            tenant !== null && options.tenant
-              ? db.transaction(async (tx) => {
-                  await scopeToTenant(tx as DrizzleClient, options.tenant as TenantOptions, tenant)
+          const tenant = options.tenant ? currentTenant() : null
+          const base = (outer as DrizzleClient | undefined) ?? db
+          const scope = options.tenant as TenantOptions
+          const open = !options.tenant
+            ? base.transaction(fn)
+            : base.transaction(async (tx) => {
+                const client = tx as DrizzleClient
+                if (outer === undefined) {
+                  if (tenant !== null) await scopeToTenant(client, scope, tenant)
                   return fn(tx)
-                })
-              : ((outer as DrizzleClient | undefined) ?? db).transaction(fn)
+                }
+                // a savepoint (a nested transaction, or each request of a rollback test) runs as its
+                // own tenant, or as none, and gives the outer transaction its own setting back
+                const restore = await rescopeToTenant(client, scope, tenant)
+                const result = await fn(tx)
+                await restore()
+                return result
+              })
           return Promise.resolve(open).catch(explainNoTransactions)
         },
         ping,

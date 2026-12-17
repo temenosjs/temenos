@@ -22,7 +22,8 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
     }
   },
   "files": [
@@ -35,7 +36,7 @@
     "bun": ">=1.2"
   },
   "dependencies": {
-    "pg-boss": "^12.41.0"
+    "pg-boss": "^12.40.1"
   },
   "peerDependencies": {
     "temenos": "^1.0.0",

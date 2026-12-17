@@ -14,6 +14,12 @@ export interface ProjectConfig {
   /** Which schema library new code uses. Default `'typebox'`. */
   validation?: 'typebox' | 'zod'
   /**
+   * The folder with `drizzle.config.ts`, relative to this file, when the schema and migrations live
+   * in another package of a monorepo (`'../../packages/db'`). `tmn doctor` and `tmn db` read the
+   * dialect, schema and migrations there. Default: this folder.
+   */
+  database?: string
+  /**
    * Development tools `tmn` loads (ADR-094), by package name, with options as a pair:
    * `['@temenosjs/devtools']` or `[['@temenosjs/devtools', { port: 4400 }]]`. Never imported by the
    * app; a tool that is not installed (a production install) is skipped.
@@ -38,6 +44,8 @@ export interface ResolvedProjectConfig {
   readonly entry: string
   readonly srcDir: string
   readonly validation: 'typebox' | 'zod'
+  /** The folder with `drizzle.config.ts` (`root` unless `database` says otherwise). */
+  readonly database: string
   readonly tools: readonly ToolEntry[]
 }
 
@@ -51,7 +59,7 @@ export function defineProjectConfig(config: ProjectConfig): ProjectConfig {
 }
 
 export const CONFIG_FILE = 'temenos.config.ts'
-const KEYS = ['app', 'entry', 'srcDir', 'validation', 'tools'] as const
+const KEYS = ['app', 'entry', 'srcDir', 'validation', 'database', 'tools'] as const
 
 function findConfig(from: string): string | undefined {
   let dir = resolve(from)
@@ -79,7 +87,7 @@ function validate(file: string, value: unknown): ProjectConfig {
     if (!(KEYS as readonly string[]).includes(key))
       throw invalid(file, `unknown setting '${key}'. The settings are ${KEYS.join(', ')}.`)
   }
-  for (const key of ['app', 'entry', 'srcDir'] as const) {
+  for (const key of ['app', 'entry', 'srcDir', 'database'] as const) {
     if (config[key] !== undefined && (typeof config[key] !== 'string' || config[key] === ''))
       throw invalid(file, `'${key}' must be a path string such as './src'.`)
   }
@@ -147,6 +155,7 @@ export async function loadProjectConfig(cwd: string): Promise<ResolvedProjectCon
     entry: resolve(root, config.entry ?? './src/main.ts'),
     srcDir: resolve(root, config.srcDir ?? './src'),
     validation: config.validation ?? 'typebox',
+    database: resolve(root, config.database ?? '.'),
     tools: (config.tools ?? []).map((entry) =>
       typeof entry === 'string'
         ? { package: entry, options: {} }

@@ -13,6 +13,7 @@ Short, complete answers to jobs people ask about. Each recipe has the code and t
 | Lock an account after 5 wrong passwords | [Lock after wrong passwords](#lock-an-account-after-five-wrong-passwords) | cache, crypto, rate limit |
 | Let members see only their own loans | [Own loans](#let-members-see-only-their-own-loans) | authorization, 404 |
 | Keep each branch's data apart | [Branches](#keep-each-branch-s-data-apart) | tenants, multi-tenancy |
+| Let members of an organization in, and no one else | [Organizations](#let-only-an-organization-s-members-in) | organizations, teams, tenants, membership, guard, 404 |
 | Borrow a book exactly once, even when the request is retried | [Exactly once](#borrow-a-book-exactly-once) | idempotency, typed errors |
 | Store fines in paise and show rupees | [Money](#store-money-in-paise-and-show-rupees) | Money, rupees, formatMoney |
 | Download a CSV file | [CSV export](#let-an-admin-download-a-csv) | responses, role |
@@ -107,6 +108,21 @@ One app serves several library branches. A member's login says which branch they
 ```
 
 See [Multi-tenancy](/guides/multi-tenancy).
+
+### Let only an organization's members in
+
+People join organizations (reading clubs, branches, teams), and the organization is in the URL. Members work in it; anyone else gets `404`, the same as for an organization that does not exist.
+
+```ts include=snippets/recipes/organizations.ts#organizations
+```
+
+- `tenantFromPath('/orgs')` makes the organization the request's tenant, so `currentTenant()` and row-level security use it.
+- `requireMembership()` is a guard: it runs before the body is validated, so a stranger never gets a `400` that describes the route.
+
+```ts include=snippets/recipes/organizations.test.ts#test
+```
+
+See [Organizations as tenants](/guides/multi-tenancy#organizations-as-tenants).
 
 ## Data and files
 

@@ -282,6 +282,7 @@ export const extractCommand: Command = {
       entry: join(serviceDir, 'src/main.ts'),
       srcDir: join(serviceDir, 'src'),
       validation: config.validation,
+      database: serviceDir,
       tools: [],
     }))) as ResolvedProjectConfig & { readonly file: string }
     await genCommand.run({
@@ -297,6 +298,14 @@ export const extractCommand: Command = {
       join(config.srcDir, 'modules', name),
       join(serviceConfig.srcDir, 'modules', name),
     )
+    // the module's tables, by name, where drizzle-kit and the database client find them
+    const schemaIndex = join(serviceConfig.srcDir, 'database', 'schema.ts')
+    if (analysis.tables.length > 0 && existsSync(schemaIndex)) {
+      const line = `export { ${analysis.tables.join(', ')} } from '../modules/${name}/${name}.schema'`
+      const current = await readFile(schemaIndex, 'utf8')
+      if (!current.includes(line))
+        await writeFile(schemaIndex, `${current.replace(/\n*$/, '')}\n${line}\n`)
+    }
     const planPath = join(serviceDir, 'EXTRACTED.md')
     await writeFile(
       planPath,

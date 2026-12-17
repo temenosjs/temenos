@@ -20,6 +20,7 @@ import { MessageLimitOptions } from 'temenos';
 import { PluginMeta } from 'temenos';
 import { RateLimitOptions } from 'temenos';
 import { redirect } from 'elysia';
+import { RouteGuard } from 'temenos';
 import { Server } from 'elysia/universal/server';
 import { Size } from 'temenos';
 import { StatusMap } from 'elysia';
@@ -49,6 +50,7 @@ standaloneSchema: {};
 macro: Partial<{
 readonly public: boolean;
 readonly role: string | readonly string[];
+readonly guard: readonly RouteGuard[] | RouteGuard;
 readonly errors: ErrorsInput;
 readonly bodyLimit: Size;
 readonly rateLimit: false | RateLimitOptions;
@@ -72,6 +74,9 @@ security: [];
 readonly role: (allowed: string | readonly string[]) => {
 readonly detail: never;
 readonly transform: () => void;
+};
+readonly guard: (guards: RouteGuard | readonly RouteGuard[]) => {
+readonly transform: never;
 };
 readonly errors: <const Input extends ErrorsInput>(input: Input) => {
 response: ErrorResponses<Input>;

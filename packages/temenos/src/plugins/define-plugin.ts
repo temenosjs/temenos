@@ -213,17 +213,21 @@ export function definePlugin<
     ) as Env<EnvSchema>
     const token = {}
 
-    const starts = new WeakMap<Registry, Promise<void>>()
-    /** Registries this plugin has finished starting in: their requests skip the promise. */
-    const ready = new WeakSet<Registry>()
+    /** The start of this plugin in each app, and the app's generation it belongs to. */
+    const starts = new WeakMap<Registry, { generation: number; started: Promise<void> }>()
+    /** The generation of each app this plugin has finished starting in: its requests skip the promise. */
+    const ready = new WeakMap<Registry, number>()
     const start = (registry: Registry): Promise<void> => {
-      let started = starts.get(registry)
-      if (!started) {
-        const previous = registry.startQueue.catch(() => undefined)
-        started = previous.then(() => run(registry)).then(() => void ready.add(registry))
-        registry.startQueue = started
-        starts.set(registry, started)
-      }
+      const current = starts.get(registry)
+      // a stopped app starts again: its generation moved on when the shutdown finished
+      if (current && current.generation === registry.generation) return current.started
+      const generation = registry.generation
+      const previous = registry.startQueue.catch(() => undefined)
+      const started = previous
+        .then(() => run(registry))
+        .then(() => void ready.set(registry, generation))
+      registry.startQueue = started
+      starts.set(registry, { generation, started })
       return started
     }
 
@@ -286,7 +290,7 @@ export function definePlugin<
       // Not `async`: once started, a request passes without building a promise.
       .onRequest(() => {
         const registry = currentRegistry()
-        if (!registry || ready.has(registry)) return
+        if (!registry || ready.get(registry) === registry.generation) return
         return start(registry).then(() => undefined)
       })
       .onStart(async (app) => {

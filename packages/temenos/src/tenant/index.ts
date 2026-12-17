@@ -1,5 +1,6 @@
 import { currentTenant } from '../context'
-import { BadRequestException } from '../errors'
+import { BadRequestException, NotFoundException, UnauthorizedException } from '../errors'
+import type { RouteGuard } from '../routes/guard'
 import { assertTenantId } from './validate'
 
 export { assertTenantId }
@@ -52,5 +53,46 @@ export function tenantFromUser(field = 'tenantId'): TenantResolver {
   return (_request, user) => {
     const value = (user as Record<string, unknown> | null)?.[field]
     return typeof value === 'string' ? value : null
+  }
+}
+
+/**
+ * The tenant is the path segment after `prefix`: with `tenantFromPath('/orgs')`, `/orgs/acme/books`
+ * is `acme`. Paths outside `prefix` have no tenant. Pair it with `requireMembership()`, since the
+ * path is the client's word.
+ */
+export function tenantFromPath(prefix: string): TenantResolver {
+  const base = `/${prefix.replace(/^\/+|\/+$/g, '')}`
+  return (request) => {
+    const path = new URL(request.url).pathname
+    if (!path.startsWith(`${base}/`)) return null
+    const segment = path.slice(base.length + 1).split('/')[0]
+    if (!segment) return null
+    try {
+      return decodeURIComponent(segment)
+    } catch {
+      return segment
+    }
+  }
+}
+
+/** Whether a user belongs to a tenant (an organization): your own lookup. */
+export type MembershipCheck = (user: AuthUser, tenant: string) => boolean | Promise<boolean>
+
+/**
+ * A `guard` that lets in only members of the request's tenant. A visitor gets `401`; a request with
+ * no tenant, or a user who is not a member, gets `404 NOT_FOUND`, the answer for a tenant that does
+ * not exist, so a stranger cannot tell which organizations exist. It runs before validation.
+ *
+ * @example
+ * export const app = createApp({ tenant: tenantFromPath('/orgs') })
+ * export const bookRoutes = routes('/orgs/:org/books', {
+ *   guard: requireMembership((user, org) => memberService.isMember(user.id, org)),
+ * })
+ */
+export function requireMembership(isMember: MembershipCheck): RouteGuard {
+  return async ({ user, tenant }) => {
+    if (!user) throw new UnauthorizedException()
+    if (tenant === null || !(await isMember(user, tenant))) throw new NotFoundException()
   }
 }

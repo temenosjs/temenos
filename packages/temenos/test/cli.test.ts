@@ -60,6 +60,7 @@ describe('loadProjectConfig()', () => {
       entry: join(dir, 'src/main.ts'),
       srcDir: join(dir, 'src'),
       validation: 'typebox',
+      database: dir,
       tools: [],
     })
   })

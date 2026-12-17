@@ -110,6 +110,7 @@ export {
   realtime,
   type StreamOptions,
 } from './realtime'
+export type { GuardContext, RouteGuard } from './routes/guard'
 export { type RoutesOptions, routes } from './routes/routes'
 export {
   defineSaga,
@@ -135,9 +136,12 @@ export type { Size } from './size'
 export { type SmsMessage, sms } from './sms'
 export { type PutOptions, type StoredObject, storage } from './storage'
 export {
+  type MembershipCheck,
+  requireMembership,
   requireTenant,
   type TenantResolver,
   tenantFromHeader,
+  tenantFromPath,
   tenantFromSubdomain,
   tenantFromUser,
 } from './tenant'

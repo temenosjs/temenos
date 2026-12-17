@@ -34,6 +34,8 @@ jobs:
       - run: bun install --frozen-lockfile
       # the same audit as CI: runtime dependencies must be clean, the whole tree is only reported
       - run: bun audit --production
+      # an app that refuses releases under 14 days old must still be able to install every package
+      - run: bun scripts/check-dep-age.ts
       - run: bun audit
         continue-on-error: true
       # the same services as local development (docker-compose.yml): the tests find them on its ports and

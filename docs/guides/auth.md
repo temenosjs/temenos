@@ -83,7 +83,17 @@ cannot choose its own role. Make someone an admin in the database:
 update "user" set role = 'admin' where email = 'librarian@example.com';
 ```
 
-Better Auth's admin plugin uses the same `role` field, so it works with no extra wiring.
+Better Auth's admin plugin uses the same `role` field, but its own default role is `user`. Give it
+the app's default, or new users get a role your `AuthUser` does not declare:
+
+```ts
+import { admin } from 'better-auth/plugins'
+
+export const auth = createAuth({
+  // ...
+  plugins: [admin({ defaultRole: 'member' })],
+})
+```
 
 ### Better Auth's routes in `/docs`
 
