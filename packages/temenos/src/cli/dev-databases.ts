@@ -106,6 +106,9 @@ export async function prepareDatabases(
           NODE_ENV: 'development',
         })
         applied = result.applied
+        // the tests' database too (.env.test), so bun test finds the tables
+        if (localPostgres(test.DATABASE_URL))
+          await inspectApp(dir, folder, 'migrate', undefined, { ...shared, NODE_ENV: 'test' })
       } catch (error) {
         notes.push(
           `migrations not applied: ${error instanceof Error ? error.message : String(error)}`,

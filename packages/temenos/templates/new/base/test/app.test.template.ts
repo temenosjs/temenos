@@ -9,10 +9,10 @@ import { testApp } from 'temenos/testing'
 // The app reads its settings when it is imported, so give it some first.
 process.env.PORT ??= '3000'
 // @if database=postgres
-process.env.DATABASE_URL ??= 'postgres://postgres:postgres@localhost:5432/{{dbname}}_test'
+process.env.DATABASE_URL ??= 'postgres://postgres:postgres@localhost:5432/{{dbname}}'
 // @end
 // @if database=mysql
-process.env.DATABASE_URL ??= 'mysql://root:password@localhost:3306/{{dbname}}_test'
+process.env.DATABASE_URL ??= 'mysql://root:password@localhost:3306/{{dbname}}'
 // @end
 // @if database=sqlite
 process.env.DATABASE_URL ??= 'file::memory:'

@@ -243,7 +243,8 @@ export async function generateFiles(
   if (a.database !== 'none') files.push({ path: 'src/database/migrations/.gitkeep', content: '' })
   // bun test loads .env.test over .env: the tests never touch the development database
   const dbname = values.dbname
-  if (a.database === 'postgres' || a.database === 'mysql')
+  // (a service only: tmn dev --all creates and migrates that database; an app is left as it was)
+  if (options.service && (a.database === 'postgres' || a.database === 'mysql'))
     files.push({
       path: '.env.test',
       content: `# Bun loads this over .env when it runs the tests: a database of their own.\nDATABASE_URL=${

@@ -42,8 +42,6 @@ const SCHEMA_V2 = SCHEMA_V1.replace("  subtitle: text('subtitle'),\n", '')
 async function app(options: { live?: boolean } = {}) {
   const dir = await scaffold(`db-${stamp}-${++counter}`, ['--auth', 'none', '--queue', 'none'])
   await write(dir, 'src/database/schema.ts', SCHEMA_V1)
-  // these tests run with NODE_ENV=test, so the app's .env.test would win over the .env they write
-  await rm(join(dir, '.env.test'), { force: true })
   if (options.live) {
     const name = `tmn_cli_${stamp}_${counter}`
     created.push(name)
