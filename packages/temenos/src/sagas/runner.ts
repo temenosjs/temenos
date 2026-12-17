@@ -603,11 +603,82 @@ async function received(
   } else return
   const tx = durable ? openTransaction(registry) : undefined
   for (const candidate of candidates) {
+    if (!failedOn && (await lateReply(store, tx, definition, index, payload, candidate))) continue
     const moved = await arrive(store, tx, definition, index, wait, failedOn, payload, candidate)
     if (!moved) continue
     const id = candidate.id
     if (!onCommit(() => void kick(registry, id))) void kick(registry, id)
   }
+}
+
+/** Why a late undo is in the log: the step's reply came after the saga gave up on it. */
+const LATE_REPLY = 'its reply arrived after the saga gave up on the step'
+
+/**
+ * A step's reply came after the saga stopped waiting for it (it timed out, or a later failure
+ * undid it). The work behind the reply happened, such as a charge that ran once the service was
+ * back, so it is undone now, with the reply as the step's result. This runs in the listener: when
+ * the undo throws, the message is retried and then dead-lettered like any other. `true` when the
+ * reply was taken care of here (undone, queued for the undo still to come, or already undone).
+ */
+async function lateReply(
+  store: SagaStore,
+  tx: unknown,
+  definition: SagaDefinition,
+  index: number,
+  payload: unknown,
+  first: SagaRecord,
+): Promise<boolean> {
+  const step = definition.steps[index] as StepDefinition
+  let record: SagaRecord | undefined = first
+  let undid = false
+  for (let attempt = 0; attempt < 10 && record; attempt++) {
+    const gaveUp =
+      record.status === 'compensating' ||
+      record.status === 'compensated' ||
+      record.status === 'failed'
+    if (!gaveUp) return false
+    // its result is known: a reply that came in time, or a late one already taken care of
+    if (Object.hasOwn(record.results, step.name)) return true
+    const result = JSON.parse(JSON.stringify(payload ?? null))
+    if (record.status === 'compensating' && record.step > index) {
+      // the undos have not reached this step yet: it is undone with this result when they do
+      const next = {
+        ...record,
+        results: { ...record.results, [step.name]: result },
+        version: record.version + 1,
+        updatedAt: new Date(),
+      }
+      if (await store.update(tx, next, record.version)) return true
+      record = await store.get(record.id)
+      continue
+    }
+    if (step.undo && !undid) {
+      const ctx = {
+        sagaId: record.id,
+        step: step.name,
+        key: `${record.id}:${step.name}:undo`,
+        attempt: 1,
+        results: { ...record.results, [step.name]: result },
+        fail(reason: string): never {
+          throw new SagaStepFailed(reason)
+        },
+      }
+      await step.undo(record.input as never, result as never, ctx as never)
+      undid = true
+    }
+    const next = {
+      ...record,
+      results: { ...record.results, [step.name]: result },
+      log: logged(record, { step: step.name, outcome: 'undone', error: LATE_REPLY }),
+      version: record.version + 1,
+      updatedAt: new Date(),
+    }
+    if (await store.update(tx, next, record.version)) return true
+    // changed meanwhile (an undo of its own finished): record it on the saga as it is now
+    record = await store.get(record.id)
+  }
+  return true
 }
 
 async function arrive(

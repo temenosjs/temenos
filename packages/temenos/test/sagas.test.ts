@@ -344,6 +344,38 @@ describe('steps that wait for an event', () => {
     expect((await status(test, id)).error).toBe('timed out')
   })
 
+  it('undoes a step whose reply arrives after the saga already gave up on it', async () => {
+    // the other service was down: the saga timed out and undid itself, then the queued
+    // command ran and its reply came late. That work happened, so it must be undone too.
+    const broker = memoryBroker()
+    const calls: string[] = []
+    const loans = start(serve(borrow(calls, '150ms')), { overrides: [[Broker, broker]] })
+    const copiesService = start(
+      createApp({ service: { name: 'loans' }, logger: { level: 'silent' } }).use(
+        copies('reserved'),
+      ),
+      { overrides: [[Broker, broker]] },
+    )
+    await copiesService.ready()
+    await loans.ready()
+    broker.hold()
+    const id = await run(loans)
+    await loans.events.flush()
+    await until(async () => (await status(loans, id)).status === 'compensated')
+    expect(calls).toEqual(['check', 'release nothing', 'undo check'])
+    await broker.release()
+    await until(async () => {
+      await copiesService.events.flush()
+      await loans.events.flush()
+      return calls.includes('release copy-of-b-1')
+    })
+    const record = await status(loans, id)
+    expect(record.status).toBe('compensated')
+    expect(record.log.at(-1)).toMatchObject({ step: 'reserve-copy', outcome: 'undone' })
+    // a second copy of the late reply undoes nothing more
+    expect(calls.filter((c) => c === 'release copy-of-b-1')).toHaveLength(1)
+  })
+
   it('finds the saga with match when the event comes from other work', async () => {
     const calls: string[] = []
     const saga = defineSaga('borrow-book', { input: Input }).step('reserve-copy', {
