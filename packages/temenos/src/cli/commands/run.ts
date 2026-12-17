@@ -6,6 +6,7 @@ import { CliError } from '../errors'
 import type { Command, CommandContext } from '../runner'
 import { loadTools } from '../tools'
 import { err, success } from '../ui'
+import { systemDefaults } from '../workspace'
 
 /** Forwards Ctrl+C and a stop request to the child, so the app's own graceful shutdown runs. */
 function forwardSignals(child: { kill(signal?: number | NodeJS.Signals): void }): () => void {
@@ -87,9 +88,15 @@ function noJson(ctx: CommandContext, name: string) {
 export const devCommand: Command = {
   name: 'dev',
   summary: 'Run the app and restart it when a file changes',
-  usage: 'dev\n  dev --all | dev <service...> [--grep <text>]   (in a system of services)',
+  usage:
+    'dev\n  dev --all | dev <service...> [--grep <text>] [--no-setup]   (in a system of services)',
   flags: {
     all: { type: 'boolean', description: 'run every service of the workspace, one log' },
+    'no-setup': {
+      type: 'boolean',
+      description:
+        'with --all or services: do not create missing local databases or apply migrations first',
+    },
     grep: {
       type: 'string',
       description: 'with --all or services: only show lines with this text (a request id)',
@@ -105,7 +112,9 @@ export const devCommand: Command = {
     const config = ctx.project()
     // first, before anything can change a dotenv file: what tmn's own Bun loaded from them
     const base = await launchEnv(config.root)
-    const env = { ...base, NODE_ENV: process.env.NODE_ENV ?? 'development' }
+    // a service of a system run on its own gets the system's settings too
+    const system = await systemDefaults(config.root)
+    const env = { ...base, ...system, NODE_ENV: process.env.NODE_ENV ?? 'development' }
     const spawn = () =>
       Bun.spawn([bun(), '--watch', entry], {
         cwd: config.root,

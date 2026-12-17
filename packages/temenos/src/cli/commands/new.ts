@@ -132,6 +132,8 @@ export interface AsService {
   system: string
   /** Its port in development, from the workspace. */
   port: number
+  /** The system's broker (`temenos.workspace.ts`): the service gets its plugin. */
+  broker?: 'postgres' | 'nats' | 'none'
 }
 
 /** The `package.json` of a new app: only what the chosen options need. */
@@ -143,6 +145,8 @@ export function packageJson(name: string, a: NewAnswers, service?: AsService): s
   }
   // service() calls the other services through Eden, at run time
   if (service) dependencies['@elysiajs/eden'] = '^1.4'
+  // the events and commands the services share
+  if (service) dependencies[`@${service.system}/contracts`] = 'workspace:*'
   if (a.database !== 'none') {
     dependencies['@temenosjs/drizzle'] = PACKAGE_VERSION
     dependencies['drizzle-orm'] = '^0.45'
@@ -212,6 +216,7 @@ export async function generateFiles(
     name,
     service: options.service ? 'yes' : 'no',
     port: String(options.service?.port ?? 3000),
+    broker: options.service ? (options.service.broker ?? 'postgres') : 'none',
     title: name,
     dbname: name.replaceAll('-', '_'),
     sql: a.database === 'none' ? 'no' : 'yes',
@@ -236,6 +241,17 @@ export async function generateFiles(
     content: lockText((await loadCodemods(codemodsRoot())).map((c) => c.id)),
   })
   if (a.database !== 'none') files.push({ path: 'src/database/migrations/.gitkeep', content: '' })
+  // bun test loads .env.test over .env: the tests never touch the development database
+  const dbname = values.dbname
+  if (a.database === 'postgres' || a.database === 'mysql')
+    files.push({
+      path: '.env.test',
+      content: `# Bun loads this over .env when it runs the tests: a database of their own.\nDATABASE_URL=${
+        a.database === 'postgres'
+          ? `postgres://postgres:postgres@localhost:5432/${dbname}_test`
+          : `mysql://root:password@localhost:3306/${dbname}_test`
+      }\n`,
+    })
   if (options.ai !== false)
     files.push(
       ...(await newKitFiles({
@@ -269,9 +285,13 @@ export const newCommand: Command = {
     '        [--cache redis|memcached|none] [--mail resend|smtp|none] [--validation typebox|zod] [--no-docs]\n' +
     '        [--install] [--no-git] [--no-ai] [--yes] [--json]\n' +
     '  new plugin <name> [--install] [--no-git]\n' +
-    '  new system <folder> [--install] [--no-git]',
+    '  new system <folder> [--broker postgres|nats] [--install] [--no-git]',
   flags: {
     database: { type: 'string', description: 'postgres (default), mysql, sqlite or none' },
+    broker: {
+      type: 'string',
+      description: 'new system: postgres (default) or nats, the broker its services share',
+    },
     auth: {
       type: 'string',
       description: 'better-auth (default), jwt, oauth, api-keys or none',

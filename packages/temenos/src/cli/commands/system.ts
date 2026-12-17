@@ -55,7 +55,14 @@ async function quietly(cmd: string[], cwd: string): Promise<boolean> {
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
 
 /** Every file of a new system (MICROSERVICES §2): no service yet, `tmn gen service` adds them. */
-export function systemFiles(name: string): { path: string; content: string }[] {
+export function systemFiles(
+  name: string,
+  broker: 'postgres' | 'nats' = 'postgres',
+): { path: string; content: string }[] {
+  const brokerEnv =
+    broker === 'nats'
+      ? 'NATS_URL=nats://localhost:4222\n'
+      : 'BROKER_DATABASE_URL=postgres://postgres:postgres@localhost:5432/broker\n'
   return [
     {
       path: 'package.json',
@@ -80,7 +87,7 @@ export function systemFiles(name: string): { path: string; content: string }[] {
 
 // The services of this system. 'tmn gen service <name>' adds one here with its own port.
 export default defineWorkspace({
-  name: '${name}',
+  name: '${name}',${broker === 'nats' ? "\n  broker: 'nats'," : ''}
   services: {},
 })
 `,
@@ -129,11 +136,16 @@ export {}
     { path: 'services/.gitkeep', content: '' },
     {
       path: '.env.example',
-      content: `# Copy to .env. Shared by every service when they run with 'tmn dev --all'.
+      content: `# Copy to .env. Shared by every service (tmn dev --all, and tmn commands run in a service).
 # One secret for the calls between services, at least 32 characters: openssl rand -base64 32
 # (without it, tmn dev --all makes a new one each time it starts)
 SERVICE_SECRET=
-`,
+# The broker the services share (compose.yml runs it for development)
+${brokerEnv}`,
+    },
+    {
+      path: 'compose.yml',
+      content: devCompose(broker),
     },
     { path: '.gitignore', content: 'node_modules\ndist\n.env\n.env.local\n*.db\n' },
     {
@@ -163,15 +175,52 @@ Each folder in services/ is a whole Temenos app; its own AGENTS.md rules apply i
 A system of Temenos services.
 
 \`\`\`bash
+docker compose up -d     # Postgres${broker === 'nats' ? ' and NATS' : ''} for development
 bun install
-cp .env.example .env
 tmn gen service catalog
 bun install
-tmn dev --all
+tmn dev --all            # creates the databases, applies migrations, starts every service
 \`\`\`
 `,
     },
   ]
+}
+
+/**
+ * The development infrastructure of a new system: one Postgres for every service's database and
+ * the broker's (\`tmn dev --all\` creates the databases), and NATS when it is the broker.
+ */
+export function devCompose(broker: 'postgres' | 'nats'): string {
+  return `# Development only: 'docker compose up -d'. For production, 'tmn gen infra' writes infra/compose.yml.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: postgres
+    # a database and a pool per service add up: room for several services, their tests and the broker
+    command: postgres -c max_connections=300
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      retries: 30
+${
+  broker === 'nats'
+    ? `  nats:
+    image: nats:2.12
+    command: -js -sd /data
+    ports:
+      - "4222:4222"
+    volumes:
+      - nats:/data
+`
+    : ''
+}volumes:
+  postgres:
+${broker === 'nats' ? '  nats:\n' : ''}`
 }
 
 /** `tmn new system <folder>` */
@@ -186,8 +235,19 @@ export async function newSystem(ctx: CommandContext, folder: string | undefined)
     throw usage(
       `'${name}' is not a usable system name: lower-case letters and digits, words joined by '-' (for example 'library-system').`,
     )
+  const broker = ctx.flags.broker ?? 'postgres'
+  if (broker !== 'postgres' && broker !== 'nats')
+    throw usage(`--broker is postgres or nats, not '${String(broker)}'.`)
   await emptyFolder(dir)
-  const files = systemFiles(name)
+  const files = systemFiles(name, broker)
+  // a ready .env for development (ignored by git): the services share its secret and broker address
+  const example = files.find((f) => f.path === '.env.example')?.content ?? ''
+  files.push({
+    path: '.env',
+    content: example
+      .replace(/^# Copy to \.env\. /, '# For development only, never committed. ')
+      .replace(/^SERVICE_SECRET=$/m, `SERVICE_SECRET=${randomBytes(32).toString('base64')}`),
+  })
   await writeAll(dir, files)
   let git = false
   if (ctx.flags['no-git'] !== true) {
@@ -200,6 +260,7 @@ export async function newSystem(ctx: CommandContext, folder: string | undefined)
   const where = relative(ctx.cwd, dir) || '.'
   const nextSteps = [
     ...(where === '.' ? [] : [`cd ${where}`]),
+    'docker compose up -d',
     'tmn gen service catalog',
     'bun install',
     'tmn dev --all',
@@ -207,6 +268,38 @@ export async function newSystem(ctx: CommandContext, folder: string | undefined)
   ctx.print(success(`Created the system ${name} in ${where} (${files.length} files).`))
   ctx.print(`\n${steps('Next:', nextSteps)}`)
   return { name, dir, files: files.map((f) => f.path), git, installed, nextSteps }
+}
+
+/**
+ * A service's development `.env`: its `.env.example` without what the system's root `.env` gives
+ * every service (\`SERVICE_SECRET\`, the broker's address), with a random value for each other empty
+ * secret (\`JWT_SECRET\`, \`BETTER_AUTH_SECRET\`).
+ */
+async function serviceDotenv(dir: string): Promise<string> {
+  const example = await readFile(join(dir, '.env.example'), 'utf8').catch(() => '')
+  const shared = new Set(['SERVICE_SECRET', 'BROKER_DATABASE_URL', 'NATS_URL'])
+  const lines: string[] = ['# For development only, never committed. Made by tmn gen service.']
+  let comments: string[] = []
+  for (const line of example.split('\n').slice(1)) {
+    const match = /^([A-Z0-9_]+)=(.*)$/.exec(line)
+    if (!match) {
+      comments.push(line)
+      continue
+    }
+    const [, key, value] = match as unknown as [string, string, string]
+    if (shared.has(key)) {
+      comments = []
+      continue
+    }
+    lines.push(...comments)
+    comments = []
+    lines.push(
+      value === '' && key.endsWith('_SECRET')
+        ? `${key}=${randomBytes(32).toString('base64')}`
+        : line,
+    )
+  }
+  return `${lines.join('\n').trimEnd()}\n`
 }
 
 /** The next free development port: one above the highest, from 3001. */
@@ -237,14 +330,21 @@ export async function genService(ctx: CommandContext, name: string) {
   const answers = await resolveAnswers(ctx)
   const files = await generateFiles(name, answers, {
     ai: false,
-    service: { system: workspace.name, port },
+    service: {
+      system: workspace.name,
+      port,
+      broker: ctx.flags['no-broker'] === true ? 'none' : (workspace.broker ?? 'postgres'),
+    },
   })
   const source = await readFile(found.file, 'utf8')
   const edited = addWorkspaceService(found.file, source, name, { path, port })
   await writeAll(dir, files)
   await writeFile(found.file, edited)
   const { addPluginToNewApp } = await import('./add')
-  for (const plugin of addedAfter(answers)) {
+  // every service of a system talks to the others through the system's broker
+  const broker = workspace.broker === 'nats' ? 'nats' : 'broker-postgres'
+  const plugins = [...addedAfter(answers), ...(ctx.flags['no-broker'] === true ? [] : [broker])]
+  for (const plugin of plugins) {
     try {
       await addPluginToNewApp(dir, plugin, answers.validation as 'typebox' | 'zod')
     } catch (error) {
@@ -254,6 +354,8 @@ export async function genService(ctx: CommandContext, name: string) {
       )
     }
   }
+  // a ready .env for development (ignored by git), from the .env.example the plugins filled in
+  await writeFile(join(dir, '.env'), await serviceDotenv(dir))
   const rel = (p: string) => relative(ctx.cwd, p) || p
   ctx.print(success(`Created the service ${name} in ${rel(dir)} (port ${port}).`))
   ctx.print(`${out.yellow('changed')}  ${rel(found.file)}`)
@@ -340,6 +442,21 @@ export async function devSystem(ctx: CommandContext): Promise<void> {
     ctx.log(
       `${err.yellow('!')} No SERVICE_SECRET in ${relative(ctx.cwd, join(found.root, '.env')) || '.env'}: made one for this run.`,
     )
+  // local databases first: created when missing, migrations applied (--no-setup skips it)
+  if (ctx.flags['no-setup'] !== true) {
+    const { prepareDatabases } = await import('../dev-databases')
+    for (const name of chosen) {
+      const service = found.workspace.services[name] as { path: string }
+      const ready = await prepareDatabases(name, join(found.root, service.path), shared)
+      if (ready.created.length > 0)
+        ctx.log(`${err.green('created')}  ${name}: database ${ready.created.join(', ')}`)
+      if (ready.applied > 0)
+        ctx.log(
+          `${err.green('migrated')} ${name}: ${ready.applied} migration${ready.applied === 1 ? '' : 's'}`,
+        )
+      for (const note of ready.notes) ctx.log(`${err.yellow('!')} ${name}: ${note}`)
+    }
+  }
   const grep = typeof ctx.flags.grep === 'string' ? ctx.flags.grep : undefined
   const keep = (line: string) => grep === undefined || line.includes(grep)
   const width = Math.max(...chosen.map((n) => n.length))

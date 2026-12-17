@@ -172,7 +172,9 @@ const asList = <T>(value: T | readonly T[] | undefined): readonly T[] =>
 
 /**
  * Defines a plugin: an Elysia plugin plus Temenos metadata. Call the result in `app.use(...)`.
- * Plugins start in `.use()` order: `setup`, then `onStart`; `onStop` runs in reverse order.
+ * Plugins start in `.use()` order: `setup`, then `onStart`; `onStop` runs in reverse order. When a
+ * test replaces every contract a plugin provides (`testApp`'s fakes, `overrides`), `setup` still
+ * runs but `onStart`, `health` and `onStop` do not: the real service is never used.
  *
  * @example
  * import { definePlugin, Sms, t } from 'temenos'
@@ -258,6 +260,10 @@ export function definePlugin<
           `Plugin '${definition.name}' declares provides: ${missing.map((p) => p.name).join(', ')} but setup did not call provide(${missing[0]?.name}, implementation).`,
         )
       }
+      // a test replaced everything this plugin provides (testApp's fakes, a memory broker): its
+      // service is never used, so it is not connected, checked or stopped
+      const replaced = provides.length > 0 && provides.every((p) => registry.overrides.has(p.name))
+      if (replaced) return
       await definition.onStart?.(context)
       registry.started.push({
         name: definition.name,

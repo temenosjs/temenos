@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { loadProjectConfig, type ResolvedProjectConfig } from './config'
 import { CliError } from './errors'
@@ -366,11 +368,20 @@ export async function runCli(argv: readonly string[], options: RunOptions): Prom
       config,
       ask,
       project() {
-        if (!config.file)
+        if (!config.file) {
+          const services = systemServicesAt(cwd)
+          if (services)
+            throw new CliError(
+              'NO_PROJECT',
+              services.length > 0
+                ? `this is the root of a system: run it in one of its services, for example 'tmn ${command.name} --cwd ${services[0]}' (services: ${services.join(', ')}).`
+                : "this is the root of a system with no service yet: add one with 'tmn gen service <name>'.",
+            )
           throw new CliError(
             'NO_PROJECT',
             `no temenos.config.ts in ${cwd} or any folder above it. Run this inside a Temenos project, or create one with 'tmn new'.`,
           )
+        }
         return config as ResolvedProjectConfig & { readonly file: string }
       },
       print: (text) => {
@@ -389,4 +400,12 @@ export async function runCli(argv: readonly string[], options: RunOptions): Prom
   } catch (error) {
     return fail(error)
   }
+}
+
+/** The service folders of the system whose root is `dir`, or `undefined` when `dir` is no system root. */
+function systemServicesAt(dir: string): string[] | undefined {
+  const file = join(dir, 'temenos.workspace.ts')
+  if (!existsSync(file)) return undefined
+  const source = readFileSync(file, 'utf8')
+  return [...source.matchAll(/\bpath\s*:\s*['"]([^'"]+)['"]/g)].map((m) => m[1] as string)
 }

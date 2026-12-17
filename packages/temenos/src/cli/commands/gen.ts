@@ -296,7 +296,7 @@ export const genCommand: Command = {
     '    gen <job|event> <name> --module <module>\n' +
     '    gen error <CODE> --module <module> [--status 409] [--message "..."]\n' +
     '    gen guard <name>\n' +
-    '    gen service <name> [--port <port>] [the database, auth, queue, cache, mail, validation flags of tmn new]\n' +
+    '    gen service <name> [--port <port>] [--no-broker] [the database, auth, queue, cache, mail, validation flags of tmn new]\n' +
     '    gen infra [--target compose] [--force]   (in a system of services)',
   flags: {
     module: { type: 'string', description: 'the module a job, event or error goes into' },
@@ -307,6 +307,10 @@ export const genCommand: Command = {
       description: 'service: its development port (default: the next free one)',
     },
     database: { type: 'string', description: 'service: as tmn new --database' },
+    'no-broker': {
+      type: 'boolean',
+      description: "service: do not add the system's broker plugin (a service with no events or commands)",
+    },
     auth: { type: 'string', description: 'service: as tmn new --auth' },
     queue: { type: 'string', description: 'service: as tmn new --queue' },
     cache: { type: 'string', description: 'service: as tmn new --cache' },

@@ -571,6 +571,7 @@ async function decide(
   delivery: BrokerDelivery,
 ): Promise<BrokerOutcome> {
   const { attempt } = delivery
+  const started = performance.now()
   const log = registry.logger.child({ requestId: delivery.message.requestId ?? undefined })
   let message = delivery.message
   if (message.headers?.[ENCRYPTED_HEADER]) {
@@ -652,7 +653,18 @@ async function decide(
       }),
     ),
   )
-  if (failures.length === 0) return { type: 'ack' }
+  if (failures.length === 0) {
+    // one line per handled message, so the flow across services shows in the log (tmn dev --all)
+    log.info('message handled', {
+      topic: message.topic,
+      id: message.id,
+      from: message.source,
+      listeners: listeners.length,
+      attempt,
+      durationMs: Math.round(performance.now() - started),
+    })
+    return { type: 'ack' }
+  }
   const reason = failures.map((f) => `${f.key}: ${errorText(f.error)}`).join('; ')
   if (attempt >= BROKER.attempts) {
     log.error('message moved to the dead-letter queue', {

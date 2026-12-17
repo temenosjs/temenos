@@ -36,6 +36,11 @@ import { env } from './config/env'
 // @if sql=yes
 import { db } from './database/db'
 // @end
+// @if sql=yes
+// @if service=yes
+import { inboxMessages, outboxEvents, sagaRuns } from './database/schema'
+// @end
+// @end
 
 // Plugins go first, then your modules (`tmn gen module <name>` adds them below).
 export const app = createApp({
@@ -49,7 +54,11 @@ export const app = createApp({
   // @end
 })
   // @if sql=yes
+  // @if service=yes
+  .use(drizzle(db, { outbox: outboxEvents, inbox: inboxMessages, sagas: sagaRuns }))
+  // @else
   .use(drizzle(db))
+  // @end
   // @end
   // @if auth=better-auth
   .use(betterAuth(auth))
