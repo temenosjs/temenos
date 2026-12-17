@@ -61,7 +61,7 @@ type MigrateFn = (db: unknown, config: { migrationsFolder: string }) => unknown
 
 /** The project's own database client and Drizzle's migrator for its dialect (`drizzle.config.ts`). */
 async function connect(url: string): Promise<Connection> {
-  const dialect = readDialect(process.cwd()) ?? 'postgres'
+  const dialect = readDialect(process.env.TEMENOS_DATABASE_DIR ?? process.cwd()) ?? 'postgres'
   if (dialect === 'mysql') {
     const { createPool } = await fromProject<{ createPool(url: string): MysqlPool }>(
       'mysql2/promise',

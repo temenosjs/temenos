@@ -23,39 +23,48 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
     },
     "./schemas": {
       "types": "./dist/schemas/index.d.ts",
-      "import": "./dist/schemas/index.js"
+      "import": "./dist/schemas/index.js",
+      "default": "./dist/schemas/index.js"
     },
     "./crypto": {
       "types": "./dist/crypto/index.d.ts",
-      "import": "./dist/crypto/index.js"
+      "import": "./dist/crypto/index.js",
+      "default": "./dist/crypto/index.js"
     },
     "./testing": {
       "types": "./dist/testing/index.d.ts",
-      "import": "./dist/testing/index.js"
+      "import": "./dist/testing/index.js",
+      "default": "./dist/testing/index.js"
     },
     "./testing/contracts": {
       "types": "./dist/testing/contracts/index.d.ts",
-      "import": "./dist/testing/contracts/index.js"
+      "import": "./dist/testing/contracts/index.js",
+      "default": "./dist/testing/contracts/index.js"
     },
     "./services": {
       "types": "./dist/services/index.d.ts",
-      "import": "./dist/services/index.js"
+      "import": "./dist/services/index.js",
+      "default": "./dist/services/index.js"
     },
     "./workspace": {
       "types": "./dist/workspace/index.d.ts",
-      "import": "./dist/workspace/index.js"
+      "import": "./dist/workspace/index.js",
+      "default": "./dist/workspace/index.js"
     },
     "./time": {
       "types": "./dist/time/index.d.ts",
-      "import": "./dist/time/index.js"
+      "import": "./dist/time/index.js",
+      "default": "./dist/time/index.js"
     },
     "./cli": {
       "types": "./dist/cli/index.d.ts",
-      "import": "./dist/cli/index.js"
+      "import": "./dist/cli/index.js",
+      "default": "./dist/cli/index.js"
     }
   },
   "bin": {
@@ -110,9 +119,9 @@
   },
   "dependencies": {
     "@elysiajs/openapi": "^1.4.17",
-    "croner": "^11.1.0",
+    "croner": "^11.0.0",
     "libphonenumber-js": "^1.13.18",
-    "oxc-parser": "^0.162.0"
+    "oxc-parser": ">=0.150.0 <0.170.0"
   },
   "peerDependenciesMeta": {
     "@elysiajs/eden": {

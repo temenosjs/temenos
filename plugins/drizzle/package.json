@@ -22,27 +22,33 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
     },
     "./columns": {
       "types": "./dist/columns/index.d.ts",
-      "import": "./dist/columns/index.js"
+      "import": "./dist/columns/index.js",
+      "default": "./dist/columns/index.js"
     },
     "./mysql": {
       "types": "./dist/mysql/index.d.ts",
-      "import": "./dist/mysql/index.js"
+      "import": "./dist/mysql/index.js",
+      "default": "./dist/mysql/index.js"
     },
     "./mysql/columns": {
       "types": "./dist/mysql/columns/index.d.ts",
-      "import": "./dist/mysql/columns/index.js"
+      "import": "./dist/mysql/columns/index.js",
+      "default": "./dist/mysql/columns/index.js"
     },
     "./sqlite": {
       "types": "./dist/sqlite/index.d.ts",
-      "import": "./dist/sqlite/index.js"
+      "import": "./dist/sqlite/index.js",
+      "default": "./dist/sqlite/index.js"
     },
     "./sqlite/columns": {
       "types": "./dist/sqlite/columns/index.d.ts",
-      "import": "./dist/sqlite/columns/index.js"
+      "import": "./dist/sqlite/columns/index.js",
+      "default": "./dist/sqlite/columns/index.js"
     }
   },
   "files": [

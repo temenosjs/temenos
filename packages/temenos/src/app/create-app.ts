@@ -21,7 +21,7 @@ import { resolveI18n } from '../i18n'
 import { flaggedKeysOf } from '../logger/flagged'
 import { createLogger } from '../logger/logger'
 import { isHiddenKey } from '../logger/redact'
-import { bindRegistry, createRegistry, stopPlugins } from '../plugins/registry'
+import { bindRegistry, createRegistry, resume, stopPlugins } from '../plugins/registry'
 import { checkServices } from '../services/registry'
 import { type CreateAppOptions, resolveConfig, setAppConfig } from './config'
 
@@ -66,6 +66,8 @@ export function createApp(options: CreateAppOptions = {}) {
   requestTracing(app, registry)
   app
     .onRequest(() => {
+      // a stopped app (testApp().stop()) starts again on its next request
+      resume(registry)
       const context = getContext()
       if (context) bindRegistry(context, registry)
     })
@@ -78,6 +80,7 @@ export function createApp(options: CreateAppOptions = {}) {
       if (context) return open.attachRequest(context)
     })
     // every service() client must know where its service is before the app takes requests
+    .onStart(() => resume(registry))
     .onStart(() => checkServices())
     .onStart(() => installSignalHandlers(app, registry))
     .onStop(() => {

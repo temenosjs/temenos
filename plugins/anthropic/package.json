@@ -22,7 +22,8 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
     }
   },
   "files": [
@@ -54,6 +55,6 @@
     "temenos": "workspace:*"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.22.0"
+    "@anthropic-ai/sdk": "^1.16.0"
   }
 }

@@ -124,6 +124,13 @@ export function sagaStateOf(registry: Registry): SagaState {
       hooked: false,
     }
     states.set(registry, state)
+    const own = state
+    // started again after a shutdown: sagas left running are picked up again
+    registry.reopen.push(() => {
+      own.stopped = false
+      own.hooked = false
+      if (own.definitions.size > 0) startSweeping(registry, own)
+    })
   }
   return state
 }
@@ -193,6 +200,11 @@ export function attachSaga(registry: Registry, definition: SagaDefinition): void
       )
     }
   })
+  startSweeping(registry, state)
+}
+
+/** Looks for sagas that are due from now on, and at once for the ones a crash or restart left. */
+function startSweeping(registry: Registry, state: SagaState): void {
   if (inspecting()) return
   hookStop(registry, state)
   if (!state.sweeper) {

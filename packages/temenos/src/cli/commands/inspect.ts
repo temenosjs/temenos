@@ -2,7 +2,14 @@ import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, relative, resolve } from 'node:path'
 import type { RouteSummary } from '../../elysia/inspect'
-import { DIALECT_LABELS, readDialect, usesKysely, usesMongo, usesPrisma } from '../dialect'
+import {
+  DIALECT_LABELS,
+  migrationsFolder,
+  readDialect,
+  usesKysely,
+  usesMongo,
+  usesPrisma,
+} from '../dialect'
 import { CliError } from '../errors'
 import { migrationFiles, scanMigrations } from '../inspect/migrations'
 import {
@@ -477,7 +484,7 @@ async function providersCheck(root: string, srcDir: string): Promise<Check> {
 }
 
 /** The parts of the app that work differently on the database it uses, said plainly (ADR-078). */
-async function databaseCheck(root: string, srcDir: string): Promise<Check> {
+async function databaseCheck(root: string, srcDir: string, database = root): Promise<Check> {
   if (usesMongo(root))
     return {
       id: 'database',
@@ -485,7 +492,7 @@ async function databaseCheck(root: string, srcDir: string): Promise<Check> {
       message:
         'MongoDB: transactions need a replica set (Atlas has one), there are no foreign keys, and the cron lock and outbox live in collections; the queue is bullmq (Redis) or in memory',
     }
-  const dialect = readDialect(root)
+  const dialect = readDialect(database)
   if (!dialect) return { id: 'database', status: 'skipped', message: 'no database set up' }
   const pkgFile = join(root, 'package.json')
   const pkg = existsSync(pkgFile)
@@ -552,8 +559,13 @@ async function databaseCheck(root: string, srcDir: string): Promise<Check> {
   }
 }
 
-async function migrationCheck(root: string, srcDir: string, offline: boolean): Promise<Check> {
-  const folder = join(srcDir, 'database', 'migrations')
+async function migrationCheck(
+  root: string,
+  srcDir: string,
+  offline: boolean,
+  database = root,
+): Promise<Check> {
+  const folder = migrationsFolder({ database, srcDir })
   if (usesMongo(root))
     return {
       id: 'migrations',
@@ -572,25 +584,32 @@ async function migrationCheck(root: string, srcDir: string, offline: boolean): P
       status: 'skipped',
       message: 'Prisma app: run `tmn db migrate` (prisma migrate deploy) to apply migrations',
     }
-  if (!existsSync(join(root, 'drizzle.config.ts')))
+  if (!existsSync(join(database, 'drizzle.config.ts')))
     return {
       id: 'migrations',
       status: 'skipped',
-      message: 'no database set up (no drizzle.config.ts)',
+      message:
+        database === root
+          ? 'no database set up (no drizzle.config.ts). Schema in another package? Point to its folder: database in temenos.config.ts'
+          : `no drizzle.config.ts in ${relative(root, database)} (database in temenos.config.ts)`,
     }
   const files = await migrationFiles(folder)
   let pending: number | undefined
   let note = ''
   if (!offline && files.length > 0) {
     try {
-      pending = (await inspectApp<{ pending: number }>(root, folder, 'migrations')).pending
+      pending = (
+        await inspectApp<{ pending: number }>(root, folder, 'migrations', undefined, {
+          TEMENOS_DATABASE_DIR: database,
+        })
+      ).pending
     } catch (error) {
       note = ` (could not read the applied migrations: ${error instanceof Error ? error.message : String(error)})`
     }
   }
   // only what is still to be applied can hurt a live database; without a count, look at all of them
   const unapplied = pending === undefined ? files : files.slice(files.length - pending)
-  const risky = (await scanMigrations(folder, readDialect(root) ?? 'postgres')).filter((w) =>
+  const risky = (await scanMigrations(folder, readDialect(database) ?? 'postgres')).filter((w) =>
     unapplied.includes(w.file),
   )
   if (risky.length)
@@ -643,10 +662,17 @@ export const doctorCommand: Command = {
       ...(await moduleChecks(project.srcDir)),
       ...(await versionChecks(project.root)),
     ]
-    checks.push(await databaseCheck(project.root, project.srcDir))
+    checks.push(await databaseCheck(project.root, project.srcDir, project.database))
     checks.push(await sharedStateCheck(project.root))
     checks.push(await providersCheck(project.root, project.srcDir))
-    checks.push(await migrationCheck(project.root, project.srcDir, ctx.flags.static === true))
+    checks.push(
+      await migrationCheck(
+        project.root,
+        project.srcDir,
+        ctx.flags.static === true,
+        project.database,
+      ),
+    )
     if (ctx.flags.static === true) {
       checks.push({ id: 'app', status: 'skipped', message: '--static: the app was not loaded' })
     } else if (!existsSync(project.app)) {

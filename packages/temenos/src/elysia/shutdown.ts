@@ -74,9 +74,23 @@ export function shutdown(
       registry.logger.error('onStop hook failed', { err: error })
     }
     registry.logger.info('shutdown complete', { clean, durationMs: Date.now() - started })
+    reopen(registry)
     return clean
   })()
   return registry.shutdown
+}
+
+/**
+ * Leaves a stopped app ready to start again: its next request or `listen()` starts the plugins,
+ * crons, jobs, broker subscriptions and sagas anew (`resume`). A test file that stopped a `testApp()` can then serve
+ * the same app over a real port.
+ */
+function reopen(registry: Registry): void {
+  registry.stopping = false
+  registry.shutdown = undefined
+  registry.startQueue = Promise.resolve()
+  registry.generation++
+  registry.reopening = true
 }
 
 /** Longest a shutdown after an uncaught exception may take: the process state is no longer trusted. */

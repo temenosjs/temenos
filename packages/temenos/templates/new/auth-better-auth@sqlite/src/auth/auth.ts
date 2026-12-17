@@ -22,6 +22,7 @@ export const auth = betterAuth({
   user: { additionalFields: { role: { type: 'string', defaultValue: 'member', input: false } } },
   secret: env.BETTER_AUTH_SECRET,
   baseURL: env.BETTER_AUTH_URL,
-  // lists Better Auth's sign-in, sign-up and session routes in the app's /docs
+  // lists Better Auth's sign-in, sign-up and session routes in the app's /docs. Adding Better Auth's
+  // admin plugin? Give it the same default role: admin({ defaultRole: 'member' }) (its own default is 'user')
   plugins: [openAPI({ disableDefaultReference: true })],
 })

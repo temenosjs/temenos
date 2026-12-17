@@ -46,10 +46,29 @@ export interface Registry {
         close(): Promise<void>
       }
     | undefined
-  shutdown?: Promise<boolean>
+  shutdown?: Promise<boolean> | undefined
+  /**
+   * Counts finished shutdowns. Plugins remember the generation they started in, so an app that was
+   * stopped (`testApp().stop()`, `app.stop()`) starts its plugins again on its next request or `listen()`.
+   */
+  generation: number
+  /**
+   * Run when a stopped app takes its next request or starts listening, so crons, jobs, events, broker
+   * subscriptions and sagas start again with it.
+   */
+  readonly reopen: Array<() => void>
+  /** True between a finished shutdown and the app's next start. */
+  reopening?: boolean
   removeSignals?: (() => void) | undefined
   /** Warnings already logged (see `warnOnce`). */
   warned?: Set<string>
+}
+
+/** Starts again what a finished shutdown stopped (see `reopen`); does nothing on a running app. */
+export function resume(registry: Registry): void {
+  if (!registry.reopening) return
+  registry.reopening = false
+  for (const step of registry.reopen) step()
 }
 
 /** Logs `message` once per app and key. */
@@ -85,6 +104,8 @@ export function createRegistry(app: AnyElysia, logger: Logger): Registry {
     pluginNames: new Map(),
     startQueue: Promise.resolve(),
     stopping: false,
+    generation: 0,
+    reopen: [],
   }
   registries.set(app, registry)
   return registry

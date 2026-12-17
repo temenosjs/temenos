@@ -677,6 +677,7 @@ export async function addPluginToNewApp(
     entry: join(dir, 'src', 'main.ts'),
     srcDir: join(dir, 'src'),
     validation,
+    database: dir,
     tools: [],
   }
   const nothing = () => {}

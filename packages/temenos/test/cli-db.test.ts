@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { existsSync } from 'node:fs'
-import { rm, writeFile } from 'node:fs/promises'
+import { mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { SQL } from 'bun'
 import { DATABASE_URL, databaseReachable, GENERATED, read, scaffold, tmn } from './helpers/scaffold'
@@ -113,6 +113,31 @@ describe('tmn db generate', () => {
     const dir = await app()
     const r = await run(dir, 'db', 'generate', '--custom', '--name', 'backfill')
     expect(r.data.created[0]).toMatch(/0000_backfill\.sql$/)
+  }, 60_000)
+})
+
+describe('the schema in another package (database in temenos.config.ts)', () => {
+  it('tmn db generate and tmn doctor work in that folder', async () => {
+    const dir = await app()
+    await mkdir(join(dir, 'db'))
+    await rename(join(dir, 'drizzle.config.ts'), join(dir, 'db/drizzle.config.ts'))
+    await rename(join(dir, 'src/database/schema.ts'), join(dir, 'db/schema.ts'))
+    await write(
+      dir,
+      'db/drizzle.config.ts',
+      "import { defineConfig } from 'drizzle-kit'\nexport default defineConfig({ dialect: 'postgresql', schema: './schema.ts', out: './migrations' })\n",
+    )
+    // the CLI loads temenos.config.ts once per process (the tests run it in this one): set it first
+    const config = await read(dir, 'temenos.config.ts')
+    await write(dir, 'temenos.config.ts', config.replace('({', "({\n  database: './db',"))
+    const generated = await run(dir, 'db', 'generate', '--name', 'create_books')
+    expect(generated.data.created[0]).toMatch(/^db\/migrations\/0000_create_books\.sql$/)
+    const doctor = await run(dir, 'doctor', '--static')
+    expect(doctor.data.checks.find((c: Json) => c.id === 'database').status).toBe('ok')
+    expect(doctor.data.checks.find((c: Json) => c.id === 'migrations')).toMatchObject({
+      status: 'ok',
+      message: '1 migration',
+    })
   }, 60_000)
 })
 

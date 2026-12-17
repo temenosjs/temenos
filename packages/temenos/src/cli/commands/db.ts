@@ -5,6 +5,7 @@ import { dirname, join, relative } from 'node:path'
 import {
   DIALECT_LABELS,
   type Dialect,
+  migrationsFolder,
   readDialect,
   usesKysely,
   usesMongo,
@@ -34,16 +35,17 @@ function needDrizzleConfig(root: string): void {
 }
 
 /** `drizzle-kit`'s own script, from the project's `node_modules` (the project chooses the version). */
-function drizzleKit(root: string): string {
-  try {
-    const pkg = createRequire(join(root, 'package.json')).resolve('drizzle-kit/package.json')
-    return join(dirname(pkg), 'bin.cjs')
-  } catch {
-    throw new CliError(
-      'NO_DRIZZLE_KIT',
-      "drizzle-kit is not installed here. Run 'bun add -d drizzle-kit'.",
-    )
+function drizzleKit(root: string, database = root): string {
+  for (const from of database === root ? [root] : [database, root]) {
+    try {
+      const pkg = createRequire(join(from, 'package.json')).resolve('drizzle-kit/package.json')
+      return join(dirname(pkg), 'bin.cjs')
+    } catch {}
   }
+  throw new CliError(
+    'NO_DRIZZLE_KIT',
+    "drizzle-kit is not installed here. Run 'bun add -d drizzle-kit'.",
+  )
 }
 
 /** Prisma's own script, from the project's `node_modules` (the project chooses the version). */
@@ -71,12 +73,14 @@ async function runKit(
   args: string[],
   forward = false,
 ): Promise<{ exitCode: number; output: string }> {
-  const root = ctx.project().root
-  const script = usesPrisma(root) ? prismaCli(root) : drizzleKit(root)
+  const { root, database } = ctx.project()
+  const prisma = usesPrisma(root)
+  const script = prisma ? prismaCli(root) : drizzleKit(root, database)
   // the output is kept (and shown as it comes, without --json): drizzle-kit can fail with exit code 0
   const shown = !ctx.json && !forward
   const child = Bun.spawn([process.execPath, script, ...args], {
-    cwd: root,
+    // drizzle-kit reads drizzle.config.ts (and the schema it names) from its working folder
+    cwd: prisma ? root : database,
     env: process.env,
     stdin: forward && !ctx.json ? 'inherit' : 'ignore',
     stdout: forward && !ctx.json ? 'inherit' : 'pipe',
@@ -168,10 +172,11 @@ async function prismaMigrate(ctx: CommandContext) {
 }
 
 async function generate(ctx: CommandContext) {
-  const { root, srcDir } = ctx.project()
+  const project = ctx.project()
+  const { root } = project
   if (usesPrisma(root)) return prismaGenerate(ctx)
-  needDrizzleConfig(root)
-  const folder = join(srcDir, 'database', 'migrations')
+  needDrizzleConfig(project.database)
+  const folder = migrationsFolder(project)
   const before = new Set(await migrationFiles(folder))
   const args = ['generate']
   if (typeof ctx.flags.name === 'string') args.push('--name', ctx.flags.name)
@@ -183,7 +188,7 @@ async function generate(ctx: CommandContext) {
       `drizzle-kit generate exited with code ${result.exitCode}.${ctx.json ? ` ${result.output}` : ''}`,
     )
   const created = (await migrationFiles(folder)).filter((f) => !before.has(f))
-  const warnings = (await scanMigrations(folder, readDialect(root) ?? 'postgres'))
+  const warnings = (await scanMigrations(folder, readDialect(project.database) ?? 'postgres'))
     .filter((w) => created.includes(w.file))
     .map((w) => ({ ...w, file: relative(root, join(folder, w.file)) }))
   for (const w of warnings)
@@ -201,10 +206,11 @@ async function generate(ctx: CommandContext) {
 }
 
 async function migrate(ctx: CommandContext) {
-  const { root, srcDir } = ctx.project()
+  const project = ctx.project()
+  const { root } = project
   if (usesPrisma(root)) return prismaMigrate(ctx)
-  needDrizzleConfig(root)
-  const folder = join(srcDir, 'database', 'migrations')
+  needDrizzleConfig(project.database)
+  const folder = migrationsFolder(project)
   if (!existsSync(join(folder, 'meta', '_journal.json')))
     throw new CliError(
       'NO_MIGRATIONS',
@@ -214,6 +220,8 @@ async function migrate(ctx: CommandContext) {
     root,
     folder,
     'migrate',
+    undefined,
+    { TEMENOS_DATABASE_DIR: project.database },
   )
   ctx.print(
     success(
@@ -253,15 +261,15 @@ async function seed(ctx: CommandContext) {
 }
 
 async function studio(ctx: CommandContext) {
-  const { root } = ctx.project()
-  if (!usesPrisma(root)) needDrizzleConfig(root)
+  const { root, database } = ctx.project()
+  if (!usesPrisma(root)) needDrizzleConfig(database)
   if (ctx.json)
     throw new CliError(
       'USAGE',
       "'tmn db studio' runs until stopped, so it has no --json answer.",
       2,
     )
-  const dialect = readDialect(root) ?? 'postgres'
+  const dialect = readDialect(database) ?? 'postgres'
   const [drivers, install] = STUDIO_DRIVERS[dialect]
   if (!usesPrisma(root) && !drivers.some((name) => hasPackage(root, name)))
     throw new CliError(

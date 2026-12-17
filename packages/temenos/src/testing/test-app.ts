@@ -75,6 +75,12 @@ export interface TestAppOptions {
    * `Database` provider in the app under test.
    */
   database?: 'rollback'
+  /**
+   * `'real'` keeps the app's own login (Better Auth, JWT, ...): requests carry a real session cookie
+   * or token, and `as(user)` is refused. By default a fake login takes its place, so `as(user)` and
+   * `request(path, { user })` log in without one.
+   */
+  auth?: 'real'
 }
 
 export interface TestModuleOptions extends TestAppOptions {
@@ -119,6 +125,12 @@ export interface TestApp<App extends AnyElysia> {
    * service under test receives messages before its first request.
    */
   ready(): Promise<void>
+  /**
+   * Serves the app on a real port (default: any free one) for clients that need one, such as a
+   * browser or another process. Requests sent there behave like `request()`: with
+   * `database: 'rollback'` each runs in a savepoint of the test transaction. Closed by `stop()`.
+   */
+  serve(port?: number): Promise<{ url: string; port: number }>
   /** Stops plugins started by the first request. Call it in `afterAll` when plugins hold resources. */
   stop(): Promise<void>
 }
@@ -179,7 +191,8 @@ export function testApp<const App extends AnyElysia>(
   registry.overrides.set(Storage.name, fakes.storage)
   registry.overrides.set(Cache.name, fakes.cache)
   registry.overrides.set(Queue.name, fakes.queue)
-  registry.overrides.set(Auth.name, testAuth())
+  const realAuth = options.auth === 'real'
+  if (!realAuth) registry.overrides.set(Auth.name, testAuth())
   for (const [contract, implementation] of options.overrides ?? []) {
     registry.overrides.set(contract.name, implementation)
   }
@@ -198,15 +211,26 @@ export function testApp<const App extends AnyElysia>(
   }
   const target = Object.create(app, { handle: { value: send } }) as App
 
-  const clientFor = (user?: TestUser): TestClient<App> =>
-    treaty<App>(target, {
+  const refuseFakeLogin = () => {
+    throw new Error(
+      "testApp(app, { auth: 'real' }) uses the app's own login: sign in through it and send its session cookie or token in the request headers, instead of as(user) or { user }.",
+    )
+  }
+  /** Open servers from `serve()`, closed by `stop()`. */
+  const servers: Array<ReturnType<typeof Bun.serve>> = []
+
+  const clientFor = (user?: TestUser): TestClient<App> => {
+    if (user && realAuth) refuseFakeLogin()
+    return treaty<App>(target, {
       headers: user ? { [USER_HEADER]: JSON.stringify(toUser(user)) } : {},
     }) as TestClient<App>
+  }
 
   const test: TestApp<App> = {
     client: clientFor(options.user),
     as: (user) => clientFor(user),
     request(path, { user, headers, ...init } = {}) {
+      if (user && realAuth) refuseFakeLogin()
       const merged = new Headers(headers)
       if (user) merged.set(USER_HEADER, JSON.stringify(toUser(user)))
       return send(new Request(`http://localhost${path}`, { ...init, headers: merged }))
@@ -226,7 +250,13 @@ export function testApp<const App extends AnyElysia>(
       else await start()
       await settleEvents(registry)
     },
+    async serve(port = 0) {
+      const server = Bun.serve({ port, fetch: (request) => send(request) })
+      servers.push(server)
+      return { url: `http://localhost:${server.port}`, port: server.port as number }
+    },
     async stop() {
+      for (const server of servers.splice(0)) await server.stop(true)
       const open = registry.testTransaction
       registry.testTransaction = undefined
       await open?.close()

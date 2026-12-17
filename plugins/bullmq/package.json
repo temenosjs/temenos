@@ -22,7 +22,8 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
     }
   },
   "files": [
@@ -35,7 +36,7 @@
     "bun": ">=1.2"
   },
   "dependencies": {
-    "bullmq": "^6.7.13",
+    "bullmq": "^6.7.11",
     "ioredis": "^6.1.1"
   },
   "peerDependencies": {

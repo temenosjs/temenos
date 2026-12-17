@@ -7,6 +7,7 @@ import { withSockets } from '../elysia/ws'
 import { UnauthorizedException } from '../errors'
 import { TemenosConfigError } from '../errors/config-error'
 import { callerOf } from '../services/token'
+import { type RouteGuard, runGuards } from './guard'
 
 /** Options of `routes()`. */
 export interface RoutesOptions {
@@ -22,6 +23,11 @@ export interface RoutesOptions {
    * calling service acts for, or `null` when it acts for nobody. Not with `public`.
    */
   internal?: boolean
+  /**
+   * Checks every route of the module runs before its request is validated, after the login check:
+   * throw to refuse. `requireMembership()` is one.
+   */
+  guard?: RouteGuard | readonly RouteGuard[]
 }
 
 function defaultTag(prefix: string): string {
@@ -83,6 +89,13 @@ export function routes<
         })
       }
       return {}
+    })
+  }
+  const moduleGuards = options.guard
+  if (moduleGuards) {
+    // local and before validation, like the route option: only this module's routes
+    ;(guarded as unknown as Elysia).onTransform(async ({ request, params }) => {
+      await runGuards(moduleGuards, request, params as Record<string, string> | undefined)
     })
   }
   // the macro does the work at runtime; its type effect is declared by the resolve above

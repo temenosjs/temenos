@@ -6,6 +6,7 @@ import { eq } from 'drizzle-orm'
 import { drizzle as drizzleClient } from 'drizzle-orm/bun-sql'
 import { integer, pgTable, serial, text } from 'drizzle-orm/pg-core'
 import { createApp, database, routes, t, tenantFromHeader, transaction, withTenant } from 'temenos'
+import { testApp } from 'temenos/testing'
 import { runWithContext } from '../../../packages/temenos/src/context'
 import { drizzle } from '../src'
 import { tenantId, tenantPolicy } from '../src/columns'
@@ -170,6 +171,75 @@ describe.skipIf(!reachable)('row-level security per tenant', () => {
     const answers = await Promise.all(ids.map((id) => send(a, 'GET', '/loans', id)))
     for (const [i, id] of ids.entries())
       expect(answers[i]?.data.every((l: { tenantId: string }) => l.tenantId === id)).toBe(true)
+  })
+
+  it('a nested transaction for another tenant sees that tenant, and the outer one gets its own back', async () => {
+    await send(app(), 'POST', '/loans', 'zed', { bookId: 31 })
+    const mixed = app().get(
+      '/mixed',
+      () =>
+        transaction(async () => {
+          const inner = await withTenant('zed', () =>
+            transaction(async () => bookIdsOf(await db.select().from(loans))),
+          )
+          const outer = bookIdsOf(await db.select().from(loans))
+          return { inner, outer }
+        }),
+      { public: true },
+    )
+    const res = await send(mixed, 'GET', '/mixed', 'acme')
+    expect(res.data.inner).toContain(31)
+    expect(res.data.outer).not.toContain(31)
+    expect(res.data.outer.length).toBeGreaterThan(0)
+  })
+
+  it('rollback test mode keeps tenants apart (each request is a savepoint)', async () => {
+    const t = testApp(app(), { database: 'rollback' })
+    try {
+      const created = await t.request('/loans', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-tenant': 'acme' },
+        body: JSON.stringify({ bookId: 41 }),
+      })
+      expect(created.status).toBe(201)
+      expect(((await created.json()) as { tenantId: string }).tenantId).toBe('acme')
+      const read = async (tenant?: string) =>
+        bookIdsOf(
+          (await (
+            await t.request('/loans', { headers: tenant ? { 'x-tenant': tenant } : {} })
+          ).json()) as { bookId: number }[],
+        )
+      expect(await read('acme')).toContain(41)
+      expect(await read('zed')).not.toContain(41)
+      expect(await read()).toEqual([])
+    } finally {
+      await t.stop()
+    }
+    expect(await admin`select count(*)::int as n from tn_loans where book_id = 41`).toEqual([
+      { n: 0 },
+    ])
+  })
+
+  it('rollback test mode over a real port: requests from another client are rolled back too', async () => {
+    const t = testApp(app(), { database: 'rollback' })
+    try {
+      const { url } = await t.serve()
+      const created = await fetch(`${url}/loans`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-tenant': 'zed' },
+        body: JSON.stringify({ bookId: 51 }),
+      })
+      expect(created.status).toBe(201)
+      const rows = (await (
+        await fetch(`${url}/loans`, { headers: { 'x-tenant': 'zed' } })
+      ).json()) as { bookId: number }[]
+      expect(bookIdsOf(rows)).toContain(51)
+    } finally {
+      await t.stop()
+    }
+    expect(await admin`select count(*)::int as n from tn_loans where book_id = 51`).toEqual([
+      { n: 0 },
+    ])
   })
 
   it('a job takes its tenant with withTenant()', async () => {
