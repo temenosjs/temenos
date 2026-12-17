@@ -1,7 +1,8 @@
 /** The guides, grouped for the sidebar. A guide that is not listed here fails the build. */
 export const GROUPS: { text: string; pages: string[] }[] = [
+  // Start: the first hour, open on every guide page
   {
-    text: 'Get started',
+    text: 'Start',
     pages: [
       'installation',
       'start',
@@ -9,12 +10,8 @@ export const GROUPS: { text: string; pages: string[] }[] = [
       'tutorial',
       'tutorial-2',
       'project-structure',
-      'build-with-ai',
-      'create-app',
-      'cli',
-      'devtools',
-      'plugins',
-      'write-a-plugin',
+      'recipes',
+      'faq',
     ],
   },
   {
@@ -40,9 +37,11 @@ export const GROUPS: { text: string; pages: string[] }[] = [
       'example-coding-agent',
     ],
   },
+  // Build: one group per part of an app, in the order an app grows
   {
     text: 'Routes and requests',
     pages: [
+      'create-app',
       'routes',
       'resource',
       'lists',
@@ -56,20 +55,10 @@ export const GROUPS: { text: string; pages: string[] }[] = [
       'route-options',
     ],
   },
-  {
-    text: 'Concepts',
-    pages: [
-      'philosophy',
-      'request-lifecycle',
-      'concepts-plugins',
-      'concepts-context',
-      'elysia-underneath',
-    ],
-  },
-  { text: 'Errors', pages: ['errors', 'i18n'] },
   { text: 'Data', pages: ['database', 'columns', 'multi-tenancy'] },
+  { text: 'Errors', pages: ['errors', 'i18n'] },
   {
-    text: 'Security',
+    text: 'Login and security',
     pages: [
       'auth',
       'authorization',
@@ -81,12 +70,12 @@ export const GROUPS: { text: string; pages: string[] }[] = [
       'webhooks',
     ],
   },
-  { text: 'Background work', pages: ['events', 'jobs', 'realtime'] },
-  { text: 'Microservices', pages: ['microservices-start', 'microservices'] },
+  { text: 'Background and realtime', pages: ['events', 'jobs', 'realtime'] },
   {
     text: 'Services',
     pages: ['mail', 'sms', 'storage', 'cache', 'search', 'payments', 'ai', 'flags'],
   },
+  { text: 'Testing', pages: ['testing'] },
   {
     text: 'Running in production',
     pages: [
@@ -100,8 +89,20 @@ export const GROUPS: { text: string; pages: string[] }[] = [
       'upgrading',
     ],
   },
-  { text: 'Testing', pages: ['testing'] },
-  { text: 'More', pages: ['recipes', 'faq'] },
+  { text: 'Microservices', pages: ['microservices-start', 'microservices'] },
+  // Tools and understanding: the CLI, plugins, and why it works the way it does
+  { text: 'Tools', pages: ['cli', 'devtools', 'build-with-ai'] },
+  { text: 'Plugins', pages: ['plugins', 'write-a-plugin'] },
+  {
+    text: 'Concepts',
+    pages: [
+      'philosophy',
+      'request-lifecycle',
+      'concepts-plugins',
+      'concepts-context',
+      'elysia-underneath',
+    ],
+  },
 ]
 
 /** A shorter name for the sidebar, where a guide's title is too long to fit on one line. */

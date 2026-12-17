@@ -16,6 +16,14 @@ Get started
   Your first API, part 2     (tutorial-2) the same app on Postgres, own error code, sign-up and
                              login, seed, rollback tests, deploy
 
+Recipes                      (recipes) ~20 task recipes, each a snippet + test in docs/snippets/recipes;
+                             the index table at the top is filtered by <TableFilter scope=".recipe-index">.
+                             A new recipe adds a row there.
+Sidebar groups (docs/.vitepress/guides.ts): Start, Paths, Examples, then one group per part of an
+app (Routes and requests, Data, Errors, Login and security, Background and realtime, Services,
+Testing, Running in production, Microservices), then Tools, Plugins, Concepts. Search synonyms
+(login -> auth, cron -> jobs, ...) live in searchOptions.processTerm in config.mts.
+
 Paths (path-*, one per goal: create command, plugins, guides in order, example, before you ship)
   api · saas · ai · background · integrations · services
   The cards and the builder read docs/.vitepress/theme/start.ts; docs/scripts/start.test.ts runs
