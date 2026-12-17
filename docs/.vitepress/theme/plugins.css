@@ -139,6 +139,13 @@
 .plugin-catalog-page .VPDoc .content {
   max-width: 1120px !important;
 }
+@media (min-width: 1600px) {
+  .plugin-catalog-page .VPDoc .container,
+  .plugin-catalog-page .VPDoc .content-container,
+  .plugin-catalog-page .VPDoc .content {
+    max-width: 1560px !important;
+  }
+}
 .vp-doc .catalog :where(p, h1, h2, h3, ul, li) {
   margin: 0;
   padding: 0;

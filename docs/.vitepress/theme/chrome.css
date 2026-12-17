@@ -61,6 +61,10 @@
   .DocSearch-Button {
     width: 160px;
   }
+  /* no room for the shortcut beside the placeholder: it ran into the version pill */
+  .DocSearch-Button .DocSearch-Button-Keys {
+    display: none;
+  }
 }
 
 /* sidebar: the page's own white, set apart by a wall */
@@ -71,8 +75,88 @@
   .VPSidebar {
     border-right: 1px solid var(--t-border);
   }
-  .VPNavBar.has-sidebar .title {
-    border-bottom-color: var(--t-border);
+}
+
+/* one top bar on every page: the doc pages use the home page's bar, not one split
+   over the sidebar. Doubled classes beat the theme's scoped rules. */
+@media (min-width: 960px) {
+  :root .VPNavBar.VPNavBar.has-sidebar .wrapper {
+    padding: 0 32px;
+  }
+  :root .VPNavBar.VPNavBar.has-sidebar .container {
+    max-width: calc(var(--vp-layout-max-width) - 64px);
+  }
+  :root .VPNavBar.VPNavBar.has-sidebar .container > .title {
+    position: static;
+    width: auto;
+    height: calc(var(--vp-nav-height) - 1px);
+    padding: 0;
+  }
+  :root .VPNavBar.VPNavBar.has-sidebar .content {
+    padding: 0;
+  }
+  :root .VPNavBar.VPNavBar.has-sidebar .divider {
+    padding-left: 0;
+  }
+  :root .VPNavBarTitle.VPNavBarTitle.has-sidebar .title {
+    border-bottom-color: transparent;
+  }
+}
+
+/* doc pages fill the window: sidebar on the left edge, outline on the right edge,
+   and a reading column that grows with the screen */
+@media (min-width: 1280px) {
+  :root .VPDoc.VPDoc.has-sidebar .container {
+    max-width: none;
+    justify-content: space-between;
+  }
+  :root .VPDoc.VPDoc .content {
+    flex-grow: 1;
+  }
+  :root .VPDoc.VPDoc.has-aside .content-container {
+    max-width: 760px;
+  }
+  :root .VPDoc.VPDoc .aside {
+    flex-grow: 0;
+    max-width: 272px;
+  }
+}
+@media (min-width: 1600px) {
+  :root {
+    --vp-sidebar-width: 300px;
+  }
+  :root .VPDoc.VPDoc.has-aside .content-container {
+    max-width: 840px;
+  }
+  :root .VPDoc.VPDoc .aside {
+    max-width: 300px;
+  }
+  :root .VPDoc.VPDoc .aside-container,
+  :root .VPDoc.VPDoc .aside-curtain {
+    width: 268px;
+  }
+}
+@media (min-width: 1920px) {
+  :root .VPDoc.VPDoc.has-aside .content-container {
+    max-width: 920px;
+  }
+  :root .vp-doc {
+    font-size: 16.5px;
+  }
+}
+@media (min-width: 2200px) {
+  :root .VPDoc.VPDoc.has-aside .content-container {
+    max-width: 1040px;
+  }
+  :root .vp-doc {
+    font-size: 17px;
+  }
+}
+/* card and table pages have no long lines, so they take the whole column */
+@media (min-width: 1280px) {
+  :root .reference-page .VPDoc.VPDoc .content-container,
+  :root .api-index-page .VPDoc.VPDoc .content-container {
+    max-width: 1280px;
   }
 }
 
