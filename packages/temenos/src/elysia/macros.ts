@@ -6,11 +6,13 @@ import { type Duration, toMilliseconds } from '../duration'
 import { BadRequestException, ForbiddenException } from '../errors'
 import { Auth } from '../plugins/contracts'
 import { currentRegistry, getProvider } from '../plugins/registry'
+import type { ChannelDefinition } from '../realtime'
 import { type Size, toBytes } from '../size'
 import type { WebhookGuard, WebhookVerifier } from '../webhook'
 import { routeRateLimitDetail } from './rate-limit'
 import { setRequestTimeout } from './timeout'
 import { webhookState } from './webhook-state'
+import type { MessageLimitOptions } from './ws'
 
 /** The role values apps allow: the `role` of their `AuthUser` when they declared one, else any string. */
 export type RoleOf = AuthUser extends { role: infer R extends string } ? R : string
@@ -251,6 +253,21 @@ export const macros = new Elysia({ name: 'temenos:macros' }).macro({
    */
   csrf: (enabled: false) => ({
     detail: { 'x-csrf': enabled } as never,
+  }),
+  /**
+   * WebSocket routes only: realtime channels whose messages this socket receives (filtered by
+   * user and tenant like a stream), as `{ event, id, data }` frames. Read by `ws.ts`; recorded in
+   * `detail['x-channels']`.
+   */
+  channels: (list: readonly ChannelDefinition[]) => ({
+    detail: { 'x-channels': list.map((channel) => channel.name) } as never,
+  }),
+  /**
+   * WebSocket routes only: how many messages one socket may send, `{ max, per }`, or `false`.
+   * Default 100 per 10 seconds; over it the socket gets a `RATE_LIMITED` error and is closed (1008).
+   */
+  messageLimit: (option: false | MessageLimitOptions) => ({
+    detail: { 'x-message-limit': option } as never,
   }),
   /** 408 when the route runs longer than this. Default 30 seconds. */
   timeout: (limit: Duration) => {

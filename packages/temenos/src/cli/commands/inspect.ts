@@ -460,9 +460,9 @@ async function providersCheck(root: string, srcDir: string): Promise<Check> {
     warnings.push(
       "search runs in this process's memory (lost on restart, not shared): run 'tmn add meilisearch' or 'tmn add typesense' for production",
     )
-  if (used.realtime)
+  if (used.realtime && !has('@temenosjs/redis'))
     warnings.push(
-      'realtime messages are delivered inside one process: with more than one instance a browser hears only what its own instance publishes',
+      "realtime messages are delivered inside one process: with more than one instance a browser hears only what its own instance publishes; run 'tmn add redis' to share them",
     )
   if (errors.length > 0) return { id: 'providers', status: 'error', message: errors.join('; ') }
   if (warnings.length > 0) return { id: 'providers', status: 'warn', message: warnings.join('; ') }

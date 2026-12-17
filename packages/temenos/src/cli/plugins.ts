@@ -535,7 +535,7 @@ export const PLUGINS: readonly PluginSpec[] = [
   {
     name: 'redis',
     package: '@temenosjs/redis',
-    summary: 'Cache, rate limits and webhook replay shared by every instance',
+    summary: 'Cache, rate limits, webhook replay and realtime messages shared by every instance',
     provides: 'Cache',
     call: 'redis',
     use: 'redis({ optional: true })',

@@ -2,6 +2,7 @@ import type { AnyElysia } from 'elysia'
 import type { AppConfig } from '../app/config'
 import { getAuthProvider } from '../auth/provider'
 import { ForbiddenException } from '../errors'
+import { isUpgrade, routeMethod } from './route-method'
 
 const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 const PREFLIGHT_METHODS = 'GET, HEAD, POST, PUT, PATCH, DELETE'
@@ -89,16 +90,19 @@ export function securityDefaults<const App extends AnyElysia>(app: App, config: 
   const optedOut = new Map<string, boolean>()
   return app.onTransform({ as: 'global' }, (ctx) => {
     const { request, route } = ctx as unknown as { request: Request; route: string }
-    if (!UNSAFE.has(request.method)) return
+    // a WebSocket upgrade is a GET, but it opens a two-way channel with the user's cookie: a
+    // cross-site page must not open one (cross-site WebSocket hijacking)
+    if (!UNSAFE.has(request.method) && !isUpgrade(request)) return
     // no cookie, no ambient login to ride: a bearer-token client is not a CSRF target
     if (!request.headers.has('cookie')) return
     if (!getAuthProvider(app)?.cookieBased) return
 
-    const key = `${request.method} ${route}`
+    const method = routeMethod(request)
+    const key = `${method} ${route}`
     let off = optedOut.get(key)
     if (off === undefined) {
       const found = (app as unknown as { routes: RouteInfo[] }).routes.find(
-        (r) => (r.method === request.method || r.method === 'ALL') && r.path === route,
+        (r) => (r.method === method || r.method === 'ALL') && r.path === route,
       )
       off = found?.hooks?.detail?.['x-csrf'] === false
       optedOut.set(key, off)

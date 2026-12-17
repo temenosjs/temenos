@@ -3,6 +3,7 @@ import { type AuthUser, getContext } from '../context'
 import { requireLogin } from '../elysia/auth'
 import { type ErrorResponses, type ErrorsInput, errorResponses, macros } from '../elysia/macros'
 import { SECURITY_SCHEME } from '../elysia/openapi'
+import { withSockets } from '../elysia/ws'
 import { UnauthorizedException } from '../errors'
 import { TemenosConfigError } from '../errors/config-error'
 import { callerOf } from '../services/token'
@@ -86,5 +87,6 @@ export function routes<
   }
   // the macro does the work at runtime; its type effect is declared by the resolve above
   if (options.public) (guarded as unknown as Elysia).guard({ public: true } as never)
-  return guarded
+  // `.ws()` routes run as the checked user, with message checks and limits (ADR-126)
+  return withSockets(guarded)
 }

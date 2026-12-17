@@ -590,6 +590,12 @@ export interface RealtimeProvider {
     channel: string,
     handler: (message: RealtimeMessage) => void,
   ): Promise<() => void | Promise<void>> | (() => void | Promise<void>)
+  /**
+   * The channel's latest messages, oldest first, so a browser that reconnects with `Last-Event-ID`
+   * gets what it missed. Optional: without it nothing is replayed. Keep a short window (the
+   * built-in providers keep the last 100 messages for 5 minutes).
+   */
+  recent?(channel: string): Promise<RealtimeMessage[]> | RealtimeMessage[]
 }
 
 /**

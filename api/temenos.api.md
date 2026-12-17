@@ -22,6 +22,7 @@ import { TInteger } from '@sinclair/typebox';
 import { TLiteral } from '@sinclair/typebox';
 import { TObject } from '@sinclair/typebox';
 import type { TSchema } from '@sinclair/typebox';
+import { TSchema as TSchema_2 } from 'elysia';
 import { TString } from '@sinclair/typebox';
 import { TTransform } from 'elysia/type-system/types';
 import { TUnion } from '@sinclair/typebox';
@@ -1247,6 +1248,13 @@ export interface MemoryCacheOptions {
 }
 
 // @public
+export interface MessageLimitOptions {
+    // (undocumented)
+    max: number;
+    per: Duration;
+}
+
+// @public
 export class MethodNotAllowedException extends HttpException {
     constructor(message?: string, options?: HttpExceptionOptions);
 }
@@ -1619,6 +1627,7 @@ export interface RealtimeMessage {
 // @public
 export interface RealtimeProvider {
     publish(message: RealtimeMessage): Promise<void>;
+    recent?(channel: string): Promise<RealtimeMessage[]> | RealtimeMessage[];
     subscribe(channel: string, handler: (message: RealtimeMessage) => void): Promise<() => void | Promise<void>> | (() => void | Promise<void>);
 }
 
@@ -1698,6 +1707,8 @@ export function routes<const Prefix extends string, const Options extends Routes
         readonly idempotent: boolean;
         readonly webhook: WebhookGuard;
         readonly csrf: false;
+        readonly channels: readonly ChannelDefinition<TSchema_2>[];
+        readonly messageLimit: false | MessageLimitOptions;
         readonly timeout: Duration;
         readonly cache: CacheOptions;
     }>;
@@ -1737,6 +1748,12 @@ export function routes<const Prefix extends string, const Options extends Routes
             readonly afterResponse: never;
         };
         readonly csrf: (enabled: false) => {
+            readonly detail: never;
+        };
+        readonly channels: (list: readonly ChannelDefinition[]) => {
+            readonly detail: never;
+        };
+        readonly messageLimit: (option: false | MessageLimitOptions) => {
             readonly detail: never;
         };
         readonly timeout: (limit: Duration) => {
@@ -2494,7 +2511,7 @@ export function withTenant<T>(tenantId: string, fn: () => T): T;
 // Warnings were encountered during analysis:
 //
 // dist/ai/index.d.ts:102:5 - (ae-forgotten-export) The symbol "stream" needs to be exported by the entry point index.d.ts
-// dist/routes/routes.d.ts:70:9 - (ae-forgotten-export) The symbol "RoleOf" needs to be exported by the entry point index.d.ts
+// dist/routes/routes.d.ts:72:9 - (ae-forgotten-export) The symbol "RoleOf" needs to be exported by the entry point index.d.ts
 // dist/schemas/t.d.ts:22:5 - (ae-forgotten-export) The symbol "CommaList" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
