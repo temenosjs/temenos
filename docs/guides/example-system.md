@@ -364,6 +364,7 @@ And the gateway: one address, one login, internal routes closed:
 
 ```bash
 bunx tmn gen infra --target compose   # infra/compose.yml, a Dockerfile, a database per service
+bunx tmn gen infra --target k8s       # or Kubernetes manifests, with build.sh and deploy.sh
 cp infra/.env.example infra/.env      # SERVICE_SECRET, POSTGRES_PASSWORD, JWT_PRIVATE_KEY
 docker compose -f infra/compose.yml --env-file infra/.env up --build
 ```

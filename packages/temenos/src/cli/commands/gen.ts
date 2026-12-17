@@ -324,7 +324,7 @@ export const genCommand: Command = {
     '    gen error <CODE> --module <module> [--status 409] [--message "..."]\n' +
     '    gen guard <name>\n' +
     '    gen service <name> [--port <port>] [--no-broker] [the database, auth, queue, cache, mail, validation flags of tmn new]\n' +
-    '    gen infra [--target compose] [--force]   (in a system of services)',
+    '    gen infra [--target compose|k8s] [--force]   (compose in a system; k8s in a system or an app)',
   flags: {
     module: { type: 'string', description: 'the module a job, event or error goes into' },
     status: { type: 'string', description: 'HTTP status of an error (default 400)' },
@@ -346,7 +346,10 @@ export const genCommand: Command = {
     validation: { type: 'string', description: 'service: as tmn new --validation' },
     docs: { type: 'boolean', description: 'service: serve the API reference (default)' },
     'no-docs': { type: 'boolean', description: 'service: do not serve the API reference' },
-    target: { type: 'string', description: "infra: what to write for (default 'compose')" },
+    target: {
+      type: 'string',
+      description: "infra: 'compose' (default in a system) or 'k8s' (Kubernetes)",
+    },
     force: {
       type: 'boolean',
       description: 'infra: also replace files that tmn did not write',

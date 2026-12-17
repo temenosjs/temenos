@@ -1,11 +1,11 @@
 import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { isServiceName, urlVariable } from '../../services/names'
 import type { Workspace } from '../../workspace'
-import { WORKSPACE_FILE } from '../../workspace/load'
+import { findWorkspaceFile, WORKSPACE_FILE } from '../../workspace/load'
 import { loadProjectConfig } from '../config'
 import {
   type ContractEntry,
@@ -850,58 +850,133 @@ export async function doctorSystem(ctx: CommandContext) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// tmn gen infra --target compose
+// tmn gen infra --target compose|k8s
 
 const INFRA_MARK = 'tmn gen infra'
+const INFRA_TARGETS = ['compose', 'k8s'] as const
 
-/** `tmn gen infra --target compose`: a production Compose stack for every service. */
-export async function genInfra(ctx: CommandContext) {
-  const found = await requireWorkspace(ctx.cwd)
-  const target = typeof ctx.flags.target === 'string' ? ctx.flags.target : 'compose'
-  if (target === 'k8s')
-    throw new CliError(
-      'NOT_YET',
-      "'--target k8s' comes in a later 1.x release. Use '--target compose' now; its images and probes work on any platform.",
-    )
-  if (target !== 'compose') throw usage(`--target is 'compose', not '${target}'.`)
-  const entries = Object.entries(found.workspace.services)
-  if (entries.length === 0)
-    throw new CliError(
-      'NO_SERVICES',
-      `${WORKSPACE_FILE} lists no service yet: run 'tmn gen service <name>'.`,
-    )
-  const { readInfraService, composeFiles } = await import('../infra')
+/** Reads one service (or app) for `tmn gen infra`: its env schema when it loads, else `.env.example`. */
+async function readForInfra(
+  root: string,
+  name: string,
+  service: { path: string; port: number },
+  notes: string[],
+) {
+  const { readInfraService } = await import('../infra')
   const { describeEnv } = await import('../describe-env')
-  const notes: string[] = []
-  const services = []
-  for (const [name, service] of entries) {
-    let declared: { name: string; required: boolean; secret: boolean }[] | undefined
-    try {
-      const described = await describeEnv(join(found.root, service.path), {
-        nodeEnv: 'production',
-      })
-      if (described.loaded)
-        declared = described.variables.map((v) => ({
-          name: v.name,
-          required: v.required,
-          secret: v.secret,
-        }))
-    } catch {
-      // the app could not be loaded (not installed yet): its .env.example is used instead
-    }
-    if (!declared)
-      notes.push(
-        `${name}: could not load the app to read its env schema (run 'bun install'); used ${service.path}/.env.example.`,
-      )
-    services.push(await readInfraService(found.root, name, service, declared))
+  let declared: { name: string; required: boolean; secret: boolean }[] | undefined
+  try {
+    const described = await describeEnv(join(root, service.path), { nodeEnv: 'production' })
+    if (described.loaded)
+      declared = described.variables.map((v) => ({
+        name: v.name,
+        required: v.required,
+        secret: v.secret,
+      }))
+  } catch {
+    // the app could not be loaded (not installed yet): its .env.example is used instead
   }
-  const files = composeFiles(found.workspace, services)
+  if (!declared)
+    notes.push(
+      `${name}: could not load the app to read its env schema (run 'bun install'); used ${join(service.path, '.env.example')}.`,
+    )
+  const read = await readInfraService(root, name, service, declared)
+  if (read.migrates) {
+    const dir = join(root, service.path)
+    const config = await loadProjectConfig(dir)
+    const { migrationsFolder } = await import('../dialect')
+    const drizzle = join(migrationsFolder(config), 'meta', '_journal.json')
+    if (!existsSync(drizzle) && !existsSync(join(dir, 'prisma', 'migrations')))
+      notes.push(
+        `${name}: no migrations yet, so its migration job would fail: run 'tmn db generate' in ${service.path === '.' ? 'the app' : service.path} first.`,
+      )
+  }
+  return read
+}
+
+/** A Kubernetes name from a package name: `@acme/Library API` → `library-api`. */
+const kubeName = (value: string) =>
+  value
+    .replace(/^@[^/]+\//, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 50) || 'app'
+
+/**
+ * `tmn gen infra`: production files for a system of services (`--target compose`, the default
+ * there, or `k8s`) or for a single app (`--target k8s`).
+ */
+export async function genInfra(ctx: CommandContext) {
+  const target = typeof ctx.flags.target === 'string' ? ctx.flags.target : undefined
+  if (target !== undefined && !(INFRA_TARGETS as readonly string[]).includes(target))
+    throw usage(`--target is ${INFRA_TARGETS.map((t) => `'${t}'`).join(' or ')}, not '${target}'.`)
+  const inSystem = Boolean(findWorkspaceFile(ctx.cwd))
+  const notes: string[] = []
+  const { composeFiles, imageFiles } = await import('../infra')
+  const { kubernetesFiles } = await import('../k8s')
+  let root: string
+  let files: import('../infra').InfraFile[]
+  let services: import('../infra').InfraService[]
+  let chosen: 'compose' | 'k8s'
+  let edits: { path: string; add: string }[] = []
+
+  if (inSystem || !ctx.config.file) {
+    const found = await requireWorkspace(ctx.cwd)
+    root = found.root
+    chosen = (target ?? 'compose') as 'compose' | 'k8s'
+    const entries = Object.entries(found.workspace.services)
+    if (entries.length === 0)
+      throw new CliError(
+        'NO_SERVICES',
+        `${WORKSPACE_FILE} lists no service yet: run 'tmn gen service <name>'.`,
+      )
+    services = []
+    for (const [name, service] of entries)
+      services.push(await readForInfra(root, name, service, notes))
+    files =
+      chosen === 'compose'
+        ? composeFiles(found.workspace, services)
+        : [
+            ...imageFiles(),
+            ...kubernetesFiles(
+              { name: found.workspace.name, kind: 'system', broker: found.workspace.broker },
+              services,
+            ),
+          ]
+  } else {
+    // a single app: Kubernetes only (its own Dockerfile already runs it anywhere Docker does)
+    if (target !== 'k8s')
+      throw usage(
+        "in a single app, say '--target k8s' (Compose files are for systems of services; the app's Dockerfile runs it with 'docker run').",
+      )
+    chosen = 'k8s'
+    root = ctx.config.root
+    if (!existsSync(join(root, 'Dockerfile')))
+      throw new CliError(
+        'NO_DOCKERFILE',
+        "this app has no Dockerfile: the Kubernetes files deploy the image it builds. 'tmn new' writes one; see the deployment guide.",
+      )
+    const pkg = JSON.parse(
+      await readFile(join(root, 'package.json'), 'utf8').catch(() => '{}'),
+    ) as { name?: string }
+    const name = kubeName(pkg.name ?? basename(root))
+    services = [await readForInfra(root, name, { path: '.', port: 3000 }, notes)]
+    files = kubernetesFiles({ name, kind: 'app' }, services)
+    // the Secret values written next to the app must never be copied into its image
+    const ignore = join(root, '.dockerignore')
+    if (existsSync(ignore) && !(await readFile(ignore, 'utf8')).includes('infra/k8s/secrets'))
+      edits = [{ path: '.dockerignore', add: 'infra/k8s/secrets/\n' }]
+  }
+
   const created: string[] = []
   const changed: string[] = []
   const skipped: string[] = []
   for (const file of files) {
-    const path = join(found.root, file.path)
+    const path = join(root, file.path)
     if (existsSync(path)) {
+      // yours from the start: written once, never again
+      if (file.once) continue
       const current = await readFile(path, 'utf8')
       if (current === file.content) continue
       // a file you wrote yourself is never replaced; ours are written again
@@ -912,23 +987,38 @@ export async function genInfra(ctx: CommandContext) {
       changed.push(file.path)
     } else created.push(file.path)
     await mkdir(dirname(path), { recursive: true })
-    await writeFile(path, file.content)
+    await writeFile(path, file.content, file.executable ? { mode: 0o755 } : undefined)
+    if (file.executable) await chmod(path, 0o755)
   }
-  const rel = (p: string) => relative(ctx.cwd, join(found.root, p)) || p
+  for (const edit of edits) {
+    const path = join(root, edit.path)
+    const current = await readFile(path, 'utf8')
+    await writeFile(path, `${current}${current.endsWith('\n') ? '' : '\n'}${edit.add}`)
+    changed.push(edit.path)
+  }
+  const rel = (p: string) => relative(ctx.cwd, join(root, p)) || p
   for (const path of created) ctx.print(`${out.green('created')}  ${rel(path)}`)
   for (const path of changed) ctx.print(`${out.yellow('changed')}  ${rel(path)}`)
   for (const path of skipped)
     ctx.print(`${out.yellow('skipped')}  ${rel(path)} (not written by tmn; --force replaces it)`)
   for (const note of notes) ctx.log(`${err.yellow('!')} ${note}`)
-  const where = relative(ctx.cwd, found.root)
-  const nextSteps = [
-    ...(where ? [`cd ${where}`] : []),
-    'cp infra/.env.example infra/.env   # and fill it in',
-    'docker compose -f infra/compose.yml --env-file infra/.env up --build',
-  ]
+  const where = relative(ctx.cwd, root)
+  const nextSteps =
+    chosen === 'compose'
+      ? [
+          ...(where ? [`cd ${where}`] : []),
+          'cp infra/.env.example infra/.env   # and fill it in',
+          'docker compose -f infra/compose.yml --env-file infra/.env up --build',
+        ]
+      : [
+          ...(where ? [`cd ${where}`] : []),
+          'cp infra/k8s/secrets/<name>.env.example infra/k8s/secrets/<name>.env   # each one, filled in',
+          'infra/k8s/build.sh <registry> <tag> --push',
+          'infra/k8s/deploy.sh <registry> <tag>   # migrations first, then the rollout',
+        ]
   ctx.print(`\n${steps('Next:', nextSteps)}`)
   return {
-    target,
+    target: chosen,
     services: services.map((s) => ({
       name: s.name,
       database: s.database,

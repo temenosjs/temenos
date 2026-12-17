@@ -86,6 +86,7 @@ export const GROUPS: { text: string; pages: string[] }[] = [
       'graceful-shutdown',
       'api-reference',
       'deployment',
+      'kubernetes',
       'upgrading',
     ],
   },

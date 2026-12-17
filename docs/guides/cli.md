@@ -270,9 +270,16 @@ bunx tmn doctor --system           # the boundaries between them
 tmn gen infra --target compose     # from the system's root, or from inside any service
 cp infra/.env.example infra/.env   # fill in the secrets
 docker compose -f infra/compose.yml --env-file infra/.env up --build
+
+tmn gen infra --target k8s         # Kubernetes, for a system or a single app
+infra/k8s/build.sh ghcr.io/acme/library-system v42 --push
+infra/k8s/deploy.sh ghcr.io/acme/library-system v42
 ```
 
-It reads `temenos.workspace.ts` and each service (its database, its migrations, Redis, and the
+In a system `--target` is `compose` unless you say `k8s`; in a single app it must be `k8s`
+(the app's own `Dockerfile` already runs it with `docker run`).
+
+With `--target compose` it reads `temenos.workspace.ts` and each service (its database, its migrations, Redis, and the
 variables its env schema asks for) and writes:
 
 | File | What it holds |
@@ -284,7 +291,13 @@ variables its env schema asks for) and writes:
 
 Run it again after adding a service: files it wrote are written again, and a file you changed
 by hand (it no longer has the `tmn gen infra` line at the top) is skipped unless you pass
-`--force`. `--target k8s` is not there yet.
+`--force`.
+
+With `--target k8s` it writes a kustomize base in `infra/k8s/base/` (per service a Deployment with
+probes on `/health` and `/ready`, a Service, an autoscaler, a disruption budget and a migration
+Job; an Ingress for the app or the `gateway`), the overlay `infra/k8s/production/` that is yours
+(written once, never again), the keys of each Secret in `infra/k8s/secrets/`, and `build.sh` and
+`deploy.sh`. See [Deploy to Kubernetes](./kubernetes.md).
 
 ## `tmn extract`
 

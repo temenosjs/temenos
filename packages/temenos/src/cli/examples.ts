@@ -44,6 +44,10 @@ export const EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
       'gen infra --target compose',
       'in a system: infra/compose.yml with every service, its migrations, Postgres and the broker',
     ],
+    [
+      'gen infra --target k8s',
+      'Kubernetes files for the app or every service, an overlay that is yours, build.sh and deploy.sh',
+    ],
   ],
   add: [
     ['add resend', 'shows every file it will change, asks, then installs'],

@@ -236,6 +236,20 @@ describe('in an app', () => {
     ])
   })
 
+  it('logs successful probes at debug, so a platform calling them every few seconds stays quiet', async () => {
+    const probed = createApp({ logger: { level: 'info' } })
+    await hit(probed, '/health')
+    await hit(probed, '/ready')
+    expect(lines().filter((l) => l.msg === 'request')).toEqual([])
+    const verbose = createApp({ logger: { level: 'debug' } })
+    await hit(verbose, '/health')
+    expect(lines().find((l) => l.msg === 'request')).toMatchObject({
+      level: 'debug',
+      route: '/health',
+      status: 200,
+    })
+  })
+
   it('adds the user id for a logged-in user', async () => {
     const authed = createApp({ logger: { level: 'info' } }).use(routes('/me').get('/', () => 'x'))
     setAuthProvider(authed, { getSession: () => ({ user: { id: 'u-42' } }) })

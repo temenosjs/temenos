@@ -720,3 +720,8 @@ port on the host when the system has one; the other services reach each other by
 Secrets stay in `infra/.env`, which compose reads; compose refuses to start while a required
 one is empty. Run it again after adding a service. A file you changed by hand is kept unless you
 pass `--force`. See [the CLI guide](./cli.md#tmn-gen-infra).
+
+For Kubernetes, `tmn gen infra --target k8s` writes the same system as manifests: each service
+with its probes, autoscaler, disruption budget and migration Job, its own Secret (its database)
+and the shared one (`SERVICE_SECRET`, the broker), and an Ingress to the gateway only. `deploy.sh`
+runs every migration before it rolls out. See [Deploy to Kubernetes](./kubernetes.md).
