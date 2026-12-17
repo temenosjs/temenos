@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'bun:test'
 import {
+  Auth,
   cache,
   createApp,
   currentUser,
@@ -191,5 +192,34 @@ describe('guards', () => {
     await tt.as('u1').loans.get()
     await tt.stop()
     expect(stopped).toBe(1)
+  })
+})
+
+describe('testApp().stop() gives the app back as it was', () => {
+  it("puts the app's own login back, so a later test file sees the real one", async () => {
+    const realAuth = definePlugin({
+      name: 'real-auth',
+      temenos: '^1',
+      provides: Auth,
+      setup: ({ provide }) =>
+        provide(Auth, {
+          async getSession(request: Request) {
+            return request.headers.get('authorization') === 'Bearer ok'
+              ? { user: { id: 'm1' } }
+              : null
+          },
+        } as never),
+    })()
+    const app = createApp({ logger: { level: 'silent' } })
+      .use(realAuth)
+      .use(routes('/me').get('/', ({ user }) => ({ id: user.id })))
+    const t = testApp(app)
+    expect((await t.request('/me', { user: 'u9' })).status).toBe(200)
+    await t.stop()
+    const real = await app.handle(
+      new Request('http://localhost/me', { headers: { authorization: 'Bearer ok' } }),
+    )
+    expect(real.status).toBe(200)
+    expect(await real.json()).toEqual({ id: 'm1' })
   })
 })

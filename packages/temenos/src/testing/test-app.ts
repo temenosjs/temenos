@@ -164,6 +164,9 @@ export function testApp<const App extends AnyElysia>(
       'testApp(app) needs an app made by createApp(). Wrap your routes with createApp().use(routes) or use testModule(routes).',
     )
   }
+  // what the app used before this test app: `stop()` puts it back, so the next test file that
+  // imports the same app gets its real login and providers whatever order the files run in
+  const before = new Map(registry.overrides)
   const fakes = {
     mail: fakeMail(),
     sms: fakeSms(),
@@ -228,6 +231,8 @@ export function testApp<const App extends AnyElysia>(
       registry.testTransaction = undefined
       await open?.close()
       await shutdown(app as unknown as AnyElysia, registry)
+      registry.overrides.clear()
+      for (const [name, implementation] of before) registry.overrides.set(name, implementation)
     },
   }
   behind.set(test, { app, registry })
