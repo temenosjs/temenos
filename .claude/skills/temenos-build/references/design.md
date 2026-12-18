@@ -461,7 +461,7 @@ app.use(razorpay({ currency: 'INR' }))
 
 - Every field optional. A plugin is an Elysia plugin plus Temenos metadata.
 - A provider lists the contract in `provides` and registers its implementation with
-  `ctx.provide(Contract, implementation)` in `setup` (ADR-018). One provider per contract.
+  `ctx.provide(Contract, implementation)` in `setup` (ADR-018). One provider per contract, except `Auth` (ADR-131).
 - Start order is `.use()` order (`setup`, then `onStart`, per plugin); `onStop` runs in reverse. Start
   happens on `listen` or the first request. Options are `Partial<Static<schema>>` at the call site
   (defaults and required options are checked at startup); unknown options are rejected.

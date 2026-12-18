@@ -17,6 +17,7 @@ import {
   setCaller,
   verifyServiceToken,
 } from '../services/token'
+import { assertTenantId } from '../tenant/validate'
 import { routeMethod } from './route-method'
 
 type RouteInfo = { method: string; path: string; hooks?: { detail?: { security?: unknown[] } } }
@@ -27,6 +28,14 @@ const tenantFromToken = new WeakSet<RequestContext>()
 /** `true` when this request's tenant was set from the calling service's token. */
 export function tenantFromServiceToken(context: RequestContext | undefined): boolean {
   return context !== undefined && tenantFromToken.has(rootContext(context))
+}
+
+/** Requests whose tenant is the one their credential belongs to (an API key's workspace). */
+const tenantFromSession = new WeakSet<RequestContext>()
+
+/** `true` when this request's tenant was set by the session's `tenant` (ADR-131). */
+export function tenantFromCredential(context: RequestContext | undefined): boolean {
+  return context !== undefined && tenantFromSession.has(rootContext(context))
 }
 
 const refused = (reason: string) => {
@@ -73,7 +82,15 @@ export function resolveUser<const App extends AnyElysia>(app: App): App {
   const withSession = async (provider: AuthProvider, request: Request) => {
     const session = await provider.getSession(request)
     const user = session?.user ?? null
-    if (user) setUser(user)
+    if (user) {
+      setUser(user)
+      // the credential belongs to a tenant: the request works for it (ADR-131)
+      if (session?.tenant) {
+        setTenant(assertTenantId(session.tenant))
+        const context = getContext()
+        if (context) tenantFromSession.add(rootContext(context))
+      }
+    }
     return { user: user as unknown as AuthUser }
   }
   // Not `async`: an app without an auth provider answers at once, without building a promise.

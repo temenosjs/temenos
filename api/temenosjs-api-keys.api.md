@@ -7,15 +7,37 @@
 import { AuthUser } from 'temenos';
 import { default as default_2 } from 'elysia';
 import { PluginMeta } from 'temenos';
+import { RouteGuard } from 'temenos';
 
 // @public
-export interface ApiKeyRecord {
+export interface ApiKey<Data = unknown> {
+    data: Data | undefined;
+    id: string | null;
+    prefix: string;
+    scopes: readonly string[];
+    tenant: string | null;
+}
+
+// @public
+export interface ApiKeyLookup {
+    prefix: string;
+}
+
+// @public
+export function apiKeyOf<Data = unknown>(user: AuthUser | null | undefined): ApiKey<Data> | null;
+
+// @public
+export interface ApiKeyRecord<Data = unknown> {
+    data?: Data;
     expiresAt?: Date | number | null;
+    id?: string | null;
+    scopes?: readonly string[] | null;
+    tenant?: string | null;
     user: AuthUser;
 }
 
 // @public
-export function apiKeys(options: ApiKeysOptions): default_2<"", {
+export function apiKeys<Data = unknown>(options: ApiKeysOptions<Data>): default_2<"", {
 decorator: {};
 store: {};
 derive: {};
@@ -47,10 +69,13 @@ response: {};
 };
 
 // @public (undocumented)
-export interface ApiKeysOptions {
-    find: (hash: string) => Promise<ApiKeyRecord | null | undefined> | ApiKeyRecord | null | undefined;
-    prefix?: string;
+export interface ApiKeysOptions<Data = unknown> {
+    find: (hash: string, lookup: ApiKeyLookup) => Promise<ApiKeyRecord<Data> | null | undefined> | ApiKeyRecord<Data> | null | undefined;
+    prefix?: string | readonly string[];
 }
+
+// @public
+export function currentApiKey<Data = unknown>(): ApiKey<Data> | null;
 
 // @public
 export function generateApiKey(prefix?: string): GeneratedKey;
@@ -65,6 +90,9 @@ export interface GeneratedKey {
 
 // @public
 export const hashApiKey: (key: string) => string;
+
+// @public
+export function requireScope(...scopes: string[]): RouteGuard;
 
 // (No @packageDocumentation comment for this package)
 

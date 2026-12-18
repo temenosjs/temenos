@@ -149,6 +149,17 @@ describe('tmn add', () => {
     expect(out(conflict).error.message).toContain('tmn remove bullmq')
   })
 
+  it('adds a second way to sign in: Auth providers join each other (ADR-131)', async () => {
+    const dir = await bare()
+    expect((await add(dir, 'jwt')).code).toBe(0)
+    const second = await add(dir, 'oauth')
+    expect(second.code).toBe(0)
+    expect(code(second)).toBeUndefined()
+    const app = await read(dir, 'src/app.ts')
+    expect(app).toContain('jwt(')
+    expect(app).toContain('oauth(')
+  })
+
   it('writes nothing when a step is refused', async () => {
     const dir = await bare()
     await writeFile(join(dir, 'src/app.ts'), 'export const app = (await import("x")).default\n')

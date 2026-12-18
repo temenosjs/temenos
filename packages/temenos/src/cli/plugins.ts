@@ -22,7 +22,7 @@ export interface PluginSpec {
   name: string
   package: string
   summary: string
-  /** The contract it provides; one provider per contract. */
+  /** The contract it provides; one provider per contract, except Auth (ADR-131). */
   provides:
     | 'Database'
     | 'Auth'
