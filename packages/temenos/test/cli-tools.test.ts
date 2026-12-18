@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describeEnv } from '../src/cli/describe-env'
 import { dotenvFiles, readDotenv } from '../src/cli/dotenv'
 import { PACKAGE_RANGE } from '../src/cli/range'
-import { GENERATED, REPO, tempDir, tmn } from './helpers/scaffold'
+import { freePort, GENERATED, REPO, tempDir, tmn } from './helpers/scaffold'
 
 // biome-ignore lint/suspicious/noExplicitAny: tests read arbitrary JSON
 type Json = any
@@ -259,7 +259,7 @@ describe('project tools (temenos.config.ts tools)', () => {
 
 describe('tmn dev with a tool', () => {
   it('runs the dev hook; restart() starts the app again with the new .env.local; cleanup runs on stop', async () => {
-    const port = 20000 + Math.floor(Math.random() * 20000)
+    const port = freePort()
     const dir = await app({
       '.env.local': 'LIBRARY_NAME=first\n',
       'src/main.ts': `Bun.serve({ port: ${port}, fetch: () => new Response(process.env.LIBRARY_NAME ?? 'none') })\n`,
