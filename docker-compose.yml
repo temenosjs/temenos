@@ -59,6 +59,13 @@ services:
   rabbitmq:
     image: rabbitmq:4
     ports: ["15679:5672"]
+    # CI: since GitHub's ubuntu-26.04 image 20261214 this container exits (1) within seconds of
+    # starting, while it starts on the older image. Erlang sizes its port table from the open-file
+    # limit, so cap it (no ulimit change, which a host with a lower hard limit refuses), and start it
+    # again once if it still exits; the workflow prints its log when it does.
+    environment:
+      ERL_MAX_PORTS: "65536"
+    restart: on-failure:3
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 3s
