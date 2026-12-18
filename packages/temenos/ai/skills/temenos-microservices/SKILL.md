@@ -32,7 +32,7 @@ service. Say so before splitting.
 | A local copy of another service's data | `readModel('<name>', { reset }).from(Event, upsert)`; `tmn replay <name> --yes` rebuilds it |
 | To move a module of an app into its own service | `tmn extract <module> --check`, fix what it lists, then `tmn extract <module>`; follow `EXTRACTED.md` |
 | One public entry point | a `gateway` service with `gateway({ routes })` from `@temenosjs/gateway` |
-| To deploy | `tmn build --all`, `tmn gen infra --target compose` |
+| To deploy | `tmn build --all`, `tmn gen infra --target compose` or `--target k8s` |
 
 ## 4. Rules that keep a system healthy
 
@@ -81,6 +81,12 @@ service. Say so before splitting.
   migration job, Postgres with a database per service, the broker), `infra/service.Dockerfile`
   and `infra/.env.example`. Then `cp infra/.env.example infra/.env`, fill it in, and
   `docker compose -f infra/compose.yml --env-file infra/.env up --build`.
+- Kubernetes: `tmn gen infra --target k8s` writes `infra/k8s/base/` (regenerated: per service a
+  Deployment with `/health`/`/ready` probes, Service, autoscaler, disruption budget, migration Job;
+  an Ingress to the gateway), `infra/k8s/production/kustomization.yaml` (the user's overlay: make
+  every change there), `infra/k8s/secrets/*.env.example` and `build.sh`/`deploy.sh`. Each service
+  has its own Secret (its database) and reads `<system>-shared` (`SERVICE_SECRET`, broker). Deploy
+  with `infra/k8s/build.sh <registry> <tag> --push` then `infra/k8s/deploy.sh <registry> <tag>`.
 - Broker permissions: `tmn contracts permissions --out infra/nats/auth.conf`.
 
 ## 7. Before you say it is done

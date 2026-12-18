@@ -87,6 +87,7 @@ export const GROUPS: { text: string; pages: string[] }[] = [
       'load-testing',
       'api-reference',
       'deployment',
+      'kubernetes',
       'upgrading',
     ],
   },

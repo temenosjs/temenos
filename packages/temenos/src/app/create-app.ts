@@ -58,8 +58,13 @@ export function createApp(options: CreateAppOptions = {}) {
     redact: config.logger.redact,
     flaggedKeys: flagged,
   })
-  requestLogging(app, logger, (name) =>
-    isHiddenKey(name, { keys: flagged(), paths: config.logger.redact }),
+  const { health, ready, metrics } = config.ops
+  const probes = new Set([health, ready, metrics].flatMap((route) => (route ? [route.path] : [])))
+  requestLogging(
+    app,
+    logger,
+    (name) => isHiddenKey(name, { keys: flagged(), paths: config.logger.redact }),
+    probes,
   )
   securityDefaults(app, config)
   bodyLimits(app, config)

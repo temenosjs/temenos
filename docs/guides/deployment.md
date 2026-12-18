@@ -73,7 +73,7 @@ docker stop --time 35 <container>                 # SIGTERM; longer than the 30 
 ```
 
 - **Environment.** Nothing from `.env` is copied into the image (`.dockerignore` keeps it out). Pass variables at run time with `--env-file` or `-e`, or from the platform's secret store. Inside a container `localhost` is the container itself, so point `DATABASE_URL` and `REDIS_URL` at the database's real host.
-- **Health.** The image's `HEALTHCHECK` calls `/health` every 30 seconds. Platforms that ignore it (Kubernetes, most hosted runners) should probe `/health` and `/ready` themselves, as in the table above.
+- **Health.** The image's `HEALTHCHECK` calls `/health` every 30 seconds. Platforms that ignore it (Kubernetes, most hosted runners) should probe `/health` and `/ready` themselves, as in the table above; the [Kubernetes files](/guides/kubernetes) do.
 - **Shutdown.** `bun` is the container's first process, so `docker stop` sends `SIGTERM` straight to the app. Docker's own wait is 10 seconds; pass `--time 35` (Compose: `stop_grace_period: 35s`) so the 30 second graceful shutdown can finish.
 - **Migrations.** The sources stay in the image next to the bundle, so `bun run tmn db migrate` works in a one-off container before the new version starts.
 - **SQLite.** The image has a `/app/data` volume the app can write: set `DATABASE_URL=file:/app/data/<name>.db` and mount a volume there, or every new container starts with an empty database. One instance only.
@@ -81,12 +81,17 @@ docker stop --time 35 <container>                 # SIGTERM; longer than the 30 
 
 The file is yours to change: another base image, `tmn build --binary` on a `distroless` image, or extra system packages.
 
-## What is not here yet
+## Kubernetes
 
-There is no platform config (Fly, Render, Kubernetes manifests) and no deploy command. Use the host's own build step with the image or the commands above.
+`tmn gen infra --target k8s` writes the manifests (probes, autoscaler, disruption budget, migration Job, Ingress) and a `deploy.sh` that migrates before it rolls out. See [Deploy to Kubernetes](/guides/kubernetes).
+
+## Other platforms
+
+There is no config for hosted platforms (Fly, Render and the like). Use the host's own build step with the image or the commands above.
 
 ## Related
 
+- [Deploy to Kubernetes](/guides/kubernetes)
 - [Operations](/guides/operations)
 - [Graceful shutdown](/guides/graceful-shutdown)
 - [The `tmn` command line](/guides/cli)

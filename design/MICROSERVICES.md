@@ -368,8 +368,8 @@ tmn gen infra --target compose  # production compose file
 tmn gen infra --target k8s      # Deployment, Service, HPA, probes, ConfigMap/Secret refs, migration Job
 ```
 
-- Probes from `/health` (liveness) and `/ready` (readiness); resources and replicas configurable
-  per service in `temenos.workspace.ts`.
+- Probes from `/health` (liveness) and `/ready` (readiness); resources and replicas are changed
+  per service in the kustomize overlay `infra/k8s/production/`, which is the user's (ADR-129).
 - Env per service generated from each service's env schema; secrets referenced, never written.
 - Migrations run as a pre-deploy job per service.
 - Rolling deploys are safe because of: graceful shutdown, outbox/inbox, versioned contracts,
@@ -481,7 +481,7 @@ another service's topic; PII absent from message logs.
 **Exit:** fixture system tested end to end in one process; fault tests pass.
 
 **M7 — Deployment, extraction, docs, release**
-- [x] `tmn build --all`, `tmn gen infra --target compose` (probes, migration jobs, secret refs); `--target k8s` in a later 1.x (§19) (ADR-118)
+- [x] `tmn build --all`, `tmn gen infra --target compose` (probes, migration jobs, secret refs) (ADR-118); `--target k8s` (ADR-129)
 - [x] `tmn extract` with boundary checks, bridge and data migration plan (ADR-118; the plan is `EXTRACTED.md`, data moves by hand)
 - [x] Docs: "Splitting into services" guide, messaging, sagas, contracts, deployment; AI kit skill (`temenos-microservices`)
 - [ ] Release as 1.x minor with the owner's approval
@@ -493,6 +493,6 @@ passes the system tests; docs and AI kit updated.
 1. First production broker: **NATS JetStream** (server 2.12+, ADR-098). Kafka and RabbitMQ later.
 2. `@temenosjs/gateway` ships **later**, not in the first microservices release. M6 builds the
    testing half first; the gateway and `SystemClient` follow.
-3. **Compose only** in M7. The Kubernetes generator comes in a later 1.x release.
+3. **Compose only** in M7. The Kubernetes generator comes in a later 1.x release. (Done: ADR-129.)
 4. Default numbers **kept**: HTTP call timeout 3 s, bulkhead 100 concurrent calls per target,
    5 message retries with exponential backoff before the DLQ, Postgres broker retention 7 days.

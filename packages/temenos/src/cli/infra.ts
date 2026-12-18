@@ -28,6 +28,10 @@ export interface InfraService {
 export interface InfraFile {
   readonly path: string
   readonly content: string
+  /** Written once, when it is not there yet, and never again: the file is the user's. */
+  readonly once?: boolean
+  /** A script: written with the executable bit. */
+  readonly executable?: boolean
 }
 
 /** Variables `tmn gen infra` sets itself for every service. */
@@ -108,7 +112,7 @@ export async function readInfraService(
 const quote = (value: string) => JSON.stringify(value)
 
 /** The image every service is built from: the whole workspace, then the one service. */
-function dockerfile(): string {
+export function dockerfile(): string {
   return `# syntax=docker/dockerfile:1
 # Written by 'tmn gen infra': one image per service, built from the workspace root so the
 # service gets the shared packages (contracts) and the one lockfile.
@@ -135,6 +139,18 @@ HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=3 \\
   CMD ["bun", "-e", "fetch('http://localhost:' + (process.env.PORT || 3000) + '/ready').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 CMD ["bun", "run", "tmn", "start"]
 `
+}
+
+/** The service image recipe and its `.dockerignore`, shared by every target. */
+export function imageFiles(): InfraFile[] {
+  return [
+    { path: 'infra/service.Dockerfile', content: dockerfile() },
+    {
+      path: 'infra/service.Dockerfile.dockerignore',
+      content:
+        "# Written by 'tmn gen infra': what the service images never take from the workspace.\n**/node_modules\n**/dist\n**/.env\n**/.env.*\n!**/.env.example\n**/*.db\n**/infra/k8s/secrets/*.env\n.git\n",
+    },
+  ]
 }
 
 /** `services/catalog` → `catalog` as a database name. */
@@ -344,12 +360,7 @@ export function composeFiles(workspace: Workspace, services: readonly InfraServi
 
   const files: InfraFile[] = [
     { path: 'infra/compose.yml', content: `${lines.join('\n').replace(/\n+$/, '')}\n` },
-    { path: 'infra/service.Dockerfile', content: dockerfile() },
-    {
-      path: 'infra/service.Dockerfile.dockerignore',
-      content:
-        "# Written by 'tmn gen infra': what the service images never take from the workspace.\n**/node_modules\n**/dist\n**/.env\n**/.env.*\n!**/.env.example\n**/*.db\n.git\n",
-    },
+    ...imageFiles(),
   ]
   if (postgres) {
     const dbs = [

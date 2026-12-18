@@ -29,6 +29,9 @@ every plugin that has one (the database, Redis, pg-boss, BullMQ) and lists them:
 The `error` text is left out in production, because it can name hosts. Once shutdown begins `/ready`
 answers `503 { status: 'stopping' }`, so traffic drains before the app stops.
 
+A successful call to these routes (and to `/metrics`) is logged at `debug`, not `info`, so probes
+every few seconds do not fill the log; a failed one is logged as usual.
+
 Your own plugin adds a check with `health`:
 
 ```ts include=snippets/operations/operations.ts#plugin

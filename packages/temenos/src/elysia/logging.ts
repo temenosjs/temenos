@@ -45,6 +45,7 @@ function hideParams(path: string, positions: number[] | null): string {
 /**
  * Binds the app's logger to each request (so `logger` in services uses the app's settings) and
  * writes one line per response: method, path, route, status, duration. Part of `createApp()`.
+ * Successful probe and scrape calls (`quiet` routes) are written at `debug`.
  * The query string is not logged (it can hold tokens).
  */
 export function requestLogging<const App extends AnyElysia>(
@@ -52,6 +53,11 @@ export function requestLogging<const App extends AnyElysia>(
   logger: Logger,
   /** Whether a route parameter of this name holds something that must not be logged (`/reset/:token`). */
   isHidden: (name: string) => boolean = () => false,
+  /**
+   * Routes a platform calls every few seconds (`/health`, `/ready`, `/metrics`): an answer under
+   * 400 is logged at `debug`, so probes do not fill the log. Failures are logged as usual.
+   */
+  quiet: ReadonlySet<string> = new Set(),
 ): App {
   const starts = new WeakMap<Request, number>()
   const hidden = new Map<string, number[] | null>()
@@ -102,7 +108,9 @@ export function requestLogging<const App extends AnyElysia>(
     if (didTimeOut(request)) return // already logged as 408 when it was cut short
     const status = responseStatus(set, responseValue)
     const started = starts.get(request)
-    logger[status >= 500 ? 'error' : 'info']('request', {
+    const level =
+      status >= 500 ? 'error' : status < 400 && route && quiet.has(route) ? 'debug' : 'info'
+    logger[level]('request', {
       method: request.method,
       path: hideParams(pathOf(request.url), positionsOf(route, params)),
       ...(route && { route }),

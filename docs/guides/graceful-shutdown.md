@@ -35,7 +35,7 @@ logger and sent to the error tracker (Sentry) instead of being printed raw:
 
 - Apps served through `app.handle()` (tests) never touch process signals.
 - Give your platform at least 30 seconds to wait: in Kubernetes keep `terminationGracePeriodSeconds`
-  at 30 or more.
+  at 30 or more (the files from `tmn gen infra --target k8s` use 45, with a 5 second `preStop`).
 - Calling `app.stop()` yourself stops the server and plugins the same way, without the time limit.
 - Once shutdown has begun, `/ready` answers `503` so the load balancer stops sending traffic (see
   [Operations](operations.md)). Give the balancer a few seconds to notice before the process receives
