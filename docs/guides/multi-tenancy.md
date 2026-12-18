@@ -107,6 +107,22 @@ Auth's default random ones (serial ids, your own `generateId`) or when you set
 ever verified, so invited users get `403`. Send the verification mail (`emailVerification.sendVerificationEmail`,
 with [Mail](./mail.md)) before you rely on invitations.
 
+## Events and jobs
+
+Work that runs later runs for the same tenant as the request that started it:
+
+- A listener (`on`) runs in the tenant its event was emitted in, whether the event is delivered at once,
+  from the outbox after a commit, or by a retry.
+- A job added with `queue.add` runs in the tenant it was added in. The queue stores the tenant with the
+  payload (under the key `$temenosTenant`); the handler gets the payload as you gave it, and
+  `t.queue.scheduled(job)` shows `tenantId` beside it in tests.
+- A `cron` runs for no tenant: loop over your tenants with `withTenant(id, fn)` when it should touch each.
+
+The outbox keeps the tenant in a `tenant_id` column. `outboxTable()` has it from `@temenosjs/drizzle`
+1.3 on: run `tmn db generate` and `tmn db migrate` after you upgrade. Until the column exists, events are
+still stored and delivered, with no tenant, and the app logs one warning. With Kysely or Prisma add the
+column yourself (`alter table outbox_events add column tenant_id text`).
+
 ## Across services
 
 In a [system of services](./microservices.md#the-tenant-travels-too) the tenant goes with every

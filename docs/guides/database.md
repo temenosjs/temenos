@@ -227,6 +227,7 @@ model OutboxEvent {
   payload       Json
   requestId     String?   @map("request_id")
   userId        String?   @map("user_id")
+  tenantId      String?   @map("tenant_id")
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz()
   attempts      Int       @default(0)
   nextAttemptAt DateTime  @default(now()) @map("next_attempt_at") @db.Timestamptz()
@@ -286,7 +287,7 @@ your own SQL or Kysely's `Migrator`. For durable events and files, create the ta
 
 ```sql
 create table outbox_events (
-  id text primary key, name text not null, payload jsonb not null, request_id text, user_id text,
+  id text primary key, name text not null, payload jsonb not null, request_id text, user_id text, tenant_id text,
   created_at timestamptz not null default now(), attempts integer not null default 0,
   next_attempt_at timestamptz not null default now(), locked_until timestamptz,
   delivered_at timestamptz, failed_at timestamptz, last_error text, done jsonb not null default '[]'

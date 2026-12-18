@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { createApp, definePlugin, job, Queue, queue } from '../src'
+import { createApp, currentTenant, definePlugin, job, Queue, queue, tenantFromHeader } from '../src'
 import { requireContext } from '../src/context'
 import { TemenosConfigError } from '../src/errors/config-error'
 import type { QueueProvider } from '../src/plugins/contracts'
@@ -218,5 +218,90 @@ describe('jobs in tests', () => {
     await t.queue.run(reminder)
     expect(seen).toEqual(['l9'])
     await t.stop()
+  })
+
+  describe('the tenant it was added in (ADR-130)', () => {
+    const tenantApp = (
+      seen: Array<{ payload: unknown; tenant: string | null }>,
+      q?: ReturnType<typeof recordingQueue>,
+    ) => {
+      const fine = job(
+        'fine-reminder',
+        async (payload: unknown) => {
+          seen.push({ payload, tenant: currentTenant() })
+        },
+        { retry: { attempts: 1, backoff: 'fixed', delay: '10ms' } },
+      )
+      const base = createApp({ ...quiet, tenant: tenantFromHeader('x-tenant') })
+      return (q ? base.use(q.plugin) : base).use(fine).post('/run', async ({ body }) => {
+        await queue.add(fine, body)
+        return 'ok'
+      })
+    }
+    const post = (
+      app: { handle: (r: Request) => Promise<Response> },
+      body: unknown,
+      tenant?: string,
+    ) =>
+      app.handle(
+        new Request('http://localhost/run', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            ...(tenant ? { 'x-tenant': tenant } : {}),
+          },
+          body: JSON.stringify(body),
+        }),
+      )
+
+    it('runs from memory in the tenant, with the payload as given', async () => {
+      const seen: Array<{ payload: unknown; tenant: string | null }> = []
+      const app = tenantApp(seen)
+      await post(app, { fineId: 'f1' }, 'acme')
+      await post(app, { fineId: 'f2' })
+      await Bun.sleep(30)
+      expect(seen).toContainEqual({ payload: { fineId: 'f1' }, tenant: 'acme' })
+      expect(seen).toContainEqual({ payload: { fineId: 'f2' }, tenant: null })
+    })
+
+    it('a queue stores the tenant beside an object payload, and wraps any other payload', async () => {
+      const q = recordingQueue()
+      const seen: Array<{ payload: unknown; tenant: string | null }> = []
+      const app = tenantApp(seen, q)
+      await post(app, { fineId: 'f1' }, 'acme')
+      await post(app, ['f2', 'f3'], 'globex')
+      await post(app, { fineId: 'f4' })
+      const added = q.calls.filter((c) => c.op === 'add').map((c) => c.args[1])
+      expect(added).toEqual([
+        { fineId: 'f1', $temenosTenant: 'acme' },
+        { $temenosTenant: 'globex', $temenosPayload: ['f2', 'f3'] },
+        { fineId: 'f4' },
+      ])
+      const handler = q.handlers.get('fine-reminder') as (p: unknown) => Promise<void>
+      for (const stored of added) await handler(stored)
+      expect(seen).toEqual([
+        { payload: { fineId: 'f1' }, tenant: 'acme' },
+        { payload: ['f2', 'f3'], tenant: 'globex' },
+        { payload: { fineId: 'f4' }, tenant: null },
+      ])
+    })
+
+    it('t.queue shows the payload and the tenant, and runs the job in it', async () => {
+      const seen: Array<{ payload: unknown; tenant: string | null }> = []
+      const app = tenantApp(seen)
+      const t = testApp(app)
+      await post(app, { fineId: 'f1' }, 'acme')
+      expect(t.queue.scheduled('fine-reminder')).toEqual([
+        {
+          job: 'fine-reminder',
+          payload: { fineId: 'f1' },
+          options: expect.anything(),
+          tenantId: 'acme',
+        },
+      ])
+      await t.queue.run('fine-reminder')
+      expect(seen).toEqual([{ payload: { fineId: 'f1' }, tenant: 'acme' }])
+      await t.stop()
+    })
   })
 })

@@ -61,6 +61,52 @@ its own numbers: Prometheus scrapes each one.
 
 Not in `/metrics` yet: database pool and queue depth.
 
+## Dashboards and alerts
+
+The `temenos` package ships a Grafana dashboard and Prometheus alert rules for these metrics, made for
+the version you run:
+
+```bash
+ls node_modules/temenos/ops
+# grafana/temenos.json             the dashboard: requests, events and messages, process, AI
+# prometheus/temenos-alerts.yml    alert rules, grouped by scrape job (one alert per service)
+# prometheus/temenos-alerts.test.yml   their unit tests: promtool test rules temenos-alerts.test.yml
+```
+
+- **Dashboard.** In Grafana, Dashboards → New → Import, and upload `temenos.json`, or provision it from
+  a folder. Pick your Prometheus data source; the Service and Instance lists come from the scrape
+  jobs. Panels: requests per second, 5xx share, p50/p95/p99, slowest, busiest and failing routes,
+  in-flight requests per instance, published and handled messages, consumer and outbox lag, dead
+  letters, paused instances, memory, CPU, restarts and AI calls and tokens.
+- **Alerts.** Add the file to `rule_files:` in `prometheus.yml` (with the Prometheus Operator, put its
+  `groups` in a `PrometheusRule`). The rules:
+
+| Alert | Fires when | Severity |
+|---|---|---|
+| `TemenosHighErrorRate` | over 5% of a service's requests answer 5xx for 5 minutes | page |
+| `TemenosSlowRequests` | p95 over 1 s for 10 minutes | ticket |
+| `TemenosRequestsPilingUp` | over 200 requests in flight on one instance for 5 minutes | ticket |
+| `TemenosInstanceDown` | Prometheus cannot scrape an instance for 2 minutes | page |
+| `TemenosOutboxBacklog` | the oldest undelivered event is over 5 minutes old | page |
+| `TemenosConsumerLag` | messages on a topic wait over 5 minutes, for 10 minutes | ticket |
+| `TemenosDeadLetters` | a service has messages in its dead-letter queue | ticket |
+| `TemenosMessagesRetrying` | over 20% of a topic's deliveries are retried, for 10 minutes | ticket |
+| `TemenosMessagingPaused` | an instance stopped taking messages because its database does not answer | page |
+| `TemenosMemoryHigh` | resident memory over 1.5 GB for 15 minutes (set it near your limit) | ticket |
+| `TemenosRestarting` | an instance restarted 3 or more times in 30 minutes | ticket |
+
+The numbers are starting points: tune them to your traffic before they page anyone. Each alert's
+description says where to look first. Scrape every instance with a token when `/metrics` has one:
+
+```yaml
+scrape_configs:
+  - job_name: loans                # the Service list and the alerts group by this name
+    authorization: { credentials_file: /run/secrets/metrics_token }
+    static_configs: [{ targets: ['loans-1:3000', 'loans-2:3000'] }]
+```
+
+To see them working before production, follow [Load and chaos testing](./load-testing.md).
+
 ## Your own metrics
 
 Count what matters to your app next to the request figures: loans opened, fines paid, books on

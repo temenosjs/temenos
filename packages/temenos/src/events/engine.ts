@@ -91,7 +91,7 @@ interface Delivery {
 /** Runs every listener of an event that has not handled it yet, each isolated from the others. */
 async function runListeners(
   registry: Registry,
-  entry: Pick<PendingEvent, 'id' | 'name' | 'payload' | 'requestId' | 'userId'>,
+  entry: Pick<PendingEvent, 'id' | 'name' | 'payload' | 'requestId' | 'userId' | 'tenantId'>,
   alreadyDone: readonly string[],
 ): Promise<Delivery> {
   const listeners = eventsOf(registry).listeners.get(entry.name) ?? []

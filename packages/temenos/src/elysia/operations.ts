@@ -6,6 +6,7 @@ import { renderBrokerMetrics } from '../events/broker'
 import { renderAppMetrics } from '../metrics'
 import { checkHealth, type Registry } from '../plugins/registry'
 import { createMetrics } from './metrics'
+import { responseStatus } from './response-status'
 
 const digest = (value: string) => createHash('sha256').update(value).digest()
 
@@ -87,10 +88,11 @@ export function operations<const App extends AnyElysia>(
         metrics.started()
       })
       .onAfterResponse({ as: 'global' }, (ctx) => {
-        const { request, route, set } = ctx as unknown as {
+        const { request, route, set, responseValue } = ctx as unknown as {
           request: Request
           route?: string
           set: { status?: number | string }
+          responseValue: unknown
         }
         const started = starts.get(request)
         starts.delete(request)
@@ -100,7 +102,7 @@ export function operations<const App extends AnyElysia>(
           metrics.ignored()
           return
         }
-        const status = Number(set.status ?? 200)
+        const status = responseStatus(set, responseValue)
         metrics.finished(
           request.method,
           label,

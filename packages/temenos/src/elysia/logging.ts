@@ -2,6 +2,7 @@ import type { AnyElysia } from 'elysia'
 import { getContext } from '../context'
 import { bindLogger } from '../logger'
 import type { Logger } from '../logger/logger'
+import { responseStatus } from './response-status'
 import { markSync } from './sync-hook'
 import { didTimeOut, onRequestTimeout } from './timeout'
 
@@ -97,14 +98,15 @@ export function requestLogging<const App extends AnyElysia>(
   app.onRequest(onRequest as never)
   markSync(app, 'request', onRequest)
   return app.onAfterResponse({ as: 'global' }, (ctx) => {
-    const { request, route, set, params } = ctx as unknown as {
+    const { request, route, set, responseValue, params } = ctx as unknown as {
       request: Request
       route?: string
       set: { status?: number | string }
+      responseValue: unknown
       params?: Record<string, string>
     }
     if (didTimeOut(request)) return // already logged as 408 when it was cut short
-    const status = Number(set.status ?? 200)
+    const status = responseStatus(set, responseValue)
     const started = starts.get(request)
     const level =
       status >= 500 ? 'error' : status < 400 && route && quiet.has(route) ? 'debug' : 'info'

@@ -15,7 +15,7 @@ import {
   Database,
   ErrorTracker,
 } from '../plugins/contracts'
-import { getProvider, type Registry, warnOnce } from '../plugins/registry'
+import { getProvider, type Registry, warnOnce, withinTime } from '../plugins/registry'
 import { runBound } from '../plugins/run-bound'
 import {
   MESSAGE_TENANT_HEADER,
@@ -26,6 +26,7 @@ import {
   verifyMessageTenant,
   verifyMessageUser,
 } from '../services/token'
+import { formatBytes } from '../size'
 import { TENANT_ID } from '../tenant/validate'
 import { injectTrace, traced } from '../tracing'
 import { eventsOf, type Listener, startRelay } from './engine'
@@ -348,6 +349,7 @@ export function brokerEntry(
       ? signMessageTenant(message.id, context.tenantId, tenantSecret)
       : context.tenantId
   }
+  checkMessageSize(registry, definition, message)
   return {
     id: message.id,
     name: PUBLISH_EVENT,
@@ -355,6 +357,23 @@ export function brokerEntry(
     requestId: message.requestId,
     userId: message.actor,
   }
+}
+
+/**
+ * Refuses a message larger than `service.maxMessageSize` when it is emitted (ADR-130): a broker
+ * refuses it on every try, so in the outbox it would hold back the messages after it for ever.
+ */
+function checkMessageSize(registry: Registry, definition: EventDefinition, message: BrokerMessage) {
+  const limit = getAppConfig(registry.app).service.maxMessageSize
+  // a string's UTF-16 length is a lower bound of its UTF-8 bytes; measure exactly only near the limit
+  const text = JSON.stringify(message)
+  if (text.length * 3 <= limit) return
+  const size = Buffer.byteLength(text)
+  if (size <= limit) return
+  const kind = (definition as { kind?: string }).kind === 'command' ? 'send' : 'emit'
+  throw new TemenosConfigError(
+    `${kind}(${definition.name}): the message is ${formatBytes(size)}, over the ${formatBytes(limit)} a message to the broker may be (createApp({ service: { maxMessageSize } })). Send ids and let consumers read the rest, or put large data in storage and send its key.`,
+  )
 }
 
 /** The versioned event or command this app listens to on `topic`, if any. */
@@ -573,6 +592,29 @@ const escapeLabel = (value: string) =>
 const ageSeconds = (oldestAt: Date | null) =>
   oldestAt ? Math.max(0, (Date.now() - oldestAt.getTime()) / 1000).toFixed(3) : '0'
 
+/** Figures `/metrics` could not read on its last try, per app: warned about once, not every scrape. */
+const unreadableFigures = new WeakMap<Registry, Set<string>>()
+
+function unreadable(registry: Registry, figure: string, error: unknown): void {
+  let failing = unreadableFigures.get(registry)
+  if (!failing) {
+    failing = new Set()
+    unreadableFigures.set(registry, failing)
+  }
+  if (failing.has(figure)) return
+  failing.add(figure)
+  registry.logger.warn(`/metrics leaves out ${figure} until it can be read again`, { err: error })
+}
+
+function readable(registry: Registry, figure: string): void {
+  if (unreadableFigures.get(registry)?.delete(figure)) {
+    registry.logger.info(`/metrics reads ${figure} again`)
+  }
+}
+
+/** How long `/metrics` waits for one figure from the database or the broker (ADR-130). */
+export const METRICS_READ_TIMEOUT_MS = 2_000
+
 /**
  * The messaging lines of `/metrics`: the outbox backlog (when the database offers it), and with a
  * broker, messages published and handled (by outcome) by this instance, this service's consumer
@@ -581,9 +623,41 @@ const ageSeconds = (oldestAt: Date | null) =>
 export async function renderBrokerMetrics(registry: Registry): Promise<string> {
   const out: string[] = []
   const outbox = getProvider(registry, Database)?.outbox
-  if (outbox?.backlog) {
+  const provider = brokerOf(registry)
+  const name = getAppConfig(registry.app).service.name
+  const state = brokerStateOf(registry)
+  // every figure read from the database or the broker is asked for at once, each within a time limit:
+  // a database that hangs leaves its lines out instead of hanging the scrape (ADR-130)
+  const read = <T>(work: () => Promise<T> | undefined, what: string) =>
+    withinTime(Promise.resolve().then(work), METRICS_READ_TIMEOUT_MS, what)
+  const outboxBacklog = outbox?.backlog
+    ? read(() => outbox.backlog?.(), 'the outbox backlog')
+    : undefined
+  const consumerBacklogs =
+    provider && name && provider.backlog
+      ? [...state.definitions.values()].map((definition) => {
+          const topic = topicOf(definition)
+          return {
+            topic,
+            backlog: read(() => provider.backlog?.({ topic, group: name }), 'the consumer backlog'),
+          }
+        })
+      : undefined
+  const deadLetters =
+    provider && name
+      ? read(() => provider.deadLetters.count({ group: name }), 'the dead-letter count')
+      : undefined
+  // none of them may reject unhandled while another is awaited
+  for (const work of [
+    outboxBacklog,
+    deadLetters,
+    ...(consumerBacklogs ?? []).map((c) => c.backlog),
+  ])
+    work?.catch(() => undefined)
+  if (outboxBacklog) {
     try {
-      const backlog = await outbox.backlog()
+      const backlog = (await outboxBacklog) as { pending: number; oldestAt: Date | null }
+      readable(registry, 'the outbox backlog')
       out.push('# HELP temenos_outbox_pending Events and messages stored and not delivered yet.')
       out.push('# TYPE temenos_outbox_pending gauge')
       out.push(`temenos_outbox_pending ${backlog.pending}`)
@@ -593,12 +667,10 @@ export async function renderBrokerMetrics(registry: Registry): Promise<string> {
       out.push('# TYPE temenos_outbox_lag_seconds gauge')
       out.push(`temenos_outbox_lag_seconds ${ageSeconds(backlog.oldestAt)}`)
     } catch (error) {
-      registry.logger.warn('could not read the outbox backlog for /metrics', { err: error })
+      unreadable(registry, 'the outbox backlog', error)
     }
   }
-  const provider = brokerOf(registry)
   if (!provider) return out.length > 0 ? `${out.join('\n')}\n` : ''
-  const state = brokerStateOf(registry)
   out.push(
     '# HELP temenos_messages_in_progress Messages this instance is handling now (at most its concurrency).',
   )
@@ -623,23 +695,19 @@ export async function renderBrokerMetrics(registry: Registry): Promise<string> {
       `temenos_messages_handled_total{topic="${escapeLabel(topic)}",outcome="${outcome}"} ${n}`,
     )
   }
-  const name = getAppConfig(registry.app).service.name
-  if (name && provider.backlog) {
+  if (consumerBacklogs) {
     const pending: string[] = []
     const lag: string[] = []
-    for (const definition of state.definitions.values()) {
-      const topic = topicOf(definition)
+    for (const { topic, backlog: reading } of consumerBacklogs) {
       try {
-        const backlog = await provider.backlog({ topic, group: name })
+        const backlog = (await reading) as { pending: number; oldestAt: Date | null }
+        readable(registry, `the consumer backlog of ${topic}`)
         pending.push(`temenos_consumer_pending{topic="${escapeLabel(topic)}"} ${backlog.pending}`)
         lag.push(
           `temenos_consumer_lag_seconds{topic="${escapeLabel(topic)}"} ${ageSeconds(backlog.oldestAt)}`,
         )
       } catch (error) {
-        registry.logger.warn('could not read the consumer backlog for /metrics', {
-          topic,
-          err: error,
-        })
+        unreadable(registry, `the consumer backlog of ${topic}`, error)
       }
     }
     out.push(
@@ -653,14 +721,15 @@ export async function renderBrokerMetrics(registry: Registry): Promise<string> {
     out.push('# TYPE temenos_consumer_lag_seconds gauge')
     out.push(...lag)
   }
-  if (name) {
+  if (name && deadLetters) {
     try {
-      const dead = await provider.deadLetters.count({ group: name })
+      const dead = await deadLetters
+      readable(registry, 'the dead-letter count')
       out.push('# HELP temenos_dead_letters Messages of this service in the dead-letter queue.')
       out.push('# TYPE temenos_dead_letters gauge')
       out.push(`temenos_dead_letters{service="${escapeLabel(name)}"} ${dead}`)
     } catch (error) {
-      registry.logger.warn('could not count the dead letters for /metrics', { err: error })
+      unreadable(registry, 'the dead-letter count', error)
     }
   }
   return `${out.join('\n')}\n`

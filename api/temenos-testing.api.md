@@ -210,6 +210,7 @@ export interface QueuedJob {
     readonly options: Parameters<QueueProvider['add']>[2];
     // (undocumented)
     readonly payload: unknown;
+    readonly tenantId?: string;
 }
 
 // @public (undocumented)

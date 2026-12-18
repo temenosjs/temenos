@@ -178,22 +178,46 @@ export async function stopPlugins(registry: Registry): Promise<void> {
 }
 
 /** Runs every plugin health check. A check that throws or returns `false` is unhealthy. */
+/** How long one plugin's health check may take before `/ready` counts it as failing (ADR-130). */
+export const HEALTH_TIMEOUT_MS = 2_000
+
+/**
+ * Settles with `work`, or rejects after `ms` with a message naming `what`. Used where a dependency
+ * that hangs (a paused database answers nothing) must not hang the caller with it.
+ */
+export function withinTime<T>(work: Promise<T>, ms: number, what: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${what} did not answer within ${ms} ms`)), ms)
+    timer.unref?.()
+  })
+  return Promise.race([work, late]).finally(() => clearTimeout(timer))
+}
+
+/**
+ * Runs every started plugin's health check at once, each within `HEALTH_TIMEOUT_MS`: a check that
+ * hangs counts as failing, so `/ready` answers 503 quickly instead of hanging with it.
+ */
 export async function checkHealth(
   registry: Registry,
 ): Promise<{ plugin: string; ok: boolean; error?: string }[]> {
-  const results: { plugin: string; ok: boolean; error?: string }[] = []
-  for (const record of registry.started) {
-    if (!record.health) continue
-    try {
-      const outcome = await record.health()
-      results.push({ plugin: record.name, ok: outcome !== false })
-    } catch (error) {
-      results.push({
-        plugin: record.name,
-        ok: false,
-        error: error instanceof Error ? error.message : String(error),
-      })
-    }
-  }
-  return results
+  const records = registry.started.filter((record) => record.health)
+  return Promise.all(
+    records.map(async (record) => {
+      try {
+        const outcome = await withinTime(
+          Promise.resolve().then(() => record.health?.()),
+          HEALTH_TIMEOUT_MS,
+          'the health check',
+        )
+        return { plugin: record.name, ok: outcome !== false }
+      } catch (error) {
+        return {
+          plugin: record.name,
+          ok: false,
+          error: error instanceof Error ? error.message : String(error),
+        }
+      }
+    }),
+  )
 }

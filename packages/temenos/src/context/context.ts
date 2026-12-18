@@ -24,6 +24,8 @@ export interface PendingEvent {
   readonly payload: unknown
   readonly requestId: string | null
   readonly userId: string | null
+  /** The tenant it was emitted in: its listeners run in that tenant (ADR-130). */
+  readonly tenantId?: string | null
 }
 
 /** Everything that flows with one request (or one job run) without being passed around. */

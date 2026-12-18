@@ -351,6 +351,17 @@ the database every 2 seconds, and takes messages again once it answers. The mess
 outage is delivered again later. A listener that fails while the database answers is retried and
 dead-lettered as before.
 
+### How large a message may be
+
+A message to the broker may be at most 1 MB, headers included, the default limit of most brokers. A
+larger `emit` or `send` throws at once, so the request fails instead of leaving a message in the
+outbox that the broker refuses on every try. Send ids and let consumers read the rest, or put large
+data in [storage](./storage.md) and send its key. Change the limit with your broker's:
+
+```ts
+createApp({ service: { name: 'catalog', maxMessageSize: '256kb' } })   // SQS's limit, for example
+```
+
 ### Dead letters
 
 ```bash
@@ -370,6 +381,9 @@ With `ops: { metrics: true }`, `/metrics` reports:
 | `temenos_dead_letters{service}` | Messages this service gave up on: alert when above zero |
 | `temenos_messages_in_progress` | Messages this instance is handling now: at its `concurrency` for long means it is the bottleneck |
 | `temenos_messaging_paused` | `1` while this instance takes no messages because its database does not answer |
+
+[Dashboards and alerts](./operations.md#dashboards-and-alerts) has a ready-made Grafana dashboard and
+Prometheus alert rules for these.
 
 Each handled message also logs one line, `message handled`, with its topic, id, sending service,
 attempt and duration, so `tmn dev --all` shows the flow across services. A message still being
