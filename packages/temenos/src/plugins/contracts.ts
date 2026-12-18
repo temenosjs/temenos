@@ -373,8 +373,18 @@ export interface AuthSession {
    * read it — it is here so a provider can return its natural shape without casting.
    */
   readonly session?: unknown
+  /**
+   * The tenant this credential belongs to, such as the workspace of an API key. The request then
+   * works for that tenant, and a request whose own tenant (`createApp({ tenant })`) is another one
+   * is refused with `403 TENANT_MISMATCH` (ADR-131).
+   */
+  readonly tenant?: string | null
 }
 
+/**
+ * How an app logs people in (DESIGN §12). An app may install several: they are asked in the order
+ * they were added, and the first that knows the request answers (ADR-131).
+ */
 export interface AuthProvider {
   /** The session of this request, or `null` when nobody is logged in. */
   getSession(request: Request): Promise<AuthSession | null> | AuthSession | null
@@ -385,6 +395,13 @@ export interface AuthProvider {
   roles?(user: AuthUser): readonly string[]
   /** `true` when the session lives in a cookie, which turns on the CSRF checks. */
   cookieBased?: boolean
+  /**
+   * `true` when this request carries this provider's own kind of credential (an API key with its
+   * prefix). With several providers, the first one that claims a request answers alone, even with
+   * `null`, so a bad key is refused rather than passed to the next provider. Providers without
+   * `claims` are asked in order after that, until one finds a session.
+   */
+  claims?(request: Request): boolean
 }
 
 /** Values a span can carry: text, numbers and booleans. */

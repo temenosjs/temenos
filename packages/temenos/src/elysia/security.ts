@@ -2,6 +2,7 @@ import type { AnyElysia } from 'elysia'
 import type { AppConfig } from '../app/config'
 import { getAuthProvider } from '../auth/provider'
 import { ForbiddenException } from '../errors'
+import { answersWithCookie } from '../plugins/auth-chain'
 import { isUpgrade, routeMethod } from './route-method'
 
 const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
@@ -95,7 +96,8 @@ export function securityDefaults<const App extends AnyElysia>(app: App, config: 
     if (!UNSAFE.has(request.method) && !isUpgrade(request)) return
     // no cookie, no ambient login to ride: a bearer-token client is not a CSRF target
     if (!request.headers.has('cookie')) return
-    if (!getAuthProvider(app)?.cookieBased) return
+    const provider = getAuthProvider(app)
+    if (!provider || !answersWithCookie(provider, request)) return
 
     const method = routeMethod(request)
     const key = `${method} ${route}`

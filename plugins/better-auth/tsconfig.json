@@ -3,6 +3,7 @@
   "compilerOptions": {
     "declaration": false,
     "paths": {
+      "@temenosjs/api-keys": ["../api-keys/src/index.ts"],
       "temenos": ["../../packages/temenos/src/index.ts"],
       "temenos/testing": ["../../packages/temenos/src/testing/index.ts"],
       "temenos/testing/contracts": ["../../packages/temenos/src/testing/contracts/index.ts"]

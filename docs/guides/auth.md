@@ -212,9 +212,63 @@ An unknown, revoked or expired key is `401`, and a key that does not start with 
 are not cookies, so the CSRF checks stay off. There is one lookup per request: put a short cache in
 front of `findApiKey` if that matters for you.
 
-**One Auth provider per app.** `@temenosjs/oauth`, `@temenosjs/api-keys`, Better Auth and JWT each provide
-the same contract, so an app that wants browsers (OAuth) and machines (API keys) at once cannot yet
-install both; write a small provider of your own that tries the cookie and then the key.
+### Test and live keys, workspaces, scopes
+
+```ts
+app.use(
+  apiKeys({
+    prefix: ['sk_live', 'sk_test'],
+    // told which prefix matched, so test and live keys can be told apart
+    find: async (hash, { prefix }) => {
+      const row = await apiKeyService.findByHash(hash)
+      if (!row || row.environment !== (prefix === 'sk_live' ? 'live' : 'test')) return null
+      return {
+        user: { id: row.ownerId, role: row.role },
+        id: row.id,
+        tenant: row.workspaceId, // the request works for it; another workspace is 403
+        scopes: row.scopes, // ['pages:read', 'pages:write']
+        data: { environment: row.environment },
+      }
+    },
+  }),
+)
+```
+
+- **The key reaches the request.** `currentApiKey()` in a handler and `apiKeyOf(user)` in a guard give
+  `{ prefix, id, tenant, scopes, data }`, or `null` for a user who signed in another way. Type `data`
+  with `apiKeys<{ environment: 'test' | 'live' }>({ … })` and `currentApiKey<…>()`.
+- **Scopes.** `guard: requireScope('pages:write')` refuses a key without every listed scope with
+  `403 MISSING_SCOPE`. Scopes limit keys: a person signed in through the browser passes, and `role`
+  still applies to them.
+- **Tenant.** A key with a `tenant` makes that the request's tenant (`currentTenant()`). With
+  `createApp({ tenant: tenantFromPath('/v1/workspaces') })`, a request for another workspace is
+  `403 TENANT_MISMATCH` before any guard or handler runs.
+- The longest prefix wins, so `sk_test_…` matches `sk_test`, not `sk`. Keys are made with
+  `generateApiKey('sk_live')`.
+
+## Several ways to sign in
+
+An app may install more than one Auth provider: people sign in through Better Auth (or OAuth) in the
+browser, scripts call with API keys, and the same routes, `role`, `guard` and `currentUser()` serve both.
+
+```ts
+export const app = createApp({ tenant: tenantFromPath('/v1/workspaces') })
+  .use(betterAuth(auth))
+  .use(apiKeys({ find: findApiKey, prefix: ['sk_live', 'sk_test'] }))
+  .use(pageRoutes)
+```
+
+- A request with an API key (`Authorization: Bearer sk_…` with one of the prefixes, or any `X-API-Key`)
+  is answered by `@temenosjs/api-keys` alone. An unknown or revoked key is `401`, even when a valid
+  session cookie comes with it.
+- Every other request goes to the providers that do not claim a credential (Better Auth, OAuth, JWT),
+  in the order you added them; the first that finds a session wins.
+- Roles come from the provider that found the user. The CSRF checks apply to cookie logins, not to a
+  request an API key answers.
+- `tmn add` adds a second auth plugin beside the first.
+
+A provider of your own joins in the same way; give it `claims(request)` when it has a credential of its
+own to recognise.
 
 ## Common errors
 
@@ -230,6 +284,8 @@ install both; write a small provider of your own that tries the cookie and then 
 | `oauth(): google needs GOOGLE_CLIENT_ID…` | A provider has no credentials | Set both variables, or pass `clientId` and `clientSecret` |
 | Google says `redirect_uri_mismatch` | The callback is not registered, or the base URL differs | Register `<base URL>/auth/google/callback`; set `baseUrl` or `APP_URL` behind a proxy |
 | `jwt() needs a secret or a jwks url` | Neither was given | `secret` for your own tokens, `jwks` for an identity provider |
+| `403 TENANT_MISMATCH` | The API key belongs to another workspace than the path's | Use a key of that workspace |
+| `401` with a valid cookie and an API key | The key decides alone when one is sent | Drop the key header, or send a valid key |
 
 ## Related
 

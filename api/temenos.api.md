@@ -161,8 +161,9 @@ export interface AlsoAs<Payload, Old extends TSchema = TSchema> {
 // @public (undocumented)
 export const Auth: Contract<"Auth", AuthProvider>;
 
-// @public (undocumented)
+// @public
 export interface AuthProvider {
+    claims?(request: Request): boolean;
     cookieBased?: boolean;
     getSession(request: Request): Promise<AuthSession | null> | AuthSession | null;
     roles?(user: AuthUser): readonly string[];
@@ -171,6 +172,7 @@ export interface AuthProvider {
 // @public
 export interface AuthSession {
     readonly session?: unknown;
+    readonly tenant?: string | null;
     // (undocumented)
     readonly user: AuthUser;
 }

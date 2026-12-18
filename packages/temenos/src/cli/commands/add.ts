@@ -170,7 +170,9 @@ async function planAdd(ctx: CommandContext, spec: PluginSpec): Promise<PluginPla
       'NEEDS_POSTGRES',
       `pg-boss keeps its jobs in Postgres, and this app uses ${dialect}. Use 'tmn add bullmq' (Redis) instead.`,
     )
-  const taken = wired.find((w) => w.provides === spec.provides)
+  // an app may sign people in more than one way (ADR-131): Auth providers join each other
+  const taken =
+    spec.provides === 'Auth' ? undefined : wired.find((w) => w.provides === spec.provides)
   if (taken)
     throw new CliError(
       'CONFLICT',

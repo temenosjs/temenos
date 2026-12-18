@@ -2,7 +2,8 @@ import type { AnyElysia } from 'elysia'
 import { getContext, type RequestContext, rootContext } from '../context'
 import { TemenosConfigError } from '../errors/config-error'
 import type { Logger } from '../logger/logger'
-import type { Contract, ImplementationOf } from './contracts'
+import { chainAuthProviders } from './auth-chain'
+import type { AuthProvider, Contract, ImplementationOf } from './contracts'
 
 /** What the registry keeps about one plugin. */
 export interface PluginRecord {
@@ -17,6 +18,8 @@ export interface Registry {
   app: AnyElysia
   logger: Logger
   readonly providers: Map<string, { plugin: string; implementation: unknown }>
+  /** Contracts that take several providers (`Auth`): each plugin's own, in the order they came. */
+  readonly providerLists: Map<string, Map<string, unknown>>
   /** Implementations that win over plugin providers (`temenos/testing`). */
   readonly overrides: Map<string, unknown>
   /** Started plugins in start order. */
@@ -104,6 +107,7 @@ export function createRegistry(app: AnyElysia, logger: Logger): Registry {
     app,
     logger,
     providers: new Map(),
+    providerLists: new Map(),
     overrides: new Map(),
     started: [],
     pluginNames: new Map(),
@@ -138,13 +142,33 @@ export function currentRegistry(): Registry | undefined {
   return (getContext() as Bound | undefined)?.[REGISTRY]
 }
 
-/** Registers the implementation of a contract. Only one provider per contract. */
+/**
+ * Contracts that take several providers, and how they are made into one. `Auth` alone (ADR-131):
+ * an app signs browsers in with a cookie and scripts with API keys.
+ */
+const COMBINED: Record<string, (implementations: unknown[]) => unknown> = {
+  Auth: (list) => chainAuthProviders(list as AuthProvider[]),
+}
+
+/** Registers the implementation of a contract. One provider per contract, except `Auth`. */
 export function provide<C extends Contract>(
   registry: Registry,
   plugin: string,
   contract: C,
   implementation: ImplementationOf<C>,
 ): void {
+  const combine = COMBINED[contract.name]
+  if (combine) {
+    const list = registry.providerLists.get(contract.name) ?? new Map<string, unknown>()
+    registry.providerLists.set(contract.name, list)
+    list.set(plugin, implementation) // a plugin that starts again replaces its own
+    const all = [...list.values()]
+    registry.providers.set(contract.name, {
+      plugin: [...list.keys()].join(', '),
+      implementation: all.length === 1 ? all[0] : combine(all),
+    })
+    return
+  }
   const existing = registry.providers.get(contract.name)
   if (existing && existing.plugin !== plugin) {
     throw new TemenosConfigError(
