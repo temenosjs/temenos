@@ -67,6 +67,26 @@ jobs:
           name: docs-site
           path: docs/.vitepress/dist
           retention-days: 14
+  k8s:
+    # the Kubernetes and Helm output of `tmn gen infra` deployed on a real kind cluster: a system of
+    # three services from the packed packages, built with the generated build.sh, deployed with each
+    # generated deploy.sh; checks rollouts, readiness, migrations, NetworkPolicies, /metrics, a Helm
+    # upgrade under traffic and a failed migration; see scripts/k8s-smoke.sh
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Install kind
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSLo "$RUNNER_TEMP/bin/kind" https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-linux-amd64
+          chmod +x "$RUNNER_TEMP/bin/kind"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          export PATH="$RUNNER_TEMP/bin:$PATH"
+          kind version && kubectl version --client && helm version
+      - run: bun run k8s:smoke
   elysia-canary:
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
