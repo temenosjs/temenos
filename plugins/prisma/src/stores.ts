@@ -1,4 +1,10 @@
-import type { FileRecord, FilesStore, OutboxEntry, OutboxStore } from 'temenos'
+import {
+  type FileRecord,
+  type FilesStore,
+  logger,
+  type OutboxEntry,
+  type OutboxStore,
+} from 'temenos'
 
 /** The raw-query methods the stores need; a Prisma client and a transaction handle both have them. */
 export interface RawExecutor {
@@ -25,8 +31,30 @@ const json = (value: unknown): unknown => (typeof value === 'string' ? JSON.pars
  */
 export function outboxStore(db: RawExecutor, table: string): OutboxStore {
   const t = quoteTable(table)
+  const tenants = tenantColumn(table, async (tx) => {
+    const rows = await ((tx as RawExecutor | undefined) ?? db).$queryRawUnsafe<unknown[]>(
+      `select 1 as found from information_schema.columns
+       where table_name = $1 and column_name = 'tenant_id'
+         and table_schema = any(current_schemas(false)) limit 1`,
+      table,
+    )
+    return rows.length > 0
+  })
   return {
     async write(tx, entry) {
+      if (entry.tenantId && (await tenants(tx, true))) {
+        await ((tx as RawExecutor | undefined) ?? db).$executeRawUnsafe(
+          `insert into ${t} (id, name, payload, request_id, user_id, tenant_id)
+           values ($1, $2, $3::text::jsonb, $4, $5, $6)`,
+          entry.id,
+          entry.name,
+          JSON.stringify(entry.payload),
+          entry.requestId,
+          entry.userId,
+          entry.tenantId,
+        )
+        return
+      }
       await ((tx as RawExecutor | undefined) ?? db).$executeRawUnsafe(
         `insert into ${t} (id, name, payload, request_id, user_id)
          values ($1, $2, $3::text::jsonb, $4, $5)`,
@@ -39,6 +67,7 @@ export function outboxStore(db: RawExecutor, table: string): OutboxStore {
     },
     async claim({ names, limit, leaseMs, ids }) {
       if (names.length === 0) return []
+      const tenant = (await tenants()) ? ', tenant_id' : ''
       const values: unknown[] = [leaseMs / 1000, limit]
       const placeholders = (list: readonly string[]) =>
         list.map((item) => `$${values.push(item)}`).join(', ')
@@ -57,7 +86,7 @@ export function outboxStore(db: RawExecutor, table: string): OutboxStore {
            limit $2
            for update skip locked
          )
-         returning id, name, payload, request_id, user_id, attempts, done`,
+         returning id, name, payload, request_id, user_id, attempts, done${tenant}`,
         ...values,
       )
       return rows.map(
@@ -67,6 +96,7 @@ export function outboxStore(db: RawExecutor, table: string): OutboxStore {
           payload: json(r.payload),
           requestId: (r.request_id as string | null) ?? null,
           userId: (r.user_id as string | null) ?? null,
+          tenantId: (r.tenant_id as string | null | undefined) ?? null,
           attempts: Number(r.attempts),
           done: json(r.done) as string[],
         }),
@@ -137,5 +167,28 @@ export function filesStore(db: RawExecutor, table: string): FilesStore {
       )
       return rows.map((r) => r.key)
     },
+  }
+}
+
+/** Whether the outbox table has the `tenant_id` column (ADR-130), asked once on the caller's connection. */
+function tenantColumn(
+  table: string,
+  ask: (tx?: unknown) => Promise<boolean>,
+): (tx?: unknown, dropping?: boolean) => Promise<boolean> {
+  let answer: Promise<boolean> | undefined
+  let warned = false
+  return async (tx, dropping = false) => {
+    answer ??= ask(tx).catch((error: unknown) => {
+      answer = undefined
+      throw error
+    })
+    const found = await answer
+    if (!found && dropping && !warned) {
+      warned = true
+      logger.warn(
+        `the outbox table '${table}' has no tenant_id column, so events are delivered with no tenant. Add it: alter table ${table} add column tenant_id text`,
+      )
+    }
+    return found
   }
 }

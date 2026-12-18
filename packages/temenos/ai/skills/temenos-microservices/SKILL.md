@@ -48,6 +48,8 @@ service. Say so before splitting.
   a contract's payload to pass it along, and do not resolve it again in a service behind the gateway.
 - A flood of messages is limited per instance by `service: { concurrency }` (default 5): raise it
   with the database pool, never above it. A call inside a request gets only the request's time left.
+- A message to the broker may be at most 1 MB (`service: { maxMessageSize }`); a larger `emit`
+  throws. Send ids, not documents; put large data in storage and send its key.
 - Personal data in a contract: `t.String({ encrypt: true })` or `{ pii: true }`.
 - Data moves between databases are planned and run by a person, never by you: `tmn extract`
   writes the plan in `EXTRACTED.md`; show it to the user.
@@ -72,7 +74,7 @@ service. Say so before splitting.
   service with one log; `--grep <requestId>` follows one request, its saga steps, commands and
   events included, through every service). Run `tmn` commands such as
   `tmn sagas list` inside a service folder: they get the system's `.env` there.
-- Inspect: `tmn dlq list`, `tmn sagas list`, `/metrics` of each service (`temenos_messaging_paused`
+- Inspect: `tmn dlq list`, `tmn sagas list`, the shipped Grafana dashboard and alerts (`node_modules/temenos/ops/`), `/metrics` of each service (`temenos_messaging_paused`
   is 1 while a service waits for its database).
 - Build: `tmn build --all` (or `--binary`).
 - Compose: `tmn gen infra --target compose` writes `infra/compose.yml` (each service, its

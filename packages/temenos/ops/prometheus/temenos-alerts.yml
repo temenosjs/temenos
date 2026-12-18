@@ -1,0 +1,119 @@
+# Prometheus alert rules for Temenos apps and services (ADR-130).
+#
+# Load this file in Prometheus (`rule_files:`) or, with the Prometheus Operator, wrap the `groups`
+# in a PrometheusRule. Every rule groups by `job`, the scrape job of one app or service, so one alert
+# fires per service, not per instance. Thresholds are starting points: tune `for:` and the numbers to
+# your own traffic before you page anyone with them.
+#
+# The metrics come from GET /metrics (createApp({ ops: { metrics: true } })).
+groups:
+  - name: temenos-http
+    rules:
+      - alert: TemenosHighErrorRate
+        expr: |
+          sum by (job) (rate(http_requests_total{status=~"5.."}[5m]))
+            / sum by (job) (rate(http_requests_total[5m])) > 0.05
+          and sum by (job) (rate(http_requests_total[5m])) > 0.1
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $labels.job }}: more than 5% of requests fail with a 5xx"
+          description: "{{ $value | humanizePercentage }} of requests to {{ $labels.job }} answered 5xx over the last 5 minutes. Check its logs for 'request failed' and the error tracker."
+
+      - alert: TemenosSlowRequests
+        expr: |
+          histogram_quantile(0.95, sum by (job, le) (rate(http_request_duration_seconds_bucket[5m]))) > 1
+          and sum by (job) (rate(http_request_duration_seconds_count[5m])) > 0.1
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $labels.job }}: p95 request time over 1 s"
+          description: "95% of requests to {{ $labels.job }} take up to {{ $value | humanizeDuration }}. Look for a slow route on the dashboard, a slow database or a service it calls."
+
+      - alert: TemenosRequestsPilingUp
+        expr: max by (job) (http_requests_in_flight) > 200
+        for: 5m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $labels.job }}: over 200 requests in flight on one instance"
+          description: "Requests arrive faster than {{ $labels.job }} answers them. Add instances, or find what it waits on (database pool, a slow service)."
+
+      - alert: TemenosInstanceDown
+        expr: up == 0
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $labels.job }} on {{ $labels.instance }} does not answer /metrics"
+          description: "Prometheus cannot scrape {{ $labels.instance }}. It may have crashed, or /metrics needs a token Prometheus does not send (METRICS_TOKEN)."
+
+  - name: temenos-messaging
+    rules:
+      - alert: TemenosOutboxBacklog
+        expr: max by (job) (temenos_outbox_lag_seconds) > 300
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $labels.job }}: events wait over 5 minutes in the outbox"
+          description: "The oldest event not delivered by {{ $labels.job }} is {{ $value | humanizeDuration }} old. The broker may be down, or a listener keeps failing (logs: 'event listener failed')."
+
+      - alert: TemenosConsumerLag
+        expr: max by (job, topic) (temenos_consumer_lag_seconds) > 300
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $labels.job }}: messages on {{ $labels.topic }} wait over 5 minutes"
+          description: "{{ $labels.job }} falls behind on {{ $labels.topic }} ({{ $value | humanizeDuration }}). Add instances, raise service.concurrency with the database pool, or look for a slow handler."
+
+      - alert: TemenosDeadLetters
+        expr: max by (job, service) (temenos_dead_letters) > 0
+        for: 1m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $labels.service }}: {{ $value }} messages in the dead-letter queue"
+          description: "Messages that failed every retry wait in {{ $labels.service }}'s dead-letter queue. Read them with `tmn dlq list`, fix the cause, then `tmn dlq retry`."
+
+      - alert: TemenosMessagesRetrying
+        expr: |
+          sum by (job, topic) (rate(temenos_messages_handled_total{outcome="retry"}[10m]))
+            / sum by (job, topic) (rate(temenos_messages_handled_total[10m])) > 0.2
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $labels.job }}: over 20% of {{ $labels.topic }} messages are retried"
+          description: "A handler of {{ $labels.topic }} in {{ $labels.job }} keeps failing. Its logs say why; messages go to the dead-letter queue once their retries run out."
+
+      - alert: TemenosMessagingPaused
+        expr: max by (job, instance) (temenos_messaging_paused) == 1
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $labels.job }} on {{ $labels.instance }} stopped taking messages: its database does not answer"
+          description: "Messages wait on the broker until the database answers again; nothing is lost. Check the database and the instance's connection to it."
+
+  - name: temenos-process
+    rules:
+      - alert: TemenosMemoryHigh
+        expr: max by (job, instance) (process_resident_memory_bytes) > 1.5e9
+        for: 15m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $labels.job }} on {{ $labels.instance }} uses {{ $value | humanize1024 }}B of memory"
+          description: "Set the threshold near your container's memory limit. Steady growth over hours points at a leak; compare process_heap_used_bytes."
+
+      - alert: TemenosRestarting
+        expr: max by (job, instance) (resets(process_cpu_seconds_total[30m])) > 2
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $labels.job }} on {{ $labels.instance }} restarted 3 or more times in 30 minutes"
+          description: "The process keeps starting again: a crash at startup (an env variable, a migration) or an out-of-memory kill. Read the logs of the last start."

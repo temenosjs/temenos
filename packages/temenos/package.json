@@ -74,6 +74,7 @@
   "files": [
     "dist",
     "templates",
+    "ops",
     "codemods",
     "ai",
     "!ai/eval",

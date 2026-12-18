@@ -33,6 +33,23 @@ Fix them in your .env file or the environment, then start again.
   `Object.keys(env)`, `JSON.stringify(env)` or `console.log(env)`. Read them directly:
   `env.BETTER_AUTH_SECRET`.
 
+## Secrets in files
+
+Docker and Kubernetes mount secrets as files. Point at the file with the variable's name plus `_FILE`
+and leave the variable itself unset:
+
+```bash
+AUTH_SECRET_FILE=/run/secrets/auth_secret     # env.AUTH_SECRET is the file's content
+```
+
+- Works for every declared variable, a plugin's included. One trailing newline is dropped.
+- A value read from a file is treated as a secret: logs and error messages never show it.
+- Setting both `X` and `X_FILE`, a file that cannot be read, and an empty file are problems, reported
+  like any other.
+- The variables Temenos reads itself work the same way when `createApp()` runs:
+  `SERVICE_SECRET_FILE`, `STORAGE_SECRET_FILE`, `ENCRYPTION_KEY_FILE`, `METRICS_TOKEN_FILE` and
+  `DATABASE_URL_FILE`.
+
 ## Defaults
 
 | Behavior | Default | How to change |
@@ -46,7 +63,9 @@ Fix them in your .env file or the environment, then start again.
 |---|---|---|
 | `X is required` | Not set, or set to an empty string, and no default | Set it in `.env` or the environment, or add a `default` |
 | `X is invalid: ... (got '...')` | The value does not match its schema | Fix the value; for numbers and lists check you used `t.Numeric()` / `t.CommaList()` |
-| `X is invalid (value hidden)` | A `secret` value does not match its schema | Check the value; it is never printed |
+| `X is invalid (value hidden)` | A `secret` value (or one read from a file) does not match its schema | Check the value; it is never printed |
+| `X and X_FILE are both set: keep one` | The value is given twice | Remove one of them |
+| `X_FILE points at ..., which cannot be read (ENOENT)` | The file is not mounted, or the path is wrong | Check the secret is mounted into the container at that path |
 
 ## Related
 

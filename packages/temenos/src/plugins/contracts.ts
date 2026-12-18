@@ -129,6 +129,11 @@ export interface OutboxEntry {
   readonly payload: unknown
   readonly requestId: string | null
   readonly userId: string | null
+  /**
+   * The tenant the event was emitted in, so its listeners run in that tenant (ADR-130). Optional for
+   * stores written before it: without it, listeners run with no tenant.
+   */
+  readonly tenantId?: string | null
   /** Delivery attempts so far, including the one just claimed. */
   readonly attempts: number
   /** Keys of the listeners that already handled this event, so a retry skips them. */
@@ -136,7 +141,10 @@ export interface OutboxEntry {
 }
 
 /** What `emit` hands the store to write. */
-export type NewOutboxEntry = Pick<OutboxEntry, 'id' | 'name' | 'payload' | 'requestId' | 'userId'>
+export type NewOutboxEntry = Pick<
+  OutboxEntry,
+  'id' | 'name' | 'payload' | 'requestId' | 'userId' | 'tenantId'
+>
 
 /**
  * A durable outbox, offered by a database plugin. Rows are written in the business transaction,

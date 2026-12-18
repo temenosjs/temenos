@@ -1295,7 +1295,7 @@ export class MisdirectedException extends HttpException {
 }
 
 // @public
-export type NewOutboxEntry = Pick<OutboxEntry, 'id' | 'name' | 'payload' | 'requestId' | 'userId'>;
+export type NewOutboxEntry = Pick<OutboxEntry, 'id' | 'name' | 'payload' | 'requestId' | 'userId' | 'tenantId'>;
 
 // @public
 export class NotAcceptableException extends HttpException {
@@ -1376,6 +1376,7 @@ export interface OutboxEntry {
     readonly payload: unknown;
     // (undocumented)
     readonly requestId: string | null;
+    readonly tenantId?: string | null;
     // (undocumented)
     readonly userId: string | null;
 }
@@ -2317,6 +2318,7 @@ export function send<const Schema extends TSchema>(definition: CommandDefinition
 // @public
 export interface ServiceIdentity {
     concurrency?: number;
+    maxMessageSize?: Size;
     name: string;
 }
 

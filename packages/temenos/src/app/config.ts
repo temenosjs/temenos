@@ -182,6 +182,13 @@ export interface ServiceIdentity {
    * other services.
    */
   concurrency?: number
+  /**
+   * The largest message this service publishes to the broker (an event or command, with its
+   * headers): bytes or `'512kb'`. Default `'1mb'`, the default limit of most brokers. `emit` and
+   * `send` of a larger one throw at once, instead of a message the broker refuses on every retry.
+   * Keep messages small: send ids and let consumers read the rest (ADR-130).
+   */
+  maxMessageSize?: Size
 }
 
 /** The options after defaults and validation. */
@@ -214,7 +221,12 @@ export interface AppConfig {
     trustProxy: number
   }>
   /** `name` is `undefined` for an app that is not one of a system's services. */
-  readonly service: Readonly<{ name: string | undefined; concurrency: number }>
+  readonly service: Readonly<{
+    name: string | undefined
+    concurrency: number
+    /** Bytes. */
+    maxMessageSize: number
+  }>
 }
 
 const DEFAULT_CONFIG: AppConfig = {
@@ -235,7 +247,7 @@ const DEFAULT_CONFIG: AppConfig = {
     rateLimit: { max: 300, windowMs: 60_000, by: 'ip' },
     trustProxy: 0,
   },
-  service: { name: undefined, concurrency: 5 },
+  service: { name: undefined, concurrency: 5, maxMessageSize: 1024 ** 2 },
 }
 
 const DAY = 86_400
@@ -461,13 +473,17 @@ function resolveService(options: ServiceIdentity | undefined): AppConfig['servic
       `createApp({ service: { concurrency } }): a whole number of messages, 1 or more, got ${String(concurrency)}.`,
     )
   }
+  const maxMessageSize =
+    options?.maxMessageSize === undefined
+      ? DEFAULT_CONFIG.service.maxMessageSize
+      : toBytes(options.maxMessageSize, 'createApp({ service: { maxMessageSize } })')
   if (options !== undefined) {
     assertServiceName(options?.name, 'createApp({ service: { name } })')
-    return { name: options.name, concurrency }
+    return { name: options.name, concurrency, maxMessageSize }
   }
   const name = process.env.SERVICE_NAME || undefined
   if (name !== undefined) assertServiceName(name, 'The SERVICE_NAME environment variable')
-  return { name, concurrency }
+  return { name, concurrency, maxMessageSize }
 }
 
 const configs = new WeakMap<object, AppConfig>()

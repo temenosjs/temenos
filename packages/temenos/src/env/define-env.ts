@@ -2,6 +2,7 @@ import type { t } from 'elysia'
 import { TypeCompiler } from 'elysia/type-system'
 import { TemenosConfigError } from '../errors/config-error'
 import { registerSecretValue } from '../logger'
+import { readFromFile } from './secret-files'
 
 type TProperties = Parameters<typeof t.Object>[0]
 
@@ -71,6 +72,9 @@ function problemFor(name: string, schema: AnySchema, raw: string, error: unknown
  * - An empty variable counts as not set. A schema `default` is used when it is not set.
  * - Variables marked `secret: true` are never printed, and are hidden from `Object.keys`,
  *   `JSON.stringify` and `console.log`; read them directly (`env.BETTER_AUTH_SECRET`).
+ * - Any variable can come from a file instead (Docker and Kubernetes secrets): when `NAME` is not
+ *   set and `NAME_FILE` is, the value is the file's content, without a trailing newline. A value read
+ *   from a file is never logged. Setting both is a problem.
  *
  * @example
  * import { defineEnv, t } from 'temenos'
@@ -102,9 +106,16 @@ export function defineEnvOf<const Schema extends TProperties>(
 
   for (const [name, property] of Object.entries(schema)) {
     const prop = property as unknown as AnySchema
-    const raw = source[name] === '' ? undefined : source[name]
-
     const before = problems.length
+    // `NAME_FILE=/run/secrets/name`: the value is in a file (Docker and Kubernetes secrets, ADR-130)
+    const fromFile = readFromFile(name, source)
+    if (fromFile?.problem !== undefined) {
+      problems.push(fromFile.problem)
+      collected?.push({ owner, name, schema: prop, problem: problems[before] })
+      continue
+    }
+    const raw = fromFile?.value ?? (source[name] === '' ? undefined : source[name])
+
     if (raw === undefined) {
       if ('default' in prop) values[name] = prop.default
       else if (!(OPTIONAL in prop)) problems.push(`${name} is required`)
@@ -120,7 +131,8 @@ export function defineEnvOf<const Schema extends TProperties>(
       }
       values[name] = compiled.Decode(raw)
     } catch (error) {
-      problems.push(problemFor(name, prop, raw, error))
+      // a value from a file is a secret: the problem never shows it
+      problems.push(problemFor(name, fromFile ? { ...prop, secret: true } : prop, raw, error))
     }
     collected?.push({ owner, name, schema: prop, problem: problems[before] })
   }

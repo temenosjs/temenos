@@ -1,5 +1,11 @@
 import { type RawBuilder, sql } from 'kysely'
-import type { FileRecord, FilesStore, OutboxEntry, OutboxStore } from 'temenos'
+import {
+  type FileRecord,
+  type FilesStore,
+  logger,
+  type OutboxEntry,
+  type OutboxStore,
+} from 'temenos'
 
 /** What the stores run queries on: a Kysely instance or a transaction (anything `sql\`\`.execute()` accepts). */
 export type Executor = Parameters<RawBuilder<unknown>['execute']>[0]
@@ -23,8 +29,23 @@ const list = (items: readonly string[]) => sql.join(items.map((item) => sql`${it
  */
 export function outboxStore(db: Executor, name: string): OutboxStore {
   const t = sql.id(checkTable(name))
+  const tenants = tenantColumn(name, async (tx) => {
+    const { rows } = await sql`select 1 as found from information_schema.columns
+      where table_name = ${name} and column_name = 'tenant_id'
+        and table_schema = any(current_schemas(false)) limit 1`.execute(
+      (tx as Executor | undefined) ?? db,
+    )
+    return rows.length > 0
+  })
   return {
     async write(tx, entry) {
+      if (entry.tenantId && (await tenants(tx, true))) {
+        await sql`insert into ${t} (id, name, payload, request_id, user_id, tenant_id)
+          values (${entry.id}, ${entry.name}, ${JSON.stringify(entry.payload)}::text::jsonb, ${entry.requestId}, ${entry.userId}, ${entry.tenantId})`.execute(
+          (tx as Executor | undefined) ?? db,
+        )
+        return
+      }
       await sql`insert into ${t} (id, name, payload, request_id, user_id)
         values (${entry.id}, ${entry.name}, ${JSON.stringify(entry.payload)}::text::jsonb, ${entry.requestId}, ${entry.userId})`.execute(
         (tx as Executor | undefined) ?? db,
@@ -33,6 +54,7 @@ export function outboxStore(db: Executor, name: string): OutboxStore {
     async claim({ names, limit, leaseMs, ids }) {
       if (names.length === 0) return []
       const idFilter = ids?.length ? sql` and id in (${list(ids)})` : sql``
+      const tenant = (await tenants()) ? sql`, tenant_id` : sql``
       const { rows } = await sql<Record<string, unknown>>`
         update ${t} set attempts = attempts + 1,
           locked_until = clock_timestamp() + make_interval(secs => ${leaseMs / 1000}::double precision)
@@ -46,7 +68,7 @@ export function outboxStore(db: Executor, name: string): OutboxStore {
           limit ${limit}
           for update skip locked
         )
-        returning id, name, payload, request_id, user_id, attempts, done`.execute(db)
+        returning id, name, payload, request_id, user_id, attempts, done${tenant}`.execute(db)
       return rows.map(
         (r): OutboxEntry => ({
           id: String(r.id),
@@ -54,6 +76,7 @@ export function outboxStore(db: Executor, name: string): OutboxStore {
           payload: json(r.payload),
           requestId: (r.request_id as string | null) ?? null,
           userId: (r.user_id as string | null) ?? null,
+          tenantId: (r.tenant_id as string | null | undefined) ?? null,
           attempts: Number(r.attempts),
           done: json(r.done) as string[],
         }),
@@ -102,5 +125,28 @@ export function filesStore(db: Executor, name: string): FilesStore {
         order by created_at limit ${limit}`.execute(db)
       return rows.map((r) => r.key)
     },
+  }
+}
+
+/** Whether the outbox table has the `tenant_id` column (ADR-130), asked once on the caller's connection. */
+function tenantColumn(
+  table: string,
+  ask: (tx?: unknown) => Promise<boolean>,
+): (tx?: unknown, dropping?: boolean) => Promise<boolean> {
+  let answer: Promise<boolean> | undefined
+  let warned = false
+  return async (tx, dropping = false) => {
+    answer ??= ask(tx).catch((error: unknown) => {
+      answer = undefined
+      throw error
+    })
+    const found = await answer
+    if (!found && dropping && !warned) {
+      warned = true
+      logger.warn(
+        `the outbox table '${table}' has no tenant_id column, so events are delivered with no tenant. Add it: alter table ${table} add column tenant_id text`,
+      )
+    }
+    return found
   }
 }

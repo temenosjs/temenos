@@ -27,6 +27,7 @@ export function outboxStore(db: Db, name: string): OutboxStore {
           payload: entry.payload,
           requestId: entry.requestId,
           userId: entry.userId,
+          tenantId: entry.tenantId ?? null,
           attempts: 0,
           done: [],
           createdAt: now,
@@ -64,6 +65,7 @@ export function outboxStore(db: Db, name: string): OutboxStore {
           payload: doc.payload,
           requestId: (doc.requestId as string | null) ?? null,
           userId: (doc.userId as string | null) ?? null,
+          tenantId: (doc.tenantId as string | null | undefined) ?? null,
           attempts: Number(doc.attempts),
           done: (doc.done as string[]) ?? [],
         })

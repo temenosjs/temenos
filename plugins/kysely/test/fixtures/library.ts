@@ -54,7 +54,7 @@ export const setup = async () => {
     client,
   )
   await sql`create table ky_outbox (
-    id text primary key, name text not null, payload jsonb not null, request_id text, user_id text,
+    id text primary key, name text not null, payload jsonb not null, request_id text, user_id text, tenant_id text,
     created_at timestamptz not null default now(), attempts integer not null default 0,
     next_attempt_at timestamptz not null default now(), locked_until timestamptz,
     delivered_at timestamptz, failed_at timestamptz, last_error text, done jsonb not null default '[]')`.execute(

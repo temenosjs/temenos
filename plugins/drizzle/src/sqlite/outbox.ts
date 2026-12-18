@@ -1,6 +1,7 @@
 import { getTableName, type SQL, sql } from 'drizzle-orm'
 import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 import type { OutboxEntry, OutboxStore } from 'temenos'
+import { tenantColumn } from '../tenant-column'
 import { type Executor, NOW_MS, rowsOf } from './rows'
 
 const now = sql.raw(`(${NOW_MS})`)
@@ -23,6 +24,8 @@ export function outboxTable(name = 'outbox_events') {
       payload: text('payload').notNull(),
       requestId: text('request_id'),
       userId: text('user_id'),
+      /** The tenant the event was emitted in: its listeners run in that tenant (ADR-130). */
+      tenantId: text('tenant_id'),
       createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull().default(now),
       attempts: integer('attempts').notNull().default(0),
       nextAttemptAt: integer('next_attempt_at', { mode: 'timestamp_ms' }).notNull().default(now),
@@ -51,8 +54,23 @@ export function outboxStore(db: Executor, table: OutboxTable): OutboxStore {
       values.map((v) => sql`${v}`),
       sql`, `,
     )
+  const tenants = tenantColumn(getTableName(table), (tx) =>
+    Promise.resolve(
+      ((tx as Executor | undefined) ?? db).all(
+        sql`select 1 as found from pragma_table_info(${getTableName(table)}) where name = 'tenant_id'`,
+      ),
+    ).then((result) => rowsOf(result).length > 0),
+  )
   return {
     async write(tx, entry) {
+      if (entry.tenantId && (await tenants(tx, true))) {
+        await run(
+          sql`insert into ${t} (id, name, payload, request_id, user_id, tenant_id)
+              values (${entry.id}, ${entry.name}, ${JSON.stringify(entry.payload)}, ${entry.requestId}, ${entry.userId}, ${entry.tenantId})`,
+          tx,
+        )
+        return
+      }
       await run(
         sql`insert into ${t} (id, name, payload, request_id, user_id)
             values (${entry.id}, ${entry.name}, ${JSON.stringify(entry.payload)}, ${entry.requestId}, ${entry.userId})`,
@@ -63,6 +81,7 @@ export function outboxStore(db: Executor, table: OutboxTable): OutboxStore {
       if (names.length === 0) return []
       const idFilter = ids?.length ? sql` and id in (${list(ids)})` : sql``
       // SQLite has one writer at a time, so no row locks are needed: the statement is atomic
+      const tenant = (await tenants()) ? sql`, tenant_id` : sql``
       const result = await db.all(sql`
         update ${t} set attempts = attempts + 1, locked_until = ${clock} + ${Math.round(leaseMs)}
         where id in (
@@ -74,7 +93,7 @@ export function outboxStore(db: Executor, table: OutboxTable): OutboxStore {
           order by next_attempt_at, created_at
           limit ${limit}
         )
-        returning id, name, payload, request_id, user_id, attempts, done`)
+        returning id, name, payload, request_id, user_id, attempts, done${tenant}`)
       return rowsOf(result).map(
         (r): OutboxEntry => ({
           id: String(r.id),
@@ -82,6 +101,7 @@ export function outboxStore(db: Executor, table: OutboxTable): OutboxStore {
           payload: parse(r.payload),
           requestId: (r.request_id as string | null) ?? null,
           userId: (r.user_id as string | null) ?? null,
+          tenantId: (r.tenant_id as string | null | undefined) ?? null,
           attempts: Number(r.attempts),
           done: parse(r.done) as string[],
         }),
