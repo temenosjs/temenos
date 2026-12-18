@@ -23,8 +23,9 @@ Fix them in your .env file or the environment, then start again.
 
 ## Rules
 
-- Values start as text. Use `t.Numeric()` for numbers, `t.BooleanString()` for true/false and
-  `t.CommaList(...)` for lists (`'a, b,,c'` becomes `['a', 'b', 'c']`).
+- Values start as text. `t.Numeric()` (or `t.Number()`) reads a number, `t.BooleanString()` (or
+  `t.Boolean()`) reads `true`/`false`/`1`/`0`, and `t.CommaList(...)` reads a list (`'a, b,,c'` becomes
+  `['a', 'b', 'c']`).
 - An empty variable (`PORT=`) counts as not set.
 - A `default` in the schema is used when the variable is not set. `t.Optional(...)` makes a
   variable optional (`undefined` when not set).

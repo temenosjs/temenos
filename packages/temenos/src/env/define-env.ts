@@ -1,3 +1,4 @@
+import { Value } from '@sinclair/typebox/value'
 import type { t } from 'elysia'
 import { TypeCompiler } from 'elysia/type-system'
 import { TemenosConfigError } from '../errors/config-error'
@@ -125,11 +126,14 @@ export function defineEnvOf<const Schema extends TProperties>(
 
     const compiled = TypeCompiler.Compile(property)
     try {
-      if (!compiled.Check(raw)) {
+      // a variable is always a string: `t.Boolean()` takes 'true'/'false'/'1'/'0' and `t.Number()`
+      // a numeric string, as `t.BooleanString()` and `t.Numeric()` do
+      const value = compiled.Check(raw) ? raw : Value.Convert(property, raw)
+      if (!compiled.Check(value)) {
         const first = compiled.Errors(raw).First()
         throw new Error(first?.message ?? 'invalid value')
       }
-      values[name] = compiled.Decode(raw)
+      values[name] = compiled.Decode(value)
     } catch (error) {
       // a value from a file is a secret: the problem never shows it
       problems.push(problemFor(name, fromFile ? { ...prop, secret: true } : prop, raw, error))

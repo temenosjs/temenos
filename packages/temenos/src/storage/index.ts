@@ -48,7 +48,7 @@ function providerFor(method: string): StorageProvider {
   const registry = currentRegistry()
   if (!registry) {
     throw new TemenosConfigError(
-      `storage.${method}() was called outside a request or job, so there is no app to find the Storage provider in. Call it from a route handler, a service called by one, or a job; in a script or test wrap it in runWithContext().`,
+      `storage.${method}() was called outside a request or job, so there is no app to find the Storage provider in. Call it from a route handler, a service called by one, or a job; in a script or test wrap it in runWithContext(app, fn).`,
     )
   }
   const provider = getProvider(registry, Storage)
@@ -157,7 +157,7 @@ function registryFor(method: string): Registry {
   const registry = currentRegistry()
   if (!registry) {
     throw new TemenosConfigError(
-      `storage.${method}() was called outside a request or job, so there is no app to find the Storage provider in. Call it from a route handler, a service called by one, or a job; in a script or test wrap it in runWithContext().`,
+      `storage.${method}() was called outside a request or job, so there is no app to find the Storage provider in. Call it from a route handler, a service called by one, or a job; in a script or test wrap it in runWithContext(app, fn).`,
     )
   }
   return registry

@@ -2,6 +2,7 @@ import { Elysia } from 'elysia'
 import { getContext } from '../context'
 import { resolveUser } from '../elysia/auth'
 import { bodyLimits } from '../elysia/body-limit'
+import { clientAddressOf } from '../elysia/client-address'
 import { requestContext } from '../elysia/context'
 import { errorHandler } from '../elysia/errors'
 import { idempotency } from '../elysia/idempotency'
@@ -42,7 +43,10 @@ export function createApp(options: CreateAppOptions = {}) {
   // SERVICE_SECRET_FILE, DATABASE_URL_FILE, ...: the framework's own secrets from files (ADR-130)
   loadFrameworkSecretFiles()
   const config = resolveConfig(options)
-  const base = new Elysia().use(requestContext).use(requestTimeout).use(responseDefaults)
+  const base = clientAddressOf(
+    new Elysia().use(requestContext).use(requestTimeout).use(responseDefaults),
+    config.security.trustProxy,
+  )
   // A test transaction (testApp({ database: 'rollback' })) must be joined before the user is
   // looked up: a session written by an earlier request of the test lives only inside it. Elysia
   // runs transform hooks and derives in the order they are added, so this goes first. All onRequest

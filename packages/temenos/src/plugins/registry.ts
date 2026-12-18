@@ -125,6 +125,18 @@ export function registryOf(app: object): Registry | undefined {
   return registries.get(app)
 }
 
+/** Objects that stand for an app (a `testApp()`), so `runWithContext(t, fn)` finds the app's registry. */
+const standIns = new WeakMap<object, Registry>()
+
+export function linkRegistry(standIn: object, registry: Registry): void {
+  standIns.set(standIn, registry)
+}
+
+/** The registry of an app, or of the app something stands for. */
+export function registryFor(appOrStandIn: object): Registry | undefined {
+  return registries.get(appOrStandIn) ?? standIns.get(appOrStandIn)
+}
+
 /**
  * The app's registry, kept on the request's own context under a private key (like the logger). A
  * context made by `withContextOverride` inherits from the request's, so it finds the same registry.

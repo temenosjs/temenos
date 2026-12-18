@@ -21,13 +21,22 @@ export {
   type OperationsOptions,
   type OpsRouteOptions,
   type RateLimitOptions,
+  type RunWithContextOptions,
+  runWithContext,
   type ScanInfo,
   type SecurityOptions,
   type ServiceIdentity,
   type StorageOptions,
 } from './app'
 export { cache, type MemoryCacheOptions, memoryCache } from './cache'
-export { type AuthUser, currentTenant, currentUser, withTenant } from './context'
+export {
+  type AuthUser,
+  type CurrentRequest,
+  currentRequest,
+  currentTenant,
+  currentUser,
+  withTenant,
+} from './context'
 export { type DatabaseOptions, database, transaction } from './database'
 // Types a plugin's own declarations have to name when it builds routes with `routes()` (ADR-031).
 export type { Duration } from './duration'

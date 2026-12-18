@@ -94,7 +94,7 @@ export function requireContext(feature: string): RequestContext {
   if (!ctx) {
     throw new TemenosConfigError(
       `${feature} was called outside a request or job run, so there is no request context. ` +
-        'Call it from a route handler or a job, or wrap the code in runWithContext() (scripts and tests).',
+        'Call it from a route handler or a job, or wrap the code in runWithContext(app, fn) (scripts and tests).',
     )
   }
   return ctx
@@ -195,4 +195,45 @@ export function onCommit(fn: () => unknown): boolean {
   if (!scope) return false
   scope.push(fn)
   return true
+}
+
+/** What `currentRequest()` answers. */
+export interface CurrentRequest {
+  /**
+   * The request id: the one sent in `x-request-id` (when it is a safe id) or a generated one. It is
+   * on every log line of the request and in the `requestId` of its error bodies. A job or listener
+   * has an id of its own.
+   */
+  readonly id: string
+  /**
+   * The client's address, following `createApp({ security: { trustProxy } })` as the rate limit
+   * does. `null` in a job, a listener, a script and an in-process test request, which have no client.
+   */
+  readonly ip: string | null
+}
+
+/** How to find the client address of each request, set by the request hook (read on first use). */
+const addresses = new WeakMap<RequestContext, { read: () => string | null; ip?: string | null }>()
+
+/** Notes how to read the client address of the request whose context this is. */
+export function noteClientAddress(ctx: RequestContext, read: () => string | null): void {
+  addresses.set(rootContext(ctx), { read })
+}
+
+/**
+ * The current request's id and client address, or `null` outside a request or job run. For audit
+ * logs and anything else that records who asked.
+ *
+ * @example
+ * import { currentRequest, currentUser } from 'temenos'
+ *
+ * const request = currentRequest()
+ * await auditLog.insert({ action: 'loan.created', userId: currentUser()?.id, requestId: request?.id, ip: request?.ip })
+ */
+export function currentRequest(): CurrentRequest | null {
+  const ctx = storage.getStore()
+  if (!ctx) return null
+  const address = addresses.get(rootContext(ctx))
+  if (address && !('ip' in address)) address.ip = address.read()
+  return { id: ctx.requestId, ip: address?.ip ?? null }
 }
