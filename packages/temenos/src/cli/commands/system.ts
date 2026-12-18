@@ -853,7 +853,8 @@ export async function doctorSystem(ctx: CommandContext) {
 // tmn gen infra --target compose|k8s
 
 const INFRA_MARK = 'tmn gen infra'
-const INFRA_TARGETS = ['compose', 'k8s'] as const
+const INFRA_TARGETS = ['compose', 'k8s', 'helm'] as const
+type InfraTarget = (typeof INFRA_TARGETS)[number]
 
 /** Reads one service (or app) for `tmn gen infra`: its env schema when it loads, else `.env.example`. */
 async function readForInfra(
@@ -910,21 +911,22 @@ const kubeName = (value: string) =>
 export async function genInfra(ctx: CommandContext) {
   const target = typeof ctx.flags.target === 'string' ? ctx.flags.target : undefined
   if (target !== undefined && !(INFRA_TARGETS as readonly string[]).includes(target))
-    throw usage(`--target is ${INFRA_TARGETS.map((t) => `'${t}'`).join(' or ')}, not '${target}'.`)
+    throw usage(`--target is ${INFRA_TARGETS.map((t) => `'${t}'`).join(', ')}, not '${target}'.`)
   const inSystem = Boolean(findWorkspaceFile(ctx.cwd))
   const notes: string[] = []
   const { composeFiles, imageFiles } = await import('../infra')
   const { kubernetesFiles } = await import('../k8s')
+  const { helmFiles } = await import('../helm')
   let root: string
   let files: import('../infra').InfraFile[]
   let services: import('../infra').InfraService[]
-  let chosen: 'compose' | 'k8s'
+  let chosen: InfraTarget
   let edits: { path: string; add: string }[] = []
 
   if (inSystem || !ctx.config.file) {
     const found = await requireWorkspace(ctx.cwd)
     root = found.root
-    chosen = (target ?? 'compose') as 'compose' | 'k8s'
+    chosen = (target ?? 'compose') as InfraTarget
     const entries = Object.entries(found.workspace.services)
     if (entries.length === 0)
       throw new CliError(
@@ -934,23 +936,27 @@ export async function genInfra(ctx: CommandContext) {
     services = []
     for (const [name, service] of entries)
       services.push(await readForInfra(root, name, service, notes))
+    const system = {
+      name: found.workspace.name,
+      kind: 'system',
+      broker: found.workspace.broker,
+    } as const
     files =
       chosen === 'compose'
         ? composeFiles(found.workspace, services)
         : [
             ...imageFiles(),
-            ...kubernetesFiles(
-              { name: found.workspace.name, kind: 'system', broker: found.workspace.broker },
-              services,
-            ),
+            ...(chosen === 'helm'
+              ? helmFiles(system, services)
+              : kubernetesFiles(system, services)),
           ]
   } else {
     // a single app: Kubernetes only (its own Dockerfile already runs it anywhere Docker does)
-    if (target !== 'k8s')
+    if (target !== 'k8s' && target !== 'helm')
       throw usage(
-        "in a single app, say '--target k8s' (Compose files are for systems of services; the app's Dockerfile runs it with 'docker run').",
+        "in a single app, say '--target k8s' or '--target helm' (Compose files are for systems of services; the app's Dockerfile runs it with 'docker run').",
       )
-    chosen = 'k8s'
+    chosen = target
     root = ctx.config.root
     if (!existsSync(join(root, 'Dockerfile')))
       throw new CliError(
@@ -962,11 +968,15 @@ export async function genInfra(ctx: CommandContext) {
     ) as { name?: string }
     const name = kubeName(pkg.name ?? basename(root))
     services = [await readForInfra(root, name, { path: '.', port: 3000 }, notes)]
-    files = kubernetesFiles({ name, kind: 'app' }, services)
+    files =
+      chosen === 'helm'
+        ? helmFiles({ name, kind: 'app' }, services)
+        : kubernetesFiles({ name, kind: 'app' }, services)
     // the Secret values written next to the app must never be copied into its image
+    const secrets = `infra/${chosen}/secrets`
     const ignore = join(root, '.dockerignore')
-    if (existsSync(ignore) && !(await readFile(ignore, 'utf8')).includes('infra/k8s/secrets'))
-      edits = [{ path: '.dockerignore', add: 'infra/k8s/secrets/\n' }]
+    if (existsSync(ignore) && !(await readFile(ignore, 'utf8')).includes(secrets))
+      edits = [{ path: '.dockerignore', add: `${secrets}/\n` }]
   }
 
   const created: string[] = []
@@ -1012,9 +1022,9 @@ export async function genInfra(ctx: CommandContext) {
         ]
       : [
           ...(where ? [`cd ${where}`] : []),
-          'cp infra/k8s/secrets/<name>.env.example infra/k8s/secrets/<name>.env   # each one, filled in',
-          'infra/k8s/build.sh <registry> <tag> --push',
-          'infra/k8s/deploy.sh <registry> <tag>   # migrations first, then the rollout',
+          `cp infra/${chosen}/secrets/<name>.env.example infra/${chosen}/secrets/<name>.env   # each one, filled in`,
+          `infra/${chosen}/build.sh <registry> <tag> --push`,
+          `infra/${chosen}/deploy.sh <registry> <tag>   # migrations first, then the rollout`,
         ]
   ctx.print(`\n${steps('Next:', nextSteps)}`)
   return {

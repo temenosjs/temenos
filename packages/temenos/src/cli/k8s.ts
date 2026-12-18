@@ -1,4 +1,7 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { urlVariable } from '../services/names'
+import { CliError } from './errors'
 import type { InfraFile, InfraService } from './infra'
 
 /**
@@ -17,7 +20,7 @@ export interface KubernetesTarget {
 // A small YAML writer: plain objects in, block YAML out (every string that is not plainly safe is
 // written as a JSON string, which YAML reads as the same string).
 
-type Yaml =
+export type Yaml =
   | string
   | number
   | boolean
@@ -70,24 +73,27 @@ function inline(value: Yaml): string {
   return scalar(value as string | number | boolean | null)
 }
 
+/** One value as block YAML. */
+export const yaml = (value: Yaml, indent = 0) => emit(value, indent).join('\n')
+
 /** Several documents, `---` between them, after a comment header. */
-function documents(header: string, docs: readonly Yaml[]): string {
+export function documents(header: string, docs: readonly Yaml[]): string {
   return `${header}\n${docs.map((d) => emit(d, 0).join('\n')).join('\n---\n')}\n`
 }
 
 // ---------------------------------------------------------------------------------------------
 
 /** The user the Bun images run as (`bun`, uid and gid 1000). */
-const BUN_UID = 1000
+export const BUN_UID = 1000
 /** Seconds `/ready` keeps answering while the endpoints are removed, before the app stops. */
-const PRESTOP_SECONDS = 5
+export const PRESTOP_SECONDS = 5
 /** The app's own shutdown limit is 30 s (graceful shutdown); then the time above, and a margin. */
-const GRACE_SECONDS = 45
+export const GRACE_SECONDS = 45
 
-const databaseName = (service: string) => service.replaceAll('-', '_')
+export const databaseName = (service: string) => service.replaceAll('-', '_')
 
 /** The Secret a service reads its connection strings and secrets from. */
-const needsSecret = (s: InfraService) =>
+export const needsSecret = (s: InfraService) =>
   (s.database !== 'none' && s.database !== 'sqlite') ||
   s.redis ||
   s.env.some((v) => v.secret || v.required)
@@ -140,7 +146,12 @@ export function kubernetesFiles(
     if (sqlite) config.DATABASE_URL = `file:${dataDir}/${databaseName(service.name)}.db`
     const envFrom: Yaml[] = [
       { configMapRef: { name: service.name } },
-      ...(needsSecret(service) ? [{ secretRef: { name: service.name } }] : []),
+      ...(needsSecret(service)
+        ? [{ secretRef: { name: service.name } }]
+        : // a single app reads its Secret when there is one (METRICS_TOKEN, settings added later)
+          system
+          ? []
+          : [{ secretRef: { name: service.name, optional: true } }]),
       ...(system ? [{ secretRef: { name: shared } }] : []),
     ]
     const podSecurity = {
@@ -174,7 +185,11 @@ export function kubernetesFiles(
       name: 'migrate',
       image: image(service),
       command: migrate,
-      env: [{ name: 'NODE_ENV', value: 'production' }],
+      env: [
+        { name: 'NODE_ENV', value: 'production' },
+        // the SQLite file's address is a setting, not a secret
+        ...(sqlite ? [{ name: 'DATABASE_URL', value: config.DATABASE_URL ?? '' }] : []),
+      ],
       envFrom: needsSecret(service) ? [{ secretRef: { name: service.name } }] : undefined,
       resources: resourcesSpec,
       securityContext: containerSecurity,
@@ -441,8 +456,61 @@ ${emit(
 `,
   })
 
-  const secretNames = services.filter(needsSecret).map((s) => s.name)
-  if (system) secretNames.push(shared)
+  // NetworkPolicies: each server takes traffic only from the system's own pods, Prometheus and,
+  // for the edge, anywhere (the ingress controller runs in a namespace of its own)
+  files.push(
+    {
+      path: 'infra/k8s/components/network-policies/kustomization.yaml',
+      content: `${header('NetworkPolicies')}
+# On in a new overlay (components: [../components/network-policies]). Prometheus is let in from the
+# namespace named '${MONITORING_NAMESPACE}'; patch it in the overlay when yours runs elsewhere.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - network-policies.yaml
+`,
+    },
+    {
+      path: 'infra/k8s/components/network-policies/network-policies.yaml',
+      content: documents(
+        header('who may call each service'),
+        services.map((s) =>
+          networkPolicy(target.name, s.name, s.name === edge, MONITORING_NAMESPACE),
+        ),
+      ),
+    },
+  )
+
+  // the Prometheus operator: one ServiceMonitor for every service, and the alerts as a PrometheusRule
+  const tokenSecret = metricsSecret(target, services)
+  files.push(
+    {
+      path: 'infra/k8s/components/prometheus-operator/kustomization.yaml',
+      content: `${header('scrape config and alerts for the Prometheus operator')}
+# Needs the operator's CRDs (kube-prometheus-stack installs them). Turn it on in the overlay:
+#   components: [../components/prometheus-operator]
+# /metrics must be on (createApp({ ops: { metrics: true } })); its token is METRICS_TOKEN in the
+# Secret '${tokenSecret}'. A Prometheus that selects objects by its release label needs that label:
+# add it in the overlay.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - service-monitor.yaml
+  - alerts.yaml
+`,
+    },
+    {
+      path: 'infra/k8s/components/prometheus-operator/service-monitor.yaml',
+      content: documents(header('Prometheus scrapes /metrics of every service'), [
+        serviceMonitor(target.name, tokenSecret),
+      ]),
+    },
+    {
+      path: 'infra/k8s/components/prometheus-operator/alerts.yaml',
+      content: `${header('the alerts of temenos/ops/prometheus/temenos-alerts.yml')}\n${prometheusRule(target.name)}`,
+    },
+  )
+
   const first = services[0]?.name ?? 'api'
   const hostExample = edge
     ? `  # The public host and its TLS certificate (here from cert-manager; or create the Secret yourself):
@@ -466,9 +534,10 @@ kind: Kustomization
 namespace: ${target.name}
 resources:
   - ../base
-# components:
-#   - ../components/gateway-api   # an HTTPRoute (Gateway API) in place of the Ingress
-patches:
+components:
+  - ../components/network-policies       # only the system${edge ? ', Prometheus and, for the edge, the ingress' : ' and Prometheus'} reach a service
+  # - ../components/prometheus-operator  # ServiceMonitor and alerts (needs the operator's CRDs)
+${edge ? '  # - ../components/gateway-api          # an HTTPRoute (Gateway API) in place of the Ingress\n' : ''}patches:
 ${hostExample}  # More instances, more memory:
   # - target: { kind: HorizontalPodAutoscaler, name: ${first} }
   #   patch: |-
@@ -476,6 +545,10 @@ ${hostExample}  # More instances, more memory:
   # - target: { kind: Deployment, name: ${first} }
   #   patch: |-
   #     - { op: replace, path: /spec/template/spec/containers/0/resources/limits/memory, value: 1Gi }
+  # Prometheus runs in another namespace than '${MONITORING_NAMESPACE}':
+  # - target: { kind: NetworkPolicy }
+  #   patch: |-
+  #     - { op: replace, path: /spec/ingress/1/from/0/namespaceSelector/matchLabels/kubernetes.io~1metadata.name, value: observability }
   []
 # Settings that are not secret (LOG_LEVEL...); secrets go in the Secrets (see ../secrets).
 # configMapGenerator:
@@ -486,85 +559,11 @@ ${hostExample}  # More instances, more memory:
 `,
   })
 
-  // the keys of every Secret, for `kubectl create secret generic --from-env-file`
-  for (const service of services.filter(needsSecret)) {
-    const lines = [
-      `# The keys of the Secret '${service.name}' (deploy.sh makes it from secrets/${service.name}.env when`,
-      `# that file is there; or create it from your secret manager). Never commit the .env file.`,
-    ]
-    if (service.database === 'postgres')
-      lines.push(`DATABASE_URL=postgres://user:password@host:5432/${databaseName(service.name)}`)
-    if (service.database === 'mysql')
-      lines.push(`DATABASE_URL=mysql://user:password@host:3306/${databaseName(service.name)}`)
-    if (service.database === 'mongodb')
-      lines.push(`DATABASE_URL=mongodb://user:password@host:27017/${databaseName(service.name)}`)
-    if (service.redis) lines.push('REDIS_URL=redis://host:6379')
-    for (const v of service.env)
-      if (v.secret || v.required)
-        lines.push(
-          `# ${v.required ? 'required' : 'optional'}${v.secret ? ', secret' : ''}`,
-          `${v.name}=`,
-        )
-    const optional = service.env.filter((v) => !v.secret && !v.required)
-    if (optional.length)
-      lines.push(
-        '# Optional settings with defaults (here, or in the overlay ConfigMap):',
-        ...optional.map((v) => `# ${v.name}=`),
-      )
-    files.push({
-      path: `infra/k8s/secrets/${service.name}.env.example`,
-      content: `${lines.join('\n')}\n`,
-    })
-  }
-  if (system)
-    files.push({
-      path: `infra/k8s/secrets/${shared}.env.example`,
-      content: [
-        `# The keys of the Secret '${shared}', which every service reads. Never commit the .env file.`,
-        '# One secret for calls and messages between services, 32 characters or more: openssl rand -base64 32',
-        'SERVICE_SECRET=',
-        '# While rotating it: the old one, accepted until every service has the new one',
-        '# SERVICE_SECRET_PREVIOUS=',
-        target.broker === 'nats'
-          ? '# The broker\nNATS_URL=nats://host:4222'
-          : '# The broker: a Postgres database of its own, which every service reaches\nBROKER_DATABASE_URL=postgres://user:password@host:5432/broker',
-        '',
-      ].join('\n'),
-    })
-  files.push({
-    path: 'infra/k8s/.gitignore',
-    content:
-      "# Written by 'tmn gen infra': secret values and deploy.sh's scratch overlays stay out of git.\nsecrets/*.env\n.deploy-*/\n",
-  })
+  files.push(
+    ...secretFiles(target, services, 'infra/k8s'),
+    buildScript(target, services, 'infra/k8s'),
+  )
 
-  // build.sh and deploy.sh
-  const imageList = services
-    .map((s) =>
-      system
-        ? `build ${s.name} -f infra/service.Dockerfile --build-arg SERVICE_PATH=${s.path} .`
-        : `build ${s.name} .`,
-    )
-    .join('\n')
-  files.push({
-    path: 'infra/k8s/build.sh',
-    executable: true,
-    content: `#!/bin/sh
-# Written by 'tmn gen infra --target k8s' for ${target.name}: builds ${system ? 'one image per service' : 'the image'}.
-#   infra/k8s/build.sh ghcr.io/acme/${target.name} v42 [--push]
-set -eu
-registry=\${1:?usage: build.sh <registry> <tag> [--push]}
-tag=\${2:?usage: build.sh <registry> <tag> [--push]}
-push=\${3:-}
-cd "$(dirname "$0")/../.."
-build() {
-  name=$1; shift
-  ref="$registry/$name:$tag"
-  docker build -t "$ref" "$@"
-  if [ "$push" = "--push" ]; then docker push "$ref"; fi
-}
-${imageList}
-`,
-  })
   const imageOverrides = services
     .map((s) => `  - name: ${image(s)}\n    newName: $registry/${s.name}\n    newTag: "$tag"`)
     .join('\n')
@@ -585,7 +584,6 @@ tag=\${2:?usage: deploy.sh <registry> <tag> [overlay]}
 overlay=\${3:-production}
 here=$(cd "$(dirname "$0")" && pwd)
 namespace=\${NAMESPACE:-${target.name}}
-secrets="${secretNames.join(' ')}"
 migrations="${migrating.map((s) => s.name).join(' ')}"
 deployments="${services.map((s) => s.name).join(' ')}"
 
@@ -602,16 +600,7 @@ ${imageOverrides}
 EOF
 
 kubectl create namespace "$namespace" --dry-run=client -o yaml | kubectl apply -f -
-for name in $secrets; do
-  if [ -f "$here/secrets/$name.env" ]; then
-    kubectl create secret generic "$name" -n "$namespace" --from-env-file="$here/secrets/$name.env" \\
-      --dry-run=client -o yaml | kubectl apply -f -
-  elif ! kubectl get secret "$name" -n "$namespace" >/dev/null 2>&1; then
-    echo "The Secret '$name' is missing in $namespace: fill in infra/k8s/secrets/$name.env (from $name.env.example), or create it from your secret manager." >&2
-    exit 1
-  fi
-done
-
+${secretsShell(target, services)}
 if [ -n "$migrations" ]; then
   kubectl delete job -n "$namespace" -l app.kubernetes.io/component=migration --ignore-not-found --wait
   kubectl apply -k "$work" -l app.kubernetes.io/component=migration
@@ -638,4 +627,245 @@ done
 `,
   })
   return files
+}
+
+// ---------------------------------------------------------------------------------------------
+// Pieces the kustomize files and the Helm chart share
+
+/** The namespace NetworkPolicies let Prometheus in from (kube-prometheus-stack's usual one). */
+export const MONITORING_NAMESPACE = 'monitoring'
+
+/** The Secret that holds `METRICS_TOKEN`: the shared one in a system, the app's own otherwise. */
+export const metricsSecret = (target: KubernetesTarget, services: readonly InfraService[]) =>
+  target.kind === 'system' ? `${target.name}-shared` : (services[0]?.name ?? target.name)
+
+/**
+ * The NetworkPolicy of one service: its server pods take traffic on `http` from the system's own
+ * pods and from Prometheus' namespace; the edge from anywhere. Egress stays open (databases, the
+ * broker and outside APIs are elsewhere).
+ */
+function networkPolicy(system: string, service: string, edge: boolean, monitoring: string): Yaml {
+  const http = [{ port: 'http', protocol: 'TCP' }]
+  const labels = { 'app.kubernetes.io/name': service, 'app.kubernetes.io/component': 'server' }
+  return {
+    apiVersion: 'networking.k8s.io/v1',
+    kind: 'NetworkPolicy',
+    metadata: { name: service, labels },
+    spec: {
+      podSelector: { matchLabels: labels },
+      policyTypes: ['Ingress'],
+      ingress: [
+        {
+          from: [{ podSelector: { matchLabels: { 'app.kubernetes.io/part-of': system } } }],
+          ports: http,
+        },
+        {
+          from: [
+            { namespaceSelector: { matchLabels: { 'kubernetes.io/metadata.name': monitoring } } },
+          ],
+          ports: http,
+        },
+        // the edge: from anywhere (the ingress controller or the Gateway runs in its own namespace)
+        ...(edge ? [{ ports: http }] : []),
+      ],
+    },
+  }
+}
+
+/** One ServiceMonitor for every service of the system: `job` is the service's name. */
+function serviceMonitor(system: string, tokenSecret: string): Yaml {
+  return {
+    apiVersion: 'monitoring.coreos.com/v1',
+    kind: 'ServiceMonitor',
+    metadata: { name: system, labels: { 'app.kubernetes.io/name': system } },
+    spec: {
+      jobLabel: 'app.kubernetes.io/name',
+      selector: {
+        matchLabels: {
+          'app.kubernetes.io/part-of': system,
+          'app.kubernetes.io/component': 'server',
+        },
+      },
+      endpoints: [
+        {
+          port: 'http',
+          path: '/metrics',
+          interval: '30s',
+          scrapeTimeout: '5s',
+          authorization: {
+            type: 'Bearer',
+            credentials: { name: tokenSecret, key: 'METRICS_TOKEN' },
+          },
+        },
+      ],
+    },
+  }
+}
+
+/** The folder with the dashboards and alerts that ship in the package (`ops/`). */
+export function opsRoot(): string {
+  let dir = import.meta.dir
+  for (;;) {
+    const candidate = join(dir, 'ops')
+    if (existsSync(join(dir, 'package.json')) && existsSync(candidate)) return candidate
+    const parent = dirname(dir)
+    if (parent === dir) throw new CliError('INTERNAL', 'the ops folder of temenos was not found')
+    dir = parent
+  }
+}
+
+/** The `groups:` of `ops/prometheus/temenos-alerts.yml` (ADR-130) as written, comments above it dropped. */
+export function alertGroups(): string {
+  const source = readFileSync(join(opsRoot(), 'prometheus', 'temenos-alerts.yml'), 'utf8')
+  const start = source.search(/^groups:/m)
+  if (start < 0) throw new CliError('INTERNAL', 'temenos-alerts.yml has no groups')
+  return `${source.slice(start).trimEnd()}\n`
+}
+
+/** The alerts as a PrometheusRule: the file's `groups`, as written, under `spec`. */
+function prometheusRule(system: string): string {
+  const groups = alertGroups()
+    .trimEnd()
+    .split('\n')
+    .map((line) => (line ? `  ${line}` : line))
+    .join('\n')
+  return `${yaml({
+    apiVersion: 'monitoring.coreos.com/v1',
+    kind: 'PrometheusRule',
+    metadata: { name: `${system}-alerts`, labels: { 'app.kubernetes.io/name': system } },
+  })}\nspec:\n${groups}\n`
+}
+
+/** The Secrets a deploy must find, and the ones it makes only when their file is there. */
+function secretLists(target: KubernetesTarget, services: readonly InfraService[]) {
+  const required = services.filter(needsSecret).map((s) => s.name)
+  if (target.kind === 'system') required.push(`${target.name}-shared`)
+  const optional =
+    target.kind === 'app' ? services.filter((s) => !needsSecret(s)).map((s) => s.name) : []
+  return { required, optional }
+}
+
+/** The part of a deploy script that makes the Secrets from `secrets/<name>.env`. */
+export function secretsShell(target: KubernetesTarget, services: readonly InfraService[]): string {
+  const { required, optional } = secretLists(target, services)
+  return `secrets="${required.join(' ')}"
+optional_secrets="${optional.join(' ')}"
+for name in $secrets $optional_secrets; do
+  if [ -f "$here/secrets/$name.env" ]; then
+    kubectl create secret generic "$name" -n "$namespace" --from-env-file="$here/secrets/$name.env" \\
+      --dry-run=client -o yaml | kubectl apply -f -
+  elif echo " $secrets " | grep -q " $name " && ! kubectl get secret "$name" -n "$namespace" >/dev/null 2>&1; then
+    echo "The Secret '$name' is missing in $namespace: fill in $here/secrets/$name.env (from $name.env.example), or create it from your secret manager." >&2
+    exit 1
+  fi
+done
+`
+}
+
+/** `<dir>/secrets/*.env.example` (the keys of every Secret, never the values) and `<dir>/.gitignore`. */
+export function secretFiles(
+  target: KubernetesTarget,
+  services: readonly InfraService[],
+  dir: string,
+): InfraFile[] {
+  const files: InfraFile[] = []
+  const system = target.kind === 'system'
+  const shared = `${target.name}-shared`
+  for (const service of services.filter((s) => needsSecret(s) || !system)) {
+    const lines = [
+      `# The keys of the Secret '${service.name}' (${dir}/deploy.sh makes it from secrets/${service.name}.env`,
+      `# when that file is there; or create it from your secret manager). Never commit the .env file.`,
+    ]
+    if (service.database === 'postgres')
+      lines.push(`DATABASE_URL=postgres://user:password@host:5432/${databaseName(service.name)}`)
+    if (service.database === 'mysql')
+      lines.push(`DATABASE_URL=mysql://user:password@host:3306/${databaseName(service.name)}`)
+    if (service.database === 'mongodb')
+      lines.push(`DATABASE_URL=mongodb://user:password@host:27017/${databaseName(service.name)}`)
+    if (service.redis) lines.push('REDIS_URL=redis://host:6379')
+    for (const v of service.env)
+      if (v.secret || v.required)
+        lines.push(
+          `# ${v.required ? 'required' : 'optional'}${v.secret ? ', secret' : ''}`,
+          `${v.name}=`,
+        )
+    if (!system && !service.env.some((v) => v.name === 'METRICS_TOKEN'))
+      lines.push(
+        '# The bearer token of /metrics, which Prometheus sends: openssl rand -hex 32',
+        '# METRICS_TOKEN=',
+      )
+    const optional = service.env.filter((v) => !v.secret && !v.required)
+    if (optional.length)
+      lines.push(
+        '# Optional settings with defaults (here, or in the overlay ConfigMap):',
+        ...optional.map((v) => `# ${v.name}=`),
+      )
+    files.push({
+      path: `${dir}/secrets/${service.name}.env.example`,
+      content: `${lines.join('\n')}\n`,
+    })
+  }
+  if (system)
+    files.push({
+      path: `${dir}/secrets/${shared}.env.example`,
+      content: [
+        `# The keys of the Secret '${shared}', which every service reads. Never commit the .env file.`,
+        '# One secret for calls and messages between services, 32 characters or more: openssl rand -base64 32',
+        'SERVICE_SECRET=',
+        '# While rotating it: the old one, accepted until every service has the new one',
+        '# SERVICE_SECRET_PREVIOUS=',
+        target.broker === 'nats'
+          ? '# The broker\nNATS_URL=nats://host:4222'
+          : '# The broker: a Postgres database of its own, which every service reaches\nBROKER_DATABASE_URL=postgres://user:password@host:5432/broker',
+        '# The bearer token of /metrics on every service, which Prometheus sends: openssl rand -hex 32',
+        '# METRICS_TOKEN=',
+        '',
+      ].join('\n'),
+    })
+  files.push({
+    path: `${dir}/.gitignore`,
+    content:
+      "# Written by 'tmn gen infra': secret values and deploy.sh's scratch files stay out of git.\nsecrets/*.env\n.deploy-*/\n",
+  })
+  return files
+}
+
+/** `<dir>/build.sh`: one image per service (`<registry>/<service>:<tag>`), or the app's image. */
+export function buildScript(
+  target: KubernetesTarget,
+  services: readonly InfraService[],
+  dir: string,
+): InfraFile {
+  const system = target.kind === 'system'
+  const imageList = services
+    .map((s) =>
+      system
+        ? `build ${s.name} -f infra/service.Dockerfile --build-arg SERVICE_PATH=${s.path} .`
+        : `build ${s.name} .`,
+    )
+    .join('\n')
+  const up = dir
+    .split('/')
+    .map(() => '..')
+    .join('/')
+  return {
+    path: `${dir}/build.sh`,
+    executable: true,
+    content: `#!/bin/sh
+# Written by 'tmn gen infra' for ${target.name}: builds ${system ? 'one image per service' : 'the image'}.
+#   ${dir}/build.sh ghcr.io/acme/${target.name} v42 [--push]
+set -eu
+registry=\${1:?usage: build.sh <registry> <tag> [--push]}
+tag=\${2:?usage: build.sh <registry> <tag> [--push]}
+push=\${3:-}
+cd "$(dirname "$0")/${up}"
+build() {
+  name=$1; shift
+  ref="$registry/$name:$tag"
+  docker build -t "$ref" "$@"
+  if [ "$push" = "--push" ]; then docker push "$ref"; fi
+}
+${imageList}
+`,
+  }
 }
