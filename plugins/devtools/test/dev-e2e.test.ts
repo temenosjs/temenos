@@ -4,7 +4,12 @@ import { app, SRC } from './helpers'
 
 describe('tmn dev with devtools (end to end)', () => {
   it('an edit in the dashboard reaches the restarted app', async () => {
-    const port = 20000 + Math.floor(Math.random() * 20000)
+    const port = (() => {
+      const s = Bun.serve({ port: 0, fetch: () => new Response('') })
+      const p = s.port as number
+      s.stop(true)
+      return p
+    })()
     const dir = await app({
       'temenos.config.ts': `export default { tools: [['${join(import.meta.dir, '../src/index.ts')}', { port: 0 }]] }\n`,
       'src/main.ts': `import { env } from './config/env'\nBun.serve({ port: ${port}, fetch: () => new Response(String(env.FINE_PER_DAY)) })\n`,
