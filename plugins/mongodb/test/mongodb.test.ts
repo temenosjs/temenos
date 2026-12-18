@@ -317,8 +317,12 @@ describe.skipIf(!reachable)('@temenosjs/mongodb: files', () => {
 
 describe.skipIf(!reachable)('@temenosjs/mongodb: timeouts (ADR-132)', () => {
   it('an operation past maxTimeMS is a statement timeout', async () => {
+    // a document for $where to run on: an empty collection finishes at once, within any limit
+    const slow = raw().collection('timeouts')
+    await slow.deleteMany({})
+    await slow.insertOne({ n: 1 })
     const error = await caught(() =>
-      raw().collection('timeouts').find({ $where: 'sleep(200) || true' }).maxTimeMS(10).toArray(),
+      slow.find({ $where: 'sleep(200) || true' }).maxTimeMS(10).toArray(),
     )
     expect(mongoTimeout(error)).toBe('statement')
     expect(mongoTimeout({ name: 'MongoWaitQueueTimeoutError' })).toBe('connection')
