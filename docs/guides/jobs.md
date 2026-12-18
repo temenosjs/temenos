@@ -129,6 +129,29 @@ runs longer than `visibilityTimeout` (default 300 s) is run again, so keep jobs 
 by itself when the broker restarts, and `/ready` is `503` while it is down. Their tests run against ElasticMQ and a real
 RabbitMQ: `docker compose up -d elasticmq rabbitmq`.
 
+## Watch the queues
+
+With `createApp({ ops: { metrics: true } })`, `/metrics` shows each job's queue, labelled with the job's
+name (`queue="send-reminder"`):
+
+| Metric | What | From |
+|---|---|---|
+| `temenos_jobs_waiting` | jobs due that no worker has taken yet | the queue |
+| `temenos_jobs_delayed` | jobs waiting for a later time, and retries waiting their turn | the queue |
+| `temenos_jobs_active` | jobs running now | the queue |
+| `temenos_jobs_failed` | jobs that used up their attempts and are still kept | the queue |
+| `temenos_jobs_lag_seconds` | age of the oldest job due and not taken (no queue plugin only) | the queue |
+| `temenos_jobs_handled_total{outcome}` | runs on this instance, `ok` or `failed` (a failed run may be retried) | this instance |
+| `temenos_job_duration_seconds` | how long runs on this instance took (histogram) | this instance |
+
+The figures read from the queue are the same on every instance, so sum them with `max by (queue)`, not
+`sum`. Each queue plugin tells what it can: BullMQ all four counts; pg-boss all four, refreshed by its
+monitor (every `monitorIntervalSeconds`); SQS waiting, delayed and in flight (approximate, as SQS
+counts); RabbitMQ only the messages ready in the job's queue (delayed jobs wait in shared delay queues).
+A queue that does not answer within 2 s leaves its lines out of that scrape and logs a warning once.
+The shipped alerts (`TemenosJobsPilingUp`, `TemenosJobsLate`, `TemenosJobsFailing`) and dashboard read
+these; see [Health, readiness and metrics](./operations.md#dashboards-and-alerts).
+
 ## In tests
 
 `testApp` replaces the queue with a recording one: jobs are recorded, never run, so a test decides

@@ -38,3 +38,22 @@ export function mongoClassifier(error: unknown): DatabaseViolation | undefined {
     return undefined
   }
 }
+
+/**
+ * The `timeout` of the Database contract (ADR-132): `'statement'` for an operation past its
+ * `maxTimeMS` (code 50), `'connection'` when the driver waited too long for a pooled connection.
+ */
+export function mongoTimeout(error: unknown): 'statement' | 'connection' | undefined {
+  try {
+    let current: unknown = error
+    for (let depth = 0; depth < 4 && current && typeof current === 'object'; depth++) {
+      const e = current as Record<string, unknown>
+      if (e.code === 50 || e.codeName === 'MaxTimeMSExpired') return 'statement'
+      if (e.name === 'MongoWaitQueueTimeoutError') return 'connection'
+      current = e.cause
+    }
+    return undefined
+  } catch {
+    return undefined
+  }
+}

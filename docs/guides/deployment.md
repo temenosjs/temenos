@@ -83,7 +83,7 @@ The file is yours to change: another base image, `tmn build --binary` on a `dist
 
 ## Kubernetes
 
-`tmn gen infra --target k8s` writes the manifests (probes, autoscaler, disruption budget, migration Job, Ingress) and a `deploy.sh` that migrates before it rolls out. See [Deploy to Kubernetes](/guides/kubernetes).
+`tmn gen infra --target k8s` writes the manifests (probes, autoscaler, disruption budget, migration Job, Ingress, NetworkPolicies) and a `deploy.sh` that migrates before it rolls out; `--target helm` writes the same as a Helm chart. See [Deploy to Kubernetes](/guides/kubernetes).
 
 ## Other platforms
 

@@ -1,4 +1,4 @@
-// MICROSERVICES §13 / M7: tmn gen infra (compose and k8s) and tmn build --all on a generated system.
+// MICROSERVICES §13 / M7: tmn gen infra (compose, k8s and helm) and tmn build --all on a generated system.
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { existsSync } from 'node:fs'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
@@ -283,6 +283,69 @@ describe('tmn gen infra --target k8s', () => {
     expect(statSync(join(system, 'infra/k8s/deploy.sh')).mode & 0o111).not.toBe(0)
   }, 60_000)
 
+  it('writes NetworkPolicies (on in the overlay) and a Prometheus operator component', async () => {
+    const overlay = Bun.YAML.parse(
+      await read(system, 'infra/k8s/production/kustomization.yaml'),
+    ) as Json
+    expect(overlay.components).toEqual(['../components/network-policies'])
+    const policies = docs(
+      await read(system, 'infra/k8s/components/network-policies/network-policies.yaml'),
+    )
+    expect(policies.map((p) => p.metadata.name)).toEqual(['catalog', 'loans', 'gateway'])
+    const catalog = find(policies, 'NetworkPolicy', 'catalog')
+    expect(catalog.spec.podSelector.matchLabels).toEqual({
+      'app.kubernetes.io/name': 'catalog',
+      'app.kubernetes.io/component': 'server',
+    })
+    expect(catalog.spec.policyTypes).toEqual(['Ingress'])
+    // the system's own pods and Prometheus' namespace, on the http port only
+    expect(catalog.spec.ingress).toEqual([
+      {
+        from: [{ podSelector: { matchLabels: { 'app.kubernetes.io/part-of': 'infra-system' } } }],
+        ports: [{ port: 'http', protocol: 'TCP' }],
+      },
+      {
+        from: [
+          { namespaceSelector: { matchLabels: { 'kubernetes.io/metadata.name': 'monitoring' } } },
+        ],
+        ports: [{ port: 'http', protocol: 'TCP' }],
+      },
+    ])
+    // the edge also from anywhere: the ingress controller runs in its own namespace
+    expect(find(policies, 'NetworkPolicy', 'gateway').spec.ingress.at(-1)).toEqual({
+      ports: [{ port: 'http', protocol: 'TCP' }],
+    })
+
+    const monitor = docs(
+      await read(system, 'infra/k8s/components/prometheus-operator/service-monitor.yaml'),
+    )[0]
+    expect(monitor.kind).toBe('ServiceMonitor')
+    expect(monitor.spec.jobLabel).toBe('app.kubernetes.io/name')
+    expect(monitor.spec.selector.matchLabels['app.kubernetes.io/part-of']).toBe('infra-system')
+    expect(monitor.spec.endpoints[0]).toMatchObject({
+      port: 'http',
+      path: '/metrics',
+      authorization: { credentials: { name: 'infra-system-shared', key: 'METRICS_TOKEN' } },
+    })
+    // the alerts that ship in the package, as a PrometheusRule
+    const rule = docs(await read(system, 'infra/k8s/components/prometheus-operator/alerts.yaml'))[0]
+    expect(rule.kind).toBe('PrometheusRule')
+    const alerts = Bun.YAML.parse(
+      await Bun.file(join(import.meta.dir, '../ops/prometheus/temenos-alerts.yml')).text(),
+    ) as Json
+    expect(rule.spec.groups).toEqual(alerts.groups)
+    expect(await read(system, 'infra/k8s/secrets/infra-system-shared.env.example')).toContain(
+      '# METRICS_TOKEN=',
+    )
+
+    // the SQLite migration gets its file's address (it is in the ConfigMap, which it does not read)
+    const loans = find(docs(await read(system, 'infra/k8s/base/loans.yaml')), 'Deployment', 'loans')
+    expect(loans.spec.template.spec.initContainers[0].env).toContainEqual({
+      name: 'DATABASE_URL',
+      value: 'file:/app/services/loans/data/loans.db',
+    })
+  }, 60_000)
+
   it('never writes the overlay again, and writes its own files again', async () => {
     await writeFile(
       join(system, 'infra/k8s/production/kustomization.yaml'),
@@ -295,6 +358,172 @@ describe('tmn gen infra --target k8s', () => {
       'resources: [../base]\n',
     )
   }, 60_000)
+})
+
+/** `helm` renders the chart when it is installed (CI runners have it); a missing one fails in CI. */
+const HELM = Bun.which('helm')
+if (!HELM && process.env.CI) throw new Error('helm is not installed: the chart tests need it in CI')
+const helm = async (cwd: string, ...args: string[]) => {
+  const proc = Bun.spawn([HELM ?? 'helm', ...args], { cwd, stdout: 'pipe', stderr: 'pipe' })
+  const [out, err] = [
+    await new Response(proc.stdout).text(),
+    await new Response(proc.stderr).text(),
+  ]
+  return { code: await proc.exited, out, err }
+}
+
+describe('tmn gen infra --target helm', () => {
+  it('writes a chart, values that are yours, the Secrets keys and the scripts', async () => {
+    const r = await json(system, 'gen', 'infra', '--target', 'helm')
+    expect(r.ok).toBe(true)
+    expect(r.data.target).toBe('helm')
+    const chart = 'infra/helm/infra-system'
+    expect(r.data.created).toEqual(
+      expect.arrayContaining([
+        `${chart}/Chart.yaml`,
+        `${chart}/values.yaml`,
+        `${chart}/files/temenos-alerts.yml`,
+        `${chart}/templates/_helpers.tpl`,
+        `${chart}/templates/deployment.yaml`,
+        `${chart}/templates/migrations.yaml`,
+        `${chart}/templates/network-policies.yaml`,
+        `${chart}/templates/monitoring.yaml`,
+        'infra/helm/values.production.yaml',
+        'infra/helm/secrets/catalog.env.example',
+        'infra/helm/secrets/infra-system-shared.env.example',
+        'infra/helm/build.sh',
+        'infra/helm/deploy.sh',
+        'infra/helm/.gitignore',
+      ]),
+    )
+    const meta = Bun.YAML.parse(await read(system, `${chart}/Chart.yaml`)) as Json
+    expect(meta).toMatchObject({ apiVersion: 'v2', name: 'infra-system', type: 'application' })
+    const values = Bun.YAML.parse(await read(system, `${chart}/values.yaml`)) as Json
+    expect(values.sharedSecret).toBe('infra-system-shared')
+    expect(values.networkPolicy.enabled).toBe(true)
+    expect(values.serviceMonitor.enabled).toBe(false)
+    expect(values.services.catalog).toMatchObject({
+      edge: false,
+      secret: 'catalog',
+      migrate: 'job',
+      config: { SERVICE_NAME: 'catalog', LOANS_URL: 'http://loans' },
+    })
+    expect(values.services.loans).toMatchObject({
+      secret: '',
+      migrate: 'init',
+      persistence: { enabled: true, mountPath: '/app/services/loans/data' },
+    })
+    expect(values.services.gateway).toMatchObject({ edge: true, migrate: 'none' })
+    const deploy = await read(system, 'infra/helm/deploy.sh')
+    expect(deploy).toContain('helm upgrade --install')
+    expect(deploy).toContain('secrets="catalog infra-system-shared"')
+    expect(await read(system, 'infra/helm/build.sh')).toContain(
+      'build catalog -f infra/service.Dockerfile --build-arg SERVICE_PATH=services/catalog .',
+    )
+    // written once: the user's values survive a regeneration
+    await writeFile(join(system, 'infra/helm/values.production.yaml'), 'replicas: 3\n')
+    const again = await json(system, 'gen', 'infra', '--target', 'helm', '--force')
+    expect(again.data.changed).not.toContain('infra/helm/values.production.yaml')
+    expect(await read(system, 'infra/helm/values.production.yaml')).toBe('replicas: 3\n')
+  }, 60_000)
+
+  it.skipIf(!HELM)(
+    'renders with helm: lint, every option, the migration hook',
+    async () => {
+      const chart = join(system, 'infra/helm/infra-system')
+      const set = [
+        '--kube-version',
+        '1.33.0',
+        '--set',
+        'image.registry=ghcr.io/acme',
+        '--set',
+        'image.tag=v1',
+      ]
+      const lint = await helm(system, 'lint', chart, ...set)
+      expect(lint.code, lint.out + lint.err).toBe(0)
+      const all = await helm(
+        system,
+        'template',
+        'infra-system',
+        chart,
+        '-n',
+        'lib',
+        ...set,
+        '--set',
+        'serviceMonitor.enabled=true',
+        '--set',
+        'prometheusRule.enabled=true',
+      )
+      expect(all.code, all.err).toBe(0)
+      const rendered = docs(all.out)
+      const kinds = rendered.map((d) => `${d.kind}/${d.metadata.name}`)
+      expect(kinds).toEqual(
+        expect.arrayContaining([
+          'Deployment/catalog',
+          'Deployment/loans',
+          'Deployment/gateway',
+          'Job/catalog-migrate',
+          'PersistentVolumeClaim/loans-data',
+          'HorizontalPodAutoscaler/catalog',
+          'PodDisruptionBudget/catalog',
+          'Ingress/infra-system',
+          'NetworkPolicy/catalog',
+          'ServiceMonitor/infra-system',
+          'PrometheusRule/infra-system-alerts',
+        ]),
+      )
+      expect(kinds).not.toContain('HorizontalPodAutoscaler/loans')
+      const catalog = find(rendered, 'Deployment', 'catalog').spec.template.spec
+      expect(catalog.containers[0].image).toBe('ghcr.io/acme/catalog:v1')
+      expect(catalog.containers[0].envFrom).toEqual([
+        { configMapRef: { name: 'catalog' } },
+        { secretRef: { name: 'catalog' } },
+        { secretRef: { name: 'infra-system-shared' } },
+      ])
+      const job = find(rendered, 'Job', 'catalog-migrate')
+      expect(job.metadata.annotations['helm.sh/hook']).toBe('pre-install,pre-upgrade')
+      // the migration reads only its own Secret
+      expect(job.spec.template.spec.containers[0].envFrom).toEqual([
+        { secretRef: { name: 'catalog' } },
+      ])
+      const loans = find(rendered, 'Deployment', 'loans').spec
+      expect(loans.replicas).toBe(1)
+      expect(loans.strategy.type).toBe('Recreate')
+      expect(loans.template.spec.initContainers[0].env).toContainEqual({
+        name: 'DATABASE_URL',
+        value: 'file:/app/services/loans/data/loans.db',
+      })
+      const rule = find(rendered, 'PrometheusRule', 'infra-system-alerts')
+      const alerts = Bun.YAML.parse(
+        await Bun.file(join(import.meta.dir, '../ops/prometheus/temenos-alerts.yml')).text(),
+      ) as Json
+      // Helm leaves the alerts' own {{ $labels }} alone
+      expect(rule.spec.groups).toEqual(alerts.groups)
+
+      // an HTTPRoute in place of the Ingress; no NetworkPolicies when turned off
+      const route = await helm(
+        system,
+        'template',
+        'infra-system',
+        chart,
+        ...set,
+        '--set',
+        'httpRoute.enabled=true',
+        '--set',
+        'networkPolicy.enabled=false',
+      )
+      const routeKinds = docs(route.out).map((d) => d.kind)
+      expect(routeKinds).toContain('HTTPRoute')
+      expect(routeKinds).not.toContain('Ingress')
+      expect(routeKinds).not.toContain('NetworkPolicy')
+
+      // a deploy without an image says what to set
+      const bare = await helm(system, 'template', 'infra-system', chart, '--kube-version', '1.33.0')
+      expect(bare.code).not.toBe(0)
+      expect(bare.err).toContain('image.registry is not set')
+    },
+    60_000,
+  )
 })
 
 describe('tmn gen infra --target k8s in a single app', () => {
@@ -340,6 +569,26 @@ describe('tmn gen infra --target k8s in a single app', () => {
     // the Secret values next to the app never go into its image
     expect(r.data.changed).toContain('.dockerignore')
     expect(await read(app, '.dockerignore')).toContain('infra/k8s/secrets/')
+  }, 60_000)
+
+  it('writes the Helm chart of the app, its Secret holding METRICS_TOKEN', async () => {
+    const r = await json(app, 'gen', 'infra', '--target', 'helm')
+    expect(r.ok).toBe(true)
+    expect(r.data.created).toContain('infra/helm/infra-app/Chart.yaml')
+    const values = Bun.YAML.parse(await read(app, 'infra/helm/infra-app/values.yaml')) as Json
+    expect(values.sharedSecret).toBe('')
+    expect(values.serviceMonitor.tokenSecret.name).toBe('infra-app')
+    expect(values.services['infra-app']).toMatchObject({
+      edge: true,
+      secret: 'infra-app',
+      migrate: 'job',
+    })
+    expect(values.services['infra-app'].config).toEqual({})
+    expect(await read(app, 'infra/helm/secrets/infra-app.env.example')).toContain(
+      '# METRICS_TOKEN=',
+    )
+    expect(await read(app, 'infra/helm/build.sh')).toContain('build infra-app .')
+    expect(await read(app, '.dockerignore')).toContain('infra/helm/secrets/')
   }, 60_000)
 })
 

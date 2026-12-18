@@ -1,5 +1,6 @@
 import { getTableColumns, getTableName, is, Table } from 'drizzle-orm'
 import type { DatabaseViolation } from 'temenos'
+import { connectionTimedOut } from './pool'
 
 /** Postgres SQLSTATE codes of the integrity violations Temenos maps (class 23). */
 const KINDS: Record<string, DatabaseViolation['kind']> = {
@@ -87,4 +88,17 @@ export function postgresClassifier(
       ...(referenced && { referenced }),
     }
   }
+}
+
+/**
+ * Postgres SQLSTATEs of a statement the server stopped for running too long: `statement_timeout`
+ * (57014, query_canceled) and `lock_timeout` (55P03, lock_not_available).
+ */
+const TIMEOUTS = new Set(['57014', '55P03'])
+
+/** Builds the `timeout` of the Database contract for Postgres (ADR-132). */
+export function postgresTimeout(error: unknown): 'statement' | 'connection' | undefined {
+  const pg = findPgError(error)
+  if (pg && TIMEOUTS.has(pg.sqlstate)) return 'statement'
+  return connectionTimedOut(error) ? 'connection' : undefined
 }

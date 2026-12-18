@@ -48,3 +48,81 @@ tests:
       - eval_time: 4m
         alertname: TemenosMessagingPaused
         exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'temenos_db_pool_waiting{job="loans",instance="a:3000"}'
+        values: "0 3 3 3 3 3 3 3"
+      - series: 'temenos_db_pool_waiting{job="members",instance="b:3000"}'
+        values: "0 0 0 0 0 0 0 0"
+      - series: 'temenos_db_timeouts_total{job="loans",instance="a:3000",kind="statement"}'
+        values: "0+3x20"
+      - series: 'temenos_db_timeouts_total{job="loans",instance="a:3000",kind="connection"}'
+        values: "0x20"
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: TemenosDatabasePoolExhausted
+        exp_alerts:
+          - exp_labels: { job: loans, instance: "a:3000", severity: ticket }
+            exp_annotations:
+              summary: "loans on a:3000: queries wait for a free database connection"
+              description: "3 queries or transactions wait for a connection of the pool. Raise the pool's max (keeping instances × max below the database's max_connections), or find what holds connections (slow queries, long transactions)."
+      - eval_time: 16m
+        alertname: TemenosDatabaseTimeouts
+        exp_alerts:
+          - exp_labels: { job: loans, kind: statement, severity: ticket }
+            exp_annotations:
+              summary: "loans: 30 database statement timeouts in 10 minutes"
+              description: "Requests answered 503 DATABASE_TIMEOUT. kind=statement: a query ran past the statement timeout (look for a missing index or a lock). kind=connection: no connection came free in time (see the pool alerts)."
+  - interval: 1m
+    input_series:
+      # 60 transactions a minute, all waiting 0.25-0.5 s: p95 ~0.49 s
+      - series: 'temenos_db_transaction_wait_seconds_bucket{job="loans",instance="a:3000",le="0.1"}'
+        values: "0x20"
+      - series: 'temenos_db_transaction_wait_seconds_bucket{job="loans",instance="a:3000",le="0.5"}'
+        values: "0+60x20"
+      - series: 'temenos_db_transaction_wait_seconds_bucket{job="loans",instance="a:3000",le="+Inf"}'
+        values: "0+60x20"
+      - series: 'temenos_db_transaction_wait_seconds_count{job="loans",instance="a:3000"}'
+        values: "0+60x20"
+    alert_rule_test:
+      - eval_time: 17m
+        alertname: TemenosDatabaseConnectionWait
+        exp_alerts:
+          - exp_labels: { job: loans, severity: ticket }
+            exp_annotations:
+              summary: "loans: transactions wait over 100 ms for a database connection"
+              description: "95% of transactions in loans get their connection within 480ms. The pool is too small for the load, or connections are held too long (slow queries, long transactions)."
+  - interval: 1m
+    input_series:
+      - series: 'temenos_jobs_waiting{job="fines",instance="a:3000",queue="send-reminder"}'
+        values: "0 1500x20"
+      - series: 'temenos_jobs_waiting{job="fines",instance="b:3000",queue="send-reminder"}'
+        values: "0 1500x20"
+      - series: 'temenos_jobs_lag_seconds{job="fines",instance="a:3000",queue="send-reminder"}'
+        values: "0 900x20"
+      - series: 'temenos_jobs_handled_total{job="fines",instance="a:3000",queue="send-reminder",outcome="ok"}'
+        values: "0+6x30"
+      - series: 'temenos_jobs_handled_total{job="fines",instance="a:3000",queue="send-reminder",outcome="failed"}'
+        values: "0+4x30"
+    alert_rule_test:
+      - eval_time: 17m
+        alertname: TemenosJobsPilingUp
+        exp_alerts:
+          - exp_labels: { job: fines, queue: send-reminder, severity: ticket }
+            exp_annotations:
+              summary: "fines: 1500 send-reminder jobs wait for a worker"
+              description: "Jobs are added faster than workers run them. Add worker instances, raise the queue plugin's concurrency, or look for a slow job. Tune the threshold to your normal queue size."
+      - eval_time: 12m
+        alertname: TemenosJobsLate
+        exp_alerts:
+          - exp_labels: { job: fines, queue: send-reminder, severity: ticket }
+            exp_annotations:
+              summary: "fines: send-reminder jobs start over 10 minutes late"
+              description: "The oldest send-reminder job due waits 15m 0s. Workers may be down or too few."
+      - eval_time: 22m
+        alertname: TemenosJobsFailing
+        exp_alerts:
+          - exp_labels: { job: fines, queue: send-reminder, severity: ticket }
+            exp_annotations:
+              summary: "fines: over 20% of send-reminder job runs fail"
+              description: "Its logs ('job failed') and the error tracker say why. Runs are retried until their attempts run out; then the queue keeps them as failed."

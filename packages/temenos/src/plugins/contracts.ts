@@ -115,6 +115,25 @@ export interface QueueProvider {
   schedule?(job: string, cron: string, options?: { timezone?: string }): Promise<void>
   /** Removes every waiting job added with this key. A job already running is not stopped. */
   cancel(key: string): Promise<void>
+  /**
+   * How many jobs of this name the queue holds now, for `/metrics` (ADR-132). Optional: without
+   * it `/metrics` shows no queue depth for the provider. Leave out a figure the queue cannot tell.
+   */
+  depth?(job: string): Promise<JobDepth>
+}
+
+/** What a queue holds for one job name, as `QueueProvider.depth` reports it. */
+export interface JobDepth {
+  /** Jobs due now that no worker has taken yet. */
+  readonly waiting: number
+  /** Jobs added with a delay or a time still ahead (and retries waiting for their turn). */
+  readonly delayed?: number
+  /** Jobs a worker is running now. */
+  readonly active?: number
+  /** Jobs that failed every try and are still kept by the queue. */
+  readonly failed?: number
+  /** When the oldest waiting job was due, or `null` when none waits. */
+  readonly oldestAt?: Date | null
 }
 
 export interface ErrorTrackerProvider {
@@ -352,6 +371,31 @@ export interface DatabaseProvider {
    * another instance has it. Never waits for the lock.
    */
   tryLock?(key: string, work: () => Promise<void>): Promise<boolean>
+  /**
+   * The connection pool's figures now, for `/metrics` (ADR-132), when the driver tells them.
+   * Called on every scrape, so it must not touch the database. Return `undefined` (or leave a
+   * figure out) when the driver does not say.
+   */
+  pool?(): DatabasePool | undefined
+  /**
+   * Tells whether `error` means the database gave up waiting: a statement ran past its statement
+   * timeout (`'statement'`), or no connection came free in time (`'connection'`). The app then
+   * answers `503 DATABASE_TIMEOUT` instead of a 500 (ADR-132). `undefined` for anything else.
+   * Must not throw.
+   */
+  timeout?(error: unknown): 'statement' | 'connection' | undefined
+}
+
+/** A connection pool's figures, as `DatabaseProvider.pool` reports them. */
+export interface DatabasePool {
+  /** The most connections the pool opens. */
+  readonly max?: number
+  /** Connections open now, busy or idle. */
+  readonly open?: number
+  /** Open connections nobody uses now. */
+  readonly idle?: number
+  /** Queries or transactions waiting for a connection to come free. */
+  readonly waiting?: number
 }
 
 /** A constraint violation, as a database provider's `classify` reports it. */

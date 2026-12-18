@@ -1,5 +1,5 @@
 import { cron, Database, definePlugin, provider, storage } from 'temenos'
-import { prismaClassifier } from './classify'
+import { prismaClassifier, prismaTimeout } from './classify'
 import { filesStore, outboxStore, type RawExecutor } from './stores'
 
 /**
@@ -103,6 +103,7 @@ export function prisma(client: PrismaClientLike, options: PrismaOptions = {}) {
         ...(options.outbox ? { outbox: outboxStore(client, options.outbox) } : {}),
         ...(options.files ? { files: filesStore(client, options.files) } : {}),
         classify: prismaClassifier,
+        timeout: prismaTimeout,
       }),
     health: ping,
   })()

@@ -83,3 +83,20 @@ export function prismaClassifier(error: unknown): DatabaseViolation | undefined 
     return undefined
   }
 }
+
+/**
+ * The `timeout` of the Database contract (ADR-132): `'connection'` for Prisma's P2024 (no
+ * connection came free in time), `'statement'` when Postgres stopped a statement
+ * (statement_timeout 57014, lock_timeout 55P03) or MySQL did (3024, 1969, 1205).
+ */
+export function prismaTimeout(error: unknown): 'statement' | 'connection' | undefined {
+  try {
+    const found = asCause(error)
+    if (!found) return undefined
+    if (found.code === 'P2024') return 'connection'
+    const code = String(found.cause.originalCode ?? found.cause.code ?? '')
+    return ['57014', '55P03', '3024', '1969', '1205'].includes(code) ? 'statement' : undefined
+  } catch {
+    return undefined
+  }
+}

@@ -32,7 +32,7 @@ service. Say so before splitting.
 | A local copy of another service's data | `readModel('<name>', { reset }).from(Event, upsert)`; `tmn replay <name> --yes` rebuilds it |
 | To move a module of an app into its own service | `tmn extract <module> --check`, fix what it lists, then `tmn extract <module>`; follow `EXTRACTED.md` |
 | One public entry point | a `gateway` service with `gateway({ routes })` from `@temenosjs/gateway` |
-| To deploy | `tmn build --all`, `tmn gen infra --target compose` or `--target k8s` |
+| To deploy | `tmn build --all`, `tmn gen infra --target compose`, `--target k8s` or `--target helm` |
 
 ## 4. Rules that keep a system healthy
 
@@ -87,6 +87,14 @@ service. Say so before splitting.
   every change there), `infra/k8s/secrets/*.env.example` and `build.sh`/`deploy.sh`. Each service
   has its own Secret (its database) and reads `<system>-shared` (`SERVICE_SECRET`, broker). Deploy
   with `infra/k8s/build.sh <registry> <tag> --push` then `infra/k8s/deploy.sh <registry> <tag>`.
+  NetworkPolicies are a component that new overlays turn on (only the gateway is reachable from
+  outside the system; Prometheus from the `monitoring` namespace). With the Prometheus operator,
+  add `../components/prometheus-operator` (ServiceMonitor + the shipped alerts; `METRICS_TOKEN` in
+  `<system>-shared`).
+- Helm: `tmn gen infra --target helm` writes the same as a chart, `infra/helm/<system>/`
+  (regenerated) and `infra/helm/values.production.yaml` (the user's: host, TLS, replicas,
+  `serviceMonitor`/`prometheusRule`); `infra/helm/deploy.sh <registry> <tag>` runs `helm upgrade
+  --install`, migrations first as a hook.
 - Broker permissions: `tmn contracts permissions --out infra/nats/auth.conf`.
 
 ## 7. Before you say it is done

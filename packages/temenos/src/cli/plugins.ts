@@ -142,7 +142,7 @@ export const PLUGINS: readonly PluginSpec[] = [
       'Postgres through Kysely: transactions, DB error mapping, outbox, cron lock (no resource())',
     provides: 'Database',
     call: 'kysely',
-    use: 'kysely(db)',
+    use: 'kysely(db, { pool })',
     position: {
       before: [
         'betterAuth',
@@ -157,7 +157,7 @@ export const PLUGINS: readonly PluginSpec[] = [
         's3',
       ],
     },
-    imports: [{ from: 'database/db', local: true, names: ['db'] }],
+    imports: [{ from: 'database/db', local: true, names: ['db', 'pool'] }],
     dependencies: { '@temenosjs/kysely': PACKAGE_RANGE, kysely: '^0.29', pg: '^8' },
     devDependencies: { '@types/pg': '^8' },
     appEnv: [DATABASE_URL],

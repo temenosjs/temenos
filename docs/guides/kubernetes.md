@@ -1,6 +1,6 @@
 # Deploy to Kubernetes
 
-`tmn gen infra --target k8s` writes the Kubernetes files for a single app or for a whole system of services: a Deployment, Service, autoscaler, disruption budget and migration Job for each one, an Ingress for the public entry, and two scripts that build the images and deploy them in the right order. The files are plain YAML that `kubectl` applies with its built-in kustomize: no other tool to install, and nothing in the cluster that you did not ask for.
+`tmn gen infra --target k8s` writes the Kubernetes files for a single app or for a whole system of services: a Deployment, Service, autoscaler, disruption budget and migration Job for each one, an Ingress for the public entry, and two scripts that build the images and deploy them in the right order. The files are plain YAML that `kubectl` applies with its built-in kustomize: no other tool to install, and nothing in the cluster that you did not ask for. If your clusters are run with Helm, `tmn gen infra --target helm` writes the same deploy as a chart ([Helm](#helm)).
 
 ```bash
 tmn gen infra --target k8s                         # in an app, or anywhere in a system
@@ -17,6 +17,8 @@ infra/k8s/deploy.sh ghcr.io/acme/library v42       # migrations first, then the 
 | `infra/k8s/base/ingress.yaml` | generated | The public entry: the app, or the system's `gateway` service |
 | `infra/k8s/base/kustomization.yaml` | generated | The list of the above, with `app.kubernetes.io/part-of` and `managed-by` labels |
 | `infra/k8s/components/gateway-api/` | generated | An HTTPRoute in place of the Ingress, for clusters that use the Gateway API |
+| `infra/k8s/components/network-policies/` | generated | Who may call each service ([Network policies](#network-policies)); on in a new overlay |
+| `infra/k8s/components/prometheus-operator/` | generated | A `ServiceMonitor` and the alerts as a `PrometheusRule` ([Metrics and alerts](#metrics-and-alerts)) |
 | `infra/k8s/production/kustomization.yaml` | **yours** | The overlay you deploy: namespace, host, TLS, replicas, resources, settings |
 | `infra/k8s/secrets/<name>.env.example` | generated | The keys of each Secret, never the values |
 | `infra/k8s/build.sh`, `infra/k8s/deploy.sh` | generated | Build and push the images; deploy them |
@@ -131,9 +133,89 @@ patches:
 
 Before running more than one instance, add a shared cache so rate limits, idempotency keys and the cache are the same on every pod ([Deploy to production](/guides/deployment#more-than-one-instance)); `tmn doctor` reports it.
 
-## Logs and metrics
+## Network policies
 
-Successful probe calls are logged at `debug`, so the pods' logs hold requests, not probes. With `/metrics` turned on ([Operations](/guides/operations#metrics)), point your Prometheus scrape config or a `ServiceMonitor` at the `http` port of each Service, with `METRICS_TOKEN` as the bearer token.
+The `network-policies` component gives every service a NetworkPolicy, and a new overlay turns it on. Each service then takes traffic on its `http` port only from:
+
+- the pods of the same system (`app.kubernetes.io/part-of`), so services still call each other,
+- the namespace Prometheus runs in (`monitoring` by default), so `/metrics` can be scraped,
+- anyone, for the edge only (the app, or the system's `gateway`): the ingress controller or the Gateway runs in a namespace of its own.
+
+Everything else, such as a pod in another namespace calling `catalog` directly, is refused. Outgoing traffic is not limited: the databases, the broker and outside APIs are elsewhere and differ per cluster. Policies need a network plugin that enforces them (Calico, Cilium, and most managed clusters); without one they change nothing.
+
+When Prometheus runs in another namespace, patch it in the overlay (the patch is there, commented):
+
+```yaml
+patches:
+  - target: { kind: NetworkPolicy }
+    patch: |-
+      - { op: replace, path: /spec/ingress/1/from/0/namespaceSelector/matchLabels/kubernetes.io~1metadata.name, value: observability }
+```
+
+An overlay written before this component existed does not have it: add `components: [../components/network-policies]` to turn it on.
+
+## Metrics and alerts
+
+Successful probe calls are logged at `debug`, so the pods' logs hold requests, not probes.
+
+With `/metrics` turned on (`createApp({ ops: { metrics: true } })`, [Operations](/guides/operations#metrics)) and the Prometheus operator in the cluster (kube-prometheus-stack installs it), add the `prometheus-operator` component to the overlay:
+
+```yaml
+components:
+  - ../components/network-policies
+  - ../components/prometheus-operator
+```
+
+It adds:
+
+- one `ServiceMonitor` for every service of the system: `/metrics` on the `http` port every 30 seconds, with `METRICS_TOKEN` from the shared Secret (in a single app, the app's Secret) as the bearer token. Each service is its own scrape `job`, named after it.
+- the alerts that ship with Temenos (`temenos/ops/prometheus/temenos-alerts.yml`) as a `PrometheusRule`. They group by `job`, so one alert fires per service. See [Load and chaos testing](/guides/load-testing) for what each one means.
+
+Put `METRICS_TOKEN` in the Secret (`openssl rand -hex 32`; the `.env.example` lists it). If your Prometheus picks objects by a label, such as `release: kube-prometheus-stack`, add it to both in the overlay.
+
+## Helm
+
+`tmn gen infra --target helm` writes the same deploy as a Helm chart, for teams whose clusters are run with Helm or a tool built on it:
+
+```bash
+tmn gen infra --target helm
+cp infra/helm/secrets/library-api.env.example infra/helm/secrets/library-api.env   # fill it in
+infra/helm/build.sh ghcr.io/acme/library v42 --push
+infra/helm/deploy.sh ghcr.io/acme/library v42    # helm upgrade --install, migrations first
+```
+
+| File | Yours or generated | What it holds |
+|---|---|---|
+| `infra/helm/<name>/` | generated | The chart. Its templates are the same for every app; `values.yaml` lists the services, their settings and their Secrets |
+| `infra/helm/values.production.yaml` | **yours** | Host, TLS, replicas, resources, settings, the Prometheus operator |
+| `infra/helm/secrets/<name>.env.example` | generated | The keys of each Secret |
+| `infra/helm/build.sh`, `infra/helm/deploy.sh` | generated | Build and push the images; create the Secrets and run `helm upgrade --install --wait` |
+
+Everything in [What each service gets](#what-each-service-gets) is the same. What Helm changes:
+
+- **Migrations are a hook** (`pre-install,pre-upgrade`): each `<service>-migrate` Job runs before any pod changes, and a failed one fails the release and changes nothing else. The last run stays for its logs until the next deploy. Argo CD runs Helm hooks before the sync too.
+- **A change of settings restarts the pods**: each pod carries a checksum of its ConfigMap.
+- **Values in one place**: the values you change most, in `values.production.yaml`:
+
+```yaml
+ingress:
+  className: nginx
+  host: api.example.com
+  annotations: { cert-manager.io/cluster-issuer: letsencrypt }
+  tls: [{ hosts: [api.example.com], secretName: library-tls }]
+networkPolicy:
+  monitoringNamespace: monitoring
+serviceMonitor: { enabled: true, labels: { release: kube-prometheus-stack } }
+prometheusRule: { enabled: true, labels: { release: kube-prometheus-stack } }
+config:
+  LOG_LEVEL: info                  # every service
+services:
+  loans:
+    autoscaling: { minReplicas: 3, maxReplicas: 30 }
+    resources: { requests: { cpu: 250m, memory: 512Mi }, limits: { memory: 1Gi } }
+```
+
+`httpRoute.enabled` puts an HTTPRoute in place of the Ingress. To see what a deploy will apply: `helm template <name> infra/helm/<name> -f infra/helm/values.production.yaml --set image.registry=ghcr.io/acme/library --set image.tag=v42`. The chart's resources keep the service names (`http://loans` in every service's settings), so deploy one release per namespace.
 
 ## Related
 

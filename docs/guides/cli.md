@@ -279,10 +279,13 @@ docker compose -f infra/compose.yml --env-file infra/.env up --build
 tmn gen infra --target k8s         # Kubernetes, for a system or a single app
 infra/k8s/build.sh ghcr.io/acme/library-system v42 --push
 infra/k8s/deploy.sh ghcr.io/acme/library-system v42
+
+tmn gen infra --target helm        # the same deploy as a Helm chart
+infra/helm/deploy.sh ghcr.io/acme/library-system v42
 ```
 
-In a system `--target` is `compose` unless you say `k8s`; in a single app it must be `k8s`
-(the app's own `Dockerfile` already runs it with `docker run`).
+In a system `--target` is `compose` unless you say `k8s` or `helm`; in a single app it must be
+`k8s` or `helm` (the app's own `Dockerfile` already runs it with `docker run`).
 
 With `--target compose` it reads `temenos.workspace.ts` and each service (its database, its migrations, Redis, and the
 variables its env schema asks for) and writes:
@@ -301,8 +304,10 @@ by hand (it no longer has the `tmn gen infra` line at the top) is skipped unless
 With `--target k8s` it writes a kustomize base in `infra/k8s/base/` (per service a Deployment with
 probes on `/health` and `/ready`, a Service, an autoscaler, a disruption budget and a migration
 Job; an Ingress for the app or the `gateway`), the overlay `infra/k8s/production/` that is yours
-(written once, never again), the keys of each Secret in `infra/k8s/secrets/`, and `build.sh` and
-`deploy.sh`. See [Deploy to Kubernetes](./kubernetes.md).
+(written once, never again), components for NetworkPolicies (on) and the Prometheus operator
+(`ServiceMonitor` and the alerts), the keys of each Secret in `infra/k8s/secrets/`, and `build.sh`
+and `deploy.sh`. With `--target helm` it writes the same deploy as a chart in `infra/helm/<name>/`,
+with `infra/helm/values.production.yaml` as yours. See [Deploy to Kubernetes](./kubernetes.md).
 
 ## `tmn extract`
 

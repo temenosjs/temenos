@@ -95,6 +95,18 @@ export const pgBoss = definePlugin({
         await ensure(job)
         await boss.schedule(job, cron, null, timezone ? { tz: timezone } : {})
       },
+      // read by /metrics on every scrape (ADR-132); pg-boss keeps these counts on its queue row and
+      // refreshes them on each monitor pass, so they trail the table by up to that interval
+      async depth(job) {
+        const queue = await boss.getQueue(job)
+        if (!queue) return { waiting: 0 }
+        return {
+          waiting: queue.readyCount,
+          delayed: queue.deferredCount,
+          active: queue.activeCount,
+          failed: queue.failedCount,
+        }
+      },
       async cancel(key) {
         // jobs of every queue this process knows (every instance defines the same jobs)
         for (const name of known.keys()) {

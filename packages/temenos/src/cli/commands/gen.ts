@@ -324,7 +324,7 @@ export const genCommand: Command = {
     '    gen error <CODE> --module <module> [--status 409] [--message "..."]\n' +
     '    gen guard <name>\n' +
     '    gen service <name> [--port <port>] [--no-broker] [the database, auth, queue, cache, mail, validation flags of tmn new]\n' +
-    '    gen infra [--target compose|k8s] [--force]   (compose in a system; k8s in a system or an app)',
+    '    gen infra [--target compose|k8s|helm] [--force]   (compose in a system; k8s or helm in a system or an app)',
   flags: {
     module: { type: 'string', description: 'the module a job, event or error goes into' },
     status: { type: 'string', description: 'HTTP status of an error (default 400)' },
@@ -348,7 +348,8 @@ export const genCommand: Command = {
     'no-docs': { type: 'boolean', description: 'service: do not serve the API reference' },
     target: {
       type: 'string',
-      description: "infra: 'compose' (default in a system) or 'k8s' (Kubernetes)",
+      description:
+        "infra: 'compose' (default in a system), 'k8s' (Kubernetes, kustomize) or 'helm' (a Helm chart)",
     },
     force: {
       type: 'boolean',

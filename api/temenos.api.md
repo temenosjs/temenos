@@ -537,6 +537,14 @@ export interface DatabaseOptions<Client extends object> {
     replica?: Client;
 }
 
+// @public
+export interface DatabasePool {
+    readonly idle?: number;
+    readonly max?: number;
+    readonly open?: number;
+    readonly waiting?: number;
+}
+
 // @public (undocumented)
 export interface DatabaseProvider {
     classify?(error: unknown): DatabaseViolation | undefined;
@@ -548,7 +556,9 @@ export interface DatabaseProvider {
     readonly outbox?: OutboxStore;
     // (undocumented)
     ping(): Promise<void>;
+    pool?(): DatabasePool | undefined;
     readonly sagas?: SagaStore;
+    timeout?(error: unknown): 'statement' | 'connection' | undefined;
     transaction<T>(fn: (tx: unknown) => Promise<T>, outer?: unknown): Promise<T>;
     tryLock?(key: string, work: () => Promise<void>): Promise<boolean>;
 }
@@ -1133,6 +1143,15 @@ export interface JobDefinition<Payload = unknown> {
 }
 
 // @public
+export interface JobDepth {
+    readonly active?: number;
+    readonly delayed?: number;
+    readonly failed?: number;
+    readonly oldestAt?: Date | null;
+    readonly waiting: number;
+}
+
+// @public
 export interface JobOptions {
     retry?: JobRetryOptions;
 }
@@ -1585,6 +1604,7 @@ export interface QueueProvider {
         retry?: JobRetry;
     }): Promise<void>;
     cancel(key: string): Promise<void>;
+    depth?(job: string): Promise<JobDepth>;
     process(job: string, handler: (payload: unknown) => Promise<void> | void, options?: {
         retry?: JobRetry;
     }): Promise<void>;
