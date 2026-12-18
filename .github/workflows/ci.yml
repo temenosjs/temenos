@@ -80,8 +80,11 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: Install kind
         run: |
-          curl -fsSLo /usr/local/bin/kind https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-linux-amd64
-          chmod +x /usr/local/bin/kind
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSLo "$RUNNER_TEMP/bin/kind" https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-linux-amd64
+          chmod +x "$RUNNER_TEMP/bin/kind"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          export PATH="$RUNNER_TEMP/bin:$PATH"
           kind version && kubectl version --client && helm version
       - run: bun run k8s:smoke
   elysia-canary:
