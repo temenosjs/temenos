@@ -23,6 +23,17 @@ const prefix = `t${Date.now().toString(36)}`
 const open = () => startProvider(rabbitmq({ url: URL, prefix, concurrency: 5 }), Queue)
 
 describe.skipIf(!reachable)('@temenosjs/rabbitmq', () => {
+  it("depth reads the messages ready in a job's queue (ADR-132)", async () => {
+    const { provider, stop } = await open()
+    const name = `depth-${crypto.randomUUID().slice(0, 8)}`
+    expect(await provider.depth?.(name)).toEqual({ waiting: 0 })
+    await provider.add(name, { n: 1 })
+    await provider.add(name, { n: 2 })
+    await Bun.sleep(200)
+    expect(await provider.depth?.(name)).toEqual({ waiting: 2 })
+    await stop()
+  })
+
   it('cancel says RabbitMQ cannot, and names the queues that can', async () => {
     const { provider, stop } = await open()
     await expect(provider.cancel('k')).rejects.toThrow('cannot take a waiting message back')

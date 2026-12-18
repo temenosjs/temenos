@@ -1,19 +1,23 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
-import { sql } from 'kysely'
-import { createApp, Database, emit, transaction } from 'temenos'
+import { Kysely, PostgresDialect, sql } from 'kysely'
+import { Pool } from 'pg'
+import { createApp, Database, database, emit, routes, transaction } from 'temenos'
 import { testApp } from 'temenos/testing'
 import { getProvider, registryOf } from '../../../packages/temenos/src/plugins/registry'
 import { kysely } from '../src'
+import { kyselyTimeout } from '../src/classify'
 import { filesStore, outboxStore } from '../src/stores'
 import {
   app,
   client,
+  type DB,
   db,
   LoanCreated,
   reachable,
   resetTables,
   setup,
   teardown,
+  URL,
 } from './fixtures/library'
 
 if (!reachable) console.warn('Kysely tests skipped: run `docker compose up -d postgres`')
@@ -318,5 +322,49 @@ describe.skipIf(!reachable)('@temenosjs/kysely: files', () => {
     expect(await files.pending({ olderThan: new Date(Date.now() - 60_000), limit: 10 })).toEqual([])
     await files.remove('k2')
     expect(await files.pending({ olderThan: later(), limit: 10 })).toEqual([])
+  })
+})
+
+describe.skipIf(!reachable)('@temenosjs/kysely: pool and timeouts (ADR-132)', () => {
+  it('a statement past statement_timeout answers 503 DATABASE_TIMEOUT', async () => {
+    const slowPool = new Pool({ connectionString: URL, max: 2, statement_timeout: 100 })
+    const slow = database(new Kysely<DB>({ dialect: new PostgresDialect({ pool: slowPool }) }))
+    try {
+      const application = createApp({
+        logger: { level: 'silent' },
+        security: { rateLimit: false },
+        ops: { metrics: true },
+      })
+        .use(kysely(slow, { pool: slowPool }))
+        .use(
+          routes('/slow', { public: true }).get('/', async () => {
+            await sql`select pg_sleep(1)`.execute(slow)
+            return 'done'
+          }),
+        )
+      const res = await application.handle(new Request('http://localhost/slow'))
+      expect(res.status).toBe(503)
+      expect(((await res.json()) as { code: string }).code).toBe('DATABASE_TIMEOUT')
+      const text = await (await application.handle(new Request('http://localhost/metrics'))).text()
+      expect(text).toContain('temenos_db_timeouts_total{kind="statement"} 1')
+      expect(text).toContain('temenos_db_pool_max 2')
+      expect(text).toContain('temenos_db_pool_waiting 0')
+    } finally {
+      await slowPool.end()
+    }
+  })
+
+  it('no free connection in time is a connection timeout; other errors are no timeout', async () => {
+    const tiny = new Pool({ connectionString: URL, max: 1, connectionTimeoutMillis: 50 })
+    const held = await tiny.connect()
+    try {
+      const error = await caught(() => tiny.query('select 1'))
+      expect(kyselyTimeout(error)).toBe('connection')
+      expect(kyselyTimeout({ code: '57014' })).toBe('statement')
+      expect(kyselyTimeout({ code: '23505' })).toBeUndefined()
+    } finally {
+      held.release()
+      await tiny.end()
+    }
   })
 })

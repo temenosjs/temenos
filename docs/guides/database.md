@@ -66,8 +66,54 @@ parallel there; `await` them one by one.
 
 A request that was answered `408` (see [Limits](limits.md)) can no longer commit: its open
 `transaction()` rolls back when the callback ends, and a new one throws `REQUEST_TIMEOUT`. A slow
-query itself keeps running in the database, so also set `statement_timeout` and
-`idle_in_transaction_session_timeout` on the role the app connects as.
+query itself keeps running in the database until its statement timeout stops it (below).
+
+## Pool size and timeouts
+
+`tmn new` writes `src/database/db.ts` with limits fit for production:
+
+```ts
+const client = new SQL({
+  url: env.DATABASE_URL,
+  max: 10, // connections per instance
+  connection: { statement_timeout: 30_000, idle_in_transaction_session_timeout: 60_000 },
+})
+export const db = database(drizzle({ client, schema }))
+```
+
+- **`max`**: the connections one instance opens. Every instance has its own pool, so keep
+  `instances × max` below the database's `max_connections` (with room for migrations and your own
+  sessions). More connections than the database has cores rarely makes it faster.
+- **`statement_timeout`**: Postgres stops a statement that runs longer (ms). One slow query then cannot
+  hold a connection, and in the end the whole pool, for as long as it runs.
+- **`idle_in_transaction_session_timeout`**: ends a transaction left open and idle, which would
+  otherwise keep its locks.
+
+A statement stopped by its timeout, or a wait for a free connection that timed out, answers
+`503 DATABASE_TIMEOUT` with `Retry-After: 1` instead of a 500, is logged as a warning and is counted
+in `temenos_db_timeouts_total{kind="statement"|"connection"}` on `/metrics`. In production the Drizzle
+plugin warns once at startup when the connection has no statement timeout. Migrations run through
+drizzle-kit on their own connection, so a long migration is not stopped. To give one slow report more
+time, raise it inside its transaction: `` await db.execute(sql`set local statement_timeout = '5min'`) ``.
+
+Other drivers take the same settings in their own words:
+
+| Driver | Pool size | Statement timeout | Wait for a connection |
+|---|---|---|---|
+| Bun's `SQL` | `max` | `connection: { statement_timeout }` | `connectionTimeout` (s) |
+| node-postgres `Pool` (Kysely, Prisma's `PrismaPg`) | `max` | `statement_timeout` | `connectionTimeoutMillis` |
+| postgres.js | `max` | `connection: { statement_timeout }` | `connect_timeout` (s) |
+| mysql2 `createPool` | `connectionLimit` | `max_execution_time` (MySQL) or `max_statement_time` (MariaDB) for the app's user | `connectTimeout` |
+| MongoDB | `maxPoolSize` | `maxTimeMS` per operation | `waitQueueTimeoutMS` |
+
+Or set the timeouts on the database role, for every client at once:
+`ALTER ROLE app SET statement_timeout = '30s'`.
+
+`/metrics` shows how the pool copes (see [Health, readiness and metrics](./operations.md#metrics)):
+`temenos_db_transaction_wait_seconds`, how long each transaction waited for its connection, works with
+every driver; where the driver counts its connections (node-postgres, Neon, mysql2) you also get busy,
+idle and waiting connections. A wait that keeps growing means the pool is too small for the load, or
+connections are held too long by slow queries or long transactions.
 
 ## MySQL and MariaDB
 
@@ -270,13 +316,21 @@ tmn add kysely --yes     # on an app created with --database none
 
 ```ts
 // src/database/db.ts
-export const db = database(
-  new Kysely<DB>({ dialect: new PostgresDialect({ pool: new Pool({ connectionString: env.DATABASE_URL }) }) }),
-)
+export const pool = new Pool({
+  connectionString: env.DATABASE_URL,
+  max: 10,
+  statement_timeout: 30_000,
+  idle_in_transaction_session_timeout: 60_000,
+  connectionTimeoutMillis: 5_000,
+})
+export const db = database(new Kysely<DB>({ dialect: new PostgresDialect({ pool }) }))
 
 // src/app.ts
-createApp().use(kysely(db)).use(loanRoutes)
+createApp().use(kysely(db, { pool })).use(loanRoutes)
 ```
+
+Kysely does not hand its pool out, so pass it as `{ pool }`: `/metrics` then shows its busy, idle and
+waiting connections (see [Pool size and timeouts](#pool-size-and-timeouts)).
 
 Inside `transaction()`, `db.insertInto(...)` and every other query join the open transaction. Errors map as
 with Drizzle: unique → `409 DUPLICATE`, foreign key → `409 REFERENCE_ERROR` (both name the columns, never the
@@ -358,6 +412,8 @@ skip, with a message, when it is not reachable.
 | `transaction() was called outside a request or job run` | Called at startup or from a script | Call it from a route handler, a service, or a job |
 | Inner `db.transaction(async (tx) => …)` writes ignore its rollback when you use `db` inside | `db` follows `transaction()`, not Drizzle's own callback argument | Nest with `transaction()` instead |
 | Type of `db` differs from Drizzle's | Wrapped a different object than `drizzle(...)` | Pass the result of `drizzle(...)` straight in |
+| `503 DATABASE_TIMEOUT` | A statement ran past `statement_timeout`, or no pooled connection came free in time | Find the slow query (an index, a lock it waits on); for a pool too small, watch `temenos_db_pool_waiting` and raise `max` within the database's `max_connections` |
+| `the database connection has no statement timeout` at startup | The client sets none | Set `connection: { statement_timeout }` where the client is made, or on the role (see Pool size and timeouts) |
 
 ## Related
 

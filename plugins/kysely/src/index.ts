@@ -1,6 +1,6 @@
 import { sql } from 'kysely'
 import { cron, Database, definePlugin, provider, storage } from 'temenos'
-import { kyselyClassifier } from './classify'
+import { kyselyClassifier, kyselyTimeout } from './classify'
 import { type Executor, filesStore, outboxStore } from './stores'
 
 /**
@@ -25,6 +25,23 @@ export interface KyselyOptions {
    * kept are deleted after 24 hours.
    */
   files?: string
+  /**
+   * The node-postgres `Pool` you gave the dialect. With it `/metrics` shows the pool's open, idle
+   * and waiting connections (ADR-132); Kysely does not hand its pool out, so it must be passed.
+   */
+  pool?: PgPoolLike
+}
+
+/** The counters a node-postgres `Pool` keeps. */
+export interface PgPoolLike {
+  /** Connections open now, busy or idle. */
+  readonly totalCount: number
+  /** Open connections nobody uses now. */
+  readonly idleCount: number
+  /** Queries waiting for a connection to come free. */
+  readonly waitingCount: number
+  /** The options the pool was made with; `max` is its size. */
+  readonly options?: { readonly max?: number }
 }
 
 const ORPHAN_AFTER_MS = 24 * 60 * 60 * 1000
@@ -36,11 +53,12 @@ const ORPHAN_AFTER_MS = 24 * 60 * 60 * 1000
  *
  * @example
  * // src/database/db.ts
- * export const db = database(new Kysely<DB>({ dialect: new PostgresDialect({ pool: new Pool({ connectionString: env.DATABASE_URL }) }) }))
+ * export const pool = new Pool({ connectionString: env.DATABASE_URL, statement_timeout: 30_000 })
+ * export const db = database(new Kysely<DB>({ dialect: new PostgresDialect({ pool }) }))
  *
  * // src/app.ts
  * import { kysely } from '@temenosjs/kysely'
- * export const app = createApp().use(kysely(db)).use(loanRoutes)
+ * export const app = createApp().use(kysely(db, { pool })).use(loanRoutes)
  */
 export function kysely(db: KyselyLike & Executor, options: KyselyOptions = {}) {
   const ping = async () => {
@@ -87,6 +105,19 @@ export function kysely(db: KyselyLike & Executor, options: KyselyOptions = {}) {
         ...(options.outbox ? { outbox: outboxStore(db, options.outbox) } : {}),
         ...(options.files ? { files: filesStore(db, options.files) } : {}),
         classify: kyselyClassifier,
+        // statement_timeout / lock_timeout → 503 DATABASE_TIMEOUT
+        timeout: kyselyTimeout,
+        ...(options.pool && {
+          pool: () => {
+            const pool = options.pool as PgPoolLike
+            return {
+              open: pool.totalCount,
+              idle: pool.idleCount,
+              waiting: pool.waitingCount,
+              ...(typeof pool.options?.max === 'number' && { max: pool.options.max }),
+            }
+          },
+        }),
       }),
     health: ping,
   })()

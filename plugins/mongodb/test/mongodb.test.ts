@@ -3,7 +3,7 @@ import { Database, emit, transaction } from 'temenos'
 import { testApp } from 'temenos/testing'
 import { getProvider, registryOf } from '../../../packages/temenos/src/plugins/registry'
 import { mongoDatabase } from '../src'
-import { mongoClassifier } from '../src/classify'
+import { mongoClassifier, mongoTimeout } from '../src/classify'
 import { filesStore, outboxStore } from '../src/stores'
 import {
   app,
@@ -312,5 +312,21 @@ describe.skipIf(!reachable)('@temenosjs/mongodb: files', () => {
     expect(await files.pending({ olderThan: new Date(Date.now() - 60_000), limit: 10 })).toEqual([])
     await files.remove('k2')
     expect(await files.pending({ olderThan: later(), limit: 10 })).toEqual([])
+  })
+})
+
+describe.skipIf(!reachable)('@temenosjs/mongodb: timeouts (ADR-132)', () => {
+  it('an operation past maxTimeMS is a statement timeout', async () => {
+    // a document for $where to run on: an empty collection finishes at once, within any limit
+    const slow = raw().collection('timeouts')
+    await slow.deleteMany({})
+    await slow.insertOne({ n: 1 })
+    const error = await caught(() =>
+      slow.find({ $where: 'sleep(200) || true' }).maxTimeMS(10).toArray(),
+    )
+    expect(mongoTimeout(error)).toBe('statement')
+    expect(mongoTimeout({ name: 'MongoWaitQueueTimeoutError' })).toBe('connection')
+    expect(mongoTimeout({ code: 11000 })).toBeUndefined()
+    expect((await providerOf()).timeout).toBe(mongoTimeout)
   })
 })

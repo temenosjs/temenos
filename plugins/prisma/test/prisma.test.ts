@@ -3,6 +3,7 @@ import { Database, emit, event, on, t, transaction } from 'temenos'
 import { testApp } from 'temenos/testing'
 import { getProvider, registryOf } from '../../../packages/temenos/src/plugins/registry'
 import { prisma } from '../src'
+import { prismaTimeout } from '../src/classify'
 import { filesStore, outboxStore } from '../src/stores'
 import { app, client, db, LoanCreated, reachable, resetTables } from './fixtures/library'
 
@@ -330,3 +331,19 @@ describe.skipIf(!reachable)('@temenosjs/prisma: files', () => {
 void event
 void on
 void t
+
+describe.skipIf(!reachable)('@temenosjs/prisma: timeouts (ADR-132)', () => {
+  it('a statement Postgres stopped is a statement timeout; P2024 a connection one', async () => {
+    const error = await caught(() =>
+      client.$transaction(async (tx) => {
+        const raw = tx as unknown as { $executeRawUnsafe(q: string): Promise<unknown> }
+        await raw.$executeRawUnsafe('set local statement_timeout = 50')
+        await raw.$executeRawUnsafe('select pg_sleep(1)')
+      }),
+    )
+    expect(prismaTimeout(error)).toBe('statement')
+    expect(prismaTimeout({ code: 'P2024', meta: {} })).toBe('connection')
+    expect(prismaTimeout({ code: 'P2002', meta: {} })).toBeUndefined()
+    expect((await providerOf()).timeout).toBe(prismaTimeout)
+  })
+})

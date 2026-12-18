@@ -165,3 +165,25 @@ describe.skipIf(!reachable)('@temenosjs/pg-boss in /ready', () => {
     await client.unsafe(`drop schema if exists ${SCHEMA}_ready cascade`)
   })
 })
+
+describe.skipIf(!reachable)('@temenosjs/pg-boss depth (ADR-132)', () => {
+  it("reads the queue's counts (refreshed by pg-boss's monitor)", async () => {
+    const { provider, stop } = await startProvider(
+      pgBoss({ url: URL, schema: SCHEMA, pollSeconds: 0.5 }),
+      Queue,
+    )
+    try {
+      await provider.add('depth-check', { n: 1 }, { delay: 3600 })
+      const depth = await provider.depth?.('depth-check')
+      expect(depth).toEqual({
+        waiting: expect.any(Number),
+        delayed: expect.any(Number),
+        active: expect.any(Number),
+        failed: expect.any(Number),
+      })
+      expect(await provider.depth?.('never-made')).toEqual({ waiting: 0 })
+    } finally {
+      await stop()
+    }
+  })
+})

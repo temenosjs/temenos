@@ -4,6 +4,7 @@ import { describe, expect, it } from 'bun:test'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { DASHBOARD_PATH, dashboardJson } from '../scripts/build-dashboard'
+import { RULE_PATH, ruleYaml } from '../scripts/build-prometheus-rule'
 
 const root = join(import.meta.dir, '..')
 const alerts = readFileSync(join(root, 'ops/prometheus/temenos-alerts.yml'), 'utf8')
@@ -39,6 +40,21 @@ describe('ops files (ADR-130)', () => {
       (name) => !code.includes(name),
     )
     expect(missing).toEqual([])
+  })
+
+  it('the PrometheusRule is the one scripts/build-prometheus-rule.ts writes (ADR-132)', () => {
+    const rule = readFileSync(RULE_PATH, 'utf8')
+    expect(rule).toBe(ruleYaml(alerts))
+    const parsed = Bun.YAML.parse(rule) as {
+      apiVersion: string
+      kind: string
+      metadata: { name: string }
+      spec: unknown
+    }
+    expect(parsed.apiVersion).toBe('monitoring.coreos.com/v1')
+    expect(parsed.kind).toBe('PrometheusRule')
+    expect(parsed.metadata.name).toBe('temenos-alerts')
+    expect(parsed.spec).toEqual(Bun.YAML.parse(alerts) as object)
   })
 
   it('the package ships them', () => {

@@ -54,6 +54,17 @@ export interface KyselyLike {
 export interface KyselyOptions {
     files?: string;
     outbox?: string;
+    pool?: PgPoolLike;
+}
+
+// @public
+export interface PgPoolLike {
+    readonly idleCount: number;
+    readonly options?: {
+        readonly max?: number;
+    };
+    readonly totalCount: number;
+    readonly waitingCount: number;
 }
 
 // (No @packageDocumentation comment for this package)

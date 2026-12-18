@@ -208,11 +208,11 @@ export function postgresBroker(sql: SQL, settings: PostgresBrokerSettings): Post
         : ''
       const claim = async (n: number): Promise<Row[]> => {
         const rows = await sql.unsafe(
-          // a lease that ran out (its instance crashed) counts as a failed attempt
-          `update ${s}.deliveries d set locked_until = clock_timestamp() + make_interval(secs => $4),
-             attempt = case when d.locked_until is null then d.attempt else d.attempt + 1 end
-           from ${s}.messages m
-           where m.id = d.message_id and d.id in (
+          // the picked rows are a materialized CTE: as an `in (subquery)` Postgres may run the
+          // subquery more than once, and with skip locked each run picks other rows, so one claim
+          // could take more than `limit` deliveries and break prefetch.
+          // A lease that ran out (its instance crashed) counts as a failed attempt.
+          `with picked as materialized (
              select id from ${s}.deliveries
              where topic = $1 and grp = $2 and dead_at is null
                and available_at <= clock_timestamp()
@@ -220,6 +220,10 @@ export function postgresBroker(sql: SQL, settings: PostgresBrokerSettings): Post
              order by available_at, id
              limit $3
              for update skip locked)
+           update ${s}.deliveries d set locked_until = clock_timestamp() + make_interval(secs => $4),
+             attempt = case when d.locked_until is null then d.attempt else d.attempt + 1 end
+           from picked, ${s}.messages m
+           where d.id = picked.id and m.id = d.message_id
            returning d.id::text as delivery, d.attempt, m.body`,
           [topic, group, n, settings.leaseSeconds],
         )

@@ -26,6 +26,16 @@ const open = (extra: Record<string, unknown> = {}) =>
 const unique = (name: string) => `${name}-${crypto.randomUUID().slice(0, 8)}`
 
 describe.skipIf(!reachable)('@temenosjs/sqs', () => {
+  it("depth reads the queue's approximate counts (ADR-132)", async () => {
+    const { provider, stop } = await open()
+    const name = unique('depth')
+    await provider.add(name, { n: 1 })
+    await provider.add(name, { n: 2 })
+    await provider.add(name, { n: 3 }, { delay: 300 })
+    expect(await provider.depth?.(name)).toEqual({ waiting: 2, delayed: 1, active: 0 })
+    await stop()
+  })
+
   it('cancel says SQS cannot, and names the queues that can; there is no scheduler', async () => {
     const { provider, stop } = await open()
     await expect(provider.cancel('k')).rejects.toThrow('cannot find a waiting message by key')
