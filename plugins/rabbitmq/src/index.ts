@@ -253,6 +253,14 @@ export const rabbitmq = definePlugin({
         state.consumers.set(job, { handler, retry })
         await startConsumer(job)
       },
+      // read by /metrics on every scrape (ADR-132): the messages ready in the job's work queue.
+      // Delayed jobs wait in shared delay queues, so they are not counted per job.
+      async depth(job) {
+        await ensure()
+        await assertWork(job)
+        const found = await state.publish?.checkQueue(workQueue(job))
+        return { waiting: found?.messageCount ?? 0 }
+      },
       async cancel() {
         throw new Error(
           'queue.cancel() is not supported by @temenosjs/rabbitmq: RabbitMQ cannot take a waiting message back by key. Use @temenosjs/bullmq or @temenosjs/pg-boss, or make the job check its own state when it runs.',

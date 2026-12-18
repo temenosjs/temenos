@@ -132,3 +132,20 @@ export function mysqlClassifier(
     }
   }
 }
+
+/**
+ * MySQL and MariaDB error numbers of a statement stopped for running too long: MySQL's
+ * `max_execution_time` (3024), MariaDB's `max_statement_time` (1969) and a lock wait (1205).
+ */
+const TIMEOUTS = new Set([3024, 1969, 1205])
+
+/** Builds the `timeout` of the Database contract for MySQL (ADR-132). */
+export function mysqlTimeout(error: unknown): 'statement' | 'connection' | undefined {
+  let current: unknown = error
+  for (let depth = 0; depth < 4 && current && typeof current === 'object'; depth++) {
+    const candidate = current as Record<string, unknown>
+    if (typeof candidate.errno === 'number' && TIMEOUTS.has(candidate.errno)) return 'statement'
+    current = candidate.cause
+  }
+  return undefined
+}

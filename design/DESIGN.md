@@ -496,7 +496,7 @@ confirm route. `files` table records metadata; scheduled orphan cleanup. 413/415
 
 - `/health` (process up), `/ready` (DB + plugins' health checks), `/metrics` (Prometheus format:
   rate, latency histogram for p95/p99, errors per route, in-flight, process figures, the app's own
-  `metrics.counter/gauge/histogram` (ADR-120) and AI token counts; DB pool and queue depth later). Protected/disabled via `createApp({ ops })` (ADR-056).
+  `metrics.counter/gauge/histogram` (ADR-120) and AI token counts; DB pool, connection waits and timeouts, and job queue depth, ADR-132). Protected/disabled via `createApp({ ops })` (ADR-056).
 - JSON logs with `requestId`, method, path, status, duration, user id; PII + secrets redacted.
 - Graceful shutdown: stop accepting, finish in-flight, stop jobs, close plugins in reverse order.
 - `http` client: timeouts, retries with backoff, requestId forwarding; `circuitBreaker(fn, opts)` (ADR-059).

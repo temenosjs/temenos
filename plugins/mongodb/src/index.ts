@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { ClientSession, Db, Document } from 'mongodb'
 import { cron, Database, definePlugin, provider, storage } from 'temenos'
-import { mongoClassifier } from './classify'
+import { mongoClassifier, mongoTimeout } from './classify'
 import { CORE, mongoDatabase, RAW } from './session'
 import { filesStore, outboxStore } from './stores'
 
@@ -114,6 +114,7 @@ export function mongodb(db: Db, options: MongoOptions = {}) {
         ...(options.outbox ? { outbox: outboxStore(raw, options.outbox) } : {}),
         ...(options.files ? { files: filesStore(raw, options.files) } : {}),
         classify: mongoClassifier,
+        timeout: mongoTimeout,
       }),
     health: ping,
   })()

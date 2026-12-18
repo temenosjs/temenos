@@ -5,6 +5,7 @@ import { ErrorTracker, type JobRetry, Queue, type QueueProvider } from '../plugi
 import { getProvider, type Registry } from '../plugins/registry'
 import { runBound } from '../plugins/run-bound'
 import { traced } from '../tracing'
+import { jobFinished } from './metrics'
 
 /** What a job does when `retry` is not given: 3 tries, 10 s then 20 s apart. */
 export const DEFAULT_RETRY: JobRetry = { attempts: 3, backoff: 'exponential', delay: 10 }
@@ -46,6 +47,9 @@ export interface JobEntry {
 interface Timer {
   readonly key: string | undefined
   readonly handle: ReturnType<typeof setTimeout>
+  /** The job it runs and when, for `/metrics`. */
+  readonly job: string
+  readonly due: number
 }
 
 /** Per-app job state. */
@@ -53,6 +57,8 @@ export interface JobsState {
   readonly jobs: Map<string, JobEntry>
   readonly inflight: Set<Promise<unknown>>
   readonly timers: Set<Timer>
+  /** Jobs running from memory now, by name. */
+  readonly running: Map<string, number>
   stopped: boolean
   warnedMemory: boolean
 }
@@ -66,6 +72,7 @@ export function jobsOf(registry: Registry): JobsState {
       jobs: new Map(),
       inflight: new Set(),
       timers: new Set(),
+      running: new Map(),
       stopped: false,
       warnedMemory: false,
     }
@@ -119,6 +126,7 @@ export function readJobTenant(stored: unknown): { payload: unknown; tenantId: st
 export async function runJob(registry: Registry, entry: JobEntry, stored: unknown): Promise<void> {
   const log = registry.logger.child({ job: entry.name })
   const { payload, tenantId } = readJobTenant(stored)
+  const started = performance.now()
   try {
     await runBound(registry, { tenantId }, () =>
       traced(
@@ -130,7 +138,9 @@ export async function runJob(registry: Registry, entry: JobEntry, stored: unknow
         registry,
       ),
     )
+    jobFinished(registry, entry.name, 'ok', (performance.now() - started) / 1000)
   } catch (error) {
+    jobFinished(registry, entry.name, 'failed', (performance.now() - started) / 1000, error)
     const err = error instanceof Error ? error : new Error(String(error))
     log.error('job failed', { err })
     try {
@@ -178,11 +188,18 @@ export function addInMemory(
   const attempt = (n: number, wait: number) => {
     const timer: Timer = {
       key: options.key,
+      job: entry.name,
+      due: Date.now() + wait,
       handle: setTimeout(() => {
         state.timers.delete(timer)
+        const running = runJob(registry, entry, payload)
+        state.running.set(entry.name, (state.running.get(entry.name) ?? 0) + 1)
+        void running
+          .catch(() => undefined)
+          .finally(() => state.running.set(entry.name, (state.running.get(entry.name) ?? 1) - 1))
         track(
           state,
-          runJob(registry, entry, payload).catch(() => {
+          running.catch(() => {
             if (n >= entry.retry.attempts || state.stopped) return
             const next =
               entry.retry.delay * 1000 * (entry.retry.backoff === 'exponential' ? 2 ** (n - 1) : 1)

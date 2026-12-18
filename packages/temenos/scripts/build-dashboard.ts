@@ -342,6 +342,89 @@ panels.push(
 )
 next(8)
 
+panels.push(row('Database'))
+panels.push(
+  graph(
+    'Connection pool',
+    "The pool's busy and idle connections, its max, and queries waiting for one (only drivers that count them: node-postgres, mysql2).",
+    [
+      {
+        expr: `sum by (state) (temenos_db_pool_connections{${sel}})`,
+        legend: '{{state}}',
+      },
+      { expr: `sum(temenos_db_pool_max{${sel}})`, legend: 'max' },
+      { expr: `sum(temenos_db_pool_waiting{${sel}})`, legend: 'waiting' },
+    ],
+    'short',
+    { w: 8, x: 0 },
+    { colors: { waiting: 'red', max: 'blue' } },
+  ),
+  graph(
+    'Waiting for a connection',
+    'How long transactions waited for their connection and BEGIN (p50, p95). Grows when the pool is too small.',
+    [0.5, 0.95].map((q) => ({
+      expr: `histogram_quantile(${q}, sum by (le) (rate(temenos_db_transaction_wait_seconds_bucket{${sel}}[$__rate_interval])))`,
+      legend: `p${q * 100}`,
+    })),
+    's',
+    { w: 8, x: 8 },
+  ),
+  graph(
+    'Open transactions and timeouts',
+    'Transactions open now, and statements or connection waits that timed out (answered 503 DATABASE_TIMEOUT).',
+    [
+      { expr: `sum(temenos_db_transactions_open{${sel}})`, legend: 'open' },
+      {
+        expr: `sum by (kind) (rate(temenos_db_timeouts_total{${sel}}[$__rate_interval]))`,
+        legend: '{{kind}} timeouts/s',
+      },
+    ],
+    'short',
+    { w: 8, x: 16 },
+  ),
+)
+next(8)
+
+panels.push(row('Jobs'))
+panels.push(
+  graph(
+    'Waiting and delayed',
+    'Jobs due and not taken yet, and jobs waiting for a later time, by queue. Read from the queue.',
+    [
+      { expr: `max by (queue) (temenos_jobs_waiting{${sel}})`, legend: '{{queue}} waiting' },
+      { expr: `max by (queue) (temenos_jobs_delayed{${sel}})`, legend: '{{queue}} delayed' },
+    ],
+    'short',
+    { w: 8, x: 0 },
+  ),
+  graph(
+    'Runs, by outcome',
+    'Job runs per second, by outcome (a failed run is retried until its attempts run out).',
+    [
+      {
+        expr: `sum by (outcome) (rate(temenos_jobs_handled_total{${sel}}[$__rate_interval]))`,
+        legend: '{{outcome}}',
+      },
+    ],
+    'ops',
+    { w: 8, x: 8 },
+    { stack: true, colors: { ok: 'green', failed: 'red' } },
+  ),
+  graph(
+    'Run time p95',
+    'How long job runs take, by queue (p95).',
+    [
+      {
+        expr: `histogram_quantile(0.95, sum by (queue, le) (rate(temenos_job_duration_seconds_bucket{${sel}}[$__rate_interval])))`,
+        legend: '{{queue}}',
+      },
+    ],
+    's',
+    { w: 8, x: 16 },
+  ),
+)
+next(8)
+
 panels.push(row('Process'))
 panels.push(
   graph(

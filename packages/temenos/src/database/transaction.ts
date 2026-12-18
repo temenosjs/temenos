@@ -12,6 +12,7 @@ import { Database } from '../plugins/contracts'
 import { currentRegistry, getProvider } from '../plugins/registry'
 import { traced } from '../tracing'
 import { activeTransaction, rawClient, withTransaction } from './database'
+import { transactionRequested } from './metrics'
 
 /**
  * Runs `fn` in a database transaction. Every query through your `database()`-wrapped `db` inside
@@ -70,23 +71,31 @@ export async function transaction<T>(fn: () => T | Promise<T>): Promise<Awaited<
   const hooks: Array<() => unknown> = hookScope ?? []
   const hookMark = hooks.length
 
-  const open = () =>
-    provider.transaction(async (tx) => {
-      const result = await withTransaction(client, tx, async () => fn())
-      // answered 408 while it ran: throwing here rolls the transaction back (events included)
-      if (isCancelled()) throw cancelled()
-      // still inside the database transaction: the events commit or roll back with the data
-      if (scope === null) await persistEvents(registry, tx, entries)
-      return result
-    }, outer) as Promise<Awaited<T>>
+  const outermost = outer === null || typeof outer !== 'object'
+  const open = async () => {
+    // /metrics: how long the outermost one waited for its connection, and how many are open (ADR-132)
+    const started = outermost ? transactionRequested(registry) : undefined
+    let ended: (() => void) | undefined
+    try {
+      return (await provider.transaction(async (tx) => {
+        ended = started?.()
+        const result = await withTransaction(client, tx, async () => fn())
+        // answered 408 while it ran: throwing here rolls the transaction back (events included)
+        if (isCancelled()) throw cancelled()
+        // still inside the database transaction: the events commit or roll back with the data
+        if (scope === null) await persistEvents(registry, tx, entries)
+        return result
+      }, outer)) as Awaited<T>
+    } finally {
+      ended?.()
+    }
+  }
   const start = () =>
     scope === null ? withContextOverride({ outbox: entries, commit: hooks }, open) : open()
 
   const run = async (): Promise<Awaited<T>> => {
     try {
-      const result = await (outer === null || typeof outer !== 'object'
-        ? start()
-        : queued(outer, start))
+      const result = await (outermost ? start() : queued(outer as object, start))
       if (scope === null) {
         afterCommit(registry, entries)
         for (const hook of hooks.splice(0)) {

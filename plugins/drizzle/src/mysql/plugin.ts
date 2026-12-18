@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto'
 import { type SQL, sql } from 'drizzle-orm'
 import { Database, definePlugin } from 'temenos'
 import { filesCleanup } from '../plugin'
-import { mysqlClassifier } from './classify'
+import { driverClient, readPool } from '../pool'
+import { mysqlClassifier, mysqlTimeout } from './classify'
 import { type FilesTable, filesStore } from './files'
 import { type InboxTable, inboxStore } from './inbox'
 import { type OutboxTable, outboxStore } from './outbox'
@@ -84,6 +85,9 @@ export function drizzle(db: DrizzleClient, options: DrizzleOptions = {}) {
         ...(options.files ? { files: filesStore(db, options.files) } : {}),
         ...(options.sagas ? { sagas: sagaStore(db, options.sagas) } : {}),
         classify: mysqlClassifier(() => db._?.fullSchema),
+        // max_execution_time / lock waits → 503 DATABASE_TIMEOUT; the pool's figures on /metrics
+        timeout: mysqlTimeout,
+        pool: () => readPool(driverClient(db)),
       }),
     health: ping,
   })()

@@ -1308,7 +1308,7 @@
     {
       "id": 22,
       "type": "row",
-      "title": "Process",
+      "title": "Database",
       "collapsed": false,
       "gridPos": {
         "h": 1,
@@ -1321,6 +1321,469 @@
     {
       "id": 23,
       "type": "timeseries",
+      "title": "Connection pool",
+      "description": "The pool's busy and idle connections, its max, and queries waiting for one (only drivers that count them: node-postgres, mysql2).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 47
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "waiting"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "max"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (state) (temenos_db_pool_connections{job=~\"$job\", instance=~\"$instance\"})",
+          "legendFormat": "{{state}}",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(temenos_db_pool_max{job=~\"$job\", instance=~\"$instance\"})",
+          "legendFormat": "max",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(temenos_db_pool_waiting{job=~\"$job\", instance=~\"$instance\"})",
+          "legendFormat": "waiting",
+          "refId": "C"
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "type": "timeseries",
+      "title": "Waiting for a connection",
+      "description": "How long transactions waited for their connection and BEGIN (p50, p95). Grows when the pool is too small.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 47
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(temenos_db_transaction_wait_seconds_bucket{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])))",
+          "legendFormat": "p50",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(temenos_db_transaction_wait_seconds_bucket{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])))",
+          "legendFormat": "p95",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "type": "timeseries",
+      "title": "Open transactions and timeouts",
+      "description": "Transactions open now, and statements or connection waits that timed out (answered 503 DATABASE_TIMEOUT).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 47
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(temenos_db_transactions_open{job=~\"$job\", instance=~\"$instance\"})",
+          "legendFormat": "open",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (kind) (rate(temenos_db_timeouts_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "{{kind}} timeouts/s",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "type": "row",
+      "title": "Jobs",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 55
+      },
+      "panels": []
+    },
+    {
+      "id": 27,
+      "type": "timeseries",
+      "title": "Waiting and delayed",
+      "description": "Jobs due and not taken yet, and jobs waiting for a later time, by queue. Read from the queue.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 56
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (queue) (temenos_jobs_waiting{job=~\"$job\", instance=~\"$instance\"})",
+          "legendFormat": "{{queue}} waiting",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (queue) (temenos_jobs_delayed{job=~\"$job\", instance=~\"$instance\"})",
+          "legendFormat": "{{queue}} delayed",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "type": "timeseries",
+      "title": "Runs, by outcome",
+      "description": "Job runs per second, by outcome (a failed run is retried until its attempts run out).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 56
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 30,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ok"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "failed"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (outcome) (rate(temenos_jobs_handled_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "{{outcome}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 29,
+      "type": "timeseries",
+      "title": "Run time p95",
+      "description": "How long job runs take, by queue (p95).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 56
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "histogram_quantile(0.95, sum by (queue, le) (rate(temenos_job_duration_seconds_bucket{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])))",
+          "legendFormat": "{{queue}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 30,
+      "type": "row",
+      "title": "Process",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 64
+      },
+      "panels": []
+    },
+    {
+      "id": 31,
+      "type": "timeseries",
       "title": "Memory",
       "description": "Resident memory and JavaScript heap, by instance.",
       "datasource": {
@@ -1331,7 +1794,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 47
+        "y": 65
       },
       "fieldConfig": {
         "defaults": {
@@ -1383,7 +1846,7 @@
       ]
     },
     {
-      "id": 24,
+      "id": 32,
       "type": "timeseries",
       "title": "CPU",
       "description": "CPU time used per second, by instance (1 = one core).",
@@ -1395,7 +1858,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 47
+        "y": 65
       },
       "fieldConfig": {
         "defaults": {
@@ -1438,7 +1901,7 @@
       ]
     },
     {
-      "id": 25,
+      "id": 33,
       "type": "timeseries",
       "title": "Uptime",
       "description": "Seconds since each instance started: a drop is a restart.",
@@ -1450,7 +1913,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 47
+        "y": 65
       },
       "fieldConfig": {
         "defaults": {
@@ -1493,7 +1956,7 @@
       ]
     },
     {
-      "id": 26,
+      "id": 34,
       "type": "row",
       "title": "AI",
       "collapsed": true,
@@ -1501,11 +1964,11 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 55
+        "y": 73
       },
       "panels": [
         {
-          "id": 27,
+          "id": 35,
           "type": "timeseries",
           "title": "AI calls",
           "description": "Calls to AI providers, by model and outcome (ai.generate, ai.stream).",
@@ -1517,7 +1980,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 56
+            "y": 74
           },
           "fieldConfig": {
             "defaults": {
@@ -1560,7 +2023,7 @@
           ]
         },
         {
-          "id": 28,
+          "id": 36,
           "type": "timeseries",
           "title": "AI tokens",
           "description": "Tokens used per second, by model and type.",
@@ -1572,7 +2035,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 56
+            "y": 74
           },
           "fieldConfig": {
             "defaults": {
@@ -1615,7 +2078,7 @@
           ]
         },
         {
-          "id": 29,
+          "id": 37,
           "type": "timeseries",
           "title": "AI call time (p95)",
           "description": "95th percentile of the time an AI call took, by model.",
@@ -1627,7 +2090,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 56
+            "y": 74
           },
           "fieldConfig": {
             "defaults": {

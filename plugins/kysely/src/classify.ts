@@ -50,3 +50,30 @@ export function kyselyClassifier(error: unknown): DatabaseViolation | undefined 
     return undefined
   }
 }
+
+/** Postgres SQLSTATEs of a statement stopped for running too long: statement_timeout, lock_timeout. */
+const TIMEOUTS = new Set(['57014', '55P03'])
+
+/**
+ * The `timeout` of the Database contract (ADR-132): `'statement'` for a statement the server
+ * stopped, `'connection'` when node-postgres gave up waiting for a free connection.
+ */
+export function kyselyTimeout(error: unknown): 'statement' | 'connection' | undefined {
+  try {
+    let current: unknown = error
+    for (let depth = 0; depth < 4 && current && typeof current === 'object'; depth++) {
+      const e = current as Record<string, unknown>
+      const code = [e.code, e.errno].find((v): v is string => typeof v === 'string')
+      if (code && TIMEOUTS.has(code)) return 'statement'
+      if (
+        typeof e.message === 'string' &&
+        /timeout exceeded when trying to connect/.test(e.message)
+      )
+        return 'connection'
+      current = e.cause
+    }
+    return undefined
+  } catch {
+    return undefined
+  }
+}
