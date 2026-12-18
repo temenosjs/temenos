@@ -47,7 +47,7 @@
     },
     "packages/temenos": {
       "name": "temenos",
-      "version": "1.5.0",
+      "version": "1.6.0",
       "bin": {
         "tmn": "./dist/cli/bin.js",
         "temenos": "./dist/cli/bin.js",
@@ -102,14 +102,14 @@
     },
     "plugins/api-keys": {
       "name": "@temenosjs/api-keys",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "devDependencies": {
         "elysia": "^1.4.32",
         "temenos": "workspace:*",
       },
       "peerDependencies": {
         "elysia": "^1.4",
-        "temenos": "^1.0.0",
+        "temenos": "^1.6.0",
       },
     },
     "plugins/azure-blob": {
@@ -140,19 +140,19 @@
     },
     "plugins/broker-postgres": {
       "name": "@temenosjs/broker-postgres",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "devDependencies": {
         "elysia": "^1.4.32",
         "temenos": "workspace:*",
       },
       "peerDependencies": {
         "elysia": "^1.4",
-        "temenos": "^1.2.0",
+        "temenos": "^1.6.0",
       },
     },
     "plugins/bullmq": {
       "name": "@temenosjs/bullmq",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "dependencies": {
         "bullmq": "^6.7.11",
         "ioredis": "^6.1.1",
@@ -163,7 +163,7 @@
       },
       "peerDependencies": {
         "elysia": "^1.4",
-        "temenos": "^1.5.0",
+        "temenos": "^1.6.0",
       },
     },
     "plugins/cloudflare-kv": {
@@ -190,7 +190,7 @@
     },
     "plugins/drizzle": {
       "name": "@temenosjs/drizzle",
-      "version": "1.2.1",
+      "version": "1.3.0",
       "dependencies": {
         "drizzle-typebox": "^0.3.3",
       },
@@ -215,7 +215,7 @@
         "drizzle-orm": "^0.45",
         "elysia": "^1.4",
         "mysql2": ">=3",
-        "temenos": "^1.5.0",
+        "temenos": "^1.6.0",
       },
       "optionalPeers": [
         "@libsql/client",
@@ -265,7 +265,7 @@
     },
     "plugins/kysely": {
       "name": "@temenosjs/kysely",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "devDependencies": {
         "@types/pg": "^8.15.0",
         "elysia": "^1.4.32",
@@ -276,7 +276,7 @@
       "peerDependencies": {
         "elysia": "^1.4",
         "kysely": ">=0.28",
-        "temenos": "^1.0.0",
+        "temenos": "^1.6.0",
       },
     },
     "plugins/meilisearch": {
@@ -308,7 +308,7 @@
     },
     "plugins/mongodb": {
       "name": "@temenosjs/mongodb",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "devDependencies": {
         "elysia": "^1.4.32",
         "mongodb": "^7.0.0",
@@ -317,7 +317,7 @@
       "peerDependencies": {
         "elysia": "^1.4",
         "mongodb": ">=6",
-        "temenos": "^1.0.0",
+        "temenos": "^1.6.0",
       },
     },
     "plugins/msg91": {
@@ -396,7 +396,7 @@
     },
     "plugins/pg-boss": {
       "name": "@temenosjs/pg-boss",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "dependencies": {
         "pg-boss": "^12.40.1",
       },
@@ -406,12 +406,12 @@
       },
       "peerDependencies": {
         "elysia": "^1.4",
-        "temenos": "^1.5.0",
+        "temenos": "^1.6.0",
       },
     },
     "plugins/prisma": {
       "name": "@temenosjs/prisma",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "devDependencies": {
         "@prisma/adapter-pg": "^7.10.1",
         "@prisma/client": "^7.10.1",
@@ -422,12 +422,12 @@
       "peerDependencies": {
         "@prisma/client": ">=7",
         "elysia": "^1.4",
-        "temenos": "^1.0.0",
+        "temenos": "^1.6.0",
       },
     },
     "plugins/rabbitmq": {
       "name": "@temenosjs/rabbitmq",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "devDependencies": {
         "amqplib": "^2.4.4",
         "elysia": "^1.4.32",
@@ -436,7 +436,7 @@
       "peerDependencies": {
         "amqplib": ">=0.10",
         "elysia": "^1.4",
-        "temenos": "^1.0.0",
+        "temenos": "^1.6.0",
       },
     },
     "plugins/razorpay": {
@@ -519,7 +519,7 @@
     },
     "plugins/sqs": {
       "name": "@temenosjs/sqs",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "devDependencies": {
         "@aws-sdk/client-sqs": "^3.1189.0",
         "elysia": "^1.4.32",
@@ -528,7 +528,7 @@
       "peerDependencies": {
         "@aws-sdk/client-sqs": "^3",
         "elysia": "^1.4",
-        "temenos": "^1.0.0",
+        "temenos": "^1.6.0",
       },
     },
     "plugins/stripe": {

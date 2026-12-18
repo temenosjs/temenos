@@ -1,5 +1,36 @@
 # temenos
 
+## 1.6.0
+
+### Minor Changes
+
+- a63186d: Several ways to sign in, and richer API keys (ADR-131):
+  
+  - An app may install more than one Auth provider, such as `betterAuth(auth)` for browsers and `apiKeys(...)` for scripts. A provider that claims a request (an API key) answers alone; the others are asked in the order they were added. Roles come from the provider that found the user, and the CSRF checks follow it. `tmn add` adds a second auth plugin beside the first.
+  - `AuthSession.tenant`: a credential that belongs to a tenant makes it the request's tenant, and a request for another tenant (`tenantFromPath`) is `403 TENANT_MISMATCH`.
+  - `@temenosjs/api-keys`: `prefix` takes a list (`['sk_live', 'sk_test']`) and `find(hash, { prefix })` is told which matched; a record may carry `id`, `tenant`, `scopes` and `data`, read with `currentApiKey()` or `apiKeyOf(user)`; `requireScope()` is a guard for scopes.
+- 15f0553: `tmn gen infra --target helm` writes the Kubernetes deploy as a Helm chart (migrations as a pre-upgrade hook, values that stay yours). The Kubernetes output gains NetworkPolicies (only the system, Prometheus and, for the edge, the ingress reach a service) and a Prometheus operator component with a `ServiceMonitor` and the shipped alerts as a `PrometheusRule`. Fixed: a SQLite service's migration in Kubernetes had no `DATABASE_URL`.
+- c380886: `tmn gen infra --target k8s` writes Kubernetes files for a system of services or a single app: a kustomize base per service (Deployment with `/health` and `/ready` probes, Service, autoscaler, disruption budget, hardened non-root pods, a migration Job), an overlay that stays yours, Secrets by reference, and `build.sh`/`deploy.sh` that run migrations before the rollout. Successful calls to `/health`, `/ready` and `/metrics` are now logged at `debug`, so probes do not fill the log.
+- 022cc01: Database and queue figures, and database timeouts (ADR-132):
+  
+  - `/metrics` shows how long transactions wait for a connection (`temenos_db_transaction_wait_seconds`, any driver), open transactions, database timeouts, and the pool's busy, idle and waiting connections where the driver counts them (node-postgres, Neon, mysql2; Kysely given `kysely(db, { pool })`).
+  - A statement past its statement timeout, or a wait for a connection that timed out, answers `503 DATABASE_TIMEOUT` with `Retry-After: 1` instead of a 500.
+  - New apps get `max: 10`, `statement_timeout: 30 s` and `idle_in_transaction_session_timeout: 60 s` in `src/database/db.ts`. In production the Drizzle plugin warns once when the connection has no statement timeout.
+  - `/metrics` shows each job queue: `temenos_jobs_waiting`, `_delayed`, `_active`, `_failed` per `queue` (BullMQ, pg-boss, SQS, RabbitMQ, and memory), plus job runs and run time.
+  - New alerts (pool exhausted, connection waits, timeouts, jobs piling up, late or failing) and dashboard rows; `temenos/ops/prometheus/temenos-rules.yaml` is the alert rules as a Kubernetes `PrometheusRule`.
+- 9f13508: Production hardening (ADR-130):
+  
+  - Listeners (`on`) and jobs (`queue.add`) run in the tenant they were emitted or added in. The outbox stores it in a new `tenant_id` column: `outboxTable()` has it, so run `tmn db generate` and `tmn db migrate` after upgrading (Kysely and Prisma: `alter table outbox_events add column tenant_id text`). Until then events are delivered as before, with no tenant, and one warning.
+  - `createApp({ service: { maxMessageSize } })`, default 1 MB: a larger broker message throws at `emit`/`send` instead of being refused by the broker on every retry.
+  - Any variable can come from a file: `NAME_FILE=/run/secrets/name` (Docker and Kubernetes secrets), for `defineEnv` variables and the framework's own (`SERVICE_SECRET`, `DATABASE_URL`, …).
+  - `/ready` counts a health check that takes over 2 s as failing, and `/metrics` leaves out figures that take over 2 s, so neither hangs while the database does.
+  - Logs and `http_requests_total` count the status of a returned `Response` or `status()`, not 200.
+  - The package ships a Grafana dashboard, Prometheus alert rules and a k6 load test in `temenos/ops/`.
+
+### Patch Changes
+
+- e0f1120: Rollback tests with the real login (`testApp(app, { database: 'rollback', auth: 'real' })`) now look the session up inside the test transaction, so a sign-up made in the test is accepted instead of answering 401. `tmn doctor` says when it may not read the migrations table instead of calling migrations unapplied, judges shared state from the cache plugin the loaded app really adds (a Redis plugin added only when `REDIS_URL` is set no longer counts when it is not), and names the queue the app uses instead of always mentioning pg-boss.
+
 ## 1.5.0
 
 ### Minor Changes

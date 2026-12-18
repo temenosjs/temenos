@@ -1,5 +1,35 @@
 # @temenosjs/kysely
 
+## 1.1.0
+
+### Minor Changes
+
+- 022cc01: Database and queue figures, and database timeouts (ADR-132):
+  
+  - `/metrics` shows how long transactions wait for a connection (`temenos_db_transaction_wait_seconds`, any driver), open transactions, database timeouts, and the pool's busy, idle and waiting connections where the driver counts them (node-postgres, Neon, mysql2; Kysely given `kysely(db, { pool })`).
+  - A statement past its statement timeout, or a wait for a connection that timed out, answers `503 DATABASE_TIMEOUT` with `Retry-After: 1` instead of a 500.
+  - New apps get `max: 10`, `statement_timeout: 30 s` and `idle_in_transaction_session_timeout: 60 s` in `src/database/db.ts`. In production the Drizzle plugin warns once when the connection has no statement timeout.
+  - `/metrics` shows each job queue: `temenos_jobs_waiting`, `_delayed`, `_active`, `_failed` per `queue` (BullMQ, pg-boss, SQS, RabbitMQ, and memory), plus job runs and run time.
+  - New alerts (pool exhausted, connection waits, timeouts, jobs piling up, late or failing) and dashboard rows; `temenos/ops/prometheus/temenos-rules.yaml` is the alert rules as a Kubernetes `PrometheusRule`.
+- 9f13508: Production hardening (ADR-130):
+  
+  - Listeners (`on`) and jobs (`queue.add`) run in the tenant they were emitted or added in. The outbox stores it in a new `tenant_id` column: `outboxTable()` has it, so run `tmn db generate` and `tmn db migrate` after upgrading (Kysely and Prisma: `alter table outbox_events add column tenant_id text`). Until then events are delivered as before, with no tenant, and one warning.
+  - `createApp({ service: { maxMessageSize } })`, default 1 MB: a larger broker message throws at `emit`/`send` instead of being refused by the broker on every retry.
+  - Any variable can come from a file: `NAME_FILE=/run/secrets/name` (Docker and Kubernetes secrets), for `defineEnv` variables and the framework's own (`SERVICE_SECRET`, `DATABASE_URL`, …).
+  - `/ready` counts a health check that takes over 2 s as failing, and `/metrics` leaves out figures that take over 2 s, so neither hangs while the database does.
+  - Logs and `http_requests_total` count the status of a returned `Response` or `status()`, not 200.
+  - The package ships a Grafana dashboard, Prometheus alert rules and a k6 load test in `temenos/ops/`.
+
+### Patch Changes
+
+- Updated dependencies [a63186d]
+- Updated dependencies [15f0553]
+- Updated dependencies [c380886]
+- Updated dependencies [e0f1120]
+- Updated dependencies [022cc01]
+- Updated dependencies [9f13508]
+  - temenos@1.6.0
+
 ## 1.0.0
 
 ### Major Changes

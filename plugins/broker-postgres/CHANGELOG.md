@@ -1,5 +1,18 @@
 # @temenosjs/broker-postgres
 
+## 1.2.1
+
+### Patch Changes
+
+- 022cc01: A subscription never runs more than `prefetch` deliveries at once: the claim query picks its rows in a materialized CTE, because Postgres could run the old `in (subquery … for update skip locked)` more than once and claim extra rows.
+- Updated dependencies [a63186d]
+- Updated dependencies [15f0553]
+- Updated dependencies [c380886]
+- Updated dependencies [e0f1120]
+- Updated dependencies [022cc01]
+- Updated dependencies [9f13508]
+  - temenos@1.6.0
+
 ## 1.2.0
 
 ### Minor Changes
