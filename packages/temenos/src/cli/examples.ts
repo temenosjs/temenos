@@ -48,6 +48,10 @@ export const EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
       'gen infra --target k8s',
       'Kubernetes files for the app or every service, an overlay that is yours, build.sh and deploy.sh',
     ],
+    [
+      'gen infra --target helm',
+      'the same deploy as a Helm chart, with values that are yours; migrations run as a hook',
+    ],
   ],
   add: [
     ['add resend', 'shows every file it will change, asks, then installs'],

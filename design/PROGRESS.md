@@ -284,7 +284,7 @@ another service's topic; PII absent from message logs.
 **Exit:** fixture system tested end to end in one process; fault tests pass.
 
 **M7 — Deployment, extraction, docs, release**
-- [x] `tmn build --all`, `tmn gen infra --target compose` (probes, migration jobs, secret refs) (ADR-118); `--target k8s` (ADR-129)
+- [x] `tmn build --all`, `tmn gen infra --target compose` (probes, migration jobs, secret refs) (ADR-118); `--target k8s` (ADR-129); `--target helm`, NetworkPolicies, ServiceMonitor and PrometheusRule (ADR-133)
 - [x] `tmn extract` with boundary checks, bridge and data migration plan (ADR-118; the plan is `EXTRACTED.md`, data moves by hand)
 - [x] Docs: "Splitting into services" guide, messaging, sagas, contracts, deployment; AI kit skill (`temenos-microservices`)
 - [ ] Release as 1.x minor with the owner's approval
@@ -613,3 +613,4 @@ restarts with an edited value; a `tmn build` bundle contains no devtools code.
 - 2026-12-17: New plugins (owner: "add the most useful new plugins"): `ai.generate`/`ai.stream` with the `Ai` contract, `@temenosjs/anthropic` and `@temenosjs/openai`, `fakeAi` (ADR-119); the app's own `metrics.counter/gauge/histogram` on `/metrics` (ADR-120). The suggested Redis rate limiter and Prometheus metrics already existed (ADR-053, ADR-056).
 - 2026-12-17: `tmn gen infra --target k8s` (ADR-129): a kustomize base per service (probes, autoscaler, disruption budget, hardened pods, migration Job), an overlay that is the user's, Secrets by reference, `build.sh` and `deploy.sh` (migrations before the rollout), also for a single app; a "Deploy to Kubernetes" guide. Successful probe calls are logged at `debug`.
 - 2026-12-17: Production hardening (ADR-130): listeners and jobs run in their tenant (outbox `tenant_id`, `$temenosTenant` in job data), `service.maxMessageSize`, `NAME_FILE` secrets, `/ready` and `/metrics` within 2 s when a dependency hangs, status of returned responses in logs and metrics, Grafana dashboard + Prometheus alerts + k6 script in `temenos/ops/`, guide "Load and chaos testing".
+- 2026-12-18: Kubernetes, round two (ADR-133): `tmn gen infra --target helm` (a chart whose templates are the same for every app, `values.yaml` per system, `values.production.yaml` the user's, migrations as a `pre-install,pre-upgrade` hook); NetworkPolicies (a kustomize component on in new overlays, on in the chart) and a Prometheus operator component (`ServiceMonitor` + the shipped alerts as a `PrometheusRule`). Fixed: the SQLite migration init container had no `DATABASE_URL`. Checked on real kind clusters: both deploy scripts, a Helm upgrade under load with no failed request, a failing migration that stops the release, policies enforced on Calico.

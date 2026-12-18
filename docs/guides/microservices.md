@@ -737,5 +737,6 @@ pass `--force`. See [the CLI guide](./cli.md#tmn-gen-infra).
 
 For Kubernetes, `tmn gen infra --target k8s` writes the same system as manifests: each service
 with its probes, autoscaler, disruption budget and migration Job, its own Secret (its database)
-and the shared one (`SERVICE_SECRET`, the broker), and an Ingress to the gateway only. `deploy.sh`
-runs every migration before it rolls out. See [Deploy to Kubernetes](./kubernetes.md).
+and the shared one (`SERVICE_SECRET`, the broker), and an Ingress to the gateway only, and NetworkPolicies so that only the
+gateway is reachable from outside the system. `deploy.sh` runs every migration before it rolls
+out. `--target helm` writes the same as a Helm chart. See [Deploy to Kubernetes](./kubernetes.md).

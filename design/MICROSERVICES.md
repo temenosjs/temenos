@@ -366,6 +366,7 @@ apps).
 tmn build --all --binary        # one binary per service
 tmn gen infra --target compose  # production compose file
 tmn gen infra --target k8s      # Deployment, Service, HPA, probes, ConfigMap/Secret refs, migration Job
+tmn gen infra --target helm     # the same as a Helm chart (ADR-133)
 ```
 
 - Probes from `/health` (liveness) and `/ready` (readiness); resources and replicas are changed
@@ -397,7 +398,7 @@ tmn extract loans --to services/loans
 
 `tmn new system <name>` · `tmn gen service <name>` · `tmn dev --all|<services>` · `tmn build --all`
 · `tmn extract <module> --to <path>` · `tmn contracts check|graph` · `tmn dlq list|show|retry|discard`
-· `tmn replay` · `tmn sagas list|show` · `tmn gen infra --target compose|k8s` · `tmn doctor --system`.
+· `tmn replay` · `tmn sagas list|show` · `tmn gen infra --target compose|k8s|helm` · `tmn doctor --system`.
 All support `--json`. The AI kit gains a `temenos-microservices` skill (when to split, how to
 add events/commands/sagas, how to extract).
 
@@ -481,7 +482,7 @@ another service's topic; PII absent from message logs.
 **Exit:** fixture system tested end to end in one process; fault tests pass.
 
 **M7 — Deployment, extraction, docs, release**
-- [x] `tmn build --all`, `tmn gen infra --target compose` (probes, migration jobs, secret refs) (ADR-118); `--target k8s` (ADR-129)
+- [x] `tmn build --all`, `tmn gen infra --target compose` (probes, migration jobs, secret refs) (ADR-118); `--target k8s` (ADR-129); `--target helm`, NetworkPolicies, ServiceMonitor and PrometheusRule (ADR-133)
 - [x] `tmn extract` with boundary checks, bridge and data migration plan (ADR-118; the plan is `EXTRACTED.md`, data moves by hand)
 - [x] Docs: "Splitting into services" guide, messaging, sagas, contracts, deployment; AI kit skill (`temenos-microservices`)
 - [ ] Release as 1.x minor with the owner's approval
