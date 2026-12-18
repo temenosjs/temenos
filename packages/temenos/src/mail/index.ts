@@ -129,7 +129,7 @@ function registryFor(method: string): Registry {
   const registry = currentRegistry()
   if (!registry) {
     throw new TemenosConfigError(
-      `mail.${method}() was called outside a request or job, so there is no app to find the Mail provider in. Call it from a route handler, a service called by one, or a job; in a script or test wrap it in runWithContext().`,
+      `mail.${method}() was called outside a request or job, so there is no app to find the Mail provider in. Call it from a route handler, a service called by one, or a job; in a script or test wrap it in runWithContext(app, fn).`,
     )
   }
   return registry

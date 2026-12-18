@@ -13,3 +13,4 @@ export type {
   StorageOptions,
 } from './config'
 export { createApp } from './create-app'
+export { type RunWithContextOptions, runWithContext } from './run-with-context'

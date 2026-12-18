@@ -3,6 +3,7 @@ import { getContext } from '../context'
 import { bindLogger } from '../logger'
 import type { Logger } from '../logger/logger'
 import { responseStatus } from './response-status'
+import { isStartRequest } from './start-request'
 import { markSync } from './sync-hook'
 import { didTimeOut, onRequestTimeout } from './timeout'
 
@@ -106,6 +107,7 @@ export function requestLogging<const App extends AnyElysia>(
       params?: Record<string, string>
     }
     if (didTimeOut(request)) return // already logged as 408 when it was cut short
+    if (isStartRequest(request)) return
     const status = responseStatus(set, responseValue)
     const started = starts.get(request)
     const level =

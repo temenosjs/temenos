@@ -38,7 +38,7 @@ function registryFor(method: string): Registry {
   const registry = currentRegistry()
   if (!registry) {
     throw new TemenosConfigError(
-      `cache.${method}() was called outside a request or job, so there is no app to find the Cache provider in. Call it from a route handler, a service called by one, or a job; in a script or test wrap it in runWithContext().`,
+      `cache.${method}() was called outside a request or job, so there is no app to find the Cache provider in. Call it from a route handler, a service called by one, or a job; in a script or test wrap it in runWithContext(app, fn).`,
     )
   }
   return registry

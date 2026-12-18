@@ -13,7 +13,7 @@ Temenos keeps a small context for each request in Bun's `AsyncLocalStorage`. Eve
 | In the context | Read it with |
 |---|---|
 | The logged-in user | `currentUser()` ([Read the current user anywhere](/guides/request-context)) |
-| The request id | Added to every log line and error body |
+| The request id and client address | `currentRequest()`; the id is also on every log line and error body |
 | The tenant | `currentTenant()` ([Multi-tenancy](/guides/multi-tenancy)) |
 | The open transaction | The `db` you wrapped with `database()` |
 
@@ -46,7 +46,7 @@ await transaction(async () => {
 - The things that must not be forgotten (the transaction, the request id) cannot be forgotten.
 - There is no per-request object graph to build, which is why no container is needed.
 
-The trade-off is that the context is implicit. Code that runs outside a request, such as a script, has none: `currentUser()` returns `null`, and a function that needs a context says so in its error ([Common errors](/guides/request-context#common-errors)). Use `withTenant()` and `runWithContext()` there.
+The trade-off is that the context is implicit. Code that runs outside a request, such as a script, has none: `currentUser()` returns `null`, and a function that needs a context says so in its error ([Common errors](/guides/request-context#common-errors)). Use `runWithContext(app, fn)` there, and `withTenant()` inside it.
 
 ## Related
 

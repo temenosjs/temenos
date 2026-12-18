@@ -25,7 +25,7 @@ import {
   Storage,
   type Tracing,
 } from '../plugins/contracts'
-import { type Registry, registryOf } from '../plugins/registry'
+import { linkRegistry, type Registry, registryOf } from '../plugins/registry'
 import {
   type FakeCache,
   type FakeMail,
@@ -266,6 +266,7 @@ export function testApp<const App extends AnyElysia>(
     },
   }
   behind.set(test, { app, registry })
+  linkRegistry(test, registry)
   return test
 }
 

@@ -521,6 +521,15 @@ export interface CsrfOptions {
 }
 
 // @public
+export interface CurrentRequest {
+    readonly id: string;
+    readonly ip: string | null;
+}
+
+// @public
+export function currentRequest(): CurrentRequest | null;
+
+// @public
 export function currentTenant(): string | null;
 
 // @public
@@ -2132,6 +2141,19 @@ export interface RoutesOptions {
     internal?: boolean;
     public?: boolean;
     tag?: string;
+}
+
+// @public
+export function runWithContext<T>(app: object, fn: () => T | Promise<T>): Promise<T>;
+
+// @public
+export function runWithContext<T>(app: object, options: RunWithContextOptions, fn: () => T | Promise<T>): Promise<T>;
+
+// @public
+export interface RunWithContextOptions {
+    requestId?: string;
+    tenantId?: string | null;
+    user?: AuthUser | null;
 }
 
 // @public

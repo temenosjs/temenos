@@ -9,6 +9,7 @@ import { renderAppMetrics } from '../metrics'
 import { checkHealth, type Registry } from '../plugins/registry'
 import { createMetrics } from './metrics'
 import { responseStatus } from './response-status'
+import { isStartRequest } from './start-request'
 
 const digest = (value: string) => createHash('sha256').update(value).digest()
 
@@ -100,7 +101,7 @@ export function operations<const App extends AnyElysia>(
         starts.delete(request)
         // no way to tell the pattern of a path nothing matched without letting clients grow the labels
         const label = route || 'unmatched'
-        if (skipped.has(label)) {
+        if (skipped.has(label) || isStartRequest(request)) {
           metrics.ignored()
           return
         }
