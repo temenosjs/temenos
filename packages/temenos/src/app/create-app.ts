@@ -43,6 +43,18 @@ export function createApp(options: CreateAppOptions = {}) {
   loadFrameworkSecretFiles()
   const config = resolveConfig(options)
   const base = new Elysia().use(requestContext).use(requestTimeout).use(responseDefaults)
+  // A test transaction (testApp({ database: 'rollback' })) must be joined before the user is
+  // looked up: a session written by an earlier request of the test lives only inside it. Elysia
+  // runs transform hooks and derives in the order they are added, so this goes first. All onRequest
+  // hooks have run by then, so the database plugin has started and its provider is registered.
+  // Only rollback mode sets testTransaction, so nothing is awaited in production.
+  const made: { registry?: ReturnType<typeof createRegistry> } = {}
+  base.onTransform({ as: 'global' }, () => {
+    const open = made.registry?.testTransaction
+    if (!open) return
+    const context = getContext()
+    if (context) return open.attachRequest(context)
+  })
   const app = resolveUser(validationDefaults(base)).use(errorHandler)
   if (options.tenant) resolveTenant(app, options.tenant)
   if (options.i18n) {
@@ -71,6 +83,7 @@ export function createApp(options: CreateAppOptions = {}) {
   rateLimiting(app, config)
   idempotency(app)
   const registry = createRegistry(app, logger)
+  made.registry = registry
   requestTracing(app, registry)
   app
     .onRequest(() => {
@@ -78,14 +91,6 @@ export function createApp(options: CreateAppOptions = {}) {
       resume(registry)
       const context = getContext()
       if (context) bindRegistry(context, registry)
-    })
-    // after every onRequest, so the database plugin has started and its provider is registered.
-    // Only `testApp({ database: 'rollback' })` sets this, so nothing is awaited in production.
-    .onTransform({ as: 'global' }, () => {
-      const open = registry.testTransaction
-      if (!open) return
-      const context = getContext()
-      if (context) return open.attachRequest(context)
     })
     // every service() client must know where its service is before the app takes requests
     .onStart(() => resume(registry))

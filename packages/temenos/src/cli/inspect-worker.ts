@@ -50,8 +50,24 @@ function journalCount(folder: string): number {
   return (JSON.parse(readFileSync(journal, 'utf8')) as { entries: unknown[] }).entries.length
 }
 
+/**
+ * True when reading the migrations table failed because it does not exist yet (nothing applied).
+ * Anything else, such as a user without permission to read it, is passed on: the count is unknown.
+ */
+function missingTable(error: unknown): boolean {
+  const e = error as { errno?: unknown; code?: unknown; message?: unknown }
+  // Postgres 42P01 undefined_table (also when the drizzle schema is missing), MySQL 1146
+  if (e?.errno === '42P01' || e?.code === '42P01') return true
+  if (e?.errno === 1146 || e?.code === 'ER_NO_SUCH_TABLE') return true
+  const message = typeof e?.message === 'string' ? e.message : ''
+  return /no such table|relation .* does not exist/i.test(message)
+}
+
 interface Connection {
-  /** How many migrations the database has applied (0 when its bookkeeping table does not exist yet). */
+  /**
+   * How many migrations the database has applied (0 when its bookkeeping table does not exist
+   * yet). Throws when the table cannot be read, such as for lack of permission.
+   */
   applied(): Promise<number>
   migrate(folder: string): Promise<void>
   close(): Promise<void>
@@ -76,8 +92,9 @@ async function connect(url: string): Promise<Connection> {
         try {
           const [rows] = await pool.query('select count(*) as n from __drizzle_migrations')
           return Number(rows[0]?.n ?? 0)
-        } catch {
-          return 0
+        } catch (error) {
+          if (missingTable(error)) return 0
+          throw error
         }
       },
       async migrate(folder) {
@@ -100,8 +117,9 @@ async function connect(url: string): Promise<Connection> {
             n: number
           } | null
           return Number(row?.n ?? 0)
-        } catch {
-          return 0
+        } catch (error) {
+          if (missingTable(error)) return 0
+          throw error
         }
       },
       async migrate(folder) {
@@ -124,8 +142,9 @@ async function connect(url: string): Promise<Connection> {
             )) as { n: number }[]
           )[0]?.n ?? 0
         )
-      } catch {
-        return 0 // the table does not exist yet: nothing is applied
+      } catch (error) {
+        if (missingTable(error)) return 0 // the table does not exist yet: nothing is applied
+        throw error
       }
     },
     async migrate(folder) {
@@ -573,6 +592,12 @@ if (mode === 'commands') {
   }
 } else if (mode === 'ready') {
   const response = await target.handle(new Request('http://localhost/ready'))
-  emit({ status: response.status, body: await response.text() })
+  // the request started the plugins: which plugin provides what, with this environment (a plugin
+  // added only when REDIS_URL is set is missing here when it is not set)
+  const { registryOf } = await import('../plugins/registry')
+  const providers: Record<string, string> = {}
+  for (const [name, { plugin }] of registryOf(target as never)?.providers ?? [])
+    providers[name] = plugin
+  emit({ status: response.status, body: await response.text(), providers })
 }
 emit({ error: 'USAGE', message: `unknown mode ${mode}` })
