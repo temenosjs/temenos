@@ -141,3 +141,27 @@ describe.skipIf(!reachable)('@temenosjs/bullmq in /ready', () => {
     await (app as unknown as { stop(): Promise<void> }).stop()
   })
 })
+
+describe.skipIf(!reachable)('@temenosjs/bullmq depth on /metrics (ADR-132)', () => {
+  it('shows the jobs waiting and delayed in Redis', async () => {
+    const work = job('count', () => {})
+    const app = createApp({ ...quiet, ops: { metrics: true } })
+      .use(bullmq({ url: URL, prefix: PREFIX, process: false }))
+      .use(work)
+      .post('/add', async () => {
+        await queue.add(work, { n: 1 })
+        await queue.add(work, { n: 2 })
+        await queue.add(work, { n: 3 }, { delay: '1h' })
+        return 'queued'
+      })
+      .listen(0)
+    running.push(app)
+    const base = `http://localhost:${app.server?.port}`
+    await fetch(`${base}/add`, { method: 'POST' })
+    const text = await (await fetch(`${base}/metrics`)).text()
+    expect(text).toContain('temenos_jobs_waiting{queue="count"} 2')
+    expect(text).toContain('temenos_jobs_delayed{queue="count"} 1')
+    expect(text).toContain('temenos_jobs_active{queue="count"} 0')
+    expect(text).toContain('temenos_jobs_failed{queue="count"} 0')
+  })
+})

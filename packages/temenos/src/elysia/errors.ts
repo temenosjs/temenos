@@ -1,4 +1,5 @@
 import { Elysia } from 'elysia'
+import { databaseTimeout } from '../database/metrics'
 import { violationResponse } from '../errors/database'
 import { defaultCode, HttpException } from '../errors/http-exception'
 import { REASON_PHRASES } from '../errors/http-status'
@@ -133,6 +134,29 @@ export const errorHandler = new Elysia({ name: 'temenos:errors' }).onError(
         return exceptionResponse(mapped(undefined, { cause: error }) as HttpException, set as Set)
       const { status, body } = violationResponse(database.violation)
       return errorResponse(status, body, set as Set)
+    }
+
+    // the database gave up waiting: the app is overloaded, not broken, so the client may retry (ADR-132)
+    const timedOut = databaseTimeout(currentRegistry(), error)
+    if (timedOut) {
+      logger.warn(
+        timedOut === 'statement'
+          ? 'a database statement ran past its statement timeout'
+          : 'no database connection came free in time',
+        { err: error },
+      )
+      ;(set as Set).headers['retry-after'] = '1'
+      return errorResponse(
+        503,
+        {
+          message:
+            timedOut === 'statement'
+              ? 'The database took too long to answer'
+              : 'The database is too busy to take the request',
+          code: 'DATABASE_TIMEOUT',
+        },
+        set as Set,
+      )
     }
 
     return internalError(error, set as Set)

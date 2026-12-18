@@ -132,6 +132,22 @@ export const bullmq = definePlugin({
           { name: job, data: { payload: undefined } satisfies Stored },
         )
       },
+      // read by /metrics on every scrape (ADR-132): one round trip to Redis per job name
+      async depth(job) {
+        const counts = await queueFor(job).getJobCounts(
+          'wait',
+          'prioritized',
+          'delayed',
+          'active',
+          'failed',
+        )
+        return {
+          waiting: (counts.wait ?? 0) + (counts.prioritized ?? 0),
+          delayed: counts.delayed ?? 0,
+          active: counts.active ?? 0,
+          failed: counts.failed ?? 0,
+        }
+      },
       async cancel(key) {
         // every instance defines the same jobs, so the queues this process knows are all of them
         for (const queue of state.queues.values()) {

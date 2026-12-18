@@ -1,6 +1,7 @@
 import {
   CreateQueueCommand,
   DeleteMessageCommand,
+  GetQueueAttributesCommand,
   GetQueueUrlCommand,
   ListQueuesCommand,
   type Message,
@@ -239,6 +240,25 @@ export const sqs = definePlugin({
         state.handlers.set(job, { handler, retry })
         await urlOf(job) // creates the queue now, so a wrong name or missing permission fails the start
         state.pollers.push(poll(job))
+      },
+      // read by /metrics on every scrape (ADR-132); SQS's counts are approximate by design
+      async depth(job) {
+        const { Attributes: found = {} } = await state.client.send(
+          new GetQueueAttributesCommand({
+            QueueUrl: await urlOf(job),
+            AttributeNames: [
+              'ApproximateNumberOfMessages',
+              'ApproximateNumberOfMessagesDelayed',
+              'ApproximateNumberOfMessagesNotVisible',
+            ],
+          }),
+        )
+        const read = (name: string) => Number(found[name as keyof typeof found] ?? 0) || 0
+        return {
+          waiting: read('ApproximateNumberOfMessages'),
+          delayed: read('ApproximateNumberOfMessagesDelayed'),
+          active: read('ApproximateNumberOfMessagesNotVisible'),
+        }
       },
       async cancel() {
         throw new Error(

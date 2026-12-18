@@ -1,10 +1,11 @@
 import { type SQL, sql } from 'drizzle-orm'
 import { cron, currentTenant, Database, definePlugin, provider, storage } from 'temenos'
-import { postgresClassifier } from './classify'
+import { postgresClassifier, postgresTimeout } from './classify'
 import { TENANT_SETTING } from './columns/tenant'
 import { type FilesTable, filesStore } from './files'
 import { type InboxTable, inboxStore } from './inbox'
 import { type OutboxTable, outboxStore } from './outbox'
+import { driverClient, readPool } from './pool'
 import { type SagaTable, sagaStore } from './sagas'
 
 /** What the plugin needs from a Drizzle client (any Postgres driver: `bun-sql`, `node-postgres`, …). */
@@ -125,6 +126,27 @@ async function rescopeToTenant(
   }
 }
 
+/**
+ * In production, says so once when the connection has no statement timeout: one slow query could
+ * then hold its connection, and the pool, for as long as it runs (ADR-132). Never fails the start.
+ */
+async function warnWithoutTimeout(
+  db: DrizzleClient,
+  logger: { warn(message: string): void },
+): Promise<void> {
+  if (process.env.NODE_ENV !== 'production') return
+  try {
+    const value = await firstValue(db, sql`select current_setting('statement_timeout') as value`)
+    if (value === '0') {
+      logger.warn(
+        "the database connection has no statement timeout, so one slow query can hold a connection for as long as it runs. Set one where the client is made, for example new SQL({ url, connection: { statement_timeout: 30_000 } }), or on the database role: ALTER ROLE app SET statement_timeout = '30s'.",
+      )
+    }
+  } catch {
+    // the database may not answer yet; /ready reports that
+  }
+}
+
 /** Files stored but not kept (their transaction rolled back, or `storage.keep` was never called) older than this are deleted. */
 const ORPHAN_AFTER_MS = 24 * 60 * 60 * 1000
 
@@ -198,9 +220,13 @@ export function drizzle(db: DrizzleClient, options: DrizzleOptions = {}) {
         ...(options.sagas ? { sagas: sagaStore(db, options.sagas) } : {}),
         // unique → 409 DUPLICATE, foreign key → 409 REFERENCE_ERROR, not-null/check → 400
         classify: postgresClassifier(() => db._?.fullSchema),
+        // statement_timeout / lock_timeout → 503 DATABASE_TIMEOUT; the pool's figures on /metrics
+        timeout: postgresTimeout,
+        pool: () => readPool(driverClient(db)),
       }),
     // `/ready` answers 503 when this throws, so a load balancer stops sending traffic
     health: ping,
+    onStart: ({ logger }) => warnWithoutTimeout(db, logger),
   })()
 }
 
