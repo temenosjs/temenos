@@ -31,12 +31,12 @@ const app = createApp({ logger: { level: 'silent' }, tenant: tenantFromPath('/v1
   .use(
     routes('/v1')
       .get('/key', () => ({ key: currentApiKey<Env>(), tenant: currentTenant() }))
-      .get('/workspaces/:ws/pages', ({ params }) => ({ ws: params.ws }), {
-        guard: requireScope('pages:read'),
+      .get('/workspaces/:ws/loans', ({ params }) => ({ ws: params.ws }), {
+        guard: requireScope('loans:read'),
       })
-      .post('/workspaces/:ws/pages', () => ({ ok: true }), {
+      .post('/workspaces/:ws/loans', () => ({ ok: true }), {
         guard: [
-          requireScope('pages:read', 'pages:write'),
+          requireScope('loans:read', 'loans:write'),
           ({ user }) => {
             if (apiKeyOf<Env>(user)?.data?.environment === 'test')
               throw new ForbiddenException('Test keys cannot write')
@@ -66,7 +66,7 @@ describe('several prefixes, and what a key carries', () => {
       user: { id: 'u2' },
       id: 'key-7',
       tenant: 'acme',
-      scopes: ['pages:read'],
+      scopes: ['loans:read'],
       data: { environment: 'live' },
     })
     expect(await (await call('/v1/key', key)).json()).toEqual({
@@ -74,7 +74,7 @@ describe('several prefixes, and what a key carries', () => {
         prefix: 'sk_live',
         id: 'key-7',
         tenant: 'acme',
-        scopes: ['pages:read'],
+        scopes: ['loans:read'],
         data: { environment: 'live' },
       },
       tenant: 'acme',
@@ -85,32 +85,32 @@ describe('several prefixes, and what a key carries', () => {
     const reader = issue('sk_live', {
       user: { id: 'u3' },
       tenant: 'acme',
-      scopes: ['pages:read'],
+      scopes: ['loans:read'],
       data: { environment: 'live' },
     })
-    expect((await call('/v1/workspaces/acme/pages', reader)).status).toBe(200)
-    const write = await call('/v1/workspaces/acme/pages', reader, 'POST')
+    expect((await call('/v1/workspaces/acme/loans', reader)).status).toBe(200)
+    const write = await call('/v1/workspaces/acme/loans', reader, 'POST')
     expect(write.status).toBe(403)
     expect(((await write.json()) as { code: string }).code).toBe('MISSING_SCOPE')
-    const elsewhere = await call('/v1/workspaces/globex/pages', reader)
+    const elsewhere = await call('/v1/workspaces/globex/loans', reader)
     expect(elsewhere.status).toBe(403)
     expect(((await elsewhere.json()) as { code: string }).code).toBe('TENANT_MISMATCH')
     const noScopes = issue('sk_live', { user: { id: 'u4' }, tenant: 'acme' })
-    expect((await call('/v1/workspaces/acme/pages', noScopes)).status).toBe(403)
+    expect((await call('/v1/workspaces/acme/loans', noScopes)).status).toBe(403)
   })
 
   it('a guard reads the key with apiKeyOf(user)', async () => {
     const record = (environment: Env['environment']) => ({
       user: { id: 'u5' },
       tenant: 'acme',
-      scopes: ['pages:read', 'pages:write'],
+      scopes: ['loans:read', 'loans:write'],
       data: { environment },
     })
     expect(
-      (await call('/v1/workspaces/acme/pages', issue('sk_live', record('live')), 'POST')).status,
+      (await call('/v1/workspaces/acme/loans', issue('sk_live', record('live')), 'POST')).status,
     ).toBe(201)
     expect(
-      (await call('/v1/workspaces/acme/pages', issue('sk_test', record('test')), 'POST')).status,
+      (await call('/v1/workspaces/acme/loans', issue('sk_test', record('test')), 'POST')).status,
     ).toBe(403)
   })
 

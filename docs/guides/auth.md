@@ -226,7 +226,7 @@ app.use(
         user: { id: row.ownerId, role: row.role },
         id: row.id,
         tenant: row.workspaceId, // the request works for it; another workspace is 403
-        scopes: row.scopes, // ['pages:read', 'pages:write']
+        scopes: row.scopes, // ['loans:read', 'loans:write']
         data: { environment: row.environment },
       }
     },
@@ -237,7 +237,7 @@ app.use(
 - **The key reaches the request.** `currentApiKey()` in a handler and `apiKeyOf(user)` in a guard give
   `{ prefix, id, tenant, scopes, data }`, or `null` for a user who signed in another way. Type `data`
   with `apiKeys<{ environment: 'test' | 'live' }>({ … })` and `currentApiKey<…>()`.
-- **Scopes.** `guard: requireScope('pages:write')` refuses a key without every listed scope with
+- **Scopes.** `guard: requireScope('loans:write')` refuses a key without every listed scope with
   `403 MISSING_SCOPE`. Scopes limit keys: a person signed in through the browser passes, and `role`
   still applies to them.
 - **Tenant.** A key with a `tenant` makes that the request's tenant (`currentTenant()`). With
@@ -255,7 +255,7 @@ browser, scripts call with API keys, and the same routes, `role`, `guard` and `c
 export const app = createApp({ tenant: tenantFromPath('/v1/workspaces') })
   .use(betterAuth(auth))
   .use(apiKeys({ find: findApiKey, prefix: ['sk_live', 'sk_test'] }))
-  .use(pageRoutes)
+  .use(loanRoutes)
 ```
 
 - A request with an API key (`Authorization: Bearer sk_…` with one of the prefixes, or any `X-API-Key`)

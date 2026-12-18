@@ -23,7 +23,7 @@ export interface ApiKeyRecord<Data = unknown> {
    * `403 TENANT_MISMATCH`.
    */
   tenant?: string | null
-  /** What the key may do, such as `['pages:read']`. `requireScope()` checks them. */
+  /** What the key may do, such as `['loans:read']`. `requireScope()` checks them. */
   scopes?: readonly string[] | null
   /** Anything else your handlers need from the key, such as the environment it is pinned to. */
   data?: Data
@@ -116,7 +116,7 @@ export function currentApiKey<Data = unknown>(): ApiKey<Data> | null {
  * the route's `role` and other guards still apply to them.
  *
  * @example
- * routes('/v1/pages', { guard: requireScope('pages:write') })
+ * routes('/v1/loans', { guard: requireScope('loans:write') })
  */
 export function requireScope(...scopes: string[]): RouteGuard {
   return ({ user }) => {
