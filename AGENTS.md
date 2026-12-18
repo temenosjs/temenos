@@ -33,6 +33,7 @@ Claude Code users type these as slash commands. Any other agent: when the user s
 ## Commands
 bun install · bun run typecheck · bun run lint · bun test · bun run test:types · bun run build
 bun run e2e   # packed packages in a new app, over a real port (needs Postgres, Redis, Docker)
+bun run k8s:smoke   # tmn gen infra k8s + helm output deployed on a kind cluster (needs Docker, kind, kubectl, helm)
 docker compose up -d   # Postgres + Redis for e2e fixtures
 
 ## Hard rules
