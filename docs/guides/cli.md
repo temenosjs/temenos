@@ -207,7 +207,12 @@ dev dependency; `tmn add drizzle` does the same for an existing app).
 | `tmn db studio` | Opens Drizzle Studio (`drizzle-kit studio`). Studio cannot use Bun's client, so the project needs `pg` or `postgres` (`bun add -d pg`) |
 
 Review a generated migration before you apply it, and ask before running `migrate` against a database that is not yours alone.
-`tmn doctor` reports migrations that are not applied yet and risky statements in them.
+`tmn doctor` reports migrations that are not applied yet and risky statements in them. When the
+`DATABASE_URL` user may not read Drizzle's migrations table (a least-privilege app user), the
+migrations check says so and is skipped, instead of calling every migration unapplied; run doctor
+with the migration user's URL to check them. Doctor loads the app and reads which plugins it really
+adds with this environment, so a Redis or queue plugin added only when its variable is set counts
+only when it is set.
 `tmn db` expects `drizzle.config.ts` to keep `out: './src/database/migrations'`.
 
 ## A system of services: `tmn new system`, `tmn gen service`, `tmn dev --all`, `tmn doctor --system`, `tmn build --all`

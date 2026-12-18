@@ -50,6 +50,10 @@ const me = await t.request('/me', { headers: { cookie } })
 
 With `auth: 'real'`, `t.as(user)` and `{ user }` throw: they would mean nothing to the real login.
 
+It works with `database: 'rollback'` too: the session the sign-up wrote lives only in the test
+transaction, and the next request looks the user up inside that transaction, so the cookie is
+accepted and nothing stays behind.
+
 ## Replace a provider
 
 ```ts

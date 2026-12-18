@@ -10,6 +10,7 @@ type Json = any
 let counter = 0
 const stamp = Date.now().toString(36)
 const created: string[] = []
+const roles: string[] = []
 const admin = () => new SQL(DATABASE_URL)
 
 // the worker inherits this process's environment, and a variable set there wins over the app's .env
@@ -22,6 +23,7 @@ afterAll(async () => {
   if (!databaseReachable) return
   const sql = admin()
   for (const name of created) await sql.unsafe(`drop database if exists "${name}" with (force)`)
+  for (const name of roles) await sql.unsafe(`drop role if exists "${name}"`)
   await sql.close()
 })
 
@@ -192,6 +194,28 @@ describe.skipIf(!databaseReachable)('tmn db migrate and seed (real Postgres)', (
     expect(done.data.checks.find((c: Json) => c.id === 'migrations').message).toContain(
       'all applied',
     )
+  }, 90_000)
+
+  it('says when it may not read the migrations table, instead of calling them not applied', async () => {
+    const dir = await app({ live: true })
+    await run(dir, 'db', 'generate')
+    await run(dir, 'db', 'migrate')
+    // an app user without rights on Drizzle's bookkeeping schema, as a least-privilege setup has
+    const role = `tmn_app_${stamp}_${counter}`
+    const url = (await read(dir, '.env')).trim().replace('DATABASE_URL=', '')
+    const sql = admin()
+    await sql.unsafe(`create role "${role}" login password 'app'`)
+    await sql.close()
+    roles.push(role)
+    await write(dir, '.env', `DATABASE_URL=${url.replace('temenos:temenos@', `${role}:app@`)}\n`)
+    const doctor = await run(dir, 'doctor')
+    const migrations = (doctor.data ?? doctor.error.details).checks.find(
+      (c: Json) => c.id === 'migrations',
+    )
+    expect(migrations.status).toBe('skipped')
+    expect(migrations.message).toContain('could not check which are applied')
+    expect(migrations.message).toContain('permission denied')
+    expect(migrations.message).not.toContain('not applied yet')
   }, 90_000)
 
   it('runs the exported seeds, and reports the one that fails', async () => {

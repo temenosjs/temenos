@@ -395,28 +395,67 @@ async function versionChecks(root: string): Promise<Check[]> {
   return checks
 }
 
-/**
- * Rate limits, idempotency keys and the cache live in the process's memory unless a shared cache
- * (Redis) is installed, so each instance of a scaled-out app would keep its own.
- */
-async function sharedStateCheck(root: string): Promise<Check> {
+/** The plugins `package.json` lists (dependencies and devDependencies). */
+async function installedPlugins(root: string): Promise<Record<string, string>> {
   const pkgFile = join(root, 'package.json')
   const pkg = existsSync(pkgFile)
     ? (JSON.parse(await readFile(pkgFile, 'utf8')) as Record<string, Record<string, string>>)
     : {}
-  const installed = { ...pkg.dependencies, ...pkg.devDependencies }
-  const shared = installed['@temenosjs/redis']
-    ? 'Redis'
-    : installed['@temenosjs/memcached']
-      ? 'Memcached'
-      : undefined
-  if (shared)
+  return { ...pkg.dependencies, ...pkg.devDependencies }
+}
+
+/**
+ * Which plugin provides each contract (`Cache: 'redis'`), read from the loaded app after `/ready`
+ * started its plugins. `undefined` when the app was not loaded (`--static`, or it failed to load):
+ * then only `package.json` is known, which says what is installed, not what the app adds.
+ */
+type Providers = Record<string, string> | undefined
+
+const QUEUES = ['pg-boss', 'bullmq', 'sqs', 'rabbitmq'] as const
+const QUEUE_LABELS: Record<string, string> = {
+  'pg-boss': 'pg-boss',
+  bullmq: 'bullmq (Redis)',
+  sqs: 'SQS',
+  rabbitmq: 'RabbitMQ',
+}
+
+/** The queue plugin the app uses: the loaded app's Queue provider, else the one installed. */
+function queueOf(installed: Record<string, string>, providers: Providers): string | undefined {
+  if (providers) return providers.Queue
+  return QUEUES.find((name) => installed[`@temenosjs/${name}`])
+}
+
+/** " (@temenosjs/x is installed, but the app did not add it with this environment ...)" or "". */
+function notAdded(installed: Record<string, string>, providers: Providers, names: string[]) {
+  if (!providers) return ''
+  const unused = names.filter((name) => installed[`@temenosjs/${name}`])
+  if (unused.length === 0) return ''
+  return ` (${unused.map((n) => `@temenosjs/${n}`).join(' and ')} ${unused.length === 1 ? 'is' : 'are'} installed, but the app did not add ${unused.length === 1 ? 'it' : 'them'} with this environment: is its variable, such as REDIS_URL, set?)`
+}
+
+/**
+ * Rate limits, idempotency keys and the cache live in the process's memory unless a shared cache
+ * (Redis) is installed, so each instance of a scaled-out app would keep its own. With the app
+ * loaded, the check reads the Cache provider it really has: a plugin added only when REDIS_URL is
+ * set does not count when it is not.
+ */
+async function sharedStateCheck(root: string, providers?: Providers): Promise<Check> {
+  const installed = await installedPlugins(root)
+  const cache = providers
+    ? providers.Cache
+    : (['redis', 'memcached', 'cloudflare-kv'] as const).find(
+        (name) => installed[`@temenosjs/${name}`],
+      )
+  const label = cache === 'redis' ? 'Redis' : cache === 'memcached' ? 'Memcached' : undefined
+  if (label)
     return {
       id: 'shared-state',
       status: 'ok',
-      message: `rate limits, idempotency keys and the cache are shared through ${shared}`,
+      message: providers
+        ? `rate limits, idempotency keys and the cache are shared through ${label}`
+        : `rate limits, idempotency keys and the cache are shared through ${label} when the app adds @temenosjs/${cache} (run doctor without --static to check)`,
     }
-  if (installed['@temenosjs/cloudflare-kv'])
+  if (cache === 'cloudflare-kv')
     return {
       id: 'shared-state',
       status: 'warn',
@@ -426,8 +465,7 @@ async function sharedStateCheck(root: string): Promise<Check> {
   return {
     id: 'shared-state',
     status: 'warn',
-    message:
-      'rate limits, idempotency keys and the cache are kept in memory, one copy per instance; fine for a single instance, add @temenosjs/redis (or @temenosjs/memcached) before running more',
+    message: `rate limits, idempotency keys and the cache are kept in memory, one copy per instance${notAdded(installed, providers, ['redis', 'memcached'])}; fine for a single instance, add @temenosjs/redis (or @temenosjs/memcached) before running more`,
   }
 }
 
@@ -435,12 +473,8 @@ async function sharedStateCheck(root: string): Promise<Check> {
  * Services the code calls that need a provider to do real work: payments and ai always (there is
  * no stand-in), search and realtime messages only work in this process's memory without one.
  */
-async function providersCheck(root: string, srcDir: string): Promise<Check> {
-  const pkgFile = join(root, 'package.json')
-  const pkg = existsSync(pkgFile)
-    ? (JSON.parse(await readFile(pkgFile, 'utf8')) as Record<string, Record<string, string>>)
-    : {}
-  const installed = { ...pkg.dependencies, ...pkg.devDependencies }
+async function providersCheck(root: string, srcDir: string, providers?: Providers): Promise<Check> {
+  const installed = await installedPlugins(root)
   const has = (...names: string[]) => names.some((name) => installed[name])
   const used = { payments: false, ai: false, search: false, realtime: false }
   for (const source of await readSources(srcDir)) {
@@ -467,7 +501,7 @@ async function providersCheck(root: string, srcDir: string): Promise<Check> {
     warnings.push(
       "search runs in this process's memory (lost on restart, not shared): run 'tmn add meilisearch' or 'tmn add typesense' for production",
     )
-  if (used.realtime && !has('@temenosjs/redis'))
+  if (used.realtime && (providers ? providers.Realtime !== 'redis' : !has('@temenosjs/redis')))
     warnings.push(
       "realtime messages are delivered inside one process: with more than one instance a browser hears only what its own instance publishes; run 'tmn add redis' to share them",
     )
@@ -484,7 +518,12 @@ async function providersCheck(root: string, srcDir: string): Promise<Check> {
 }
 
 /** The parts of the app that work differently on the database it uses, said plainly (ADR-078). */
-async function databaseCheck(root: string, srcDir: string, database = root): Promise<Check> {
+async function databaseCheck(
+  root: string,
+  srcDir: string,
+  database = root,
+  providers?: Providers,
+): Promise<Check> {
   if (usesMongo(root))
     return {
       id: 'database',
@@ -494,17 +533,17 @@ async function databaseCheck(root: string, srcDir: string, database = root): Pro
     }
   const dialect = readDialect(database)
   if (!dialect) return { id: 'database', status: 'skipped', message: 'no database set up' }
-  const pkgFile = join(root, 'package.json')
-  const pkg = existsSync(pkgFile)
-    ? (JSON.parse(await readFile(pkgFile, 'utf8')) as Record<string, Record<string, string>>)
-    : {}
-  const has = (name: string) => name in { ...pkg.dependencies, ...pkg.devDependencies }
+  const installed = await installedPlugins(root)
+  const queue = queueOf(installed, providers)
+  const unusedQueue = notAdded(installed, providers, [...QUEUES])
   const label = DIALECT_LABELS[dialect]
   if (dialect === 'postgres')
     return {
       id: 'database',
       status: 'ok',
-      message: `${label}: durable queue (pg-boss), cron locks and every plugin are available`,
+      message: queue
+        ? `${label}: jobs go through ${QUEUE_LABELS[queue] ?? queue}; cron locks and every plugin are available`
+        : `${label}: no queue plugin, so jobs run in memory${unusedQueue} (pg-boss can keep them in this database); cron locks and every plugin are available`,
     }
   const lines: string[] = []
   let status: Status = 'ok'
@@ -513,20 +552,20 @@ async function databaseCheck(root: string, srcDir: string, database = root): Pro
   }
 
   // queue
-  if (has('@temenosjs/pg-boss')) {
+  if (queue === 'pg-boss') {
     lines.push(
       `queue: pg-boss keeps its jobs in Postgres and cannot run on ${label}: use bullmq (Redis)`,
     )
     worse('error')
-  } else if (has('@temenosjs/bullmq')) {
+  } else if (queue === 'bullmq') {
     lines.push('queue: bullmq (Redis), durable')
-  } else if (has('@temenosjs/sqs') || has('@temenosjs/rabbitmq')) {
+  } else if (queue) {
     lines.push(
-      `queue: ${has('@temenosjs/sqs') ? 'SQS' : 'RabbitMQ'}, durable; it cannot cancel a job by key, and cron runs on a timer behind the database lock`,
+      `queue: ${QUEUE_LABELS[queue] ?? queue}, durable; it cannot cancel a job by key, and cron runs on a timer behind the database lock`,
     )
   } else {
     lines.push(
-      'queue: none, so background jobs run in memory and are lost when the app restarts; add bullmq (Redis) to keep them',
+      `queue: none, so background jobs run in memory and are lost when the app restarts${unusedQueue}; add bullmq (Redis) to keep them`,
     )
     worse('warn')
   }
@@ -538,7 +577,7 @@ async function databaseCheck(root: string, srcDir: string, database = root): Pro
     let usesCron = false
     for (const source of await readSources(srcDir))
       if (/\bcron\(/.test(await readFile(source.file, 'utf8'))) usesCron = true
-    if (has('@temenosjs/bullmq')) {
+    if (queue === 'bullmq') {
       lines.push('cron: scheduled through bullmq, so each occurrence runs once')
     } else if (usesCron) {
       lines.push(
@@ -604,7 +643,10 @@ async function migrationCheck(
         })
       ).pending
     } catch (error) {
-      note = ` (could not read the applied migrations: ${error instanceof Error ? error.message : String(error)})`
+      const reason = error instanceof Error ? error.message : String(error)
+      note = /permission denied|access denied|42501/i.test(reason)
+        ? ` (could not check which are applied: the DATABASE_URL user may not read Drizzle's migrations table: ${reason}. Run doctor with the migration user's DATABASE_URL, or grant SELECT on it)`
+        : ` (could not read the applied migrations: ${reason})`
     }
   }
   // only what is still to be applied can hurt a live database; without a count, look at all of them
@@ -629,7 +671,8 @@ async function migrationCheck(
     }
   return {
     id: 'migrations',
-    status: 'ok',
+    // migrations exist but whether they are applied could not be read: nothing was checked
+    status: files.length > 0 && pending === undefined && note ? 'skipped' : 'ok',
     message:
       files.length === 0
         ? `no migrations yet: run 'tmn db generate' once the schema has tables${note}`
@@ -658,25 +701,13 @@ export const doctorCommand: Command = {
       return doctorSystem(ctx)
     }
     const project = ctx.project()
-    const checks: Check[] = [
-      ...(await moduleChecks(project.srcDir)),
-      ...(await versionChecks(project.root)),
-    ]
-    checks.push(await databaseCheck(project.root, project.srcDir, project.database))
-    checks.push(await sharedStateCheck(project.root))
-    checks.push(await providersCheck(project.root, project.srcDir))
-    checks.push(
-      await migrationCheck(
-        project.root,
-        project.srcDir,
-        ctx.flags.static === true,
-        project.database,
-      ),
-    )
+    // the app is loaded first: what it really adds with this environment decides some checks
+    const appChecks: Check[] = []
+    let providers: Providers
     if (ctx.flags.static === true) {
-      checks.push({ id: 'app', status: 'skipped', message: '--static: the app was not loaded' })
+      appChecks.push({ id: 'app', status: 'skipped', message: '--static: the app was not loaded' })
     } else if (!existsSync(project.app)) {
-      checks.push({
+      appChecks.push({
         id: 'app',
         status: 'error',
         message: `${relative(project.root, project.app)} does not exist`,
@@ -689,17 +720,18 @@ export const doctorCommand: Command = {
           'routes',
         )
         // a loaded app means the environment passed validation (defineEnv throws on a missing or invalid value)
-        checks.push({
+        appChecks.push({
           id: 'app',
           status: 'ok',
           message: `the app loads, ${routes.filter((r) => !r.hidden).length} routes (environment valid)`,
         })
-        const ready = await inspectApp<{ status: number; body: string }>(
-          project.root,
-          project.app,
-          'ready',
-        )
-        checks.push(
+        const ready = await inspectApp<{
+          status: number
+          body: string
+          providers?: Record<string, string>
+        }>(project.root, project.app, 'ready')
+        providers = ready.providers
+        appChecks.push(
           ready.status === 200
             ? {
                 id: 'ready',
@@ -715,13 +747,29 @@ export const doctorCommand: Command = {
                 },
         )
       } catch (error) {
-        checks.push({
+        appChecks.push({
           id: 'app',
           status: 'error',
           message: error instanceof Error ? error.message : String(error),
         })
       }
     }
+    const checks: Check[] = [
+      ...(await moduleChecks(project.srcDir)),
+      ...(await versionChecks(project.root)),
+    ]
+    checks.push(await databaseCheck(project.root, project.srcDir, project.database, providers))
+    checks.push(await sharedStateCheck(project.root, providers))
+    checks.push(await providersCheck(project.root, project.srcDir, providers))
+    checks.push(
+      await migrationCheck(
+        project.root,
+        project.srcDir,
+        ctx.flags.static === true,
+        project.database,
+      ),
+    )
+    checks.push(...appChecks)
     for (const line of checkLines(checks)) ctx.print(line)
     const failed = checks.filter((c) => c.status === 'error')
     if (failed.length)

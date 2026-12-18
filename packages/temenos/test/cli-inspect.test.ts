@@ -260,6 +260,47 @@ describe('tmn doctor', () => {
     })
   })
 
+  it('reads the plugins the loaded app adds, not only package.json', async () => {
+    const dir = await bare()
+    const pkg = JSON.parse(await read(dir, 'package.json'))
+    pkg.dependencies = {
+      ...pkg.dependencies,
+      '@temenosjs/redis': '*',
+      '@temenosjs/pg-boss': '*',
+      '@temenosjs/bullmq': '*',
+    }
+    await write(dir, 'package.json', JSON.stringify(pkg))
+    await write(dir, 'drizzle.config.ts', "export default { dialect: 'postgresql' }\n")
+    // stand-ins named like the official plugins: Redis only when REDIS_URL is set, bullmq always
+    await write(
+      dir,
+      'src/app.ts',
+      `import { Cache, createApp, definePlugin, Queue } from 'temenos'
+const redis = definePlugin({ name: 'redis', provides: Cache, setup: ({ provide }) => provide(Cache, { get: async () => undefined, set: async () => {}, delete: async () => {} }) })
+const bullmq = definePlugin({ name: 'bullmq', provides: Queue, setup: ({ provide }) => provide(Queue, { add: async () => {}, process: () => {} } as never) })
+const app = createApp().use(bullmq())
+if (process.env.REDIS_URL) app.use(redis())
+export { app }
+`,
+    )
+    const check = async (id: string) => {
+      const r = await run(dir, 'doctor')
+      return (r.data ?? r.error.details).checks.find((c: Json) => c.id === id)
+    }
+    expect(await check('shared-state')).toMatchObject({
+      status: 'warn',
+      message: expect.stringContaining('@temenosjs/redis is installed, but the app did not add it'),
+    })
+    const database = await check('database')
+    expect(database.message).toContain('bullmq')
+    expect(database.message).not.toContain('pg-boss')
+    await write(dir, '.env', 'REDIS_URL=redis://localhost:6379\n')
+    expect(await check('shared-state')).toMatchObject({
+      status: 'ok',
+      message: 'rate limits, idempotency keys and the cache are shared through Redis',
+    })
+  }, 60_000)
+
   it('checks that payments, ai, search and realtime calls have what they need', async () => {
     const dir = await library()
     const providers = async () => {
