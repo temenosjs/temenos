@@ -145,9 +145,13 @@ async function bindCron(registry: Registry, entry: CronEntry): Promise<void> {
     if (entry.boundTo === queue) return
     entry.boundTo = queue
     // the queue schedules it once per slot across instances, and retries a failed run
-    await queue.process(entry.name, () => runJob(registry, entry.job, undefined), {
-      retry: entry.job.retry,
-    })
+    await queue.process(
+      entry.name,
+      (_payload, run) => runJob(registry, entry.job, undefined, run),
+      {
+        retry: entry.job.retry,
+      },
+    )
     await queue.schedule(entry.name, entry.expression, {
       ...(entry.timezone && { timezone: entry.timezone }),
     })

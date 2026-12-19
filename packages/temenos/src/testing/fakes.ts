@@ -1,6 +1,7 @@
 import { readJobTenant } from '../jobs/engine'
 import type {
   CacheProvider,
+  JobRun,
   MailMessage,
   MailProvider,
   QueueProvider,
@@ -53,8 +54,12 @@ export interface FakeQueue extends Omit<QueueProvider, 'schedule'> {
   scheduled(job: JobRef): QueuedJob[]
   readonly all: QueuedJob[]
   readonly cron: { job: string; cron: string; timezone?: string }[]
-  /** Runs the handler registered for `job` with each recorded payload, then forgets them. */
-  run(job: JobRef): Promise<void>
+  /**
+   * Runs the handler registered for `job` with each recorded payload, then forgets them. Pass
+   * `{ attempt }` to run them as that try: the job's last try (`retry.attempts`, 3 by default) runs
+   * its `onFailure` when the handler throws.
+   */
+  run(job: JobRef, options?: { attempt?: number }): Promise<void>
   clear(): void
 }
 
@@ -153,7 +158,7 @@ export function fakeCache(): FakeCache {
 export function fakeQueue(): FakeQueue {
   const all: QueuedJob[] = []
   const storedOf = new WeakMap<QueuedJob, unknown>()
-  const handlers = new Map<string, (payload: unknown) => Promise<void> | void>()
+  const handlers = new Map<string, (payload: unknown, run?: JobRun) => Promise<void> | void>()
   const cron: FakeQueue['cron'] = []
   const nameOf = (job: JobRef) =>
     typeof job === 'string' ? job : 'jobName' in job ? job.jobName : job.name
@@ -181,17 +186,18 @@ export function fakeQueue(): FakeQueue {
       for (let i = all.length - 1; i >= 0; i--) if (all[i]?.options?.key === key) all.splice(i, 1)
     },
     scheduled: (job) => all.filter((entry) => entry.job === nameOf(job)),
-    async run(job) {
+    async run(job, options) {
+      const run = options?.attempt === undefined ? undefined : { attempt: options.attempt }
       const name = nameOf(job)
       const handler = handlers.get(name)
       if (!handler) throw new Error(`No handler is registered for job '${name}'.`)
       const due = all.filter((entry) => entry.job === name)
       // a cron has no recorded jobs: run it once, as its schedule would
       if (due.length === 0 && cron.some((c) => c.job === name))
-        return void (await handler(undefined))
+        return void (await handler(undefined, run))
       for (const entry of due) {
         all.splice(all.indexOf(entry), 1)
-        await handler(storedOf.get(entry) ?? entry.payload)
+        await handler(storedOf.get(entry) ?? entry.payload, run)
       }
     },
     clear() {

@@ -87,7 +87,10 @@ export const pgBoss = definePlugin({
           job,
           { pollingIntervalSeconds: options.pollSeconds },
           async (jobs) => {
-            for (const item of jobs) await handler(item.data?.payload)
+            // retryCount goes up each time a job is claimed again, so it names the try (0 = first)
+            for (const item of jobs) {
+              await handler(item.data?.payload, { attempt: item.retryCount + 1 })
+            }
           },
         )
       },

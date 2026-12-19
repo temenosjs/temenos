@@ -1,6 +1,6 @@
 // Run by `tmn` in the project folder (so `.env` is read), never imported: it loads the app and
 // prints one line, `\u0001tmn<json>`, for the command that started it.
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -15,8 +15,15 @@ const [mode, file] = process.argv.slice(2)
 ;(globalThis as Record<symbol, unknown>)[Symbol.for('temenos.inspecting')] = true
 const MARK = '\u0001tmn'
 
+/**
+ * Hands the answer to `tmn` and exits. The answer goes to the file `tmn` named, written in full before
+ * the exit: written to a pipe, a large answer (a 1 MB OpenAPI document) was cut off by the exit.
+ */
 function emit(data: unknown): never {
-  process.stdout.write(`\n${MARK}${JSON.stringify(data)}\n`)
+  const json = JSON.stringify(data)
+  const answerFile = process.env.TMN_ANSWER_FILE
+  if (answerFile) writeFileSync(answerFile, json)
+  else process.stdout.write(`\n${MARK}${json}\n`)
   process.exit(0)
 }
 

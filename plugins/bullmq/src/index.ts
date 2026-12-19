@@ -117,7 +117,8 @@ export const bullmq = definePlugin({
         const worker = new Worker<Stored>(
           job,
           async (item) => {
-            await handler(item.data?.payload)
+            // attemptsMade counts the tries that failed before this one
+            await handler(item.data?.payload, { attempt: item.attemptsMade + 1 })
           },
           { connection, prefix: options.prefix, concurrency: options.concurrency },
         )

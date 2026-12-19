@@ -44,6 +44,28 @@ job('send-reminder', handler, { retry: { attempts: 5, backoff: 'exponential', de
 for inspection. Delivery is **at least once**: a job can run again after a crash, so make the
 handler safe to repeat.
 
+### When the last try fails
+
+`onFailure` runs once, when the last try has thrown, with the payload and that error. Use it to
+mark the work as failed for good, refund, or tell someone:
+
+```ts
+export const renderBatch = job(
+  'render-batch',
+  async (p: { batchId: string }) => batchService.render(p.batchId),
+  {
+    retry: { attempts: 3 },
+    onFailure: (p, error) => batchService.markFailed(p.batchId, error.message),
+  },
+)
+```
+
+It runs in the worker, in the tenant the job was added in, before the queue records the job as
+failed; the log shows `job failed for good`. An error it throws is logged and changes nothing
+else. A crash between the last try and `onFailure` skips it, so keep a cleanup for work that can
+stay half done. The official queue plugins tell the framework which try they run (as does the
+in-memory queue); a third-party queue that does not never calls `onFailure`.
+
 ## Scheduled work (cron)
 
 ```ts include=snippets/jobs/jobs.ts#cron
@@ -162,6 +184,7 @@ await t.events.flush() // when an on() listener adds the job, after the commit
 expect(t.queue.scheduled(sendReminder)).toHaveLength(1)
 // each entry: { job, payload, options: { at, delay, key } }
 await t.queue.run(sendReminder) // runs the handler with each recorded payload
+await t.queue.run(renderBatch, { attempt: 3 }) // as the last try: a throw runs onFailure
 ```
 
 ## Shutdown
