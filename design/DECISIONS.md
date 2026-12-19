@@ -118,7 +118,7 @@ Format: see `.claude/skills/temenos-build/references/templates.md`.
   3. **201 on POST and 204 on empty DELETE are not native** (POST gives 200, `undefined` gives
      200 with empty body). Implemented as a global `mapResponse` (`spikes/responses/defaults.ts`);
      explicit `status(202, …)` is respected, a handler cannot force 200 on POST (known edge case,
-     documented).
+     documented; lifted by ADR-139).
   4. **Do not set the status in `onAfterHandle`.** Changing it to 201 there makes Elysia look up
      a `201` response schema, find none and skip validation and filtering, so secret fields leak.
      `mapResponse` runs after validation and filtering, so it is safe.
@@ -3309,3 +3309,12 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
   4. **SSE replay remembers what it replayed** and drops the live copy of the same id.
   5. **A load harness lives in `tools/load`** (an app over Postgres and Redis with a socket, a stream and resource routes; k6 HTTP and WebSocket scripts; a Bun socket client for tens of thousands of sockets, since one k6 process tops out near 3,000 sockets on 4 cores; an SSE replay checker). The app package ships `ops/load/k6-ws.js` next to `k6.js`.
 - **Rejected:** a per-socket queue in JavaScript (the same cost per socket that (1) removes); logging every 1006 close as a slow reader (a dropped network looks the same); `Last-Event-ID`-style replay on sockets (a socket reconnects to refetch; out of scope for a fix round).
+
+## ADR-139: A status the handler chose always wins, `200` on a POST included (2026-12-19)
+- Status: accepted. From Pageloom (a POST validate route that sets `set.status = 200` answered `201`), raised by Akhil. No public API change; one documented limit of ADR-005 (finding 3) is lifted (patch).
+- **Context:** Elysia starts every request with `set.status = 200`, so `responseDefaults` could not tell a handler that chose `200` from one that chose nothing, and turned both into `201`. `status(200, value)` was turned into `201` the same way. The docs said "a handler cannot force `200` on a POST". A POST that only checks or searches something is a normal route and should be able to answer `200`. The idempotency replay inherited the limit (a chosen `200` was stored and replayed as `201`).
+- **Decisions:**
+  1. **For POST and DELETE requests only**, an `onRequest` hook turns `set.status` into an accessor that notes a write (in a `WeakSet` keyed by the request's `set`). A write by the handler or a hook before it is a choice. A global `afterHandle` hook closes the window, because Elysia's response validation, which runs after `afterHandle`, writes the status it validated (`200`) on every route with a `response` schema. A route's own `afterHandle` that sets exactly `200` is therefore not seen (any other status still wins as before). Other methods pay one empty `WeakSet.delete` per request.
+  2. **`responseDefaults` leaves a chosen status alone**, `200` included, and also a `status(code, value)` answer. Otherwise it behaves as before: a POST that chose nothing answers `201`, a DELETE that chose nothing and returned nothing answers `204`, and a `Response` is never touched.
+  3. **Idempotency** stores and replays the status that went out, so a chosen `200` is replayed as `200`.
+- **Rejected:** comparing `set.status` with `200` (what the old code did; it cannot see the choice); a route option such as `{ status: 200 }` (new API for what `set.status` already says); a marker symbol the handler must set (easy to forget, not how Elysia handlers are written).
