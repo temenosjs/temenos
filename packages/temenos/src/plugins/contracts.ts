@@ -93,7 +93,7 @@ export interface JobRetry {
 }
 
 /**
- * Which try of a job a queue provider is running, passed to the `process` handler (ADR-136). The
+ * Which try of a job a queue provider is running, passed to the `process` handler (ADR-137). The
  * framework compares `attempt` with the job's `retry.attempts` to know when a failure is the last
  * one and runs the job's `onFailure`. A provider that leaves it out still works; `onFailure` then
  * never runs.

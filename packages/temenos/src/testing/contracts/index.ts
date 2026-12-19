@@ -598,7 +598,7 @@ export function queueContract(name: string, setup: () => Promise<QueueHarness> |
       expect(calls).toBe(2) // it succeeded the second time, so there is no third run
     })
 
-    it('tells the handler which try it runs, so the last failure is known (ADR-136)', async () => {
+    it('tells the handler which try it runs, so the last failure is known (ADR-137)', async () => {
       const { provider, features } = h()
       if (features?.retry === false) return
       const job = unique('attempt')

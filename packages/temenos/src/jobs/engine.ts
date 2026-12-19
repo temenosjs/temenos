@@ -46,7 +46,7 @@ export interface JobEntry {
   readonly name: string
   readonly handler: (payload: never) => unknown
   readonly retry: JobRetry
-  /** Runs once when the last try failed (`job(..., { onFailure })`, ADR-136). */
+  /** Runs once when the last try failed (`job(..., { onFailure })`, ADR-137). */
   readonly onFailure?: ((payload: never, error: Error) => unknown) | undefined
   /** The provider this job was handed to with `process`, so it is done once per provider. */
   boundTo: QueueProvider | undefined

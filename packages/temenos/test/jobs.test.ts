@@ -306,7 +306,7 @@ describe('jobs in tests', () => {
   })
 })
 
-describe('onFailure: the last try failed (ADR-136)', () => {
+describe('onFailure: the last try failed (ADR-137)', () => {
   it('from memory: runs once, after the last try, with the payload and the error', async () => {
     let tries = 0
     const failures: { payload: unknown; message: string; tries: number }[] = []
