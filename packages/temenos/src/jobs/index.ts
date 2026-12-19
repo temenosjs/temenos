@@ -29,9 +29,16 @@ export interface JobDefinition<Payload = unknown> {
 }
 
 /** Options of `job`. */
-export interface JobOptions {
+export interface JobOptions<Payload = unknown> {
   /** What happens when the handler throws. Default: 3 tries, 10 s then 20 s apart. */
   retry?: JobRetryOptions
+  /**
+   * Runs once when the last try has failed, with the payload and the last error, in the tenant the
+   * job was added in; then the queue records the job as failed. Use it to mark the work as failed
+   * for good or tell someone. An error it throws is logged. Needs a queue plugin that reports which
+   * try it runs (the official ones do); without a queue plugin it runs from memory too.
+   */
+  onFailure?: (payload: Payload, error: Error) => unknown
 }
 
 /**
@@ -48,14 +55,17 @@ export interface JobOptions {
  * export const sendReminder = job(
  *   'send-reminder',
  *   async (p: { loanId: string }) => { ... },
- *   { retry: { attempts: 3, backoff: 'exponential', delay: '1m' } },
+ *   {
+ *     retry: { attempts: 3, backoff: 'exponential', delay: '1m' },
+ *     onFailure: (p, error) => loanService.markReminderFailed(p.loanId, error.message),
+ *   },
  * )
  * await queue.add(sendReminder, { loanId }, { at: dueDate, key: `reminder:${loanId}` })
  */
 export function job<Payload>(
   name: string,
   handler: (payload: Payload) => unknown,
-  options: JobOptions = {},
+  options: JobOptions<Payload> = {},
 ) {
   if (!NAME.test(name)) {
     throw new TemenosConfigError(
@@ -76,7 +86,10 @@ export function job<Payload>(
     }
     state.jobs.set(
       name,
-      Object.assign({ name, handler, retry, boundTo: undefined }, { token }) as JobEntry,
+      Object.assign(
+        { name, handler, retry, onFailure: options.onFailure, boundTo: undefined },
+        { token },
+      ) as JobEntry,
     )
     // the queue plugin starts first when it was added first; wait for plugins already starting
     await registry.startQueue.catch(() => undefined)

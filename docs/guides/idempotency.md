@@ -22,7 +22,7 @@ A request with no header behaves as it always did.
 
 ## Which routes
 
-- Every **POST** honours the header. `idempotent: false` turns it off for one.
+- Every **POST** honours the header. `idempotent: false` turns it off for one: two requests with the same key then run side by side, with no `409`.
 - Any other method honours it only with `idempotent: true`.
 - A webhook route never does (it has its own replay check).
 

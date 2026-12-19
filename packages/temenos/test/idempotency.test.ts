@@ -28,7 +28,14 @@ function build(options: { provider?: CacheProvider; delayMs?: number } = {}) {
       runs.orders++
       return new Response('plain', { status: 200 })
     })
-    .post('/no', () => ({ n: ++runs.notes }), { idempotent: false })
+    .post(
+      '/no',
+      async () => {
+        if (options.delayMs) await Bun.sleep(options.delayMs)
+        return { n: ++runs.notes }
+      },
+      { idempotent: false },
+    )
     .put('/refund', () => ({ n: ++runs.refunds }), { idempotent: true })
     .put('/plain', () => ({ n: ++runs.refunds }))
   let app = createApp(quiet)
@@ -169,6 +176,16 @@ describe('which routes honour the header', () => {
     const { app, runs } = build()
     await send(app, '/no', { key: 'o' })
     await send(app, '/no', { key: 'o' })
+    expect(runs.notes).toBe(2)
+  })
+
+  it('idempotent: false lets two requests with one key run at the same time (no 409)', async () => {
+    const { app, runs } = build({ delayMs: 100 })
+    const [a, b] = await Promise.all([
+      send(app, '/no', { key: 'together' }),
+      send(app, '/no', { key: 'together' }),
+    ])
+    expect([a.status, b.status]).toEqual([201, 201])
     expect(runs.notes).toBe(2)
   })
 

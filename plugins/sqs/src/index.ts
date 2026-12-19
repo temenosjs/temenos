@@ -10,7 +10,7 @@ import {
   SendMessageCommand,
   SQSClient,
 } from '@aws-sdk/client-sqs'
-import { definePlugin, type JobRetry, Queue, t } from 'temenos'
+import { definePlugin, type JobRetry, type JobRun, Queue, t } from 'temenos'
 import { queueName, retryDelayMs } from './retry'
 
 /** SQS delays a message by 900 seconds at most; a longer wait is sent again each time it comes due. */
@@ -32,7 +32,10 @@ interface Body {
 interface State {
   client: SQSClient
   urls: Map<string, Promise<string>>
-  handlers: Map<string, { handler: (payload: unknown) => unknown; retry?: JobRetry | undefined }>
+  handlers: Map<
+    string,
+    { handler: (payload: unknown, run?: JobRun) => unknown; retry?: JobRetry | undefined }
+  >
   pollers: Promise<void>[]
   inflight: Set<Promise<unknown>>
   stop: AbortController
@@ -165,7 +168,7 @@ export const sqs = definePlugin({
           return
         }
         try {
-          await consumer?.handler(body.payload)
+          await consumer?.handler(body.payload, { attempt: body.attempt })
         } catch (error) {
           const retry = body.retry ?? consumer?.retry
           if (retry && body.attempt < retry.attempts) {

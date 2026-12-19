@@ -413,7 +413,8 @@ emit(LoanCreated, { loanId })                                // after commit if 
 on(LoanCreated, async ({ loanId }) => { ... })               // listener
 
 export const sendReminder = job('send-reminder', async (p: { loanId: string }) => { ... },
-  { retry: { attempts: 3, backoff: 'exponential', delay: '1m' } })
+  { retry: { attempts: 3, backoff: 'exponential', delay: '1m' },
+    onFailure: (p, error) => { ... } })                       // once, when the last try failed
 await queue.add(sendReminder, payload, { at, key })          // key → queue.cancel(key)
 
 export const dailySchedule = cron('daily-schedule', '0 6 * * *', async () => { ... },

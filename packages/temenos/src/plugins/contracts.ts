@@ -92,6 +92,17 @@ export interface JobRetry {
   delay: number
 }
 
+/**
+ * Which try of a job a queue provider is running, passed to the `process` handler (ADR-137). The
+ * framework compares `attempt` with the job's `retry.attempts` to know when a failure is the last
+ * one and runs the job's `onFailure`. A provider that leaves it out still works; `onFailure` then
+ * never runs.
+ */
+export interface JobRun {
+  /** 1 for the first try, 2 for the first retry, and so on. */
+  attempt: number
+}
+
 export interface QueueProvider {
   /**
    * Stores a job to run once, now or later. `delay` is in seconds. `key` names the job so
@@ -102,10 +113,13 @@ export interface QueueProvider {
     payload: unknown,
     options?: { at?: Date; key?: string; delay?: number; retry?: JobRetry },
   ): Promise<void>
-  /** Runs `handler` for every job of this name; a thrown error makes the provider retry per `retry`. */
+  /**
+   * Runs `handler` for every job of this name; a thrown error makes the provider retry per `retry`.
+   * Pass the try as the second argument (`{ attempt }`, see `JobRun`) so a job's `onFailure` can run.
+   */
   process(
     job: string,
-    handler: (payload: unknown) => Promise<void> | void,
+    handler: (payload: unknown, run?: JobRun) => Promise<void> | void,
     options?: { retry?: JobRetry },
   ): Promise<void>
   /**
