@@ -8,10 +8,12 @@ import { HttpException } from '../errors/http-exception'
 import { REASON_PHRASES } from '../errors/http-status'
 import { reportError } from '../errors/report'
 import { bindLogger } from '../logger'
+import { frameworkMetrics, type Gauge } from '../metrics'
 import { bindRegistry, currentRegistry, type Registry } from '../plugins/registry'
 import {
   type ChannelDefinition,
   closeSocket,
+  countSlowClient,
   type NativeSocket,
   openSocket,
   type RealtimeSocket,
@@ -40,9 +42,19 @@ const GOING_AWAY = 1001
 export const MAX_SOCKET_BACKLOG = 1024 ** 2
 
 /**
+ * Where Bun itself closes a socket (ADR-139). Temenos checks every socket each `SLOW_CHECK_MS` and
+ * closes one past `MAX_SOCKET_BACKLOG` itself, so it can say which client it was; Bun's own close
+ * looks like a dropped network (1006), so it is only the backstop for a client that falls this far
+ * behind between two checks.
+ */
+export const SOCKET_BACKSTOP = 4 * MAX_SOCKET_BACKLOG
+/** How often open sockets are checked for clients that stopped reading. */
+const SLOW_CHECK_MS = 1000
+
+/**
  * The server-wide WebSocket settings Bun reads when the app starts listening: a message larger than
  * the app's `bodyLimit` closes its socket with 1009 instead of being read (Bun's own default is
- * 16 MB), and a socket with more than `MAX_SOCKET_BACKLOG` waiting to be sent is closed rather than
+ * 16 MB), and a socket with more than `SOCKET_BACKSTOP` waiting to be sent is closed rather than
  * queued for (Bun's default queues 16 MB, then drops messages without a word). Settings already
  * present are kept.
  */
@@ -51,7 +63,7 @@ export function socketLimits(app: AnyElysia, config: { bodyLimit: number }): voi
   elysia.config.websocket ??= {}
   const settings = elysia.config.websocket
   settings.maxPayloadLength ??= config.bodyLimit
-  settings.backpressureLimit ??= MAX_SOCKET_BACKLOG
+  settings.backpressureLimit ??= SOCKET_BACKSTOP
   settings.closeOnBackpressureLimit ??= true
 }
 
@@ -66,6 +78,14 @@ interface Who {
 
 interface Socket {
   who: Who
+  ws: WsLike
+  /** The path the socket was opened on, for logs. */
+  path: string
+  openedAt: number
+  /** Bytes waiting to be sent at the last check. */
+  waiting: number
+  /** Set once the socket was cut off for not reading, so it is reported once. */
+  cutOff: boolean
   windowStart: number
   count: number
   closed: boolean
@@ -86,6 +106,70 @@ type Handler = (ws: WsLike, ...rest: unknown[]) => unknown
 
 const sockets = new WeakMap<object, Socket>()
 const openSockets = new WeakMap<Registry, Set<Socket>>()
+/** Every open socket of this process, checked for slow clients each `SLOW_CHECK_MS`. */
+const watched = new Set<Socket>()
+let slowTimer: ReturnType<typeof setInterval> | undefined
+
+let openGauge: Gauge | undefined
+const openCount = () =>
+  (openGauge ??= frameworkMetrics.gauge('temenos_websockets_open', {
+    help: 'WebSockets open on this instance.',
+  }))
+
+function watch(socket: Socket): void {
+  watched.add(socket)
+  openCount().inc()
+  if (!slowTimer) {
+    slowTimer = setInterval(checkSlowSockets, SLOW_CHECK_MS)
+    slowTimer.unref?.()
+  }
+}
+
+function unwatch(socket: Socket): void {
+  if (!watched.delete(socket)) return
+  openCount().dec()
+  if (watched.size === 0 && slowTimer) {
+    clearInterval(slowTimer)
+    slowTimer = undefined
+  }
+}
+
+/** Closes the sockets whose clients stopped reading; remembers how far behind the others are. */
+function checkSlowSockets(): void {
+  for (const socket of watched) {
+    let waiting = 0
+    try {
+      waiting = socket.ws.raw.getBufferedAmount?.() ?? 0
+    } catch {}
+    socket.waiting = waiting
+    if (waiting > MAX_SOCKET_BACKLOG) cutOff(socket, waiting)
+  }
+}
+
+/**
+ * Says which client was cut off for not reading (a warning, and
+ * `temenos_realtime_slow_clients_total`), then drops its connection: it reads nothing, so a close
+ * frame would wait behind the backlog. The client sees 1006 and reconnects (ADR-139).
+ */
+function cutOff(socket: Socket, waiting: number, closedBy: 'temenos' | 'bun' = 'temenos'): void {
+  if (socket.cutOff) return
+  socket.cutOff = true
+  countSlowClient('websocket')
+  socket.who.registry?.logger.warn('realtime client is not reading; closing its socket', {
+    requestId: socket.who.requestId,
+    path: socket.path,
+    ...(socket.who.user && { userId: socket.who.user.id }),
+    ...(socket.who.tenantId && { tenantId: socket.who.tenantId }),
+    waitingBytes: waiting,
+    connectedSeconds: Math.round((Date.now() - socket.openedAt) / 1000),
+    ...(closedBy === 'bun' && { closedBy: 'backpressure limit' }),
+  })
+  if (closedBy === 'bun') return
+  try {
+    if (socket.ws.raw.terminate) socket.ws.raw.terminate()
+    else socket.ws.close(POLICY, 'client is not reading')
+  } catch {}
+}
 
 /** Closes every open WebSocket of the app (1001, going away), so a shutdown does not wait for them. */
 export function closeSockets(registry: Registry): void {
@@ -129,26 +213,18 @@ function sendJson(ws: WsLike, value: unknown): void {
 
 /**
  * Sends a realtime frame on the per-socket path, and closes a socket whose client stopped reading
- * once more than `MAX_SOCKET_BACKLOG` waits for it (the topic path has Bun do the same).
+ * once more than `MAX_SOCKET_BACKLOG` waits for it (on the topic path the timed check does it).
  */
-function sendFrame(ws: WsLike, who: Who, frame: unknown): void {
+function sendFrame(socket: Socket, frame: unknown): void {
   let sent: unknown
   try {
-    sent = ws.send(JSON.stringify(frame))
+    sent = socket.ws.send(JSON.stringify(frame))
   } catch {
     return
   }
-  const waiting = ws.raw.getBufferedAmount?.() ?? 0
+  const waiting = socket.ws.raw.getBufferedAmount?.() ?? 0
   if (sent !== 0 && waiting <= MAX_SOCKET_BACKLOG) return
-  who.registry?.logger.warn('realtime client is not reading; closing its socket', {
-    requestId: who.requestId,
-    waitingBytes: waiting,
-  })
-  // it reads nothing, so a close frame would wait behind the backlog: drop the connection
-  try {
-    if (ws.raw.terminate) ws.raw.terminate()
-    else ws.close(POLICY, 'client is not reading')
-  } catch {}
+  cutOff(socket, waiting)
 }
 
 /** Runs a handler as work of the app: the user and tenant of the upgrade, the app's logger. */
@@ -273,15 +349,22 @@ function socketOptions(options: Record<string, unknown>): Record<string, unknown
     open: async (ws: WsLike) => {
       const who = upgrades.get(ws.data.request)
       if (!who) return
-      const lastEventId =
-        new URL(ws.data.request.url).searchParams.get('lastEventId')?.trim() || undefined
+      const url = new URL(ws.data.request.url)
+      const lastEventId = url.searchParams.get('lastEventId')?.trim() || undefined
+      let resyncSent = false
       const link: RealtimeSocket = {
         id: crypto.randomUUID(),
         channels,
         presence: presence === true,
         lastEventId,
         closed: false,
-        send: (frame) => sendFrame(ws, who, frame),
+        send: (frame) => sendFrame(socket, frame),
+        // the replay may have left messages out: the client reloads (connectSocket's onResync)
+        onGap: () => {
+          if (resyncSent) return
+          resyncSent = true
+          sendJson(ws, { resync: true })
+        },
       }
       const raw = ws.raw
       if (who.server && raw.subscribe && raw.unsubscribe && raw.publish) {
@@ -292,6 +375,11 @@ function socketOptions(options: Record<string, unknown>): Record<string, unknown
       }
       const socket: Socket = {
         who,
+        ws,
+        path: url.pathname,
+        openedAt: Date.now(),
+        waiting: 0,
+        cutOff: false,
         windowStart: Date.now(),
         count: 0,
         closed: false,
@@ -303,6 +391,7 @@ function socketOptions(options: Record<string, unknown>): Record<string, unknown
         },
       }
       sockets.set(ws.raw, socket)
+      watch(socket)
       if (who.registry) {
         const set = openSockets.get(who.registry) ?? new Set<Socket>()
         openSockets.set(who.registry, set)
@@ -315,6 +404,9 @@ function socketOptions(options: Record<string, unknown>): Record<string, unknown
           await openSocket(link)
           if (socket.closed) return undefined
           const result = await open?.(ws)
+          // the catch-up is for what the socket listens to as it opens; a room joined later
+          // starts from its next message
+          link.lastEventId = undefined
           // like message(): a value returned from open() is sent (the newcomer's first state)
           if (result !== undefined && !socket.closed) {
             if (typeof result === 'string') ws.send(result)
@@ -371,6 +463,11 @@ function socketOptions(options: Record<string, unknown>): Record<string, unknown
       socket.closed = true
       socket.link.closed = true
       sockets.delete(ws.raw)
+      unwatch(socket)
+      // Bun closed it (1006) while it was well behind at the last check: its backpressure limit
+      if (args[0] === 1006 && socket.waiting > MAX_SOCKET_BACKLOG / 4) {
+        cutOff(socket, socket.waiting, 'bun')
+      }
       if (socket.who.registry) openSockets.get(socket.who.registry)?.delete(socket)
       // the socket is gone: a throw is only reported; then it leaves its rooms
       const result = await handle(ws, socket.who, () => close?.(ws, ...args), socket.link)

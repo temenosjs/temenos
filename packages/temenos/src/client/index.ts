@@ -69,6 +69,12 @@ export interface TemenosSocket<Send = unknown> {
   onError(listener: (error: SocketError) => void): () => void
   /** Calls `listener` whenever the status changes. */
   onStatus(listener: (status: SocketStatus) => void): () => void
+  /**
+   * Calls `listener` when the socket came back after missing more than the server keeps (over 5
+   * minutes away, or more than 100 messages of a channel): the messages it was sent since are not
+   * everything, so load the latest state from your API.
+   */
+  onResync(listener: () => void): () => void
   /** Closes the socket for good. */
   close(): void
 }
@@ -113,6 +119,7 @@ export function connectSocket<Send = unknown>(
   const messages = new Set<(frame: never) => void>()
   const errors = new Set<(error: SocketError) => void>()
   const statuses = new Set<(status: SocketStatus) => void>()
+  const resyncs = new Set<() => void>()
   const queued: string[] = []
   let status: SocketStatus = 'connecting'
   let ws: WebSocket | undefined
@@ -155,6 +162,9 @@ export function connectSocket<Send = unknown>(
       const listeners = events.get(f.event)
       if (listeners) emit(listeners as Set<(data: unknown, id: string) => void>, f.data, f.id)
       return
+    }
+    if (f && typeof f === 'object' && (f as { resync?: unknown }).resync === true) {
+      return emit(resyncs)
     }
     if (f && typeof f === 'object' && f.error && typeof f.error === 'object' && 'code' in f.error) {
       return emit(errors, f.error as SocketError)
@@ -213,6 +223,7 @@ export function connectSocket<Send = unknown>(
     onMessage: (listener) => add(messages, listener as (frame: never) => void),
     onError: (listener) => add(errors, listener),
     onStatus: (listener) => add(statuses, listener),
+    onResync: (listener) => add(resyncs, listener),
     close() {
       stopped = true
       clearTimeout(timer)

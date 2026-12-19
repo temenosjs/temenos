@@ -66,6 +66,7 @@ export interface TemenosSocket<Send = unknown> {
     on<Data = unknown>(event: string, listener: (data: Data, id: string) => void): () => void;
     onError(listener: (error: SocketError) => void): () => void;
     onMessage<Data = unknown>(listener: (frame: Data) => void): () => void;
+    onResync(listener: () => void): () => void;
     onStatus(listener: (status: SocketStatus) => void): () => void;
     send(message: Send): void;
     // (undocumented)

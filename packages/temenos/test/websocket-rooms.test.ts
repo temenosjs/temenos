@@ -205,4 +205,21 @@ describe('reconnecting', () => {
     expect(await back.next('club-message')).toEqual({ from: 'ada', text: 'two' })
     expect(await back.next('club-message')).toEqual({ from: 'ada', text: 'three' })
   })
+
+  it('the catch-up covers the rooms joined while the socket opens; a room joined later starts from its next message', async () => {
+    app = testApp(bookClubs())
+    const ada = await app.socket('/clubs/7/live', { user: 'ada' })
+    ada.send({ type: 'say', text: 'first in 7' })
+    await ada.next('club-message')
+    const seen = ada.frames.findLast((f) => (f as { event?: string }).event === 'club-message') as {
+      id: string
+    }
+    ada.send({ type: 'say', text: 'before bob came' })
+    await ada.next('club-message')
+    const bob = await app.socket(`/clubs/42/live?lastEventId=${seen.id}`, { user: 'bob' })
+    bob.send({ type: 'join', club: '7' })
+    expect(await bob.next()).toEqual({ joined: '7' })
+    await expect(bob.next('club-message', { timeout: 150 })).rejects.toThrow()
+    expect(bob.frames.some((f) => (f as { resync?: boolean }).resync)).toBe(false)
+  })
 })
