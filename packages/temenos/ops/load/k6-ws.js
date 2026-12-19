@@ -18,8 +18,8 @@
 // for more, run k6 on several machines, or watch k6's CPU and stop trusting its numbers past 80%.
 
 import exec from 'k6/execution'
-import { Counter, Rate, Trend } from 'k6/metrics'
 import { WebSocket } from 'k6/experimental/websockets'
+import { Counter, Rate, Trend } from 'k6/metrics'
 
 const BASES = (__ENV.BASE_URLS || 'http://localhost:3000').split(',')
 const WS_PATH = __ENV.WS_PATH || '/live'
@@ -30,7 +30,8 @@ const PING = Number(__ENV.PING ?? 10)
 const MESSAGE = __ENV.MESSAGE || '{"type":"ping"}'
 const headers = __ENV.TOKEN ? { authorization: `Bearer ${__ENV.TOKEN}` } : {}
 
-const seconds = (text) => Number.parseInt(text, 10) * (text.endsWith('m') ? 60 : text.endsWith('h') ? 3600 : 1)
+const seconds = (text) =>
+  Number.parseInt(text, 10) * (text.endsWith('m') ? 60 : text.endsWith('h') ? 3600 : 1)
 const lifetime = (seconds(RAMP) + seconds(HOLD)) * 1000
 
 const answer = new Trend('ws_answer_time', true)
@@ -66,17 +67,23 @@ export default function () {
   ws.onopen = () => {
     failed.add(false)
     if (PING > 0) {
-      timer = setInterval(() => {
-        sentAt = Date.now()
-        ws.send(MESSAGE)
-      }, PING * 1000 * (0.5 + Math.random()))
+      timer = setInterval(
+        () => {
+          sentAt = Date.now()
+          ws.send(MESSAGE)
+        },
+        PING * 1000 * (0.5 + Math.random()),
+      )
     }
     // each socket stays open until the end of the run
     const left = lifetime - (Date.now() - exec.scenario.startTime)
-    setTimeout(() => {
-      clearInterval(timer)
-      ws.close()
-    }, Math.max(left, 1000))
+    setTimeout(
+      () => {
+        clearInterval(timer)
+        ws.close()
+      },
+      Math.max(left, 1000),
+    )
   }
   ws.onmessage = (e) => {
     let frame
