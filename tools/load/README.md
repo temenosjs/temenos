@@ -38,7 +38,7 @@ BASE_URLS=$B TOKEN=$TOKEN CLIENTS=0 PUB_RPS=20 HOLD=40 bun sse-replay.ts
 k6 1.4: the WebSocket module is `k6/experimental/websockets`; set `K6_AUTO_EXTENSION_RESOLUTION=false`
 where k6 cannot reach its build service. One k6 process tops out near 3,000 sockets on 4 cores.
 
-## Results, 2026-12-19 (temenos 1.7.0 + ADR-136)
+## Results, 2026-12-19 (temenos 1.7.0 + ADR-138)
 
 One 4-core machine running everything: three app instances, Postgres 16, Redis, and the load
 generators. Every number is limited by that sharing; on separate machines expect more.

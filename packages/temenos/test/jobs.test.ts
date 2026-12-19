@@ -305,3 +305,167 @@ describe('jobs in tests', () => {
     })
   })
 })
+
+describe('onFailure: the last try failed (ADR-137)', () => {
+  it('from memory: runs once, after the last try, with the payload and the error', async () => {
+    let tries = 0
+    const failures: { payload: unknown; message: string; tries: number }[] = []
+    const never = job(
+      'never-fine',
+      async (_p: { loanId: string }) => {
+        tries++
+        throw new Error(`try ${tries} failed`)
+      },
+      {
+        retry: { attempts: 3, backoff: 'fixed', delay: '5ms' },
+        onFailure: (payload, error) => {
+          failures.push({ payload, message: error.message, tries })
+        },
+      },
+    )
+    const app = createApp(quiet)
+      .use(never)
+      .get('/run', async () => {
+        await queue.add(never, { loanId: 'l1' })
+        return 'ok'
+      })
+    await call(app)
+    await Bun.sleep(150)
+    expect(tries).toBe(3)
+    expect(failures).toEqual([{ payload: { loanId: 'l1' }, message: 'try 3 failed', tries: 3 }])
+  })
+
+  it('does not run when a retry succeeds', async () => {
+    let tries = 0
+    let failed = 0
+    const flaky = job(
+      'flaky-fine',
+      async () => {
+        if (++tries < 2) throw new Error('not yet')
+      },
+      { retry: { attempts: 2, backoff: 'fixed', delay: '5ms' }, onFailure: () => void failed++ },
+    )
+    const app = createApp(quiet)
+      .use(flaky)
+      .get('/run', async () => {
+        await queue.add(flaky, {})
+        return 'ok'
+      })
+    await call(app)
+    await Bun.sleep(100)
+    expect(tries).toBe(2)
+    expect(failed).toBe(0)
+  })
+
+  it('with a provider: runs on the try the provider says is the last, and the error still reaches it', async () => {
+    const q = recordingQueue()
+    const failed: number[] = []
+    const failing = job(
+      'charge-fine',
+      async (_p: { n: number }) => {
+        throw new Error('card declined')
+      },
+      { retry: { attempts: 2 }, onFailure: (p) => void failed.push(p.n) },
+    )
+    const app = createApp(quiet)
+      .use(q.plugin)
+      .use(failing)
+      .get('/run', () => 'ok')
+    await call(app)
+    const handler = q.handlers.get('charge-fine') as (p: unknown, run?: unknown) => Promise<void>
+    await expect(handler({ n: 1 }, { attempt: 1 })).rejects.toThrow('card declined')
+    expect(failed).toEqual([])
+    await expect(handler({ n: 2 }, { attempt: 2 })).rejects.toThrow('card declined')
+    expect(failed).toEqual([2])
+    // a provider that does not say which try it runs never triggers it
+    await expect(handler({ n: 3 })).rejects.toThrow('card declined')
+    expect(failed).toEqual([2])
+  })
+
+  it('an error in onFailure is logged; the job error is what the queue sees', async () => {
+    const q = recordingQueue()
+    const lines: string[] = []
+    const failing = job(
+      'notify-fine',
+      async () => {
+        throw new Error('smtp down')
+      },
+      {
+        retry: { attempts: 1 },
+        onFailure: () => {
+          throw new Error('hook broke')
+        },
+      },
+    )
+    const app = createApp({ logger: { level: 'info' } })
+      .use(q.plugin)
+      .use(failing)
+      .get('/run', () => 'ok')
+    await call(app)
+    const handler = q.handlers.get('notify-fine') as (p: unknown, run?: unknown) => Promise<void>
+    const write = process.stdout.write
+    process.stdout.write = ((chunk: string) => {
+      lines.push(String(chunk))
+      return true
+    }) as typeof process.stdout.write
+    try {
+      await expect(handler({}, { attempt: 1 })).rejects.toThrow('smtp down')
+    } finally {
+      process.stdout.write = write
+    }
+    const logged = lines.join('\n')
+    expect(logged).toContain('job failed for good')
+    expect(logged).toContain('job onFailure failed')
+    expect(logged).toContain('hook broke')
+  })
+
+  it('runs in the tenant the job was added in', async () => {
+    let tenant: string | null = null
+    const failing = job(
+      'tenant-fine',
+      async () => {
+        throw new Error('no')
+      },
+      {
+        retry: { attempts: 1 },
+        onFailure: () => {
+          tenant = currentTenant()
+        },
+      },
+    )
+    const app = createApp({ ...quiet, tenant: tenantFromHeader('x-tenant') })
+      .use(failing)
+      .get('/run', async () => {
+        await queue.add(failing, {})
+        return 'ok'
+      })
+    await app.handle(new Request('http://localhost/run', { headers: { 'x-tenant': 'branch-7' } }))
+    await Bun.sleep(30)
+    expect(tenant as string | null).toBe('branch-7')
+  })
+
+  it('t.queue.run(job, { attempt }) runs it as the last try', async () => {
+    const failed: string[] = []
+    const reminder = job(
+      'remind-fine',
+      async (_p: { loanId: string }) => {
+        throw new Error('no')
+      },
+      { onFailure: (p) => void failed.push(p.loanId) },
+    )
+    const app = createApp(quiet)
+      .use(reminder)
+      .get('/run', async () => {
+        await queue.add(reminder, { loanId: 'l2' })
+        return 'ok'
+      })
+    const t = testApp(app)
+    await call(app)
+    await expect(t.queue.run(reminder, { attempt: 1 })).rejects.toThrow('no')
+    expect(failed).toEqual([])
+    await call(app)
+    await expect(t.queue.run(reminder, { attempt: 3 })).rejects.toThrow('no')
+    expect(failed).toEqual(['l2'])
+    await t.stop()
+  })
+})

@@ -298,7 +298,7 @@ describe('WebSocket routes: realtime channels', () => {
   })
 })
 
-describe('WebSocket routes: realtime at scale (ADR-136)', () => {
+describe('WebSocket routes: realtime at scale (ADR-138)', () => {
   it('a message for a user and/or tenant reaches only the sockets it is for', async () => {
     const { port } = library()
     const sockets = {

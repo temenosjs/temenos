@@ -97,7 +97,7 @@ interface Publisher {
 }
 
 /**
- * Channel messages reach sockets through Bun's topics (ADR-136): each socket subscribes to the
+ * Channel messages reach sockets through Bun's topics (ADR-138): each socket subscribes to the
  * topics of what it may see, and each message goes to the one topic of who it is for. Bun then
  * sends it to every socket of that topic in native code, instead of a JavaScript call per socket.
  * A message with `to` goes to the topic with the same user and/or tenant; a socket subscribes to
@@ -334,7 +334,7 @@ function socketOptions(options: Record<string, unknown>): Record<string, unknown
         openSockets.set(who.registry, set)
         set.add(socket)
       }
-      // a client that stops reading is cut off once too much waits for it, like a stream (ADR-136)
+      // a client that stops reading is cut off once too much waits for it, like a stream (ADR-138)
       const deliver = (message: RealtimeMessage) => {
         if (socket.closed) return
         let sent: unknown

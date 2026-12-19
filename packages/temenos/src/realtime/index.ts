@@ -116,7 +116,7 @@ export async function listenChannel(
 
 /**
  * Hands every message of the channel to `deliver`, whoever it is for: used once per channel and
- * instance by WebSocket routes, which let the server sort messages by topic (ADR-136).
+ * instance by WebSocket routes, which let the server sort messages by topic (ADR-138).
  */
 export async function forwardChannel(
   channel: ChannelDefinition,

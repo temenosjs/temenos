@@ -1,7 +1,13 @@
 import { getContext } from '../context'
 import { type Duration, toMilliseconds } from '../duration'
 import { sanitizeError } from '../logger/redact'
-import { ErrorTracker, type JobRetry, Queue, type QueueProvider } from '../plugins/contracts'
+import {
+  ErrorTracker,
+  type JobRetry,
+  type JobRun,
+  Queue,
+  type QueueProvider,
+} from '../plugins/contracts'
 import { getProvider, type Registry } from '../plugins/registry'
 import { runBound } from '../plugins/run-bound'
 import { traced } from '../tracing'
@@ -40,6 +46,8 @@ export interface JobEntry {
   readonly name: string
   readonly handler: (payload: never) => unknown
   readonly retry: JobRetry
+  /** Runs once when the last try failed (`job(..., { onFailure })`, ADR-137). */
+  readonly onFailure?: ((payload: never, error: Error) => unknown) | undefined
   /** The provider this job was handed to with `process`, so it is done once per provider. */
   boundTo: QueueProvider | undefined
 }
@@ -121,9 +129,14 @@ export function readJobTenant(stored: unknown): { payload: unknown; tenantId: st
 
 /**
  * Runs the handler of a job in a context of its own, in the tenant the job was added in. Throws what
- * the handler throws.
+ * the handler throws. When `run` says this was the last try, the job's `onFailure` runs first.
  */
-export async function runJob(registry: Registry, entry: JobEntry, stored: unknown): Promise<void> {
+export async function runJob(
+  registry: Registry,
+  entry: JobEntry,
+  stored: unknown,
+  run?: JobRun,
+): Promise<void> {
   const log = registry.logger.child({ job: entry.name })
   const { payload, tenantId } = readJobTenant(stored)
   const started = performance.now()
@@ -148,7 +161,30 @@ export async function runJob(registry: Registry, entry: JobEntry, stored: unknow
     } catch (trackerError) {
       registry.logger.error('error tracker failed', { err: trackerError })
     }
+    if (entry.onFailure && run && run.attempt >= entry.retry.attempts) {
+      await failedForGood(registry, entry, payload, tenantId, err, run.attempt)
+    }
     throw error
+  }
+}
+
+/** Runs a job's `onFailure` after its last try, in the job's tenant. Its own error is logged, never thrown. */
+async function failedForGood(
+  registry: Registry,
+  entry: JobEntry,
+  payload: unknown,
+  tenantId: string | null,
+  error: Error,
+  attempts: number,
+): Promise<void> {
+  const log = registry.logger.child({ job: entry.name })
+  log.warn('job failed for good', { attempts, err: error })
+  try {
+    await runBound(registry, { tenantId }, async () => {
+      await (entry.onFailure as (payload: unknown, error: Error) => unknown)(payload, error)
+    })
+  } catch (hookError) {
+    log.error('job onFailure failed', { err: hookError })
   }
 }
 
@@ -160,7 +196,7 @@ export async function bindJobs(registry: Registry): Promise<void> {
   for (const entry of state.jobs.values()) {
     if (entry.boundTo === provider) continue
     entry.boundTo = provider
-    await provider.process(entry.name, (payload) => runJob(registry, entry, payload), {
+    await provider.process(entry.name, (payload, run) => runJob(registry, entry, payload, run), {
       retry: entry.retry,
     })
   }
@@ -192,7 +228,7 @@ export function addInMemory(
       due: Date.now() + wait,
       handle: setTimeout(() => {
         state.timers.delete(timer)
-        const running = runJob(registry, entry, payload)
+        const running = runJob(registry, entry, payload, { attempt: n })
         state.running.set(entry.name, (state.running.get(entry.name) ?? 0) + 1)
         void running
           .catch(() => undefined)
