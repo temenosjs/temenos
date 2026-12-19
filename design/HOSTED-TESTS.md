@@ -47,8 +47,19 @@ Locally, put the variables in `.env.hosted` (ignored by git) and run:
 bun --env-file=.env.hosted test plugins/drizzle/test/hosted.test.ts
 ```
 
-In CI, add the same names as repository secrets and start **hosted-databases** from the Actions tab
-(`.github/workflows/hosted-db.yml`, manual only).
+In CI, `.github/workflows/hosted-db.yml` (**hosted-databases**) runs the file weekly, on pull requests and
+pushes to main that touch `plugins/drizzle/`, and by hand from the Actions tab. It is not a required check,
+so an outage at a hosted service never blocks a merge.
+
+- **Neon always runs.** Without a `TEST_NEON_URL` secret the job makes a throwaway database with Claimable
+  Neon (`scripts/neon-throwaway.ts`: an anonymous project nobody owns, Postgres 18, 100 MB, removed by
+  Neon after 72 hours) and deletes it at the end. No account is needed, and pull requests from forks get it
+  too. Setting the secret points the run at your own Neon database instead.
+- **Every other service** runs when its repository secret (same names as above) is set and is skipped
+  otherwise. The job summary has a table of which ran and which were skipped.
+
+Locally, `bun scripts/neon-throwaway.ts create` prints a throwaway Neon URL and
+`bun scripts/neon-throwaway.ts delete` removes it.
 
 To try the file without any account, point the Postgres variables at the compose Postgres, the MySQL one
 at the compose MySQL and `TEST_TURSO_URL` at `file:/tmp/t.db`. This was done on 2026-12-14: 33 pass,

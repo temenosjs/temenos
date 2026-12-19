@@ -21,3 +21,4 @@ docs/reference/
 docs/.vitepress/dist/
 docs/.vitepress/cache/
 tools/typedoc/entries/
+.neon-throwaway.json
