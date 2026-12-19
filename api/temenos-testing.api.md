@@ -275,6 +275,7 @@ export interface TestApp<App extends AnyElysia> {
     }>;
     // (undocumented)
     readonly sms: FakeSms;
+    socket(path: string, options?: TestSocketOptions): Promise<TestSocket>;
     stop(): Promise<void>;
     // (undocumented)
     readonly storage: FakeStorage;
@@ -300,6 +301,27 @@ export function testModule<const Module extends AnyElysia>(module: Module, optio
 
 // @public (undocumented)
 export interface TestModuleOptions extends TestAppOptions {
+    user?: TestUser;
+}
+
+// @public
+export interface TestSocket {
+    close(): Promise<void>;
+    readonly closed: {
+        code: number;
+        reason: string;
+    } | undefined;
+    readonly frames: unknown[];
+    next(event?: string, options?: {
+        timeout?: number;
+    }): Promise<unknown>;
+    send(message: unknown): void;
+}
+
+// @public
+export interface TestSocketOptions {
+    // (undocumented)
+    headers?: Record<string, string>;
     user?: TestUser;
 }
 

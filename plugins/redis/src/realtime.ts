@@ -1,5 +1,5 @@
 import { RedisClient } from 'bun'
-import type { Logger, RealtimeMessage, RealtimeProvider } from 'temenos'
+import { type Logger, memoryPresence, type RealtimeMessage, type RealtimeProvider } from 'temenos'
 
 /** How many of a channel's latest messages are kept for `Last-Event-ID` replay, and for how long. */
 const RECENT = { count: 100, seconds: 300 }
@@ -9,6 +9,26 @@ const PUBLISH = `redis.call('RPUSH', KEYS[1], ARGV[2])
 redis.call('LTRIM', KEYS[1], -tonumber(ARGV[3]), -1)
 redis.call('EXPIRE', KEYS[1], ARGV[4])
 return redis.call('PUBLISH', ARGV[1], ARGV[2])`
+
+/** One connection in: `true` when it is the user's first live connection in the room. */
+const PRESENCE_ADD = `local now = tonumber(ARGV[1])
+local untilMs = tonumber(ARGV[2])
+redis.call('ZREMRANGEBYSCORE', KEYS[2], '-inf', now)
+local first = redis.call('ZCARD', KEYS[2]) == 0
+redis.call('ZADD', KEYS[2], untilMs, ARGV[3])
+redis.call('PEXPIREAT', KEYS[2], untilMs)
+local current = tonumber(redis.call('ZSCORE', KEYS[1], ARGV[4]) or '0')
+if untilMs > current then redis.call('ZADD', KEYS[1], untilMs, ARGV[4]) end
+if redis.call('PTTL', KEYS[1]) < untilMs - now then redis.call('PEXPIRE', KEYS[1], untilMs - now) end
+if first then return 1 end
+return 0`
+
+/** One connection out: `true` when the user has no live connection left in the room. */
+const PRESENCE_REMOVE = `if redis.call('ZREM', KEYS[2], ARGV[2]) == 0 then return 0 end
+redis.call('ZREMRANGEBYSCORE', KEYS[2], '-inf', tonumber(ARGV[1]))
+if redis.call('ZCARD', KEYS[2]) > 0 then return 0 end
+redis.call('ZREM', KEYS[1], ARGV[3])
+return 1`
 
 type Handler = (message: RealtimeMessage) => void
 interface Kept {
@@ -38,6 +58,10 @@ export function redisRealtime(options: {
   const { client, prefix, logger } = options
   const pubsub = (channel: string) => `${prefix}temenos:realtime:${channel}`
   const history = (channel: string) => `${prefix}temenos:realtime:recent:${channel}`
+  /** Users in a room (score: when their last connection expires), and one user's connections. */
+  const roomKey = (room: string) => `${prefix}temenos:presence:r:${room}`
+  const userKey = (room: string, userId: string) => `${prefix}temenos:presence:c:${room}\n${userId}`
+  const localPresence = memoryPresence()
 
   const handlers = new Map<string, Set<Handler>>()
   /** The id of the last message handed to this instance's streams, per channel (to fill a gap). */
@@ -246,6 +270,48 @@ export function redisRealtime(options: {
     async recent(channel) {
       if (local) return fresh(localKept.get(channel) ?? [])
       return readRecent(channel)
+    },
+
+    presence: {
+      async add(room, userId, connection, ttl) {
+        if (local) return localPresence.add(room, userId, connection, ttl)
+        const now = Date.now()
+        const result = await limited(
+          client.send('EVAL', [
+            PRESENCE_ADD,
+            '2',
+            roomKey(room),
+            userKey(room, userId),
+            String(now),
+            String(now + ttl * 1000),
+            connection,
+            userId,
+          ]),
+        )
+        return Number(result) === 1
+      },
+      async remove(room, userId, connection) {
+        if (local) return localPresence.remove(room, userId, connection)
+        const result = await limited(
+          client.send('EVAL', [
+            PRESENCE_REMOVE,
+            '2',
+            roomKey(room),
+            userKey(room, userId),
+            String(Date.now()),
+            connection,
+            userId,
+          ]),
+        )
+        return Number(result) === 1
+      },
+      async list(room) {
+        if (local) return localPresence.list(room)
+        const ids = (await limited(
+          client.send('ZRANGE', [roomKey(room), String(Date.now()), '+inf', 'BYSCORE']),
+        )) as string[]
+        return [...(ids ?? [])].sort()
+      },
     },
 
     goLocal() {

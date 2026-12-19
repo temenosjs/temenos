@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import type { Static, TSchema } from '@sinclair/typebox'
 import { Value } from '@sinclair/typebox/value'
 import { currentTenant, currentUser } from '../context'
@@ -7,7 +8,7 @@ import { Realtime, type RealtimeMessage, type RealtimeProvider } from '../plugin
 import { currentRegistry, getProvider, type Registry, warnPerInstance } from '../plugins/registry'
 import { memoryRealtime } from './memory'
 
-export { memoryRealtime } from './memory'
+export { memoryPresence, memoryRealtime } from './memory'
 
 const NAME = /^[a-z][a-z0-9]*([.-][a-z0-9]+)*$/
 
@@ -41,12 +42,20 @@ export function defineChannel<const Schema extends TSchema>(
 
 /** Options of `realtime.publish`. */
 export interface PublishOptions {
-  /** Only the streams of this user and/or tenant receive it. Leave out to send to every stream of the channel. */
-  to?: { userId?: string; tenantId?: string }
+  /**
+   * Who receives it. `userId` and `tenantId` narrow it to that user's or tenant's streams and
+   * sockets; `room` to the sockets that joined the room (`realtime.join`) and the streams opened with
+   * that `room`. Leave out to send to every stream and socket of the channel.
+   */
+  to?: { userId?: string; tenantId?: string; room?: string | number }
+  /** Sent from a WebSocket handler: every socket in the room gets it except the one that sent it. */
+  skipSender?: boolean
 }
 
 /** Options of `realtime.stream`. */
 export interface StreamOptions {
+  /** Only messages published to this room (`{ to: { room } }`). */
+  room?: string | number
   /** Time between keep-alive comments that stop proxies closing a quiet stream (seconds or `'15s'`). Default 15 seconds. */
   heartbeat?: Duration
 }
@@ -99,19 +108,212 @@ function allowedFor(who: Listener) {
   }
 }
 
+// ---------------------------------------------------------------------------------------------
+// Sockets and rooms (ADR-136)
+
+type Stop = () => void | Promise<void>
+
+/** A frame a socket receives for a realtime message. */
+export interface SocketFrame {
+  event: string
+  id: string
+  data: unknown
+}
+
+/** One open WebSocket of a route with `channels` or `presence`, as the realtime side sees it. */
+export interface RealtimeSocket {
+  /** Unique per connection. */
+  readonly id: string
+  readonly channels: readonly ChannelDefinition[]
+  readonly presence: boolean
+  /** The last message id the browser saw before it reconnected (`?lastEventId=`): later ones are replayed. */
+  readonly lastEventId: string | undefined
+  send(frame: SocketFrame): void
+  closed: boolean
+  /** Filled by `openSocket()`. */
+  state?: SocketState
+}
+
+interface SocketState {
+  provider: RealtimeProvider
+  registry: Registry
+  who: Listener
+  stops: Stop[]
+  /** Scoped room name -> what the socket joined. */
+  rooms: Map<string, { room: string; stops: Stop[] }>
+}
+
+const socketScope = new AsyncLocalStorage<RealtimeSocket>()
+/** Runs `fn` as work of this socket, so `realtime.join()` and `skipSender` know which socket it is. */
+export function runInSocket<T>(socket: RealtimeSocket, fn: () => T): T {
+  return socketScope.run(socket, fn)
+}
+
+const PRESENCE = '$presence'
+const PRESENCE_TTL = 60
+const PRESENCE_REFRESH = 20_000
+const MAX_ROOM = 200
+
+/** Rooms of one tenant never meet another tenant's rooms of the same name. */
+function scopedRoom(room: unknown, tenantId: string | undefined, method: string): string {
+  const name = typeof room === 'number' ? String(room) : room
+  if (
+    typeof name !== 'string' ||
+    name.length === 0 ||
+    name.length > MAX_ROOM ||
+    [...name].some((char) => char.charCodeAt(0) < 32)
+  ) {
+    throw new TemenosConfigError(
+      `realtime.${method}(): a room is a non-empty string (or number) of at most ${MAX_ROOM} characters, such as a club id.`,
+    )
+  }
+  return tenantId === undefined ? name : `${tenantId}/${name}`
+}
+
+/** A message id that sorts by time, so a socket can be sent everything after the last one it saw. */
+function messageId(): string {
+  return Bun.randomUUIDv7()
+}
+
 /**
- * Hands the channel's messages that the current user and tenant may see to `deliver`, until the
- * returned function is called. Used by WebSocket routes with `channels` (ADR-126).
+ * Hands `key`'s messages that this socket may see to the socket as `event` frames. A socket that
+ * reconnected with `lastEventId` is first sent the kept messages newer than that id.
  */
-export async function listenChannel(
-  channel: ChannelDefinition,
-  deliver: (message: RealtimeMessage) => void,
-): Promise<() => void | Promise<void>> {
-  const { provider } = providerOf('stream')
-  const allowed = allowedFor(listenerNow())
-  return provider.subscribe(channel.name, (message) => {
-    if (allowed(message)) deliver(message)
-  })
+async function deliverTo(
+  socket: RealtimeSocket,
+  state: SocketState,
+  key: string,
+  event: string,
+): Promise<Stop> {
+  const allowed = allowedFor(state.who)
+  const sent = new Set<string>()
+  let replaying: RealtimeMessage[] | undefined = socket.lastEventId ? [] : undefined
+  const forward = (message: RealtimeMessage) => {
+    if (socket.closed || !allowed(message) || message.from === socket.id) return
+    if (replaying) {
+      replaying.push(message)
+      return
+    }
+    if (sent.has(message.id)) return
+    socket.send({ event, id: message.id, data: message.data })
+  }
+  const stop = await state.provider.subscribe(key, forward)
+  const last = socket.lastEventId
+  if (last && state.provider.recent) {
+    const kept = await Promise.resolve()
+      .then(() => state.provider.recent?.(key) ?? [])
+      .catch(() => [] as RealtimeMessage[])
+    for (const message of kept) {
+      if (message.id > last && allowed(message) && message.from !== socket.id && !socket.closed) {
+        sent.add(message.id)
+        socket.send({ event, id: message.id, data: message.data })
+      }
+    }
+  }
+  const live = replaying ?? []
+  replaying = undefined
+  for (const message of live) forward(message)
+  sent.clear()
+  return stop
+}
+
+/** Sockets whose presence entries this instance keeps alive. */
+const presenceSockets = new Set<RealtimeSocket>()
+let presenceTimer: ReturnType<typeof setInterval> | undefined
+
+function refreshPresence(): void {
+  for (const socket of presenceSockets) {
+    const state = socket.state
+    const userId = state?.who.userId
+    if (!state || !userId || socket.closed) continue
+    for (const scoped of state.rooms.keys()) {
+      Promise.resolve()
+        .then(() => state.provider.presence?.add(scoped, userId, socket.id, PRESENCE_TTL))
+        .catch((error: unknown) =>
+          state.registry.logger.warn('realtime: could not refresh presence', { err: error }),
+        )
+    }
+  }
+}
+
+function watchPresence(socket: RealtimeSocket, on: boolean): void {
+  if (on) presenceSockets.add(socket)
+  else presenceSockets.delete(socket)
+  if (presenceSockets.size > 0 && !presenceTimer) {
+    presenceTimer = setInterval(refreshPresence, PRESENCE_REFRESH)
+    presenceTimer.unref?.()
+  } else if (presenceSockets.size === 0 && presenceTimer) {
+    clearInterval(presenceTimer)
+    presenceTimer = undefined
+  }
+}
+
+async function announce(
+  state: SocketState,
+  scoped: string,
+  data: { room: string; userId: string; online: boolean },
+): Promise<void> {
+  await state.provider.publish({ id: messageId(), channel: `${PRESENCE}@${scoped}`, data })
+}
+
+/**
+ * Starts a socket's realtime side: it hears its `channels` (filtered by its user and tenant like a
+ * stream). Called by WebSocket routes as the socket opens, in the upgrade's context.
+ */
+export async function openSocket(socket: RealtimeSocket): Promise<void> {
+  const { registry, provider } = providerOf('join')
+  if (socket.presence && !provider.presence) {
+    throw new TemenosConfigError(
+      'A WebSocket route has presence: true, but the Realtime plugin keeps no presence. Use @temenosjs/redis, or a provider with `presence`.',
+    )
+  }
+  const state: SocketState = { provider, registry, who: listenerNow(), stops: [], rooms: new Map() }
+  socket.state = state
+  for (const channel of socket.channels) {
+    const stop = await deliverTo(socket, state, channel.name, channel.name)
+    if (socket.closed) await stop()
+    else state.stops.push(stop)
+  }
+}
+
+/** Ends a socket's realtime side: leaves its rooms (others hear it went offline) and stops listening. */
+export async function closeSocket(socket: RealtimeSocket): Promise<void> {
+  socket.closed = true
+  const state = socket.state
+  if (!state) return
+  for (const scoped of [...state.rooms.keys()]) await leaveScoped(socket, state, scoped)
+  for (const stop of state.stops.splice(0)) await Promise.resolve(stop()).catch(() => {})
+  watchPresence(socket, false)
+}
+
+function currentSocket(method: string): RealtimeSocket & { state: SocketState } {
+  const socket = socketScope.getStore()
+  if (!socket?.state) {
+    throw new TemenosConfigError(
+      `realtime.${method}() was called outside a WebSocket handler. Call it from open() or message() of a .ws() route with channels or presence.`,
+    )
+  }
+  return socket as RealtimeSocket & { state: SocketState }
+}
+
+async function leaveScoped(
+  socket: RealtimeSocket,
+  state: SocketState,
+  scoped: string,
+): Promise<void> {
+  const joined = state.rooms.get(scoped)
+  if (!joined) return
+  state.rooms.delete(scoped)
+  for (const stop of joined.stops.splice(0)) await Promise.resolve(stop()).catch(() => {})
+  const userId = state.who.userId
+  if (socket.presence && userId && state.provider.presence) {
+    try {
+      const last = await state.provider.presence.remove(scoped, userId, socket.id)
+      if (last) await announce(state, scoped, { room: joined.room, userId, online: false })
+    } catch (error) {
+      state.registry.logger.warn('realtime: could not update presence', { err: error })
+    }
+  }
 }
 
 /** Ends every open stream of the app, so a shutdown does not wait for browsers to leave. */
@@ -124,7 +326,8 @@ const encoder = new TextEncoder()
 const MAX_QUEUED = 256
 
 function frame(message: RealtimeMessage): string {
-  return `id: ${message.id}\nevent: ${message.channel}\ndata: ${JSON.stringify(message.data)}\n\n`
+  const event = message.channel.split('@')[0]
+  return `id: ${message.id}\nevent: ${event}\ndata: ${JSON.stringify(message.data)}\n\n`
 }
 
 /**
@@ -163,17 +366,86 @@ export const realtime = {
       )
     }
     const to = options.to
+    const key =
+      to?.room === undefined
+        ? channel.name
+        : `${channel.name}@${scopedRoom(to.room, to.tenantId === undefined ? (currentTenant() ?? undefined) : String(to.tenantId), 'publish')}`
+    const sender = options.skipSender ? socketScope.getStore()?.id : undefined
+    const narrowed = to && (to.userId !== undefined || to.tenantId !== undefined)
     await provider.publish({
-      id: crypto.randomUUID(),
-      channel: channel.name,
+      id: messageId(),
+      channel: key,
       data: json,
-      ...(to && {
+      ...(narrowed && {
         to: {
           ...(to.userId !== undefined && { userId: String(to.userId) }),
           ...(to.tenantId !== undefined && { tenantId: String(to.tenantId) }),
         },
       }),
+      ...(sender && { from: sender }),
     })
+  },
+
+  /**
+   * Joins the socket this handler runs for to a room: from now on it receives what is published
+   * to the room on the route's `channels` (`{ to: { room } }`). With `presence: true` on the route,
+   * the room's sockets hear `{ event: 'presence', data: { room, userId, online: true } }` when the
+   * user's first connection joins, and `realtime.online(room)` lists them. Rooms belong to the
+   * tenant: two tenants' room `'42'` never meet. Leaving is automatic when the socket closes.
+   *
+   * @example
+   * routes('/clubs').ws('/:clubId/live', {
+   *   channels: [clubMessages],
+   *   presence: true,
+   *   open: (ws) => realtime.join(ws.data.params.clubId),
+   * })
+   */
+  async join(room: string | number): Promise<void> {
+    const socket = currentSocket('join')
+    const state = socket.state
+    const scoped = scopedRoom(room, state.who.tenantId, 'join')
+    if (state.rooms.has(scoped) || socket.closed) return
+    const joined = { room: String(room), stops: [] as Stop[] }
+    state.rooms.set(scoped, joined)
+    for (const channel of socket.channels) {
+      joined.stops.push(await deliverTo(socket, state, `${channel.name}@${scoped}`, channel.name))
+    }
+    const userId = state.who.userId
+    if (socket.presence) {
+      joined.stops.push(await deliverTo(socket, state, `${PRESENCE}@${scoped}`, 'presence'))
+      if (userId && state.provider.presence) {
+        watchPresence(socket, true)
+        const first = await state.provider.presence.add(scoped, userId, socket.id, PRESENCE_TTL)
+        if (first) await announce(state, scoped, { room: joined.room, userId, online: true })
+      }
+    }
+    // closed while joining: undo it
+    if (socket.closed || state.rooms.get(scoped) !== joined) {
+      state.rooms.set(scoped, joined)
+      await leaveScoped(socket, state, scoped)
+    }
+  },
+
+  /** Takes the socket this handler runs for out of a room (others hear it went offline with `presence`). */
+  async leave(room: string | number): Promise<void> {
+    const socket = currentSocket('leave')
+    await leaveScoped(socket, socket.state, scopedRoom(room, socket.state.who.tenantId, 'leave'))
+  },
+
+  /**
+   * The ids of the users connected to a room, on every instance (WebSocket routes with
+   * `presence: true`; needs a Realtime provider that keeps presence, such as @temenosjs/redis, when
+   * there is more than one instance). Works anywhere: a route, a job, a socket handler.
+   */
+  async online(room: string | number, options: { tenantId?: string } = {}): Promise<string[]> {
+    const { provider } = providerOf('online')
+    if (!provider.presence) {
+      throw new TemenosConfigError(
+        'realtime.online(): the Realtime plugin keeps no presence. Use @temenosjs/redis, or a provider with `presence`.',
+      )
+    }
+    const tenantId = options.tenantId ?? currentTenant() ?? undefined
+    return [...(await provider.presence.list(scopedRoom(room, tenantId, 'online')))]
   },
 
   /**
@@ -198,7 +470,11 @@ export const realtime = {
     // subscribe before answering, so nothing sent right after the browser connects is missed
     let pending: RealtimeMessage[] = []
     let sink: ((text: string) => void) | undefined
-    const unsubscribe = await provider.subscribe(channel.name, (message) => {
+    const key =
+      options.room === undefined
+        ? channel.name
+        : `${channel.name}@${scopedRoom(options.room, currentTenant() ?? undefined, 'stream')}`
+    const unsubscribe = await provider.subscribe(key, (message) => {
       if (!allowed(message)) return
       if (sink) sink(frame(message))
       else pending.push(message)
@@ -208,7 +484,7 @@ export const realtime = {
     const lastId = request.headers.get('last-event-id')?.trim()
     if (lastId && provider.recent) {
       const kept = await Promise.resolve()
-        .then(() => provider.recent?.(channel.name) ?? [])
+        .then(() => provider.recent?.(key) ?? [])
         .catch((error: unknown) => {
           registry.logger.warn('realtime: could not read recent messages to replay', {
             channel: channel.name,

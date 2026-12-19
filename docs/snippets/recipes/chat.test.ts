@@ -9,7 +9,7 @@ afterAll(() => server.stop(true))
 async function join(member: string) {
   const token = await sign({ sub: member }, { secret: SECRET })
   const heard: { event?: string; data?: unknown; error?: { code: string } }[] = []
-  const ws = new WebSocket(`ws://localhost:${server.server?.port}/book-club/live`, {
+  const ws = new WebSocket(`ws://localhost:${server.server?.port}/book-club/7/live`, {
     headers: { authorization: `Bearer ${token}` },
   } as never)
   ws.onmessage = (e) => heard.push(JSON.parse(String(e.data)))
@@ -28,8 +28,8 @@ it('a message reaches everyone in the room; a bad one gets an error frame', asyn
   const ravi = await join('ravi')
 
   asha.ws.send(JSON.stringify({ text: 'Chapter 3 tonight?' }))
-  await until(() => ravi.heard.length > 0)
-  expect(ravi.heard[0]).toMatchObject({
+  await until(() => ravi.heard.some((f) => f.event === 'club-message'))
+  expect(ravi.heard.find((f) => f.event === 'club-message')).toMatchObject({
     event: 'club-message',
     data: { from: 'asha', text: 'Chapter 3 tonight?' },
   })

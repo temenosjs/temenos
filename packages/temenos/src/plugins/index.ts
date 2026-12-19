@@ -58,6 +58,7 @@ export {
   type QueueProvider,
   Realtime,
   type RealtimeMessage,
+  type RealtimePresence,
   type RealtimeProvider,
   type Refund,
   type SagaLogEntry,

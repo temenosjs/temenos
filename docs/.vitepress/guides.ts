@@ -70,7 +70,7 @@ export const GROUPS: { text: string; pages: string[] }[] = [
       'webhooks',
     ],
   },
-  { text: 'Background and realtime', pages: ['events', 'jobs', 'realtime'] },
+  { text: 'Background and realtime', pages: ['events', 'jobs', 'realtime', 'websockets'] },
   {
     text: 'Services',
     pages: ['mail', 'sms', 'storage', 'cache', 'search', 'payments', 'ai', 'flags'],

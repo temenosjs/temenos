@@ -58,6 +58,7 @@ readonly idempotent: boolean;
 readonly webhook: WebhookGuard;
 readonly csrf: false;
 readonly channels: readonly ChannelDefinition<TSchema>[];
+readonly presence: boolean;
 readonly messageLimit: false | MessageLimitOptions;
 readonly timeout: Duration;
 readonly cache: CacheOptions;
@@ -104,6 +105,9 @@ readonly csrf: (enabled: false) => {
 readonly detail: never;
 };
 readonly channels: (list: readonly ChannelDefinition[]) => {
+readonly detail: never;
+};
+readonly presence: (enabled: boolean) => {
 readonly detail: never;
 };
 readonly messageLimit: (option: false | MessageLimitOptions) => {

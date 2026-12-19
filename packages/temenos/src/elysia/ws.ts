@@ -9,7 +9,13 @@ import { REASON_PHRASES } from '../errors/http-status'
 import { reportError } from '../errors/report'
 import { bindLogger } from '../logger'
 import { bindRegistry, currentRegistry, type Registry } from '../plugins/registry'
-import { type ChannelDefinition, listenChannel } from '../realtime'
+import {
+  type ChannelDefinition,
+  closeSocket,
+  openSocket,
+  type RealtimeSocket,
+  runInSocket,
+} from '../realtime'
 
 /** The `messageLimit` option of a WebSocket route: how many messages one socket may send. */
 export interface MessageLimitOptions {
@@ -37,7 +43,8 @@ interface Socket {
   windowStart: number
   count: number
   closed: boolean
-  stops: Array<() => void | Promise<void>>
+  /** The realtime side (channels, rooms, presence). */
+  link: RealtimeSocket
   close(): void
 }
 
@@ -95,7 +102,7 @@ function sendJson(ws: WsLike, value: unknown): void {
 }
 
 /** Runs a handler as work of the app: the user and tenant of the upgrade, the app's logger. */
-function runAs<T>(who: Who, fn: () => T | Promise<T>): Promise<T> {
+function runAs<T>(who: Who, fn: () => T | Promise<T>, link?: RealtimeSocket): Promise<T> {
   return runWithContext(
     { requestId: who.requestId, user: who.user, tenantId: who.tenantId },
     async () => {
@@ -105,21 +112,30 @@ function runAs<T>(who: Who, fn: () => T | Promise<T>): Promise<T> {
         bindLogger(context, who.registry.logger)
         await who.registry.testTransaction?.attach(context)
       }
-      return fn()
+      return link ? runInSocket(link, fn) : fn()
     },
   )
 }
 
 /** Runs a handler as the socket's user; a throw is answered with an `{ error }` frame, reported in the app. */
-function handle<T>(ws: WsLike, who: Who, fn: () => T | Promise<T>): Promise<T | undefined> {
-  return runAs(who, async () => {
-    try {
-      return await fn()
-    } catch (error) {
-      sendJson(ws, errorFrame(who, error))
-      return undefined
-    }
-  })
+function handle<T>(
+  ws: WsLike,
+  who: Who,
+  fn: () => T | Promise<T>,
+  link?: RealtimeSocket,
+): Promise<T | undefined> {
+  return runAs(
+    who,
+    async () => {
+      try {
+        return await fn()
+      } catch (error) {
+        sendJson(ws, errorFrame(who, error))
+        return undefined
+      }
+    },
+    link,
+  )
 }
 
 function limitOf(option: unknown): { max: number; per: number } | false {
@@ -158,6 +174,7 @@ function socketOptions(options: Record<string, unknown>): Record<string, unknown
   const {
     body,
     channels: channelOption,
+    presence,
     messageLimit,
     open,
     message,
@@ -167,6 +184,7 @@ function socketOptions(options: Record<string, unknown>): Record<string, unknown
   } = options as {
     body?: TSchema
     channels?: unknown
+    presence?: unknown
     messageLimit?: unknown
     open?: Handler
     message?: Handler
@@ -175,6 +193,9 @@ function socketOptions(options: Record<string, unknown>): Record<string, unknown
   } & Record<string, unknown>
   const limit = limitOf(messageLimit)
   const channels = checkChannels(channelOption)
+  if (presence !== undefined && typeof presence !== 'boolean') {
+    throw new TemenosConfigError("A WebSocket route's presence is true or false.")
+  }
   const upgrades = new WeakMap<Request, Who>()
 
   const state = (ws: WsLike): Socket | undefined => sockets.get(ws.raw)
@@ -197,12 +218,22 @@ function socketOptions(options: Record<string, unknown>): Record<string, unknown
     open: async (ws: WsLike) => {
       const who = upgrades.get(ws.data.request)
       if (!who) return
+      const lastEventId =
+        new URL(ws.data.request.url).searchParams.get('lastEventId')?.trim() || undefined
+      const link: RealtimeSocket = {
+        id: crypto.randomUUID(),
+        channels,
+        presence: presence === true,
+        lastEventId,
+        closed: false,
+        send: (frame) => sendJson(ws, frame),
+      }
       const socket: Socket = {
         who,
         windowStart: Date.now(),
         count: 0,
         closed: false,
-        stops: [],
+        link,
         close: () => {
           try {
             ws.close(GOING_AWAY, 'server shutting down')
@@ -215,16 +246,22 @@ function socketOptions(options: Record<string, unknown>): Record<string, unknown
         openSockets.set(who.registry, set)
         set.add(socket)
       }
-      return handle(ws, who, async () => {
-        for (const channel of channels) {
-          const stop = await listenChannel(channel, (m) => {
-            if (!socket.closed) sendJson(ws, { event: m.channel, id: m.id, data: m.data })
-          })
-          if (socket.closed) await stop()
-          else socket.stops.push(stop)
-        }
-        return open?.(ws)
-      })
+      return handle(
+        ws,
+        who,
+        async () => {
+          await openSocket(link)
+          if (socket.closed) return undefined
+          const result = await open?.(ws)
+          // like message(): a value returned from open() is sent (the newcomer's first state)
+          if (result !== undefined && !socket.closed) {
+            if (typeof result === 'string') ws.send(result)
+            else sendJson(ws, result)
+          }
+          return undefined
+        },
+        link,
+      )
     },
     message: async (ws: WsLike, data: unknown) => {
       const socket = state(ws)
@@ -264,17 +301,21 @@ function socketOptions(options: Record<string, unknown>): Record<string, unknown
         )
         return undefined
       }
-      return handle(ws, socket.who, () => message?.(ws, data))
+      return handle(ws, socket.who, () => message?.(ws, data), socket.link)
     },
     close: async (ws: WsLike, ...args: unknown[]) => {
       const socket = state(ws)
       if (!socket) return undefined
       socket.closed = true
+      socket.link.closed = true
       sockets.delete(ws.raw)
       if (socket.who.registry) openSockets.get(socket.who.registry)?.delete(socket)
-      for (const stop of socket.stops.splice(0)) await Promise.resolve(stop()).catch(() => {})
-      // the socket is gone: a throw is only reported
-      return handle(ws, socket.who, () => close?.(ws, ...args))
+      // the socket is gone: a throw is only reported; then it leaves its rooms
+      const result = await handle(ws, socket.who, () => close?.(ws, ...args), socket.link)
+      await runAs(socket.who, () => closeSocket(socket.link)).catch((error: unknown) =>
+        reportError(error, 500),
+      )
+      return result
     },
   }
 }

@@ -9,7 +9,17 @@ import type { Command, CommandContext } from '../runner'
 import { renderTemplate, templatesRoot } from '../templates'
 import { out } from '../ui'
 
-const KINDS = ['module', 'resource', 'job', 'event', 'error', 'guard', 'service', 'infra'] as const
+const KINDS = [
+  'module',
+  'resource',
+  'socket',
+  'job',
+  'event',
+  'error',
+  'guard',
+  'service',
+  'infra',
+] as const
 type Kind = (typeof KINDS)[number]
 
 const KEBAB = /^[a-z][a-z0-9-]*$/
@@ -216,6 +226,75 @@ async function exportFromSchemaIndex(
     plan.changed.set(schemaIndex, `${current.replace(/\n*$/, '')}\n${line}\n`)
 }
 
+/**
+ * A live room over WebSockets: a channel in the module's schema, a `.ws()` route with rooms and
+ * presence in `<name>.socket.ts` (a file of its own: socket routes go in a module without `errors`),
+ * a test, and the route registered in the app. Adds to the module when it exists (ADR-136).
+ */
+async function planSocket(ctx: CommandContext, plan: Plan, name: string) {
+  if (!KEBAB.test(name))
+    throw usage(
+      `'${name}' is not a usable name: lower-case letters, digits and '-', starting with a letter (for example 'book-club').`,
+    )
+  const config = ctx.project()
+  const paths = modulePaths(config.srcDir, name)
+  const socketFile = join(paths.dir, `${name}.socket.ts`)
+  const testFile = join(paths.dir, `${name}.socket.test.ts`)
+  if (existsSync(socketFile))
+    throw new CliError('EXISTS', `${relative(ctx.cwd, socketFile)} already exists.`)
+  const values = {
+    name,
+    camel: camel(name),
+    Pascal: pascal(name),
+    title: title(name),
+    auth: (await hasAuth(config.root)) ? 'yes' : 'none',
+  }
+  const channelSymbol = `${values.camel}Messages`
+  const channel = fill(await template('socket', 'channel.ts'), values, 'gen/socket/channel.ts')
+  if (existsSync(paths.schema) || plan.changed.has(paths.schema)) {
+    let schema = await read(paths.schema, plan)
+    if (declares(schema, channelSymbol))
+      throw new CliError(
+        'EXISTS',
+        `${relative(ctx.cwd, paths.schema)} already has '${channelSymbol}'.`,
+      )
+    schema = `${schema.replace(/\n*$/, '')}\n${channel}`
+    schema = addImport(relative(ctx.cwd, paths.schema), schema, 'temenos', ['defineChannel', 't'])
+    plan.changed.set(paths.schema, schema)
+  } else {
+    plan.created.set(paths.schema, `import { defineChannel, t } from 'temenos'\n${channel}`)
+  }
+  plan.created.set(
+    socketFile,
+    fill(await template('socket', 'socket.ts'), values, 'gen/socket/socket.ts'),
+  )
+  plan.created.set(
+    testFile,
+    fill(
+      await template('socket', 'socket.test.template.ts'),
+      values,
+      'gen/socket/socket.test.template.ts',
+    ),
+  )
+  const app = config.app
+  if (!existsSync(app))
+    throw new CliError(
+      'NO_APP',
+      `${relative(ctx.cwd, app)} does not exist (the 'app' setting of temenos.config.ts).`,
+    )
+  const symbol = `${values.camel}Socket`
+  let source = await read(app, plan)
+  source = addUse(relative(ctx.cwd, app), source, 'app', symbol)
+  source = addImport(relative(ctx.cwd, app), source, importPath(app, socketFile), [symbol])
+  plan.changed.set(app, source)
+  plan.notes.push(
+    `In the browser: import { connectSocket } from 'temenos/client'; const socket = connectSocket('/${name}/<room>/live'); socket.on('${name}-message', show); socket.send({ text })`,
+  )
+  plan.notes.push(
+    'Several instances? tmn add redis, so every instance hears every room and shares who is online.',
+  )
+}
+
 async function planJob(ctx: CommandContext, plan: Plan, name: string) {
   if (!KEBAB.test(name))
     throw usage(
@@ -319,9 +398,10 @@ async function planGuard(ctx: CommandContext, plan: Plan, name: string) {
 
 export const genCommand: Command = {
   name: 'gen',
-  summary: 'Generate a module, resource, job, event, error, guard, service or infra files',
+  summary: 'Generate a module, resource, socket, job, event, error, guard, service or infra files',
   usage:
     'gen <module|resource> <name>\n' +
+    '    gen socket <name>   (a live room over WebSockets: rooms, presence, a test)\n' +
     '    gen <job|event> <name> --module <module>\n' +
     '    gen error <CODE> --module <module> [--status 409] [--message "..."]\n' +
     '    gen guard <name>\n' +
@@ -375,6 +455,7 @@ export const genCommand: Command = {
     }
     const plan: Plan = { created: new Map(), changed: new Map(), notes: [] }
     if (kind === 'module' || kind === 'resource') await planModule(ctx, plan, kind, name)
+    else if (kind === 'socket') await planSocket(ctx, plan, name)
     else if (kind === 'job') await planJob(ctx, plan, name)
     else if (kind === 'event') await planEvent(ctx, plan, name)
     else if (kind === 'error') await planError(ctx, plan, name)

@@ -273,6 +273,14 @@ export const macros = new Elysia({ name: 'temenos:macros' }).macro({
     detail: { 'x-channels': list.map((channel) => channel.name) } as never,
   }),
   /**
+   * WebSocket routes only: keep who is connected to each room the socket joins
+   * (`realtime.join`). The room's sockets hear `presence` frames when a user comes online or goes
+   * offline, and `realtime.online(room)` lists them. Read by `ws.ts`; recorded in `detail['x-presence']`.
+   */
+  presence: (enabled: boolean) => ({
+    detail: { 'x-presence': enabled } as never,
+  }),
+  /**
    * WebSocket routes only: how many messages one socket may send, `{ max, per }`, or `false`.
    * Default 100 per 10 seconds; over it the socket gets a `RATE_LIMITED` error and is closed (1008).
    */
