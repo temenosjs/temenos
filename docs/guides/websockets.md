@@ -135,6 +135,14 @@ them, and the app warns once in production.
 - **Messages are limited.** `messageLimit: { max, per }` per socket, default 100 per 10 seconds;
   `false` turns it off. Over it the socket gets `RATE_LIMITED` and is closed with code 1008 (the
   client reconnects after its wait).
+- **Message size.** A message larger than the app's `bodyLimit` (1 MB by default) closes the
+  socket with code 1009, the same limit as a request body.
+- **Slow readers** are cut off: a socket with more than 1 MB waiting to be sent (a phone that lost
+  signal, a frozen tab) is closed, so it cannot fill the server's memory. The client reconnects and
+  catches up.
+- **Many sockets.** Each instance subscribes to a channel or room once, and Bun sends each message
+  to every socket it is for in native code: three instances held 20,000 sockets and 400,000
+  messages a second in the [load test](./load-testing.md#websockets).
 - **Connecting** goes through the route's login, `role`, tenant and rate limit, and the CSRF origin
   check when the login is a cookie, so a page on another site cannot open a socket as your member.
 - **Shutdown** closes open sockets with code 1001 first; the client reconnects to another instance.

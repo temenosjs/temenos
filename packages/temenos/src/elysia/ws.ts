@@ -12,6 +12,7 @@ import { bindRegistry, currentRegistry, type Registry } from '../plugins/registr
 import {
   type ChannelDefinition,
   closeSocket,
+  type NativeSocket,
   openSocket,
   type RealtimeSocket,
   runInSocket,
@@ -31,11 +32,36 @@ const DEFAULT_LIMIT = { max: 100, per: 10_000 }
 const POLICY = 1008
 const GOING_AWAY = 1001
 
+/**
+ * Bytes a socket may have waiting to be sent before it is closed (ADR-138): a client that stopped
+ * reading (a phone that lost signal, a frozen tab) would otherwise hold every message sent to it in
+ * the server's memory, up to Bun's own 16 MB per socket.
+ */
+export const MAX_SOCKET_BACKLOG = 1024 ** 2
+
+/**
+ * The server-wide WebSocket settings Bun reads when the app starts listening: a message larger than
+ * the app's `bodyLimit` closes its socket with 1009 instead of being read (Bun's own default is
+ * 16 MB), and a socket with more than `MAX_SOCKET_BACKLOG` waiting to be sent is closed rather than
+ * queued for (Bun's default queues 16 MB, then drops messages without a word). Settings already
+ * present are kept.
+ */
+export function socketLimits(app: AnyElysia, config: { bodyLimit: number }): void {
+  const elysia = app as unknown as { config: { websocket?: Record<string, unknown> } }
+  elysia.config.websocket ??= {}
+  const settings = elysia.config.websocket
+  settings.maxPayloadLength ??= config.bodyLimit
+  settings.backpressureLimit ??= MAX_SOCKET_BACKLOG
+  settings.closeOnBackpressureLimit ??= true
+}
+
 interface Who {
   requestId: string
   user: AuthUser | null
   tenantId: string | null
   registry: Registry | undefined
+  /** The Bun server that took the upgrade: it sends realtime messages by topic. */
+  server: NativeSocket['server'] | undefined
 }
 
 interface Socket {
@@ -50,7 +76,7 @@ interface Socket {
 
 /** What Elysia gives each handler: the Bun socket and the upgrade request's context. */
 interface WsLike {
-  raw: object
+  raw: object & Partial<NativeSocket['raw']> & { getBufferedAmount?(): number; terminate?(): void }
   data: { request: Request }
   send(data: unknown): unknown
   close(code?: number, reason?: string): unknown
@@ -99,6 +125,30 @@ function sendJson(ws: WsLike, value: unknown): void {
   } catch {
     // the socket closed meanwhile
   }
+}
+
+/**
+ * Sends a realtime frame on the per-socket path, and closes a socket whose client stopped reading
+ * once more than `MAX_SOCKET_BACKLOG` waits for it (the topic path has Bun do the same).
+ */
+function sendFrame(ws: WsLike, who: Who, frame: unknown): void {
+  let sent: unknown
+  try {
+    sent = ws.send(JSON.stringify(frame))
+  } catch {
+    return
+  }
+  const waiting = ws.raw.getBufferedAmount?.() ?? 0
+  if (sent !== 0 && waiting <= MAX_SOCKET_BACKLOG) return
+  who.registry?.logger.warn('realtime client is not reading; closing its socket', {
+    requestId: who.requestId,
+    waitingBytes: waiting,
+  })
+  // it reads nothing, so a close frame would wait behind the backlog: drop the connection
+  try {
+    if (ws.raw.terminate) ws.raw.terminate()
+    else ws.close(POLICY, 'client is not reading')
+  } catch {}
 }
 
 /** Runs a handler as work of the app: the user and tenant of the upgrade, the app's logger. */
@@ -204,13 +254,18 @@ function socketOptions(options: Record<string, unknown>): Record<string, unknown
     ...rest,
     // the hooks of the route (login, role, tenant, rate limit, origin) ran before this, in the
     // upgrade request's context: remember who passed them
-    upgrade: async (context: { request: Request; set: { headers: Record<string, unknown> } }) => {
+    upgrade: async (context: {
+      request: Request
+      set: { headers: Record<string, unknown> }
+      server?: NativeSocket['server'] | null
+    }) => {
       const current = getContext()
       upgrades.set(context.request, {
         requestId: current?.requestId ?? crypto.randomUUID(),
         user: current?.user ?? null,
         tenantId: current?.tenantId ?? null,
         registry: currentRegistry(),
+        server: typeof context.server?.publish === 'function' ? context.server : undefined,
       })
       if (typeof upgrade === 'function') await upgrade(context)
       else if (upgrade && typeof upgrade === 'object') Object.assign(context.set.headers, upgrade)
@@ -226,7 +281,14 @@ function socketOptions(options: Record<string, unknown>): Record<string, unknown
         presence: presence === true,
         lastEventId,
         closed: false,
-        send: (frame) => sendJson(ws, frame),
+        send: (frame) => sendFrame(ws, who, frame),
+      }
+      const raw = ws.raw
+      if (who.server && raw.subscribe && raw.unsubscribe && raw.publish) {
+        link.native = {
+          server: who.server,
+          raw: raw as NativeSocket['raw'],
+        }
       }
       const socket: Socket = {
         who,

@@ -18,6 +18,7 @@ import { resolveTenant } from '../elysia/tenant'
 import { requestTimeout } from '../elysia/timeout'
 import { requestTracing } from '../elysia/tracing'
 import { validationDefaults } from '../elysia/validation'
+import { socketLimits } from '../elysia/ws'
 import { loadFrameworkSecretFiles } from '../env/secret-files'
 import { resolveI18n } from '../i18n'
 import { flaggedKeysOf } from '../logger/flagged'
@@ -84,6 +85,7 @@ export function createApp(options: CreateAppOptions = {}) {
   )
   securityDefaults(app, config)
   bodyLimits(app, config)
+  socketLimits(app, config)
   rateLimiting(app, config)
   idempotency(app)
   const registry = createRegistry(app, logger)

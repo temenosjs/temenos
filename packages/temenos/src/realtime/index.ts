@@ -130,8 +130,21 @@ export interface RealtimeSocket {
   readonly lastEventId: string | undefined
   send(frame: SocketFrame): void
   closed: boolean
+  /** Set when Bun's server can send to the socket by topic (ADR-138): messages then skip `send`. */
+  native?: NativeSocket
   /** Filled by `openSocket()`. */
   state?: SocketState
+}
+
+/** The parts of Bun's server and socket that send one message to every socket of a topic. */
+export interface NativeSocket {
+  server: { publish(topic: string, data: string): number }
+  raw: {
+    subscribe(topic: string): void
+    unsubscribe(topic: string): void
+    /** To every subscriber of the topic except this socket. */
+    publish(topic: string, data: string): number
+  }
 }
 
 interface SocketState {
@@ -185,11 +198,25 @@ async function deliverTo(
   key: string,
   event: string,
 ): Promise<Stop> {
+  if (socket.native) {
+    return deliverByTopic(socket as RealtimeSocket & { native: NativeSocket }, state, key, event)
+  }
+  return deliverPerSocket(socket, state, key, event, () => false)
+}
+
+/** One subscription to the provider for this socket alone; `done()` true stops its delivery. */
+async function deliverPerSocket(
+  socket: RealtimeSocket,
+  state: SocketState,
+  key: string,
+  event: string,
+  done: () => boolean,
+): Promise<Stop> {
   const allowed = allowedFor(state.who)
   const sent = new Set<string>()
   let replaying: RealtimeMessage[] | undefined = socket.lastEventId ? [] : undefined
   const forward = (message: RealtimeMessage) => {
-    if (socket.closed || !allowed(message) || message.from === socket.id) return
+    if (done() || socket.closed || !allowed(message) || message.from === socket.id) return
     if (replaying) {
       replaying.push(message)
       return
@@ -215,6 +242,131 @@ async function deliverTo(
   for (const message of live) forward(message)
   sent.clear()
   return stop
+}
+
+// ---------------------------------------------------------------------------------------------
+// Fan-out through Bun's topics (ADR-138)
+//
+// Each key (a channel, a channel in a room, a room's presence) has one subscription to the provider
+// per server, shared by its sockets. A message goes to the one topic of who it is for: the key with
+// its `to.userId` and/or `to.tenantId`. A socket subscribes to the key's topics it may see: the key
+// alone, with its user, with its tenant, and with both. Bun then sends to every socket of the topic
+// in native code, instead of a JavaScript call, a filter and a JSON encoding per socket.
+
+type Server = NativeSocket['server']
+
+function topicOf(key: string, userId: string | undefined, tenantId: string | undefined): string {
+  return `temenos:realtime:${JSON.stringify([key, userId ?? null, tenantId ?? null])}`
+}
+
+function topicsFor(key: string, who: Listener): string[] {
+  const topics = [topicOf(key, undefined, undefined)]
+  if (who.userId !== undefined) topics.push(topicOf(key, who.userId, undefined))
+  if (who.tenantId !== undefined) topics.push(topicOf(key, undefined, who.tenantId))
+  if (who.userId !== undefined && who.tenantId !== undefined) {
+    topics.push(topicOf(key, who.userId, who.tenantId))
+  }
+  return topics
+}
+
+interface Forwarder {
+  sockets: number
+  ready: Promise<Stop>
+}
+const forwarders = new WeakMap<Server, Map<string, Forwarder>>()
+/** Sockets of this process by id, so a message sent with `skipSender` leaves out its sender. */
+const nativeSockets = new Map<string, NativeSocket['raw']>()
+
+async function joinForwarder(
+  server: Server,
+  provider: RealtimeProvider,
+  key: string,
+  event: string,
+): Promise<void> {
+  let map = forwarders.get(server)
+  if (!map) {
+    map = new Map()
+    forwarders.set(server, map)
+  }
+  let forwarder = map.get(key)
+  if (!forwarder) {
+    const forward = (message: RealtimeMessage) => {
+      const topic = topicOf(key, message.to?.userId, message.to?.tenantId)
+      const text = JSON.stringify({ event, id: message.id, data: message.data })
+      // Bun's socket.publish() sends to every subscriber but that socket
+      const sender = message.from === undefined ? undefined : nativeSockets.get(message.from)
+      try {
+        if (sender) sender.publish(topic, text)
+        else server.publish(topic, text)
+      } catch {
+        server.publish(topic, text)
+      }
+    }
+    const created: Forwarder = {
+      sockets: 0,
+      ready: Promise.resolve().then(() => provider.subscribe(key, forward)),
+    }
+    forwarder = created
+    map.set(key, created)
+    created.ready.catch(() => {
+      if (map?.get(key) === created) map.delete(key)
+    })
+  }
+  forwarder.sockets++
+  try {
+    await forwarder.ready
+  } catch (error) {
+    forwarder.sockets--
+    throw error
+  }
+}
+
+async function leaveForwarder(server: Server, key: string): Promise<void> {
+  const map = forwarders.get(server)
+  const forwarder = map?.get(key)
+  if (!map || !forwarder || --forwarder.sockets > 0) return
+  map.delete(key)
+  const stop = await forwarder.ready.catch(() => undefined)
+  await Promise.resolve(stop?.()).catch(() => {})
+}
+
+/**
+ * `deliverTo` for a socket Bun can reach by topic. A socket that reconnected with `lastEventId`
+ * is caught up first through its own subscription, then moves to the topics in one step, so no
+ * message falls between the two or comes twice.
+ */
+async function deliverByTopic(
+  socket: RealtimeSocket & { native: NativeSocket },
+  state: SocketState,
+  key: string,
+  event: string,
+): Promise<Stop> {
+  const { server, raw } = socket.native
+  await joinForwarder(server, state.provider, key, event)
+  const topics = topicsFor(key, state.who)
+  const subscribe = () => {
+    if (socket.closed) return
+    for (const topic of topics) raw.subscribe(topic)
+  }
+  if (socket.lastEventId && state.provider.recent) {
+    let moved = false
+    const own = await deliverPerSocket(socket, state, key, event, () => moved)
+    moved = true
+    subscribe()
+    await Promise.resolve(own()).catch(() => {})
+  } else {
+    subscribe()
+  }
+  return async () => {
+    for (const topic of topics) {
+      try {
+        raw.unsubscribe(topic)
+      } catch {
+        // the socket is closed: Bun already took it out of its topics
+      }
+    }
+    await leaveForwarder(server, key)
+  }
 }
 
 /** Sockets whose presence entries this instance keeps alive. */
@@ -269,6 +421,7 @@ export async function openSocket(socket: RealtimeSocket): Promise<void> {
   }
   const state: SocketState = { provider, registry, who: listenerNow(), stops: [], rooms: new Map() }
   socket.state = state
+  if (socket.native) nativeSockets.set(socket.id, socket.native.raw)
   for (const channel of socket.channels) {
     const stop = await deliverTo(socket, state, channel.name, channel.name)
     if (socket.closed) await stop()
@@ -279,6 +432,7 @@ export async function openSocket(socket: RealtimeSocket): Promise<void> {
 /** Ends a socket's realtime side: leaves its rooms (others hear it went offline) and stops listening. */
 export async function closeSocket(socket: RealtimeSocket): Promise<void> {
   socket.closed = true
+  nativeSockets.delete(socket.id)
   const state = socket.state
   if (!state) return
   for (const scoped of [...state.rooms.keys()]) await leaveScoped(socket, state, scoped)
@@ -470,12 +624,15 @@ export const realtime = {
     // subscribe before answering, so nothing sent right after the browser connects is missed
     let pending: RealtimeMessage[] = []
     let sink: ((text: string) => void) | undefined
+    /** Ids sent from the replay: with Redis the same message can still arrive live just after. */
+    let replayed: Set<string> | undefined
     const key =
       options.room === undefined
         ? channel.name
         : `${channel.name}@${scopedRoom(options.room, currentTenant() ?? undefined, 'stream')}`
     const unsubscribe = await provider.subscribe(key, (message) => {
       if (!allowed(message)) return
+      if (replayed?.delete(message.id)) return
       if (sink) sink(frame(message))
       else pending.push(message)
     })
@@ -496,6 +653,7 @@ export const realtime = {
       if (at >= 0) {
         const live = new Set(pending.map((message) => message.id))
         const missed = kept.slice(at + 1).filter((m) => allowed(m) && !live.has(m.id))
+        if (missed.length > 0) replayed = new Set(missed.map((m) => m.id))
         pending = [...missed, ...pending]
       }
     }

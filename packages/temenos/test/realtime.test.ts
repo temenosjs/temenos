@@ -234,6 +234,47 @@ describe('realtime', () => {
     await live.cancel()
   })
 
+  it('a replayed message that also arrives live is sent once (Redis: history read before pub/sub)', async () => {
+    // the provider keeps a message in its history before its subscribers hear it, as Redis does
+    // when the history read answers before the pub/sub connection delivers
+    const handlers: ((m: unknown) => void)[] = []
+    const history: { id: string; channel: string; data: unknown }[] = []
+    const plugin = definePlugin({
+      name: 'late-realtime',
+      temenos: '^1',
+      provides: Realtime,
+      setup: ({ provide }) =>
+        provide(Realtime, {
+          async publish(message) {
+            history.push(message as never)
+            setTimeout(() => {
+              for (const h of handlers) h(message)
+            }, 50)
+          },
+          subscribe(_channel, handler) {
+            handlers.push(handler as never)
+            return () => {
+              handlers.splice(handlers.indexOf(handler as never), 1)
+            }
+          },
+          recent: async () => history as never,
+        }),
+    })()
+    const t1 = await testApp(app().use(plugin))
+    await t1.request('/loans/30/return', { method: 'POST', user: 'ada' })
+    await Bun.sleep(80)
+    const lastId = history[0]?.id as string
+    await t1.request('/loans/31/return', { method: 'POST', user: 'ada' })
+    // reconnects before message 31 is delivered live: it comes from the replay, and not again
+    const again = listen(
+      await t1.request('/loans/updates', { user: 'ada', headers: { 'last-event-id': lastId } }),
+    )
+    expect(await again.until('"loanId":"31"')).toBe(true)
+    await Bun.sleep(120)
+    expect([...again.text.matchAll(/"loanId":"31"/g)]).toHaveLength(1)
+    await again.cancel()
+  })
+
   it('shutdown ends open streams instead of waiting for the time limit', async () => {
     const open = createApp(quiet)
       .use(
