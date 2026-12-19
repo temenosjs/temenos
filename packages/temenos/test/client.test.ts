@@ -99,6 +99,23 @@ describe('connectSocket (temenos/client)', () => {
     socket.close()
   })
 
+  it('onResync: the server could not replay everything it missed, so the app reloads', async () => {
+    const { url } = board()
+    const old = Bun.randomUUIDv7('hex', Date.now() - 10 * 60_000)
+    const socket = connectSocket(`${url}/games/g4?lastEventId=${old}`)
+    let resyncs = 0
+    const other: unknown[] = []
+    socket.onResync(() => resyncs++)
+    socket.onMessage((frame) => other.push(frame))
+    expect(await until(() => resyncs === 1)).toBe(true)
+    socket.send({ type: 'ping' })
+    expect(await until(() => other.length === 1)).toBe(true)
+    // the resync frame is not handed to onMessage
+    expect(other).toEqual([{ pong: true }])
+    expect(resyncs).toBe(1)
+    socket.close()
+  })
+
   it('reconnect: false stays closed', async () => {
     const { url } = board()
     const socket = connectSocket(`${url}/games/g3`, { reconnect: false })

@@ -126,3 +126,17 @@ tests:
             exp_annotations:
               summary: "fines: over 20% of send-reminder job runs fail"
               description: "Its logs ('job failed') and the error tracker say why. Runs are retried until their attempts run out; then the queue keeps them as failed."
+  - interval: 1m
+    input_series:
+      - series: 'temenos_realtime_slow_clients_total{job="loans",instance="a:3000",transport="websocket"}'
+        values: "0+15x20"
+      - series: 'temenos_realtime_slow_clients_total{job="members",instance="a:3000",transport="sse"}'
+        values: "0+1x20"
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: TemenosSlowRealtimeClients
+        exp_alerts:
+          - exp_labels: { job: loans, severity: ticket }
+            exp_annotations:
+              summary: "loans: 15 realtime clients a minute cut off for not reading"
+              description: "Sockets and streams are closed because their clients stop reading ('realtime client is not reading' in the logs says which). A few are phones losing signal; this many points at a proxy that buffers, or messages too large or too frequent for the clients."
