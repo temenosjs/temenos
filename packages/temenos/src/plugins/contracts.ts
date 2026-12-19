@@ -246,8 +246,22 @@ export interface SagaRecord {
   readonly name: string
   /** Where the run is. */
   readonly status: SagaStatus
-  /** Index of the step being run, waited on or undone. */
+  /**
+   * Position of the step being run, waited on or undone, in the saga as it is now (`-1` when there
+   * is none). The runner goes by `stepName` and `ran`; this is kept for display.
+   */
   readonly step: number
+  /**
+   * Name of the step being run, waited on or undone, or `null` when there is none. Sagas track
+   * steps by name (ADR-135), so a saga whose steps changed while this run was in flight carries
+   * on correctly. Missing in runs stored before 1.7, which are read by position.
+   */
+  readonly stepName?: string | null
+  /**
+   * Steps whose `run` finished and that are not undone yet, in the order they ran: what an undo
+   * walks back, last first. Missing in runs stored before 1.7.
+   */
+  readonly ran?: readonly string[]
   /** The data the run started with. */
   readonly input: unknown
   /** What each finished step returned (a step that waits: the event's data), by step name. */

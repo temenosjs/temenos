@@ -446,7 +446,8 @@ How the steps behave:
   one (`reserve-copy: catalog.copy-unavailable: no copy left`), else its data. To word it
   yourself, give ``failOn: { event, reason: (data, input) => `only ${data.available} left` }``.
   The reply is found automatically: work a step starts runs with the request id
-  `<request>.saga:<id>:<step>`, the command's handler keeps it, and so does the event it emits.
+  `<request>.saga:<id>:<step name>` (for example `…saga:7f3c…:reserve-copy`), the command's
+  handler keeps it, and so does the event it emits.
   When the event comes from other work, give `waitFor: { event, match: (data, input) => … }`.
 - **One request id for the whole flow.** That request id starts with the id of the request that
   started the saga, so `tmn dev --all --grep <id of POST /loans>` shows every step, command and
@@ -491,6 +492,19 @@ export const sagaRuns = sagaTable() // from @temenosjs/drizzle
 createApp({ service: { name: 'loans' } })
   .use(drizzle(db, { outbox: outboxEvents, inbox: inboxMessages, sagas: sagaRuns }))
 ```
+
+**Changing a saga's steps.** Runs already in flight carry on when you deploy a saga with other
+steps, because a run tracks its steps by name, not by position:
+
+- A step you add runs in the runs that have not got to it yet; runs past it skip it.
+- A step you remove is skipped by runs that have not got to it. A run that is waiting on it is
+  undone (its reply has nowhere to go), and the log says why.
+- An undo only undoes the steps that ran in that run, so a run that never charged is never
+  refunded, even if you added a charge step before the step it waits on.
+- Renaming a step is removing one and adding another. Keep the name while runs may be in flight.
+- At start, each instance warns about in-flight runs whose steps are no longer in the saga, and a
+  step taken out after it ran is logged as an error when its undo is due, since the undo is gone.
+  Check what such a step did by hand.
 
 Every instance looks for sagas that are due every few seconds: one whose instance crashed (its
 lease ran out), a retry, a timeout. So a saga carries on after a restart, on whichever instance

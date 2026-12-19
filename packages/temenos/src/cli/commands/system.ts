@@ -431,7 +431,7 @@ export async function genService(ctx: CommandContext, name: string) {
   const nextSteps = [
     ...(found.root === resolve(ctx.cwd) ? [] : [`cd ${rel(found.root)}`]),
     'bun install',
-    'tmn dev --all',
+    'bunx tmn dev --all',
   ]
   ctx.print(`\n${steps('Next:', nextSteps)}`)
   return {

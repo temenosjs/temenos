@@ -340,11 +340,15 @@ describe('tmn gen job | event | error | guard', () => {
 // ---- the generated code, type-checked and run ---------------------------------------------------------------
 
 describe('what the generators write compiles and passes', () => {
+  /** What the last `gen` said to do next. */
+  let notes: string[] = []
   async function everything(name: string, flags: string[], resource: boolean) {
     const app = await scaffold(name, flags)
     const run = async (...args: string[]) => {
       const r = await tmn(['gen', ...args, '--json'], { cwd: app })
-      expect(JSON.parse(r.out)).toMatchObject({ ok: true })
+      const parsed = JSON.parse(r.out)
+      expect(parsed).toMatchObject({ ok: true })
+      notes = parsed.data?.notes ?? []
     }
     await run('module', 'loans')
     await run('job', 'send-reminder', '--module', 'loans')
@@ -393,6 +397,8 @@ describe('what the generators write compiles and passes', () => {
   it('a resource also type-checks in an app with a database but no auth', async () => {
     const app = await everything('gen-kinds-noauth', ['--auth', 'none', '--queue', 'none'], true)
     // no logins in this app: nothing can be 'auth' or 'admin', and no test expects a 401
+    expect(notes.join(' ')).toContain('every route is public (this app has no login)')
+    expect(notes.join(' ')).not.toContain('need a login')
     expect(await read(app, 'src/modules/books/books.routes.ts')).toContain(
       "access: { list: 'public', view: 'public', create: 'public', update: 'public', delete: 'public' }",
     )

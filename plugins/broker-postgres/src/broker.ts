@@ -18,6 +18,21 @@ export interface PostgresBrokerSettings {
   leaseSeconds: number
   /** Days messages are kept (and duplicate ids dropped). Dead letters stay until retried or discarded. */
   retentionDays: number
+  /**
+   * Where the broker says that its connection to Postgres dropped and came back (as JSON lines,
+   * through the app's logger). Without one, it says nothing.
+   */
+  logger?: BrokerLog
+}
+
+/** The part of the app's logger the broker uses. */
+export interface BrokerLog {
+  /** The connection dropped (once per outage). */
+  warn(message: string, fields?: Record<string, unknown>): void
+  /** The connection is back. */
+  info(message: string, fields?: Record<string, unknown>): void
+  /** A retry that failed again. */
+  debug(message: string, fields?: Record<string, unknown>): void
 }
 
 /** The provider, with what the plugin needs to start and stop it. */
@@ -28,6 +43,43 @@ export interface PostgresBroker extends BrokerProvider {
   stop(): Promise<void>
   /** Deletes messages past retention that no group still has to handle; resolves how many. */
   prune(): Promise<number>
+  /** A connection to Postgres closed (the `onclose` of its `SQL`): logged once per outage. */
+  connectionClosed(error: Error | null): void
+}
+
+/**
+ * Bun's `sql.listen()` reconnects by itself, and says so with a plain-text `console.warn`
+ * (`bun:sql LISTEN "<channel>" failed, retrying: <why>`), which breaks a JSON log. While a broker
+ * runs, those lines for its channel go to its handler instead; any other line is printed as before.
+ */
+const listenRetries = new Map<string, Set<(reason: string) => void>>()
+let plainWarn: typeof console.warn | undefined
+const LISTEN_RETRY = /^bun:sql LISTEN "((?:[^"]|"")+)" failed, retrying: ([\s\S]*)$/
+
+function onListenRetry(channel: string, handler: (reason: string) => void): () => void {
+  if (!plainWarn) {
+    const original = console.warn
+    plainWarn = original
+    console.warn = (...args: unknown[]) => {
+      const found = typeof args[0] === 'string' ? LISTEN_RETRY.exec(args[0]) : null
+      const handlers = found
+        ? listenRetries.get((found[1] as string).replaceAll('""', '"'))
+        : undefined
+      if (!found || !handlers?.size) return original.apply(console, args)
+      for (const handle of handlers) handle(found[2] as string)
+    }
+  }
+  const handlers = listenRetries.get(channel) ?? new Set<(reason: string) => void>()
+  listenRetries.set(channel, handlers)
+  handlers.add(handler)
+  return () => {
+    handlers.delete(handler)
+    if (handlers.size === 0) listenRetries.delete(channel)
+    if (listenRetries.size === 0 && plainWarn) {
+      console.warn = plainWarn
+      plainWarn = undefined
+    }
+  }
 }
 
 const IDENTIFIER = /^[a-z_][a-z0-9_]{0,40}$/
@@ -59,6 +111,31 @@ export function postgresBroker(sql: SQL, settings: PostgresBrokerSettings): Post
   const loops = new Set<{ stop(): Promise<void> }>()
   let listening: { unlisten(): Promise<void> } | undefined
   let pruneTimer: ReturnType<typeof setInterval> | undefined
+  const log = settings.logger
+  /** When the connection dropped (`undefined` while it is up), and whether the broker runs. */
+  let lostAt: number | undefined
+  let running = false
+  let unhook: (() => void) | undefined
+
+  const lost = (reason: string) => {
+    if (!running) return
+    if (lostAt !== undefined) {
+      log?.debug('broker still cannot reach Postgres; retrying', { reason })
+      return
+    }
+    lostAt = Date.now()
+    log?.warn('broker lost its connection to Postgres; reconnecting', { reason })
+  }
+  /** The LISTEN is acknowledged: at start, and again after every reconnect. */
+  const listened = () => {
+    if (!running) return
+    if (lostAt === undefined) {
+      log?.info('broker reconnected to Postgres')
+      return
+    }
+    log?.info('broker reconnected to Postgres', { downMs: Date.now() - lostAt })
+    lostAt = undefined
+  }
 
   const wake = (topic: string) => {
     for (const fn of waiters.get(topic) ?? []) fn()
@@ -138,12 +215,22 @@ export function postgresBroker(sql: SQL, settings: PostgresBrokerSettings): Post
         await tx.unsafe(`create index if not exists deliveries_key_idx
           on ${s}.deliveries (topic, grp, key, id) where dead_at is null and key is not null`)
       })
-      listening = await sql.listen(channel, (topic) => wake(topic))
+      unhook = onListenRetry(channel, lost)
+      listening = await sql.listen(channel, (topic) => wake(topic), listened)
+      running = true
+      lostAt = undefined
       pruneTimer = setInterval(() => void this.prune().catch(() => undefined), 10 * 60 * 1000)
       pruneTimer.unref?.()
     },
 
+    connectionClosed(error) {
+      if (error) lost(error.message)
+    },
+
     async stop() {
+      running = false
+      unhook?.()
+      unhook = undefined
       if (pruneTimer) clearInterval(pruneTimer)
       pruneTimer = undefined
       await Promise.allSettled([...loops].map((loop) => loop.stop()))

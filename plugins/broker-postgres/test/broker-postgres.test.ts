@@ -36,6 +36,50 @@ describe.skipIf(!reachable)('@temenosjs/broker-postgres', () => {
     ).toThrow(/schema/)
   })
 
+  it('logs, as JSON lines, when its connection drops and when it is back', async () => {
+    const lines: { level: string; message: string; fields?: Record<string, unknown> }[] = []
+    const logger = {
+      warn: (message: string, fields?: Record<string, unknown>) =>
+        lines.push({ level: 'warn', message, ...(fields ? { fields } : {}) }),
+      info: (message: string, fields?: Record<string, unknown>) =>
+        lines.push({ level: 'info', message, ...(fields ? { fields } : {}) }),
+      debug: () => undefined,
+    }
+    const sql = new SQL(URL)
+    const own = `${schema}_drop`
+    const broker = postgresBroker(sql, {
+      schema: own,
+      pollMs: 50,
+      leaseSeconds: 1,
+      retentionDays: 7,
+      logger,
+    })
+    await broker.start()
+    try {
+      // Bun's own retry line for this channel goes to the logger, not to the console
+      console.warn('bun:sql LISTEN "' + own + '_wake" failed, retrying: Connection refused')
+      expect(lines.at(-1)).toMatchObject({
+        level: 'warn',
+        message: 'broker lost its connection to Postgres; reconnecting',
+        fields: { reason: 'Connection refused' },
+      })
+      // Postgres drops the listening connection, as on a restart: the LISTEN comes back
+      await probe.unsafe(
+        `select pg_terminate_backend(pid) from pg_stat_activity
+         where query = 'LISTEN "${own}_wake"' and pid <> pg_backend_pid()`,
+      )
+      const end = Date.now() + 10_000
+      while (Date.now() < end && !lines.some((l) => l.message === 'broker reconnected to Postgres'))
+        await Bun.sleep(50)
+      const back = lines.find((l) => l.message === 'broker reconnected to Postgres')
+      expect(back?.fields?.downMs).toBeNumber()
+    } finally {
+      await broker.stop()
+      await sql.close()
+      await probe.unsafe(`drop schema if exists "${own}" cascade`)
+    }
+  })
+
   it('redelivers a message whose instance stopped answering, after the lease', async () => {
     const sql = new SQL(URL)
     const broker = postgresBroker(sql, { schema, pollMs: 50, leaseSeconds: 1, retentionDays: 7 })

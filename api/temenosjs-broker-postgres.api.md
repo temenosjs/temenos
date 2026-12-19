@@ -10,6 +10,13 @@ import { PluginMeta } from 'temenos';
 import type { SQL } from 'bun';
 
 // @public
+export interface BrokerLog {
+    debug(message: string, fields?: Record<string, unknown>): void;
+    info(message: string, fields?: Record<string, unknown>): void;
+    warn(message: string, fields?: Record<string, unknown>): void;
+}
+
+// @public
 export const brokerPostgres: (options?: Partial<{
     url: string;
     schema: string;
@@ -60,6 +67,7 @@ export interface BrokerPostgresOptions {
 
 // @public
 export interface PostgresBroker extends BrokerProvider {
+    connectionClosed(error: Error | null): void;
     prune(): Promise<number>;
     start(): Promise<void>;
     stop(): Promise<void>;
@@ -71,6 +79,7 @@ export function postgresBroker(sql: SQL, settings: PostgresBrokerSettings): Post
 // @public
 export interface PostgresBrokerSettings {
     leaseSeconds: number;
+    logger?: BrokerLog;
     pollMs: number;
     retentionDays: number;
     schema: string;
