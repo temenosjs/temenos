@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'bun:test'
-import { connectSocket, type SocketStatus } from '../src/client'
 import { createApp, defineChannel, realtime, routes, t } from '../src'
+import { connectSocket, type SocketStatus } from '../src/client'
 
 const boardMoves = defineChannel('board-move', t.Object({ square: t.Number() }))
 

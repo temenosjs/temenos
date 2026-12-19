@@ -27,7 +27,8 @@ typed client, so a test reads like a user story and sends nothing real.
 | `t.cache` | an in-memory cache (`get`, `set` with ttl, `delete`) |
 | `t.queue.scheduled(job)` | jobs added for that name, each `{ job, payload, options: { at, delay, key } }`; `t.queue.run(job)` runs their handler now |
 | `t.serve(port?)` | serves the test app on a real port (any free one by default) and answers `{ url, port }`, for a browser or another process; with `database: 'rollback'` those requests are rolled back too |
-| `t.stop()` | stops plugins, closes `serve()` and ends the rollback transaction (call it in `afterEach`, so a failed test cannot leave its transaction open). The app can be used again afterwards: another `testApp()`, or `app.listen()` in the same test run, starts its plugins again |
+| `t.socket(path, { user?, headers? })` | opens a WebSocket to a `.ws()` route, logged in as `user`; `socket.next('channel-name')` waits for a realtime message's data, `socket.next()` for what a handler returned or an `{ error }`, `socket.send(value)`, `socket.close()` (see [WebSocket apps](/guides/websockets#test-it)) |
+| `t.stop()` | stops plugins, closes `serve()` and the sockets, and ends the rollback transaction (call it in `afterEach`, so a failed test cannot leave its transaction open). The app can be used again afterwards: another `testApp()`, or `app.listen()` in the same test run, starts its plugins again |
 
 Each `testApp()` has its own fakes. A fake replaces a real provider plugin too, so tests never send
 real email even if the app installs a mail plugin.

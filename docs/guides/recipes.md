@@ -238,20 +238,20 @@ See [Background jobs](/guides/jobs) and [Realtime](/guides/realtime).
 
 ### Run a live chat room over WebSockets
 
-Members of a book club talk in one room. Each message is checked against a schema, limited to 20 per 10 seconds, and sent to everyone in the room.
+Members of a book club talk in their club's room. Each message is checked against a schema, limited to 20 per 10 seconds, and sent to everyone in the room; the room hears who comes and goes.
 
 ```ts include=snippets/recipes/chat.ts#chat
 ```
 
-```js
-// in the browser
-const room = new WebSocket('wss://api.library.example/book-club/live')
-room.onmessage = (e) => {
-  const frame = JSON.parse(e.data)
-  if (frame.event === 'club-message') show(frame.data)
-  else if (frame.error) showError(frame.error.message)
-}
-room.send(JSON.stringify({ text: 'Chapter 3 tonight?' }))
+```ts
+// in the browser: reconnects by itself and catches up on what it missed
+import { connectSocket } from 'temenos/client'
+
+const room = connectSocket('/book-club/7/live')
+room.on('club-message', (message) => show(message))
+room.on('presence', ({ userId, online }) => mark(userId, online))
+room.onError((error) => showError(error.message))
+room.send({ text: 'Chapter 3 tonight?' })
 ```
 
 With more than one instance, `tmn add redis` lets a message reach members connected to any of them.
@@ -259,7 +259,7 @@ With more than one instance, `tmn add redis` lets a message reach members connec
 ```ts include=snippets/recipes/chat.test.ts#test
 ```
 
-See [Realtime: WebSockets](/guides/realtime#websockets).
+Start one with `tmn gen socket book-club`. See [WebSocket apps](/guides/websockets).
 
 ## Integrations and AI
 

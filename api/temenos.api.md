@@ -1290,6 +1290,9 @@ export interface MemoryCacheOptions {
 }
 
 // @public
+export function memoryPresence(): RealtimePresence;
+
+// @public
 export interface MessageLimitOptions {
     // (undocumented)
     max: number;
@@ -1568,9 +1571,11 @@ export function provider<const C extends Contract>(contract: C): ImplementationO
 
 // @public
 export interface PublishOptions {
+    skipSender?: boolean;
     to?: {
         userId?: string;
         tenantId?: string;
+        room?: string | number;
     };
 }
 
@@ -1652,15 +1657,20 @@ export const Realtime: Contract<"Realtime", RealtimeProvider>;
 // @public
 export const realtime: {
     publish<const Schema extends TSchema>(channel: ChannelDefinition<Schema>, data: Static<Schema>, options?: PublishOptions): Promise<void>;
+    join(room: string | number): Promise<void>;
+    leave(room: string | number): Promise<void>;
+    online(room: string | number, options?: {
+        tenantId?: string;
+    }): Promise<string[]>;
     stream<const Schema extends TSchema>(channel: ChannelDefinition<Schema>, request: Request, options?: StreamOptions): Promise<Response>;
 };
 
 // @public
 export interface RealtimeMessage {
-    // (undocumented)
     channel: string;
     // (undocumented)
     data: unknown;
+    from?: string;
     id: string;
     to?: {
         userId?: string;
@@ -1669,7 +1679,15 @@ export interface RealtimeMessage {
 }
 
 // @public
+export interface RealtimePresence {
+    add(room: string, userId: string, connection: string, ttl: number): Promise<boolean> | boolean;
+    list(room: string): Promise<string[]> | string[];
+    remove(room: string, userId: string, connection: string): Promise<boolean> | boolean;
+}
+
+// @public
 export interface RealtimeProvider {
+    presence?: RealtimePresence;
     publish(message: RealtimeMessage): Promise<void>;
     recent?(channel: string): Promise<RealtimeMessage[]> | RealtimeMessage[];
     subscribe(channel: string, handler: (message: RealtimeMessage) => void): Promise<() => void | Promise<void>> | (() => void | Promise<void>);
@@ -1759,6 +1777,7 @@ export function routes<const Prefix extends string, const Options extends Routes
         readonly webhook: WebhookGuard;
         readonly csrf: false;
         readonly channels: readonly ChannelDefinition<TSchema_2>[];
+        readonly presence: boolean;
         readonly messageLimit: false | MessageLimitOptions;
         readonly timeout: Duration;
         readonly cache: CacheOptions;
@@ -1805,6 +1824,9 @@ export function routes<const Prefix extends string, const Options extends Routes
             readonly detail: never;
         };
         readonly channels: (list: readonly ChannelDefinition[]) => {
+            readonly detail: never;
+        };
+        readonly presence: (enabled: boolean) => {
             readonly detail: never;
         };
         readonly messageLimit: (option: false | MessageLimitOptions) => {
@@ -2492,6 +2514,7 @@ export interface StoredObject {
 // @public
 export interface StreamOptions {
     heartbeat?: Duration;
+    room?: string | number;
 }
 
 // @public
@@ -2593,7 +2616,7 @@ export function withTenant<T>(tenantId: string, fn: () => T): T;
 // Warnings were encountered during analysis:
 //
 // dist/ai/index.d.ts:102:5 - (ae-forgotten-export) The symbol "stream" needs to be exported by the entry point index.d.ts
-// dist/routes/routes.d.ts:79:9 - (ae-forgotten-export) The symbol "RoleOf" needs to be exported by the entry point index.d.ts
+// dist/routes/routes.d.ts:80:9 - (ae-forgotten-export) The symbol "RoleOf" needs to be exported by the entry point index.d.ts
 // dist/schemas/t.d.ts:22:5 - (ae-forgotten-export) The symbol "CommaList" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)

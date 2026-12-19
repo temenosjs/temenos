@@ -738,6 +738,7 @@ readonly idempotent: boolean;
 readonly webhook: WebhookGuard;
 readonly csrf: false;
 readonly channels: readonly ChannelDefinition<TSchema_2>[];
+readonly presence: boolean;
 readonly messageLimit: false | MessageLimitOptions;
 readonly timeout: Duration;
 readonly cache: CacheOptions;
@@ -784,6 +785,9 @@ readonly csrf: (enabled: false) => {
 readonly detail: never;
 };
 readonly channels: (list: readonly ChannelDefinition[]) => {
+readonly detail: never;
+};
+readonly presence: (enabled: boolean) => {
 readonly detail: never;
 };
 readonly messageLimit: (option: false | MessageLimitOptions) => {
@@ -1442,8 +1446,8 @@ export interface Seed {
 
 // Warnings were encountered during analysis:
 //
-// dist/resource.d.ts:494:21 - (ae-forgotten-export) The symbol "Hidden" needs to be exported by the entry point index.d.ts
-// dist/resource.d.ts:542:9 - (ae-forgotten-export) The symbol "InputOf" needs to be exported by the entry point index.d.ts
+// dist/resource.d.ts:498:21 - (ae-forgotten-export) The symbol "Hidden" needs to be exported by the entry point index.d.ts
+// dist/resource.d.ts:546:9 - (ae-forgotten-export) The symbol "InputOf" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

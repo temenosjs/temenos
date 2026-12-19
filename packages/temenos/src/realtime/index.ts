@@ -161,7 +161,7 @@ function scopedRoom(room: unknown, tenantId: string | undefined, method: string)
     typeof name !== 'string' ||
     name.length === 0 ||
     name.length > MAX_ROOM ||
-    /[\0-\x1f]/.test(name)
+    [...name].some((char) => char.charCodeAt(0) < 32)
   ) {
     throw new TemenosConfigError(
       `realtime.${method}(): a room is a non-empty string (or number) of at most ${MAX_ROOM} characters, such as a club id.`,
