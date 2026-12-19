@@ -34,6 +34,8 @@ export {
   type TestAppOptions,
   type TestClient,
   type TestModuleOptions,
+  type TestSocket,
+  type TestSocketOptions,
   type TestUser,
   testApp,
   testModule,

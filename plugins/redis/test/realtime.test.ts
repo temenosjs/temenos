@@ -199,3 +199,85 @@ describe('@temenosjs/redis realtime without Redis', () => {
     await again.cancel()
   })
 })
+
+describe.skipIf(!reachable)('redis realtime: rooms and presence across instances', () => {
+  const chat = defineChannel('room-message', t.Object({ from: t.String(), text: t.String() }))
+
+  /** One instance of a chat app: sockets join the room in the path; `?as=` is the user. */
+  function chatInstance() {
+    const app = createApp({ logger: { level: 'silent' } })
+      .use(redis({ url: URL, prefix: PREFIX }))
+      .use(
+        routes('/rooms', { public: true })
+          .ws('/:room', {
+            channels: [chat],
+            presence: true,
+            open: (ws) => realtime.join(ws.data.params.room),
+            message: async (ws, body) => {
+              await realtime.publish(chat, body as never, { to: { room: ws.data.params.room } })
+            },
+          })
+          .get('/:room/online', ({ params }) => realtime.online(params.room)),
+      )
+      .listen(0)
+    running.push(app)
+    return app.server?.port as number
+  }
+
+  function socket(port: number, path: string) {
+    const frames: Array<{ event?: string; data?: unknown }> = []
+    const ws = new WebSocket(`ws://localhost:${port}${path}`)
+    ws.onmessage = (e) => frames.push(JSON.parse(String(e.data)))
+    const opened = new Promise((resolve) => {
+      ws.onopen = resolve
+    })
+    return {
+      opened,
+      frames,
+      ws,
+      async until(test: () => boolean) {
+        for (let i = 0; i < 300 && !test(); i++) await Bun.sleep(10)
+        return test()
+      },
+    }
+  }
+
+  it('a room message and presence reach the sockets on the other instance', async () => {
+    const one = chatInstance()
+    const two = chatInstance()
+    const ada = socket(one, '/rooms/42')
+    await ada.opened
+    await ada.until(() => ada.frames.some((f) => f.event === 'presence'))
+    const bob = socket(two, '/rooms/42')
+    await bob.opened
+    // a public socket has no user, so only the room message is checked here
+    await Bun.sleep(100)
+    ada.ws.send(JSON.stringify({ from: 'ada', text: 'hi' }))
+    expect(await bob.until(() => bob.frames.some((f) => f.event === 'room-message'))).toBe(true)
+  })
+
+  it('presence entries live in Redis: both instances see the same list; leaving updates it', async () => {
+    const { redisRealtime } = await import('../src/realtime')
+    const client = new RedisClient(URL)
+    await client.connect()
+    const logger = { warn() {}, info() {}, error() {}, debug() {} } as never
+    const a = redisRealtime({ url: URL, client, prefix: PREFIX, timeout: 1000, logger })
+    const b = redisRealtime({ url: URL, client, prefix: PREFIX, timeout: 1000, logger })
+    const presence = (p: typeof a) => p.presence as NonNullable<typeof a.presence>
+    expect(await presence(a).add('club', 'ada', 'c1', 60)).toBe(true)
+    expect(await presence(b).add('club', 'ada', 'c2', 60)).toBe(false)
+    expect(await presence(b).add('club', 'bob', 'c3', 60)).toBe(true)
+    expect(await presence(a).list('club')).toEqual(['ada', 'bob'])
+    expect(await presence(a).remove('club', 'ada', 'c1')).toBe(false)
+    expect(await presence(b).remove('club', 'ada', 'c2')).toBe(true)
+    expect(await presence(b).list('club')).toEqual(['bob'])
+    // an entry that is not refreshed goes away by itself (a crashed instance)
+    expect(await presence(a).add('club', 'cy', 'c4', 0.05)).toBe(true)
+    await Bun.sleep(80)
+    expect(await presence(a).list('club')).toEqual(['bob'])
+    expect(await presence(a).add('club', 'cy', 'c5', 60)).toBe(true)
+    a.close()
+    b.close()
+    client.close()
+  })
+})
