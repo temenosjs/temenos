@@ -209,7 +209,7 @@ Plus every normal Elysia option (`body`, `query`, `params`, `response`, `detail`
 
 ### Status codes
 
-- POST returns **201** automatically when the route declares a single success response.
+- POST returns **201** automatically when the route declares a single success response. A status the handler sets itself, `200` included, always wins (ADR-139).
 - A handler returning `undefined` on DELETE returns **204**.
 - Elysia's `status()` still works for anything else.
 

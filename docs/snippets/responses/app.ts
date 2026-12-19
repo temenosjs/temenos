@@ -12,4 +12,14 @@ export const app = createApp()
     },
   )
   .delete('/loans/:id', () => undefined)
-// #endregion route
+  // #endregion route
+  // #region check
+  .post(
+    '/loans/check',
+    ({ body, set }) => {
+      set.status = 200
+      return { canBorrow: body.memberId !== 'm-blocked' }
+    },
+    { body: t.Object({ memberId: t.String() }) },
+  )
+// #endregion check

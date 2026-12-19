@@ -11,7 +11,7 @@ import type { AnyElysia } from 'elysia'
  */
 export function markSync(
   app: AnyElysia,
-  event: 'request',
+  event: 'request' | 'afterHandle',
   fn: (...args: never[]) => unknown,
 ): void {
   const hooks = (app as unknown as { event?: Record<string, unknown[]> }).event?.[event]
