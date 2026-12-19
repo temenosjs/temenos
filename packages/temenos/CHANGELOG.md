@@ -1,5 +1,12 @@
 # temenos
 
+## 1.7.0
+
+### Minor Changes
+
+- 96b9ee4: `runWithContext(app, fn)` and `currentRequest()` are now public. `runWithContext` runs code from a script, a test or your own scheduler as work of the app: its plugins start if they have not, and `db`, `transaction()`, `cache`, `mail`, `emit`, `currentUser()` and `currentTenant()` work inside (options: `user`, `tenantId`, `requestId`). `currentRequest()` answers `{ id, ip }` of the current request (the client address follows `security.trustProxy`), or `null` outside one. `defineEnv` now reads `t.Boolean()` (`true`/`false`/`1`/`0`) and `t.Number()` from the environment's strings instead of refusing them.
+- 72b1a9e: Sagas now track their steps by name, so deploying a saga with steps added or removed no longer breaks the runs already in flight. A run waiting on a step whose position moved still takes its reply; an undo only undoes the steps that ran in that run (a run that never charged is never refunded); a run waiting on a step that was taken out is undone with the reason; and each instance warns at start about in-flight runs whose steps are gone. A step's request id now ends in the step's name (`<request>.saga:<id>:reserve-copy`), as the docs said; replies to runs started on 1.6 are still taken. `SagaRecord` gains the optional `stepName` and `ran`. `tmn gen resource` no longer says the routes need a login in an app without auth, and `tmn gen service` now says `bunx tmn dev --all`, like `tmn new system`.
+
 ## 1.6.0
 
 ### Minor Changes
