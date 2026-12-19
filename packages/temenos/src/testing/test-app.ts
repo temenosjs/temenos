@@ -159,9 +159,10 @@ export interface TestSocket {
   /** Sends a message: JSON for anything but a string. */
   send(message: unknown): void
   /**
-   * The next frame not yet taken. With `event`, the data of the next realtime frame of that event
-   * (`{ event, id, data }`), such as a channel name or `'presence'`, skipping other frames. Fails
-   * after `timeout` (default 2 seconds) and lists what arrived.
+   * With `event` (a channel name or `'presence'`), the data of the next realtime frame
+   * (`{ event, id, data }`) of that event. Without it, the next other frame: what a handler
+   * returned or sent, or an `{ error }` frame. Each frame is taken once. Fails after `timeout`
+   * (default 2 seconds) and lists what arrived.
    */
   next(event?: string, options?: { timeout?: number }): Promise<unknown>
   /** Closes the socket and waits until it is closed. */
@@ -193,12 +194,18 @@ function openTestSocket(url: string, headers: Record<string, string>): Promise<T
       for (;;) {
         for (let i = 0; i < frames.length; i++) {
           if (taken.has(i)) continue
-          const frame = frames[i] as { event?: unknown; data?: unknown } | null
+          const frame = frames[i] as { event?: unknown; id?: unknown; data?: unknown } | null
+          const realtime =
+            !!frame &&
+            typeof frame === 'object' &&
+            typeof frame.event === 'string' &&
+            typeof frame.id === 'string'
           if (event === undefined) {
+            if (realtime) continue
             taken.add(i)
             return frame
           }
-          if (frame && typeof frame === 'object' && frame.event === event && 'id' in frame) {
+          if (realtime && frame?.event === event) {
             taken.add(i)
             return frame.data
           }

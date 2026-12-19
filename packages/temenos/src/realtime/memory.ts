@@ -11,7 +11,8 @@ export function memoryPresence(): RealtimePresence {
     if (!users) return undefined
     const now = Date.now()
     for (const [user, connections] of users) {
-      for (const [connection, until] of connections) if (until <= now) connections.delete(connection)
+      for (const [connection, until] of connections)
+        if (until <= now) connections.delete(connection)
       if (connections.size === 0) users.delete(user)
     }
     if (users.size === 0) rooms.delete(room)

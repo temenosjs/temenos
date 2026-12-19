@@ -157,7 +157,12 @@ const MAX_ROOM = 200
 /** Rooms of one tenant never meet another tenant's rooms of the same name. */
 function scopedRoom(room: unknown, tenantId: string | undefined, method: string): string {
   const name = typeof room === 'number' ? String(room) : room
-  if (typeof name !== 'string' || name.length === 0 || name.length > MAX_ROOM || /[\0-\x1f]/.test(name)) {
+  if (
+    typeof name !== 'string' ||
+    name.length === 0 ||
+    name.length > MAX_ROOM ||
+    /[\0-\x1f]/.test(name)
+  ) {
     throw new TemenosConfigError(
       `realtime.${method}(): a room is a non-empty string (or number) of at most ${MAX_ROOM} characters, such as a club id.`,
     )
@@ -291,7 +296,11 @@ function currentSocket(method: string): RealtimeSocket & { state: SocketState } 
   return socket as RealtimeSocket & { state: SocketState }
 }
 
-async function leaveScoped(socket: RealtimeSocket, state: SocketState, scoped: string): Promise<void> {
+async function leaveScoped(
+  socket: RealtimeSocket,
+  state: SocketState,
+  scoped: string,
+): Promise<void> {
   const joined = state.rooms.get(scoped)
   if (!joined) return
   state.rooms.delete(scoped)

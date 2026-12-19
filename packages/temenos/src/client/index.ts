@@ -43,7 +43,10 @@ export interface ConnectSocketOptions {
   /** Messages kept while the socket is away; older ones are dropped first. Default 100. */
   queue?: number
   /** A WebSocket implementation, where there is no global one. */
-  WebSocket?: new (url: string, protocols?: string | string[]) => WebSocket
+  WebSocket?: new (
+    url: string,
+    protocols?: string | string[],
+  ) => WebSocket
 }
 
 /** What `connectSocket()` returns. `Send` is the shape of what you send (the route's `body`). */

@@ -358,7 +358,7 @@ describe('tmn gen socket', () => {
     const d = await ok('socket', 'loans')
     expect(d.changed.sort()).toEqual(['src/app.ts', 'src/modules/loans/loans.schema.ts'])
     expect(await read(dir, 'src/modules/loans/loans.schema.ts')).toContain(
-      "export const loansMessages = defineChannel(",
+      'export const loansMessages = defineChannel(',
     )
     expect((await error('socket', 'loans')).code).toBe('EXISTS')
   })

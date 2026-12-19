@@ -252,7 +252,13 @@ function socketOptions(options: Record<string, unknown>): Record<string, unknown
         async () => {
           await openSocket(link)
           if (socket.closed) return undefined
-          return open?.(ws)
+          const result = await open?.(ws)
+          // like message(): a value returned from open() is sent (the newcomer's first state)
+          if (result !== undefined && !socket.closed) {
+            if (typeof result === 'string') ws.send(result)
+            else sendJson(ws, result)
+          }
+          return undefined
         },
         link,
       )

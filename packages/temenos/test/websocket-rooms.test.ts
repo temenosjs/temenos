@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it } from 'bun:test'
-import { createApp, currentUser, defineChannel, realtime, routes, t, tenantFromHeader } from '../src'
+import {
+  createApp,
+  currentUser,
+  defineChannel,
+  realtime,
+  routes,
+  t,
+  tenantFromHeader,
+} from '../src'
 import { memoryPresence } from '../src/realtime'
 import { type TestApp, testApp } from '../src/testing'
 
@@ -12,7 +20,12 @@ function bookClubs() {
     routes('/clubs')
       .ws('/:clubId/live', {
         body: t.Object({
-          type: t.Union([t.Literal('say'), t.Literal('typing'), t.Literal('leave'), t.Literal('join')]),
+          type: t.Union([
+            t.Literal('say'),
+            t.Literal('typing'),
+            t.Literal('leave'),
+            t.Literal('join'),
+          ]),
           text: t.Optional(t.String()),
           club: t.Optional(t.String()),
         }),
@@ -23,7 +36,11 @@ function bookClubs() {
           const me = currentUser()?.id as string
           const room = body.club ?? ws.data.params.clubId
           if (body.type === 'say') {
-            await realtime.publish(clubMessages, { from: me, text: body.text ?? '' }, { to: { room } })
+            await realtime.publish(
+              clubMessages,
+              { from: me, text: body.text ?? '' },
+              { to: { room } },
+            )
           } else if (body.type === 'typing') {
             await realtime.publish(typing, { from: me }, { to: { room }, skipSender: true })
           } else if (body.type === 'join') {
@@ -107,8 +124,14 @@ describe('rooms', () => {
 
   it("rooms belong to the tenant: one tenant's room 42 never hears another's", async () => {
     app = testApp(bookClubs())
-    const north = await app.socket('/clubs/42/live', { user: 'ada', headers: { 'x-tenant': 'north' } })
-    const south = await app.socket('/clubs/42/live', { user: 'bob', headers: { 'x-tenant': 'south' } })
+    const north = await app.socket('/clubs/42/live', {
+      user: 'ada',
+      headers: { 'x-tenant': 'north' },
+    })
+    const south = await app.socket('/clubs/42/live', {
+      user: 'bob',
+      headers: { 'x-tenant': 'south' },
+    })
     north.send({ type: 'say', text: 'north only' })
     expect(await north.next('club-message')).toEqual({ from: 'ada', text: 'north only' })
     await expect(south.next('club-message', { timeout: 150 })).rejects.toThrow()
@@ -169,9 +192,9 @@ describe('reconnecting', () => {
     const bob = await app.socket('/clubs/42/live', { user: 'bob' })
     ada.send({ type: 'say', text: 'one' })
     await bob.next('club-message')
-    const seen = bob.frames.findLast(
-      (f) => (f as { event?: string }).event === 'club-message',
-    ) as { id: string }
+    const seen = bob.frames.findLast((f) => (f as { event?: string }).event === 'club-message') as {
+      id: string
+    }
     await bob.close()
     ada.send({ type: 'say', text: 'two' })
     ada.send({ type: 'say', text: 'three' })
