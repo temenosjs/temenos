@@ -1,5 +1,5 @@
 import { type Channel, type ChannelModel, type ConfirmChannel, connect } from 'amqplib'
-import { definePlugin, type JobRetry, Queue, t } from 'temenos'
+import { definePlugin, type JobRetry, type JobRun, Queue, t } from 'temenos'
 import { retryDelayMs, TIERS } from './retry'
 
 /** A message due in less than this is delivered now. */
@@ -23,7 +23,10 @@ interface State {
   connected: boolean
   stopping: boolean
   /** Handlers by job name; consumers are (re)started from this after every reconnect. */
-  consumers: Map<string, { handler: (payload: unknown) => unknown; retry?: JobRetry | undefined }>
+  consumers: Map<
+    string,
+    { handler: (payload: unknown, run?: JobRun) => unknown; retry?: JobRetry | undefined }
+  >
   asserted: Set<string>
   tags: string[]
   inflight: Set<Promise<unknown>>
@@ -130,7 +133,7 @@ export const rabbitmq = definePlugin({
         return
       }
       try {
-        await consumer.handler(body.payload)
+        await consumer.handler(body.payload, { attempt: body.attempt })
         ch.ack(raw)
       } catch (error) {
         const retry = body.retry ?? consumer.retry

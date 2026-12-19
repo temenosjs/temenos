@@ -80,7 +80,9 @@ export interface FakeQueue extends Omit<QueueProvider, 'schedule'> {
         cron: string;
         timezone?: string;
     }[];
-    run(job: JobRef): Promise<void>;
+    run(job: JobRef, options?: {
+        attempt?: number;
+    }): Promise<void>;
     schedule(...args: Parameters<NonNullable<QueueProvider['schedule']>>): Promise<void>;
     scheduled(job: JobRef): QueuedJob[];
 }

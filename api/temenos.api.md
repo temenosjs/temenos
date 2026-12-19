@@ -1115,7 +1115,7 @@ export class InternalServerErrorException extends HttpException {
 }
 
 // @public
-export function job<Payload>(name: string, handler: (payload: Payload) => unknown, options?: JobOptions): Elysia<"", {
+export function job<Payload>(name: string, handler: (payload: Payload) => unknown, options?: JobOptions<Payload>): Elysia<"", {
     decorator: {};
     store: {};
     derive: {};
@@ -1161,7 +1161,8 @@ export interface JobDepth {
 }
 
 // @public
-export interface JobOptions {
+export interface JobOptions<Payload = unknown> {
+    onFailure?: (payload: Payload, error: Error) => unknown;
     retry?: JobRetryOptions;
 }
 
@@ -1177,6 +1178,11 @@ export interface JobRetryOptions {
     attempts?: number;
     backoff?: 'fixed' | 'exponential';
     delay?: Duration;
+}
+
+// @public
+export interface JobRun {
+    attempt: number;
 }
 
 // @public
@@ -1619,7 +1625,7 @@ export interface QueueProvider {
     }): Promise<void>;
     cancel(key: string): Promise<void>;
     depth?(job: string): Promise<JobDepth>;
-    process(job: string, handler: (payload: unknown) => Promise<void> | void, options?: {
+    process(job: string, handler: (payload: unknown, run?: JobRun) => Promise<void> | void, options?: {
         retry?: JobRetry;
     }): Promise<void>;
     schedule?(job: string, cron: string, options?: {

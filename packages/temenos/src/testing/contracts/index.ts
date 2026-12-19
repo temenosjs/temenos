@@ -597,6 +597,28 @@ export function queueContract(name: string, setup: () => Promise<QueueHarness> |
       await sleep(1500)
       expect(calls).toBe(2) // it succeeded the second time, so there is no third run
     })
+
+    it('tells the handler which try it runs, so the last failure is known (ADR-137)', async () => {
+      const { provider, features } = h()
+      if (features?.retry === false) return
+      const job = unique('attempt')
+      const tries: (number | undefined)[] = []
+      const retry = { attempts: 2, backoff: 'fixed' as const, delay: 1 }
+      await provider.process(
+        job,
+        (_payload, run) => {
+          tries.push(run?.attempt)
+          throw new Error('always')
+        },
+        { retry },
+      )
+      await provider.add(job, null, { retry })
+      expect(await wait(() => tries.length >= 2, job, 12_000)).toBe(true)
+      await sleep(1500)
+      // a provider that does not report the try still passes; `onFailure` then never runs
+      if (tries.every((n) => n === undefined)) return
+      expect(tries).toEqual([1, 2])
+    })
   })
 }
 

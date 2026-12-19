@@ -1,4 +1,6 @@
-import { existsSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { launchEnv } from '../dotenv'
 import { CliError } from '../errors'
@@ -54,6 +56,8 @@ export async function inspectApp<T extends Record<string, unknown>>(
   const base = await launchEnv(root)
   // a service of a system also gets the system's settings, as under tmn dev --all
   const system = await systemDefaults(root)
+  // the answer comes back in a file: a pipe lost the end of a large one when the worker exited
+  const answerFile = join(tmpdir(), `tmn-answer-${process.pid}-${randomUUID()}.json`)
   const child = Bun.spawn(
     [process.execPath, findWorker(), mode, appFile, ...(extra ? [extra] : [])],
     {
@@ -61,7 +65,13 @@ export async function inspectApp<T extends Record<string, unknown>>(
       stdin: 'ignore',
       stdout: 'pipe',
       stderr: 'pipe',
-      env: { ...base, ...system, ...env, LOG_LEVEL: process.env.LOG_LEVEL ?? 'silent' },
+      env: {
+        ...base,
+        ...system,
+        ...env,
+        LOG_LEVEL: process.env.LOG_LEVEL ?? 'silent',
+        TMN_ANSWER_FILE: answerFile,
+      },
     },
   )
   const timer = setTimeout(() => child.kill(), 60_000)
@@ -71,13 +81,23 @@ export async function inspectApp<T extends Record<string, unknown>>(
   ])
   await child.exited
   clearTimeout(timer)
-  const line = out.split('\n').findLast((l) => l.startsWith(MARK))
-  if (!line)
+  let text: string | undefined
+  if (existsSync(answerFile)) {
+    text = readFileSync(answerFile, 'utf8')
+    rmSync(answerFile, { force: true })
+  } else {
+    // a worker started without TMN_ANSWER_FILE answers on stdout
+    text = out
+      .split('\n')
+      .findLast((l) => l.startsWith(MARK))
+      ?.slice(MARK.length)
+  }
+  if (text === undefined)
     throw new CliError(
       'APP_FAILED',
       `the app did not load: ${(err || out).trim().slice(-800) || `exit code ${child.exitCode}`}`,
     )
-  const answer = JSON.parse(line.slice(MARK.length)) as { error?: string; message?: string } & T
+  const answer = JSON.parse(text) as { error?: string; message?: string } & T
   if (answer.error) throw new CliError(answer.error, answer.message ?? answer.error, 1, answer)
   return answer
 }

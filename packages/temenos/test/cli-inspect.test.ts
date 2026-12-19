@@ -130,6 +130,31 @@ describe('tmn openapi', () => {
     expect(existsSync(join(dir, 'spec.json'))).toBe(true)
   }, 60_000)
 
+  it('writes a large document in full (a 1 MB spec was cut off)', async () => {
+    const dir = await library()
+    await write(
+      dir,
+      'src/modules/books/books.routes.ts',
+      `import { routes } from 'temenos'
+
+// 300 routes with long descriptions: a document of about 1.6 MB
+let built = routes('/books', { tag: 'Books', public: true })
+for (let i = 0; i < 300; i++) {
+  built = built.get(\`/shelf-\${i}\`, () => ({ ok: true }), {
+    detail: { description: \`Shelf \${i}. \${'A long description of the shelf. '.repeat(160)}\` },
+  }) as never
+}
+export const booksRoutes = built
+`,
+    )
+    const r = await run(dir, 'openapi', '--out', 'big.json')
+    expect(r.ok).toBe(true)
+    const text = await read(dir, 'big.json')
+    expect(text.length).toBeGreaterThan(1_000_000)
+    const spec = JSON.parse(text)
+    expect(spec.paths['/books/shelf-299'].get.description).toStartWith('Shelf 299.')
+  }, 60_000)
+
   it('says so when the API reference is switched off', async () => {
     const dir = await bare()
     const app = await read(dir, 'src/app.ts')

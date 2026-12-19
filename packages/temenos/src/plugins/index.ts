@@ -43,6 +43,7 @@ export {
   type IndexFieldType,
   type JobDepth,
   type JobRetry,
+  type JobRun,
   Mail,
   type MailMessage,
   type MailProvider,
