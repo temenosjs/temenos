@@ -1,0 +1,17 @@
+[
+  {
+    "id": "GHSA-67mh-4wv8-2f99",
+    "package": "esbuild",
+    "reason": "Development only: esbuild 0.18 under drizzle-kit's @esbuild-kit loader (a devDependency of temenos). The advisory is about esbuild's dev server, which drizzle-kit never starts. @esbuild-kit/core-utils pins ~0.18.20, so no override fits."
+  },
+  {
+    "id": "GHSA-g3hv-75wg-m249",
+    "package": "minimatch",
+    "reason": "Development only: minimatch 10 under typedoc (the docs reference build). Runtime copies (glob under @sentry/bun) are 11.0.12, which is fixed. typedoc asks for ^10.2.5 and no 10.x is fixed."
+  },
+  {
+    "id": "GHSA-c859-jr93-m5j4",
+    "package": "minimatch",
+    "reason": "Development only: minimatch 10 under typedoc (the docs reference build), given our own globs only. Runtime copies are 11.0.12, which is fixed. typedoc asks for ^10.2.5 and no 10.x is fixed."
+  }
+]

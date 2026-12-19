@@ -14,11 +14,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
-      # runtime dependencies of the published packages must have no known advisory
-      - run: bun audit --production
-      # the whole tree (docs site, CLIs, dev tools) is reported but does not fail the build (design/AUDIT.md O6)
-      - run: bun audit
-        continue-on-error: true
+      # no known advisory in a runtime dependency, and none in the whole tree (docs site, CLIs, dev tools)
+      # unless scripts/audit-allowed.json says why it cannot reach a user (design/AUDIT.md O6)
+      - run: bun run audit
       # the same services as local development (docker-compose.yml): the tests find them on its ports and
       # skip with a warning when one is missing, so CI must start every one of them
       - run: docker compose up -d --wait postgres mysql redis wsproxy mongo gcs azurite rabbitmq elasticmq memcached meilisearch typesense nats
@@ -27,7 +25,8 @@ jobs:
         run: docker compose ps -a && docker compose logs --tail 100
       - run: bun run typecheck
       - run: bun run lint
-      - run: bun test
+      # a skipped test fails unless scripts/allowed-skips.json lists it (design/AUDIT.md O7)
+      - run: bun run test:ci
       - run: bun run test:types
       - run: bun run build
       # the public API of every published entry point must match api/*.api.md (ADR-095): a change fails
@@ -104,4 +103,4 @@ jobs:
         run: docker compose ps -a && docker compose logs --tail 100
       - run: bun add -d elysia@${{ matrix.tag }}
         working-directory: packages/temenos
-      - run: bun run typecheck && bun test
+      - run: bun run typecheck && bun run test:ci
