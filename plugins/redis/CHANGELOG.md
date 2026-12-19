@@ -1,5 +1,18 @@
 # @temenosjs/redis
 
+## 1.2.0
+
+### Minor Changes
+
+- beb88ce: Keeps WebSocket rooms' presence in Redis, so every instance sees who is online (`realtime.online(room)`); entries of a crashed instance expire within a minute.
+
+### Patch Changes
+
+- Updated dependencies [a7f70de]
+- Updated dependencies [beb88ce]
+- Updated dependencies [9af7b64]
+  - temenos@1.8.0
+
 ## 1.1.0
 
 ### Minor Changes
