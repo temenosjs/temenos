@@ -115,6 +115,7 @@ export {
 export {
   type ChannelDefinition,
   defineChannel,
+  memoryPresence,
   type PublishOptions,
   realtime,
   type StreamOptions,

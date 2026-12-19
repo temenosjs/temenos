@@ -375,6 +375,40 @@ describe('WebSocket routes: realtime at scale (ADR-138)', () => {
     expect(unsubscribed).toBe(1)
   })
 
+  it('a socket back with ?lastEventId= is caught up, then moves to the shared topics: nothing twice', async () => {
+    const { port } = library()
+    const send = (loanId: string) =>
+      fetch(`http://localhost:${port}/test/publish`, {
+        method: 'POST',
+        headers: { 'x-member': 'staff1', 'content-type': 'application/json' },
+        body: JSON.stringify({ loanId }),
+      })
+    const loanIds = (socket: ReturnType<typeof connect>) =>
+      socket
+        .json()
+        .filter((f) => f.event)
+        .map((f) => f.data.loanId)
+    const first = connect(port, '/loans/live', { 'x-member': 'ada' })
+    expect(await first.opened).toBe(true)
+    await send('a')
+    expect(await first.until((f) => f.some((x) => (x as { event?: string }).event))).toBe(true)
+    const seen = first.json().find((f) => f.event)?.id as string
+    first.close()
+    await send('b')
+    await send('c')
+    const back = connect(port, `/loans/live?lastEventId=${seen}`, { 'x-member': 'ada' })
+    expect(await back.opened).toBe(true)
+    await send('d')
+    expect(
+      await back.until((f) =>
+        f.some((x) => (x as { data?: { loanId?: string } }).data?.loanId === 'd'),
+      ),
+    ).toBe(true)
+    await Bun.sleep(50)
+    expect(loanIds(back)).toEqual(['b', 'c', 'd'])
+    back.close()
+  })
+
   it('a socket message over the app bodyLimit closes the socket (1009); slow readers are cut off', async () => {
     const app = createApp({ logger: { level: 'silent' }, bodyLimit: '1kb' })
       .use(routes('/echo', { public: true }).ws('/', { message: (_ws, body) => ({ got: body }) }))

@@ -102,6 +102,7 @@ Adds to an existing app, in the places the module rules put things. Run it insid
 | `tmn gen job <name> --module <m>` | A `job()` at the end of the module's service file, `.use()`d by the module's routes |
 | `tmn gen event <name> --module <m>` | An `event()` in the module's schema file (`loan.created` → `LoanCreated`) |
 | `tmn gen error <CODE> --module <m> [--status 409] [--message "..."]` | An entry in the module's `errors({ ... })`, created the first time |
+| `tmn gen socket <name>` | A live room over WebSockets in `src/modules/<name>/`: a channel in the schema, `<name>.socket.ts` (rooms, presence, a message limit), a test, and `.use()` in `src/app.ts`. Adds to the module when it exists. See [WebSocket apps](/guides/websockets) |
 | `tmn gen guard <name>` | `src/common/guards/<name>.ts`: a function that throws when a request must not go on, used as `beforeHandle`, with a test |
 
 The edits to existing files are made on the syntax tree, not by searching text: `src/app.ts` must still be

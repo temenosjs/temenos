@@ -131,8 +131,119 @@ export interface TestApp<App extends AnyElysia> {
    * `database: 'rollback'` each runs in a savepoint of the test transaction. Closed by `stop()`.
    */
   serve(port?: number): Promise<{ url: string; port: number }>
+  /**
+   * Opens a WebSocket to one of the app's `.ws()` routes, logged in as `user` (served on a free
+   * port, closed by `stop()`). Resolves once the socket is open; rejects when the route refuses it.
+   *
+   * @example
+   * const ada = await t.socket('/clubs/42/live', { user: 'ada' })
+   * ada.send({ text: 'hello' })
+   * expect(await ada.next('club-message')).toEqual({ from: 'ada', text: 'hello' })
+   */
+  socket(path: string, options?: TestSocketOptions): Promise<TestSocket>
   /** Stops plugins started by the first request. Call it in `afterAll` when plugins hold resources. */
   stop(): Promise<void>
+}
+
+/** Options of `t.socket()`. */
+export interface TestSocketOptions {
+  /** Log the socket in as this user. */
+  user?: TestUser
+  headers?: Record<string, string>
+}
+
+/** A WebSocket opened by `t.socket()`. */
+export interface TestSocket {
+  /** Every frame received so far: JSON parsed, other text as is. */
+  readonly frames: unknown[]
+  /** Sends a message: JSON for anything but a string. */
+  send(message: unknown): void
+  /**
+   * With `event` (a channel name or `'presence'`), the data of the next realtime frame
+   * (`{ event, id, data }`) of that event. Without it, the next other frame: what a handler
+   * returned or sent, or an `{ error }` frame. Each frame is taken once. Fails after `timeout`
+   * (default 2 seconds) and lists what arrived.
+   */
+  next(event?: string, options?: { timeout?: number }): Promise<unknown>
+  /** Closes the socket and waits until it is closed. */
+  close(): Promise<void>
+  /** How the socket was closed, once it is: by either side. */
+  readonly closed: { code: number; reason: string } | undefined
+}
+
+function openTestSocket(url: string, headers: Record<string, string>): Promise<TestSocket> {
+  const frames: unknown[] = []
+  const taken = new Set<number>()
+  let closed: { code: number; reason: string } | undefined
+  let wake: (() => void) | undefined
+  const ws = new WebSocket(url, { headers } as never)
+  ws.onmessage = (e) => {
+    const text = String(e.data)
+    let value: unknown = text
+    try {
+      value = JSON.parse(text)
+    } catch {}
+    frames.push(value)
+    wake?.()
+  }
+  const socket: TestSocket = {
+    frames,
+    send: (message) => ws.send(typeof message === 'string' ? message : JSON.stringify(message)),
+    async next(event, { timeout = 2000 } = {}) {
+      const until = Date.now() + timeout
+      for (;;) {
+        for (let i = 0; i < frames.length; i++) {
+          if (taken.has(i)) continue
+          const frame = frames[i] as { event?: unknown; id?: unknown; data?: unknown } | null
+          const realtime =
+            !!frame &&
+            typeof frame === 'object' &&
+            typeof frame.event === 'string' &&
+            typeof frame.id === 'string'
+          if (event === undefined) {
+            if (realtime) continue
+            taken.add(i)
+            return frame
+          }
+          if (realtime && frame?.event === event) {
+            taken.add(i)
+            return frame.data
+          }
+        }
+        const left = until - Date.now()
+        if (left <= 0 || closed) {
+          throw new Error(
+            `t.socket(): no ${event === undefined ? 'frame' : `'${event}' frame`} arrived${closed ? ` (closed ${closed.code})` : ` within ${timeout} ms`}. Received: ${JSON.stringify(frames)}`,
+          )
+        }
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, left)
+          wake = () => {
+            clearTimeout(timer)
+            resolve()
+          }
+        })
+        wake = undefined
+      }
+    },
+    async close() {
+      if (closed) return
+      const done = new Promise<void>((resolve) => ws.addEventListener('close', () => resolve()))
+      ws.close()
+      await done
+    },
+    get closed() {
+      return closed
+    },
+  }
+  return new Promise((resolve, reject) => {
+    ws.onopen = () => resolve(socket)
+    ws.onerror = () => reject(new Error(`t.socket(): the app refused the WebSocket at ${url}.`))
+    ws.onclose = (e) => {
+      closed = { code: e.code, reason: e.reason }
+      wake?.()
+    }
+  })
 }
 
 /** The app and registry behind each test app, for the other test helpers. */
@@ -226,6 +337,10 @@ export function testApp<const App extends AnyElysia>(
     }) as TestClient<App>
   }
 
+  /** Set when `socket()` started the app on a port. */
+  let listening: { stop(force?: boolean): unknown } | undefined
+  const sockets: TestSocket[] = []
+
   const test: TestApp<App> = {
     client: clientFor(options.user),
     as: (user) => clientFor(user),
@@ -255,7 +370,27 @@ export function testApp<const App extends AnyElysia>(
       servers.push(server)
       return { url: `http://localhost:${server.port}`, port: server.port as number }
     },
+    async socket(path, { user, headers = {} } = {}) {
+      if (user && realAuth) refuseFakeLogin()
+      const served = app as unknown as {
+        server?: { port?: number } | null
+        listen(port: number): unknown
+        stop(force?: boolean): unknown
+      }
+      if (!served.server) {
+        served.listen(0)
+        listening = served
+      }
+      const merged: Record<string, string> = { ...headers }
+      if (user) merged[USER_HEADER] = JSON.stringify(toUser(user))
+      const socket = await openTestSocket(`ws://localhost:${served.server?.port}${path}`, merged)
+      sockets.push(socket)
+      return socket
+    },
     async stop() {
+      for (const socket of sockets.splice(0)) await socket.close().catch(() => {})
+      if (listening) await Promise.resolve(listening.stop(true)).catch(() => {})
+      listening = undefined
       for (const server of servers.splice(0)) await server.stop(true)
       const open = registry.testTransaction
       registry.testTransaction = undefined

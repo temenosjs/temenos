@@ -665,12 +665,32 @@ export interface FlagsProvider {
 
 /** One message on a channel, as providers carry it. `data` is JSON. */
 export interface RealtimeMessage {
-  /** Unique per message; sent to the browser as the SSE `id`. */
+  /** Unique per message and time-ordered (a UUIDv7); sent to the browser as the SSE `id`. */
   id: string
+  /**
+   * Where it is delivered: the channel name (`loan-updates`), or the channel in a room
+   * (`room-message@north/42`). Providers route on it as an opaque string.
+   */
   channel: string
   data: unknown
   /** Deliver only to streams of this user and/or tenant. Without it, to every stream of the channel. */
   to?: { userId?: string; tenantId?: string }
+  /** The socket that sent it with `skipSender`: that socket does not receive it. */
+  from?: string
+}
+
+/**
+ * Who is connected to a room, kept by the Realtime provider so every instance sees the same list.
+ * An entry lives `ttl` seconds unless added again (sockets refresh theirs), so a crashed instance's
+ * entries go away by themselves.
+ */
+export interface RealtimePresence {
+  /** Adds or refreshes one connection of a user; `true` when it is the user's first live one in the room. */
+  add(room: string, userId: string, connection: string, ttl: number): Promise<boolean> | boolean
+  /** Removes one connection; `true` when the user has no live connection left in the room. */
+  remove(room: string, userId: string, connection: string): Promise<boolean> | boolean
+  /** The ids of the users with a live connection in the room. */
+  list(room: string): Promise<string[]> | string[]
 }
 
 /**
@@ -693,6 +713,8 @@ export interface RealtimeProvider {
    * built-in providers keep the last 100 messages for 5 minutes).
    */
   recent?(channel: string): Promise<RealtimeMessage[]> | RealtimeMessage[]
+  /** Who is in each room (WebSocket routes with `presence: true`). Optional: without it presence is refused. */
+  presence?: RealtimePresence
 }
 
 /**

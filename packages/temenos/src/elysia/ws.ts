@@ -8,9 +8,15 @@ import { HttpException } from '../errors/http-exception'
 import { REASON_PHRASES } from '../errors/http-status'
 import { reportError } from '../errors/report'
 import { bindLogger } from '../logger'
-import type { RealtimeMessage } from '../plugins/contracts'
 import { bindRegistry, currentRegistry, type Registry } from '../plugins/registry'
-import { type ChannelDefinition, forwardChannel, listenChannel } from '../realtime'
+import {
+  type ChannelDefinition,
+  closeSocket,
+  type NativeSocket,
+  openSocket,
+  type RealtimeSocket,
+  runInSocket,
+} from '../realtime'
 
 /** The `messageLimit` option of a WebSocket route: how many messages one socket may send. */
 export interface MessageLimitOptions {
@@ -27,60 +33,18 @@ const POLICY = 1008
 const GOING_AWAY = 1001
 
 /**
- * Bytes a socket may have waiting to be sent before it is cut off: a client that stopped reading
- * (a phone that lost signal, a stalled tab) would otherwise hold every message sent to it in the
- * server's memory, up to Bun's own 16 MB per socket.
+ * Bytes a socket may have waiting to be sent before it is closed (ADR-138): a client that stopped
+ * reading (a phone that lost signal, a frozen tab) would otherwise hold every message sent to it in
+ * the server's memory, up to Bun's own 16 MB per socket.
  */
 export const MAX_SOCKET_BACKLOG = 1024 ** 2
-
-interface Who {
-  requestId: string
-  user: AuthUser | null
-  tenantId: string | null
-  registry: Registry | undefined
-  /** The Bun server that took the upgrade: it sends channel messages to topics. */
-  server: Publisher | undefined
-}
-
-interface Socket {
-  who: Who
-  windowStart: number
-  count: number
-  closed: boolean
-  stops: Array<() => void | Promise<void>>
-  close(): void
-}
-
-/** What Elysia gives each handler: the Bun socket and the upgrade request's context. */
-interface WsLike {
-  raw: { getBufferedAmount?(): number; terminate?(): void }
-  data: { request: Request }
-  send(data: unknown): unknown
-  close(code?: number, reason?: string): unknown
-}
-
-type Handler = (ws: WsLike, ...rest: unknown[]) => unknown
-
-const sockets = new WeakMap<object, Socket>()
-const openSockets = new WeakMap<Registry, Set<Socket>>()
-
-/** A channel message as a socket frame, encoded once for every socket that receives it. */
-const frames = new WeakMap<RealtimeMessage, string>()
-function frameOf(message: RealtimeMessage): string {
-  let text = frames.get(message)
-  if (text === undefined) {
-    text = JSON.stringify({ event: message.channel, id: message.id, data: message.data })
-    frames.set(message, text)
-  }
-  return text
-}
 
 /**
  * The server-wide WebSocket settings Bun reads when the app starts listening: a message larger than
  * the app's `bodyLimit` closes its socket with 1009 instead of being read (Bun's own default is
- * 16 MB), and a socket with more than `MAX_SOCKET_BACKLOG` waiting to be sent is closed rather
- * than queued for (Bun's default is to queue 16 MB, then drop messages without a word). Settings
- * already present are kept.
+ * 16 MB), and a socket with more than `MAX_SOCKET_BACKLOG` waiting to be sent is closed rather than
+ * queued for (Bun's default queues 16 MB, then drops messages without a word). Settings already
+ * present are kept.
  */
 export function socketLimits(app: AnyElysia, config: { bodyLimit: number }): void {
   const elysia = app as unknown as { config: { websocket?: Record<string, unknown> } }
@@ -91,82 +55,37 @@ export function socketLimits(app: AnyElysia, config: { bodyLimit: number }): voi
   settings.closeOnBackpressureLimit ??= true
 }
 
-/** The part of Bun's server that sends one message to every socket subscribed to a topic. */
-interface Publisher {
-  publish(topic: string, data: string): number
+interface Who {
+  requestId: string
+  user: AuthUser | null
+  tenantId: string | null
+  registry: Registry | undefined
+  /** The Bun server that took the upgrade: it sends realtime messages by topic. */
+  server: NativeSocket['server'] | undefined
 }
 
-/**
- * Channel messages reach sockets through Bun's topics (ADR-138): each socket subscribes to the
- * topics of what it may see, and each message goes to the one topic of who it is for. Bun then
- * sends it to every socket of that topic in native code, instead of a JavaScript call per socket.
- * A message with `to` goes to the topic with the same user and/or tenant; a socket subscribes to
- * the four combinations of the channel with its own user and tenant.
- */
-function topicOf(channel: string, userId: string | undefined, tenantId: string | undefined) {
-  return `temenos:realtime:${JSON.stringify([channel, userId ?? null, tenantId ?? null])}`
+interface Socket {
+  who: Who
+  windowStart: number
+  count: number
+  closed: boolean
+  /** The realtime side (channels, rooms, presence). */
+  link: RealtimeSocket
+  close(): void
 }
 
-function topicsFor(channel: string, who: Who): string[] {
-  const userId =
-    who.user?.id === undefined || who.user?.id === null ? undefined : String(who.user.id)
-  const tenantId = who.tenantId ?? undefined
-  const topics = [topicOf(channel, undefined, undefined)]
-  if (userId !== undefined) topics.push(topicOf(channel, userId, undefined))
-  if (tenantId !== undefined) topics.push(topicOf(channel, undefined, tenantId))
-  if (userId !== undefined && tenantId !== undefined)
-    topics.push(topicOf(channel, userId, tenantId))
-  return topics
+/** What Elysia gives each handler: the Bun socket and the upgrade request's context. */
+interface WsLike {
+  raw: object & Partial<NativeSocket['raw']> & { getBufferedAmount?(): number; terminate?(): void }
+  data: { request: Request }
+  send(data: unknown): unknown
+  close(code?: number, reason?: string): unknown
 }
 
-interface Forwarder {
-  sockets: number
-  ready: Promise<() => void | Promise<void>>
-}
-/** One subscription to the Realtime provider per app, server and channel, shared by its sockets. */
-const forwarders = new WeakMap<Publisher, Map<string, Forwarder>>()
+type Handler = (ws: WsLike, ...rest: unknown[]) => unknown
 
-function forwarderMap(server: Publisher): Map<string, Forwarder> {
-  let map = forwarders.get(server)
-  if (!map) {
-    map = new Map()
-    forwarders.set(server, map)
-  }
-  return map
-}
-
-/** Starts (or joins) the forwarding of a channel's messages to its topics on this server. */
-async function joinForwarder(server: Publisher, channel: ChannelDefinition): Promise<void> {
-  const map = forwarderMap(server)
-  let forwarder = map.get(channel.name)
-  if (!forwarder) {
-    forwarder = {
-      sockets: 0,
-      ready: forwardChannel(channel, (message) => {
-        server.publish(
-          topicOf(message.channel, message.to?.userId, message.to?.tenantId),
-          frameOf(message),
-        )
-      }),
-    }
-    map.set(channel.name, forwarder)
-    forwarder.ready.catch(() => {
-      if (map.get(channel.name) === forwarder) map.delete(channel.name)
-    })
-  }
-  forwarder.sockets++
-  await forwarder.ready
-}
-
-/** Leaves the forwarding of a channel; the last socket to leave ends it. */
-async function leaveForwarder(server: Publisher, channel: ChannelDefinition): Promise<void> {
-  const map = forwarderMap(server)
-  const forwarder = map.get(channel.name)
-  if (!forwarder || --forwarder.sockets > 0) return
-  map.delete(channel.name)
-  const stop = await forwarder.ready.catch(() => undefined)
-  await stop?.()
-}
+const sockets = new WeakMap<object, Socket>()
+const openSockets = new WeakMap<Registry, Set<Socket>>()
 
 /** Closes every open WebSocket of the app (1001, going away), so a shutdown does not wait for them. */
 export function closeSockets(registry: Registry): void {
@@ -208,8 +127,32 @@ function sendJson(ws: WsLike, value: unknown): void {
   }
 }
 
+/**
+ * Sends a realtime frame on the per-socket path, and closes a socket whose client stopped reading
+ * once more than `MAX_SOCKET_BACKLOG` waits for it (the topic path has Bun do the same).
+ */
+function sendFrame(ws: WsLike, who: Who, frame: unknown): void {
+  let sent: unknown
+  try {
+    sent = ws.send(JSON.stringify(frame))
+  } catch {
+    return
+  }
+  const waiting = ws.raw.getBufferedAmount?.() ?? 0
+  if (sent !== 0 && waiting <= MAX_SOCKET_BACKLOG) return
+  who.registry?.logger.warn('realtime client is not reading; closing its socket', {
+    requestId: who.requestId,
+    waitingBytes: waiting,
+  })
+  // it reads nothing, so a close frame would wait behind the backlog: drop the connection
+  try {
+    if (ws.raw.terminate) ws.raw.terminate()
+    else ws.close(POLICY, 'client is not reading')
+  } catch {}
+}
+
 /** Runs a handler as work of the app: the user and tenant of the upgrade, the app's logger. */
-function runAs<T>(who: Who, fn: () => T | Promise<T>): Promise<T> {
+function runAs<T>(who: Who, fn: () => T | Promise<T>, link?: RealtimeSocket): Promise<T> {
   return runWithContext(
     { requestId: who.requestId, user: who.user, tenantId: who.tenantId },
     async () => {
@@ -219,21 +162,30 @@ function runAs<T>(who: Who, fn: () => T | Promise<T>): Promise<T> {
         bindLogger(context, who.registry.logger)
         await who.registry.testTransaction?.attach(context)
       }
-      return fn()
+      return link ? runInSocket(link, fn) : fn()
     },
   )
 }
 
 /** Runs a handler as the socket's user; a throw is answered with an `{ error }` frame, reported in the app. */
-function handle<T>(ws: WsLike, who: Who, fn: () => T | Promise<T>): Promise<T | undefined> {
-  return runAs(who, async () => {
-    try {
-      return await fn()
-    } catch (error) {
-      sendJson(ws, errorFrame(who, error))
-      return undefined
-    }
-  })
+function handle<T>(
+  ws: WsLike,
+  who: Who,
+  fn: () => T | Promise<T>,
+  link?: RealtimeSocket,
+): Promise<T | undefined> {
+  return runAs(
+    who,
+    async () => {
+      try {
+        return await fn()
+      } catch (error) {
+        sendJson(ws, errorFrame(who, error))
+        return undefined
+      }
+    },
+    link,
+  )
 }
 
 function limitOf(option: unknown): { max: number; per: number } | false {
@@ -272,6 +224,7 @@ function socketOptions(options: Record<string, unknown>): Record<string, unknown
   const {
     body,
     channels: channelOption,
+    presence,
     messageLimit,
     open,
     message,
@@ -281,6 +234,7 @@ function socketOptions(options: Record<string, unknown>): Record<string, unknown
   } = options as {
     body?: TSchema
     channels?: unknown
+    presence?: unknown
     messageLimit?: unknown
     open?: Handler
     message?: Handler
@@ -289,6 +243,9 @@ function socketOptions(options: Record<string, unknown>): Record<string, unknown
   } & Record<string, unknown>
   const limit = limitOf(messageLimit)
   const channels = checkChannels(channelOption)
+  if (presence !== undefined && typeof presence !== 'boolean') {
+    throw new TemenosConfigError("A WebSocket route's presence is true or false.")
+  }
   const upgrades = new WeakMap<Request, Who>()
 
   const state = (ws: WsLike): Socket | undefined => sockets.get(ws.raw)
@@ -300,7 +257,7 @@ function socketOptions(options: Record<string, unknown>): Record<string, unknown
     upgrade: async (context: {
       request: Request
       set: { headers: Record<string, unknown> }
-      server?: Publisher | null
+      server?: NativeSocket['server'] | null
     }) => {
       const current = getContext()
       upgrades.set(context.request, {
@@ -316,12 +273,29 @@ function socketOptions(options: Record<string, unknown>): Record<string, unknown
     open: async (ws: WsLike) => {
       const who = upgrades.get(ws.data.request)
       if (!who) return
+      const lastEventId =
+        new URL(ws.data.request.url).searchParams.get('lastEventId')?.trim() || undefined
+      const link: RealtimeSocket = {
+        id: crypto.randomUUID(),
+        channels,
+        presence: presence === true,
+        lastEventId,
+        closed: false,
+        send: (frame) => sendFrame(ws, who, frame),
+      }
+      const raw = ws.raw
+      if (who.server && raw.subscribe && raw.unsubscribe && raw.publish) {
+        link.native = {
+          server: who.server,
+          raw: raw as NativeSocket['raw'],
+        }
+      }
       const socket: Socket = {
         who,
         windowStart: Date.now(),
         count: 0,
         closed: false,
-        stops: [],
+        link,
         close: () => {
           try {
             ws.close(GOING_AWAY, 'server shutting down')
@@ -334,48 +308,22 @@ function socketOptions(options: Record<string, unknown>): Record<string, unknown
         openSockets.set(who.registry, set)
         set.add(socket)
       }
-      // a client that stops reading is cut off once too much waits for it, like a stream (ADR-138)
-      const deliver = (message: RealtimeMessage) => {
-        if (socket.closed) return
-        let sent: unknown
-        try {
-          sent = ws.send(frameOf(message))
-        } catch {
-          return
-        }
-        const waiting = ws.raw.getBufferedAmount?.() ?? 0
-        if (sent === 0 || waiting > MAX_SOCKET_BACKLOG) {
-          socket.closed = true
-          who.registry?.logger.warn('realtime client is not reading; closing its socket', {
-            channel: message.channel,
-            requestId: who.requestId,
-            waitingBytes: waiting,
-          })
-          // it reads nothing, so a close frame would wait behind the backlog: drop the connection
-          try {
-            if (ws.raw.terminate) ws.raw.terminate()
-            else ws.close(POLICY, 'client is not reading')
-          } catch {}
-        }
-      }
-      return handle(ws, who, async () => {
-        const server = who.server
-        const raw = ws.raw as { subscribe?(topic: string): void }
-        for (const channel of channels) {
-          if (server && raw.subscribe) {
-            for (const topic of topicsFor(channel.name, who)) raw.subscribe(topic)
-            const stop = () => leaveForwarder(server, channel)
-            socket.stops.push(stop)
-            await joinForwarder(server, channel)
-          } else {
-            // no Bun server to publish through: one subscription per socket
-            const stop = await listenChannel(channel, deliver)
-            if (socket.closed) await stop()
-            else socket.stops.push(stop)
+      return handle(
+        ws,
+        who,
+        async () => {
+          await openSocket(link)
+          if (socket.closed) return undefined
+          const result = await open?.(ws)
+          // like message(): a value returned from open() is sent (the newcomer's first state)
+          if (result !== undefined && !socket.closed) {
+            if (typeof result === 'string') ws.send(result)
+            else sendJson(ws, result)
           }
-        }
-        return open?.(ws)
-      })
+          return undefined
+        },
+        link,
+      )
     },
     message: async (ws: WsLike, data: unknown) => {
       const socket = state(ws)
@@ -415,17 +363,21 @@ function socketOptions(options: Record<string, unknown>): Record<string, unknown
         )
         return undefined
       }
-      return handle(ws, socket.who, () => message?.(ws, data))
+      return handle(ws, socket.who, () => message?.(ws, data), socket.link)
     },
     close: async (ws: WsLike, ...args: unknown[]) => {
       const socket = state(ws)
       if (!socket) return undefined
       socket.closed = true
+      socket.link.closed = true
       sockets.delete(ws.raw)
       if (socket.who.registry) openSockets.get(socket.who.registry)?.delete(socket)
-      for (const stop of socket.stops.splice(0)) await Promise.resolve(stop()).catch(() => {})
-      // the socket is gone: a throw is only reported
-      return handle(ws, socket.who, () => close?.(ws, ...args))
+      // the socket is gone: a throw is only reported; then it leaves its rooms
+      const result = await handle(ws, socket.who, () => close?.(ws, ...args), socket.link)
+      await runAs(socket.who, () => closeSocket(socket.link)).catch((error: unknown) =>
+        reportError(error, 500),
+      )
+      return result
     },
   }
 }
