@@ -1,5 +1,17 @@
 # @temenosjs/broker-postgres
 
+## 1.3.0
+
+### Minor Changes
+
+- 72b1a9e: When Postgres restarts, the broker now logs it through the app's logger as JSON (`broker lost its connection to Postgres; reconnecting`, then `broker reconnected to Postgres` with `downMs`) instead of Bun's plain-text `bun:sql LISTEN ... failed, retrying` line. New optional `logger` setting of `postgresBroker()` and the `BrokerLog` type.
+
+### Patch Changes
+
+- Updated dependencies [96b9ee4]
+- Updated dependencies [72b1a9e]
+  - temenos@1.7.0
+
 ## 1.2.1
 
 ### Patch Changes
