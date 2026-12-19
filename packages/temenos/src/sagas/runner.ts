@@ -220,7 +220,7 @@ export function attachSaga(registry: Registry, definition: SagaDefinition): void
   }
   state.attached.add(definition)
   state.definitions.set(definition.name, definition)
-  definition.steps.forEach((step, index) => {
+  for (const step of definition.steps) {
     for (const [wait, failed] of [
       [step.waitFor, false],
       [step.failOn, true],
@@ -229,12 +229,12 @@ export function attachSaga(registry: Registry, definition: SagaDefinition): void
       addListener(
         registry,
         wait.event,
-        (payload) => received(registry, definition, index, wait, failed, payload),
+        (payload) => received(registry, definition, step, wait, failed, payload),
         { name: `saga:${definition.name}:${step.name}:${failed ? 'failed' : 'done'}` },
         wait,
       )
     }
-  })
+  }
   startSweeping(registry, state)
 }
 
@@ -252,8 +252,108 @@ function startSweeping(registry: Registry, state: SagaState): void {
   const work = new Promise((resolve) => setTimeout(resolve, 0))
     .then(() => registry.startQueue.catch(() => undefined))
     .then(() => sweep(registry))
+    .then(() => checkChanged(registry, state))
   events.inflight.add(work)
   void work.finally(() => events.inflight.delete(work))
+}
+
+/**
+ * Steps of a stored run, by name (ADR-135). A run stored before 1.7 has only positions: it is read
+ * the way 1.6 read it (the steps before its position ran), with the step it waits on taken from
+ * its log, which names it.
+ */
+export function tracked(record: SagaRecord, definition: SagaDefinition): SagaRecord {
+  if (record.ran) return record
+  const names = definition.steps.map((s) => s.name)
+  const results = Object.keys(record.results)
+  let stepName: string | null
+  let ran: string[]
+  if (record.status === 'compensating' || record.status === 'failed') {
+    stepName = names[record.step] ?? null
+    ran = names.slice(0, Math.max(0, record.step + 1))
+  } else if (record.status === 'waiting') {
+    stepName =
+      [...record.log].reverse().find((l) => l.outcome === 'waiting')?.step ??
+      names[record.step] ??
+      null
+    ran = [...results.filter((n) => n !== stepName), ...(stepName ? [stepName] : [])]
+  } else {
+    stepName = names[record.step] ?? null
+    ran = results
+  }
+  return { ...record, stepName, ran }
+}
+
+const positionOf = (definition: SagaDefinition, name: string | null | undefined) =>
+  name ? definition.steps.findIndex((s) => s.name === name) : -1
+
+/**
+ * The step to run after the ones in `ran`: the first step of the saga as it is now that comes
+ * after the last step that ran and has not run itself. A step added later is run when the saga
+ * gets to it; a step taken out is not.
+ */
+function nextStep(definition: SagaDefinition, ran: readonly string[]): number {
+  const done = new Set(ran)
+  let from = 0
+  for (let i = ran.length - 1; i >= 0; i--) {
+    const at = positionOf(definition, ran[i])
+    if (at >= 0) {
+      from = at + 1
+      break
+    }
+  }
+  for (let i = from; i < definition.steps.length; i++) {
+    if (!done.has((definition.steps[i] as StepDefinition).name)) return i
+  }
+  return definition.steps.length
+}
+
+/** The run at step `at` of the saga as it is now (past the end: no step, it is done). */
+const at = (definition: SagaDefinition, index: number) => ({
+  step: index,
+  stepName: definition.steps[index]?.name ?? null,
+})
+
+/** The run undoing its last step that ran (none: it is undone). */
+const undoingLast = (definition: SagaDefinition, ran: readonly string[]) => {
+  const last = ran.at(-1) ?? null
+  return { ran: [...ran], stepName: last, step: positionOf(definition, last) }
+}
+
+/**
+ * Runs of a saga whose steps changed while they were in flight (a deploy): says which, and moves
+ * on a run that waits for a step that is no longer there (it is undone, see `drive`).
+ */
+async function checkChanged(registry: Registry, state: SagaState): Promise<void> {
+  if (state.stopped) return
+  try {
+    const { store } = storeOf(registry)
+    for (const definition of state.definitions.values()) {
+      const names = new Set(definition.steps.map((s) => s.name))
+      const runs = await store.list({
+        name: definition.name,
+        status: ['running', 'waiting', 'compensating'],
+        limit: 1000,
+      })
+      for (const run of runs) {
+        const record = tracked(run, definition)
+        const current = record.status === 'compensating' ? [] : [record.stepName]
+        const missing = [...new Set([...current, ...(record.ran ?? [])])].filter(
+          (n): n is string => typeof n === 'string' && !names.has(n),
+        )
+        if (missing.length === 0) continue
+        registry.logger.warn(
+          `saga run started before its steps changed: ${missing.map((n) => `'${n}'`).join(', ')} ${missing.length === 1 ? 'is' : 'are'} no longer in saga '${definition.name}'`,
+          { saga: record.id, name: definition.name, status: record.status, missing },
+        )
+        if (record.status === 'waiting' && missing.includes(record.stepName as string)) {
+          void kick(registry, record.id)
+        }
+      }
+    }
+  } catch (error) {
+    registry.logger.error('could not check running sagas against their steps', { err: error })
+  }
 }
 
 function hookStop(registry: Registry, state: SagaState): void {
@@ -331,10 +431,11 @@ async function drive(registry: Registry, id: string): Promise<void> {
   const state = sagaStateOf(registry)
   const { store, durable } = storeOf(registry)
   for (let turn = 0; turn < 10_000 && !state.stopped; turn++) {
-    const record = await store.get(id)
-    if (!record || FINISHED.includes(record.status)) return
-    const definition = state.definitions.get(record.name)
+    const stored = await store.get(id)
+    if (!stored || FINISHED.includes(stored.status)) return
+    const definition = state.definitions.get(stored.name)
     if (!definition) return
+    const record = tracked(stored, definition)
     const now = Date.now()
     const wake = record.wakeAt?.getTime() ?? null
     if (
@@ -346,22 +447,60 @@ async function drive(registry: Registry, id: string): Promise<void> {
       return // another instance is running it
     const timedOut = record.deadline !== null && record.deadline.getTime() <= now
     if (record.status === 'waiting') {
-      if (!timedOut) return // its event moves it on
-      await save(store, record, undefined, (r) => compensation(r, r.step, 'timed out'))
+      if (positionOf(definition, record.stepName) < 0) {
+        // the step it waits on was taken out of the saga: its reply has nowhere to go
+        const reason = `step '${record.stepName}' was taken out of the saga while the run waited on it`
+        registry.logger
+          .child({ requestId: record.requestId ?? undefined })
+          .warn('saga run waits on a step that is no longer there; undoing it', {
+            saga: id,
+            name: definition.name,
+            step: record.stepName,
+          })
+        await save(store, record, undefined, (r) => compensation(definition, r, reason))
+        continue
+      }
+      if (!timedOut) {
+        // its event moves it on; its timeout, when nothing does (also after a restart)
+        if (record.deadline && !state.timers.has(id)) wakeAt(registry, id, record.deadline)
+        return
+      }
+      // its run finished (the work was asked for), so it is undone too
+      await save(store, record, undefined, (r) => compensation(definition, r, 'timed out'))
       continue
     }
     if (record.status === 'running' && timedOut) {
-      // the step being run had not finished: only the ones before it are undone
-      await save(store, record, undefined, (r) => compensation(r, r.step - 1, 'timed out'))
+      // the step being run had not finished: only the ones that ran are undone
+      await save(store, record, undefined, (r) => compensation(definition, r, 'timed out'))
       continue
     }
     if (record.leaseOwner === null && wake !== null && wake > now) {
       wakeAt(registry, id, new Date(wake)) // a retry, later
       return
     }
+    // the step to run, by name: where it is in the saga now, or the next one if it was taken out
+    let place: Partial<SagaRecord> = {}
+    if (record.status === 'running') {
+      const index = positionOf(definition, record.stepName)
+      if (index < 0 || index !== record.step) {
+        const next = index >= 0 ? index : nextStep(definition, record.ran ?? [])
+        if (index < 0 && record.stepName) {
+          registry.logger
+            .child({ requestId: record.requestId ?? undefined })
+            .warn('saga step is no longer in the saga; going on with the next one', {
+              saga: id,
+              name: definition.name,
+              step: record.stepName,
+              next: definition.steps[next]?.name ?? null,
+            })
+        }
+        place = { ...at(definition, next), ...(index < 0 ? { attempts: 0 } : {}) }
+      }
+    }
     let leased: SagaRecord
     try {
       leased = await save(store, record, undefined, () => ({
+        ...place,
         leaseOwner: state.owner,
         wakeAt: new Date(now + SAGAS.leaseMs),
       }))
@@ -369,11 +508,11 @@ async function drive(registry: Registry, id: string): Promise<void> {
       if (error instanceof LeaseLost) continue
       throw error
     }
-    if (leased.status === 'running' && leased.step >= definition.steps.length) {
+    if (leased.status === 'running' && leased.stepName === null) {
       await finish(registry, definition, store, durable, leased, 'done')
       return
     }
-    if (leased.status === 'compensating' && leased.step < 0) {
+    if (leased.status === 'compensating' && (leased.ran ?? []).length === 0) {
       await finish(registry, definition, store, durable, leased, 'undone')
       return
     }
@@ -385,11 +524,19 @@ async function drive(registry: Registry, id: string): Promise<void> {
   }
 }
 
-/** The saga undoing from step `from` down (steps without an undo are skipped). */
-function compensation(record: SagaRecord, from: number, reason: string): Partial<SagaRecord> {
+/**
+ * The saga undoing the steps in `ran`, last first (steps without an undo are skipped). The step
+ * that failed is not in it: only steps whose run finished are undone.
+ */
+function compensation(
+  definition: SagaDefinition,
+  record: SagaRecord,
+  reason: string,
+  ran: readonly string[] = record.ran ?? [],
+): Partial<SagaRecord> {
   return {
     status: 'compensating',
-    step: from,
+    ...undoingLast(definition, ran),
     attempts: 0,
     error: reason,
     leaseOwner: null,
@@ -429,7 +576,8 @@ async function save(
       fresh.leaseOwner !== base.leaseOwner
     )
       throw new LeaseLost(`saga ${base.id} was moved on by someone else`)
-    current = fresh
+    current =
+      fresh.ran || !base.ran ? fresh : { ...fresh, stepName: base.stepName ?? null, ran: base.ran }
   }
   throw new LeaseLost(`saga ${base.id} kept changing while it was saved`)
 }
@@ -516,9 +664,32 @@ async function runStep(
   leased: SagaRecord,
 ): Promise<void> {
   const undoing = leased.status === 'compensating'
-  const step = definition.steps[leased.step] as StepDefinition
+  const name = undoing ? (leased.ran ?? []).at(-1) : leased.stepName
+  const step = definition.steps.find((s) => s.name === name)
+  if (!step) {
+    // undoing a step that was taken out of the saga after it ran: its undo is gone
+    registry.logger
+      .child({ requestId: leased.requestId ?? undefined })
+      .error(
+        'saga step is no longer in the saga, so its undo cannot run: check what it did by hand',
+        { saga: leased.id, name: definition.name, step: name },
+      )
+    await save(store, leased, undefined, (r) => ({
+      ...undoingLast(definition, (r.ran ?? []).slice(0, -1)),
+      attempts: 0,
+      log: logged(r, {
+        step: name ?? '',
+        outcome: 'failed',
+        error: 'no longer in the saga: its undo did not run',
+      }),
+    }))
+    return
+  }
   if (undoing && !step.undo) {
-    await save(store, leased, undefined, (r) => ({ step: r.step - 1, attempts: 0 }))
+    await save(store, leased, undefined, (r) => ({
+      ...undoingLast(definition, (r.ran ?? []).slice(0, -1)),
+      attempts: 0,
+    }))
     return
   }
   // renew the lease while the step runs, so no other instance takes the saga over
@@ -564,7 +735,9 @@ async function runStep(
       : await step.run(input, ctx as never)
     await stopHeartbeat()
     const tx = durable ? openTransaction(registry) : undefined
-    return save(store, current, tx, (r) => (undoing ? undone(r, step) : advanced(r, step, value)))
+    return save(store, current, tx, (r) =>
+      undoing ? undone(definition, r, step) : advanced(definition, r, step, value),
+    )
   }
   const bound = () =>
     runBound(registry, { requestId: stepRequestId(leased), userId: leased.actor }, async () => {
@@ -586,19 +759,34 @@ async function runStep(
   }
 }
 
-function undone(record: SagaRecord, step: StepDefinition): Partial<SagaRecord> {
+function undone(
+  definition: SagaDefinition,
+  record: SagaRecord,
+  step: StepDefinition,
+): Partial<SagaRecord> {
+  const ran = [...(record.ran ?? [])]
+  const last = ran.lastIndexOf(step.name)
+  if (last >= 0) ran.splice(last, 1)
   return {
-    step: record.step - 1,
+    ...undoingLast(definition, ran),
     attempts: 0,
     log: logged(record, { step: step.name, outcome: 'undone' }),
   }
 }
 
 /** After a step's run: the next step, or a wait (unless its event already came). */
-function advanced(record: SagaRecord, step: StepDefinition, value: unknown): Partial<SagaRecord> {
+function advanced(
+  definition: SagaDefinition,
+  record: SagaRecord,
+  step: StepDefinition,
+  value: unknown,
+): Partial<SagaRecord> {
+  const before = record.ran ?? []
+  const ran = [...before, step.name]
   if (!step.waitFor) {
     return {
-      step: record.step + 1,
+      ...at(definition, nextStep(definition, ran)),
+      ran,
       attempts: 0,
       error: null,
       results: { ...record.results, [step.name]: JSON.parse(JSON.stringify(value ?? null)) },
@@ -608,9 +796,10 @@ function advanced(record: SagaRecord, step: StepDefinition, value: unknown): Par
   const early = record.received
   if (early && early.step === record.step) {
     return early.failed
-      ? { ...compensation(record, record.step - 1, early.reason), received: null }
+      ? { ...compensation(definition, record, early.reason, before), received: null }
       : {
-          step: record.step + 1,
+          ...at(definition, nextStep(definition, ran)),
+          ran,
           attempts: 0,
           error: null,
           received: null,
@@ -620,6 +809,7 @@ function advanced(record: SagaRecord, step: StepDefinition, value: unknown): Par
   }
   return {
     status: 'waiting',
+    ran,
     attempts: 0,
     error: null,
     leaseOwner: null,
@@ -661,7 +851,7 @@ async function failed(
   } else if (error instanceof SagaStepFailed || attempts > step.retries) {
     log.warn('saga step failed; undoing the saga', { ...fields, err: error })
     await save(store, record, undefined, (r) => ({
-      ...compensation(r, r.step - 1, `${step.name}: ${reason}`),
+      ...compensation(definition, r, `${step.name}: ${reason}`),
       log: logged(r, { step: step.name, outcome: 'failed', error: reason }),
     }))
     return
@@ -678,8 +868,11 @@ async function failed(
   wakeAt(registry, record.id, retryAt)
 }
 
-/** The saga ids of a running request: a step's work runs as request `saga:<id>:<step>`. */
-const SAGA_REQUEST = /(?:^|\.)saga:([A-Za-z0-9._-]+):(\d+)$/
+/**
+ * The saga ids of a running request: a step's work runs as request `saga:<id>:<step name>`. Runs
+ * started before 1.7 used the step's position (`saga:<id>:1`); replies to those still arrive.
+ */
+const SAGA_REQUEST = /(?:^|\.)saga:([A-Za-z0-9._-]+):([a-z][a-z0-9.-]*|\d+)$/
 
 /**
  * The request id a step runs under: the id of the request that started the saga, then
@@ -687,8 +880,8 @@ const SAGA_REQUEST = /(?:^|\.)saga:([A-Za-z0-9._-]+):(\d+)$/
  * one id (the `POST /orders` one) finds the whole flow in every service's log. Kept within the 128
  * characters an `x-request-id` may have, so calls to other services keep it too.
  */
-function stepRequestId(record: Pick<SagaRecord, 'id' | 'step' | 'requestId'>): string {
-  const own = `saga:${record.id}:${record.step}`
+function stepRequestId(record: Pick<SagaRecord, 'id' | 'step' | 'stepName' | 'requestId'>): string {
+  const own = `saga:${record.id}:${record.stepName ?? record.step}`
   // a saga started by another saga's step keeps the first request's id, not a chain of steps
   const origin = (record.requestId ?? '').replace(SAGA_REQUEST, '')
   const room = 128 - own.length - 1
@@ -699,7 +892,7 @@ function stepRequestId(record: Pick<SagaRecord, 'id' | 'step' | 'requestId'>): s
 async function received(
   registry: Registry,
   definition: SagaDefinition,
-  index: number,
+  step: StepDefinition,
   wait: WaitDefinition,
   failedOn: boolean,
   payload: unknown,
@@ -709,19 +902,28 @@ async function received(
   const correlated = SAGA_REQUEST.exec(requestId)
   const matches = (record: SagaRecord) =>
     !wait.match || (wait.match as (p: unknown, i: unknown) => boolean)(payload, record.input)
+  // the reply names its step; one from before 1.7 names a position, of the saga as it was then:
+  // it is this step when the run waits on this step (its log says so), or sits at that position
+  const forThisStep = (record: SagaRecord, named: string) =>
+    named === step.name ||
+    (/^\d+$/.test(named) &&
+      (record.stepName === step.name || definition.steps[Number(named)]?.name === step.name))
   let candidates: SagaRecord[]
-  if (correlated && Number(correlated[2]) === index) {
-    const record = await store.get(correlated[1] as string)
-    candidates = record && record.name === definition.name && matches(record) ? [record] : []
+  const found = correlated ? await store.get(correlated[1] as string) : undefined
+  const own = found && found.name === definition.name ? tracked(found, definition) : undefined
+  if (correlated && own && forThisStep(own, correlated[2] as string)) {
+    candidates = matches(own) ? [own] : []
   } else if (wait.match) {
     candidates = (
       await store.list({ name: definition.name, status: ['running', 'waiting'], limit: 1000 })
-    ).filter((r) => r.step === index && matches(r))
+    )
+      .map((r) => tracked(r, definition))
+      .filter((r) => r.stepName === step.name && matches(r))
   } else return
   const tx = durable ? openTransaction(registry) : undefined
   for (const candidate of candidates) {
-    if (!failedOn && (await lateReply(store, tx, definition, index, payload, candidate))) continue
-    const moved = await arrive(store, tx, definition, index, wait, failedOn, payload, candidate)
+    if (!failedOn && (await lateReply(store, tx, definition, step, payload, candidate))) continue
+    const moved = await arrive(store, tx, definition, step, wait, failedOn, payload, candidate)
     if (!moved) continue
     const id = candidate.id
     if (!onCommit(() => void kick(registry, id))) void kick(registry, id)
@@ -742,11 +944,10 @@ async function lateReply(
   store: SagaStore,
   tx: unknown,
   definition: SagaDefinition,
-  index: number,
+  step: StepDefinition,
   payload: unknown,
   first: SagaRecord,
 ): Promise<boolean> {
-  const step = definition.steps[index] as StepDefinition
   let record: SagaRecord | undefined = first
   let undid = false
   for (let attempt = 0; attempt < 10 && record; attempt++) {
@@ -758,7 +959,7 @@ async function lateReply(
     // its result is known: a reply that came in time, or a late one already taken care of
     if (Object.hasOwn(record.results, step.name)) return true
     const result = JSON.parse(JSON.stringify(payload ?? null))
-    if (record.status === 'compensating' && record.step > index) {
+    if (record.status === 'compensating' && (record.ran ?? []).includes(step.name)) {
       // the undos have not reached this step yet: it is undone with this result when they do
       const next = {
         ...record,
@@ -767,7 +968,7 @@ async function lateReply(
         updatedAt: new Date(),
       }
       if (await store.update(tx, next, record.version)) return true
-      record = await store.get(record.id)
+      record = await reread(store, record.id, definition)
       continue
     }
     if (step.undo && !undid) {
@@ -793,7 +994,7 @@ async function lateReply(
     }
     if (await store.update(tx, next, record.version)) return true
     // changed meanwhile (an undo of its own finished): record it on the saga as it is now
-    record = await store.get(record.id)
+    record = await reread(store, record.id, definition)
   }
   return true
 }
@@ -802,34 +1003,40 @@ async function arrive(
   store: SagaStore,
   tx: unknown,
   definition: SagaDefinition,
-  index: number,
+  step: StepDefinition,
   wait: WaitDefinition,
   failedOn: boolean,
   payload: unknown,
   first: SagaRecord,
 ): Promise<boolean> {
-  const step = definition.steps[index] as StepDefinition
   const reason = failedOn
     ? refusalReason(step.name, wait, payload, first.input)
     : `${step.name}: ${wait.event.name} arrived`
   let record: SagaRecord | undefined = first
   for (let attempt = 0; attempt < 10 && record; attempt++) {
-    if (record.step !== index || (record.status !== 'running' && record.status !== 'waiting'))
+    if (
+      record.stepName !== step.name ||
+      (record.status !== 'running' && record.status !== 'waiting')
+    )
       return false
     let patch: Partial<SagaRecord>
     if (record.status === 'running') {
       // its run has not finished yet: the runner takes the event when it does
-      if (record.received?.step === index) return false
-      patch = { received: { step: index, failed: failedOn, reason, payload } }
+      if (record.received?.step === record.step) return false
+      patch = { received: { step: record.step, failed: failedOn, reason, payload } }
     } else if (failedOn) {
+      // the work was refused, so this step is not undone: only the ones before it
+      const ran = [...(record.ran ?? [])]
+      const own = ran.lastIndexOf(step.name)
+      if (own >= 0) ran.splice(own, 1)
       patch = {
-        ...compensation(record, index - 1, reason),
+        ...compensation(definition, record, reason, ran),
         log: logged(record, { step: step.name, outcome: 'failed', error: reason }),
       }
     } else {
       patch = {
         status: 'running',
-        step: index + 1,
+        ...at(definition, nextStep(definition, record.ran ?? [step.name])),
         attempts: 0,
         results: { ...record.results, [step.name]: payload },
         leaseOwner: null,
@@ -839,7 +1046,16 @@ async function arrive(
     }
     const next = { ...record, ...patch, version: record.version + 1, updatedAt: new Date() }
     if (await store.update(tx, next, record.version)) return record.status === 'waiting'
-    record = await store.get(record.id)
+    record = await reread(store, record.id, definition)
   }
   return false
+}
+
+async function reread(
+  store: SagaStore,
+  id: string,
+  definition: SagaDefinition,
+): Promise<SagaRecord | undefined> {
+  const record = await store.get(id)
+  return record ? tracked(record, definition) : undefined
 }

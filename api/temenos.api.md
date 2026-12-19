@@ -2206,6 +2206,7 @@ export interface SagaRecord {
     readonly leaseOwner: string | null;
     readonly log: readonly SagaLogEntry[];
     readonly name: string;
+    readonly ran?: readonly string[];
     readonly received: {
         readonly step: number;
         readonly failed: boolean;
@@ -2216,6 +2217,7 @@ export interface SagaRecord {
     readonly results: Readonly<Record<string, unknown>>;
     readonly status: SagaStatus;
     readonly step: number;
+    readonly stepName?: string | null;
     readonly tenantId: string | null;
     readonly updatedAt: Date;
     readonly version: number;

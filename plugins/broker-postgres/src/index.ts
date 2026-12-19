@@ -2,7 +2,12 @@ import { SQL } from 'bun'
 import { Broker, definePlugin, t } from 'temenos'
 import { type PostgresBroker, postgresBroker } from './broker'
 
-export { type PostgresBroker, type PostgresBrokerSettings, postgresBroker } from './broker'
+export {
+  type BrokerLog,
+  type PostgresBroker,
+  type PostgresBrokerSettings,
+  postgresBroker,
+} from './broker'
 
 /** Options of `brokerPostgres()`. */
 export interface BrokerPostgresOptions {
@@ -52,13 +57,20 @@ export const brokerPostgres = definePlugin({
     leaseSeconds: t.Number({ default: 60, minimum: 1 }),
     retentionDays: t.Number({ default: 7, minimum: 1 }),
   }),
-  setup: ({ provide, options, app }) => {
-    const sql = new SQL({ url: options.url, max: options.max })
-    const broker = postgresBroker(sql, {
+  setup: ({ provide, options, app, logger }) => {
+    let broker: PostgresBroker | undefined
+    const sql = new SQL({
+      url: options.url,
+      max: options.max,
+      // a connection that drops (Postgres restarted): said once, as JSON, until it is back
+      onclose: (error) => broker?.connectionClosed(error),
+    })
+    broker = postgresBroker(sql, {
       schema: options.schema,
       pollMs: options.pollMs,
       leaseSeconds: options.leaseSeconds,
       retentionDays: options.retentionDays,
+      logger,
     })
     booted.set(app, { sql, broker })
     provide(Broker, broker)

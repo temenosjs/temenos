@@ -320,7 +320,7 @@ describe('onDone, onUndone and the request id', () => {
     })
     const { id } = (await response.json()) as { id: string }
     await until(async () => (await status(test, id)).status === 'done')
-    expect(ids).toEqual([`order-42.saga:${id}:0`, `order-42.saga:${id}:1`])
+    expect(ids).toEqual([`order-42.saga:${id}:check-member`, `order-42.saga:${id}:open-loan`])
   })
 })
 
@@ -499,6 +499,205 @@ describe('steps that wait for an event', () => {
       bookId: 'b-1',
       copyId: 'c-9',
     })
+  })
+})
+
+describe('steps changed while a run is in flight (a deploy)', () => {
+  // the first version of the saga runs, then the app is deployed with other steps: the same
+  // store, a new app. Each test acts out that deploy with two apps sharing one saga store.
+  const v1 = (calls: string[], timeout?: string) =>
+    defineSaga('borrow-book', { input: Input, ...(timeout ? { timeout: timeout as '1s' } : {}) })
+      .step('check-member', {
+        run: () => calls.push('check'),
+        undo: () => calls.push('undo check'),
+      })
+      .step('reserve-copy', {
+        run: ({ bookId }) => send(ReserveCopy, { bookId }),
+        waitFor: CopyReserved,
+        failOn: CopyUnavailable,
+        undo: (_input, copy) => calls.push(`release ${copy?.copyId ?? 'nothing'}`),
+      })
+      .step('open-loan', {
+        run: (_input, ctx) => {
+          calls.push(`open with ${ctx.results['reserve-copy'].copyId}`)
+          return { loanId: 'l-1' }
+        },
+      })
+
+  /** The deployed app: answers the copies reply under the request id it is given. */
+  const deployed = (
+    store: SagaStore,
+    saga: ReturnType<typeof defineSaga>,
+    reply: 'reserved' | 'unavailable' = 'reserved',
+  ) =>
+    start(
+      serve(saga, (app) => {
+        app.use(sagaDb(store)())
+        app.post('/reply', () => {
+          if (reply === 'reserved') emit(CopyReserved, { bookId: 'b-1', copyId: 'copy-9' })
+          else emit(CopyUnavailable, { bookId: 'b-1' })
+          return 'ok'
+        })
+      }),
+    )
+  const replyAs = (test: ReturnType<typeof start>, requestId: string) =>
+    test.request('/reply', { method: 'POST', headers: { 'x-request-id': requestId } })
+
+  /** Starts a run on v1 and leaves it waiting for reserve-copy's reply. */
+  async function inFlight(store: SagaStore, calls: string[], timeout?: string) {
+    const old = start(serve(v1(calls, timeout), (app) => app.use(sagaDb(store)())))
+    const id = await run(old)
+    await until(async () => (await store.get(id))?.status === 'waiting')
+    await old.stop()
+    return id
+  }
+
+  it('takes the reply of a step whose position moved, and goes on by name', async () => {
+    const store = memorySagaStore()
+    const calls: string[] = []
+    const id = await inFlight(store, calls)
+    // v2: check-member is gone, so reserve-copy moved from position 1 to 0
+    const v2 = defineSaga('borrow-book', { input: Input })
+      .step('reserve-copy', {
+        run: ({ bookId }) => send(ReserveCopy, { bookId }),
+        waitFor: CopyReserved,
+        undo: () => calls.push('release'),
+      })
+      .step('open-loan', {
+        run: (_input, ctx) => {
+          calls.push(`open with ${ctx.results['reserve-copy'].copyId}`)
+          return { loanId: 'l-1' }
+        },
+      })
+    const test = deployed(store, v2)
+    await test.ready()
+    await replyAs(test, `order-1.saga:${id}:reserve-copy`)
+    await test.events.flush()
+    await until(async () => (await store.get(id))?.status === 'done')
+    expect(calls).toEqual(['check', 'open with copy-9'])
+  })
+
+  it('takes a reply that names a position (a run from before 1.7) after the steps moved', async () => {
+    const store = memorySagaStore()
+    const calls: string[] = []
+    // stored by 1.6: positions only, waiting at position 1 (reserve-copy, its log says)
+    await store.insert(undefined, {
+      id: 'saga-1',
+      name: 'borrow-book',
+      status: 'waiting',
+      step: 1,
+      input: { memberId: 'm-1', bookId: 'b-1' },
+      results: { 'check-member': 1 },
+      attempts: 0,
+      error: null,
+      deadline: null,
+      wakeAt: null,
+      leaseOwner: null,
+      version: 4,
+      requestId: 'order-1',
+      actor: null,
+      tenantId: null,
+      received: null,
+      log: [
+        { step: 'check-member', outcome: 'done', at: new Date().toISOString() },
+        { step: 'reserve-copy', outcome: 'waiting', at: new Date().toISOString() },
+      ],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    })
+    const v2 = defineSaga('borrow-book', { input: Input })
+      .step('reserve-copy', {
+        run: () => calls.push('asked again'),
+        waitFor: CopyReserved,
+        undo: () => calls.push('release'),
+      })
+      .step('open-loan', { run: () => calls.push('open') })
+    const test = deployed(store, v2)
+    await test.ready()
+    await replyAs(test, 'order-1.saga:saga-1:1')
+    await test.events.flush()
+    await until(async () => (await store.get('saga-1'))?.status === 'done')
+    expect(calls).toEqual(['open'])
+  })
+
+  it('undoes only the steps that ran when it times out after steps were added', async () => {
+    const store = memorySagaStore()
+    const calls: string[] = []
+    const id = await inFlight(store, calls, '300ms')
+    await Bun.sleep(350) // the deploy took longer than the timeout
+    // v2 adds charge before reserve-copy: this run never charged, so it must not refund
+    const v2 = defineSaga('borrow-book', { input: Input, timeout: '300ms' })
+      .step('check-member', {
+        run: () => calls.push('check'),
+        undo: () => calls.push('undo check'),
+      })
+      .step('charge', { run: () => calls.push('charge'), undo: () => calls.push('refund') })
+      .step('reserve-copy', {
+        run: ({ bookId }) => send(ReserveCopy, { bookId }),
+        waitFor: CopyReserved,
+        undo: (_input, copy) => calls.push(`release ${copy?.copyId ?? 'nothing'}`),
+      })
+      .step('open-loan', { run: () => calls.push('open') })
+    const test = deployed(store, v2)
+    await test.ready()
+    await until(async () => (await store.get(id))?.status === 'compensated')
+    expect(calls).toEqual(['check', 'release nothing', 'undo check'])
+  })
+
+  it('undoes a run that waits on a step taken out of the saga, and says so', async () => {
+    const store = memorySagaStore()
+    const calls: string[] = []
+    const id = await inFlight(store, calls)
+    // v2: reserve-copy is gone; its reply can never be taken
+    const v2 = defineSaga('borrow-book', { input: Input })
+      .step('check-member', {
+        run: () => calls.push('check'),
+        undo: () => calls.push('undo check'),
+      })
+      .step('open-loan', { run: () => calls.push('open') })
+    const test = deployed(store, v2)
+    await test.ready()
+    await until(async () => (await store.get(id))?.status === 'compensated')
+    // check-member is undone; reserve-copy's undo is gone, which the log says
+    expect(calls).toEqual(['check', 'undo check'])
+    const record = await store.get(id)
+    expect(record?.error).toMatch(/reserve-copy' was taken out of the saga/)
+    expect(record?.log.map((l) => `${l.step}:${l.outcome}`)).toContain('reserve-copy:failed')
+  })
+
+  it('goes on with the next step when the step it was about to run was taken out', async () => {
+    const store = memorySagaStore()
+    const calls: string[] = []
+    await store.insert(undefined, {
+      id: 'saga-2',
+      name: 'borrow-book',
+      status: 'running',
+      step: 1,
+      stepName: 'notify',
+      ran: ['check-member'],
+      input: { memberId: 'm-1', bookId: 'b-1' },
+      results: { 'check-member': 1 },
+      attempts: 2,
+      error: 'mail down',
+      deadline: null,
+      wakeAt: new Date(Date.now() - 1000),
+      leaseOwner: null,
+      version: 4,
+      requestId: 'order-2',
+      actor: null,
+      tenantId: null,
+      received: null,
+      log: [],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    })
+    const v2 = defineSaga('borrow-book', { input: Input })
+      .step('check-member', { run: () => calls.push('check again') })
+      .step('open-loan', { run: () => calls.push('open') })
+    const test = deployed(store, v2)
+    await test.ready()
+    await until(async () => (await store.get('saga-2'))?.status === 'done')
+    expect(calls).toEqual(['open'])
   })
 })
 

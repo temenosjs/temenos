@@ -329,6 +329,8 @@ export function defineSaga<const Schema extends TSchema>(
         name,
         status: 'running',
         step: 0,
+        stepName: (definition.steps[0] as StepDefinition).name,
+        ran: [],
         input: data,
         results: {},
         attempts: 0,

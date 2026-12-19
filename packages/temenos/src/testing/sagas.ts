@@ -96,7 +96,7 @@ export async function runSaga<Input>(
       if (Date.now() > until) break
       await sleep(5)
     }
-    const step = record ? definition.steps[record.step]?.name : undefined
+    const step = record ? (record.stepName ?? definition.steps[record.step]?.name) : undefined
     throw new Error(
       `runSaga(${definition.name}): not finished after ${limit} ms; it is ${record?.status ?? 'missing'}${step ? ` at step '${step}'` : ''}${record?.status === 'waiting' ? ' (its event never came: is the service that sends it running, and did you pass settle?)' : ''}.`,
     )

@@ -183,7 +183,9 @@ async function planModule(
       `Add your columns in ${relative(ctx.cwd, paths.schema)}, then create the table in the database.`,
     )
     plan.notes.push(
-      `${relative(ctx.cwd, paths.routes)}: list and view need a login, create, update and delete the admin role. Change access to the rule you need.`,
+      values.auth === 'yes'
+        ? `${relative(ctx.cwd, paths.routes)}: list and view need a login, create, update and delete the admin role. Change access to the rule you need.`
+        : `${relative(ctx.cwd, paths.routes)}: every route is public (this app has no login). After 'tmn add jwt' (or another auth plugin), change access to the rule you need.`,
     )
   } else {
     // A Drizzle app finds its tables through src/database/schema.ts, which exports tables only (a

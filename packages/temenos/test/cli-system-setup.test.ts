@@ -106,6 +106,8 @@ describe('tmn gen service', () => {
   it('wires the broker, the messaging tables, the contracts package, .env and .env.test', async () => {
     const r = await json(system, 'gen', 'service', 'loans', '--auth', 'none', '--yes')
     expect(r.ok).toBe(true)
+    // the same command tmn new system gives: tmn comes with the system's packages
+    expect((r.data.nextSteps as string[]).at(-1)).toBe('bunx tmn dev --all')
     const dir = join(system, 'services/loans')
     const app = await read(dir, 'src/app.ts')
     expect(app).toContain('brokerPostgres({ url: env.BROKER_DATABASE_URL })')

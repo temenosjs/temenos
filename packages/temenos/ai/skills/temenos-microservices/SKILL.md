@@ -24,11 +24,11 @@ service. Say so before splitting.
 | The user wants… | Do |
 |---|---|
 | A new system | `bunx temenos new system <folder>` (`--broker nats` for NATS; `--db-port` when 5432 is taken, else it picks the next free port), then `docker compose up -d` for its development Postgres and `bun install` |
-| A new service | `bunx tmn gen service <name>` (same flags as `tmn new`; it adds the broker, the outbox/inbox/saga tables and the contracts package, with the system's Postgres port), then `bun install`; `tmn dev --all` writes and applies its first migration |
+| A new service | `bunx tmn gen service <name>` (same flags as `tmn new`; it adds the broker, the outbox/inbox/saga tables and the contracts package, with the system's Postgres port), then `bun install`; `bunx tmn dev --all` writes and applies its first migration |
 | Data another service owns | `service<App>('<name>')` from `temenos/services`, with `import type { App }` from that service's package; an `internal: true` route on the other side if only services may call it |
 | To tell other services something happened | an `event(...)` with `{ version: 1 }` in `packages/contracts`, `emit` it inside the `transaction()` that writes the data, `on(...)` in each reacting service |
 | To ask one service to do something, without waiting | a `command(...)` with `{ owner, version: 1 }` in `packages/contracts`, `send(...)` from anywhere, one `handle(...)` in the owner |
-| Work across services that must be undone if a later part fails | a saga: `defineSaga(...).step(...)`, `.use(Saga)`, `Saga.start(input)`; `.onDone((input, results) => ...)` / `.onUndone((input, reason) => ...)` to mark the result (never a no-op step's undo); `failOn: { event, reason: (data) => ... }` words a refusal |
+| Work across services that must be undone if a later part fails | a saga: `defineSaga(...).step(...)`, `.use(Saga)`, `Saga.start(input)`; `.onDone((input, results) => ...)` / `.onUndone((input, reason) => ...)` to mark the result (never a no-op step's undo); `failOn: { event, reason: (data) => ... }` words a refusal. Runs track steps by name: adding or removing a step is safe while runs are in flight, renaming one is not |
 | A local copy of another service's data | `readModel('<name>', { reset }).from(Event, upsert)`; `tmn replay <name> --yes` rebuilds it |
 | To move a module of an app into its own service | `tmn extract <module> --check`, fix what it lists, then `tmn extract <module>`; follow `EXTRACTED.md` |
 | One public entry point | a `gateway` service with `gateway({ routes })` from `@temenosjs/gateway` |
