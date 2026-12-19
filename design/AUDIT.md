@@ -25,7 +25,7 @@ Not covered: load behaviour beyond `design/BENCHMARKS.md`, a third-party penetra
 | O6 | Low | ~~`bun audit` not in CI~~ fixed 2026-12-14: CI and release run `bun audit --production` (fails on any advisory in a runtime dependency) and a full `bun audit` that is reported only. Was: `bun audit`: 2 advisories, both in development tools (drizzle-kit's `esbuild` dev server; the Prisma CLI's `effect`). Neither is in a runtime path of `temenos` or the plugins. | Re-check at each release; add `bun audit` to CI as a warning. |
 | O7 | Low | ~~Silent skips~~ fixed 2026-12-14: `scripts/require-services.ts` (test preload) fails the run when `REQUIRE_SERVICES=1` (set in CI and release) and a `docker-compose.yml` service does not answer. Was: Tests skip with a warning when a service is down, so a missing service looks like a pass. | An environment switch (`REQUIRE_SERVICES=1`, set in CI) that turns a skip into a failure. |
 | O8 | Info | Throughput of a database-backed GET is 76–85% of a hand-written equivalent (`design/BENCHMARKS.md`); about 19% of CPU is Temenos's layers. | Nothing actionable found; re-measure before 1.0. |
-| O9 | Info | Pre-release: no published version, no users, API not frozen, one of two agent evaluations done, hosted database services (Neon, Supabase, PlanetScale, Turso) not tested. | Phase 8. |
+| O9 | Info | Pre-release: no published version, no users, API not frozen, one of two agent evaluations done, hosted database services: Neon tested in CI on every run since 2026-12-19 (PR 84); Supabase, PlanetScale and Turso run once their secrets are set. | Phase 8. |
 
 ## Against the Elysia best-practice page
 
