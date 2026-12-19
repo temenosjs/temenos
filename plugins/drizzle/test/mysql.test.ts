@@ -18,7 +18,8 @@ afterAll(async () => {
     await pool.query('set foreign_key_checks = 0')
     await pool.query('drop table if exists my_loans, my_members, my_outbox, my_files')
   }
-  await pool.end()
+  // the pool is not ended here: it is shared through fixtures/mysql.ts by every MySQL test file in the
+  // process, and ending it made the files that ran after this one skip their MySQL tests
 })
 
 const providerOf = async () => {
