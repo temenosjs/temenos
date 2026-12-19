@@ -337,6 +337,33 @@ describe('tmn gen job | event | error | guard', () => {
   })
 })
 
+describe('tmn gen socket', () => {
+  it('a new live room: schema with the channel, the socket route, its test, registered in app.ts', async () => {
+    const d = await ok('socket', 'book-club')
+    expect(d.created.sort()).toEqual([
+      'src/modules/book-club/book-club.schema.ts',
+      'src/modules/book-club/book-club.socket.test.ts',
+      'src/modules/book-club/book-club.socket.ts',
+    ])
+    expect(d.changed).toEqual(['src/app.ts'])
+    expect(await read(dir, 'src/app.ts')).toContain('.use(bookClubSocket)')
+    const socket = await read(dir, 'src/modules/book-club/book-club.socket.ts')
+    expect(socket).toContain(".ws('/:room/live', {")
+    expect(socket).toContain('presence: true')
+    expect(socket).not.toContain('{{')
+    expect(d.notes.join(' ')).toContain("connectSocket('/book-club/<room>/live')")
+  })
+
+  it('adds to a module that exists; refuses a second socket of the same name', async () => {
+    const d = await ok('socket', 'loans')
+    expect(d.changed.sort()).toEqual(['src/app.ts', 'src/modules/loans/loans.schema.ts'])
+    expect(await read(dir, 'src/modules/loans/loans.schema.ts')).toContain(
+      "export const loansMessages = defineChannel(",
+    )
+    expect((await error('socket', 'loans')).code).toBe('EXISTS')
+  })
+})
+
 // ---- the generated code, type-checked and run ---------------------------------------------------------------
 
 describe('what the generators write compiles and passes', () => {
@@ -356,6 +383,7 @@ describe('what the generators write compiles and passes', () => {
     await run('error', 'LIMIT_REACHED', '--module', 'loans', '--status', '409')
     await run('error', 'LATE', '--module', 'loans')
     await run('guard', 'owns-loan')
+    await run('socket', 'book-club')
     if (resource) await run('resource', 'books')
     return app
   }
@@ -369,7 +397,7 @@ describe('what the generators write compiles and passes', () => {
     const checked = await typecheck(app)
     expect(checked.text.trim()).toBe('')
     const tests = await exec(['bun', 'test'], app)
-    expect(tests.text).toMatch(/\b4 pass/)
+    expect(tests.text).toMatch(/\b6 pass/)
     expect(tests.code).toBe(0)
   }, 90_000)
 
@@ -389,7 +417,7 @@ describe('what the generators write compiles and passes', () => {
     expect(checked.text.trim()).toBe('')
     if (databaseReachable) {
       const tests = await exec(['bun', 'test'], app, { DATABASE_URL })
-      expect(tests.text).toMatch(/\b5 pass/)
+      expect(tests.text).toMatch(/\b7 pass/)
       expect(tests.code).toBe(0)
     }
   }, 90_000)
