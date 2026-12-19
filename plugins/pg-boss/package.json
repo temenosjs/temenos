@@ -1,6 +1,6 @@
 {
   "name": "@temenosjs/pg-boss",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Postgres job queue (pg-boss) provider for Temenos",
   "keywords": [
     "temenos",
@@ -39,7 +39,7 @@
     "pg-boss": "^12.40.1"
   },
   "peerDependencies": {
-    "temenos": "^1.6.0",
+    "temenos": "^1.8.0",
     "elysia": "^1.4"
   },
   "sideEffects": false,

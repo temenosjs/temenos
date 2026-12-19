@@ -47,7 +47,7 @@
     },
     "packages/temenos": {
       "name": "temenos",
-      "version": "1.7.0",
+      "version": "1.8.0",
       "bin": {
         "tmn": "./dist/cli/bin.js",
         "temenos": "./dist/cli/bin.js",
@@ -152,7 +152,7 @@
     },
     "plugins/bullmq": {
       "name": "@temenosjs/bullmq",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "dependencies": {
         "bullmq": "^6.7.11",
         "ioredis": "^6.1.1",
@@ -163,7 +163,7 @@
       },
       "peerDependencies": {
         "elysia": "^1.4",
-        "temenos": "^1.6.0",
+        "temenos": "^1.8.0",
       },
     },
     "plugins/cloudflare-kv": {
@@ -396,7 +396,7 @@
     },
     "plugins/pg-boss": {
       "name": "@temenosjs/pg-boss",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "dependencies": {
         "pg-boss": "^12.40.1",
       },
@@ -406,7 +406,7 @@
       },
       "peerDependencies": {
         "elysia": "^1.4",
-        "temenos": "^1.6.0",
+        "temenos": "^1.8.0",
       },
     },
     "plugins/prisma": {
@@ -427,7 +427,7 @@
     },
     "plugins/rabbitmq": {
       "name": "@temenosjs/rabbitmq",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "devDependencies": {
         "amqplib": "^2.4.4",
         "elysia": "^1.4.32",
@@ -436,7 +436,7 @@
       "peerDependencies": {
         "amqplib": ">=0.10",
         "elysia": "^1.4",
-        "temenos": "^1.6.0",
+        "temenos": "^1.8.0",
       },
     },
     "plugins/razorpay": {
@@ -453,14 +453,14 @@
     },
     "plugins/redis": {
       "name": "@temenosjs/redis",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "devDependencies": {
         "elysia": "^1.4.32",
         "temenos": "workspace:*",
       },
       "peerDependencies": {
         "elysia": "^1.4",
-        "temenos": "^1.4.0",
+        "temenos": "^1.8.0",
       },
     },
     "plugins/resend": {
@@ -519,7 +519,7 @@
     },
     "plugins/sqs": {
       "name": "@temenosjs/sqs",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "devDependencies": {
         "@aws-sdk/client-sqs": "^3.1189.0",
         "elysia": "^1.4.32",
@@ -528,7 +528,7 @@
       "peerDependencies": {
         "@aws-sdk/client-sqs": "^3",
         "elysia": "^1.4",
-        "temenos": "^1.6.0",
+        "temenos": "^1.8.0",
       },
     },
     "plugins/stripe": {

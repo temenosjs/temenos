@@ -1,5 +1,13 @@
 # temenos
 
+## 1.8.0
+
+### Minor Changes
+
+- a7f70de: `job(name, handler, { onFailure })` runs once when a job's last try fails, with the payload and the error, in the job's tenant (ADR-137). Queue plugins now tell the handler which try it runs (`{ attempt }`); `t.queue.run(job, { attempt })` runs recorded jobs as that try. `tmn openapi --out` (and every `tmn` command that loads the app) no longer cuts off a large answer such as a 1 MB OpenAPI document.
+- beb88ce: WebSocket apps made simple (ADR-136): rooms (`realtime.join`/`leave`, `publish(..., { to: { room } })`, `skipSender`), who is online (`presence: true`, `realtime.online(room)`), sockets catch up on reconnect (`?lastEventId=`), a value returned from `open` is sent, a dependency-free browser client (`connectSocket` from `temenos/client`), `t.socket()` in tests, and `tmn gen socket <name>`.
+- 9af7b64: WebSockets at scale (ADR-138): channel messages reach sockets through Bun's native topics (one subscription per instance and channel instead of one per socket; at saturation p99 delivery went from seconds to about 100 ms); a socket with more than 1 MB waiting for a client that stopped reading is closed instead of growing server memory (500 stalled sockets took an instance to 8.3 GB before); a socket message larger than `bodyLimit` (1 MB by default, was 16 MB) closes the socket with 1009; an SSE client resuming with `Last-Event-ID` no longer gets a message twice when Redis delivers it live after the replay. New `ops/load/k6-ws.js`.
+
 ## 1.7.0
 
 ### Minor Changes

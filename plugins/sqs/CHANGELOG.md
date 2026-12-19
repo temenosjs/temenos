@@ -1,5 +1,18 @@
 # @temenosjs/sqs
 
+## 1.2.0
+
+### Minor Changes
+
+- a7f70de: `job(name, handler, { onFailure })` runs once when a job's last try fails, with the payload and the error, in the job's tenant (ADR-137). Queue plugins now tell the handler which try it runs (`{ attempt }`); `t.queue.run(job, { attempt })` runs recorded jobs as that try. `tmn openapi --out` (and every `tmn` command that loads the app) no longer cuts off a large answer such as a 1 MB OpenAPI document.
+
+### Patch Changes
+
+- Updated dependencies [a7f70de]
+- Updated dependencies [beb88ce]
+- Updated dependencies [9af7b64]
+  - temenos@1.8.0
+
 ## 1.1.0
 
 ### Minor Changes
