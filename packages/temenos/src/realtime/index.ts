@@ -114,6 +114,18 @@ export async function listenChannel(
   })
 }
 
+/**
+ * Hands every message of the channel to `deliver`, whoever it is for: used once per channel and
+ * instance by WebSocket routes, which let the server sort messages by topic (ADR-136).
+ */
+export async function forwardChannel(
+  channel: ChannelDefinition,
+  deliver: (message: RealtimeMessage) => void,
+): Promise<() => void | Promise<void>> {
+  const { provider } = providerOf('stream')
+  return provider.subscribe(channel.name, deliver)
+}
+
 /** Ends every open stream of the app, so a shutdown does not wait for browsers to leave. */
 export function closeStreams(registry: Registry): void {
   for (const stream of [...(openStreams.get(registry) ?? [])]) stream.close()
@@ -198,8 +210,11 @@ export const realtime = {
     // subscribe before answering, so nothing sent right after the browser connects is missed
     let pending: RealtimeMessage[] = []
     let sink: ((text: string) => void) | undefined
+    /** Ids sent from the replay: with Redis the same message can still arrive live just after. */
+    let replayed: Set<string> | undefined
     const unsubscribe = await provider.subscribe(channel.name, (message) => {
       if (!allowed(message)) return
+      if (replayed?.delete(message.id)) return
       if (sink) sink(frame(message))
       else pending.push(message)
     })
@@ -220,6 +235,7 @@ export const realtime = {
       if (at >= 0) {
         const live = new Set(pending.map((message) => message.id))
         const missed = kept.slice(at + 1).filter((m) => allowed(m) && !live.has(m.id))
+        if (missed.length > 0) replayed = new Set(missed.map((m) => m.id))
         pending = [...missed, ...pending]
       }
     }

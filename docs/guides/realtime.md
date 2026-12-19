@@ -136,6 +136,13 @@ socket.onopen = () => socket.send(JSON.stringify({ type: 'return', loanId: 'L1' 
 - **Channels.** `channels: [loanUpdates]` sends the channel's messages to the socket as
   `{ event, id, data }`, for this user and tenant only, like a stream. With `@temenosjs/redis`
   they come from every instance. There is no replay on a socket: refetch when it reconnects.
+  Each instance subscribes to a channel once, and Bun sends each message to every socket it is
+  for in native code, so thousands of sockets per instance are fine.
+- **Slow readers** are cut off: a socket with more than 1 MB waiting to be sent (a phone that lost
+  signal, a frozen tab) is closed, so it cannot fill the server's memory. The client reconnects
+  and refetches.
+- **Message size.** A message larger than the app's `bodyLimit` (1 MB by default) closes the
+  socket with code 1009, the same limit as a request body.
 - **Shutdown** closes open sockets with code 1001 first.
 - Keep socket routes in a module without `errors`: a module's `errors` describe its HTTP answers
   and would narrow the type of what `ws.send` accepts. Throwing those errors works anywhere.

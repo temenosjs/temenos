@@ -7,6 +7,7 @@ import {
   defineChannel,
   definePlugin,
   errors,
+  Realtime,
   realtime,
   routes,
   t,
@@ -76,6 +77,27 @@ function library() {
           await realtime.publish(loanUpdates, { loanId: params.id, status: 'overdue' })
           return { ok: true }
         }),
+    )
+    .use(
+      routes('/test').post(
+        '/publish',
+        async ({ body }) => {
+          await realtime.publish(
+            loanUpdates,
+            { loanId: body.loanId, status: 'sent' },
+            body.to ? { to: body.to } : {},
+          )
+          return { ok: true }
+        },
+        {
+          body: t.Object({
+            loanId: t.String(),
+            to: t.Optional(
+              t.Object({ userId: t.Optional(t.String()), tenantId: t.Optional(t.String()) }),
+            ),
+          }),
+        },
+      ),
     )
     .use(
       routes('/catalog', { public: true }).ws('/browse', {
@@ -273,6 +295,105 @@ describe('WebSocket routes: realtime channels', () => {
     expect(bobEvents.map((e) => e.data.loanId)).toEqual(['L2'])
     ada.close()
     bob.close()
+  })
+})
+
+describe('WebSocket routes: realtime at scale (ADR-136)', () => {
+  it('a message for a user and/or tenant reaches only the sockets it is for', async () => {
+    const { port } = library()
+    const sockets = {
+      adaT1: connect(port, '/loans/live', { 'x-member': 'ada', 'x-tenant': 't1' }),
+      adaT2: connect(port, '/loans/live', { 'x-member': 'ada', 'x-tenant': 't2' }),
+      bobT1: connect(port, '/loans/live', { 'x-member': 'bob', 'x-tenant': 't1' }),
+      bob: connect(port, '/loans/live', { 'x-member': 'bob' }),
+    }
+    for (const socket of Object.values(sockets)) expect(await socket.opened).toBe(true)
+    const send = (loanId: string, to?: { userId?: string; tenantId?: string }) =>
+      fetch(`http://localhost:${port}/test/publish`, {
+        method: 'POST',
+        headers: { 'x-member': 'staff1', 'content-type': 'application/json' },
+        body: JSON.stringify({ loanId, to }),
+      })
+    await send('all')
+    await send('ada', { userId: 'ada' })
+    await send('t1', { tenantId: 't1' })
+    await send('ada-t1', { userId: 'ada', tenantId: 't1' })
+    await send('end')
+    const seen = async (socket: ReturnType<typeof connect>) => {
+      await socket.until((f) =>
+        f.some((x) => (x as { data?: { loanId?: string } }).data?.loanId === 'end'),
+      )
+      return socket
+        .json()
+        .filter((f) => f.event)
+        .map((f) => f.data.loanId)
+    }
+    expect(await seen(sockets.adaT1)).toEqual(['all', 'ada', 't1', 'ada-t1', 'end'])
+    expect(await seen(sockets.adaT2)).toEqual(['all', 'ada', 'end'])
+    expect(await seen(sockets.bobT1)).toEqual(['all', 't1', 'end'])
+    expect(await seen(sockets.bob)).toEqual(['all', 'end'])
+    for (const socket of Object.values(sockets)) socket.close()
+  })
+
+  it('the sockets of a channel share one subscription to the provider; the last to leave ends it', async () => {
+    let subscribed = 0
+    let unsubscribed = 0
+    const handlers = new Set<(m: unknown) => void>()
+    const counting = definePlugin({
+      name: 'counting-realtime',
+      temenos: '^1',
+      provides: Realtime,
+      setup: ({ provide }) =>
+        provide(Realtime, {
+          async publish(message) {
+            for (const h of handlers) h(message)
+          },
+          subscribe(_channel, handler) {
+            subscribed++
+            handlers.add(handler as never)
+            return () => {
+              unsubscribed++
+              handlers.delete(handler as never)
+            }
+          },
+        }),
+    })()
+    const app = createApp({ logger: { level: 'silent' } })
+      .use(memberAuth)
+      .use(counting)
+      .use(routes('/loans').ws('/live', { channels: [loanUpdates] }))
+      .listen(0)
+    running.push(app)
+    const port = app.server?.port as number
+    const many = Array.from({ length: 20 }, (_, i) =>
+      connect(port, '/loans/live', { 'x-member': `m${i}` }),
+    )
+    for (const socket of many) expect(await socket.opened).toBe(true)
+    expect(subscribed).toBe(1)
+    for (const socket of many) socket.close()
+    for (let waited = 0; unsubscribed === 0 && waited < 2000; waited += 10) await Bun.sleep(10)
+    expect(unsubscribed).toBe(1)
+  })
+
+  it('a socket message over the app bodyLimit closes the socket (1009); slow readers are cut off', async () => {
+    const app = createApp({ logger: { level: 'silent' }, bodyLimit: '1kb' })
+      .use(routes('/echo', { public: true }).ws('/', { message: (_ws, body) => ({ got: body }) }))
+      .listen(0)
+    running.push(app)
+    const settings = (app as unknown as { config: { websocket: Record<string, unknown> } }).config
+      .websocket
+    expect(settings).toMatchObject({
+      maxPayloadLength: 1024,
+      backpressureLimit: 1024 ** 2,
+      closeOnBackpressureLimit: true,
+    })
+    const port = app.server?.port as number
+    const small = connect(port, '/echo')
+    expect(await small.opened).toBe(true)
+    small.send({ text: 'short' })
+    expect(await small.until((f) => f.length === 1)).toBe(true)
+    small.send({ text: 'x'.repeat(2000) })
+    expect((await small.untilClosed())?.code).toBe(1009)
   })
 })
 

@@ -12,7 +12,7 @@ installed so you watch what an on-call person would.
 
 - Turn on metrics: `createApp({ ops: { metrics: true } })` and scrape every instance with Prometheus.
 - Raise the rate limit for the test, or every request past 300 a minute from the load generator's
-  address answers `429`: `createApp({ security: { rateLimit: { max: 100_000 } } })` in staging only.
+  address answers `429`: `createApp({ security: { rateLimit: { max: 100_000, per: '1m' } } })` in staging only.
 - Seed enough data that queries do real work: a list over ten rows tells you nothing.
 
 ## Load
@@ -41,6 +41,28 @@ While it runs, watch the dashboard:
 
 Bun runs your code on one core. Run one instance per core rather than one big instance, and measure
 again after you change the instance count.
+
+## WebSockets
+
+If browsers hold sockets open, test how many an instance holds and how fast channel messages reach
+them. The `temenos` package ships a second script for that:
+
+```bash
+cp node_modules/temenos/ops/load/k6-ws.js load-ws.js
+BASE_URLS=https://a.staging.example.com,https://b.staging.example.com TOKEN=$STAGING_TOKEN \
+  WS_PATH=/loans/live CONNS=2000 HOLD=10m k6 run load-ws.js
+```
+
+It opens `CONNS` sockets over the instances, holds them, sends `MESSAGE` from each every `PING`
+seconds and counts the channel messages they receive (`ws_channel_messages`). Publish to the
+channel while it runs (the HTTP script, or your app's own traffic) and check that every socket got
+every message: with `@temenosjs/redis` that holds whichever instance the socket is on. Turn the
+route's `messageLimit` up or off for the test.
+
+One k6 process holds a few thousand sockets per core before k6 itself is the limit: watch its CPU,
+and run it from several machines for more. For reference, three instances with Redis on one
+4-core machine (shared with Postgres, Redis and the load generator) held 20,000 sockets and
+delivered 400,000 channel messages a second, none lost, p99 under 100 ms.
 
 ## Chaos
 

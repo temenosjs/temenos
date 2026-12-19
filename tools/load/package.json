@@ -1,0 +1,17 @@
+{
+  "name": "temenos-load",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Load test harness: a library app over Postgres and Redis with WebSocket and SSE routes, k6 scripts, and a runner that starts several instances (see README.md).",
+  "dependencies": {
+    "@temenosjs/drizzle": "workspace:*",
+    "@temenosjs/jwt": "workspace:*",
+    "@temenosjs/redis": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "temenos": "workspace:*"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  }
+}
