@@ -44,7 +44,7 @@ BASE_URLS=$B TOKEN=$TOKEN CLIENTS=20 STALLED=30 PUB_RPS=20 PAD=16000 HOLD=40 bun
 k6 1.4: the WebSocket module is `k6/experimental/websockets`; set `K6_AUTO_EXTENSION_RESOLUTION=false`
 where k6 cannot reach its build service. One k6 process tops out near 3,000 sockets on 4 cores.
 
-## Results, 2026-12-19 (temenos 1.7.0 + ADR-138; socket catch-up rows 1.8.0 + ADR-139)
+## Results, 2026-12-19 (temenos 1.7.0 + ADR-138; socket catch-up rows 1.8.0 + ADR-140)
 
 One 4-core machine running everything: three app instances, Postgres 16, Redis, and the load
 generators. Every number is limited by that sharing; on separate machines expect more.
@@ -56,7 +56,7 @@ generators. Every number is limited by that sharing; on separate machines expect
 | 20,000 sockets, 20 msgs/s | 400k frames/s, none lost, delivery p99 97 ms, ~140 MB per instance |
 | 9,000 sockets + 1,500 rps HTTP | HTTP p95 101 ms, 0 failed; delivery p99 100 ms, none lost |
 | SSE replay, 1,500 clients | 11,500 reconnects to another instance, 199k messages replayed, 0 missing, 0 duplicate |
-| Socket catch-up, 1,500 clients (ADR-139) | 16,500 reconnects to another instance, 299k messages replayed, 0 missing, 0 duplicate (before ADR-139: 13 duplicates) |
+| Socket catch-up, 1,500 clients (ADR-140) | 16,500 reconnects to another instance, 299k messages replayed, 0 missing, 0 duplicate (before ADR-140: 13 duplicates) |
 | Socket catch-up after 7 s at 20 msgs/s | 5,260 reconnects, 4,420 told `{ resync: true }` (140 missed, 100 kept), 0 missing between resyncs, 0 duplicate |
 | 30 sockets that stop reading | all 30 closed at about 1 MB waiting and logged with path and user; `temenos_realtime_slow_clients_total` 10 on each instance |
 | 500 sockets that stop reading | 1.7.0: one instance 89 MB to 8.3 GB. Now: 110 MB (each closed at 1 MB waiting) |

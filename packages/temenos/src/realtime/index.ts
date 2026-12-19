@@ -12,7 +12,7 @@ import { memoryRealtime } from './memory'
 export { memoryPresence, memoryRealtime } from './memory'
 
 const NAME = /^[a-z][a-z0-9]*([.-][a-z0-9]+)*$/
-/** The event a stream (and the frame a socket) is sent when its replay cannot be whole (ADR-139). */
+/** The event a stream (and the frame a socket) is sent when its replay cannot be whole (ADR-140). */
 const RESYNC = 'resync'
 
 /** A realtime channel: a name and the shape of what is sent on it. Make one with `defineChannel()`. */
@@ -94,7 +94,7 @@ function providerOf(method: string): { registry: Registry; provider: RealtimePro
 }
 
 let slowClients: Counter<'transport'> | undefined
-/** Counts a client cut off for not reading (`temenos_realtime_slow_clients_total`), ADR-139. */
+/** Counts a client cut off for not reading (`temenos_realtime_slow_clients_total`), ADR-140. */
 export function countSlowClient(transport: 'websocket' | 'sse'): void {
   slowClients ??= frameworkMetrics.counter('temenos_realtime_slow_clients_total', {
     help: 'Realtime clients (WebSockets, SSE streams) closed because they stopped reading, by transport.',
@@ -221,7 +221,7 @@ function idTime(id: string): number | undefined {
 /**
  * What a client that last saw `last` missed of one channel's kept messages (`kept` oldest first, or
  * undefined when they could not be read), and whether more may have gone by than is kept: `gap`
- * means the client should load the latest state instead of trusting the replay (ADR-139).
+ * means the client should load the latest state instead of trusting the replay (ADR-140).
  */
 export function missedSince(
   kept: readonly RealtimeMessage[] | undefined,

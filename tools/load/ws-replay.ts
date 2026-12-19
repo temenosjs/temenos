@@ -1,4 +1,4 @@
-// Socket catch-up at scale (ADR-136, ADR-139): CLIENTS WebSockets over BASE_URLS while a publisher
+// Socket catch-up at scale (ADR-136, ADR-140): CLIENTS WebSockets over BASE_URLS while a publisher
 // sends numbered messages at PUB_RPS. Every few seconds each client closes its socket and, after
 // GAP_MS, opens one on the NEXT instance with ?lastEventId=. Every client must end up with every
 // number from its first message to its last (no gap, no duplicate), except across a reconnect that

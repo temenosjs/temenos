@@ -296,7 +296,7 @@ describe('realtime', () => {
   })
 })
 
-describe('missedSince: what a reconnecting client missed, and whether that is all (ADR-139)', () => {
+describe('missedSince: what a reconnecting client missed, and whether that is all (ADR-140)', () => {
   const now = Date.now()
   const id = (msAgo: number) => Bun.randomUUIDv7('hex', now - msAgo)
   const kept = (...ids: string[]) => ids.map((i) => ({ id: i, channel: 'loan-updates', data: i }))

@@ -42,7 +42,7 @@ const GOING_AWAY = 1001
 export const MAX_SOCKET_BACKLOG = 1024 ** 2
 
 /**
- * Where Bun itself closes a socket (ADR-139). Temenos checks every socket each `SLOW_CHECK_MS` and
+ * Where Bun itself closes a socket (ADR-140). Temenos checks every socket each `SLOW_CHECK_MS` and
  * closes one past `MAX_SOCKET_BACKLOG` itself, so it can say which client it was; Bun's own close
  * looks like a dropped network (1006), so it is only the backstop for a client that falls this far
  * behind between two checks.
@@ -149,7 +149,7 @@ function checkSlowSockets(): void {
 /**
  * Says which client was cut off for not reading (a warning, and
  * `temenos_realtime_slow_clients_total`), then drops its connection: it reads nothing, so a close
- * frame would wait behind the backlog. The client sees 1006 and reconnects (ADR-139).
+ * frame would wait behind the backlog. The client sees 1006 and reconnects (ADR-140).
  */
 function cutOff(socket: Socket, waiting: number, closedBy: 'temenos' | 'bun' = 'temenos'): void {
   if (socket.cutOff) return
