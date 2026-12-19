@@ -65,6 +65,11 @@ To try the file without any account, point the Postgres variables at the compose
 at the compose MySQL and `TEST_TURSO_URL` at `file:/tmp/t.db`. This was done on 2026-12-14: 33 pass,
 Neon skipped (its local proxy image could not be pulled in that environment).
 
+## Real runs
+
+- **2026-12-19, Neon (throwaway database, PR 84):** 10 pass, over the serverless driver and node-postgres.
+  Supabase, PlanetScale and Turso were skipped (no secrets yet).
+
 ## Open questions the first real run answers
 
 - **Turso foreign keys.** The plugin sends `pragma foreign_keys = on` once at setup. Over a remote
