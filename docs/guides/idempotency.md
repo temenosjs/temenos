@@ -45,5 +45,5 @@ that lands on the other one. A cache that fails lets the request run without pro
   a `Response` (a file, a stream) is not, and its key is freed.
 - The answer is remembered just after it is sent, so a retry in that same instant can still get `409 IDEMPOTENCY_IN_PROGRESS`: retrying again works.
 - A request that is still running after 10 minutes stops holding its key.
-- The status is replayed as it was. A POST that chose `200` itself is replayed as `201`: let a POST
-  use the default, or set the status on a `201`.
+- The status is replayed as it was: `201` for a POST that used the default, `200` for one that chose
+  `200`.

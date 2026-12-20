@@ -24,6 +24,11 @@ function build(options: { provider?: CacheProvider; delayMs?: number } = {}) {
       if (runs.orders % 2 === 1) throw new Error('first try fails')
       return { ok: true }
     })
+    .post('/checked', ({ set }) => {
+      runs.orders++
+      set.status = 200
+      return { valid: true, n: runs.orders }
+    })
     .post('/raw', () => {
       runs.orders++
       return new Response('plain', { status: 200 })
@@ -91,6 +96,15 @@ describe('a POST with an Idempotency-Key', () => {
     const again = await send(app, '/', { key: 'k-1' })
     expect(first).toMatchObject({ status: 201, replayed: null, body: { id: 1, book: 'Dune' } })
     expect(again).toMatchObject({ status: 201, replayed: 'true', body: { id: 1, book: 'Dune' } })
+    expect(runs.orders).toBe(1)
+  })
+
+  it('a POST that chose 200 is replayed as 200', async () => {
+    const { app, runs } = build()
+    const first = await send(app, '/checked', { key: 'k-200' })
+    const again = await send(app, '/checked', { key: 'k-200' })
+    expect(first).toMatchObject({ status: 200, replayed: null, body: { valid: true, n: 1 } })
+    expect(again).toMatchObject({ status: 200, replayed: 'true', body: { valid: true, n: 1 } })
     expect(runs.orders).toBe(1)
   })
 

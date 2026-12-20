@@ -75,12 +75,80 @@ describe('response defaults', () => {
     expect((await call('/loans/1', 'GET')).status).toBe(200)
   })
 
-  it('a handler cannot force 200 on a POST (documented limit)', async () => {
-    const a = createApp().post('/x', ({ set }) => {
+  it('a POST that chose 200 answers 200 (an explicit status always wins)', async () => {
+    const a = createApp()
+      .post(
+        '/set',
+        ({ set }) => {
+          set.status = 200
+          return { id: 1, bookId: 'b1', dueAt: new Date(0), memberPasswordHash: 'x' }
+        },
+        { response: Loan },
+      )
+      .post('/helper', ({ status }) => status(200, row() as never), { response: { 200: Loan } })
+      .post('/named', ({ set }) => {
+        set.status = 'OK'
+        return 'ok'
+      })
+      .post('/hook', () => 'ok', {
+        beforeHandle({ set }) {
+          set.status = 200
+        },
+      })
+      .post('/default', () => 'ok')
+    const post = (path: string) =>
+      a.handle(new Request(`http://localhost${path}`, { method: 'POST' }))
+    const set = await post('/set')
+    expect(set.status).toBe(200)
+    expect(await set.json()).not.toHaveProperty('memberPasswordHash')
+    const helper = await post('/helper')
+    expect(helper.status).toBe(200)
+    expect(await helper.json()).not.toHaveProperty('memberPasswordHash')
+    expect((await post('/named')).status).toBe(200)
+    expect((await post('/hook')).status).toBe(200)
+    expect((await post('/default')).status).toBe(201)
+  })
+
+  it("Elysia's own response check (which writes 200) is not a choice", async () => {
+    const Reserved = t.Object({ bookId: t.String(), memberId: t.Nullable(t.String()) })
+    const a = createApp()
+      .use(
+        routes('/internal', { public: true }).post(
+          '/reserve',
+          () => ({ bookId: 'b1', memberId: null }),
+          { response: Reserved },
+        ),
+      )
+      .post('/plain', () => ({ bookId: 'b1', memberId: null }), { response: Reserved })
+      .post('/after', () => ({ bookId: 'b1', memberId: null }), {
+        response: { 200: Reserved },
+        afterHandle() {},
+      })
+    for (const path of ['/internal/reserve', '/plain', '/after']) {
+      const r = await a.handle(new Request(`http://localhost${path}`, { method: 'POST' }))
+      expect(r.status, path).toBe(201)
+    }
+  })
+
+  it('a DELETE that chose 200 keeps it even with an empty body', async () => {
+    const a = createApp().delete('/x', ({ set }) => {
       set.status = 200
+    })
+    expect((await a.handle(new Request('http://localhost/x', { method: 'DELETE' }))).status).toBe(
+      200,
+    )
+  })
+
+  it('the choice does not carry over to the next request', async () => {
+    let choose = true
+    const a = createApp().post('/x', ({ set }) => {
+      if (choose) set.status = 200
       return 'ok'
     })
-    expect((await a.handle(new Request('http://localhost/x', { method: 'POST' }))).status).toBe(201)
+    const post = () => a.handle(new Request('http://localhost/x', { method: 'POST' }))
+    expect((await post()).status).toBe(200)
+    choose = false
+    expect((await post()).status).toBe(201)
   })
 })
 

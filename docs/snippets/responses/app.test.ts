@@ -12,3 +12,15 @@ it('DELETE with nothing to return answers 204', async () => {
   expect(response.status).toBe(204)
   expect(await response.text()).toBe('')
 })
+
+it('a POST that chose 200 answers 200', async () => {
+  const response = await app.handle(
+    new Request('http://localhost/loans/check', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ memberId: 'm1' }),
+    }),
+  )
+  expect(response.status).toBe(200)
+  expect(await response.json()).toEqual({ canBorrow: true })
+})

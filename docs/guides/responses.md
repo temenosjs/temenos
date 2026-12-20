@@ -11,10 +11,15 @@ returns the value itself, and lists use `paginated()`.
 | Field filtering | Fields that are not in the `response` schema are removed, in objects and lists. A password hash cannot leak by accident |
 | ISO dates | Use `t.Date()` in the schema: the handler returns a `Date`, the client receives an ISO 8601 string |
 | `201` on POST | A POST answers `201` unless the handler chose a status |
-| `204` on DELETE | A DELETE whose handler returns nothing answers `204` with an empty body |
+| `204` on DELETE | A DELETE whose handler returns nothing (and chose no status) answers `204` with an empty body |
 
-`status(202, value)` still works for any other status. A handler cannot force `200` on a POST:
-return a different status or move the route to PUT/PATCH.
+A status the handler chooses always wins, `200` included. A POST that only checks something (a
+validation, a search) can answer `200`:
+
+```ts include=snippets/responses/app.ts#check
+```
+
+`status(200, value)` and `status(202, value)` work the same way.
 
 ## Common errors
 
