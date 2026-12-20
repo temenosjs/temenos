@@ -117,7 +117,7 @@ export function dockerfile(): string {
 # Written by 'tmn gen infra': one image per service, built from the workspace root so the
 # service gets the shared packages (contracts) and the one lockfile.
 #   docker build -f infra/service.Dockerfile --build-arg SERVICE_PATH=services/catalog -t catalog .
-FROM oven/bun:1.4-slim AS base
+FROM oven/bun:1.5-slim AS base
 WORKDIR /app
 
 FROM base AS build

@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 /**
- * The dotenv files Bun loads in `dir`, highest priority first (checked with Bun 1.4.4): `.env.local`
+ * The dotenv files Bun loads in `dir`, highest priority first (checked with Bun 1.4.4 and 1.5.0): `.env.local`
  * (not when `NODE_ENV` is `test`), `.env.<NODE_ENV>` (`development` when unset), `.env`. Only the
  * files that exist. The shell environment beats all of them.
  */

@@ -2798,6 +2798,7 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
 - **Health:** `HEALTHCHECK` runs `bun -e` with `fetch('/health')` (slim has no curl), on `PORT` or 3000.
 - **Shutdown:** exec-form `CMD`, so bun is PID 1 and gets `SIGTERM`; the guide says to give `docker stop --time 35` because Docker's default wait (10 s) is shorter than the app's 30 s.
 - **SQLite:** `/app/data` is created, owned by `bun` and declared a `VOLUME`; the database file goes there.
+- **2026-12-20:** the image moved to `oven/bun:1.5-slim` (Bun 1.5.0 inside, checked on Docker Hub; the full suite and the packed-app e2e pass on 1.5.0). `engines.bun` stays `>=1.2`.
 - **Lockfile:** the build uses `--frozen-lockfile`, so a new app must run `bun install` and commit `bun.lock` before `docker build`. Said in the Dockerfile, the README and the guide.
 - **Template file:** `_dockerignore` becomes `.dockerignore`, like `_gitignore`.
 - **Tested:** `test/cli-new.test.ts` checks what each database choice writes; `scripts/docker-smoke.sh` (`bun run docker:smoke`, in CI) packs the packages, writes a SQLite app, adds a resource and its migration, builds the image, migrates inside it, waits for the image's own `HEALTHCHECK`, checks `/ready` and the `bun` user, then `docker stop` and expects exit code 0. Its one change to the generated file is a `COPY vendor vendor` so the unpublished packages install from tarballs.

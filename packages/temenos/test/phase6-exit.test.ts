@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it } from 'bun:test'
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { existsSync } from 'node:fs'
 import { rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -24,7 +24,14 @@ type Json = any
 const dbName = `tmn_exit_${Date.now().toString(36)}`
 const dbUrl = DATABASE_URL.replace(/\/[^/]+$/, `/${dbName}`)
 
+// the repo's .env.test (loaded by bun test) points DATABASE_URL elsewhere; the app's own .env decides
+const outerUrl = process.env.DATABASE_URL
+beforeAll(() => {
+  delete process.env.DATABASE_URL
+})
+
 afterAll(async () => {
+  if (outerUrl !== undefined) process.env.DATABASE_URL = outerUrl
   await rm(GENERATED, { recursive: true, force: true })
   if (!databaseReachable) return
   const sql = new SQL(DATABASE_URL)

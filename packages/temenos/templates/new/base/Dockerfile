@@ -7,7 +7,7 @@
 #         docker run --rm --env-file .env {{name}} bun run tmn db migrate
 # @end
 
-FROM oven/bun:1.4-slim AS base
+FROM oven/bun:1.5-slim AS base
 WORKDIR /app
 
 # every dependency, to bundle src/ into dist/
