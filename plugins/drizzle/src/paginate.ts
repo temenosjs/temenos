@@ -2,7 +2,6 @@ import {
   and,
   asc,
   type Column,
-  count,
   desc,
   eq,
   getTableColumns,
@@ -11,7 +10,10 @@ import {
   like,
   lte,
   or,
+  Param,
+  placeholder,
   type SQL,
+  count as sqlCount,
   type Table,
 } from 'drizzle-orm'
 import { Database, provider } from 'temenos'
@@ -93,6 +95,110 @@ function conditions(
   return all
 }
 
+function ordering(table: Table, sort: string | undefined): SQL[] {
+  if (!sort) return []
+  const columns = getTableColumns(table) as Record<string, Column | undefined>
+  const descending = sort.startsWith('-')
+  const column = columns[descending ? sort.slice(1) : sort]
+  return column ? [(descending ? desc : asc)(column)] : []
+}
+
+/**
+ * The owner rule of a `resource()` list, as a column and a value instead of a finished `where`, so
+ * the list query can still be built once and reused.
+ */
+export interface OwnerFilter {
+  column: Column
+  value: unknown
+}
+
+/** A Drizzle query built once and run again with new values (Drizzle's own unnamed prepare). */
+interface Prepared {
+  execute(values: Record<string, unknown>): Promise<unknown[]>
+}
+
+/** What a select builder carries at run time: the session the query will run on. */
+interface Builder {
+  session?: object
+}
+
+/** Different list shapes one table keeps per session; past it the cache starts over. */
+const MAX_SHAPES = 200
+const built = new WeakMap<object, WeakMap<Table, Map<string, Prepared>>>()
+
+function reuse(session: object, table: Table, key: string, build: () => Prepared): Prepared {
+  let tables = built.get(session)
+  if (!tables) {
+    tables = new WeakMap()
+    built.set(session, tables)
+  }
+  let shapes = tables.get(table)
+  if (!shapes) {
+    shapes = new Map()
+    tables.set(table, shapes)
+  }
+  let query = shapes.get(key)
+  if (!query) {
+    if (shapes.size >= MAX_SHAPES) shapes.clear()
+    query = build()
+    shapes.set(key, query)
+  }
+  return query
+}
+
+/**
+ * A list query as a shape (which filters, search, range, owner and sort it uses) and the values that
+ * fill it. Two requests with the same shape run the same SQL, so it is built once per shape; only
+ * the values change. Each value goes through its column's encoder, as it would in `eq(column, v)`.
+ */
+function shapeOf(
+  table: Table,
+  query: ListQueryValues,
+  options: PaginateOptions,
+  owner: OwnerFilter | undefined,
+): { key: string; values: Record<string, unknown>; where: () => SQL | undefined } {
+  const columns = getTableColumns(table) as Record<string, Column | undefined>
+  const values: Record<string, unknown> = {}
+  const keys: string[] = []
+  const terms: (() => SQL | undefined)[] = [() => notDeleted(table)]
+  const param = (name: string, column: Column) => new Param(placeholder(name), column)
+
+  if (owner) {
+    keys.push('o')
+    values.o = owner.value
+    terms.push(() => eq(owner.column, param('o', owner.column)))
+  }
+  let n = 0
+  for (const [field, value] of Object.entries(query.filter ?? {})) {
+    const column = columns[field]
+    if (value === undefined || !column) continue
+    const name = `f${n++}`
+    keys.push(`f:${field}`)
+    values[name] = value
+    terms.push(() => eq(column, param(name, column)))
+  }
+  if (query.search && options.search?.length) {
+    const over = options.search.map((field) => columns[field]).filter((c) => c !== undefined)
+    if (over.length > 0) {
+      keys.push('s')
+      values.s = `%${query.search}%`
+      terms.push(() => or(...over.map((column) => ilike(column, placeholder('s')))))
+    }
+  }
+  const range = options.range ? columns[options.range] : undefined
+  if (range && query.from) {
+    keys.push('from')
+    values.from = query.from
+    terms.push(() => gte(range, param('from', range)))
+  }
+  if (range && query.to) {
+    keys.push('to')
+    values.to = query.to
+    terms.push(() => lte(range, param('to', range)))
+  }
+  return { key: keys.join('|'), values, where: () => and(...terms.map((term) => term())) }
+}
+
 /**
  * Runs a list query: the filters, sorting, search and paging `listQuery()` accepted, plus your own
  * `where`. Rows removed with `softDelete()` are left out. Returns the body `paginated()` describes.
@@ -117,34 +223,80 @@ export async function paginate<Row = Record<string, unknown>>(
   query: ListQueryValues,
   options: PaginateOptions = {},
 ): Promise<Page<Row>> {
+  return paginateOwned<Row>(table, query, options, undefined)
+}
+
+/**
+ * `paginate()` with `resource()`'s owner rule. On Postgres, without a `where` of the caller's own,
+ * each shape of list is built once and reused (Drizzle's query building was most of a list route's
+ * own time). The total is counted only when the page cannot tell it: a page that is not full ends
+ * the list, so its total is everything before it plus its rows.
+ */
+export async function paginateOwned<Row = Record<string, unknown>>(
+  table: Table,
+  query: ListQueryValues,
+  options: PaginateOptions,
+  owner: OwnerFilter | undefined,
+): Promise<Page<Row>> {
   const client = provider(Database).client as SelectableClient
-  const where = and(...conditions(table, query, options))
-  const columns = getTableColumns(table) as Record<string, Column | undefined>
-
-  const [totals] = (await client.select({ value: count() }).from(table).where(where)) as {
-    value: number
-  }[]
-  const total = Number(totals?.value ?? 0)
-
   const page = Math.max(1, query.page ?? 1)
   const limit = Math.max(1, query.limit ?? 20)
-  const order: SQL[] = []
-  if (query.sort) {
-    const descending = query.sort.startsWith('-')
-    const column = columns[descending ? query.sort.slice(1) : query.sort]
-    if (column) order.push((descending ? desc : asc)(column))
+  const offset = (page - 1) * limit
+
+  let rows: unknown[]
+  let count: () => Promise<{ value: number }[]>
+  const session = (client.select() as Builder).session
+  // an owner of null stays on the plain path, where Drizzle sends null without its column's encoder
+  if (session && isPostgres(table) && !options.where && (!owner || owner.value != null)) {
+    // reuse: same SQL for the same shape; only the values change
+    const shape = shapeOf(table, query, options, owner)
+    const sortKey = query.sort && ordering(table, query.sort).length > 0 ? query.sort : ''
+    const select = reuse(session, table, `r|${shape.key}|${sortKey}`, () =>
+      prepare(
+        client
+          .select()
+          .from(table)
+          .where(shape.where())
+          .orderBy(...ordering(table, query.sort))
+          .limit(placeholder('limit') as never)
+          .offset(placeholder('offset') as never),
+      ),
+    )
+    rows = await select.execute({ ...shape.values, limit, offset })
+    count = () =>
+      reuse(session, table, `c|${shape.key}`, () =>
+        prepare(client.select({ value: sqlCount() }).from(table).where(shape.where())),
+      ).execute(shape.values) as Promise<{ value: number }[]>
+  } else {
+    const where = and(
+      ...conditions(table, query, {
+        ...options,
+        where: and(options.where, owner && eq(owner.column, owner.value)),
+      }),
+    )
+    rows = await client
+      .select()
+      .from(table)
+      .where(where)
+      .orderBy(...ordering(table, query.sort))
+      .limit(limit)
+      .offset(offset)
+    count = async () =>
+      (await client.select({ value: sqlCount() }).from(table).where(where)) as { value: number }[]
   }
 
-  const rows = await client
-    .select()
-    .from(table)
-    .where(where)
-    .orderBy(...order)
-    .limit(limit)
-    .offset((page - 1) * limit)
+  // a page that is not full is the last one, so it already tells the total
+  let total: number
+  if (rows.length < limit && (rows.length > 0 || offset === 0)) total = offset + rows.length
+  else total = Number((await count())[0]?.value ?? 0)
 
   return {
     data: rows as Row[],
     meta: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) },
   }
+}
+
+/** Drizzle's own unnamed prepare: what running the builder does, minus building it again. */
+function prepare(builder: unknown): Prepared {
+  return (builder as { _prepare(): Prepared })._prepare()
 }
