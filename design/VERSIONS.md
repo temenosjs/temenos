@@ -2,9 +2,9 @@
 
 | Package | Version | Checked on | Notes |
 |---|---|---|---|
-| bun | 1.4.5 | 2026-12-09 | engines `>=1.2` |
+| bun | 1.5.0 | 2026-12-20 | engines `>=1.2` (1.4 still works; CI and the Docker image use 1.5). Dotenv priority re-checked on 1.5.0 |
 | typescript | 7.0.2 | 2026-12-09 | native compiler; `tsc` works for typecheck and `.d.ts` emit |
-| @types/bun | 1.4.5 | 2026-12-09 | |
+| @types/bun | 1.5.0 | 2026-12-20 | |
 | Bun `RedisClient` (in bun) | 1.4.5 | 2026-12-11 | used by `@temenosjs/redis`; checked in `bun-types`: `get`, `set` (`PX`), `del`, `send` (for `EVAL`), `connect`, `close`; `enableOfflineQueue`, `connectionTimeout`. Tested against redis:7 |
 | bullmq | 6.7.13 | 2026-12-11 | dependency of `@temenosjs/bullmq` with `ioredis` 6.1.1 (workers need `maxRetriesPerRequest: null`); types read from `node_modules`: custom job ids may not be integers or contain `:`, queue names may not contain `:`; `upsertJobScheduler` for cron. Tested on redis:7 |
 | @sentry/bun | 11.27.0 | 2026-12-11 | dependency of `@temenosjs/sentry`; `init`, `withScope`, `captureException`, `flush`, `getClient` (read from its types); no `sendDefaultPii` option in this version |

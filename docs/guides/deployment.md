@@ -62,7 +62,7 @@ bun run tmn routes            # who can call what
 
 ## Docker
 
-`tmn new` writes a `Dockerfile` and a `.dockerignore`. The image bundles the app with `tmn build`, installs only the production dependencies, sets `NODE_ENV=production` and runs as the unprivileged `bun` user on `oven/bun:1.4-slim`.
+`tmn new` writes a `Dockerfile` and a `.dockerignore`. The image bundles the app with `tmn build`, installs only the production dependencies, sets `NODE_ENV=production` and runs as the unprivileged `bun` user on `oven/bun:1.5-slim`.
 
 ```bash
 bun install                                       # writes bun.lock: the image installs from it, so commit it
