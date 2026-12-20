@@ -46,6 +46,49 @@ const unset = Object.entries({
   .map(([name]) => name)
 if (unset.length) console.info(`hosted database tests skipped, not set: ${unset.join(', ')}`)
 
+/**
+ * The shape of a connection string without its secrets, so a wrong one can be told apart in a CI log:
+ * a pasted `[YOUR-PASSWORD]` placeholder, a pooler user without its `.project` suffix, a password
+ * with characters that needed percent-encoding. Project ids are cut to their first 3 characters.
+ */
+const shapeOf = (url: string) => {
+  let parsed: URL
+  try {
+    parsed = new URL(url)
+  } catch {
+    return 'not a URL'
+  }
+  const cut = (value: string) => (value.length > 3 ? `${value.slice(0, 3)}…` : value)
+  const [name, suffix] = decodeURIComponent(parsed.username).split('.', 2)
+  const user = suffix === undefined ? name : `${name}.${cut(suffix)}`
+  const host = parsed.hostname
+    .split('.')
+    .map((part) => (/^[a-z0-9]{16,}$/.test(part) ? cut(part) : part))
+    .join('.')
+  const raw = parsed.password
+  let password: string
+  try {
+    password = decodeURIComponent(raw)
+  } catch {
+    password = raw
+  }
+  const notes = [
+    `password ${password.length} chars`,
+    /YOUR[-_]PASSWORD|^\[.*\]$/i.test(password) ? 'password is the placeholder' : '',
+    /[@#/?]/.test(password) && raw === password ? 'password may need percent-encoding' : '',
+    url.trim() !== url ? 'surrounding spaces' : '',
+  ].filter(Boolean)
+  return `user ${user || '(none)'}, host ${host}, port ${parsed.port || 'default'}, ${notes.join(', ')}`
+}
+for (const [name, value] of Object.entries({
+  TEST_SUPABASE_URL: SUPABASE,
+  TEST_SUPABASE_POOLER_URL: SUPABASE_POOLER,
+  TEST_PLANETSCALE_PG_URL: PLANETSCALE_PG,
+  TEST_PLANETSCALE_PG_POOLER_URL: PLANETSCALE_PG_POOLER,
+})) {
+  if (value) console.info(`${name}: ${shapeOf(value)}`)
+}
+
 /** A short per-run prefix, so two runs against one database never touch each other's tables. */
 const run = `h${Date.now().toString(36).slice(-5)}${Math.random().toString(36).slice(2, 5)}`
 
