@@ -83,28 +83,85 @@ export const routesCommand: Command = {
 
 // ---------------------------------------------------------------- tmn openapi
 
+type OpenApiDoc = { paths?: Record<string, Record<string, unknown>> }
+
+/** `METHOD /path` of every operation added, removed or changed between two documents. */
+export function openapiChanges(
+  before: OpenApiDoc,
+  after: OpenApiDoc,
+): { added: string[]; removed: string[]; changed: string[] } {
+  const operations = (doc: OpenApiDoc) => {
+    const found = new Map<string, string>()
+    for (const [path, item] of Object.entries(doc.paths ?? {}))
+      for (const [verb, op] of Object.entries(item ?? {}))
+        found.set(`${verb.toUpperCase()} ${path}`, JSON.stringify(op))
+    return found
+  }
+  const was = operations(before)
+  const now = operations(after)
+  return {
+    added: [...now.keys()].filter((k) => !was.has(k)),
+    removed: [...was.keys()].filter((k) => !now.has(k)),
+    changed: [...now.keys()].filter((k) => was.has(k) && was.get(k) !== now.get(k)),
+  }
+}
+
 export const openapiCommand: Command = {
   name: 'openapi',
-  summary: 'Write the OpenAPI document to a file',
-  usage: 'openapi [--out <file>]',
+  summary: 'Write the OpenAPI document to a file, or check that the committed one is current',
+  usage: 'openapi [--out <file>] [--check]',
   flags: {
     out: {
       type: 'string',
       description: 'where to write it (default openapi.json in the project folder)',
     },
+    check: {
+      type: 'boolean',
+      description: 'write nothing; fail when the file differs from what the app serves (for CI)',
+    },
   },
   async run(ctx) {
     const { root, app } = requireApp(ctx)
-    const { spec } = await inspectApp<{ spec: { paths?: Record<string, unknown> } }>(
-      root,
-      app,
-      'openapi',
-    )
+    const { spec } = await inspectApp<{ spec: OpenApiDoc }>(root, app, 'openapi')
     const out = resolve(root, typeof ctx.flags.out === 'string' ? ctx.flags.out : 'openapi.json')
-    await writeFile(out, `${JSON.stringify(spec, null, 2)}\n`)
+    const text = `${JSON.stringify(spec, null, 2)}\n`
     const paths = Object.keys(spec.paths ?? {}).length
-    ctx.print(success(`wrote ${relative(root, out)} (${paths} paths)`))
-    return { output: relative(root, out), paths }
+    const output = relative(root, out)
+    if (ctx.flags.check === true) {
+      if (!existsSync(out))
+        throw new CliError(
+          'OPENAPI_MISSING',
+          `${output} does not exist. Run 'tmn openapi${ctx.flags.out ? ` --out ${output}` : ''}' and commit it.`,
+        )
+      const current = await readFile(out, 'utf8')
+      if (current === text) {
+        ctx.print(success(`${output} is up to date (${paths} paths)`))
+        return { output, paths, upToDate: true }
+      }
+      let changes: ReturnType<typeof openapiChanges> | undefined
+      try {
+        changes = openapiChanges(JSON.parse(current) as OpenApiDoc, spec)
+      } catch {
+        changes = undefined
+      }
+      const lines: string[] = []
+      if (changes) {
+        for (const k of changes.added) lines.push(`  + ${k}`)
+        for (const k of changes.removed) lines.push(`  - ${k}`)
+        for (const k of changes.changed) lines.push(`  ~ ${k}`)
+      }
+      if (lines.length)
+        ctx.print(`${output} differs from what the app serves:\n${lines.join('\n')}`)
+      throw new CliError(
+        'OPENAPI_OUTDATED',
+        `${output} is out of date${lines.length ? '' : ' (outside the operations: info, servers, components or formatting)'}. Run 'tmn openapi${ctx.flags.out ? ` --out ${output}` : ''}' and commit it.`,
+        1,
+        { output, ...(changes ?? {}) },
+      )
+    }
+    await writeFile(out, text)
+    ctx.print(success(`wrote ${output} (${paths} paths)`))
+    return { output, paths }
   },
 }
 

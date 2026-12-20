@@ -81,7 +81,7 @@ PORT=3200 taskset -c 0 bun bench.ts | cat >/dev/null &   # then wrk -t2 -c64 -d8
 | `GET /health`, wrk | 63k-67k rps | 64k-69k rps |
 | `GET /books/:id` over Postgres (`app.ts`), wrk | 9.4k-10.2k rps | 11.2k-12.5k rps |
 
-## List routes over Postgres, 2026-12-20 (ADR-142)
+## List routes over Postgres, 2026-12-20 (ADR-143)
 
 `app.ts` pinned to one core, Postgres on two others, wrk on the fourth, interleaved with `main`:
 
@@ -90,7 +90,7 @@ PORT=3101 taskset -c 0 bun app.ts | cat >/dev/null &
 taskset -c 3 wrk -t1 -c32 -d8s 'http://127.0.0.1:3101/books'
 ```
 
-| Route (4-core VM, Bun 1.4, one core) | 1.9.1 | ADR-142 |
+| Route (4-core VM, Bun 1.4, one core) | 1.9.1 | ADR-143 |
 |---|---|---|
 | `GET /books` (20 rows, two dates each) | 3.6k-4.7k rps | 5.6k-6.2k rps |
 | `GET /books?filter[author]=&sort=-title` | 3.1k-3.7k rps | 6.0k-6.2k rps |

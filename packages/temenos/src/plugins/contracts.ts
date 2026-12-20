@@ -101,6 +101,12 @@ export interface JobRetry {
 export interface JobRun {
   /** 1 for the first try, 2 for the first retry, and so on. */
   attempt: number
+  /**
+   * Set when the queue failed the job for good without running it, for example after a worker died
+   * while running it too many times (ADR-142). The framework then skips the handler and only runs
+   * the job's `onFailure` with this error, whatever `attempt` says.
+   */
+  gaveUp?: Error
 }
 
 export interface QueueProvider {

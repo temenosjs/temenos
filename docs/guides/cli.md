@@ -167,12 +167,12 @@ is `COMMAND_FAILED`). The environment is read as usual: `.env` for `dev` and `st
 
 ## `tmn routes`, `tmn doctor`, `tmn graph`, `tmn openapi`
 
-These read the project; none of them changes it (except `openapi`, which writes one file).
+These read the project; none of them changes it (except `openapi`, which writes one file unless `--check`).
 
 | Command | Does |
 |---|---|
 | `tmn routes [--all] [--tag <name>]` | A table of every route: method, path, who may call it (`public`, `login`, `role admin,member`), which inputs it validates, and the documented error statuses. `--all` adds the hidden routes (`/health`, `/ready`, the API reference); `--tag` shows one module |
-| `tmn openapi [--out <file>]` | Writes the OpenAPI document to `openapi.json` (or `--out`). The API reference must be on: with `docs: { enabled: false }` it answers `DOCS_DISABLED` |
+| `tmn openapi [--out <file>] [--check]` | Writes the OpenAPI document to `openapi.json` (or `--out`). `--check` writes nothing and fails (exit 1, `OPENAPI_OUTDATED`, or `OPENAPI_MISSING` with no file) when the committed file differs from what the app serves, listing the operations added (`+`), removed (`-`) and changed (`~`): run it in CI when a client is generated from the committed file. The API reference must be on: with `docs: { enabled: false }` it answers `DOCS_DISABLED` |
 | `tmn graph [--mermaid]` | Which module imports which (read from the source; test files do not count), and any loop between modules. `--mermaid` prints a flowchart |
 | `tmn doctor [--static]` | Checks the module rules, circular imports, the Elysia version and the official plugins' versions, then loads the app and calls `/ready`. `--static` reads the source only |
 

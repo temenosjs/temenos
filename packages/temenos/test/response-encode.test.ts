@@ -4,7 +4,7 @@ import { TypeCompiler } from 'elysia/type-system'
 import { createApp } from '../src/app/create-app'
 import { fastResponseEncode } from '../src/elysia/response-encode'
 
-// ADR-142: responses with a transform (t.Date above all) are encoded along the paths that hold one,
+// ADR-143: responses with a transform (t.Date above all) are encoded along the paths that hold one,
 // with the same result as TypeBox's own walk, which still runs for anything else.
 
 fastResponseEncode()

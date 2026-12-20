@@ -5,7 +5,7 @@ import { FormatRegistry, TypeCompiler } from 'elysia/type-system'
  * `createdAt` of a `fromTable()` row is) with TypeBox's `Encode`: a walk of the whole value that, at
  * every union it meets, checks each member against the value with the slow, uncompiled checker, then
  * runs the compiled check on the result. On a list of 20 rows with two dates each that walk was about
- * 15% of the route (ADR-142).
+ * 15% of the route (ADR-143).
  *
  * This builds, once per compiled schema, an encoder that visits only the paths that hold a transform
  * and runs the transform there, with compiled checks where a union has to pick a member. It follows
