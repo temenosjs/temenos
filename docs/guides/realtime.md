@@ -55,13 +55,20 @@ channel's schema (JSON only: dates as ISO strings).
 - **Missed messages are replayed for a few minutes.** When the connection drops, the browser
   reconnects by itself and sends the id of the last message it saw (`Last-Event-ID`). The stream
   first sends what that browser missed, then carries on. The last 100 messages of each channel are
-  kept for 5 minutes. After a longer gap, or once more than 100 messages went by, nothing is
-  replayed, so keep the truth in your database and have the browser refetch when it hears a
-  message (or when the connection reopens after a long time).
+  kept for 5 minutes. After a longer gap, or once more than 100 messages went by, the stream sends
+  a `resync` event first: the replay is not everything, so load the latest state. Keep the truth in
+  your database and have the browser refetch when it hears a message or `resync`:
+
+  ```ts
+  events.addEventListener('resync', () => refetchLoans())
+  ```
+
+  `resync` is taken: a channel cannot have that name.
 - **Keep-alive.** A comment is sent every 15 seconds (`heartbeat` option: seconds, or a duration such as `'30s'`) so proxies do
   not close a quiet stream. If your proxy buffers responses, turn that off for the route
   (`X-Accel-Buffering: no` is already sent).
-- **Slow readers** that stop reading are cut off after 256 unread messages.
+- **Slow readers** that stop reading are cut off after 256 unread messages, with a warning in the
+  log and `temenos_realtime_slow_clients_total{transport="sse"}` on `/metrics`.
 - **Shutdown** ends every open stream first, so a deploy is not held up by connected browsers.
 
 ## More than one instance

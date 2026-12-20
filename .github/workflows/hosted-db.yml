@@ -1,26 +1,77 @@
 name: hosted-databases
 
 # Runs plugins/drizzle/test/hosted.test.ts against the real hosted services (design/HOSTED-TESTS.md).
-# Started by hand: each service's block runs only when its secret is set, and is skipped otherwise.
+# Neon always runs: without the TEST_NEON_URL secret the job makes a throwaway Claimable Neon database
+# (scripts/neon-throwaway.ts) and deletes it at the end. Every other service runs when its secret is set
+# and is skipped otherwise; the job summary says which ran. Not a required check: a hosted service's
+# outage must not block a merge.
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "30 6 * * 1" # weekly, after ci.yml's canary
+  pull_request:
+    paths:
+      - "plugins/drizzle/**"
+      - "scripts/neon-throwaway.ts"
+      - ".github/workflows/hosted-db.yml"
+  push:
+    branches: [main]
+    paths:
+      - "plugins/drizzle/**"
+      - "scripts/neon-throwaway.ts"
+      - ".github/workflows/hosted-db.yml"
 
-concurrency: hosted-databases
+concurrency:
+  group: hosted-databases-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
 
 jobs:
   drizzle:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # the step-level TEST_NEON_URL below is this secret or the throwaway database's URL
+      NEON_SECRET: ${{ secrets.TEST_NEON_URL }}
+      TEST_SUPABASE_URL: ${{ secrets.TEST_SUPABASE_URL }}
+      TEST_SUPABASE_POOLER_URL: ${{ secrets.TEST_SUPABASE_POOLER_URL }}
+      TEST_PLANETSCALE_PG_URL: ${{ secrets.TEST_PLANETSCALE_PG_URL }}
+      TEST_PLANETSCALE_PG_POOLER_URL: ${{ secrets.TEST_PLANETSCALE_PG_POOLER_URL }}
+      TEST_PLANETSCALE_MYSQL_URL: ${{ secrets.TEST_PLANETSCALE_MYSQL_URL }}
+      TEST_TURSO_URL: ${{ secrets.TEST_TURSO_URL }}
+      TEST_TURSO_AUTH_TOKEN: ${{ secrets.TEST_TURSO_AUTH_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
+      - name: Make a throwaway Neon database when TEST_NEON_URL is not set
+        if: env.NEON_SECRET == ''
+        run: bun scripts/neon-throwaway.ts create
+      - name: Say which services run
+        env:
+          TEST_NEON_URL: ${{ secrets.TEST_NEON_URL || env.TEST_NEON_URL }}
+        run: |
+          {
+            echo "### Hosted databases"
+            echo ""
+            echo "| Service | Variable | Runs |"
+            echo "|---|---|---|"
+            row() { if [ -n "${!2}" ]; then echo "| $1 | \`$2\` | yes$3 |"; else echo "| $1 | \`$2\` | skipped: secret not set |"; fi; }
+            row "Neon" TEST_NEON_URL "${{ env.NEON_SECRET == '' && ' (throwaway database)' || '' }}"
+            row "Supabase, direct or session pooler" TEST_SUPABASE_URL
+            row "Supabase, transaction pooler" TEST_SUPABASE_POOLER_URL
+            row "PlanetScale Postgres" TEST_PLANETSCALE_PG_URL
+            row "PlanetScale Postgres, PgBouncer" TEST_PLANETSCALE_PG_POOLER_URL
+            row "PlanetScale MySQL" TEST_PLANETSCALE_MYSQL_URL
+            row "Turso" TEST_TURSO_URL
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - run: bun test plugins/drizzle/test/hosted.test.ts
         env:
-          TEST_NEON_URL: ${{ secrets.TEST_NEON_URL }}
-          TEST_SUPABASE_URL: ${{ secrets.TEST_SUPABASE_URL }}
-          TEST_SUPABASE_POOLER_URL: ${{ secrets.TEST_SUPABASE_POOLER_URL }}
-          TEST_PLANETSCALE_PG_URL: ${{ secrets.TEST_PLANETSCALE_PG_URL }}
-          TEST_PLANETSCALE_PG_POOLER_URL: ${{ secrets.TEST_PLANETSCALE_PG_POOLER_URL }}
-          TEST_PLANETSCALE_MYSQL_URL: ${{ secrets.TEST_PLANETSCALE_MYSQL_URL }}
-          TEST_TURSO_URL: ${{ secrets.TEST_TURSO_URL }}
-          TEST_TURSO_AUTH_TOKEN: ${{ secrets.TEST_TURSO_AUTH_TOKEN }}
+          TEST_NEON_URL: ${{ secrets.TEST_NEON_URL || env.TEST_NEON_URL }}
+      - name: Delete the throwaway Neon database
+        if: always()
+        # Neon removes an unclaimed project after 72 hours anyway
+        continue-on-error: true
+        run: bun scripts/neon-throwaway.ts delete

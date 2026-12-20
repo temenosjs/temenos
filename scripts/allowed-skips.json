@@ -1,0 +1,6 @@
+[
+  {
+    "file": "plugins/drizzle/test/hosted.test.ts",
+    "reason": "Needs credentials for hosted databases (Neon, Supabase, PlanetScale, Turso), which pull requests do not get; hosted-db.yml runs it with them."
+  }
+]

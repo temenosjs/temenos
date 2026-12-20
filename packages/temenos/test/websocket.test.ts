@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test'
+import { connect as connectNet } from 'node:net'
 import {
   Auth,
   createApp,
@@ -10,10 +11,12 @@ import {
   Realtime,
   realtime,
   routes,
+  runWithContext,
   t,
   tenantFromHeader,
 } from '../src'
 import { shutdown } from '../src/elysia/shutdown'
+import { renderAppMetrics } from '../src/metrics'
 import { registryOf } from '../src/plugins/registry'
 
 const LoanError = errors({ NOT_ON_LOAN: [409, 'The book is not on loan'] })
@@ -409,6 +412,147 @@ describe('WebSocket routes: realtime at scale (ADR-138)', () => {
     back.close()
   })
 
+  it('a caught-up message whose live copy comes after the history read is sent once (Redis), then topics take over', async () => {
+    // like Redis: the history holds a message before the pub/sub connection delivers it
+    const handlers = new Map<string, Set<(m: unknown) => void>>()
+    const history: { id: string; channel: string; data: unknown }[] = []
+    const lateRealtime = definePlugin({
+      name: 'late-realtime',
+      temenos: '^1',
+      provides: Realtime,
+      setup: ({ provide }) =>
+        provide(Realtime, {
+          async publish(message) {
+            history.push(message as never)
+            setTimeout(() => {
+              for (const h of handlers.get(message.channel) ?? []) h(message)
+            }, 80)
+          },
+          subscribe(channel, handler) {
+            const set = handlers.get(channel) ?? new Set()
+            handlers.set(channel, set)
+            set.add(handler as never)
+            return () => void set.delete(handler as never)
+          },
+          recent: (channel) => history.filter((m) => m.channel === channel) as never,
+        }),
+    })()
+    const app = createApp({ logger: { level: 'silent' } })
+      .use(memberAuth)
+      .use(lateRealtime)
+      .use(
+        routes('/loans')
+          .ws('/live', { channels: [loanUpdates] })
+          .post('/:id', async ({ params }) => {
+            await realtime.publish(loanUpdates, { loanId: params.id, status: 'due' })
+            return { ok: true }
+          }),
+      )
+      .listen(0)
+    running.push(app)
+    const port = app.server?.port as number
+    const send = (id: string) =>
+      fetch(`http://localhost:${port}/loans/${id}`, {
+        method: 'POST',
+        headers: { 'x-member': 'staff1' },
+      })
+    const loanIds = (socket: ReturnType<typeof connect>) =>
+      socket
+        .json()
+        .filter((f) => f.event)
+        .map((f) => f.data.loanId)
+    const first = connect(port, '/loans/live', { 'x-member': 'ada' })
+    expect(await first.opened).toBe(true)
+    await send('a')
+    expect(await first.until((f) => f.some((x) => (x as { event?: string }).event))).toBe(true)
+    const seen = first.json().find((f) => f.event)?.id as string
+    first.close()
+    await send('b')
+    // back while b is in the history but not yet delivered live
+    const back = connect(port, `/loans/live?lastEventId=${seen}`, { 'x-member': 'ada' })
+    expect(await back.opened).toBe(true)
+    expect(await back.until((f) => f.some((x) => (x as { event?: string }).event))).toBe(true)
+    await Bun.sleep(300)
+    await send('c')
+    expect(
+      await back.until((f) =>
+        f.some((x) => (x as { data?: { loanId?: string } }).data?.loanId === 'c'),
+      ),
+    ).toBe(true)
+    await Bun.sleep(150)
+    expect(loanIds(back)).toEqual(['b', 'c'])
+    back.close()
+  })
+
+  it('a socket back after more than is kept is told to reload ({ resync: true }); a whole catch-up is not', async () => {
+    const { port } = library()
+    const old = Bun.randomUUIDv7('hex', Date.now() - 10 * 60_000)
+    const late = connect(port, `/loans/live?lastEventId=${old}`, { 'x-member': 'ada' })
+    expect(await late.opened).toBe(true)
+    expect(await late.until((f) => f.some((x) => (x as { resync?: boolean }).resync))).toBe(true)
+    expect(late.json().filter((f) => f.resync)).toHaveLength(1)
+    late.close()
+    const recent = Bun.randomUUIDv7()
+    const soon = connect(port, `/loans/live?lastEventId=${recent}`, { 'x-member': 'ada' })
+    expect(await soon.opened).toBe(true)
+    expect(await soon.until((f) => f.some((x) => (x as { hello?: string }).hello))).toBe(true)
+    await Bun.sleep(50)
+    expect(soon.json().some((f) => f.resync)).toBe(false)
+    soon.close()
+  })
+
+  it('a client that stops reading is cut off, and the app says which one (log + metric)', async () => {
+    const big = defineChannel('shelf-scan', t.Object({ pages: t.String() }))
+    const app = createApp({ logger: { level: 'silent' } })
+      .use(memberAuth)
+      .use(routes('/shelves').ws('/live', { channels: [big] }))
+      .listen(0)
+    running.push(app)
+    const port = app.server?.port as number
+    const registry = registryOf(app) as { logger: { warn: (...args: unknown[]) => void } }
+    const warnings: [string, Record<string, unknown>][] = []
+    const warn = registry.logger.warn
+    registry.logger.warn = (message: unknown, fields: unknown) => {
+      warnings.push([message as string, fields as Record<string, unknown>])
+    }
+    // a client that upgrades, then never reads again (a frozen tab)
+    const stalled = connectNet(port, '127.0.0.1')
+    await new Promise<void>((resolve) => {
+      stalled.once('connect', () => {
+        stalled.write(
+          `GET /shelves/live HTTP/1.1\r\nHost: localhost:${port}\r\nx-member: ada\r\n${Object.entries(
+            upgradeHeaders,
+          )
+            .map(([k, v]) => `${k}: ${v}`)
+            .join('\r\n')}\r\n\r\n`,
+        )
+      })
+      stalled.once('data', () => {
+        stalled.pause()
+        resolve()
+      })
+    })
+    const before = renderAppMetrics()
+    const counted = (text: string) =>
+      Number(
+        /temenos_realtime_slow_clients_total\{transport="websocket"\} (\d+)/.exec(text)?.[1] ?? 0,
+      )
+    // about 1.6 MB a second: past what the network holds, then past 1 MB waiting
+    for (let i = 0; i < 300 && !warnings.length; i++) {
+      await runWithContext(app, async () => {
+        for (let n = 0; n < 10; n++) await realtime.publish(big, { pages: 'x'.repeat(16 * 1024) })
+      })
+      await Bun.sleep(100)
+    }
+    registry.logger.warn = warn
+    stalled.destroy()
+    const [message, fields] = warnings.find(([m]) => m.includes('not reading')) ?? []
+    expect(message).toBe('realtime client is not reading; closing its socket')
+    expect(fields).toMatchObject({ path: '/shelves/live', userId: 'ada' })
+    expect(fields?.waitingBytes as number).toBeGreaterThan(1024 ** 2)
+    expect(counted(renderAppMetrics())).toBe(counted(before) + 1)
+  }, 30_000)
+
   it('a socket message over the app bodyLimit closes the socket (1009); slow readers are cut off', async () => {
     const app = createApp({ logger: { level: 'silent' }, bodyLimit: '1kb' })
       .use(routes('/echo', { public: true }).ws('/', { message: (_ws, body) => ({ got: body }) }))
@@ -418,7 +562,7 @@ describe('WebSocket routes: realtime at scale (ADR-138)', () => {
       .websocket
     expect(settings).toMatchObject({
       maxPayloadLength: 1024,
-      backpressureLimit: 1024 ** 2,
+      backpressureLimit: 4 * 1024 ** 2,
       closeOnBackpressureLimit: true,
     })
     const port = app.server?.port as number

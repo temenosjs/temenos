@@ -32,12 +32,10 @@ jobs:
           node-version: 22
           registry-url: "https://registry.npmjs.org"
       - run: bun install --frozen-lockfile
-      # the same audit as CI: runtime dependencies must be clean, the whole tree is only reported
-      - run: bun audit --production
+      # the same audit as CI: runtime dependencies clean, the whole tree clean but for scripts/audit-allowed.json
+      - run: bun run audit
       # an app that refuses releases under 14 days old must still be able to install every package
       - run: bun scripts/check-dep-age.ts
-      - run: bun audit
-        continue-on-error: true
       # the same services as local development (docker-compose.yml): the tests find them on its ports and
       # skip with a warning when one is missing, so CI must start every one of them
       - run: docker compose up -d --wait postgres mysql redis wsproxy mongo gcs azurite rabbitmq elasticmq memcached meilisearch typesense nats
@@ -46,7 +44,8 @@ jobs:
         run: docker compose ps -a && docker compose logs --tail 100
       - run: bun run typecheck
       - run: bun run lint
-      - run: bun test
+      # a skipped test fails unless scripts/allowed-skips.json lists it
+      - run: bun run test:ci
       - run: bun run test:types
       - run: bun run build
       - run: bun run api:check

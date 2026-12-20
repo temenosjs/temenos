@@ -4,6 +4,7 @@ dist/
 .env.*
 !.env.example
 coverage/
+.test-results/
 *.tgz
 .DS_Store
 
@@ -21,3 +22,4 @@ docs/reference/
 docs/.vitepress/dist/
 docs/.vitepress/cache/
 tools/typedoc/entries/
+.neon-throwaway.json

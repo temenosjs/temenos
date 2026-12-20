@@ -12,6 +12,7 @@ import {
 import { shutdown } from '../src/elysia/shutdown'
 import { TemenosConfigError } from '../src/errors/config-error'
 import { registryOf } from '../src/plugins/registry'
+import { missedSince } from '../src/realtime'
 import { testApp } from '../src/testing'
 
 const quiet = { logger: { level: 'silent' as const } }
@@ -196,12 +197,14 @@ describe('realtime', () => {
     expect(await again.until('"loanId":"23"')).toBe(true)
     const seen = [...again.text.matchAll(/"loanId":"(\d+)"/g)].map((m) => m[1])
     expect(seen).toEqual(['21', '23'])
+    expect(again.text).not.toContain('event: resync')
     await again.cancel()
-    // an id no longer kept (or never sent) replays nothing
+    // an id no longer kept (or never sent) replays nothing, and says the browser should reload
     const stale = listen(
       await t1.request('/loans/updates', { user: 'ada', headers: { 'last-event-id': 'gone' } }),
     )
     await stale.until('retry')
+    expect(await stale.until('event: resync')).toBe(true)
     await Bun.sleep(30)
     expect(stale.text).not.toContain('loanId')
     await stale.cancel()
@@ -293,7 +296,39 @@ describe('realtime', () => {
   })
 })
 
+describe('missedSince: what a reconnecting client missed, and whether that is all (ADR-140)', () => {
+  const now = Date.now()
+  const id = (msAgo: number) => Bun.randomUUIDv7('hex', now - msAgo)
+  const kept = (...ids: string[]) => ids.map((i) => ({ id: i, channel: 'loan-updates', data: i }))
+  const [a, b, c] = [id(3000), id(2000), id(1000)]
+
+  it('the last id is kept: what came after it, whole', () => {
+    expect(missedSince(kept(a, b, c), a, now)).toEqual({ missed: kept(b, c), gap: false })
+    expect(missedSince(kept(a, b, c), c, now)).toEqual({ missed: [], gap: false })
+  })
+  it('an id of another channel or room: the newer kept messages; whole while kept reaches back past it', () => {
+    const other = id(2500)
+    expect(missedSince(kept(a, b, c), other, now)).toEqual({ missed: kept(b, c), gap: false })
+    // all kept are newer, but the id is recent and fewer than 100 are kept: nothing was dropped
+    expect(missedSince(kept(b, c), id(2500), now).gap).toBe(false)
+    // nothing kept and the id is recent: nothing was sent since
+    expect(missedSince([], id(1000), now)).toEqual({ missed: [], gap: false })
+  })
+  it('a gap: the id is older than the 5 minute window, 100 newer are kept, it is unknown, or the read failed', () => {
+    expect(missedSince([], id(6 * 60_000), now).gap).toBe(true)
+    expect(missedSince(kept(b, c), id(6 * 60_000), now)).toEqual({ missed: kept(b, c), gap: true })
+    const full = Array.from({ length: 100 }, (_, i) => id(1000 - i)).sort()
+    expect(missedSince(kept(...full), id(5000), now).gap).toBe(true)
+    expect(missedSince(kept(a, b), 'not-an-id', now)).toEqual({ missed: [], gap: true })
+    expect(missedSince(undefined, a, now)).toEqual({ missed: [], gap: true })
+  })
+})
+
 describe('defineChannel and publish', () => {
+  it("refuses the name 'resync': it is the event a reconnecting browser is told to reload with", () => {
+    expect(() => defineChannel('resync', t.Object({}))).toThrow(/resync/)
+  })
+
   it('refuses a bad channel name', () => {
     expect(() => defineChannel('Loan Updates', t.Object({}))).toThrow(TemenosConfigError)
   })

@@ -319,6 +319,8 @@ export const metrics = {
 export const frameworkMetrics = {
   counter: <const L extends string = never>(name: string, options: MetricOptions<L>) =>
     counterOf(define('counter', name, options, true)) as unknown as Counter<L>,
+  gauge: <const L extends string = never>(name: string, options: MetricOptions<L>) =>
+    gaugeOf(define('gauge', name, options, true)) as unknown as Gauge<L>,
   histogram: <const L extends string = never>(name: string, options: HistogramOptions<L>) =>
     histogramOf(define('histogram', name, options, true)) as unknown as Histogram<L>,
 }

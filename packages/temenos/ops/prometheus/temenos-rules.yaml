@@ -168,6 +168,17 @@ spec:
             summary: "{{ $labels.job }}: over 20% of {{ $labels.queue }} job runs fail"
             description: "Its logs ('job failed') and the error tracker say why. Runs are retried until their attempts run out; then the queue keeps them as failed."
 
+    - name: temenos-realtime
+      rules:
+        - alert: TemenosSlowRealtimeClients
+          expr: sum by (job) (rate(temenos_realtime_slow_clients_total[5m])) * 60 > 10
+          for: 10m
+          labels:
+            severity: ticket
+          annotations:
+            summary: "{{ $labels.job }}: {{ $value | humanize }} realtime clients a minute cut off for not reading"
+            description: "Sockets and streams are closed because their clients stop reading ('realtime client is not reading' in the logs says which). A few are phones losing signal; this many points at a proxy that buffers, or messages too large or too frequent for the clients."
+
     - name: temenos-process
       rules:
         - alert: TemenosMemoryHigh
