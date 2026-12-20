@@ -165,3 +165,45 @@ describe.skipIf(!reachable)('@temenosjs/bullmq depth on /metrics (ADR-132)', () 
     expect(text).toContain('temenos_jobs_failed{queue="count"} 0')
   })
 })
+
+describe.skipIf(!reachable)(
+  '@temenosjs/bullmq and a job its workers keep dying on (ADR-142)',
+  () => {
+    it('runs onFailure when BullMQ fails a stalled job without running it', async () => {
+      const ran: number[] = []
+      const failed: { n: number; message: string }[] = []
+      const work = job('stuck', (p: { n: number }) => void ran.push(p.n), {
+        retry: { attempts: 3 },
+        onFailure: (p, error) => void failed.push({ n: p.n, message: error.message }),
+      })
+      const make = (process: boolean) => {
+        const app = createApp(quiet)
+          .use(bullmq({ url: URL, prefix: PREFIX, process }))
+          .use(work)
+          .post('/add', async () => {
+            await queue.add(work, { n: 9 }, { key: 'stuck-1' })
+            return 'queued'
+          })
+          .listen(0)
+        running.push(app)
+        return (path: string) =>
+          fetch(`http://localhost:${app.server?.port}${path}`, { method: 'POST' })
+      }
+      await make(false)('/add')
+      // What BullMQ's stall check leaves when a worker died while running the job more than
+      // maxStalledCount times (checked against bullmq 6.7 with two killed workers): the job is back in
+      // `wait` with a deferred failure, and the next worker fails it without running it.
+      await admin.send('HSET', [
+        `${PREFIX}:stuck:k-stuck-1`,
+        'defa',
+        'job stalled more than allowable limit',
+      ])
+      await make(true)('/nothing') // starts the worker app
+      expect(await until(() => failed.length > 0)).toBe(true)
+      expect(failed).toEqual([{ n: 9, message: 'job stalled more than allowable limit' }])
+      expect(ran).toEqual([])
+      await Bun.sleep(300)
+      expect(failed).toHaveLength(1)
+    })
+  },
+)

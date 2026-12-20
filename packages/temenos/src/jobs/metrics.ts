@@ -44,12 +44,14 @@ export function jobFinished(
   registry: Registry,
   job: string,
   outcome: 'ok' | 'failed',
-  seconds: number,
+  /** How long the handler ran; `undefined` when it never ran (the queue gave up, ADR-142). */
+  seconds: number | undefined,
   error?: unknown,
 ): void {
   const state = figuresOf(registry)
   const key = `${job}\u0000${outcome}`
   state.handled.set(key, (state.handled.get(key) ?? 0) + 1)
+  if (seconds === undefined) return
   let series = state.durations.get(job)
   if (!series) {
     series = newHistogram(DURATION_BUCKETS)

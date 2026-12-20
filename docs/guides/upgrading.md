@@ -50,6 +50,30 @@ It shows the diff of `AGENTS.md` and the skills before it changes a file. Only t
 
 The [Changelog](/reference/changelog) lists every release: what was added, what changed and what needs your attention. Breaking changes are called out at the top of a release.
 
+## From 1.8 to 1.9
+
+1.9 changes one behaviour on purpose: **a status the handler chose always wins**. Before, a POST
+answered `201` and a DELETE `204` even when the handler set another status.
+
+| You have | 1.8 answered | 1.9 answers |
+|---|---|---|
+| A POST that sets `set.status = 200` (or returns `status(200, value)`) | `201` | `200` |
+| A DELETE that sets `set.status = 200` | `204` | `200` |
+| A POST or DELETE that chooses nothing | `201` / `204` | `201` / `204` (unchanged) |
+
+What to check:
+
+- **Tests** that expect `201` from such a POST now see `200`. Search for `set.status = 200` and
+  `status(200` in POST handlers and update the tests (or drop the line, if `201` was right).
+- **Clients** that check for exactly `201` (instead of any `2xx`) on those routes.
+- **Idempotency**: a repeated request with the same `Idempotency-Key` replays the status the handler
+  chose, so the replay is `200` too.
+- **The OpenAPI document** does not change with this. (1.9.1 drops filler `"default": 0`
+  entries from it, so a committed `openapi.json` differs after the upgrade: regenerate it with
+  `tmn openapi`. From 1.10, `tmn openapi --check` in CI fails the build on a stale file.)
+
+No codemod: the line is already what you meant, only the answer changed.
+
 ## From 0.3 to 1.0
 
 1.0 changes no API: an app on 0.3.2 runs on 1.0 as it is. Only the version ranges change, because `^0` never installs 1.0:

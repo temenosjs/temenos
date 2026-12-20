@@ -382,6 +382,32 @@ describe('onFailure: the last try failed (ADR-137)', () => {
     expect(failed).toEqual([2])
   })
 
+  it('when the queue gave up without running the job, only onFailure runs (ADR-142)', async () => {
+    const q = recordingQueue()
+    const ran: number[] = []
+    const failed: { n: number; message: string }[] = []
+    const stuck = job('stuck-fine', async (p: { n: number }) => void ran.push(p.n), {
+      retry: { attempts: 3 },
+      onFailure: (p, error) => void failed.push({ n: p.n, message: error.message }),
+    })
+    const plain = job('stuck-plain', async (p: { n: number }) => void ran.push(p.n))
+    const app = createApp(quiet)
+      .use(q.plugin)
+      .use(stuck)
+      .use(plain)
+      .get('/run', () => 'ok')
+    await call(app)
+    const handler = (name: string) =>
+      q.handlers.get(name) as (p: unknown, run?: unknown) => Promise<void>
+    const gaveUp = new Error('job stalled more than allowable limit')
+    // the first try, not the last: onFailure still runs, because the queue will not try again
+    await handler('stuck-fine')({ n: 1 }, { attempt: 1, gaveUp })
+    expect(failed).toEqual([{ n: 1, message: 'job stalled more than allowable limit' }])
+    // a job without onFailure: nothing runs, nothing throws
+    await handler('stuck-plain')({ n: 2 }, { attempt: 1, gaveUp })
+    expect(ran).toEqual([])
+  })
+
   it('an error in onFailure is logged; the job error is what the queue sees', async () => {
     const q = recordingQueue()
     const lines: string[] = []

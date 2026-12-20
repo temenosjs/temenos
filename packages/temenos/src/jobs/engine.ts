@@ -139,6 +139,15 @@ export async function runJob(
 ): Promise<void> {
   const log = registry.logger.child({ job: entry.name })
   const { payload, tenantId } = readJobTenant(stored)
+  if (run?.gaveUp) {
+    // the queue failed the job without running it (ADR-142): nothing to run, only the last word
+    jobFinished(registry, entry.name, 'failed', undefined)
+    log.error('job failed', { err: run.gaveUp })
+    if (entry.onFailure)
+      await failedForGood(registry, entry, payload, tenantId, run.gaveUp, run.attempt)
+    else log.warn('job failed for good', { attempts: run.attempt, err: run.gaveUp })
+    return
+  }
   const started = performance.now()
   try {
     await runBound(registry, { tenantId }, () =>

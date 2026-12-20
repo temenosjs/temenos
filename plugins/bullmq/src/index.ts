@@ -123,6 +123,15 @@ export const bullmq = definePlugin({
           { connection, prefix: options.prefix, concurrency: options.concurrency },
         )
         worker.on('error', (error) => logger.error('bullmq worker error', { err: error }))
+        // A job whose worker died while running it more than once (BullMQ's stall limit) is failed
+        // by the next worker without running it, whatever tries are left. Hand that to the
+        // framework so the job's onFailure still runs (ADR-142).
+        worker.on('failed', (item, error) => {
+          if (!item?.deferredFailure) return
+          Promise.resolve(
+            handler(item.data?.payload, { attempt: item.attemptsMade, gaveUp: error }),
+          ).catch((e) => logger.error('bullmq onFailure failed', { err: e }))
+        })
         state.workers.push(worker)
         await worker.waitUntilReady()
       },

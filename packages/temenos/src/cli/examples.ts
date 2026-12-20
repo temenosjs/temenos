@@ -104,6 +104,7 @@ export const EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
   openapi: [
     ['openapi', 'writes openapi.json for a client generator'],
     ['openapi --out public/openapi.json', 'somewhere else'],
+    ['openapi --check', 'in CI: fails when the committed openapi.json is out of date'],
   ],
   db: [
     ['db generate', 'the next migration, from the changes in src/database/schema.ts'],

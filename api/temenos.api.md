@@ -1183,6 +1183,7 @@ export interface JobRetryOptions {
 // @public
 export interface JobRun {
     attempt: number;
+    gaveUp?: Error;
 }
 
 // @public
