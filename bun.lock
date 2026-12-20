@@ -47,7 +47,7 @@
     },
     "packages/temenos": {
       "name": "temenos",
-      "version": "1.8.0",
+      "version": "1.9.0",
       "bin": {
         "tmn": "./dist/cli/bin.js",
         "temenos": "./dist/cli/bin.js",

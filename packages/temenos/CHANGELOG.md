@@ -1,5 +1,16 @@
 # temenos
 
+## 1.9.0
+
+### Minor Changes
+
+- 2cd7964: Realtime catch-up now says when it is not whole: after a gap longer than what is kept (5 minutes or 100 messages), an SSE stream sends a `resync` event and a WebSocket is sent `{ resync: true }`, which `connectSocket` hands to the new `onResync` listener, so the app reloads its state. A socket's catch-up covers its channels and the rooms it joins in `open`; a room joined later starts from its next message. The channel name `resync` is reserved. Slow clients cut off for not reading are logged with path, user, tenant and bytes waiting, and counted as `temenos_realtime_slow_clients_total` on `/metrics`, with `temenos_websockets_open` for open sockets (ADR-140).
+
+### Patch Changes
+
+- 76e96ae: Bun 1.5: `tmn new` and `tmn gen infra` write Dockerfiles on `oven/bun:1.5-slim`. Temenos still runs on Bun 1.2 and later, and new apps keep `@types/bun` `^1.4` (it installs 1.5 where allowed, and still installs under a 14-day minimum release age).
+- 5f957af: A status the handler chose always wins over the response defaults: a POST that sets `set.status = 200` (or returns `status(200, value)`) now answers `200` instead of `201`, and a DELETE that sets `200` is no longer turned into `204`. Idempotency replays such a POST as `200`. A POST or DELETE that chooses nothing still answers `201` / `204`.
+
 ## 1.8.0
 
 ### Minor Changes
