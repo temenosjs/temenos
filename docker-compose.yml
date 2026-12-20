@@ -59,15 +59,16 @@ services:
   rabbitmq:
     image: rabbitmq:4
     ports: ["15679:5672"]
-    # CI: since GitHub's ubuntu-26.04 image 20261214 this container exits (1) within seconds of
-    # starting, while it starts on the older image. Erlang sizes its port table from the open-file
-    # limit, so cap it (no ulimit change, which a host with a lower hard limit refuses), and start it
-    # again once if it still exits; the workflow prints its log when it does.
+    # The healthcheck must not run rabbitmq-diagnostics: it runs as root, and when it fires before
+    # the server has written /var/lib/rabbitmq/.erlang.cookie it writes a root-owned one (mode 400)
+    # that the server (user rabbitmq) cannot read, so the broker exits with "eacces" on every
+    # restart. A plain TCP check on the AMQP port reads no cookie and passes once the listener is
+    # up. ERL_MAX_PORTS caps Erlang's port table on hosts with a huge open-file limit.
     environment:
       ERL_MAX_PORTS: "65536"
     restart: on-failure:3
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      test: ["CMD", "bash", "-c", "</dev/tcp/127.0.0.1/5672"]
       interval: 3s
       retries: 30
   elasticmq:
