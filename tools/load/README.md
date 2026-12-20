@@ -12,6 +12,7 @@ it. Runs on the repository's source (see `tsconfig.json`).
 | `k6-ws.js` | Sockets with k6 (`CONNS`, `RAMP`, `HOLD`, `PUB_RPS`): delivery and ping times |
 | `ws-client.ts` | Sockets with Bun, for more than k6 holds (`CONNS`, `HOLD`, `PUB_RPS`, `OPEN_RATE`, `OFFSET`) |
 | `sse-replay.ts` | SSE clients that hop instances with `Last-Event-ID`; checks no gap and no duplicate |
+| `ws-replay.ts` | The same for sockets with `?lastEventId=` (`GAP_MS`), counting `{ resync: true }`; `STALLED` sockets that never read (`PAD` bytes per message) |
 
 ## Run
 
@@ -33,12 +34,17 @@ BASE_URLS=$B TOKEN=$TOKEN CONNS=10000 HOLD=40 OFFSET=1 bun ws-client.ts
 # replay: clients in three processes, the publisher in its own (Bun's fetch queues behind open streams)
 for i in 0 1 2; do BASE_URLS=$B TOKEN=$TOKEN CLIENTS=500 PUB_RPS=0 HOLD=44 bun sse-replay.ts & done
 BASE_URLS=$B TOKEN=$TOKEN CLIENTS=0 PUB_RPS=20 HOLD=40 bun sse-replay.ts
+# the same for sockets; GAP_MS=7000 at 20 msgs/s misses more than the 100 kept: resync expected
+for i in 0 1 2; do BASE_URLS=$B TOKEN=$TOKEN CLIENTS=500 PUB_RPS=0 HOLD=64 bun ws-replay.ts & done
+BASE_URLS=$B TOKEN=$TOKEN CLIENTS=0 PUB_RPS=20 HOLD=60 bun ws-replay.ts
+# frozen clients: each instance logs 'realtime client is not reading' and counts it on /metrics
+BASE_URLS=$B TOKEN=$TOKEN CLIENTS=20 STALLED=30 PUB_RPS=20 PAD=16000 HOLD=40 bun ws-replay.ts
 ```
 
 k6 1.4: the WebSocket module is `k6/experimental/websockets`; set `K6_AUTO_EXTENSION_RESOLUTION=false`
 where k6 cannot reach its build service. One k6 process tops out near 3,000 sockets on 4 cores.
 
-## Results, 2026-12-19 (temenos 1.7.0 + ADR-138)
+## Results, 2026-12-19 (temenos 1.7.0 + ADR-138; socket catch-up rows 1.8.0 + ADR-140)
 
 One 4-core machine running everything: three app instances, Postgres 16, Redis, and the load
 generators. Every number is limited by that sharing; on separate machines expect more.
@@ -50,5 +56,8 @@ generators. Every number is limited by that sharing; on separate machines expect
 | 20,000 sockets, 20 msgs/s | 400k frames/s, none lost, delivery p99 97 ms, ~140 MB per instance |
 | 9,000 sockets + 1,500 rps HTTP | HTTP p95 101 ms, 0 failed; delivery p99 100 ms, none lost |
 | SSE replay, 1,500 clients | 11,500 reconnects to another instance, 199k messages replayed, 0 missing, 0 duplicate |
+| Socket catch-up, 1,500 clients (ADR-140) | 16,500 reconnects to another instance, 299k messages replayed, 0 missing, 0 duplicate (before ADR-140: 13 duplicates) |
+| Socket catch-up after 7 s at 20 msgs/s | 5,260 reconnects, 4,420 told `{ resync: true }` (140 missed, 100 kept), 0 missing between resyncs, 0 duplicate |
+| 30 sockets that stop reading | all 30 closed at about 1 MB waiting and logged with path and user; `temenos_realtime_slow_clients_total` 10 on each instance |
 | 500 sockets that stop reading | 1.7.0: one instance 89 MB to 8.3 GB. Now: 110 MB (each closed at 1 MB waiting) |
 | One instance, 8,000 sockets, 25 msgs/s | 1.7.0: delivery p99 ~7 s. Now: ~0.1 s; JavaScript time 8 s to 3 s for the same work (the rest is the kernel's socket writes) |

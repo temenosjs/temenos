@@ -58,8 +58,16 @@ The **socket route** is `.ws()` on a module. Put it in its own file in the modul
 - `socket.onMessage` gets what a handler returned; `socket.onError` gets refused messages
   (`VALIDATION_FAILED`, `RATE_LIMITED`, or your module's error codes).
 - **It reconnects by itself** (after 0.5 s, doubling up to 10 s), keeps what you send meanwhile, and
-  asks for what it missed: the server sends the room's messages published while it was away (the
-  last 100 per room, for 5 minutes). After a longer gap, load the latest state from your API.
+  asks for what it missed: the server sends the messages of its channels and of the rooms it joins
+  in `open` that were published while it was away (the last 100 per channel or room, for 5
+  minutes). A room joined later, from a message, starts from its next message.
+- **`socket.onResync(listener)`** runs when the socket came back after a longer gap (more than 5
+  minutes, or more than 100 messages): the catch-up is not everything, so load the latest state from
+  your API there.
+
+```ts
+socket.onResync(() => refetchBoard())
+```
 - A relative path uses the page's own host (`wss:` on an `https:` page). Logins with a cookie
   (Better Auth, OAuth) work as they do for HTTP. A browser cannot send an `Authorization` header on
   a WebSocket.
@@ -67,7 +75,7 @@ The **socket route** is `.ws()` on a module. Put it in its own file in the modul
 Not using the client? Any WebSocket works. Frames are JSON: realtime messages are
 `{ event, id, data }`, errors are `{ error: { statusCode, code, message } }`, and anything else is
 what your handler returned. To catch up after reconnecting, add `?lastEventId=<the last id seen>`
-to the URL.
+to the URL; a `{ resync: true }` frame then means the gap was too long to replay, so reload.
 
 ## Who is online
 
@@ -139,7 +147,11 @@ them, and the app warns once in production.
   socket with code 1009, the same limit as a request body.
 - **Slow readers** are cut off: a socket with more than 1 MB waiting to be sent (a phone that lost
   signal, a frozen tab) is closed, so it cannot fill the server's memory. The client reconnects and
-  catches up.
+  catches up. Each one is logged as a warning, `realtime client is not reading; closing its socket`,
+  with the path, user, tenant, request id, bytes waiting and how long it was connected, and counted
+  on `/metrics` as `temenos_realtime_slow_clients_total{transport="websocket"}` (streams count
+  under `transport="sse"`). `temenos_websockets_open` is the number of sockets open on the
+  instance.
 - **Many sockets.** Each instance subscribes to a channel or room once, and Bun sends each message
   to every socket it is for in native code: three instances held 20,000 sockets and 400,000
   messages a second in the [load test](./load-testing.md#websockets).
