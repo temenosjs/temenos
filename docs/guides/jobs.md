@@ -66,6 +66,14 @@ else. A crash between the last try and `onFailure` skips it, so keep a cleanup f
 stay half done. The official queue plugins tell the framework which try they run (as does the
 in-memory queue); a third-party queue that does not never calls `onFailure`.
 
+**When a worker dies mid-job.** A worker that crashes or is killed while it runs a job (out of
+memory, a deploy that does not wait) leaves the job half run. The queue runs it again later; that is
+not counted as a try. With `@temenosjs/bullmq`, a job whose worker died twice (BullMQ's stall
+limit) is failed for good without running it again, whatever tries are left. `onFailure` still
+runs then, once, on the worker that finds it, with the error `job stalled more than allowable
+limit` (ADR-142). A queue plugin reports that case with `{ attempt, gaveUp: error }` (see
+`JobRun`): the framework skips the handler and runs only `onFailure`.
+
 ## Scheduled work (cron)
 
 ```ts include=snippets/jobs/jobs.ts#cron

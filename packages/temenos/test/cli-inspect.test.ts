@@ -155,6 +155,33 @@ export const booksRoutes = built
     expect(spec.paths['/books/shelf-299'].get.description).toStartWith('Shelf 299.')
   }, 60_000)
 
+  it('--check passes on a current file and fails, naming the routes, on a stale one', async () => {
+    const dir = await library()
+    expect((await run(dir, 'openapi', '--check')).error.code).toBe('OPENAPI_MISSING')
+    await run(dir, 'openapi')
+    const fresh = await read(dir, 'openapi.json')
+    const ok = await run(dir, 'openapi', '--check')
+    expect(ok.data).toMatchObject({ output: 'openapi.json', upToDate: true })
+    expect(await read(dir, 'openapi.json')).toBe(fresh)
+
+    const stale = JSON.parse(fresh)
+    delete stale.paths['/books']
+    stale.paths['/old'] = { get: { responses: {} } }
+    stale.paths['/loans'].post.summary = 'changed by hand'
+    await write(dir, 'openapi.json', `${JSON.stringify(stale, null, 2)}\n`)
+    const failed = await run(dir, 'openapi', '--check')
+    expect(failed.ok).toBe(false)
+    expect(failed.error.code).toBe('OPENAPI_OUTDATED')
+    expect(failed.error.details.removed).toContain('GET /old')
+    expect(failed.error.details.added).toEqual(expect.arrayContaining(['GET /books']))
+    expect(failed.error.details.changed).toContain('POST /loans')
+    // --check never writes
+    expect(JSON.parse(await read(dir, 'openapi.json')).paths['/old']).toBeDefined()
+    const text = await tmn(['openapi', '--check'], { cwd: dir })
+    expect(text.code).toBe(1)
+    expect(text.out + text.err).toContain('- GET /old')
+  }, 60_000)
+
   it('says so when the API reference is switched off', async () => {
     const dir = await bare()
     const app = await read(dir, 'src/app.ts')
