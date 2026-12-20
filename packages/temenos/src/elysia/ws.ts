@@ -1,6 +1,7 @@
 import type { TSchema } from '@sinclair/typebox'
 import { Value } from '@sinclair/typebox/value'
 import type { AnyElysia } from 'elysia'
+import { TypeCompiler } from 'elysia/type-system'
 import { type AuthUser, getContext, runWithContext } from '../context'
 import { type Duration, toMilliseconds } from '../duration'
 import { TemenosConfigError } from '../errors/config-error'
@@ -264,6 +265,19 @@ function handle<T>(
   )
 }
 
+/**
+ * A message's `body` check, compiled once per route: the interpreted `Value.Check` walked the schema
+ * on every message. A schema the compiler cannot take is still checked the slow way.
+ */
+function compiledCheck(schema: TSchema): (value: unknown) => boolean {
+  try {
+    const compiled = TypeCompiler.Compile(schema)
+    return (value) => compiled.Check(value)
+  } catch {
+    return (value) => Value.Check(schema, value)
+  }
+}
+
 function limitOf(option: unknown): { max: number; per: number } | false {
   if (option === undefined) return DEFAULT_LIMIT
   if (option === false) return false
@@ -319,6 +333,7 @@ function socketOptions(options: Record<string, unknown>): Record<string, unknown
   } & Record<string, unknown>
   const limit = limitOf(messageLimit)
   const channels = checkChannels(channelOption)
+  const checkBody = body ? compiledCheck(body) : undefined
   if (presence !== undefined && typeof presence !== 'boolean') {
     throw new TemenosConfigError("A WebSocket route's presence is true or false.")
   }
@@ -438,7 +453,7 @@ function socketOptions(options: Record<string, unknown>): Record<string, unknown
           return undefined
         }
       }
-      if (body && !Value.Check(body, data)) {
+      if (body && checkBody && !checkBody(data)) {
         const details = [...Value.Errors(body, data)].slice(0, 10).map((e) => ({
           field: e.path.replace(/^\//, '').replaceAll('/', '.') || 'message',
           message: e.message,

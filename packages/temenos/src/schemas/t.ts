@@ -1,5 +1,9 @@
 import { t as elysiaT } from 'elysia'
 import { TypeCompiler } from 'elysia/type-system'
+import { dropFillerDefaults } from '../elysia/schema-defaults'
+
+// before any schema is made: Elysia's string-coercing types lose their filler defaults (ADR-141)
+dropFillerDefaults()
 
 type TSchema = Parameters<typeof elysiaT.Array>[0]
 type ArrayOptions = NonNullable<Parameters<typeof elysiaT.Array>[1]>

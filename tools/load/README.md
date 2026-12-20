@@ -12,6 +12,7 @@ it. Runs on the repository's source (see `tsconfig.json`).
 | `k6-ws.js` | Sockets with k6 (`CONNS`, `RAMP`, `HOLD`, `PUB_RPS`): delivery and ping times |
 | `ws-client.ts` | Sockets with Bun, for more than k6 holds (`CONNS`, `HOLD`, `PUB_RPS`, `OPEN_RATE`, `OFFSET`) |
 | `sse-replay.ts` | SSE clients that hop instances with `Last-Event-ID`; checks no gap and no duplicate |
+| `bench.ts` | The framework's own cost per request, in process, per route kind (`taskset -c 0 bun bench.ts <scenario> \| cat`); with `PORT` it serves the same app for wrk |
 | `ws-replay.ts` | The same for sockets with `?lastEventId=` (`GAP_MS`), counting `{ resync: true }`; `STALLED` sockets that never read (`PAD` bytes per message) |
 
 ## Run
@@ -61,3 +62,21 @@ generators. Every number is limited by that sharing; on separate machines expect
 | 30 sockets that stop reading | all 30 closed at about 1 MB waiting and logged with path and user; `temenos_realtime_slow_clients_total` 10 on each instance |
 | 500 sockets that stop reading | 1.7.0: one instance 89 MB to 8.3 GB. Now: 110 MB (each closed at 1 MB waiting) |
 | One instance, 8,000 sockets, 25 msgs/s | 1.7.0: delivery p99 ~7 s. Now: ~0.1 s; JavaScript time 8 s to 3 s for the same work (the rest is the kernel's socket writes) |
+
+## Framework cost per request (`bench.ts`), 2026-12-20 (ADR-141)
+
+No database: what Temenos and Elysia cost around a handler. Run each scenario in its own process,
+pinned, with logs into a pipe (`/dev/null` hides the cost of writing them):
+
+```sh
+for s in hello query post auth list notfound invalid health; do taskset -c 0 bun bench.ts $s | cat >/dev/null; done
+PORT=3200 taskset -c 0 bun bench.ts | cat >/dev/null &   # then wrk -t2 -c64 -d8s http://127.0.0.1:3200/books/42
+```
+
+| Route (4-core VM, Bun 1.5, one core) | 1.9.0 | ADR-141 |
+|---|---|---|
+| `GET /books/:id` (`t.Numeric` param), wrk | 43.5k-44.0k rps | 52.8k-64.3k rps |
+| `GET /books?author=&page=` (number in query), wrk | 26.9k-31.6k rps | 45.6k-48.3k rps |
+| `POST /books` (integer in body), wrk | 25.6k rps | 40.9k-45.5k rps |
+| `GET /health`, wrk | 63k-67k rps | 64k-69k rps |
+| `GET /books/:id` over Postgres (`app.ts`), wrk | 9.4k-10.2k rps | 11.2k-12.5k rps |
