@@ -134,6 +134,40 @@ describe.skipIf(!reachable)('resource() on Postgres', () => {
       const found = (await librarian().res_books.get({ query: { search: 'austen' } })).data as Json
       expect(found.data.map((b: Json) => b.title)).toEqual(['Emma'])
     })
+
+    it('runs a list built once with each request its own values', async () => {
+      const list = async (query: Json) => (await librarian().res_books.get({ query })).data as Json
+      // the same shape (one filter, one sort) with different values, one after the other
+      for (let round = 0; round < 2; round++) {
+        const of1925 = await list({ filter: { year: 1925 }, sort: 'title' })
+        expect(of1925.data.map((b: Json) => b.title)).toEqual(['Mrs Dalloway', 'The Great Gatsby'])
+        const of1815 = await list({ filter: { year: 1815 }, sort: 'title' })
+        expect(of1815.data.map((b: Json) => b.title)).toEqual(['Emma'])
+        expect((await list({ search: 'woolf' })).data.map((b: Json) => b.title)).toEqual([
+          'Mrs Dalloway',
+        ])
+        expect((await list({ search: 'gatsby' })).data.map((b: Json) => b.title)).toEqual([
+          'The Great Gatsby',
+        ])
+      }
+      // and concurrently: no request sees another's values
+      const years = [1925, 1815, 1925, 1815, 1900]
+      const totals = await Promise.all(
+        years.map(async (year) => (await list({ filter: { year } })).meta.total),
+      )
+      expect(totals).toEqual([2, 1, 2, 1, 0])
+    })
+
+    it('tells the total on every page, counting only when the page is full', async () => {
+      const meta = async (page: number, limit: number) =>
+        ((await librarian().res_books.get({ query: { page, limit, sort: 'title' } })).data as Json)
+          .meta
+      expect(await meta(1, 2)).toEqual({ page: 1, limit: 2, total: 3, totalPages: 2 })
+      expect(await meta(2, 2)).toEqual({ page: 2, limit: 2, total: 3, totalPages: 2 })
+      expect(await meta(3, 1)).toEqual({ page: 3, limit: 1, total: 3, totalPages: 3 })
+      expect(await meta(5, 2)).toEqual({ page: 5, limit: 2, total: 3, totalPages: 2 })
+      expect(await meta(1, 5)).toEqual({ page: 1, limit: 5, total: 3, totalPages: 1 })
+    })
   })
 
   describe('access', () => {

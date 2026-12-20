@@ -31,7 +31,7 @@ import { notDeleted, softDeleteColumn } from './columns/soft-delete'
 import { updateVersioned } from './columns/update-versioned'
 import { deleteWhere, insertReturning, updateReturning } from './dialect'
 import { fromTable, type TableSchema } from './from-table'
-import { paginate } from './paginate'
+import { type OwnerFilter, paginateOwned } from './paginate'
 
 /** The five routes `resource()` can generate. */
 export type Operation = 'list' | 'view' | 'create' | 'update' | 'delete'
@@ -172,11 +172,11 @@ function guardOf(rule: AccessRule | undefined): Guard {
   return {} // owner and functions need the row, so they are checked in the handler
 }
 
-/** The `where` an `{ owner }` rule adds to a list, so a user only ever counts their own rows. */
+/** The filter an `{ owner }` rule adds to a list, so a user only ever counts their own rows. */
 function ownerFilter(
   rule: AccessRule | undefined,
   columns: Record<string, Column>,
-): SQL | undefined {
+): OwnerFilter | undefined {
   if (!rule || typeof rule !== 'object' || Array.isArray(rule) || !('owner' in rule))
     return undefined
   const column = columns[rule.owner]
@@ -185,7 +185,7 @@ function ownerFilter(
       `resource() access { owner: '${rule.owner}' } names a column the table does not have.`,
     )
   }
-  return eq(column, currentUser()?.id ?? null)
+  return { column, value: currentUser()?.id ?? null }
 }
 
 /** Throws 403 unless `rule` lets the current user touch `row`. Row-level rules only. */
@@ -335,10 +335,7 @@ export function resource<const T extends Table, const Options extends ResourceOp
   // the handlers take only what they read, so Elysia's full context stays assignable to them
   const listOwner = () => ownerFilter(access.list, columns)
   const listHandler = ({ query }: { query: unknown }) =>
-    paginate(table, query as never, {
-      ...browsing,
-      ...(listOwner() && { where: listOwner() }),
-    }) as never
+    paginateOwned(table, query as never, browsing, listOwner()) as never
   const listOptions = {
     query: listQuery(Item, browsing) as unknown as ResourceQuery,
     response: paginated(Item),

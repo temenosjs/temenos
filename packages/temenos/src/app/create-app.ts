@@ -11,6 +11,7 @@ import { apiReference } from '../elysia/openapi'
 import { operations } from '../elysia/operations'
 import { rateLimiting } from '../elysia/rate-limit'
 import { responseDefaults } from '../elysia/response'
+import { fastResponseEncode } from '../elysia/response-encode'
 import { dropFillerDefaults } from '../elysia/schema-defaults'
 import { securityDefaults } from '../elysia/security'
 import { installSignalHandlers } from '../elysia/shutdown'
@@ -45,6 +46,7 @@ export function createApp(options: CreateAppOptions = {}) {
   // SERVICE_SECRET_FILE, DATABASE_URL_FILE, ...: the framework's own secrets from files (ADR-130)
   loadFrameworkSecretFiles()
   dropFillerDefaults()
+  fastResponseEncode()
   const config = resolveConfig(options)
   const base = clientAddressOf(
     new Elysia().use(requestContext).use(requestTimeout).use(responseDefaults),
