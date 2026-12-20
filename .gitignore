@@ -4,6 +4,7 @@ dist/
 .env.*
 !.env.example
 coverage/
+.test-results/
 *.tgz
 .DS_Store
 

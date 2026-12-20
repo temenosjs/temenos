@@ -3,7 +3,8 @@
 ## Pre-flight
 
 - [ ] On the release branch, tree clean, up to date with remote
-- [ ] `bun run typecheck && bun run lint && bun test && bun run test:types && bun run build`
+- [ ] `bun run typecheck && bun run lint && bun run test:ci && bun run test:types && bun run build` (services up)
+- [ ] `bun run audit` clean; remove entries it reports as no longer found from `scripts/audit-allowed.json`
 - [ ] OpenAPI snapshots unchanged or intentionally updated
 - [ ] Benchmarks re-run if core changed (no regression > 5%)
 - [ ] Docs release checklist done (temenos-docs `structure.md`), `llms.txt` regenerated

@@ -6,6 +6,8 @@ All must pass before a task is ticked in PROGRESS.md. Add them as root scripts:
 bun run typecheck     # tsc --noEmit across workspaces
 bun run lint          # biome check
 bun test              # unit + e2e (needs docker compose up)
+bun run test:ci       # CI: bun test + fails on a skip not in scripts/allowed-skips.json
+bun run audit         # bun audit: runtime deps clean, dev-only advisories only if listed with a reason
 bun run test:types    # type tests
 bun run build         # all packages
 bun run api:check     # public API equals api/*.api.md (ADR-095); `bun run api:update` to accept a change

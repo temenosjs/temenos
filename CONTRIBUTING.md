@@ -32,10 +32,12 @@ bun run lint          # `bun run format` fixes most findings
 bun test
 bun run test:types
 bun run build
+bun run audit         # known advisories: none at run time, dev-only ones listed in scripts/audit-allowed.json
 ```
 
-A test whose service is not running skips with a warning locally; CI starts every service and fails
-instead.
+A test whose service is not running skips with a warning locally; CI starts every service and runs
+`bun run test:ci`, which fails on any skipped test that `scripts/allowed-skips.json` does not list
+(with the reason). Declare a test only where it applies instead of skipping it.
 
 If your change affects a published package, add a changeset:
 
