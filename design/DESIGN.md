@@ -475,7 +475,10 @@ confirm route. `files` table records metadata; scheduled orphan cleanup. 413/415
 ## 16. Security defaults
 
 - Headers: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
-  `Referrer-Policy: no-referrer`, HSTS in production, strict CSP on API responses.
+  `Referrer-Policy: no-referrer`, HSTS in production, strict CSP on API responses,
+  `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy: same-origin` (files from
+  `/_storage`: `cross-origin`), `Origin-Agent-Cluster: ?1`, `X-DNS-Prefetch-Control: off`,
+  `X-Permitted-Cross-Domain-Policies: none`, `X-XSS-Protection: 0` (ADR-151).
 - CORS from env (`security.cors.origins`, origins only); refuses `*` + credentials in production.
 - CSRF: automatic for cookie-based auth (Origin, else Referer, check against the API's own origin
   and the allowed origins on state-changing requests that carry a cookie → `403 CSRF_REJECTED`);

@@ -17,9 +17,22 @@ Every response — successes, errors, `404`s and a mounted handler's own `Respon
 | `Referrer-Policy` | `no-referrer` |
 | `Content-Security-Policy` | `default-src 'none'; frame-ancestors 'none'` (not on the API reference, which needs scripts) |
 | `Strict-Transport-Security` | one year, only when `NODE_ENV` is `production` |
+| `Cross-Origin-Opener-Policy` | `same-origin` |
+| `Cross-Origin-Resource-Policy` | `same-origin` (`cross-origin` on files served from `/_storage`) |
+| `Origin-Agent-Cluster` | `?1` |
+| `X-DNS-Prefetch-Control` | `off` |
+| `X-Permitted-Cross-Domain-Policies` | `none` |
+| `X-XSS-Protection` | `0` (turns off the old browser filter, which caused more leaks than it stopped) |
 
 `headers: { 'x-frame-options': 'SAMEORIGIN' }` overrides one, `{ 'referrer-policy': false }` drops
-one, `headers: false` sends none of them.
+one, `headers: false` sends none of them. A header a route sets on its own `Response` wins over
+these.
+
+`Cross-Origin-Resource-Policy` does not affect your frontend calling the API with `fetch()` from a
+`cors` origin. It stops other sites from embedding a response with `<img>`, `<script>` or
+`<video>`. If a route serves images or media that a page on another origin shows directly, set
+`'cross-origin-resource-policy': 'cross-origin'` on that route's `Response`, or `'same-site'` for
+the whole app when the frontend is on a sibling subdomain.
 
 ## CORS
 
@@ -55,4 +68,5 @@ allowed origin, or it is refused `403 CSRF_REJECTED`. Allowed: the API's own ori
 | `'…' is not an origin` at startup | A path in an origin | Use `https://host[:port]` only |
 | App will not start in production | `'*'` with `credentials: true` | List the origins |
 | `403 CSRF_REJECTED` from your own frontend | Its origin is not in `cors.origins` or `csrf.origins` | Add it |
+| An `<img>` from the API is broken on the frontend (`ERR_BLOCKED_BY_RESPONSE`) | `Cross-Origin-Resource-Policy: same-origin` | `cross-origin` on that route's `Response`, or `headers: { 'cross-origin-resource-policy': 'same-site' }` |
 | `403 CSRF_REJECTED` on a webhook | A cookie rode along | `csrf: false` on that route |
