@@ -38,6 +38,7 @@ export interface PluginSpec {
     | 'Ai'
     | 'Broker'
     | 'Gateway'
+    | 'ServerTiming'
   /** Other plugins that must be added first. */
   needs?: readonly string[]
   /** The function the plugin exports, and the expression `.use()`d in `src/app.ts`. */
@@ -517,6 +518,17 @@ export const PLUGINS: readonly PluginSpec[] = [
       { name: 'OTEL_EXPORTER_OTLP_ENDPOINT', example: 'http://localhost:4318' },
       { name: 'OTEL_EXPORTER_OTLP_HEADERS', example: '', comment: 'optional: e.g. x-api-key=...' },
     ],
+    adds: {},
+  },
+  {
+    name: 'server-timing',
+    package: '@temenosjs/server-timing',
+    summary: 'Server-Timing header: how long each phase of a request took, in the browser',
+    provides: 'ServerTiming',
+    call: 'serverTiming',
+    use: 'serverTiming()',
+    position: 'before-modules',
+    dependencies: { '@temenosjs/server-timing': PACKAGE_RANGE },
     adds: {},
   },
   {

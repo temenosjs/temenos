@@ -125,6 +125,7 @@ one contract, so you can swap it for another provider of the same contract.
 | AI models | `@temenosjs/anthropic`, `@temenosjs/openai` |
 | Tracing | `@temenosjs/opentelemetry` |
 | Errors | `@temenosjs/sentry` |
+| Server timing | `@temenosjs/server-timing` |
 
 ## Documentation
 

@@ -17,6 +17,7 @@ export const CONTRACTS = [
   { id: 'Gateway', label: 'Gateway', calls: 'one entry point for a system', hue: 210 },
   { id: 'Tracing', label: 'Tracing', calls: 'automatic', hue: 244 },
   { id: 'ErrorTracker', label: 'Errors', calls: 'automatic', hue: 322 },
+  { id: 'ServerTiming', label: 'Server timing', calls: 'automatic', hue: 54 },
 ] as const
 
 /** Two letters for a plugin's tile: "drizzle" → "Dr", "s3" → "S3". */
