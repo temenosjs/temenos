@@ -422,11 +422,14 @@ export interface SocketForwarderOptions extends Pick<ServiceOptions, 'url' | 'ti
   /** The service's path for a browser's request. Default: the request's own path. */
   path?: (url: URL) => string
   /**
-   * Pass the browser's `cookie` and `authorization` headers on, for services that check them
-   * themselves. Default `false`: the user goes in the service token only.
+   * Pass the browser's `cookie`, `authorization` and `x-api-key` headers on, for services that check
+   * them themselves. Default `false`: the user goes in the service token only.
    */
   credentials?: boolean
 }
+
+/** Headers that carry the browser's own login, passed on only with `credentials`. */
+const CREDENTIALS = new Set(['cookie', 'authorization', 'x-api-key'])
 
 /** Browser headers that describe the browser's own connection, never passed on. */
 const SOCKET_OWN = new Set([
@@ -466,7 +469,7 @@ export function socketForwarder(name: string, options: SocketForwarderOptions = 
       const headers: Record<string, string> = {}
       request.headers.forEach((value, key) => {
         if (SOCKET_OWN.has(key)) return
-        if (!options.credentials && (key === 'cookie' || key === 'authorization')) return
+        if (!options.credentials && CREDENTIALS.has(key)) return
         headers[key] = value
       })
       const token = tokenHeader(name, true)

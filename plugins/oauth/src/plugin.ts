@@ -34,9 +34,15 @@ export interface OAuthOptions {
   cookieName?: string
 }
 
-/** A redirect target that stays on this site: `/path`, never `//host` or `/\host`. */
+/**
+ * A redirect target that stays on this site: `/path`, never `//host` or `/\host`. Backslashes,
+ * spaces and control characters are refused anywhere: a browser drops tabs and newlines from a URL
+ * and reads `\` as `/`, so `/\t/evil.example` would land on another site.
+ */
 const local = (value: string | null | undefined): string | undefined =>
-  value && /^\/(?![/\\])/.test(value) ? value : undefined
+  typeof value === 'string' && /^\/(?![/\\])/.test(value) && !/[\\\s\p{Cc}]/u.test(value)
+    ? value
+    : undefined
 
 const b64 = (bytes: Buffer) => bytes.toString('base64url')
 

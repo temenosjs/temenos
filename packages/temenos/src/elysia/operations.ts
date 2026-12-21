@@ -1,20 +1,27 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import type { AnyElysia } from 'elysia'
 import type { AppConfig } from '../app/config'
+import { getContext } from '../context'
 import { renderDatabaseMetrics } from '../database/metrics'
-import { UnauthorizedException } from '../errors'
+import { NotFoundException, UnauthorizedException } from '../errors'
 import { renderBrokerMetrics } from '../events/broker'
 import { renderJobMetrics } from '../jobs/metrics'
 import { renderAppMetrics } from '../metrics'
 import { checkHealth, type Registry } from '../plugins/registry'
+import { cameThroughGateway } from './auth'
 import { createMetrics } from './metrics'
 import { responseStatus } from './response-status'
 import { isStartRequest } from './start-request'
 
 const digest = (value: string) => createHash('sha256').update(value).digest()
 
-/** Throws 401 unless the request carries `Authorization: Bearer <token>`. No token: open. */
+/**
+ * Throws 401 unless the request carries `Authorization: Bearer <token>`. No token: open. A request
+ * from outside passed on by a gateway is `404`, whatever the path: these routes are for the
+ * orchestrator and the monitor inside the network, and a gateway only knows their default paths.
+ */
 function requireToken(request: Request, token: string | undefined): void {
+  if (cameThroughGateway(getContext())) throw new NotFoundException()
   if (!token) return
   const given = /^Bearer (.+)$/i.exec(request.headers.get('authorization') ?? '')?.[1] ?? ''
   if (!timingSafeEqual(digest(given), digest(token))) {
