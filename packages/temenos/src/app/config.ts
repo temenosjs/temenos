@@ -297,13 +297,23 @@ const DEFAULT_CONFIG: AppConfig = {
 
 const DAY = 86_400
 
-/** The headers sent unless the app changes them. HSTS only where the API is served over HTTPS. */
+/**
+ * The headers sent unless the app changes them (ADR-040, ADR-151). HSTS only where the API is
+ * served over HTTPS. `cross-origin-resource-policy` does not touch `fetch()` from an allowed CORS
+ * origin; it stops other sites embedding a response (`<img>`, `<script>`), which `/_storage` allows.
+ */
 function defaultHeaders(production: boolean): Record<string, string> {
   return {
     'x-content-type-options': 'nosniff',
     'x-frame-options': 'DENY',
     'referrer-policy': 'no-referrer',
     'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
+    'cross-origin-opener-policy': 'same-origin',
+    'cross-origin-resource-policy': 'same-origin',
+    'origin-agent-cluster': '?1',
+    'x-dns-prefetch-control': 'off',
+    'x-permitted-cross-domain-policies': 'none',
+    'x-xss-protection': '0',
     ...(production && { 'strict-transport-security': `max-age=${365 * DAY}; includeSubDomains` }),
   }
 }

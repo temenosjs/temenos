@@ -41,6 +41,9 @@ export function storageRoute<const App extends AnyElysia>(app: App, registry: Re
           'content-type': meta.contentType,
           'content-length': String(blob.size),
           'x-content-type-options': 'nosniff',
+          // files are meant for <img>/<video> on the frontend's own origin; the app default
+          // `same-origin` would block those (a signed URL still guards private ones)
+          'cross-origin-resource-policy': 'cross-origin',
           'cache-control': meta.private ? 'private, no-store' : 'public, max-age=3600',
           ...(download && { 'content-disposition': 'attachment' }),
         },

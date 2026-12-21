@@ -61,6 +61,12 @@ describe('security headers', () => {
       expect(res.headers.get('x-frame-options')).toBe('DENY')
       expect(res.headers.get('referrer-policy')).toBe('no-referrer')
       expect(res.headers.get('content-security-policy')).toContain("default-src 'none'")
+      expect(res.headers.get('cross-origin-opener-policy')).toBe('same-origin')
+      expect(res.headers.get('cross-origin-resource-policy')).toBe('same-origin')
+      expect(res.headers.get('origin-agent-cluster')).toBe('?1')
+      expect(res.headers.get('x-dns-prefetch-control')).toBe('off')
+      expect(res.headers.get('x-permitted-cross-domain-policies')).toBe('none')
+      expect(res.headers.get('x-xss-protection')).toBe('0')
     }
   })
 
