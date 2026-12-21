@@ -21,6 +21,7 @@
 | zod | 4.6.7 | 2026-12-09 | not installed yet; Spike 7 |
 | croner | 11.1.0 | 2026-12-11 | in `temenos` dependencies; types read from node_modules |
 | @react-email/render | 2.3.2 | 2026-12-11 | optional peer of `temenos` (+ react 19.3.1); `render(el, { plainText })` run and checked |
+| react-email | 6.11.21 | 2026-12-21 | written to apps by `tmn add react-email` as `^6.11.0` (6.11.0 is from 2026-09-23); since React Email 6 one package holds the components (`Html`, `Button`, `Tailwind`, ...) and re-exports `render`; `@react-email/components` is replaced by it. Heavy (esbuild, tailwindcss, its own preview CLI), so no Temenos package depends on it. Preview checked with a `Tailwind` template |
 | pg-boss | 12.41.0 | 2026-12-09 | installed in `@temenosjs/pg-boss`; types read from `node_modules` (2026-12-11) |
 | jose | 6.3.1 | 2026-12-10 | dependency of `@temenosjs/jwt`; zero dependencies of its own, typed. `jwtVerify`, `SignJWT`, `createRemoteJWKSet` |
 | oxc-parser | 0.162.0 | 2026-12-12 | dependency of `temenos` (the CLI's `tmn gen` edits `app.ts` on its syntax tree); MIT, native binding per platform; `parseSync(file, source, { lang: 'ts' })` returns an ESTree-shaped `program` with `start`/`end` offsets (checked with non-ASCII text). TypeScript 7 has no JS compiler API. A 0.152.0 install was replaced by the latest on the owner's note |

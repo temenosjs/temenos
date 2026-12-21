@@ -85,6 +85,7 @@ it('exports exactly the public API (runtime values)', () => {
     'readModel',
     'realtime',
     'removeOn',
+    'renderMail',
     'requireMembership',
     'requireTenant',
     'routes',
