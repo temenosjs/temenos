@@ -1,6 +1,6 @@
 {
   "name": "temenos",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "description": "Opinionated backend framework for Bun + Elysia",
   "keywords": [
     "temenos",

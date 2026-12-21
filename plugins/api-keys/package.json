@@ -1,6 +1,6 @@
 {
   "name": "@temenosjs/api-keys",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "API key authentication plugin for Temenos",
   "keywords": [
     "temenos",

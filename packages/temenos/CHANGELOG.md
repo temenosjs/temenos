@@ -1,5 +1,25 @@
 # temenos
 
+## 1.11.0
+
+### Minor Changes
+
+- b4cc838: `tmn doctor` works when the app connects as a least-privilege database user (ADR-145). `MIGRATION_DATABASE_URL` (or `MIGRATION_DATABASE_URL_FILE`), when set, is the URL `tmn db migrate` and `tmn doctor` use instead of `DATABASE_URL`: the owner of the tables, while the app keeps its own user and never reads it. Without it, on Postgres, doctor no longer skips the migrations check when the user may not read Drizzle's migrations table: it judges which migrations are applied from the tables and columns they create, which the system catalog shows to any user, and says so. `tmn db migrate` as such a user stops with a message that names `MIGRATION_DATABASE_URL`. `tmn upgrade` now points at code a newer release has an API for, or whose behaviour a release changed, with file and line ("Worth a look", `hints` in `--json`), from codemods that change nothing: `current-request`, `env-boolean-number`, `job-on-failure`, `status-wins` and `openapi-file`. A codemod may now have `hints(file, source)` instead of, or as well as, `transform`.
+- ea98ea5: `realtime.publish()` stays in the current tenant (ADR-148). Inside a tenant's request, socket handler, job or listener, a message with no `to.tenantId` now reaches only that tenant's streams and sockets, `to: { userId }` included. Before, it reached every tenant's. To send to every tenant on purpose, use `to: { allTenants: true }`; `to: { tenantId }` still names a tenant outright. Apps without tenants are unchanged.
+
+### Patch Changes
+
+- b8982d3: WebSocket messages cost less (ADR-147). A socket route's messages are taken from Bun directly instead of through Elysia's per-message wrapper (a new object with fifteen bound functions and several promises per message), and a handler that waits for nothing no longer makes a promise. Frames are read and answers sent exactly as before; a handler now gets the same `ws` object for every message of a socket. On one core, a socket route that answers each message went from about 3.7-4.1 to 2.2-2.9 µs of server CPU per message (274k-324k to 412k-559k messages a second). Routes with their own `parse` or `response` keep Elysia's path.
+- d889f5b: Security fixes from a review of auth, tenants and the gateway (ADR-146):
+  
+  - An API key's scopes now hold behind a gateway and across `service()` calls. Before, the next service saw the user without the key, so `requireScope()` there let a key with fewer scopes through. The service token now carries the key's prefix, id, tenant, scopes and `data`, and `currentApiKey()` answers in the next service too.
+  - `@temenosjs/oauth`: the `redirect` of a login link could leave the site through a tab, newline or backslash (`/%09/evil.example`), since a browser drops those from a URL. Such targets now land on `/`.
+  - `@temenosjs/gateway` (`auth: 'verify'`) no longer passes the `x-api-key` header on, and builds the outgoing request from its parts, so no credential header can reach the services.
+  - A service answers `404` to calls through a gateway on its health, readiness and metrics routes, whatever their configured path (the gateway only knew the default paths).
+  - `@temenosjs/jwt`: a token without a `sub` logs nobody in (it was a user with id `''`); a `secret` shorter than 32 bytes logs a warning.
+  - `@temenosjs/api-keys`: a record whose user has no id logs nobody in.
+  - Idempotency keys are kept per user and tenant, so the same person in two workspaces never gets the other's stored answer.
+
 ## 1.10.0
 
 ### Minor Changes
