@@ -1,4 +1,4 @@
-// Security review (ADR-145): what a gateway must not let through. An API key's limits hold in the
+// Security review (ADR-146): what a gateway must not let through. An API key's limits hold in the
 // services behind it, the key itself stays at the edge, and the services' operations routes are
 // closed to outside calls whatever their path.
 import { afterEach, describe, expect, it } from 'bun:test'

@@ -6,7 +6,7 @@
 "@temenosjs/api-keys": patch
 ---
 
-Security fixes from a review of auth, tenants and the gateway (ADR-145):
+Security fixes from a review of auth, tenants and the gateway (ADR-146):
 
 - An API key's scopes now hold behind a gateway and across `service()` calls. Before, the next service saw the user without the key, so `requireScope()` there let a key with fewer scopes through. The service token now carries the key's prefix, id, tenant, scopes and `data`, and `currentApiKey()` answers in the next service too.
 - `@temenosjs/oauth`: the `redirect` of a login link could leave the site through a tab, newline or backslash (`/%09/evil.example`), since a browser drops those from a URL. Such targets now land on `/`.

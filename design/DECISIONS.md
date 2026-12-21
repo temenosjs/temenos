@@ -3374,7 +3374,7 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
 - **Rejected:** setting Elysia's cached `~hasDefault` on the query validator (it is built inside the route compile, out of reach before it runs); replacing `TypeCompiler.Compile` to drop defaults (global, touches every schema); removing the default from the schema outright (anything else reading the schema, such as TypeBox's `Value.Default`, would lose it); skipping the copy after encoding entirely by building it in the encoder (it would have to match `exact-mirror` everywhere, unions of objects included).
 - **Consequence:** a `listQuery()` schema on a route outside `createApp()` (a bare Elysia app) no longer gets `page`/`limit` filled by Elysia; `paginate()` still treats a missing one as 1 and 20.
 
-## ADR-145: Security review of auth, API keys, tenants and the gateway (2026-12-21)
+## ADR-146: Security review of auth, API keys, tenants and the gateway (2026-12-21)
 - Status: accepted. From the security review asked by Akhil on 2026-12-21 ("yes go ahead" to the coordinator's plan, item 3), with the standing approval of 2026-12-14. No public API change (patch). One finding needs a public API decision and is left open (see below).
 - **Scope:** `@temenosjs/jwt`, `@temenosjs/better-auth`, `@temenosjs/oauth`, `@temenosjs/api-keys`, the auth chain (ADR-131), service tokens and message signatures (ADR-116, ADR-121), tenant resolution and `requireMembership`, Drizzle row-level security, realtime rooms and channels, CSRF and CORS, idempotency, and `@temenosjs/gateway` with `forwarder()`/`socketForwarder()`.
 - **Fixed:**
