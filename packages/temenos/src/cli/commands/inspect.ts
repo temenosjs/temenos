@@ -691,18 +691,27 @@ async function migrationCheck(
     }
   const files = await migrationFiles(folder)
   let pending: number | undefined
+  let unsure = 0
   let note = ''
   if (!offline && files.length > 0) {
     try {
-      pending = (
-        await inspectApp<{ pending: number }>(root, folder, 'migrations', undefined, {
-          TEMENOS_DATABASE_DIR: database,
-        })
-      ).pending
+      const answer = await inspectApp<{ pending: number; unsure?: number; estimated?: string }>(
+        root,
+        folder,
+        'migrations',
+        undefined,
+        { TEMENOS_DATABASE_DIR: database },
+      )
+      pending = answer.pending
+      if (answer.estimated !== undefined) {
+        // the user may not read Drizzle's migrations table: judged from the tables and columns
+        unsure = answer.unsure ?? 0
+        note = ` (judged from the tables and columns they create: the database user may not read Drizzle's migrations table. Set MIGRATION_DATABASE_URL to the migration user's URL for an exact count)`
+      }
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error)
       note = /permission denied|access denied|42501/i.test(reason)
-        ? ` (could not check which are applied: the DATABASE_URL user may not read Drizzle's migrations table: ${reason}. Run doctor with the migration user's DATABASE_URL, or grant SELECT on it)`
+        ? ` (could not check which are applied: the database user may not read Drizzle's migrations table: ${reason}. Set MIGRATION_DATABASE_URL to the migration user's URL, or grant SELECT on it)`
         : ` (could not read the applied migrations: ${reason})`
     }
   }
@@ -711,6 +720,12 @@ async function migrationCheck(
   const risky = (await scanMigrations(folder, readDialect(database) ?? 'postgres')).filter((w) =>
     unapplied.includes(w.file),
   )
+  // migrations after the last one judged applied that create no table or column: cannot be told
+  const surelyPending = pending === undefined ? undefined : pending - unsure
+  const unsureText =
+    unsure > 0
+      ? `; the last ${unsure === 1 ? 'one creates' : `${unsure} create`} no table or column, so whether ${unsure === 1 ? 'it is' : 'they are'} applied cannot be told`
+      : ''
   if (risky.length)
     return {
       id: 'migrations',
@@ -720,11 +735,11 @@ async function migrationCheck(
         ...risky.map((w) => `${w.file}:${w.line} ${w.problem}`),
       ].join('\n'),
     }
-  if (pending && pending > 0)
+  if (surelyPending && surelyPending > 0)
     return {
       id: 'migrations',
       status: 'warn',
-      message: `${pending} migration${pending === 1 ? '' : 's'} not applied yet: run 'tmn db migrate'`,
+      message: `${surelyPending} migration${surelyPending === 1 ? '' : 's'} not applied yet: run 'tmn db migrate'${unsureText}${note}`,
     }
   return {
     id: 'migrations',
@@ -733,7 +748,7 @@ async function migrationCheck(
     message:
       files.length === 0
         ? `no migrations yet: run 'tmn db generate' once the schema has tables${note}`
-        : `${files.length} migration${files.length === 1 ? '' : 's'}${pending === 0 ? ', all applied' : ''}${note}`,
+        : `${files.length} migration${files.length === 1 ? '' : 's'}${pending === 0 ? ', all applied' : ''}${unsureText}${note}`,
   }
 }
 

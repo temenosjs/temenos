@@ -196,27 +196,54 @@ describe.skipIf(!databaseReachable)('tmn db migrate and seed (real Postgres)', (
     )
   }, 90_000)
 
-  it('says when it may not read the migrations table, instead of calling them not applied', async () => {
+  it('judges the applied migrations from the catalog when the app user may not read the migrations table', async () => {
     const dir = await app({ live: true })
     await run(dir, 'db', 'generate')
     await run(dir, 'db', 'migrate')
-    // an app user without rights on Drizzle's bookkeeping schema, as a least-privilege setup has
+    // an app user with rights on the tables but none on Drizzle's bookkeeping schema, as a
+    // least-privilege setup has
     const role = `tmn_app_${stamp}_${counter}`
-    const url = (await read(dir, '.env')).trim().replace('DATABASE_URL=', '')
-    const sql = admin()
+    const owner = (await read(dir, '.env')).trim().replace('DATABASE_URL=', '')
+    const sql = new SQL(owner)
     await sql.unsafe(`create role "${role}" login password 'app'`)
+    await sql.unsafe(
+      `grant select, insert, update, delete on all tables in schema public to "${role}"`,
+    )
     await sql.close()
     roles.push(role)
-    await write(dir, '.env', `DATABASE_URL=${url.replace('temenos:temenos@', `${role}:app@`)}\n`)
-    const doctor = await run(dir, 'doctor')
-    const migrations = (doctor.data ?? doctor.error.details).checks.find(
-      (c: Json) => c.id === 'migrations',
-    )
-    expect(migrations.status).toBe('skipped')
-    expect(migrations.message).toContain('could not check which are applied')
-    expect(migrations.message).toContain('permission denied')
-    expect(migrations.message).not.toContain('not applied yet')
-  }, 90_000)
+    const appUrl = owner.replace('temenos:temenos@', `${role}:app@`)
+    await write(dir, '.env', `DATABASE_URL=${appUrl}\n`)
+    const check = async () => {
+      const doctor = await run(dir, 'doctor')
+      return (doctor.data ?? doctor.error.details).checks.find((c: Json) => c.id === 'migrations')
+    }
+    const applied = await check()
+    expect(applied.status).toBe('ok')
+    expect(applied.message).toContain('1 migration, all applied')
+    expect(applied.message).toContain('judged from the tables and columns')
+    expect(applied.message).toContain('MIGRATION_DATABASE_URL')
+
+    // a new migration not applied yet: its dropped column still exists
+    await write(dir, 'src/database/schema.ts', SCHEMA_V2)
+    await write(dir, '.env', `DATABASE_URL=${owner}\n`)
+    await run(dir, 'db', 'generate')
+    await write(dir, '.env', `DATABASE_URL=${appUrl}\n`)
+    const pending = await check()
+    expect(pending.status).toBe('warn')
+    expect(pending.message).toContain('1 risky statement in pending migrations (judged')
+    expect(pending.message).toContain('drops a column')
+
+    // migrating as the app user is refused with the fix; with MIGRATION_DATABASE_URL it works
+    const refused = await run(dir, 'db', 'migrate')
+    expect(refused.error.message).toContain('MIGRATION_DATABASE_URL')
+    await write(dir, '.env', `DATABASE_URL=${appUrl}\nMIGRATION_DATABASE_URL=${owner}\n`)
+    expect((await run(dir, 'db', 'migrate')).data).toEqual({ total: 2, applied: 1 })
+    const exact = await check()
+    expect(exact).toMatchObject({ status: 'ok', message: '2 migrations, all applied' })
+    // and judged from the catalog again, the drop is seen as applied
+    await write(dir, '.env', `DATABASE_URL=${appUrl}\n`)
+    expect((await check()).message).toContain('2 migrations, all applied (judged')
+  }, 120_000)
 
   it('runs the exported seeds, and reports the one that fails', async () => {
     const dir = await app({ live: true })
