@@ -3,9 +3,13 @@ import {
   Auth,
   type AuthUser,
   currentRequest,
+  type Duration,
   definePlugin,
   type Logger,
   type OpenAPIAdditions,
+  type RateLimitOptions,
+  type RateLimitRequest,
+  routes,
   t,
 } from 'temenos'
 
@@ -85,6 +89,58 @@ async function authReference(auth: BetterAuthInstance, prefix: string): Promise<
   }
 }
 
+/** One budget of `betterAuth({ rateLimit })`. */
+export interface AuthBudget {
+  /** Requests allowed per window. */
+  max: number
+  /** Window length: seconds, or `'1m'`, `'15m'`. */
+  per: Duration
+}
+
+/** `rateLimit` of `betterAuth()`: the budgets of the routes that check a password or send mail. */
+export interface AuthRateLimit {
+  /** Requests from one address. Default `{ max: 10, per: '1m' }`. */
+  perAddress?: AuthBudget
+  /**
+   * Requests for one account (the `email`, `username` or `phoneNumber` in the body), from any
+   * address. Default `{ max: 5, per: '10m' }`.
+   */
+  perAccount?: AuthBudget
+}
+
+/**
+ * The routes that check a password, send a mail or a code, or create an account: where guessing
+ * and abuse happen. POST only; Better Auth serves the rest under the same paths.
+ */
+const GUARDED = [
+  '/sign-in/*',
+  '/sign-up/*',
+  '/forget-password',
+  '/request-password-reset',
+  '/reset-password',
+  '/send-verification-email',
+  '/change-password',
+  '/two-factor/*',
+  '/email-otp/*',
+  '/phone-number/*',
+] as const
+
+/** The account a request is for: the `email`, `username` or `phoneNumber` it carries. */
+async function accountOf({ body, request }: RateLimitRequest): Promise<string | null> {
+  let fields = body
+  if (fields === undefined && /json/i.test(request.headers.get('content-type') ?? '')) {
+    // the body is Better Auth's to read: a copy is read here
+    fields = await request
+      .clone()
+      .json()
+      .catch(() => undefined)
+  }
+  if (!fields || typeof fields !== 'object') return null
+  const { email, username, phoneNumber } = fields as Record<string, unknown>
+  const account = [email, username, phoneNumber].find((v) => typeof v === 'string' && v.trim())
+  return typeof account === 'string' ? account.trim().toLowerCase() : null
+}
+
 /**
  * Serves Better Auth and makes its session the app's logged-in `user`.
  *
@@ -107,7 +163,22 @@ async function authReference(auth: BetterAuthInstance, prefix: string): Promise<
  * import { betterAuth } from '@temenosjs/better-auth'
  * export const app = createApp().use(betterAuth(auth)).use(memberRoutes)
  */
-export function betterAuth(auth: BetterAuthInstance, options: { prefix?: string } = {}) {
+export function betterAuth(
+  auth: BetterAuthInstance,
+  options: { prefix?: string; rateLimit?: false | AuthRateLimit } = {},
+) {
+  const { rateLimit, ...rest } = options
+  const limits: RateLimitOptions[] | false =
+    rateLimit === false
+      ? false
+      : [
+          { ...(rateLimit?.perAddress ?? { max: 10, per: '1m' }), algorithm: 'sliding' },
+          {
+            ...(rateLimit?.perAccount ?? { max: 5, per: '10m' }),
+            by: accountOf,
+            algorithm: 'sliding',
+          },
+        ]
   const configured = (
     auth.options as
       | { advanced?: { ipAddress?: { ipAddressHeaders?: readonly string[] } } }
@@ -136,12 +207,25 @@ export function betterAuth(auth: BetterAuthInstance, options: { prefix?: string 
       prefix: t.String({ default: '/api/auth' }),
     }),
     // a provider's routes belong here, not on the contract (ADR-036): this runs at `.use()` time
-    routes: (resolved) =>
+    routes: (resolved) => {
       // a plain Elysia instance: Better Auth owns these paths, and they must not require a login
       // (they are the login). `routes()` would add the macros and the login-by-default guard.
       // Hidden from the API reference: `openapi` below lists the real routes behind it instead.
-      // Better Auth reads the client address from headers: it gets the one Temenos worked out.
-      new Elysia({ prefix: resolved.prefix }).all('/*', serve, { detail: { hide: true } }),
+      const all = new Elysia({ prefix: resolved.prefix }).all('/*', serve, {
+        detail: { hide: true },
+      })
+      if (limits === false) return all
+      // the routes that check a password or send mail get tighter budgets, per address and per
+      // account, in place of the app's default (ADR-152). Public: they are the login.
+      let guarded = routes(resolved.prefix, { public: true })
+      for (const path of GUARDED)
+        guarded = guarded.post(path, serve, {
+          detail: { hide: true },
+          rateLimit: limits,
+        }) as unknown as typeof guarded
+      // typed as the catch-all: the guarded routes add nothing a client calls through the type
+      return new Elysia().use(guarded).use(all) as unknown as typeof all
+    },
     openapi: (resolved) => authReference(auth, resolved.prefix),
     setup: ({ provide, logger: pluginLogger }) => {
       logger = pluginLogger
@@ -155,5 +239,5 @@ export function betterAuth(auth: BetterAuthInstance, options: { prefix?: string 
         cookieBased: true,
       })
     },
-  })(options)
+  })(rest)
 }

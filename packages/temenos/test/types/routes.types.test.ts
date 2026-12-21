@@ -102,11 +102,20 @@ routes('/hooks')
   // @ts-expect-error csrf: true is not an option; the check is on by default
   .post('/b', () => 'ok', { csrf: true })
 
-// `rateLimit` is a budget or `false`; `by` is a closed set. Never called: the invalid option would
-// throw at declaration, and only the compiler has to see it.
+// `rateLimit` is a budget, a list of them or `false`; `by` is a closed set or a function. Never
+// called: the invalid option would throw at declaration, and only the compiler has to see it.
 export const rateLimitOptions = () =>
   routes('/limited')
     .get('/a', () => 'ok', { rateLimit: { max: 5, per: '1m', by: 'user' } })
     .get('/b', () => 'ok', { rateLimit: false })
-    // @ts-expect-error by must be 'ip' or 'user'
-    .get('/c', () => 'ok', { rateLimit: { max: 5, per: '1m', by: 'tenant' } })
+    .get('/t', () => 'ok', { rateLimit: { max: 5, per: '1m', by: 'tenant' } })
+    .get('/k', () => 'ok', {
+      rateLimit: [
+        { max: ({ apiKey }) => (apiKey ? 100 : 10), per: '1m', by: 'apiKey' },
+        { max: 5, per: '1m', by: ({ ip }) => ip, algorithm: 'sliding' },
+      ],
+    })
+    // @ts-expect-error by must be 'ip', 'user', 'apiKey', 'tenant' or a function
+    .get('/c', () => 'ok', { rateLimit: { max: 5, per: '1m', by: 'org' } })
+    // @ts-expect-error algorithm is 'fixed' or 'sliding'
+    .get('/d', () => 'ok', { rateLimit: { max: 5, per: '1m', algorithm: 'bucket' } })

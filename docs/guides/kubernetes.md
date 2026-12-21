@@ -49,7 +49,7 @@ The probes and the image are checked by the generator's tests; the image runs as
 
 Each service reads its environment from three places:
 
-- **Its ConfigMap** (generated): `NODE_ENV=production`, `PORT`, and in a system `SERVICE_NAME` and the address of every other service (`LOANS_URL=http://loans`).
+- **Its ConfigMap** (generated): `NODE_ENV=production`, `PORT`, `TRUST_PROXY=1` on the service behind the ingress (so rate limits count each client, not the ingress controller), and in a system `SERVICE_NAME` and the address of every other service (`LOANS_URL=http://loans`).
 - **Its Secret** (yours to create): `DATABASE_URL`, `REDIS_URL`, and every variable its env schema marks as secret or required. `infra/k8s/secrets/<service>.env.example` lists the keys.
 - **In a system, the shared Secret** `<system>-shared`: `SERVICE_SECRET` and the broker's address (`BROKER_DATABASE_URL` or `NATS_URL`).
 

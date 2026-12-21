@@ -74,6 +74,17 @@ describe('memoryCache()', () => {
     await Bun.sleep(250)
     expect(await short.increment?.('n', { ttl: 60 })).toBe(1)
   })
+
+  it('reads a counter without changing it', async () => {
+    const m = memoryCache()
+    expect(await m.count?.('n')).toBe(0)
+    await m.increment?.('n', { ttl: 60 })
+    await m.increment?.('n', { ttl: 60 })
+    expect(await m.count?.('n')).toBe(2)
+    expect(await m.count?.('n')).toBe(2)
+    await m.set('json', 'text')
+    expect(await m.count?.('json')).toBe(0)
+  })
 })
 
 describe('the cache service with no plugin', () => {
@@ -99,6 +110,7 @@ describe('the cache service with no plugin', () => {
               await cache.increment('c', { ttl: 60 }),
               await cache.increment('c', { ttl: 60 }),
             ],
+            read: [await cache.count('c'), await cache.count('none')],
           }
         }),
       ),
@@ -111,6 +123,7 @@ describe('the cache service with no plugin', () => {
       second: { at: 1 },
       computed: 1,
       counts: [1, 2],
+      read: [2, 0],
     })
   })
 
@@ -279,19 +292,51 @@ describe('rate limits with a shared Cache provider', () => {
     expect(Number(r.headers.get('ratelimit-reset'))).toBeGreaterThan(0)
   })
 
-  it('lets the request through when the cache is down', async () => {
-    const down: CacheProvider = {
-      get: async () => undefined,
-      set: async () => {},
-      delete: async () => {},
-      increment: async () => {
-        throw new Error('down')
+  const down: CacheProvider = {
+    get: async () => undefined,
+    set: async () => {},
+    delete: async () => {},
+    increment: async () => {
+      throw new Error('down')
+    },
+  }
+  const buildWith = (rateLimitFallback?: 'memory' | 'allow' | 'refuse') =>
+    createApp({
+      ...quiet,
+      security: {
+        rateLimit: { max: 3, per: '1m' },
+        ...(rateLimitFallback && { rateLimitFallback }),
       },
-    }
-    const app = build(down)
+    })
+      .use(withCache(down)())
+      .use(routes('/loans', { public: true }).get('/', () => 'list'))
+
+  it('counts in this process while the cache is down', async () => {
+    const app = buildWith()
+    expect([await hit(app), await hit(app), await hit(app), await hit(app)]).toEqual([
+      200, 200, 200, 429,
+    ])
+  })
+
+  it("rateLimitFallback: 'allow' lets requests through uncounted", async () => {
+    const app = buildWith('allow')
     expect([await hit(app), await hit(app), await hit(app), await hit(app)]).toEqual([
       200, 200, 200, 200,
     ])
+  })
+
+  it("rateLimitFallback: 'refuse' answers 503 with Retry-After", async () => {
+    const app = buildWith('refuse')
+    const r = await app.handle(new Request('http://localhost/loans'))
+    expect(r.status).toBe(503)
+    expect(((await r.json()) as Json).code).toBe('RATE_LIMIT_UNAVAILABLE')
+    expect(Number(r.headers.get('retry-after'))).toBeGreaterThan(0)
+  })
+
+  it('rejects an unknown rateLimitFallback', () => {
+    expect(() => createApp({ security: { rateLimitFallback: 'maybe' as never } })).toThrow(
+      /rateLimitFallback/,
+    )
   })
 })
 

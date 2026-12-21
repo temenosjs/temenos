@@ -44,7 +44,8 @@ async function serve(
     security: { rateLimit: false, trustProxy: options.trustProxy ?? 0 },
   })
   if (options.cache) app = app.use(cachePlugin(options.cache)) as unknown as typeof app
-  const running = app.use(betterAuth(auth)).listen(0)
+  // Better Auth's own limiter is what is checked here, not Temenos's login limits (ADR-152)
+  const running = app.use(betterAuth(auth, { rateLimit: false })).listen(0)
   servers.push(running)
   const port = running.server?.port
   return (forwardedFor?: string) =>

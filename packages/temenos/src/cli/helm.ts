@@ -45,6 +45,8 @@ export function helmFiles(
     const sqlite = service.database === 'sqlite'
     const dataDir = system ? `/app/${service.path}/data` : '/app/data'
     const config: Record<string, string> = system ? { SERVICE_NAME: service.name } : {}
+    // behind the ingress controller (or the Gateway), one proxy (ADR-152)
+    if (service.name === edge) config.TRUST_PROXY = '1'
     for (const other of services)
       if (system && other.name !== service.name)
         config[urlVariable(other.name)] = `http://${other.name}`

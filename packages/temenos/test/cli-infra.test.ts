@@ -194,6 +194,10 @@ describe('tmn gen infra --target k8s', () => {
       LOANS_URL: 'http://loans',
       GATEWAY_URL: 'http://gateway',
     })
+    // only the edge sits behind the ingress
+    expect(config.TRUST_PROXY).toBeUndefined()
+    const edge = docs(await read(system, 'infra/k8s/base/gateway.yaml'))
+    expect(find(edge, 'ConfigMap', 'gateway').data.TRUST_PROXY).toBe('1')
     // connection strings and secrets are never in a ConfigMap
     expect(config.DATABASE_URL).toBeUndefined()
     expect(config.SERVICE_SECRET).toBeUndefined()
@@ -564,6 +568,8 @@ describe('tmn gen infra --target k8s in a single app', () => {
       { secretRef: { name: 'infra-app' } },
     ])
     expect(find(all, 'ConfigMap', 'infra-app').data.SERVICE_NAME).toBeUndefined()
+    // the app sits behind the ingress controller: one proxy to trust
+    expect(find(all, 'ConfigMap', 'infra-app').data.TRUST_PROXY).toBe('1')
     expect(find(all, 'Job', 'infra-app-migrate')).toBeDefined()
     expect(await read(app, 'infra/k8s/build.sh')).toContain('build infra-app .')
     // the Secret values next to the app never go into its image
@@ -583,7 +589,8 @@ describe('tmn gen infra --target k8s in a single app', () => {
       secret: 'infra-app',
       migrate: 'job',
     })
-    expect(values.services['infra-app'].config).toEqual({})
+    // behind the ingress: one proxy to trust
+    expect(values.services['infra-app'].config).toEqual({ TRUST_PROXY: '1' })
     expect(await read(app, 'infra/helm/secrets/infra-app.env.example')).toContain(
       '# METRICS_TOKEN=',
     )

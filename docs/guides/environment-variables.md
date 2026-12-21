@@ -54,6 +54,10 @@ AUTH_SECRET_FILE=/run/secrets/auth_secret     # env.AUTH_SECRET is the file's co
   `tmn doctor`, never by the app: the URL of the user that owns the tables, when the app connects as
   a user with fewer rights. See [the `tmn db` commands](/guides/cli).
 
+- `TRUST_PROXY` (`true`, `false` or a number) sets `createApp({ security: { trustProxy } })` when
+  the app does not: how many proxies sit in front, so the client address and the rate limit come
+  through them. See [rate limiting](/guides/rate-limiting).
+
 ## Defaults
 
 | Behavior | Default | How to change |

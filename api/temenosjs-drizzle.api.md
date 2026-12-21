@@ -26,7 +26,7 @@ import { MessageLimitOptions } from 'temenos';
 import { PgColumn } from 'drizzle-orm/pg-core';
 import { PgTableWithColumns } from 'drizzle-orm/pg-core';
 import { PluginMeta } from 'temenos';
-import { RateLimitOptions } from 'temenos';
+import { RateLimitSetting } from 'temenos';
 import { redirect } from 'elysia';
 import { ResolvePath } from 'elysia';
 import { RouteGuard } from 'temenos';
@@ -708,7 +708,7 @@ readonly role: string | readonly string[];
 readonly guard: readonly RouteGuard[] | RouteGuard;
 readonly errors: ErrorsInput;
 readonly bodyLimit: Size;
-readonly rateLimit: false | RateLimitOptions;
+readonly rateLimit: false | RateLimitSetting;
 readonly idempotent: boolean;
 readonly webhook: WebhookGuard;
 readonly csrf: false;
@@ -741,7 +741,11 @@ seed?: undefined;
 readonly bodyLimit: (size: Size) => {
 readonly detail: never;
 };
-readonly rateLimit: (option: false | RateLimitOptions) => {
+readonly rateLimit: (option: false | RateLimitSetting) => {
+readonly detail: never;
+readonly afterResponse: never;
+} | {
+readonly afterResponse?: never;
 readonly detail: never;
 };
 readonly idempotent: (enabled: boolean) => {
@@ -1419,8 +1423,8 @@ export interface TenantOptions {
 
 // Warnings were encountered during analysis:
 //
-// dist/resource.d.ts:498:21 - (ae-forgotten-export) The symbol "Hidden" needs to be exported by the entry point index.d.ts
-// dist/resource.d.ts:546:9 - (ae-forgotten-export) The symbol "InputOf" needs to be exported by the entry point index.d.ts
+// dist/resource.d.ts:502:21 - (ae-forgotten-export) The symbol "Hidden" needs to be exported by the entry point index.d.ts
+// dist/resource.d.ts:550:9 - (ae-forgotten-export) The symbol "InputOf" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

@@ -23,6 +23,7 @@ What changes when `NODE_ENV` is `production`:
 | API reference at `/docs` | Off unless you set `docs.enabled` |
 | `Strict-Transport-Security` header | Sent (one year) |
 | `/metrics` with no token | Logs a warning; set `METRICS_TOKEN` |
+| `X-Forwarded-For` arrives while `trustProxy` is off | Logs a warning once; set `TRUST_PROXY` |
 | CORS `'*'` with credentials | The app will not start |
 | `/ready` error text | Left out (it can name hosts) |
 | Mail with no mail plugin | An error, instead of printing the mail to the log |
@@ -39,7 +40,7 @@ Review generated migrations first. `tmn doctor` reports migrations not applied y
 
 ## More than one instance
 
-By default, rate limits, idempotency keys and the cache live in the memory of each instance, so each instance has its own copy. Add a shared cache (`tmn add redis` or `memcached`) before running more than one, and a queue plugin so background jobs are not tied to one instance. `tmn doctor` flags the `shared-state` problem. Scheduled jobs run on one instance at a time through a database lock (or the queue's own scheduler); [Jobs](/guides/jobs) says which applies to your database and queue.
+By default, rate limits, idempotency keys and the cache live in the memory of each instance, so each instance has its own copy. Add a shared cache (`tmn add redis` or `memcached`) before running more than one, and a queue plugin so background jobs are not tied to one instance. `tmn doctor` flags the `shared-state` problem. Behind a load balancer or ingress, set `TRUST_PROXY=1` (the number of proxies in front) so rate limits count each client, not the proxy; `tmn doctor` flags it (`trust-proxy`). Scheduled jobs run on one instance at a time through a database lock (or the queue's own scheduler); [Jobs](/guides/jobs) says which applies to your database and queue.
 
 ## Let the platform watch it
 
