@@ -285,6 +285,7 @@ export default defineConfig({
                 logs: ['logging'],
                 trace: ['tracing'],
                 otel: ['tracing', 'opentelemetry'],
+                timing: ['tracing', 'server-timing'],
                 csv: ['recipes', 'responses'],
               }
               return more[word] ? [word, ...(more[word] as string[])] : word

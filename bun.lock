@@ -515,6 +515,18 @@
         "temenos": "^1.5.0",
       },
     },
+    "plugins/server-timing": {
+      "name": "@temenosjs/server-timing",
+      "version": "1.0.0",
+      "devDependencies": {
+        "elysia": "^1.4.32",
+        "temenos": "workspace:*",
+      },
+      "peerDependencies": {
+        "elysia": "^1.4",
+        "temenos": "^1.0.0",
+      },
+    },
     "plugins/smtp": {
       "name": "@temenosjs/smtp",
       "version": "1.0.0",
@@ -1416,6 +1428,8 @@
     "@temenosjs/s3": ["@temenosjs/s3@workspace:plugins/s3"],
 
     "@temenosjs/sentry": ["@temenosjs/sentry@workspace:plugins/sentry"],
+
+    "@temenosjs/server-timing": ["@temenosjs/server-timing@workspace:plugins/server-timing"],
 
     "@temenosjs/smtp": ["@temenosjs/smtp@workspace:plugins/smtp"],
 

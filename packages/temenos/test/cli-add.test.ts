@@ -343,6 +343,17 @@ describe('an app grown with tmn add compiles', () => {
     expect((await typecheck(dir)).text.trim()).toBe('')
   }, 60_000)
 
+  it('server timing: before the modules, alongside OpenTelemetry', async () => {
+    const dir = await bare()
+    expect(code(await add(dir, 'opentelemetry'))).toBeUndefined()
+    expect(code(await add(dir, 'server-timing'))).toBeUndefined()
+    const app = await read(dir, 'src/app.ts')
+    expect(app).toContain("import { serverTiming } from '@temenosjs/server-timing'")
+    expect(app).toContain('.use(serverTiming())')
+    expect(app.indexOf('.use(opentelemetry())')).toBeLessThan(app.indexOf('.use(serverTiming())'))
+    expect((await typecheck(dir)).text.trim()).toBe('')
+  }, 60_000)
+
   it.each(['meilisearch', 'typesense'])(
     '%s: wired in, one Search provider only',
     async (name) => {

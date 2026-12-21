@@ -33,6 +33,7 @@
       "@temenosjs/oauth": ["../../plugins/oauth/src/index.ts"],
       "@temenosjs/openai": ["../../plugins/openai/src/index.ts"],
       "@temenosjs/opentelemetry": ["../../plugins/opentelemetry/src/index.ts"],
+      "@temenosjs/server-timing": ["../../plugins/server-timing/src/index.ts"],
       "@temenosjs/pg-boss": ["../../plugins/pg-boss/src/index.ts"],
       "@temenosjs/prisma": ["../../plugins/prisma/src/index.ts"],
       "@temenosjs/rabbitmq": ["../../plugins/rabbitmq/src/index.ts"],

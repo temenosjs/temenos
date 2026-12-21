@@ -51,6 +51,41 @@ variables, or from the options:
   already runs. It also does not install the automatic instrumentation of other libraries.
 - `exporter` takes your own span exporter (to print spans, or to test); spans are then exported at once.
 
+## Server timing
+
+To see where one request's time goes without a tracing backend, `@temenosjs/server-timing` adds a
+[`Server-Timing`](https://developer.mozilla.org/docs/Web/HTTP/Headers/Server-Timing) header to
+every response. The browser's network panel shows it in the request's Timing tab.
+
+```bash
+tmn add server-timing     # or: bun add @temenosjs/server-timing
+```
+
+```ts
+import { serverTiming } from '@temenosjs/server-timing'
+
+export const app = createApp()
+  .use(serverTiming()) // before your modules: routes added earlier are not timed
+  .use(loanModule)
+```
+
+```
+server-timing: request;dur=0.105, transform;dur=0.145, beforeHandle;dur=0.047, handle;dur=12.8, afterHandle;dur=0.008, mapResponse;dur=0.012, total;dur=13.2
+```
+
+| Option | Default | |
+|---|---|---|
+| `enabled` | on, except when `NODE_ENV` is `production` | When off, nothing is registered: requests cost nothing extra. |
+| `allow` | every request | `false`, or `({ request, path, user }) => boolean`, asked as the response is written. A function that throws or returns anything but `true` (a promise too) means no header. |
+| `trace` | every phase and `total` | `{ parse: false, total: false }` leaves entries out. |
+| `hooks` | `false` | `true` also lists each hook inside a phase, as `beforeHandle.2.resolve`. |
+
+- Durations are in milliseconds. A phase with no hooks for that route is left out.
+- The header tells anyone how long your code takes. To use it in production, turn it on and limit
+  it: `serverTiming({ enabled: true, allow: ({ user }) => user?.role === 'admin' })`.
+- It works alongside `@temenosjs/opentelemetry`: the header shows one request, traces show the
+  whole system.
+
 ## In tests
 
 `testApp` has no tracing unless you add it. To assert on spans, give the app an OpenTelemetry
@@ -72,3 +107,4 @@ own context, so one message's trace never leaks into the next.
 | Nothing arrives at the collector | No endpoint set, so it sends to `localhost:4318` | Set `OTEL_EXPORTER_OTLP_ENDPOINT` |
 | Spans appear but are not joined to the caller's trace | The caller sends no `traceparent` | Make the caller (or its proxy) propagate W3C trace context |
 | The last spans before a crash are missing | They were still in the batch | A normal stop flushes; a kill does not |
+| No `Server-Timing` header | `NODE_ENV=production`, `allow` said no, or the routes were added before `serverTiming()` | `enabled: true`; check `allow`; `.use(serverTiming())` before the modules |

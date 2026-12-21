@@ -130,6 +130,7 @@ const PATHS = {
   '@temenosjs/prisma': 'plugins/prisma/src/index.ts',
   '@temenosjs/api-keys': 'plugins/api-keys/src/index.ts',
   '@temenosjs/opentelemetry': 'plugins/opentelemetry/src/index.ts',
+  '@temenosjs/server-timing': 'plugins/server-timing/src/index.ts',
   '@temenosjs/meilisearch': 'plugins/meilisearch/src/index.ts',
   '@temenosjs/typesense': 'plugins/typesense/src/index.ts',
   '@temenosjs/stripe': 'plugins/stripe/src/index.ts',

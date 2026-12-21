@@ -503,7 +503,8 @@ confirm route. `files` table records metadata; scheduled orphan cleanup. 413/415
 - JSON logs with `requestId`, method, path, status, duration, user id; PII + secrets redacted.
 - Graceful shutdown: stop accepting, finish in-flight, stop jobs, close plugins in reverse order.
 - `http` client: timeouts, retries with backoff, requestId forwarding; `circuitBreaker(fn, opts)` (ADR-059).
-- Error tracking (Sentry plugin), tracing (`Tracing` contract; OpenTelemetry plugin, ADR-080).
+- Error tracking (Sentry plugin), tracing (`Tracing` contract; OpenTelemetry plugin, ADR-080),
+  `Server-Timing` header per request phase (`@temenosjs/server-timing`, ADR-149).
 - Maintenance mode (503), runtime log level change (later).
 
 ## 18. OpenAPI and Eden

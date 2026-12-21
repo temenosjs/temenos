@@ -169,6 +169,7 @@ export const EXTRAS: readonly Extra[] = [
   { plugin: 'openai', label: 'OpenAI', group: 'AI models' },
   { plugin: 'sentry', label: 'Sentry', group: 'Errors and tracing' },
   { plugin: 'opentelemetry', label: 'OpenTelemetry', group: 'Errors and tracing' },
+  { plugin: 'server-timing', label: 'Server timing', group: 'Errors and tracing' },
   { plugin: 'devtools', label: 'Devtools', group: 'Development' },
   { plugin: 'react-email', label: 'React Email preview', group: 'Development' },
 ]
