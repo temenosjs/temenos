@@ -280,6 +280,7 @@ export const cache: {
     increment(key: string, options: {
         ttl: Duration;
     }): Promise<number>;
+    count(key: string): Promise<number>;
     wrap<T>(key: string, compute: () => T | Promise<T>, options?: {
         ttl?: Duration;
     }): Promise<T>;
@@ -297,6 +298,7 @@ export interface CacheOptions {
 
 // @public (undocumented)
 export interface CacheProvider {
+    count?(key: string): Promise<number>;
     // (undocumented)
     delete(key: string): Promise<void>;
     // (undocumented)
@@ -1636,11 +1638,36 @@ export interface QueueProvider {
 }
 
 // @public
+export interface RateLimitApiKey {
+    data: unknown;
+    id: string | null;
+    prefix: string;
+}
+
+// @public
+export type RateLimitBy = 'ip' | 'user' | 'apiKey' | 'tenant' | ((request: RateLimitRequest) => string | null | undefined | Promise<string | null | undefined>);
+
+// @public
 export interface RateLimitOptions {
-    by?: 'ip' | 'user';
-    max: number;
+    algorithm?: 'fixed' | 'sliding';
+    by?: RateLimitBy;
+    max: number | ((request: RateLimitRequest) => number | Promise<number>);
     per: Duration;
 }
+
+// @public
+export interface RateLimitRequest {
+    apiKey: RateLimitApiKey | null;
+    body: unknown;
+    ip: string;
+    // (undocumented)
+    request: Request;
+    tenant: string | null;
+    user: AuthUser | null;
+}
+
+// @public
+export type RateLimitSetting = RateLimitOptions | readonly RateLimitOptions[];
 
 // @public
 export type ReadModel = Elysia & ReadModelApi;
@@ -1792,7 +1819,7 @@ export function routes<const Prefix extends string, const Options extends Routes
         readonly guard: readonly RouteGuard[] | RouteGuard;
         readonly errors: ErrorsInput;
         readonly bodyLimit: Size;
-        readonly rateLimit: false | RateLimitOptions;
+        readonly rateLimit: false | RateLimitSetting;
         readonly idempotent: boolean;
         readonly webhook: WebhookGuard;
         readonly csrf: false;
@@ -1825,7 +1852,7 @@ export function routes<const Prefix extends string, const Options extends Routes
         readonly bodyLimit: (size: Size) => {
             readonly detail: never;
         };
-        readonly rateLimit: (option: false | RateLimitOptions) => {
+        readonly rateLimit: (option: false | RateLimitSetting) => {
             readonly detail: never;
         };
         readonly idempotent: (enabled: boolean) => {
@@ -2396,7 +2423,7 @@ export interface SecurityOptions {
     cors?: CorsOptions;
     csrf?: false | CsrfOptions;
     headers?: false | Record<string, string | false>;
-    rateLimit?: false | RateLimitOptions;
+    rateLimit?: false | RateLimitSetting;
     trustProxy?: boolean | number;
 }
 

@@ -189,6 +189,7 @@ message. The app file must export `app` (setting `app` in `temenos.config.ts`).
 - `module-loops` (a warning): no two modules depend on each other, even without a file-level loop, for example `fines.schema` importing `loans.schema` while `loans.service` imports `fines.service`. Make the dependency go one way: react with an event, or keep the tables in one module.
 - `elysia-version` and `plugin-versions`: the installed Elysia fits temenos's range, and each `@temenosjs/*` plugin's `temenos` peer range includes the installed `temenos`.
 - `shared-state`: rate limits, idempotency keys and the cache are shared (Redis or Memcached) or kept per instance.
+- `trust-proxy` (a warning): the project has deployment files (`infra/`, `fly.toml`, `render.yaml`, ...) but neither the app nor those files set `trustProxy` / `TRUST_PROXY`, so behind a load balancer every client would share one rate-limit budget.
 - `providers`: the code calls `payments.*` and has no payments plugin (an error), calls `search.*` without Meilisearch or Typesense, or publishes realtime messages (warnings: in-memory or one instance only).
 - `app` and `ready`: the app loads (so the environment is valid) and `/ready` answers 200, which checks the database and every plugin.
 

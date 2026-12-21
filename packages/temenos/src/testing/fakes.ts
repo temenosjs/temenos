@@ -151,6 +151,12 @@ export function fakeCache(): FakeCache {
       entries.set(key, { value: 1, expires: Date.now() + ttl * 1000 })
       return 1
     },
+    async count(key) {
+      const entry = entries.get(key)
+      return entry && typeof entry.value === 'number' && (entry.expires ?? Infinity) > Date.now()
+        ? entry.value
+        : 0
+    },
     clear: () => entries.clear(),
   }
 }

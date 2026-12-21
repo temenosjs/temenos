@@ -128,6 +128,11 @@ export const redis = definePlugin({
         )
         return Number(count)
       },
+      async count(key) {
+        if (state.fallback) return (await state.fallback.count?.(key)) ?? 0
+        const raw = await limited(client.get(name(key)))
+        return raw === null ? 0 : Number(raw) || 0
+      },
     })
   },
   onStart: async ({ app, options, logger }) => {

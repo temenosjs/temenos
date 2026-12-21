@@ -1,1 +1,1 @@
-export { type BetterAuthInstance, betterAuth } from './plugin'
+export { type AuthBudget, type AuthRateLimit, type BetterAuthInstance, betterAuth } from './plugin'

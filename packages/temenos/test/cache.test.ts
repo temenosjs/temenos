@@ -74,6 +74,17 @@ describe('memoryCache()', () => {
     await Bun.sleep(250)
     expect(await short.increment?.('n', { ttl: 60 })).toBe(1)
   })
+
+  it('reads a counter without changing it', async () => {
+    const m = memoryCache()
+    expect(await m.count?.('n')).toBe(0)
+    await m.increment?.('n', { ttl: 60 })
+    await m.increment?.('n', { ttl: 60 })
+    expect(await m.count?.('n')).toBe(2)
+    expect(await m.count?.('n')).toBe(2)
+    await m.set('json', 'text')
+    expect(await m.count?.('json')).toBe(0)
+  })
 })
 
 describe('the cache service with no plugin', () => {
@@ -99,6 +110,7 @@ describe('the cache service with no plugin', () => {
               await cache.increment('c', { ttl: 60 }),
               await cache.increment('c', { ttl: 60 }),
             ],
+            read: [await cache.count('c'), await cache.count('none')],
           }
         }),
       ),
@@ -111,6 +123,7 @@ describe('the cache service with no plugin', () => {
       second: { at: 1 },
       computed: 1,
       counts: [1, 2],
+      read: [2, 0],
     })
   })
 

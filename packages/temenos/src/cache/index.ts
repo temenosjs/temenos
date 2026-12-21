@@ -28,10 +28,13 @@ export function cacheOf(registry: Registry): CacheProvider {
 /** The app's `Cache` provider only when a plugin (or a test) installed one that can count. */
 export function sharedCounterOf(
   registry: Registry,
-): Required<Pick<CacheProvider, 'increment' | 'delete'>> | undefined {
+):
+  | (Required<Pick<CacheProvider, 'increment' | 'delete'>> & Pick<CacheProvider, 'count'>)
+  | undefined {
   const provider = getProvider(registry, Cache)
   if (!provider?.increment) return undefined
-  return provider as Required<Pick<CacheProvider, 'increment' | 'delete'>>
+  return provider as Required<Pick<CacheProvider, 'increment' | 'delete'>> &
+    Pick<CacheProvider, 'count'>
 }
 
 function registryFor(method: string): Registry {
@@ -114,6 +117,21 @@ export const cache = {
       )
     }
     return provider.increment(key, { ttl })
+  },
+  /**
+   * Reads a counter that `increment` keeps, without changing it: `0` when there is none. Like
+   * `increment`, this throws when the cache fails.
+   */
+  async count(key: string): Promise<number> {
+    const registry = registryFor('count')
+    const provider = cacheOf(registry)
+    if (!provider.count) {
+      const owner = registry.providers.get(Cache.name)?.plugin
+      throw new TemenosConfigError(
+        `The Cache provider '${owner}' does not implement cache.count(). Update it (@temenosjs/redis, @temenosjs/memcached), or avoid that method.`,
+      )
+    }
+    return provider.count(key)
   },
   /**
    * The value stored under `key`; when there is none, runs `compute`, stores its result and returns

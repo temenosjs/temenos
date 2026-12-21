@@ -80,6 +80,11 @@ export interface CacheProvider {
    * makes them hold across instances.
    */
   increment?(key: string, options: { ttl: number }): Promise<number>
+  /**
+   * Reads a counter that `increment` keeps, without changing it: `0` when there is none. Sliding
+   * rate-limit windows read the previous window with it; without it they fall back to fixed ones.
+   */
+  count?(key: string): Promise<number>
 }
 
 /** How a job is retried after it throws. Set by `job()`; a provider applies it. */

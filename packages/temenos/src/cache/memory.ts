@@ -75,6 +75,10 @@ export function memoryCache(options: MemoryCacheOptions = {}): CacheProvider & {
       put(key, { value: 1, expires: Date.now() + ttl * 1000 })
       return 1
     },
+    async count(key) {
+      const value = live(key)?.value
+      return typeof value === 'number' ? value : 0
+    },
     clear: () => entries.clear(),
   }
 }

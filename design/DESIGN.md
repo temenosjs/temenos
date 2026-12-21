@@ -144,7 +144,7 @@ enabled), graceful shutdown and the macro set (§7).
 
 `createApp` options: `timezone`, `docs` (`{ title, version, path='/docs', enabled }`),
 `security` (`cors: { origins, credentials? }`, `csrf: false | { origins? }`,
-`headers: false | { [name]: string | false }`, `rateLimit: false | { max, per, by? }` (default 300 per minute per IP), `trustProxy: boolean | number`,),
+`headers: false | { [name]: string | false }`, `rateLimit: false | RateLimitOptions | RateLimitOptions[]` (`{ max, per, by?, algorithm? }`; default 300 per minute per IP), `trustProxy: boolean | number` (default from `TRUST_PROXY`),),
 `logger` (`level`, `redact`), `bodyLimit` (bytes or `'1mb'`; default 1 MB; the route option `bodyLimit`
 overrides it), `ops` (`health`, `ready`: `false | { path?, token? }`, on; `metrics`: `boolean | { path?, token? }`, off;
 token from `METRICS_TOKEN` for metrics).
@@ -196,7 +196,7 @@ Jobs, listeners and cron are registered with `.use()` in the module's service fi
 | `role: 'admin' \| [...]` | Role check → 403 | none |
 | `guard: check \| [...]` | Runs before validation, after login and `role`; throw to refuse. Types `RouteGuard`, `GuardContext` (ADR-128) | none |
 | `errors: [...]` | Extra documented errors for this route | module `errors` |
-| `rateLimit: { max, per, by } \| false` | 429 when exceeded; `by: 'ip' \| 'user'`; `false` exempts | global default |
+| `rateLimit: { max, per, by?, algorithm? } \| [...] \| false` | 429 when exceeded; `by: 'ip' \| 'user' \| 'apiKey' \| 'tenant' \| fn`; `max` may be a function; a list applies every limit; `false` exempts (ADR-151) | global default |
 | `idempotent: boolean` | Honors `Idempotency-Key` (replay, 422 on another body, 409 while running; ADR-058) | POST: on; other methods: off |
 | `cache: { maxAge, vary }` | HTTP caching + ETag | off |
 | `webhook: verifyWebhook(provider, secret)` | Signature + replay check, no login, no CSRF | none |
@@ -445,7 +445,7 @@ export const dailySchedule = cron('daily-schedule', '0 6 * * *', async () => { .
 | `Mail` | `send({ to, subject, html \| template, props })` | Resend, SES, SMTP | `queue`, React Email templates, dev preview, test fake |
 | `Sms` | `send({ to, template, variables })` | MSG91, Twilio | `queue`, dev print, test fake, phone redaction |
 | `Storage` | `put, get, delete, signedUrl, presignUpload` | local (default), S3-compatible (Bun S3) | upload checks, `files` table, orphan cleanup |
-| `Cache` | `get, set, delete` (+ TTL); optional `increment` | memory (default), Redis | `cache.wrap`, `cache.increment`, shared rate limits and webhook replay store |
+| `Cache` | `get, set, delete` (+ TTL); optional `increment`, `count` | memory (default), Redis | `cache.wrap`, `cache.increment`, shared rate limits and webhook replay store |
 | `Queue` | `add, process, cancel`; optional `schedule` | pg-boss, BullMQ, SQS, RabbitMQ | jobs, cron, retries, outbox delivery |
 | `ErrorTracker` | `capture(error, context)` | Sentry | 500s reported with requestId/user/route |
 | `Search` | `ensureIndex`, `upsert`, `remove`, `query` (words, filter, sort, page, facets) | memory (default, dev and tests), Meilisearch, Typesense | `defineIndex`, `search`, `indexOn`/`removeOn` fed from events (so from the outbox), one portable filter language (ADR-081) |
@@ -481,11 +481,18 @@ confirm route. `files` table records metadata; scheduled orphan cleanup. 413/415
   and the allowed origins on state-changing requests that carry a cookie → `403 CSRF_REJECTED`);
   off for bearer tokens; `csrf: false` per route or `security: { csrf: false }`. The provider sets
   `SameSite` on its own cookie.
-- Rate limiting: 300/min per IP on by default; per-route `rateLimit` replaces it; `by: 'ip' | 'user'`;
+- Rate limiting: 300/min per IP on by default; per-route `rateLimit` replaces it; `by: 'ip' | 'user' |
+  'apiKey' | 'tenant' | (req) => name | null` (anyone without one counted by address); `max` a number
+  or `(req) => number` (plan budgets; `Infinity` skips); a list applies every limit, in order, and a
+  refusal stops the count; `algorithm: 'fixed' | 'sliding'` (sliding reads the previous window with
+  the optional `Cache.count`, else falls back to fixed) (ADR-151);
   `429 RATE_LIMITED` + `Retry-After` and `RateLimit-*` headers; memory store, or the app's `Cache` provider
   (`increment`) when one is installed, so limits hold across instances (ADR-053).
-  `trustProxy` (`false` | `true` = 1 | n proxies, counted from the right of `X-Forwarded-For`) for
-  the real client IP; ignored by default so it cannot be spoofed.
+  `trustProxy` (`false` | `true` = 1 | n proxies, counted from the right of `X-Forwarded-For`; default
+  from `TRUST_PROXY`) for the real client IP; ignored by default so it cannot be spoofed. Production
+  warns once when `X-Forwarded-For` arrives with it off; `tmn doctor` checks deployment files; k8s and
+  helm output set `TRUST_PROXY=1` on the edge. `@temenosjs/better-auth` limits its login, sign-up,
+  reset and code routes per address and per account.
 - `temenos/crypto`: `hash/verify` (Bun.password, argon2id), `encrypt/decrypt/reencrypt` (AES-256-GCM,
   `ENCRYPTION_KEY` from env, old keys in `ENCRYPTION_KEYS_PREVIOUS`, stored values name their key).
 - Webhooks: `verifyWebhook(provider, secret | secret[], { tolerance? })` as a route's `webhook`

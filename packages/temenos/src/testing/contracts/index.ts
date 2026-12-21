@@ -205,6 +205,17 @@ export function cacheContract(name: string, setup: ContractSetup<CacheProvider>)
       await sleep(2200)
       expect(await provider.increment(key, { ttl: 60 })).toBe(1) // the first window is over
     })
+
+    it('reads a counter back without changing it', async () => {
+      const { provider } = h()
+      if (!provider.increment || !provider.count) return // optional methods
+      const key = unique('read')
+      expect(await provider.count(key)).toBe(0)
+      await provider.increment(key, { ttl: 30 })
+      await provider.increment(key, { ttl: 30 })
+      expect(await provider.count(key)).toBe(2)
+      expect(await provider.count(key)).toBe(2)
+    })
   })
 }
 

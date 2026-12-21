@@ -17,14 +17,16 @@ instance shares one.
   not stored.
 - `cache.increment(key, { ttl })` adds one to a counter and returns the new count. It is atomic, and
   the first call sets the counter's lifetime (later calls do not extend it).
+- `cache.count(key)` reads a counter back without changing it: `0` when there is none. The memory
+  cache, Redis and Memcached have it; sliding rate-limit windows use it.
 
 Values are JSON: a `Date` comes back as a string, and a `Map` as `{}`.
 
 ## When the cache fails
 
 A cache that is down never fails a request. `get` answers `undefined`, `set` and `delete` do
-nothing, `wrap` computes the value, and the failure is logged. `increment` is the exception: it
-throws, because a made-up count would be wrong.
+nothing, `wrap` computes the value, and the failure is logged. `increment` and `count` are the
+exceptions: they throw, because a made-up count would be wrong.
 
 ## Redis
 
