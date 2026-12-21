@@ -44,8 +44,17 @@ channel's schema (JSON only: dates as ISO strings).
 ## Who receives a message
 
 - `{ to: { userId } }` reaches only that user's open streams; `{ to: { tenantId } }` only that
-  tenant's. Without `to`, every open stream of the channel gets it, so in a multi-tenant app always
-  send with `to.tenantId`.
+  tenant's. Without `to`, every open stream of the channel gets it.
+- In a multi-tenant app a message stays in the current tenant. Published from a tenant's request,
+  or from a job, listener or `withTenant()` that runs as a tenant, it reaches only that tenant's
+  streams and sockets, with or without `userId`. To reach another tenant, name it with `tenantId`.
+  To reach every tenant on purpose (a maintenance notice, say), add `allTenants: true`:
+
+  ```ts
+  await realtime.publish(notices, { text: 'Back in 10 minutes' }, { to: { allTenants: true } })
+  ```
+
+  `allTenants` cannot go with `tenantId` or `room`, since a room belongs to one tenant.
 - Who may open the stream is the route's business: use `role`, `public` and the other options as
   usual. `EventSource` cannot send an `Authorization` header, so use cookie login (Better Auth,
   OAuth) with `withCredentials`.
