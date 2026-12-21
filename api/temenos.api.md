@@ -1583,6 +1583,7 @@ export interface PublishOptions {
         userId?: string;
         tenantId?: string;
         room?: string | number;
+        allTenants?: boolean;
     };
 }
 
