@@ -6,7 +6,12 @@ import { createApp } from '../src'
 import { TemenosConfigError } from '../src/errors/config-error'
 import { service } from '../src/services'
 import { forgetService } from '../src/services/registry'
-import { signServiceToken } from '../src/services/token'
+import {
+  API_KEY_OF_USER,
+  signServiceToken,
+  userOfClaims,
+  verifyServiceToken,
+} from '../src/services/token'
 import { behaviour, catalogApp } from './fixtures/library-system/services/catalog/src/app'
 import { loansApp } from './fixtures/library-system/services/loans/src/app'
 
@@ -201,6 +206,31 @@ describe('internal routes and service tokens', () => {
     } finally {
       delete process.env.SERVICE_SECRET_PREVIOUS
     }
+  })
+
+  it("carries the user's API key (scopes) on its own, checked, and puts it back on the user", () => {
+    const secret = Buffer.from(SECRET)
+    const user = { id: 'm1' }
+    const key = Object.freeze({ prefix: 'sk', id: 'k1', tenant: null, scopes: ['loans:read'] })
+    Object.defineProperty(user, API_KEY_OF_USER, { value: key, enumerable: false })
+    const token = signServiceToken({ from: 'gateway', to: 'catalog', user }, secret)
+    const claims = verifyServiceToken(token, 'catalog', [secret])
+    if (typeof claims === 'string') throw new Error(claims)
+    expect(claims.usr).toEqual({ id: 'm1' })
+    const back = userOfClaims(claims) as unknown as Record<symbol, unknown>
+    expect(back[API_KEY_OF_USER]).toEqual(key)
+    expect(Object.keys(back)).toEqual(['id'])
+    // a user with no key: no claim, and nothing put back
+    const plain = verifyServiceToken(
+      signServiceToken({ from: 'gateway', to: 'catalog', user: { id: 'm2' } }, secret),
+      'catalog',
+      [secret],
+    )
+    if (typeof plain === 'string') throw new Error(plain)
+    expect(plain.key).toBeUndefined()
+    expect(
+      (userOfClaims(plain) as unknown as Record<symbol, unknown>)[API_KEY_OF_USER],
+    ).toBeUndefined()
   })
 
   it('keeps internal routes out of the API reference', async () => {

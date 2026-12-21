@@ -34,6 +34,41 @@ export interface ServiceClaims {
   edg?: true
   /** The tenant the caller works for (`createApp({ tenant })`), when it has one: the callee takes it. */
   tnt?: string
+  /**
+   * The API key the user logged in with (`@temenosjs/api-keys`), when they used one: the callee puts
+   * it back on the user, so `requireScope()` and `currentApiKey()` see the same key there.
+   */
+  key?: Record<string, unknown>
+}
+
+/**
+ * Where `@temenosjs/api-keys` keeps the key a user logged in with: a non-enumerable property, so a
+ * copy of the user (and the `usr` claim) drops it. The token carries it on its own (`key`).
+ */
+export const API_KEY_OF_USER = Symbol.for('temenos.apiKey')
+
+/** The API key info on a user object, or `undefined`. */
+function apiKeyInfo(user: AuthUser | null): Record<string, unknown> | undefined {
+  const info = (user as { [API_KEY_OF_USER]?: unknown } | null)?.[API_KEY_OF_USER]
+  return info && typeof info === 'object' ? (info as Record<string, unknown>) : undefined
+}
+
+/**
+ * The user of a token, with its API key put back where `@temenosjs/api-keys` reads it. Without
+ * this, a key limited to some scopes would pass every `requireScope()` of the next service.
+ */
+export function userOfClaims(claims: ServiceClaims): AuthUser | null {
+  if (!claims.usr) return null
+  if (!claims.key) return claims.usr
+  const user = { ...claims.usr }
+  Object.defineProperty(user, API_KEY_OF_USER, {
+    value: Object.freeze({
+      ...claims.key,
+      scopes: Object.freeze([...((claims.key.scopes as string[] | undefined) ?? [])]),
+    }),
+    enumerable: false,
+  })
+  return user
 }
 
 let cached: { raw: string; secrets: readonly Buffer[] } | undefined
@@ -78,6 +113,7 @@ export function signServiceToken(
   secret: Buffer,
   now = Math.floor(Date.now() / 1000),
 ): string {
+  const key = apiKeyInfo(claims.user)
   const payload: ServiceClaims = {
     iss: claims.from,
     aud: claims.to,
@@ -86,6 +122,7 @@ export function signServiceToken(
     usr: claims.user,
     ...(claims.edge ? { edg: true as const } : {}),
     ...(claims.tenant ? { tnt: claims.tenant } : {}),
+    ...(key ? { key } : {}),
   }
   const input = `${HEADER}.${base64url(JSON.stringify(payload))}`
   return `${input}.${base64url(sign(input, secret))}`
@@ -130,7 +167,13 @@ export function verifyServiceToken(
     (claims.usr !== null &&
       (typeof claims.usr !== 'object' || typeof claims.usr?.id !== 'string')) ||
     (claims.edg !== undefined && claims.edg !== true) ||
-    (claims.tnt !== undefined && (typeof claims.tnt !== 'string' || !TENANT_ID.test(claims.tnt)))
+    (claims.tnt !== undefined && (typeof claims.tnt !== 'string' || !TENANT_ID.test(claims.tnt))) ||
+    (claims.key !== undefined &&
+      (typeof claims.key !== 'object' ||
+        claims.key === null ||
+        claims.usr === null ||
+        !Array.isArray(claims.key.scopes) ||
+        !claims.key.scopes.every((scope) => typeof scope === 'string')))
   ) {
     return 'malformed'
   }

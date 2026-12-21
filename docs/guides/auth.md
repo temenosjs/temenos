@@ -128,7 +128,10 @@ bun add @temenosjs/jwt
 
 A bearer token is verified and its claims become the user: `sub` is the id, and every other claim
 rides along — so a `role` claim is the role Temenos checks, with no extra wiring. A token that is
-forged, expired or unreadable is simply **nobody**: the request is `401`, never a `500`.
+forged, expired or unreadable is simply **nobody**: the request is `401`, never a `500`. So is a
+token without a `sub` (a machine token of the same issuer), unless your own `user` option maps it.
+A `secret` shorter than 32 bytes logs a warning: anyone holding one token can guess a short one
+offline and then sign any user. Generate one with `openssl rand -base64 32`.
 
 Use `secret` for tokens the app signs itself, or `jwks` for an identity provider that signs with a
 key pair — then key rotation is handled for you. `issuer` and `audience` are checked when given.
@@ -239,7 +242,8 @@ app.use(
   with `apiKeys<{ environment: 'test' | 'live' }>({ … })` and `currentApiKey<…>()`.
 - **Scopes.** `guard: requireScope('loans:write')` refuses a key without every listed scope with
   `403 MISSING_SCOPE`. Scopes limit keys: a person signed in through the browser passes, and `role`
-  still applies to them.
+  still applies to them. The key's limits travel with the user: through a gateway and on every
+  `service()` call, the next service's `requireScope()` sees the same key.
 - **Tenant.** A key with a `tenant` makes that the request's tenant (`currentTenant()`). With
   `createApp({ tenant: tenantFromPath('/v1/workspaces') })`, a request for another workspace is
   `403 TENANT_MISMATCH` before any guard or handler runs.
