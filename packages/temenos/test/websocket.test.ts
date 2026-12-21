@@ -96,7 +96,11 @@ function library() {
           body: t.Object({
             loanId: t.String(),
             to: t.Optional(
-              t.Object({ userId: t.Optional(t.String()), tenantId: t.Optional(t.String()) }),
+              t.Object({
+                userId: t.Optional(t.String()),
+                tenantId: t.Optional(t.String()),
+                allTenants: t.Optional(t.Boolean()),
+              }),
             ),
           }),
         },
@@ -335,6 +339,42 @@ describe('WebSocket routes: realtime at scale (ADR-138)', () => {
     expect(await seen(sockets.adaT2)).toEqual(['all', 'ada', 'end'])
     expect(await seen(sockets.bobT1)).toEqual(['all', 't1', 'end'])
     expect(await seen(sockets.bob)).toEqual(['all', 'end'])
+    for (const socket of Object.values(sockets)) socket.close()
+  })
+
+  it('inside a tenant a message stays in it, unless `allTenants` (ADR-147)', async () => {
+    const { port } = library()
+    const sockets = {
+      t1: connect(port, '/loans/live', { 'x-member': 'ada', 'x-tenant': 't1' }),
+      t2: connect(port, '/loans/live', { 'x-member': 'ada', 'x-tenant': 't2' }),
+      none: connect(port, '/loans/live', { 'x-member': 'bob' }),
+    }
+    for (const socket of Object.values(sockets)) expect(await socket.opened).toBe(true)
+    const send = (loanId: string, tenant: string | undefined, to?: { allTenants?: boolean }) =>
+      fetch(`http://localhost:${port}/test/publish`, {
+        method: 'POST',
+        headers: {
+          'x-member': 'staff1',
+          'content-type': 'application/json',
+          ...(tenant && { 'x-tenant': tenant }),
+        },
+        body: JSON.stringify({ loanId, to }),
+      })
+    await send('in-t1', 't1')
+    await send('every', 't1', { allTenants: true })
+    await send('end', undefined)
+    const seen = async (socket: ReturnType<typeof connect>) => {
+      await socket.until((f) =>
+        f.some((x) => (x as { data?: { loanId?: string } }).data?.loanId === 'end'),
+      )
+      return socket
+        .json()
+        .filter((f) => f.event)
+        .map((f) => f.data.loanId)
+    }
+    expect(await seen(sockets.t1)).toEqual(['in-t1', 'every', 'end'])
+    expect(await seen(sockets.t2)).toEqual(['every', 'end'])
+    expect(await seen(sockets.none)).toEqual(['every', 'end'])
     for (const socket of Object.values(sockets)) socket.close()
   })
 

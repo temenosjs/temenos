@@ -53,9 +53,22 @@ export interface PublishOptions {
   /**
    * Who receives it. `userId` and `tenantId` narrow it to that user's or tenant's streams and
    * sockets; `room` to the sockets that joined the room (`realtime.join`) and the streams opened with
-   * that `room`. Leave out to send to every stream and socket of the channel.
+   * that `room`.
+   *
+   * Sent while a tenant is current (a tenant's request, or a job, listener or `withTenant()` of one)
+   * it stays in that tenant unless `tenantId` names another or `allTenants` is `true` (ADR-147).
+   * With no current tenant and no `to`, every stream and socket of the channel gets it.
    */
-  to?: { userId?: string; tenantId?: string; room?: string | number }
+  to?: {
+    userId?: string
+    tenantId?: string
+    room?: string | number
+    /**
+     * Send past the current tenant on purpose: to every tenant's streams and sockets of the
+     * channel (or, with `userId`, to that user's in every tenant). Not with `tenantId` or `room`.
+     */
+    allTenants?: boolean
+  }
   /** Sent from a WebSocket handler: every socket in the room gets it except the one that sent it. */
   skipSender?: boolean
 }
@@ -614,22 +627,35 @@ export const realtime = {
       )
     }
     const to = options.to
+    const allTenants = to?.allTenants === true
+    if (allTenants && (to?.tenantId !== undefined || to?.room !== undefined)) {
+      throw new TemenosConfigError(
+        `realtime.publish(${channel.name}): \`allTenants\` sends to every tenant, so it cannot go with \`${to?.tenantId !== undefined ? 'tenantId' : 'room'}\`${to?.room !== undefined ? ' (a room belongs to one tenant)' : ''}.`,
+      )
+    }
+    // inside a tenant, a publish stays in it unless another tenant or all of them are named (ADR-147)
+    const tenantId =
+      to?.tenantId !== undefined
+        ? String(to.tenantId)
+        : allTenants
+          ? undefined
+          : (currentTenant() ?? undefined)
+    const userId = to?.userId === undefined ? undefined : String(to.userId)
     const key =
       to?.room === undefined
         ? channel.name
-        : `${channel.name}@${scopedRoom(to.room, to.tenantId === undefined ? (currentTenant() ?? undefined) : String(to.tenantId), 'publish')}`
+        : `${channel.name}@${scopedRoom(to.room, tenantId, 'publish')}`
     const sender = options.skipSender ? socketScope.getStore()?.id : undefined
-    const narrowed = to && (to.userId !== undefined || to.tenantId !== undefined)
+    // a room's key already holds its tenant: its sockets all belong to it
+    const target = {
+      ...(userId !== undefined && { userId }),
+      ...(tenantId !== undefined && to?.room === undefined && { tenantId }),
+    }
     await provider.publish({
       id: messageId(),
       channel: key,
       data: json,
-      ...(narrowed && {
-        to: {
-          ...(to.userId !== undefined && { userId: String(to.userId) }),
-          ...(to.tenantId !== undefined && { tenantId: String(to.tenantId) }),
-        },
-      }),
+      ...(Object.keys(target).length > 0 && { to: target }),
       ...(sender && { from: sender }),
     })
   },

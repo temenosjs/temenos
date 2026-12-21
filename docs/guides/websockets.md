@@ -106,6 +106,8 @@ socket stays open. Anything else thrown is a `500` that is reported and never sh
   or `message` (a member opens a second conversation without a second socket). Closing the socket
   leaves its rooms.
 - Rooms belong to the tenant: in a multi-tenant app, tenant A's room `42` never hears tenant B's.
+- A message published inside a tenant (a socket handler, request, job or listener of it) reaches
+  only that tenant's sockets. Add `to: { allTenants: true }` to send to every tenant on purpose.
 - A room name is any string (or number) up to 200 characters, such as an id from your database.
   Check that the member may be in the room before `join`: throw a 403 error otherwise.
 - Join again in `open` after a reconnect: work out the member's rooms from the URL or the database,

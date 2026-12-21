@@ -129,6 +129,121 @@ describe('realtime', () => {
     await b.cancel()
   })
 
+  describe('inside a tenant (ADR-147)', () => {
+    const scoped = () =>
+      createApp({ ...quiet, tenant: tenantFromHeader('x-tenant') }).use(
+        routes('/x', { public: true })
+          .get('/s', ({ request }) => realtime.stream(loanUpdates, request))
+          .post('/send', async ({ query }) => {
+            const to =
+              query.all === '1'
+                ? { allTenants: true, ...(query.user && { userId: query.user as string }) }
+                : query.user
+                  ? { userId: query.user as string }
+                  : undefined
+            await realtime.publish(
+              loanUpdates,
+              { loanId: (query.id as string) ?? '1', status: 'returned' },
+              to ? { to } : {},
+            )
+            return { ok: true }
+          }),
+      )
+
+    it('a publish with no `to` reaches only the current tenant', async () => {
+      const t1 = await testApp(scoped())
+      const north = listen(await t1.request('/x/s', { headers: { 'x-tenant': 'north' } }))
+      const south = listen(await t1.request('/x/s', { headers: { 'x-tenant': 'south' } }))
+      const none = listen(await t1.request('/x/s'))
+      await north.until('retry')
+      await south.until('retry')
+      await none.until('retry')
+      await t1.request('/x/send?id=n1', { method: 'POST', headers: { 'x-tenant': 'north' } })
+      expect(await north.until('"loanId":"n1"')).toBe(true)
+      await Bun.sleep(50)
+      expect(south.text).not.toContain('n1')
+      expect(none.text).not.toContain('n1')
+      // with no tenant current, every stream of the channel still gets it
+      await t1.request('/x/send?id=all0', { method: 'POST' })
+      expect(await north.until('"loanId":"all0"')).toBe(true)
+      expect(await south.until('"loanId":"all0"')).toBe(true)
+      expect(await none.until('"loanId":"all0"')).toBe(true)
+      await north.cancel()
+      await south.cancel()
+      await none.cancel()
+    })
+
+    it('`to: { allTenants: true }` reaches every tenant on purpose', async () => {
+      const t1 = await testApp(scoped())
+      const north = listen(await t1.request('/x/s', { headers: { 'x-tenant': 'north' } }))
+      const south = listen(await t1.request('/x/s', { headers: { 'x-tenant': 'south' } }))
+      await north.until('retry')
+      await south.until('retry')
+      await t1.request('/x/send?id=b1&all=1', { method: 'POST', headers: { 'x-tenant': 'north' } })
+      expect(await north.until('"loanId":"b1"')).toBe(true)
+      expect(await south.until('"loanId":"b1"')).toBe(true)
+      await north.cancel()
+      await south.cancel()
+    })
+
+    it('a user target stays in the current tenant unless `allTenants` is set', async () => {
+      const t1 = await testApp(scoped())
+      const adaNorth = listen(
+        await t1.request('/x/s', { user: 'ada', headers: { 'x-tenant': 'north' } }),
+      )
+      const adaSouth = listen(
+        await t1.request('/x/s', { user: 'ada', headers: { 'x-tenant': 'south' } }),
+      )
+      await adaNorth.until('retry')
+      await adaSouth.until('retry')
+      await t1.request('/x/send?id=u1&user=ada', {
+        method: 'POST',
+        headers: { 'x-tenant': 'north' },
+      })
+      expect(await adaNorth.until('"loanId":"u1"')).toBe(true)
+      await Bun.sleep(50)
+      expect(adaSouth.text).not.toContain('u1')
+      await t1.request('/x/send?id=u2&user=ada&all=1', {
+        method: 'POST',
+        headers: { 'x-tenant': 'north' },
+      })
+      expect(await adaNorth.until('"loanId":"u2"')).toBe(true)
+      expect(await adaSouth.until('"loanId":"u2"')).toBe(true)
+      await adaNorth.cancel()
+      await adaSouth.cancel()
+    })
+
+    it('`allTenants` with a tenant or a room is a config error', async () => {
+      const bad = createApp(quiet).use(
+        routes('/x', { public: true }).post('/send', async ({ query }) => {
+          try {
+            await realtime.publish(
+              loanUpdates,
+              { loanId: '1', status: 'returned' },
+              {
+                to: query.room
+                  ? { allTenants: true, room: 'r' }
+                  : { allTenants: true, tenantId: 'a' },
+              },
+            )
+            return { error: null }
+          } catch (error) {
+            return { error: error instanceof TemenosConfigError ? error.message : String(error) }
+          }
+        }),
+      )
+      const t1 = await testApp(bad)
+      const a = (await (await t1.request('/x/send', { method: 'POST' })).json()) as {
+        error: string
+      }
+      expect(a.error).toContain('cannot go with `tenantId`')
+      const b = (await (await t1.request('/x/send?room=1', { method: 'POST' })).json()) as {
+        error: string
+      }
+      expect(b.error).toContain('a room belongs to one tenant')
+    })
+  })
+
   it('sends keep-alive comments on a quiet stream', async () => {
     const t1 = await testApp(app())
     const live = listen(await t1.request('/loans/updates', { user: 'ada' }))
