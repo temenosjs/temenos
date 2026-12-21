@@ -1,4 +1,5 @@
 import type { Elysia } from 'elysia'
+import { quietDefaults } from '../schemas/quiet-default'
 import { type ValidationIssue, ValidationIssuesError } from '../validation/issues'
 import { friendlyMessage } from '../validation/messages'
 import { isTypeBoxSchema, type TypeBoxSchema, trimBySchema } from '../validation/trim'
@@ -85,6 +86,8 @@ export function validationDefaults<const App extends Elysia>(app: App): App {
   const trimTargets = new Map<string, ['body' | 'query' | 'params', TypeBoxSchema][]>()
   /** Query fields declared as objects, per route: `listQuery`'s `?filter[field]=` folds into them. */
   const nestedQuery = new Map<string, Set<string>>()
+  /** Query defaults Elysia does not apply itself (`listQuery`'s `page`/`limit`, ADR-144), per route. */
+  const queryDefaults = new Map<string, [string, unknown][]>()
   return (
     app
       .onTransform({ as: 'global' }, (ctx) => {
@@ -113,9 +116,16 @@ export function validationDefaults<const App extends Elysia>(app: App): App {
           }
           trimTargets.set(key, schemas)
           nestedQuery.set(key, nestedQueryFields(route?.hooks?.query))
+          queryDefaults.set(key, quietDefaults(route?.hooks?.query))
         }
         const nested = nestedQuery.get(key)
         if (nested?.size && c.query !== undefined) c.query = foldBracketKeys(c.query, nested)
+        const defaults = queryDefaults.get(key)
+        if (defaults?.length && typeof c.query === 'object' && c.query !== null) {
+          const query = c.query as Record<string, unknown>
+          for (const [field, value] of defaults)
+            if (query[field] === undefined) query[field] = value
+        }
         for (const [part, schema] of schemas) {
           if (c[part] === undefined) continue
           // Bun's router hands Elysia path params whose properties cannot be redefined, and

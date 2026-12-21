@@ -2,7 +2,11 @@ import { describe, expect, it } from 'bun:test'
 import { t } from 'elysia'
 import { TypeCompiler } from 'elysia/type-system'
 import { createApp } from '../src/app/create-app'
-import { fastResponseEncode } from '../src/elysia/response-encode'
+import {
+  fastResponseEncode,
+  mirrorFactory,
+  withoutPlainUnions,
+} from '../src/elysia/response-encode'
 
 // ADR-143: responses with a transform (t.Date above all) are encoded along the paths that hold one,
 // with the same result as TypeBox's own walk, which still runs for anything else.
@@ -168,5 +172,125 @@ describe('the date-time format', () => {
     expect(isPlainIsoDate('2026-02-29T00:00:00.000Z')).toBe(false) // left to Elysia's check
     expect(format('not a date')).toBe(false)
     expect(format('2026-12-20T10:00:00Z')).toBe(true)
+  })
+})
+
+// ADR-144: the copy after encoding skips the member checks of unions whose members are all copied
+// as they are (dates, nullable values), with the same result as Elysia's exact-mirror copy.
+describe('the copy after encoding', () => {
+  const make = mirrorFactory()
+  const Nested = t.Object({
+    data: t.Array(Row),
+    meta: t.Object({ page: t.Integer(), note: t.Optional(t.Nullable(t.String())) }),
+    either: t.Optional(
+      t.Union([t.Object({ kind: t.Literal('a'), at: t.Date() }), t.Object({ n: t.Number() })]),
+    ),
+    list: t.Optional(t.Array(t.Union([t.String(), t.Number()]))),
+  })
+
+  function same(schema: unknown, value: unknown) {
+    if (!make) throw new Error('exact-mirror not found next to elysia')
+    const rewritten = withoutPlainUnions(schema)
+    const original = make(schema, { TypeCompiler })
+    const faster = make(rewritten?.schema ?? schema, { TypeCompiler })
+    expect(faster(structuredClone(value))).toStrictEqual(original(structuredClone(value)) as never)
+  }
+
+  it('finds Elysia’s exact-mirror and rewrites only plain unions', () => {
+    expect(make).toBeFunction()
+    expect(withoutPlainUnions(Row)?.changed).toBe(true)
+    expect(withoutPlainUnions(t.Object({ id: t.String(), n: t.Number() }))?.changed).toBe(false)
+    const ref = t.Object({ at: t.Ref('Thing') })
+    expect(withoutPlainUnions(ref)).toBeUndefined()
+  })
+
+  it('copies the same as exact-mirror', () => {
+    const at = when.toISOString()
+    const row = {
+      id: 1,
+      title: 'Dune',
+      createdAt: at,
+      deletedAt: null,
+      tags: ['sf'],
+      extra: { note: 'x', hidden: 1 },
+      secret: 'drop me',
+    }
+    for (const value of [
+      row,
+      { ...row, deletedAt: at, seenAt: at },
+      { ...row, seenAt: undefined },
+      { ...row, createdAt: 5, deletedAt: 'not a date' },
+      { ...row, deletedAt: undefined },
+    ]) {
+      same(Row, value)
+      same(Nested, { data: [value, value], meta: { page: 1, note: null, extra: true } })
+    }
+    same(Nested, {
+      data: [],
+      meta: { page: 1 },
+      either: { kind: 'a', at, more: 1 },
+      list: [1, 'a'],
+    })
+    same(Nested, { data: [], meta: { page: 1, note: 'n' }, either: { n: 2, more: 1 } })
+    same(Nested, { data: [], meta: { page: 1 }, either: 'neither' })
+    same(t.Union([t.String(), t.Null()]), null)
+    same(t.Array(t.Nullable(t.Date())), [at, null])
+  })
+
+  it('is given to a response check whose cleaner is exact-mirror', () => {
+    const check = TypeCompiler.Compile(Row as never) as unknown as {
+      Clean: (v: unknown) => unknown
+      Encode: (v: unknown) => unknown
+    }
+    const elysias = make?.(Row, { TypeCompiler }) as (v: unknown) => unknown
+    check.Clean = elysias
+    const row = {
+      id: 1,
+      title: 'D',
+      createdAt: when,
+      deletedAt: null,
+      tags: [],
+      extra: { note: '' },
+    }
+    const encoded = check.Encode(row)
+    expect(check.Clean).not.toBe(elysias)
+    expect(check.Clean({ ...(encoded as object), more: 1 })).toStrictEqual(
+      elysias({ ...(encoded as object), more: 1 }) as never,
+    )
+  })
+
+  it('drops fields the schema does not list from a route', async () => {
+    const app = createApp({ logger: { level: 'error' } }).get(
+      '/books',
+      () => ({
+        data: [
+          {
+            id: 1,
+            title: 'Dune',
+            createdAt: when,
+            deletedAt: null,
+            tags: [],
+            extra: { note: '', hidden: 1 },
+            secret: 's',
+          },
+        ],
+        meta: { page: 1, total: 1, debug: true },
+      }),
+      { response: Page },
+    )
+    const body = await (await app.handle(new Request('http://localhost/books'))).json()
+    expect(body).toEqual({
+      data: [
+        {
+          id: 1,
+          title: 'Dune',
+          createdAt: '2026-12-20T10:00:00.000Z',
+          deletedAt: null,
+          tags: [],
+          extra: { note: '' },
+        },
+      ],
+      meta: { page: 1, total: 1 },
+    })
   })
 })

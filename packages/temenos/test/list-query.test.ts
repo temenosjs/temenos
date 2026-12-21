@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { createApp, routes, t } from '../src'
 import { listQuery, paginated } from '../src/schemas'
+import { quietDefaults } from '../src/schemas/quiet-default'
 
 // biome-ignore lint/suspicious/noExplicitAny: test helper reads arbitrary JSON
 type Json = any
@@ -46,6 +47,42 @@ describe('listQuery: paging', () => {
   it('refuses a limit above 100 and a page below 1', async () => {
     expect((await call(app, '/books?limit=500')).status).toBe(400)
     expect((await call(app, '/books?page=0')).status).toBe(400)
+  })
+
+  // ADR-144: Temenos applies page/limit itself; Elysia's copy of the schema has no default to walk
+  it('applies the defaults itself, with the other fields given', async () => {
+    const filtered = listApp(listQuery(Book, { filter: ['year'], sort: ['title'] }))
+    const { body } = await call(filtered, '/books?filter[year]=1925&sort=title')
+    expect(body).toEqual({ filter: { year: 1925 }, sort: 'title', page: 1, limit: 20 })
+    expect((await call(filtered, '/books?limit=5')).body).toEqual({ page: 1, limit: 5 })
+    expect((await call(filtered, '/books?page=')).status).toBe(400)
+    const schema = listQuery(Book) as unknown as { properties: Record<string, unknown> }
+    expect({ ...(schema.properties.page as object) }).not.toHaveProperty('default')
+    expect((schema.properties.page as { default: number }).default).toBe(1)
+    expect(quietDefaults(schema)).toEqual([
+      ['page', 1],
+      ['limit', 20],
+    ])
+  })
+
+  it('still shows the defaults in the API reference', async () => {
+    const docs = createApp({ ...quiet, docs: { path: '/docs' } }).use(
+      routes('/books', { public: true }).get('/', ({ query: q }) => q, { query: listQuery(Book) }),
+    )
+    const { body } = await call(docs, '/docs/json')
+    const parameters = body.paths['/books'].get.parameters as Json[]
+    const page = parameters.find((p) => p.name === 'page')
+    const limit = parameters.find((p) => p.name === 'limit')
+    expect(page.schema).toEqual({
+      minimum: 1,
+      default: 1,
+      anyOf: [
+        { format: 'integer', type: 'string' },
+        { minimum: 1, default: 1, type: 'integer' },
+      ],
+    })
+    expect(Object.keys(limit.schema)).toEqual(['minimum', 'maximum', 'default', 'anyOf'])
+    expect(limit.schema.anyOf[1].default).toBe(20)
   })
 })
 
