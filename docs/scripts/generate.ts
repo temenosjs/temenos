@@ -292,6 +292,61 @@ async function cliPage() {
 
 // ------------------------------------------------------------------ plugins and environment
 
+/** TypeBox schema → the type a reader writes: `string`, `number`, `'a' \| 'b'`, `Record<string, string>`. */
+function typeOf(schema: Record<string, unknown>): string {
+  if ('const' in schema) return JSON.stringify(schema.const).replace(/"/g, "'")
+  const union = (schema.anyOf ?? schema.oneOf) as Record<string, unknown>[] | undefined
+  if (union) return union.map(typeOf).join(' | ')
+  if (schema.type === 'array') return `${typeOf((schema.items ?? {}) as Record<string, unknown>)}[]`
+  if (schema.type === 'object')
+    return schema.patternProperties || schema.additionalProperties ? 'Record<string, …>' : 'object'
+  if (typeof schema.type === 'string') return schema.type === 'integer' ? 'number' : schema.type
+  return 'unknown'
+}
+
+type OptionsSchema = { properties?: Record<string, Record<string, unknown>>; required?: string[] }
+
+/**
+ * The options table of a plugin, read from the schema its `definePlugin` declares, for the plugins whose
+ * README has no "## Options" section of its own. A plugin built some other way (a factory that takes a
+ * client) has no schema here and gets no table: its README describes its arguments.
+ */
+async function optionsSection(dir: string): Promise<string | undefined> {
+  const SYMBOL = Symbol.for('temenos.plugin')
+  let module: Record<string, unknown>
+  try {
+    module = await import(join(root, 'plugins', dir, 'src', 'index.ts'))
+  } catch {
+    return undefined
+  }
+  const factory = Object.values(module).find(
+    (v) => typeof v === 'function' && SYMBOL in (v as object),
+  ) as Record<symbol, { options?: OptionsSchema }> | undefined
+  const schema = factory?.[SYMBOL]?.options
+  const props = Object.entries(schema?.properties ?? {})
+  if (!props.length) return undefined
+  const required = new Set(schema?.required ?? [])
+  const rows = props.map(([name, s]) => [
+    `\`${name}\``,
+    `\`${typeOf(s)}\``,
+    'default' in s
+      ? `\`${JSON.stringify(s.default)}\``
+      : required.has(name)
+        ? 'required'
+        : 'optional',
+    String(s.description ?? ''),
+  ])
+  const anyNotes = rows.some((r) => r[3])
+  return [
+    '## Options',
+    "Passed to the plugin function. A missing required option, a wrong type or a misspelled name stops startup with the option's name.",
+    table(
+      anyNotes ? ['Option', 'Type', 'Default', ''] : ['Option', 'Type', 'Default'],
+      rows.map((r) => (anyNotes ? r : r.slice(0, 3))),
+    ),
+  ].join('\n\n')
+}
+
 /** One page per official plugin: its README, with links made site-relative, and what `tmn add` writes. */
 async function pluginDetailPages() {
   // development tools (devDependencies, ADR-094) get the same kind of page, with their own header
@@ -299,6 +354,14 @@ async function pluginDetailPages() {
     ...PLUGINS.map((p) => ({ ...p, header: 'PluginHeader' })),
     ...DEV_TOOLS.map((t) => ({ ...t, header: 'ToolHeader' })),
   ]
+  // a package under plugins/ that is in neither list would get no page, no catalog card and no
+  // sidebar entry, and nothing would say so: stop the build instead
+  const listed = new Set(pages.map((p) => p.package.replace('@temenosjs/', '')))
+  const unlisted = (await readdir(join(root, 'plugins'))).filter((d) => !listed.has(d))
+  if (unlisted.length)
+    throw new Error(
+      `plugins/${unlisted.join(', plugins/')} is not in PLUGINS or TOOLS (packages/temenos/src/cli/plugins.ts), so the docs would leave it out`,
+    )
   for (const p of pages) {
     const dir = p.package.replace('@temenosjs/', '')
     const readme = await readFile(join(root, 'plugins', dir, 'README.md'), 'utf8')
@@ -311,6 +374,28 @@ async function pluginDetailPages() {
       .replace(/<(?![/a-zA-Z!])/g, '&lt;')
     // the facts `tmn add` knows sit under the lead, drawn by a component
     const [title, lead, ...rest] = body.trim().split('\n\n')
+    // a short README opens straight with its code: give it the headings the longer ones have, so
+    // every plugin page reads Install, Usage, Options in the same order
+    let install = rest.findIndex((part) => part.startsWith('```bash'))
+    if (install >= 0 && !rest.slice(0, install).some((part) => part.startsWith('## '))) {
+      rest.splice(install, 0, '## Install')
+      install++
+    }
+    // the first code after the install command is the usage, unless a heading already comes between
+    const usage = rest.findIndex((part, i) => i > install && part.startsWith('```ts'))
+    if (
+      install >= 0 &&
+      usage >= 0 &&
+      rest.slice(install + 1, usage).every((p) => !p.startsWith('#'))
+    )
+      rest.splice(usage, 0, '## Usage')
+    // every plugin page lists its options; most READMEs only name them in a sentence
+    const options = /^## Options\b/m.test(readme) ? undefined : await optionsSection(dir)
+    if (options) {
+      // before a closing "See the … guide" line, if the README ends with one
+      const at = /^See /.test(rest.at(-1) ?? '') ? rest.length - 1 : rest.length
+      rest.splice(at, 0, options)
+    }
     await mkdir(join(out, 'plugins'), { recursive: true })
     await writeFile(
       join(out, 'plugins', `${p.name}.md`),
@@ -327,6 +412,7 @@ async function pluginPages() {
       '---',
       'title: Official plugins',
       'pageClass: plugin-catalog-page',
+      'eyebrow: false',
       'aside: false',
       'outline: false',
       'editLink: false',

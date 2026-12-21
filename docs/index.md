@@ -8,7 +8,6 @@ aside: false
 ---
 
 <section class="home-hero">
-<div class="hero-backdrop" aria-hidden="true"></div>
 <div class="hero-grid">
 <div class="hero-copy">
 

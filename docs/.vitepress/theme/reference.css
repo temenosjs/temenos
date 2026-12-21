@@ -12,7 +12,7 @@
 .plugin-header {
   margin: 28px 0 40px;
   border: 1px solid var(--t-border);
-  border-radius: 14px;
+  border-radius: 12px;
 }
 .plugin-header p {
   margin: 0;
@@ -144,18 +144,13 @@
   gap: 8px;
   padding: 14px 16px;
   border: 1px solid var(--t-border);
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--t-bg);
   text-decoration: none;
-  transition:
-    border-color 0.15s,
-    transform 0.15s,
-    box-shadow 0.15s;
+  transition: border-color 0.15s;
 }
 .vp-doc .command-index a:hover {
   border-color: var(--t-accent);
-  box-shadow: 0 10px 24px -16px var(--t-accent);
-  transform: translateY(-1px);
 }
 .vp-doc .command-index code {
   align-self: flex-start;
@@ -238,9 +233,8 @@
 
 /* the reference hub */
 .reference-hub .vp-doc h1 {
-  font-family: var(--t-font-display);
-  font-size: clamp(32px, 5vw, 48px);
-  letter-spacing: -0.035em;
+  font-size: clamp(28px, 3vw, 36px);
+  letter-spacing: -0.025em;
 }
 .vp-doc .hub-lead {
   max-width: 560px;
@@ -262,14 +256,11 @@
   padding: 20px;
   overflow: hidden;
   border: 1px solid var(--t-border);
-  border-radius: 16px;
-  background: linear-gradient(180deg, var(--t-panel), var(--t-bg) 70%);
+  border-radius: 12px;
+  background: var(--t-bg);
   color: var(--t-text);
   text-decoration: none;
-  transition:
-    border-color 0.15s,
-    transform 0.15s,
-    box-shadow 0.15s;
+  transition: border-color 0.15s;
 }
 .vp-doc .hub-card::after {
   position: absolute;
@@ -287,8 +278,6 @@
 }
 .vp-doc .hub-card:hover {
   border-color: var(--t-accent);
-  box-shadow: 0 14px 32px -20px var(--t-accent);
-  transform: translateY(-2px);
 }
 .vp-doc .hub-card:hover::after {
   color: var(--t-accent);
@@ -309,10 +298,9 @@
   font-size: inherit;
 }
 .hub-card-title {
-  font-family: var(--t-font-display);
-  font-size: 20px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 .hub-card-text {
   color: var(--t-muted);
@@ -326,19 +314,15 @@
   align-items: center;
   gap: 10px;
   margin: 28px 0 12px;
-  color: var(--t-muted);
-  font-family: var(--vp-font-family-base);
-  font-size: 12px;
-  font-weight: 650;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  color: var(--t-text);
+  font-size: 13.5px;
+  font-weight: 600;
 }
 .vp-doc .api-group::before {
   width: 8px;
   height: 8px;
   border-radius: 999px;
   background: hsl(var(--h) 78% 55%);
-  box-shadow: 0 0 0 4px hsl(var(--h) 78% 55% / 0.15);
   content: "";
 }
 .api-modules {
@@ -352,19 +336,14 @@
   gap: 12px;
   padding: 14px 16px;
   border: 1px solid var(--t-border);
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--t-bg);
   color: var(--t-text);
   text-decoration: none;
-  transition:
-    border-color 0.15s,
-    transform 0.15s,
-    box-shadow 0.15s;
+  transition: border-color 0.15s;
 }
 .vp-doc .api-module:hover {
   border-color: hsl(var(--h, 228) 70% 55%);
-  box-shadow: 0 12px 28px -20px hsl(var(--h, 228) 80% 50%);
-  transform: translateY(-1px);
 }
 .vp-doc .api-module .plugin-tile {
   width: 28px;
@@ -377,7 +356,7 @@
   flex-direction: column;
   gap: 6px;
   padding: 16px 18px;
-  background: linear-gradient(180deg, var(--t-panel), var(--t-bg) 80%);
+  background: var(--t-panel);
 }
 .api-module-name {
   display: block;
@@ -461,9 +440,8 @@
   padding-top: 0;
   border-top: 0;
   color: var(--t-text);
-  font-family: var(--t-font-display);
-  font-size: 24px;
-  letter-spacing: -0.02em;
+  font-size: 22px;
+  letter-spacing: -0.016em;
   text-transform: none;
 }
 

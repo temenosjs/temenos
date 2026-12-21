@@ -13,7 +13,6 @@
   "devDependencies": {
     "@anthropic-ai/sdk": "^1.21.0",
     "@elysiajs/eden": "^1.4.9",
-    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
     "@fontsource-variable/inter": "^5.3.2",
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@libsql/client": "^0.18.0",

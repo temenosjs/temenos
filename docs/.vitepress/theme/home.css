@@ -1,18 +1,12 @@
-/* The home page. A temenos is a precinct set apart: one wide hero with the code beside the pitch,
-   then calm sections, each a step further into the framework. */
+/* The home page: a plain hero with the code beside the pitch, then calm sections, each a step
+   further into the framework. No glows, grids or gradients: lines and one accent. */
 .home-page {
   --home-muted: #454c5b;
   --home-edge: #d5d9e2;
-  --home-glow: rgb(41 82 245 / 0.16);
-  --home-glow-2: rgb(14 165 198 / 0.12);
-  --home-grid: rgb(10 12 16 / 0.05);
 }
 .dark .home-page {
   --home-muted: var(--t-muted);
   --home-edge: #2c3240;
-  --home-glow: rgb(124 156 255 / 0.2);
-  --home-glow-2: rgb(94 224 245 / 0.1);
-  --home-grid: rgb(255 255 255 / 0.045);
 }
 .home-page .VPPage,
 .home-page .VPContent {
@@ -30,19 +24,6 @@
 .home-hero {
   position: relative;
   padding: 72px 48px 32px;
-}
-.hero-backdrop {
-  position: absolute;
-  inset: -64px 0 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(40% 50% at 78% 38%, var(--home-glow), transparent 70%),
-    radial-gradient(30% 40% at 92% 70%, var(--home-glow-2), transparent 70%),
-    radial-gradient(35% 45% at 8% 0%, var(--home-glow-2), transparent 70%),
-    linear-gradient(var(--home-grid) 1px, transparent 1px) 0 0 / 56px 56px,
-    linear-gradient(90deg, var(--home-grid) 1px, transparent 1px) 0 0 / 56px 56px;
-  mask-image: radial-gradient(80% 90% at 50% 30%, #000 40%, transparent 100%);
 }
 .hero-grid {
   display: grid;
@@ -66,8 +47,7 @@
   padding: 3px 14px 3px 3px;
   border: 1px solid var(--t-border);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--t-bg) 70%, transparent);
-  backdrop-filter: blur(6px);
+  background: var(--t-bg);
   color: var(--home-muted);
   font-size: 13px;
   font-weight: 500;
@@ -89,19 +69,15 @@
   font-weight: 600;
 }
 .home-hero h1 {
-  margin: 28px 0 0;
-  font-family: var(--t-font-display);
-  font-size: clamp(40px, 4.7vw, 68px);
+  margin: 24px 0 0;
+  font-size: clamp(36px, 3.9vw, 54px);
   font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.045em;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
   text-wrap: balance;
 }
 .hero-accent {
-  background: linear-gradient(100deg, var(--t-accent) 10%, var(--t-accent-2) 95%);
-  background-clip: text;
-  -webkit-background-clip: text;
-  color: transparent;
+  color: var(--home-muted);
 }
 .home-lead {
   max-width: 540px;
@@ -123,19 +99,17 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 48px;
-  padding: 0 22px;
+  min-height: 44px;
+  padding: 0 18px;
   border: 1px solid var(--home-edge);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--t-bg) 70%, transparent);
-  font-size: 15px;
+  border-radius: 8px;
+  background: var(--t-bg);
+  font-size: 14.5px;
   font-weight: 600;
   transition:
     border-color 0.15s,
     background-color 0.15s,
-    color 0.15s,
-    transform 0.15s,
-    box-shadow 0.15s;
+    color 0.15s;
 }
 .home-button:hover {
   border-color: var(--t-accent);
@@ -144,15 +118,11 @@
 .home-button.primary {
   border-color: transparent;
   background: var(--t-accent);
-  box-shadow:
-    0 1px 0 rgb(255 255 255 / 0.25) inset,
-    0 10px 24px -10px var(--t-accent);
   color: var(--vp-button-brand-text, #ffffff);
 }
 .home-button.primary:hover {
   background: var(--t-accent-hover);
   color: var(--vp-button-brand-text, #ffffff);
-  transform: translateY(-1px);
 }
 
 /* the command line: what it does, beside a terminal */
@@ -200,12 +170,8 @@
 .home-code {
   overflow: hidden;
   border: 1px solid #262b36;
-  border-radius: 16px;
+  border-radius: 12px;
   background: #0b0e14;
-  box-shadow:
-    0 0 0 1px rgb(255 255 255 / 0.03) inset,
-    0 40px 80px -32px rgb(10 12 16 / 0.55),
-    0 0 120px -40px var(--home-glow);
   text-align: left;
 }
 .home-code .window-bar {
@@ -228,15 +194,6 @@
   height: 11px;
   border-radius: 50%;
   background: #2a303c;
-}
-.window-bar i:first-child {
-  background: #ff5f57;
-}
-.window-bar i:nth-child(2) {
-  background: #febc2e;
-}
-.window-bar i:nth-child(3) {
-  background: #28c840;
 }
 .home-code .vp-code-group {
   margin: 0;
@@ -287,17 +244,16 @@
 .home-section {
   max-width: 1416px;
   margin: 0 auto;
-  padding: 88px 48px 0;
+  padding: 80px 48px 0;
 }
 .home-section h2,
 .home-band h2 {
   max-width: 760px;
   margin: 0;
-  font-family: var(--t-font-display);
-  font-size: clamp(30px, 3.4vw, 42px);
+  font-size: clamp(26px, 2.6vw, 34px);
   font-weight: 700;
-  line-height: 1.08;
-  letter-spacing: -0.04em;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
   text-wrap: balance;
 }
 .home-sub {
@@ -321,23 +277,10 @@
   margin-left: 0.25em;
 }
 .home-page .eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 16px;
+  margin: 0 0 10px;
   color: var(--t-accent);
-  font-size: 12px;
-  font-weight: 650;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-/* a short bar before the label, like the mark's lintel */
-.home-page .eyebrow::before {
-  content: "";
-  width: 16px;
-  height: 2px;
-  border-radius: 2px;
-  background: currentColor;
+  font-size: 13.5px;
+  font-weight: 600;
 }
 
 /* the learning path */
@@ -357,18 +300,13 @@
   height: 100%;
   padding: 24px;
   border: 1px solid var(--t-border);
-  border-radius: 16px;
+  border-radius: 12px;
   background: var(--t-bg);
   color: inherit;
-  transition:
-    border-color 0.15s,
-    transform 0.15s,
-    box-shadow 0.15s;
+  transition: border-color 0.15s;
 }
 .home-path a:hover {
   border-color: var(--t-accent);
-  box-shadow: 0 18px 40px -24px var(--home-glow);
-  transform: translateY(-2px);
 }
 .home-path .step {
   font-family: var(--vp-font-family-mono);
@@ -387,11 +325,10 @@
   background: var(--t-border);
 }
 .home-path h3 {
-  margin: 14px 0 8px;
-  font-family: var(--t-font-display);
-  font-size: 20px;
-  font-weight: 650;
-  letter-spacing: -0.025em;
+  margin: 12px 0 8px;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 .home-path p {
   flex: 1;
@@ -515,21 +452,12 @@
   padding: 28px;
   overflow: hidden;
   border: 1px solid var(--t-border);
-  border-radius: 16px;
-  background:
-    radial-gradient(
-      60% 80% at 100% 0%,
-      color-mix(in srgb, var(--t-accent) 7%, transparent),
-      transparent 70%
-    ),
-    var(--t-bg);
-  transition:
-    border-color 0.15s,
-    transform 0.15s;
+  border-radius: 12px;
+  background: var(--t-bg);
+  transition: border-color 0.15s;
 }
 .home-cards article:hover {
   border-color: var(--t-accent);
-  transform: translateY(-2px);
 }
 .home-cards .wide {
   grid-column: span 2;
@@ -539,9 +467,9 @@
   place-items: center;
   width: 40px;
   height: 40px;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
   border: 1px solid var(--t-border);
-  border-radius: 11px;
+  border-radius: 8px;
   background: var(--t-panel);
   color: var(--t-accent);
 }
@@ -565,10 +493,9 @@
 }
 .home-cards h3 {
   margin: 14px 0 8px;
-  font-family: var(--t-font-display);
-  font-size: 20px;
-  font-weight: 650;
-  letter-spacing: -0.025em;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 .home-cards p {
   max-width: 560px;
@@ -599,11 +526,9 @@
   border-top: 1px solid var(--t-border);
 }
 .providers dt {
-  color: var(--home-muted);
-  font-size: 12px;
-  font-weight: 650;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  color: var(--t-text);
+  font-size: 13.5px;
+  font-weight: 600;
 }
 .providers dd {
   display: flex;
@@ -614,8 +539,8 @@
 .providers a {
   padding: 4px 11px;
   border: 1px solid var(--t-border);
-  border-radius: 8px;
-  background: var(--t-panel);
+  border-radius: 6px;
+  background: var(--t-bg);
   font-family: var(--vp-font-family-mono);
   font-size: 12.5px;
   transition:
@@ -627,57 +552,29 @@
   color: var(--t-accent);
 }
 
-/* one dark band, in both themes, with the mark set large behind it */
+/* the last call to start: a bordered panel in the page's own colours */
 .home-band {
-  position: relative;
   max-width: 1320px;
-  margin: 104px auto 72px;
-  overflow: hidden;
-  border: 1px solid #222733;
-  border-radius: 24px;
-  background:
-    radial-gradient(50% 80% at 85% 20%, rgb(124 156 255 / 0.22), transparent 70%),
-    radial-gradient(40% 70% at 0% 100%, rgb(94 224 245 / 0.12), transparent 70%), #0a0c10;
-  color: #eef0f5;
+  margin: 96px auto 72px;
+  border: 1px solid var(--t-border);
+  border-radius: 12px;
+  background: var(--t-panel);
 }
 .home-page .home-band {
   width: calc(100% - 96px);
 }
-.home-band::before {
-  content: "";
-  position: absolute;
-  right: -40px;
-  bottom: -90px;
-  width: 420px;
-  height: 420px;
-  background: url("/logo-dark.svg") center / contain no-repeat;
-  opacity: 0.05;
-  pointer-events: none;
-}
 .home-band-inner {
-  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 56px;
   align-items: center;
-  padding: 64px;
+  padding: 56px;
 }
 .home-band p {
-  margin: 16px 0 28px;
-  color: #a3aab8;
+  margin: 14px 0 24px;
+  color: var(--home-muted);
   font-size: 16px;
   line-height: 1.65;
-}
-.home-page .home-band .eyebrow {
-  color: #a5bcff;
-}
-.home-band .home-button.primary {
-  background: #7c9cff;
-  color: #0a0c10;
-  box-shadow: 0 10px 24px -10px #7c9cff;
-}
-.home-band .home-button.primary:hover {
-  background: #a5bcff;
 }
 .home-band .home-start {
   margin: 0;
@@ -687,9 +584,7 @@
   margin: 0;
   padding-bottom: 36px;
   border: 1px solid #262b36;
-  background: rgb(14 17 24 / 0.8);
 }
-
 @media (max-width: 1099px) {
   .hero-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -737,8 +632,8 @@
 @media (max-width: 639px) {
   .home-hero h1 {
     margin-top: 20px;
-    font-size: 34px;
-    letter-spacing: -0.04em;
+    font-size: 32px;
+    letter-spacing: -0.025em;
   }
   .home-lead {
     margin: 16px auto 24px;
@@ -746,7 +641,7 @@
   }
   .home-section h2,
   .home-band h2 {
-    font-size: 26px;
+    font-size: 24px;
   }
   .home-sub,
   .home-band p {
@@ -831,7 +726,7 @@
   .home-band .vp-doc div[class*="language-"] {
     margin-right: 0;
     margin-left: 0;
-    border-radius: 12px;
+    border-radius: 10px;
   }
 }
 .home-cli .home-start {
@@ -841,4 +736,18 @@
 /* "What are you building?": the cards themselves are PathChooser.vue */
 .home-paths {
   margin-top: 40px;
+}
+/* the same wall inside a guide (guides/plugins.md) */
+.vp-doc .providers {
+  margin: 20px 0 0;
+}
+.vp-doc .providers dd {
+  margin: 0;
+}
+.vp-doc .providers a {
+  font-weight: 400;
+  text-decoration: none;
+}
+.vp-doc .providers a:hover {
+  text-decoration: none;
 }

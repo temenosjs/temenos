@@ -13,6 +13,13 @@ variables it needs, the contract it implements, and when it starts and stops.
 
 <PluginFlow />
 
+## The official plugins
+
+Each one is added with `tmn add <name>`, which installs it, wires it into `src/app.ts` and adds the
+environment variables it reads. Open one for its options, or [browse them all](/reference/plugins).
+
+<ProviderWall />
+
 ## Write a plugin
 
 ```ts include=snippets/plugins/plugin.ts#plugin
@@ -26,7 +33,7 @@ Every field except `name` is optional.
 | `temenos` | Semver range of Temenos versions the plugin works with. A mismatch stops startup and says which version to install |
 | `options` | A `t.Object` schema. Defaults apply, a missing required option or a misspelled one stops startup with the option's name. Users pass them as `textLocal({ sender: 'READ' })` |
 | `env` | Environment variables, validated like `defineEnv` (all problems listed at once; `secret: true` is never printed). Read them as `ctx.env` |
-| `provides` | The contract(s) the plugin implements: `Mail`, `Sms`, `Storage`, `Cache`, `Queue`, `Auth`, `Database`, `ErrorTracker` |
+| `provides` | The contract(s) the plugin implements: `Database`, `Auth`, `Queue`, `Cache`, `Mail`, `Sms`, `Storage`, `Search`, `Payments`, `Ai`, `Broker`, `Tracing`, `ErrorTracker`, `Flags` or `Realtime` |
 | `routes` | A function from the options to your routes. Use the `prefix` option so users can move them |
 | `jobs` | Jobs and cron definitions, mounted with the plugin |
 | `health` | Return `false` or throw when the plugin's dependency is down; it gets the same context as `setup`. `/ready` answers 503 while it fails ([operations](operations.md)) |
