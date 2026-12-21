@@ -342,7 +342,7 @@ describe('WebSocket routes: realtime at scale (ADR-138)', () => {
     for (const socket of Object.values(sockets)) socket.close()
   })
 
-  it('inside a tenant a message stays in it, unless `allTenants` (ADR-147)', async () => {
+  it('inside a tenant a message stays in it, unless `allTenants` (ADR-148)', async () => {
     const { port } = library()
     const sockets = {
       t1: connect(port, '/loans/live', { 'x-member': 'ada', 'x-tenant': 't1' }),

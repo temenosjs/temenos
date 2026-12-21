@@ -129,7 +129,7 @@ describe('realtime', () => {
     await b.cancel()
   })
 
-  describe('inside a tenant (ADR-147)', () => {
+  describe('inside a tenant (ADR-148)', () => {
     const scoped = () =>
       createApp({ ...quiet, tenant: tenantFromHeader('x-tenant') }).use(
         routes('/x', { public: true })

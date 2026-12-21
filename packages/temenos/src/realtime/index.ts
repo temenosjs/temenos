@@ -56,7 +56,7 @@ export interface PublishOptions {
    * that `room`.
    *
    * Sent while a tenant is current (a tenant's request, or a job, listener or `withTenant()` of one)
-   * it stays in that tenant unless `tenantId` names another or `allTenants` is `true` (ADR-147).
+   * it stays in that tenant unless `tenantId` names another or `allTenants` is `true` (ADR-148).
    * With no current tenant and no `to`, every stream and socket of the channel gets it.
    */
   to?: {
@@ -633,7 +633,7 @@ export const realtime = {
         `realtime.publish(${channel.name}): \`allTenants\` sends to every tenant, so it cannot go with \`${to?.tenantId !== undefined ? 'tenantId' : 'room'}\`${to?.room !== undefined ? ' (a room belongs to one tenant)' : ''}.`,
       )
     }
-    // inside a tenant, a publish stays in it unless another tenant or all of them are named (ADR-147)
+    // inside a tenant, a publish stays in it unless another tenant or all of them are named (ADR-148)
     const tenantId =
       to?.tenantId !== undefined
         ? String(to.tenantId)
