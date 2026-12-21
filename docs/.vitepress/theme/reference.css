@@ -4,7 +4,7 @@
 .plugin-page .vp-doc h1,
 .api-page .vp-doc h1 {
   font-family: var(--vp-font-family-mono);
-  font-size: clamp(24px, 4vw, 36px);
+  font-size: clamp(22px, 3vw, 28px);
   font-weight: 600;
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
@@ -233,7 +233,7 @@
 
 /* the reference hub */
 .reference-hub .vp-doc h1 {
-  font-size: clamp(28px, 3vw, 36px);
+  font-size: clamp(24px, 2.4vw, 30px);
   letter-spacing: -0.025em;
 }
 .vp-doc .hub-lead {
@@ -298,7 +298,7 @@
   font-size: inherit;
 }
 .hub-card-title {
-  font-size: 17px;
+  font-size: 15.5px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -421,7 +421,7 @@
 .api-page .vp-doc h3 {
   margin-top: 28px;
   font-family: var(--vp-font-family-mono);
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -499,7 +499,7 @@
   padding: 0;
   border: 0;
   font-family: var(--vp-font-family-mono);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: 0;
   line-height: 1.5;
@@ -539,7 +539,7 @@
 }
 .vp-doc .api-field-body {
   min-width: 0;
-  font-size: 14.5px;
+  font-size: 14px;
 }
 .vp-doc .api-field-body > :first-child {
   margin-top: 0;

@@ -53,7 +53,7 @@
   --vp-custom-block-tip-bg: var(--t-panel);
   --vp-custom-block-warning-bg: var(--t-warn-bg);
   --vp-custom-block-warning-border: var(--t-warn-border);
-  --vp-nav-height: 60px;
+  --vp-nav-height: 56px;
   /* code group tabs sit on the dark panel too */
   --vp-code-tab-divider: #262b36;
   --vp-code-tab-text-color: #a9b0bf;
@@ -92,33 +92,33 @@ body {
 
 /* headings: the same Inter as the text, heavier and slightly tighter */
 .vp-doc h1 {
-  font-size: 32px;
+  font-size: 28px;
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.022em;
 }
 .vp-doc h2 {
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 650;
   line-height: 1.3;
   letter-spacing: -0.016em;
   border-top: none;
-  margin-top: 48px;
+  margin-top: 40px;
   padding-top: 0;
 }
 .vp-doc h3 {
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 600;
   line-height: 1.4;
   letter-spacing: -0.01em;
-  margin-top: 32px;
+  margin-top: 28px;
 }
 .vp-doc h4 {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
 }
 .vp-doc {
-  font-size: 15.5px;
+  font-size: 14.5px;
   line-height: 1.7;
 }
 .vp-doc p,
@@ -127,7 +127,7 @@ body {
 }
 /* the lead: the paragraph right under the page title */
 .vp-doc h1 + p {
-  font-size: 17px;
+  font-size: 15.5px;
   line-height: 1.6;
   color: var(--t-muted);
 }
@@ -174,12 +174,12 @@ pre {
 }
 .VPNavBarTitle .title {
   font-weight: 650;
-  font-size: 18px;
+  font-size: 16px;
   letter-spacing: -0.02em;
   text-transform: lowercase;
 }
 .VPNavBarTitle .logo {
-  height: 24px;
+  height: 22px;
 }
 /* code blocks stay dark in both themes */
 .vp-doc div[class*="language-"] {
@@ -187,7 +187,7 @@ pre {
   background-color: var(--t-code-bg);
 }
 .vp-doc [class*="language-"] code {
-  font-size: 13px;
+  font-size: 12.5px;
   line-height: 1.7;
 }
 .vp-doc [class*="language-"] pre {
@@ -220,8 +220,8 @@ pre {
 /* callouts: a tinted panel with an icon-free title line */
 .vp-doc .custom-block {
   border-radius: 10px;
-  padding: 14px 18px;
-  font-size: 15px;
+  padding: 12px 16px;
+  font-size: 14px;
 }
 .vp-doc .custom-block.tip,
 .vp-doc .custom-block.info,
@@ -252,19 +252,19 @@ pre {
   background: var(--t-accent-bg);
 }
 .VPDocFooter .pager-link .title {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
 }
 
 /* "On this page": a quiet rail with the current section in the accent */
 .VPDocAsideOutline .outline-title {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--t-text);
 }
 .VPDocAsideOutline .outline-link {
-  font-size: 13px;
-  line-height: 30px;
+  font-size: 12.5px;
+  line-height: 28px;
 }
 .VPDocAsideOutline .outline-link.active {
   font-weight: 600;
@@ -315,10 +315,10 @@ pre {
   padding-bottom: 14px;
 }
 .VPSidebarItem.level-0 > .item > .text {
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--t-text);
-  padding: 4px 0 6px;
+  padding: 4px 0 4px;
 }
 .VPSidebarItem.level-0 > .items {
   margin-left: 1px;
@@ -336,9 +336,9 @@ pre {
 }
 .VPSidebarItem.level-1 > .item > .link > .text,
 .VPSidebarItem.level-2 > .item > .link > .text {
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 400;
-  line-height: 24px;
+  line-height: 22px;
   color: var(--t-muted);
   transition: color 0.15s;
 }
@@ -405,10 +405,27 @@ pre {
   border-radius: 0;
 }
 
-/* header: logo, then links, search, version, theme, GitHub */
+/* header: logo and version, the four links beside them, then search, theme and GitHub at the
+   far right (the content block fills the bar so the links can sit on the left) */
 @media (min-width: 768px) {
+  :root .VPNavBar.VPNavBar .content {
+    flex-grow: 1;
+  }
+  :root .VPNavBar.VPNavBar .content-body {
+    justify-content: flex-start;
+    gap: 0;
+  }
+  /* VitePress keeps an empty, growing search slot: the ⌘K button replaces it */
+  .VPNavBar .content-body .search {
+    display: none;
+  }
   .VPNavBar .content-body .menu {
     order: 1;
+    margin-left: 20px;
+  }
+  .VPNavBar .content-body .t-search-button {
+    order: 2;
+    margin-left: auto;
   }
   .VPNavBar .content-body .appearance,
   .VPNavBar .content-body .social-links,
@@ -417,17 +434,17 @@ pre {
   }
 }
 
-/* compact header: 14px links */
+/* compact header: 13.5px links, the current one in the text colour on a soft pill */
 .VPNavBarMenuLink,
 .VPNavBarMenu .VPNavBarMenuLink {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 500;
 }
 
 /* phones: smaller type so a line holds more words and code needs less scrolling */
 @media (max-width: 639px) {
   .vp-doc {
-    font-size: 14.5px;
+    font-size: 14px;
     line-height: 1.7;
   }
   .vp-doc p,
@@ -435,14 +452,14 @@ pre {
     line-height: 1.7;
   }
   .vp-doc h1 {
-    font-size: 27px;
+    font-size: 24px;
   }
   .vp-doc h2 {
-    font-size: 20px;
+    font-size: 18px;
     margin-top: 40px;
   }
   .vp-doc h3 {
-    font-size: 17px;
+    font-size: 15px;
     margin-top: 28px;
   }
   .vp-doc h1 + p {
@@ -480,7 +497,7 @@ pre {
     font-size: 14px;
   }
   .VPNavBarTitle .title {
-    font-size: 19px;
+    font-size: 16px;
   }
   .VPNavBarTitle .logo {
     height: 24px;
@@ -543,9 +560,9 @@ a:hover > .t-arrow-out {
 
 /* the sidebar group over a page's title ("Routes and requests"), from DocEyebrow.vue */
 .doc-eyebrow {
-  margin: 0 0 8px;
+  margin: 0 0 6px;
   color: var(--t-accent);
-  font-size: 13.5px;
+  font-size: 12.5px;
   font-weight: 600;
   line-height: 1.4;
 }
@@ -562,11 +579,11 @@ a:hover > .t-arrow-out {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 36px;
+  min-height: 32px;
   padding: 0 6px;
   border-radius: 8px;
   color: var(--t-muted);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   transition:
     color 0.15s,
@@ -583,10 +600,10 @@ a:hover > .t-arrow-out {
 .sidebar-links .icon {
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   border: 1px solid var(--t-border);
-  border-radius: 7px;
+  border-radius: 6px;
   background: var(--t-bg);
 }
 .sidebar-links a.active .icon {
@@ -595,8 +612,8 @@ a:hover > .t-arrow-out {
   color: var(--t-accent);
 }
 .sidebar-links svg {
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
 }
 .VPSidebar .sidebar-links {
   margin-top: 4px;

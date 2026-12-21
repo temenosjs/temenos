@@ -15,27 +15,25 @@
 .VPNavBar .divider-line {
   background-color: var(--t-border);
 }
-.VPNavBarMenuLink {
-  position: relative;
-  height: var(--vp-nav-height);
+.VPNavBarMenuLink.VPNavBarMenuLink {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  margin: 0 2px;
+  padding: 0 10px;
+  border-radius: 6px;
+  color: var(--t-muted);
+  transition:
+    color 0.15s,
+    background-color 0.15s;
 }
-/* the section you are in */
-.VPNavBarMenuLink::after {
-  content: "";
-  position: absolute;
-  right: 12px;
-  bottom: -1px;
-  left: 12px;
-  height: 2px;
-  background: var(--t-accent);
-  opacity: 0;
-  transition: opacity 0.15s;
+.VPNavBarMenuLink.VPNavBarMenuLink:hover {
+  color: var(--t-text);
 }
-.VPNavBarMenuLink.active::after {
-  opacity: 1;
-}
-.VPNavBarMenuLink:hover::after {
-  opacity: 0.4;
+/* the section you are in: text colour on a soft panel */
+.VPNavBarMenuLink.VPNavBarMenuLink.active {
+  background: var(--t-panel);
+  color: var(--t-text);
 }
 
 /* sidebar: the page's own white, set apart by a wall */
@@ -112,7 +110,7 @@
     max-width: 920px;
   }
   :root .vp-doc {
-    font-size: 16.5px;
+    font-size: 15px;
   }
 }
 @media (min-width: 2200px) {
@@ -120,7 +118,7 @@
     max-width: 1040px;
   }
   :root .vp-doc {
-    font-size: 17px;
+    font-size: 15.5px;
   }
 }
 /* card and table pages have no long lines, so they take the whole column */

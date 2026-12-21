@@ -23,7 +23,7 @@ const ICONS: Record<StartPath['icon'], unknown> = {
         <span class="mb-3 grid size-9 place-items-center rounded-lg bg-brand-soft text-brand" aria-hidden="true">
           <component :is="ICONS[path.icon]" :size="18" :stroke-width="1.75" />
         </span>
-        <span class="font-display text-[17px] font-semibold leading-snug tracking-tight">{{ path.title }}</span>
+        <span class="font-display text-[15.5px] font-semibold leading-snug tracking-tight">{{ path.title }}</span>
         <span class="mt-1.5 flex-1 text-[14px] leading-relaxed text-muted">{{ path.summary }}</span>
         <span class="mt-4 flex flex-wrap gap-1.5">
           <span v-for="tag in path.tags" :key="tag" class="rounded-md border border-line px-1.5 py-0.5 font-mono text-[11px] text-muted">{{ tag }}</span>

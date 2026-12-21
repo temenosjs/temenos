@@ -4,14 +4,14 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 36px;
+  height: 32px;
   margin-left: 12px;
-  padding: 0 8px 0 12px;
+  padding: 0 6px 0 10px;
   border: 1px solid var(--t-border);
   border-radius: 8px;
   background: var(--t-bg);
   color: var(--t-muted);
-  font-size: 13.5px;
+  font-size: 13px;
   transition: border-color 0.15s;
 }
 .t-search-button:hover {
@@ -22,7 +22,7 @@
   height: 15px;
 }
 .t-search-button .label {
-  min-width: 128px;
+  min-width: 150px;
   text-align: left;
 }
 .t-search-button kbd,
@@ -115,11 +115,11 @@
 .t-search-field input {
   flex: 1;
   min-width: 0;
-  height: 54px;
+  height: 50px;
   border: 0;
   background: none;
   color: var(--t-text);
-  font-size: 16px;
+  font-size: 15px;
   outline: none;
 }
 .t-search-field input::-webkit-search-cancel-button {
@@ -238,7 +238,7 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 2px 8px;
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 550;
   line-height: 1.4;
   overflow-wrap: anywhere;
@@ -255,7 +255,7 @@
 .t-search-results .text {
   overflow: hidden;
   color: var(--t-muted);
-  font-size: 13px;
+  font-size: 12.5px;
   line-height: 1.5;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -308,5 +308,10 @@
   }
   .t-search-results .badge {
     width: 62px;
+  }
+}
+@media (max-width: 767px) {
+  .VPNavBar .content-body .hamburger {
+    order: 5;
   }
 }
