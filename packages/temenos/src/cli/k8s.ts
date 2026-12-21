@@ -140,7 +140,7 @@ export function kubernetesFiles(
       PORT: '3000',
       ...(system ? { SERVICE_NAME: service.name } : {}),
       // the edge sits behind the ingress controller (or the Gateway), one proxy: the client's
-      // address is the last X-Forwarded-For entry, and rate limits count each client (ADR-151)
+      // address is the last X-Forwarded-For entry, and rate limits count each client (ADR-152)
       ...(service.name === edge ? { TRUST_PROXY: '1' } : {}),
     }
     for (const other of services)

@@ -168,7 +168,7 @@ export function betterAuth(
       })
       if (limits === false) return all
       // the routes that check a password or send mail get tighter budgets, per address and per
-      // account, in place of the app's default (ADR-151). Public: they are the login.
+      // account, in place of the app's default (ADR-152). Public: they are the login.
       let guarded = routes(resolved.prefix, { public: true })
       for (const path of GUARDED)
         guarded = guarded.post(path, serve, {

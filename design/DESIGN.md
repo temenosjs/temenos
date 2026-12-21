@@ -196,7 +196,7 @@ Jobs, listeners and cron are registered with `.use()` in the module's service fi
 | `role: 'admin' \| [...]` | Role check → 403 | none |
 | `guard: check \| [...]` | Runs before validation, after login and `role`; throw to refuse. Types `RouteGuard`, `GuardContext` (ADR-128) | none |
 | `errors: [...]` | Extra documented errors for this route | module `errors` |
-| `rateLimit: { max, per, by?, algorithm? } \| [...] \| false` | 429 when exceeded; `by: 'ip' \| 'user' \| 'apiKey' \| 'tenant' \| fn`; `max` may be a function; a list applies every limit; `false` exempts (ADR-151) | global default |
+| `rateLimit: { max, per, by?, algorithm? } \| [...] \| false` | 429 when exceeded; `by: 'ip' \| 'user' \| 'apiKey' \| 'tenant' \| fn`; `max` may be a function; a list applies every limit; `false` exempts (ADR-152) | global default |
 | `idempotent: boolean` | Honors `Idempotency-Key` (replay, 422 on another body, 409 while running; ADR-058) | POST: on; other methods: off |
 | `cache: { maxAge, vary }` | HTTP caching + ETag | off |
 | `webhook: verifyWebhook(provider, secret)` | Signature + replay check, no login, no CSRF | none |
@@ -475,7 +475,10 @@ confirm route. `files` table records metadata; scheduled orphan cleanup. 413/415
 ## 16. Security defaults
 
 - Headers: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
-  `Referrer-Policy: no-referrer`, HSTS in production, strict CSP on API responses.
+  `Referrer-Policy: no-referrer`, HSTS in production, strict CSP on API responses,
+  `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy: same-origin` (files from
+  `/_storage`: `cross-origin`), `Origin-Agent-Cluster: ?1`, `X-DNS-Prefetch-Control: off`,
+  `X-Permitted-Cross-Domain-Policies: none`, `X-XSS-Protection: 0` (ADR-151).
 - CORS from env (`security.cors.origins`, origins only); refuses `*` + credentials in production.
 - CSRF: automatic for cookie-based auth (Origin, else Referer, check against the API's own origin
   and the allowed origins on state-changing requests that carry a cookie → `403 CSRF_REJECTED`);
@@ -485,7 +488,7 @@ confirm route. `files` table records metadata; scheduled orphan cleanup. 413/415
   'apiKey' | 'tenant' | (req) => name | null` (anyone without one counted by address); `max` a number
   or `(req) => number` (plan budgets; `Infinity` skips); a list applies every limit, in order, and a
   refusal stops the count; `algorithm: 'fixed' | 'sliding'` (sliding reads the previous window with
-  the optional `Cache.count`, else falls back to fixed) (ADR-151);
+  the optional `Cache.count`, else falls back to fixed) (ADR-152);
   `429 RATE_LIMITED` + `Retry-After` and `RateLimit-*` headers; memory store, or the app's `Cache` provider
   (`increment`) when one is installed, so limits hold across instances (ADR-053).
   `trustProxy` (`false` | `true` = 1 | n proxies, counted from the right of `X-Forwarded-For`; default

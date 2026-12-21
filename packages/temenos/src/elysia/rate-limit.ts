@@ -233,7 +233,7 @@ function maxOf(limit: ResolvedRateLimit, ask: () => RateLimitRequest): number | 
 }
 
 /**
- * Rate limiting for `createApp()` (DESIGN §16, ADR-041, ADR-151): the app's default budgets,
+ * Rate limiting for `createApp()` (DESIGN §16, ADR-041, ADR-152): the app's default budgets,
  * replaced per route by the `rateLimit` option. A global `onTransform`, so it counts a request
  * before its body is validated or its login checked, which is what makes guessing expensive. The
  * user and the tenant are known by then: they are found in derives added before this hook.

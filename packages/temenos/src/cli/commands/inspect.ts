@@ -516,7 +516,7 @@ async function textsUnder(path: string, depth = 0): Promise<string[]> {
 
 /**
  * Behind a proxy with `trustProxy` off, every client has the proxy's address, so the rate limit
- * puts them all in one budget (ADR-151). The app's own setting is read when it was loaded; the
+ * puts them all in one budget (ADR-152). The app's own setting is read when it was loaded; the
  * deployment files are searched for `TRUST_PROXY`.
  */
 async function proxyCheck(root: string, srcDir: string, trustProxy?: number): Promise<Check> {

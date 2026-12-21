@@ -162,6 +162,8 @@ describe('local provider and /_storage', () => {
     expect(res.headers.get('content-type')).toBe('image/png')
     expect(res.headers.get('x-content-type-options')).toBe('nosniff')
     expect(res.headers.get('cache-control')).toBe('private, no-store')
+    // the frontend on its own origin may show it in an <img>; the app's other answers stay same-origin
+    expect(res.headers.get('cross-origin-resource-policy')).toBe('cross-origin')
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(PNG)
   })
 
