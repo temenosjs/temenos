@@ -14,6 +14,7 @@ it. Runs on the repository's source (see `tsconfig.json`).
 | `sse-replay.ts` | SSE clients that hop instances with `Last-Event-ID`; checks no gap and no duplicate |
 | `bench.ts` | The framework's own cost per request, in process, per route kind (`taskset -c 0 bun bench.ts <scenario> \| cat`); with `PORT` it serves the same app for wrk |
 | `ws-replay.ts` | The same for sockets with `?lastEventId=` (`GAP_MS`), counting `{ resync: true }`; `STALLED` sockets that never read (`PAD` bytes per message) |
+| `ws-bench.ts` | The server's cost per socket message against `bench.ts` on a port (`CONNS`, `WINDOW` in flight, `N`; `SERVER_PID` for CPU per message) |
 
 ## Run
 
@@ -95,3 +96,18 @@ taskset -c 3 wrk -t1 -c32 -d8s 'http://127.0.0.1:3101/books'
 | `GET /books` (20 rows, two dates each) | 3.6k-4.7k rps | 5.6k-6.2k rps |
 | `GET /books?filter[author]=&sort=-title` | 3.1k-3.7k rps | 6.0k-6.2k rps |
 | `GET /books?search=` (Postgres scans the table) | ~340 rps | ~340 rps |
+
+## Socket messages (`ws-bench.ts`), 2026-12-21 (ADR-147)
+
+```sh
+PORT=3200 taskset -c 0 bun bench.ts | cat >/dev/null &
+P=$!; for c in 1 2 3; do SERVER_PID=$P N=200000 taskset -c $c bun ws-bench.ts & done; wait
+```
+
+Use three clients: one Bun client tops out near the server's speed, and a server that keeps waiting
+for it spends more kernel time per message, which hides the difference.
+
+| A socket route answering each message (4-core VM, Bun 1.4.4, one core) | 1.10.0 | ADR-147 |
+|---|---|---|
+| Server CPU per message | 3.7-4.1 µs | 2.2-2.9 µs |
+| Messages answered per second | 274k-324k | 412k-559k |

@@ -269,6 +269,125 @@ describe('WebSocket routes: messages', () => {
   })
 })
 
+describe('WebSocket routes: messages taken straight from Bun (ADR-145)', () => {
+  /** Answers each frame with what the handler saw, in the many shapes a handler may return. */
+  function shelf(extra: Record<string, unknown> = {}) {
+    const seen: { ws: unknown; body: unknown }[] = []
+    const app = createApp({ logger: { level: 'silent' } })
+      .use(
+        routes('/shelf', { public: true }).ws('/socket', {
+          messageLimit: false,
+          ...extra,
+          async message(ws, data) {
+            seen.push({ ws, body: (ws as { body?: unknown }).body })
+            if (data === 'slow') {
+              await Bun.sleep(30)
+              return 'slow done'
+            }
+            if (data === 'string') return 'a title'
+            if (data === 'nothing') return undefined
+            if (data === null) return null
+            if (data === 'buffer') return Buffer.from('raw bytes')
+            if (data === 'many') {
+              return (function* () {
+                yield { copy: 1 }
+                yield { copy: 2 }
+              })()
+            }
+            if (data === 'send') {
+              ws.send({ sent: true })
+              return undefined
+            }
+            return { got: data, type: data === null ? 'null' : typeof data }
+          },
+        }),
+      )
+      .listen(0)
+    running.push(app)
+    return { port: app.server?.port as number, seen }
+  }
+
+  it('reads a frame as Elysia does: JSON, numbers, booleans and null; other text stays text', async () => {
+    const { port } = shelf()
+    const reader = connect(port, '/shelf/socket')
+    await reader.opened
+    for (const frame of [
+      '{"title":"Dune"}',
+      '[1,2]',
+      '42',
+      '-1.5',
+      'true',
+      'false',
+      'Dune',
+      '{oops',
+    ])
+      reader.send(frame)
+    expect(await reader.until((f) => f.length === 8)).toBe(true)
+    expect(reader.json()).toEqual([
+      { got: { title: 'Dune' }, type: 'object' },
+      { got: [1, 2], type: 'object' },
+      { got: 42, type: 'number' },
+      { got: -1.5, type: 'number' },
+      { got: true, type: 'boolean' },
+      { got: false, type: 'boolean' },
+      { got: 'Dune', type: 'string' },
+      { got: '{oops', type: 'string' },
+    ])
+    reader.close()
+  })
+
+  it('sends what the handler returns as Elysia does, in the order the frames came', async () => {
+    const { port } = shelf()
+    const reader = connect(port, '/shelf/socket')
+    await reader.opened
+    for (const frame of ['string', 'nothing', 'buffer', 'many', 'send', 'null']) reader.send(frame)
+    for (let i = 0; i < 200 && reader.frames.length < 6; i++) await Bun.sleep(10)
+    await Bun.sleep(30)
+    expect(reader.frames).toEqual([
+      'a title',
+      'raw bytes',
+      '{"copy":1}',
+      '{"copy":2}',
+      '{"sent":true}',
+      'null',
+    ])
+    reader.close()
+  })
+
+  it('a handler that waits does not hold up the next frame', async () => {
+    const { port } = shelf()
+    const reader = connect(port, '/shelf/socket')
+    await reader.opened
+    reader.send('slow')
+    reader.send('string')
+    for (let i = 0; i < 200 && reader.frames.length < 2; i++) await Bun.sleep(10)
+    expect(reader.frames).toEqual(['a title', 'slow done'])
+    reader.close()
+  })
+
+  it('gives the handler one wrapper for the socket, with the message as ws.body', async () => {
+    const { port, seen } = shelf()
+    const reader = connect(port, '/shelf/socket')
+    await reader.opened
+    reader.send({ n: 1 })
+    reader.send({ n: 2 })
+    expect(await reader.until((f) => f.length === 2)).toBe(true)
+    expect(seen.map((s) => s.body)).toEqual([{ n: 1 }, { n: 2 }])
+    expect(seen[0]?.ws).toBe(seen[1]?.ws)
+    reader.close()
+  })
+
+  it("leaves a route with its own parse to Elysia's path", async () => {
+    const { port } = shelf({ parse: (_ws: unknown, message: unknown) => `parsed ${message}` })
+    const reader = connect(port, '/shelf/socket')
+    await reader.opened
+    reader.send('Dune')
+    expect(await reader.until((f) => f.length === 1)).toBe(true)
+    expect(reader.json()).toEqual([{ got: 'parsed Dune', type: 'string' }])
+    reader.close()
+  })
+})
+
 describe('WebSocket routes: realtime channels', () => {
   it('forwards channel messages as { event, id, data }, filtered for the user', async () => {
     const { port } = library()
