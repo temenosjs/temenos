@@ -73,6 +73,7 @@ The databases, Redis and the broker are not in the files: in production they are
 Migrations run once per deploy, before any new pod takes traffic, never at start: several replicas would otherwise race on the same migration.
 
 - Each service with migrations gets a Job, `<service>-migrate`, that runs `tmn db migrate` with the same image and its Secret.
+- When the app connects as a user that does not own the tables, put the owner's URL in the Secret as `MIGRATION_DATABASE_URL`: the Job migrates with it, and the app never reads it.
 - `deploy.sh` deletes the previous Jobs, applies the new ones, waits for each to finish and prints the log of a failed one. A failed migration stops the deploy: nothing else was changed.
 - The Jobs carry Argo CD's `PreSync` hook, so a GitOps sync runs them first too.
 - A service on SQLite has one replica on a volume (`Recreate`, no autoscaler) and migrates in an init container before it starts.

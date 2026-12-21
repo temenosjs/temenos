@@ -203,15 +203,22 @@ dev dependency; `tmn add drizzle` does the same for an existing app).
 | Command | Does |
 |---|---|
 | `tmn db generate [--name <name>] [--custom]` | Compares `src/database/schema.ts` with the migrations and writes the next SQL file into `src/database/migrations/` (`drizzle-kit generate`). It warns about statements that are risky on a live database (dropping or renaming, a new `NOT NULL` column with no default, an index built without `CONCURRENTLY`). `--custom` writes an empty file to fill in by hand. It stops with `TABLE_NOT_EXPORTED` when a module's `*.schema.ts` declares a table that `src/database/schema.ts` does not export, and prints the line to add |
-| `tmn db migrate` | Applies the migrations that are not applied yet, using `DATABASE_URL` (from `.env` or the environment). It uses Drizzle's own migrator on Bun's built-in client, so no Postgres driver package is needed |
+| `tmn db migrate` | Applies the migrations that are not applied yet, using `MIGRATION_DATABASE_URL` when it is set and `DATABASE_URL` otherwise (from `.env` or the environment; `_FILE` works for both). It uses Drizzle's own migrator on Bun's built-in client, so no Postgres driver package is needed |
 | `tmn db seed [--file <path>]` | Runs every seed exported from `src/database/seed.ts` (made with `defineSeed` from `@temenosjs/drizzle`), in the order they are written in the file. Write seeds so a second run changes nothing |
 | `tmn db studio` | Opens Drizzle Studio (`drizzle-kit studio`). Studio cannot use Bun's client, so the project needs `pg` or `postgres` (`bun add -d pg`) |
 
 Review a generated migration before you apply it, and ask before running `migrate` against a database that is not yours alone.
-`tmn doctor` reports migrations that are not applied yet and risky statements in them. When the
-`DATABASE_URL` user may not read Drizzle's migrations table (a least-privilege app user), the
-migrations check says so and is skipped, instead of calling every migration unapplied; run doctor
-with the migration user's URL to check them. Doctor loads the app and reads which plugins it really
+`tmn doctor` reports migrations that are not applied yet and risky statements in them.
+
+**A least-privilege app user.** When the app connects as a user that does not own the tables (so
+row-level security applies to it), keep the owner's URL in `MIGRATION_DATABASE_URL`: `tmn db migrate`
+and doctor use it, and the app never reads it. Without it, on Postgres, doctor judges which
+migrations are applied from the tables and columns they create, which the system catalog shows to
+any user, and says so in the check (a migration that only adds an index or data cannot be told
+applied from the catalog; doctor says that too). `tmn db migrate` as such a user stops and names
+`MIGRATION_DATABASE_URL`.
+
+Doctor loads the app and reads which plugins it really
 adds with this environment, so a Redis or queue plugin added only when its variable is set counts
 only when it is set.
 `tmn db` expects `drizzle.config.ts` to keep `out: './src/database/migrations'`.
@@ -468,7 +475,10 @@ A plugin whose name is also a built-in command (`db`, `gen`, ...) is not reachab
 | `tmn upgrade --codemods [--yes]` | Runs the pending codemods over the project's `.ts` files and shows the diff first. Applies it with `--yes` (or when you answer yes); a codemod that fails changes no file |
 
 A codemod is a change a release asks of your code, such as a renamed function or a moved import, written once by the
-release so you need not do it by hand. They ship in the `temenos` package (`codemods/<id>.ts`) and run in the order of the
+release so you need not do it by hand. Some codemods change nothing and point instead: at code a newer API does for you
+(a client address read from headers, where `currentRequest()` has it) or whose behaviour a release changed (a POST that
+sets `200`). `tmn upgrade` lists those places under "Worth a look", with file and line (`hints` with `--json`), while the
+codemod is pending; `--codemods --yes` records it like the others. They ship in the `temenos` package (`codemods/<id>.ts`) and run in the order of the
 release that introduced them. The ids of the ones already applied are in `temenos.lock.json` at the project root: commit it.
 `tmn new` writes it with every codemod the release has, because a new app is already up to date; an older project without the
 file counts every codemod as pending, and codemods are written to do nothing on code that is already up to date.
@@ -478,7 +488,8 @@ The usual upgrade: `bun update temenos @temenosjs/drizzle ...`, `tmn upgrade --c
 
 `--from <folder>` reads codemods from a folder instead of the installed package. It is how a codemod is tried before it ships:
 a codemod is a file `<id>.ts` with `export default { id, since, summary, transform(file, source) }`, where `transform` returns the
-new text of the file or `undefined`.
+new text of the file or `undefined`. A codemod that only points has `hints(file, source)` instead (or as well), which returns
+`[{ line, message }]` or `undefined`.
 
 ## `tmn ai`
 

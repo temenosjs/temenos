@@ -4,10 +4,19 @@ import { dirname, join, relative, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { CliError } from './errors'
 
+/** A place in a file where a newer API could replace the project's own code, or needs a look. */
+export interface Hint {
+  /** 1-based. */
+  line: number
+  message: string
+}
+
 /**
- * A change a release makes to the code of projects that use it (a renamed function, a moved import).
- * Shipped as `codemods/<id>.ts` in the `temenos` package: a default export of this shape. It must be safe
- * to run on a project that is already up to date (return `undefined` or the same text).
+ * A change a release makes to the code of projects that use it (a renamed function, a moved import),
+ * or a pointer to a new API that does what the project's code does by hand (ADR-145).
+ * Shipped as `codemods/<id>.ts` in the `temenos` package: a default export of this shape, with
+ * `transform`, `hints` or both. It must be safe to run on a project that is already up to date
+ * (return `undefined` or the same text).
  */
 export interface Codemod {
   /** The file name without `.ts`: lower-case words joined by `-`. Recorded in `temenos.lock.json`. */
@@ -17,7 +26,12 @@ export interface Codemod {
   /** One line for the preview. */
   summary: string
   /** The new text of a `.ts` file, or `undefined` when it has nothing to change. */
-  transform(file: string, source: string): string | undefined
+  transform?(file: string, source: string): string | undefined
+  /**
+   * The places in a `.ts` file to point out, without changing it: code a newer API replaces, or code
+   * whose behaviour the release changed. `tmn upgrade` lists them while the codemod is pending.
+   */
+  hints?(file: string, source: string): Hint[] | undefined
 }
 
 export const LOCK_FILE = 'temenos.lock.json'
@@ -33,12 +47,15 @@ export function codemodsRoot(): string {
   }
 }
 
-/** Reads every codemod of a folder, in the order they run. An unreadable or malformed one is an error. */
+/**
+ * Reads every codemod of a folder, in the order they run. An unreadable or malformed one is an error.
+ * A file whose name starts with `_` is shared code for the codemods, not a codemod.
+ */
 export async function loadCodemods(folder: string): Promise<Codemod[]> {
   if (!existsSync(folder)) return []
   const found: Codemod[] = []
   for (const name of (await readdir(folder))
-    .filter((f) => f.endsWith('.ts') && !f.endsWith('.d.ts'))
+    .filter((f) => f.endsWith('.ts') && !f.endsWith('.d.ts') && !f.startsWith('_'))
     .sort()) {
     const id = name.slice(0, -3)
     const where = `codemod '${id}'`
@@ -58,11 +75,13 @@ export async function loadCodemods(folder: string): Promise<Codemod[]> {
       typeof c.since !== 'string' ||
       !/^\d+\.\d+\.\d+/.test(c.since) ||
       !c.summary ||
-      typeof c.transform !== 'function'
+      (c.transform !== undefined && typeof c.transform !== 'function') ||
+      (c.hints !== undefined && typeof c.hints !== 'function') ||
+      (c.transform === undefined && c.hints === undefined)
     )
       throw new CliError(
         'CODEMOD_INVALID',
-        `${where} must export default { id: '${id}', since: '<version>', summary, transform(file, source) }.`,
+        `${where} must export default { id: '${id}', since: '<version>', summary, transform(file, source) and/or hints(file, source) }.`,
       )
     found.push(c as Codemod)
   }
