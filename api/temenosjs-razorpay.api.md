@@ -88,6 +88,10 @@ readonly detail: never;
 };
 readonly rateLimit: (option: false | RateLimitSetting) => {
 readonly detail: never;
+readonly afterResponse: never;
+} | {
+readonly afterResponse?: never;
+readonly detail: never;
 };
 readonly idempotent: (enabled: boolean) => {
 readonly detail: never;
