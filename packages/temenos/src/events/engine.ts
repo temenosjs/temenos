@@ -230,13 +230,29 @@ export async function persistEvents(
   for (const entry of entries) await store.write(tx, entry)
 }
 
-/** Delivers events of a transaction that has committed. */
-export function afterCommit(registry: Registry, entries: readonly PendingEvent[]): void {
-  if (entries.length === 0) return
+/** The outbox name of a job added inside `transaction()`, waiting for the commit (ADR-154). */
+export const JOB_EVENT = 'temenos.job'
+
+/**
+ * Delivers events of a transaction that has committed. Resolves once the jobs it added are in the
+ * queue (or kept for a retry), so `await transaction()` returns with them added, as when
+ * `queue.add` ran inline; listeners of events still run after the response.
+ */
+export function afterCommit(registry: Registry, entries: readonly PendingEvent[]): Promise<void> {
+  if (entries.length === 0) return Promise.resolve()
   eventsOf(registry).committed?.(entries)
   const store = storeOf(registry)
-  if (!store) deliverFromMemory(registry, entries)
-  else track(eventsOf(registry), deliverStored(registry, store, entries))
+  if (!store) {
+    deliverFromMemory(registry, entries)
+    return Promise.resolve()
+  }
+  const jobs = entries.filter((entry) => entry.name === JOB_EVENT)
+  const rest = jobs.length === 0 ? entries : entries.filter((entry) => entry.name !== JOB_EVENT)
+  if (rest.length > 0) track(eventsOf(registry), deliverStored(registry, store, rest))
+  if (jobs.length === 0) return Promise.resolve()
+  const work = deliverStored(registry, store, jobs)
+  track(eventsOf(registry), work)
+  return work
 }
 
 /** Delivers an event emitted outside any transaction: written on its own, then delivered. */

@@ -6,10 +6,12 @@ import { currentRegistry, getProvider, type Registry, registryOf } from '../plug
 import {
   bindJobs,
   cancelInMemory,
+  deferJob,
   enqueue,
   type JobEntry,
   type JobRetryOptions,
   jobsOf,
+  listenForDeferredJobs,
   resolveRetry,
 } from './engine'
 
@@ -91,6 +93,8 @@ export function job<Payload>(
         { token },
       ) as JobEntry,
     )
+    // a job added inside transaction() waits in the outbox: any instance's relay can hand it over
+    listenForDeferredJobs(registry)
     // the queue plugin starts first when it was added first; wait for plugins already starting
     await registry.startQueue.catch(() => undefined)
     await bindJobs(registry)
@@ -126,9 +130,11 @@ function context(what: string): Registry {
  * With no provider, jobs run from memory in this process: fine for tests and prototypes, but not
  * durable (a production warning is logged once).
  *
- * `add` is not part of your database transaction: a job added inside `transaction()` can run
- * before the transaction commits. To start work after a commit, `emit()` an event and call
- * `queue.add` from its listener.
+ * Inside `transaction()`, with an outbox table (`outboxTable()` from `@temenosjs/drizzle`), `add`
+ * is part of the transaction (ADR-154): the job is written with the data, added to the queue once
+ * the transaction commits, and dropped if it rolls back. If the queue is down then (Redis), the
+ * outbox keeps trying until it takes the job, so a commit never loses one. Outside a transaction,
+ * or with no outbox table, the job is added at once, and an error reaches the caller.
  */
 export const queue = {
   /**
@@ -149,6 +155,7 @@ export const queue = {
         `queue.add(${definition.jobName}): this job is not registered in the app. Add it with .use(${definition.jobName.replace(/-./g, (m) => (m[1] as string).toUpperCase())}).`,
       )
     }
+    if (deferJob(registry, entry, payload, options)) return
     await enqueue(registry, entry, payload, options)
   },
 

@@ -429,8 +429,9 @@ export const dailySchedule = cron('daily-schedule', '0 6 * * *', async () => { .
 - Queue contract (`Queue`): providers **pg-boss** (first; no Redis needed), **BullMQ**. `job()` needs
   no schema: the payload type is the handler's parameter. Retry policy (`attempts` counts every try)
   is passed to the provider on `add`/`process`. With no provider, jobs run from memory (ADR-047).
-  `queue.add` is not part of the caller's DB transaction; start work after a commit from an event
-  listener.
+  Inside `transaction()` with an outbox store, `queue.add` goes through the outbox: stored with the
+  data, queued after the commit, retried until the queue takes it (ADR-154). Without one it adds
+  at once.
 - `cron` runs once across instances: a queue schedule when a Queue provider is installed (exactly once
   per slot, retried), otherwise a per-instance timer behind the database lock (ADR-048). A Queue provider may leave `schedule` out (a broker with no scheduler, such as SQS or RabbitMQ): cron then uses the timer and lock as if there were no queue (ADR-079).
 - `mail.queue` / `sms.queue` send in the background with retries (mail 5 tries with one idempotency key, SMS 3 tries); with no
