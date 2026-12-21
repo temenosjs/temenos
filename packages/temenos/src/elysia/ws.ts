@@ -2,6 +2,8 @@ import type { TSchema } from '@sinclair/typebox'
 import { Value } from '@sinclair/typebox/value'
 import type { AnyElysia } from 'elysia'
 import { TypeCompiler } from 'elysia/type-system'
+import { isNumericString } from 'elysia/utils'
+import { createHandleWSResponse } from 'elysia/ws'
 import { type AuthUser, getContext, runWithContext } from '../context'
 import { type Duration, toMilliseconds } from '../duration'
 import { TemenosConfigError } from '../errors/config-error'
@@ -97,11 +99,22 @@ interface Socket {
 
 /** What Elysia gives each handler: the Bun socket and the upgrade request's context. */
 interface WsLike {
-  raw: object & Partial<NativeSocket['raw']> & { getBufferedAmount?(): number; terminate?(): void }
+  raw: RawSocket
   data: { request: Request }
+  /** The message being handled (Elysia's own `ws.body`). */
+  body?: unknown
   send(data: unknown): unknown
   close(code?: number, reason?: string): unknown
 }
+
+/** The Bun socket under Elysia's wrapper; `data` holds the handlers Elysia's `websocket` calls. */
+type RawSocket = object &
+  Partial<NativeSocket['raw']> & {
+    getBufferedAmount?(): number
+    terminate?(): void
+    send?(data: unknown): unknown
+    data?: { message?: (raw: unknown, message: unknown) => unknown }
+  }
 
 type Handler = (ws: WsLike, ...rest: unknown[]) => unknown
 
@@ -228,41 +241,123 @@ function sendFrame(socket: Socket, frame: unknown): void {
   cutOff(socket, waiting)
 }
 
-/** Runs a handler as work of the app: the user and tenant of the upgrade, the app's logger. */
-function runAs<T>(who: Who, fn: () => T | Promise<T>, link?: RealtimeSocket): Promise<T> {
+const isPromise = (value: unknown): value is Promise<unknown> =>
+  typeof (value as Promise<unknown> | null)?.then === 'function'
+
+/**
+ * Runs a handler as work of the app: the user and tenant of the upgrade, the app's logger. A
+ * handler that does not wait for anything finishes synchronously, without a promise per message
+ * (ADR-145); only a test app's transaction makes it wait first.
+ */
+function runAs<T>(who: Who, fn: () => T, link?: RealtimeSocket): T | Promise<T> {
   return runWithContext(
     { requestId: who.requestId, user: who.user, tenantId: who.tenantId },
-    async () => {
+    (): T | Promise<T> => {
+      const run = link ? () => runInSocket(link, fn) : fn
       const context = getContext()
       if (context && who.registry) {
         bindRegistry(context, who.registry)
         bindLogger(context, who.registry.logger)
-        await who.registry.testTransaction?.attach(context)
+        const attached = who.registry.testTransaction?.attach(context)
+        if (attached) return attached.then(run)
       }
-      return link ? runInSocket(link, fn) : fn()
+      return run()
     },
   )
 }
 
+/** `runAs` that always answers with a promise: a throw becomes a rejection. */
+async function runAsAsync<T>(who: Who, fn: () => T, link?: RealtimeSocket): Promise<Awaited<T>> {
+  return await runAs(who, fn, link)
+}
+
 /** Runs a handler as the socket's user; a throw is answered with an `{ error }` frame, reported in the app. */
-function handle<T>(
-  ws: WsLike,
-  who: Who,
-  fn: () => T | Promise<T>,
-  link?: RealtimeSocket,
-): Promise<T | undefined> {
+function handle(ws: WsLike, who: Who, fn: () => unknown, link?: RealtimeSocket): unknown {
+  const fail = (error: unknown): undefined => {
+    sendJson(ws, errorFrame(who, error))
+    return undefined
+  }
   return runAs(
     who,
-    async () => {
+    (): unknown => {
       try {
-        return await fn()
+        const result = fn()
+        return isPromise(result) ? result.then(undefined, fail) : result
       } catch (error) {
-        sendJson(ws, errorFrame(who, error))
-        return undefined
+        return fail(error)
       }
     },
     link,
   )
+}
+
+/** Elysia's reading of a text frame: JSON when it looks like JSON, a number, a boolean or null. */
+function parseFrame(message: unknown): unknown {
+  if (typeof message !== 'string') return message
+  const start = message.charCodeAt(0)
+  if (start === 34 || start === 47 || start === 91 || start === 123) {
+    try {
+      return JSON.parse(message)
+    } catch {
+      return message
+    }
+  }
+  if (isNumericString(message)) return +message
+  if (message === 'true') return true
+  if (message === 'false') return false
+  if (message === 'null') return null
+  return message
+}
+
+/** Elysia's own answer for what a handler returned, for the rare values it treats specially. */
+const elysiaReply = createHandleWSResponse(undefined)
+
+/** Sends what a message handler returned, as Elysia does: objects as JSON, `undefined` as nothing. */
+function reply(raw: RawSocket, result: unknown): void {
+  if (result === undefined) return
+  if (
+    Buffer.isBuffer(result) ||
+    typeof (result as { next?: unknown } | null)?.next === 'function'
+  ) {
+    elysiaReply(raw as never, result).catch((error: unknown) => reportError(error, 500))
+    return
+  }
+  try {
+    raw.send?.(typeof result === 'object' ? JSON.stringify(result) : result)
+  } catch {
+    // the socket closed meanwhile
+  }
+}
+
+/**
+ * Takes the socket's messages straight from Bun (ADR-145). Elysia's own path builds a new wrapper
+ * object (fifteen bound functions) and two promises for every message, about a fifth of the time
+ * a message costs; this reads the frame as Elysia does, hands the handler the wrapper made at
+ * `open`, and sends the result as Elysia does.
+ */
+function takeMessages(ws: WsLike, onMessage: (ws: WsLike, data: unknown) => unknown): void {
+  const raw = ws.raw
+  if (!raw.data || typeof raw.data.message !== 'function' || typeof raw.send !== 'function') return
+  const take = (message: unknown) => {
+    const data = parseFrame(message)
+    ws.body = data
+    let result: unknown
+    try {
+      result = onMessage(ws, data)
+    } catch (error) {
+      reportError(error, 500)
+      return
+    }
+    if (isPromise(result)) {
+      result.then(
+        (value) => reply(raw, value),
+        (error: unknown) => reportError(error, 500),
+      )
+    } else reply(raw, result)
+  }
+  // handled after Bun's callback returns, as Elysia does: the answers to all the frames of one read
+  // then leave in one write instead of one system call each
+  raw.data.message = (_raw, message) => queueMicrotask(() => take(message))
 }
 
 /**
@@ -338,8 +433,52 @@ function socketOptions(options: Record<string, unknown>): Record<string, unknown
     throw new TemenosConfigError("A WebSocket route's presence is true or false.")
   }
   const upgrades = new WeakMap<Request, Who>()
+  // a route's own `parse` or `response` stays with Elysia, which applies them per message
+  const direct = rest.parse === undefined && rest.response === undefined
 
   const state = (ws: WsLike): Socket | undefined => sockets.get(ws.raw)
+
+  /** Counts a message, checks it against `body`, then runs the route's handler as the socket's user. */
+  const onMessage = (ws: WsLike, data: unknown): unknown => {
+    const socket = state(ws)
+    if (!socket) return undefined
+    if (limit) {
+      const now = Date.now()
+      if (now - socket.windowStart >= limit.per) {
+        socket.windowStart = now
+        socket.count = 0
+      }
+      if (++socket.count > limit.max) {
+        sendJson(
+          ws,
+          errorFrame(
+            socket.who,
+            new HttpException('Too many messages', 429, { code: 'RATE_LIMITED' }),
+          ),
+        )
+        ws.close(POLICY, 'too many messages')
+        return undefined
+      }
+    }
+    if (body && checkBody && !checkBody(data)) {
+      const details = [...Value.Errors(body, data)].slice(0, 10).map((e) => ({
+        field: e.path.replace(/^\//, '').replaceAll('/', '.') || 'message',
+        message: e.message,
+      }))
+      sendJson(
+        ws,
+        errorFrame(
+          socket.who,
+          new HttpException('The message is not valid', 400, {
+            code: 'VALIDATION_FAILED',
+            details,
+          }),
+        ),
+      )
+      return undefined
+    }
+    return handle(ws, socket.who, () => message?.(ws, data), socket.link)
+  }
 
   return {
     ...rest,
@@ -406,6 +545,7 @@ function socketOptions(options: Record<string, unknown>): Record<string, unknown
         },
       }
       sockets.set(ws.raw, socket)
+      if (direct) takeMessages(ws, onMessage)
       watch(socket)
       if (who.registry) {
         const set = openSockets.get(who.registry) ?? new Set<Socket>()
@@ -432,46 +572,7 @@ function socketOptions(options: Record<string, unknown>): Record<string, unknown
         link,
       )
     },
-    message: async (ws: WsLike, data: unknown) => {
-      const socket = state(ws)
-      if (!socket) return undefined
-      if (limit) {
-        const now = Date.now()
-        if (now - socket.windowStart >= limit.per) {
-          socket.windowStart = now
-          socket.count = 0
-        }
-        if (++socket.count > limit.max) {
-          sendJson(
-            ws,
-            errorFrame(
-              socket.who,
-              new HttpException('Too many messages', 429, { code: 'RATE_LIMITED' }),
-            ),
-          )
-          ws.close(POLICY, 'too many messages')
-          return undefined
-        }
-      }
-      if (body && checkBody && !checkBody(data)) {
-        const details = [...Value.Errors(body, data)].slice(0, 10).map((e) => ({
-          field: e.path.replace(/^\//, '').replaceAll('/', '.') || 'message',
-          message: e.message,
-        }))
-        sendJson(
-          ws,
-          errorFrame(
-            socket.who,
-            new HttpException('The message is not valid', 400, {
-              code: 'VALIDATION_FAILED',
-              details,
-            }),
-          ),
-        )
-        return undefined
-      }
-      return handle(ws, socket.who, () => message?.(ws, data), socket.link)
-    },
+    message: (ws: WsLike, data: unknown) => onMessage(ws, data),
     close: async (ws: WsLike, ...args: unknown[]) => {
       const socket = state(ws)
       if (!socket) return undefined
@@ -486,7 +587,7 @@ function socketOptions(options: Record<string, unknown>): Record<string, unknown
       if (socket.who.registry) openSockets.get(socket.who.registry)?.delete(socket)
       // the socket is gone: a throw is only reported; then it leaves its rooms
       const result = await handle(ws, socket.who, () => close?.(ws, ...args), socket.link)
-      await runAs(socket.who, () => closeSocket(socket.link)).catch((error: unknown) =>
+      await runAsAsync(socket.who, () => closeSocket(socket.link)).catch((error: unknown) =>
         reportError(error, 500),
       )
       return result
