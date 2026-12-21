@@ -6,7 +6,7 @@ const { theme } = useData()
 
 <template>
   <a
-    class="order-0 ml-1 hidden h-6 items-center rounded-full border border-line px-2.5 font-mono text-xs text-muted hover:border-brand hover:text-brand md:inline-flex"
+    class="t-version order-0 hidden h-[22px] items-center rounded-md border border-line bg-panel px-2 text-[11.5px] leading-none font-medium tabular-nums text-muted hover:border-brand hover:text-brand md:inline-flex"
     :href="withBase('/reference/changelog')"
     >{{ theme.version }}</a
   >

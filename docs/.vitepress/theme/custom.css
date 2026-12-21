@@ -311,6 +311,11 @@ pre {
 .VPSidebar {
   padding-top: 20px;
 }
+@media (min-width: 960px) {
+  :root .VPSidebar.VPSidebar {
+    padding-top: calc(var(--vp-nav-height) + 20px);
+  }
+}
 .VPSidebarItem.level-0 {
   padding-bottom: 14px;
 }
@@ -419,9 +424,12 @@ pre {
   .VPNavBar .content-body .search {
     display: none;
   }
+  .VPNavBar .content-body .t-version {
+    margin-left: 10px;
+  }
   .VPNavBar .content-body .menu {
     order: 1;
-    margin-left: 20px;
+    margin-left: 24px;
   }
   .VPNavBar .content-body .t-search-button {
     order: 2;
@@ -571,8 +579,8 @@ a:hover > .t-arrow-out {
 .sidebar-links {
   display: grid;
   gap: 2px;
-  margin: 0 0 20px;
-  padding-bottom: 16px;
+  margin: 0 0 6px;
+  padding-bottom: 14px;
   border-bottom: 1px solid var(--t-border);
 }
 .sidebar-links a {
@@ -580,6 +588,7 @@ a:hover > .t-arrow-out {
   align-items: center;
   gap: 10px;
   min-height: 32px;
+  margin: 0 -6px;
   padding: 0 6px;
   border-radius: 8px;
   color: var(--t-muted);
@@ -616,5 +625,5 @@ a:hover > .t-arrow-out {
   height: 14px;
 }
 .VPSidebar .sidebar-links {
-  margin-top: 4px;
+  margin-top: 0;
 }

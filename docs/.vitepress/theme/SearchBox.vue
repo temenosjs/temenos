@@ -234,8 +234,8 @@ watch(open, (value) => {
 <template>
   <button type="button" class="t-search-button" aria-label="Search the docs" @click="show" @pointerenter="load" @focus="load">
     <Search class="t-icon" aria-hidden="true" :stroke-width="2" />
-    <span class="label">Search</span>
-    <kbd class="keys">{{ isMac ? '⌘' : 'Ctrl' }} K</kbd>
+    <span class="label">Search docs</span>
+    <span class="keys"><kbd>{{ isMac ? '⌘' : 'Ctrl' }}</kbd><kbd>K</kbd></span>
   </button>
 
   <Teleport to="body">
