@@ -31,6 +31,26 @@ A codemod is a change a release asks of your code, such as a renamed function or
 - The ids of the ones already applied are in `temenos.lock.json`. **Commit that file.**
 - `tmn new` writes it with every codemod of the release, because a new app is already up to date. An older project without it counts every codemod as pending, and codemods do nothing on code that is already up to date.
 
+### Worth a look: new APIs and changed behaviour
+
+Some codemods change nothing. They point at places in your code, with file and line, where a newer release has an API that does the same work, or where a release changed what the code does. `tmn upgrade` lists them under "Worth a look" while they are pending (`hints` with `--json`):
+
+```text
+Worth a look (new APIs and changed behaviour; nothing is changed for these):
+  src/common/audit.ts:14 reads a client-address or request-id header by hand: currentRequest() from 'temenos' gives { id, ip }, and the ip follows security.trustProxy (1.7.0)
+  src/loans/loans.routes.ts:31 chooses status 200: since 1.9 a POST answers 200 here instead of 201 (...) (1.9.0)
+```
+
+| Codemod | Since | Points at |
+|---|---|---|
+| `current-request` | 1.7.0 | Client address or request id read from headers (`x-forwarded-for`, `x-request-id`, ...) or `server.requestIP()`: use `currentRequest()` |
+| `env-boolean-number` | 1.7.0 | `process.env.X === 'true'`, `Number(process.env.X)`: declare `t.Boolean()` / `t.Number()` in `defineEnv` |
+| `job-on-failure` | 1.8.0 | A job whose handler catches its own errors, and a cron that looks for stuck jobs: `job(name, handler, { onFailure })` |
+| `status-wins` | 1.9.0 | A POST or DELETE route that sets `200`: see [From 1.8 to 1.9](#from-1-8-to-1-9) |
+| `openapi-file` | 1.10.0 | A script that fetches and writes the OpenAPI document: `tmn openapi --out`, and `--check` in CI |
+
+Read each place and change it by hand if the new API fits; a hint can be wrong, and nothing is changed for you. `tmn upgrade --codemods --yes` records these codemods in `temenos.lock.json` like the others, so they are shown until then.
+
 ## The AI kit
 
 After upgrading, refresh the instructions your coding agent reads:
@@ -72,7 +92,7 @@ What to check:
   entries from it, so a committed `openapi.json` differs after the upgrade: regenerate it with
   `tmn openapi`. From 1.10, `tmn openapi --check` in CI fails the build on a stale file.)
 
-No codemod: the line is already what you meant, only the answer changed.
+No codemod changes it: the line is already what you meant, only the answer changed. The `status-wins` codemod lists the routes that set `200` (see [Worth a look](#worth-a-look-new-apis-and-changed-behaviour)).
 
 ## From 0.3 to 1.0
 

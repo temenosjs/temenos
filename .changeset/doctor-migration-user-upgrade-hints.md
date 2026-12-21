@@ -1,0 +1,5 @@
+---
+"temenos": minor
+---
+
+`tmn doctor` works when the app connects as a least-privilege database user (ADR-145). `MIGRATION_DATABASE_URL` (or `MIGRATION_DATABASE_URL_FILE`), when set, is the URL `tmn db migrate` and `tmn doctor` use instead of `DATABASE_URL`: the owner of the tables, while the app keeps its own user and never reads it. Without it, on Postgres, doctor no longer skips the migrations check when the user may not read Drizzle's migrations table: it judges which migrations are applied from the tables and columns they create, which the system catalog shows to any user, and says so. `tmn db migrate` as such a user stops with a message that names `MIGRATION_DATABASE_URL`. `tmn upgrade` now points at code a newer release has an API for, or whose behaviour a release changed, with file and line ("Worth a look", `hints` in `--json`), from codemods that change nothing: `current-request`, `env-boolean-number`, `job-on-failure`, `status-wins` and `openapi-file`. A codemod may now have `hints(file, source)` instead of, or as well as, `transform`.

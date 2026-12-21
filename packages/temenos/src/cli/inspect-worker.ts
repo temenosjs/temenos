@@ -7,8 +7,15 @@ import { pathToFileURL } from 'node:url'
 import { parseSync } from 'oxc-parser'
 import { describeRoutes, specPathOf } from '../elysia/inspect'
 import { type CollectedEnvVariable, ENV_COLLECTOR } from '../env/define-env'
+import { readFromFile } from '../env/secret-files'
 import { readDialect } from './dialect'
 import { describeVariable } from './env-describe'
+import {
+  catalogOf,
+  type DbObject,
+  judgeApplied,
+  migrationSignatures,
+} from './inspect/migration-objects'
 
 const [mode, file] = process.argv.slice(2)
 // the app is loaded to look at it: its listeners must not take messages from the broker
@@ -50,11 +57,23 @@ function exportOrder(path: string): string[] {
 
 const failure = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
-/** The migrations the folder holds, from drizzle-kit's journal (`meta/_journal.json`). */
-function journalCount(folder: string): number {
-  const journal = join(folder, 'meta', '_journal.json')
-  if (!existsSync(journal)) return 0
-  return (JSON.parse(readFileSync(journal, 'utf8')) as { entries: unknown[] }).entries.length
+/** The migrations the folder holds, in the order they apply, from drizzle-kit's journal (`meta/_journal.json`). */
+function journal(folder: string): string[] {
+  const file = join(folder, 'meta', '_journal.json')
+  if (!existsSync(file)) return []
+  return (JSON.parse(readFileSync(file, 'utf8')) as { entries: { tag: string }[] }).entries.map(
+    (e) => e.tag,
+  )
+}
+
+/** True when the error says the user may not read something (Postgres 42501, MySQL 1142). */
+function permissionDenied(error: unknown): boolean {
+  const e = error as { errno?: unknown; code?: unknown; message?: unknown }
+  if (e?.errno === '42501' || e?.code === '42501') return true
+  if (e?.errno === 1142 || e?.code === 'ER_TABLEACCESS_DENIED_ERROR') return true
+  return /permission denied|access denied|command denied/i.test(
+    typeof e?.message === 'string' ? e.message : '',
+  )
 }
 
 /**
@@ -76,6 +95,11 @@ interface Connection {
    * yet). Throws when the table cannot be read, such as for lack of permission.
    */
   applied(): Promise<number>
+  /**
+   * The tables and columns that exist, from the system catalog, which a user without rights on the
+   * migrations table can still read. Postgres only (`undefined` elsewhere).
+   */
+  catalog?(): Promise<DbObject[]>
   migrate(folder: string): Promise<void>
   close(): Promise<void>
 }
@@ -154,6 +178,29 @@ async function connect(url: string): Promise<Connection> {
         throw error
       }
     },
+    async catalog() {
+      // pg_class and pg_attribute are readable by every user, whatever its rights on the tables
+      const rows = (await client.unsafe(
+        `select n.nspname as schema, c.relname as "table", a.attname as "column"
+           from pg_class c
+           join pg_namespace n on n.oid = c.relnamespace
+           left join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+          where c.relkind in ('r', 'p', 'v', 'm', 'f')
+            and n.nspname not in ('pg_catalog', 'information_schema')
+            and n.nspname not like 'pg\\_toast%'`,
+      )) as { schema: string; table: string; column: string | null }[]
+      const out: DbObject[] = []
+      const tables = new Set<string>()
+      for (const r of rows) {
+        const key = `${r.schema}.${r.table}`
+        if (!tables.has(key)) {
+          tables.add(key)
+          out.push({ schema: r.schema, table: r.table })
+        }
+        if (r.column !== null) out.push({ schema: r.schema, table: r.table, column: r.column })
+      }
+      return out
+    },
     async migrate(folder) {
       const { drizzle } = await fromProject<{ drizzle(options: { client: unknown }): unknown }>(
         'drizzle-orm/bun-sql',
@@ -201,14 +248,54 @@ if (mode === 'contracts') {
 }
 
 if (mode === 'migrations' || mode === 'migrate') {
-  const url = process.env.DATABASE_URL
-  if (!url) emit({ error: 'NO_DATABASE_URL', message: 'DATABASE_URL is not set (put it in .env).' })
+  // the migration user's URL when the app's own user may not change (or read) the schema (ADR-145)
+  const fromEnv = (name: string) => {
+    const found = readFromFile(name)
+    if (found?.problem) emit({ error: 'DATABASE_FAILED', message: found.problem })
+    return found?.value ?? process.env[name] ?? ''
+  }
+  const migrationUrl = fromEnv('MIGRATION_DATABASE_URL')
+  const url = migrationUrl || fromEnv('DATABASE_URL')
+  if (!url)
+    emit({
+      error: 'NO_DATABASE_URL',
+      message:
+        'DATABASE_URL is not set (put it in .env, or MIGRATION_DATABASE_URL for migrations).',
+    })
+  const using = migrationUrl ? 'MIGRATION_DATABASE_URL' : 'DATABASE_URL'
   let connection: Connection | undefined
   try {
-    connection = await connect(url as string)
+    connection = await connect(url)
     const folder = file as string
-    const total = journalCount(folder)
-    const before = await connection.applied()
+    const tags = journal(folder)
+    const total = tags.length
+    let before: number
+    try {
+      before = await connection.applied()
+    } catch (error) {
+      if (!permissionDenied(error)) throw error
+      if (mode === 'migrate')
+        emit({
+          error: 'DATABASE_FAILED',
+          message: `the ${using} user may not read Drizzle's migrations table, so it cannot migrate: ${failure(error)}. Set MIGRATION_DATABASE_URL to the URL of the user that owns the tables.`,
+        })
+      // judge from the tables and columns the migrations leave behind, which the catalog shows
+      if (!connection.catalog) throw error
+      const signatures = migrationSignatures(
+        tags.map((tag) => {
+          const sql = join(folder, `${tag}.sql`)
+          return existsSync(sql) ? readFileSync(sql, 'utf8') : ''
+        }),
+      )
+      const { applied, unsure } = judgeApplied(signatures, catalogOf(await connection.catalog()))
+      emit({
+        total,
+        applied,
+        pending: total - applied,
+        unsure,
+        estimated: failure(error),
+      })
+    }
     if (mode === 'migrate') {
       await connection.migrate(folder)
       const after = await connection.applied()

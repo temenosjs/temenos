@@ -12,7 +12,7 @@ let counter = 0
 const stamp = Date.now().toString(36)
 // the codemods the package ships: `tmn new` records them all as done
 const SHIPPED = readdirSync(join(import.meta.dir, '../codemods'))
-  .filter((f) => f.endsWith('.ts'))
+  .filter((f) => f.endsWith('.ts') && !f.startsWith('_'))
   .map((f) => f.slice(0, -3))
   .sort()
 
@@ -149,6 +149,56 @@ describe('tmn upgrade', () => {
     // done: nothing pending, and a second run changes nothing
     const again = await run(dir, 'upgrade', '--codemods', '--from', from, '--yes')
     expect(again.data).toEqual({ pending: [], changes: [], applied: false })
+  })
+
+  it('lists the places a hint codemod points out, changes no file, and records it once applied', async () => {
+    const dir = await bare()
+    const from = await codemods({
+      'lend-hint': `export default {
+  id: 'lend-hint',
+  since: '0.4.0',
+  summary: 'lend() replaces a hand-written loan',
+  hints: (file, source) => [...source.matchAll(/loans\\.push\\(/g)].map((m) => ({ line: source.slice(0, m.index).split('\\n').length, message: 'use lend()' })),
+}
+`,
+    })
+    await write(dir, 'src/loans.ts', 'const loans = []\nexport const go = () => loans.push(1)\n')
+    const report = await run(dir, 'upgrade', '--from', from)
+    expect(report.data.hints).toEqual([
+      {
+        file: 'src/loans.ts',
+        line: 2,
+        codemod: 'lend-hint',
+        since: '0.4.0',
+        message: 'use lend()',
+      },
+    ])
+    const human = await tmn(['upgrade', '--from', from], { cwd: dir })
+    expect(human.out).toContain('Worth a look')
+    expect(human.out).toContain('src/loans.ts:2 use lend()')
+    const applied = await run(dir, 'upgrade', '--codemods', '--from', from, '--yes')
+    expect(applied.data).toMatchObject({ changes: [], applied: true })
+    expect(applied.data.hints).toHaveLength(1)
+    expect(await read(dir, 'src/loans.ts')).toContain('loans.push(1)')
+    expect(JSON.parse(await read(dir, 'temenos.lock.json')).codemods).toContain('lend-hint')
+    expect((await run(dir, 'upgrade', '--from', from)).data.hints).toEqual([])
+  })
+
+  it('points an older project at the new APIs the shipped codemods know', async () => {
+    const dir = await bare()
+    await write(
+      dir,
+      'src/audit.ts',
+      "export const ipOf = (request: Request) => request.headers.get('x-forwarded-for')\n",
+    )
+    await write(dir, 'temenos.lock.json', '{ "codemods": ["mongodb-database-rename"] }\n')
+    const r = await run(dir, 'upgrade')
+    expect(r.data.pending.map((c: Json) => c.id)).toContain('current-request')
+    expect(r.data.hints).toContainEqual(
+      expect.objectContaining({ file: 'src/audit.ts', line: 1, codemod: 'current-request' }),
+    )
+    // a new app has nothing to point at
+    expect((await run(await bare(), 'upgrade')).data.hints).toEqual([])
   })
 
   it('changes nothing at all when one codemod fails', async () => {

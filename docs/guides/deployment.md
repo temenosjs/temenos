@@ -32,7 +32,7 @@ What changes when `NODE_ENV` is `production`:
 Apply migrations before the new version takes traffic:
 
 ```bash
-bun run tmn db migrate         # uses DATABASE_URL
+bun run tmn db migrate         # uses MIGRATION_DATABASE_URL, else DATABASE_URL
 ```
 
 Review generated migrations first. `tmn doctor` reports migrations not applied yet and statements that are risky on a live database. Use additive changes (new nullable column, new table) in one deploy and clean up in the next, so old and new versions can run side by side during a rolling deploy.

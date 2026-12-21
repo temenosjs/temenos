@@ -109,7 +109,10 @@ export const EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
   db: [
     ['db generate', 'the next migration, from the changes in src/database/schema.ts'],
     ['db generate --name add-due-date', 'the same, with a name you will recognise'],
-    ['db migrate', 'applies the migrations not applied yet, using DATABASE_URL'],
+    [
+      'db migrate',
+      'applies the migrations not applied yet, using MIGRATION_DATABASE_URL or DATABASE_URL',
+    ],
     ['db seed', 'runs the seeds in src/database/seed.ts'],
     ['db studio', 'opens Drizzle Studio to browse the data'],
   ],
@@ -174,7 +177,10 @@ export const EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
   ],
   plugin: [['plugin check', 'is this folder a well-formed plugin? one line per check']],
   upgrade: [
-    ['upgrade', 'installed and wanted versions, and the codemods still to run'],
+    [
+      'upgrade',
+      'installed and wanted versions, the codemods still to run, and code a new API replaces',
+    ],
     ['upgrade --codemods', 'shows the diff of the pending codemods and asks'],
     ['upgrade --codemods --yes', 'applies them without asking'],
   ],
