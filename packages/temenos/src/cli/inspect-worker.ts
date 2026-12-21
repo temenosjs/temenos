@@ -517,7 +517,11 @@ if (mode === 'commands') {
     })
   }
 } else if (mode === 'routes') {
-  emit({ routes: describeRoutes(target as never) })
+  const { getAppConfig } = await import('../app/config')
+  emit({
+    routes: describeRoutes(target as never),
+    trustProxy: getAppConfig(target as object).security.trustProxy,
+  })
 } else if (mode === 'openapi') {
   const path = specPathOf(target as never)
   if (!path) emit({ error: 'DOCS_DISABLED', message: 'The API reference is switched off.' })

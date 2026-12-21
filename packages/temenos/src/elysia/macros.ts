@@ -1,6 +1,6 @@
 import type { TUnsafe } from '@sinclair/typebox'
 import { Elysia, t } from 'elysia'
-import type { RateLimitOptions } from '../app/config'
+import type { RateLimitSetting } from '../app/config'
 import { type AuthUser, currentUser } from '../context'
 import { type Duration, toMilliseconds } from '../duration'
 import { BadRequestException, ForbiddenException } from '../errors'
@@ -10,7 +10,7 @@ import type { ChannelDefinition } from '../realtime'
 import { type RouteGuard, runGuards } from '../routes/guard'
 import { type Size, toBytes } from '../size'
 import type { WebhookGuard, WebhookVerifier } from '../webhook'
-import { routeRateLimitDetail } from './rate-limit'
+import { releaseHook, routeRateLimitDetail } from './rate-limit'
 import { setRequestTimeout } from './timeout'
 import { webhookState } from './webhook-state'
 import type { MessageLimitOptions } from './ws'
@@ -191,12 +191,18 @@ export const macros = new Elysia({ name: 'temenos:macros' }).macro({
     detail: { 'x-body-limit': toBytes(size, 'the route bodyLimit') } as never,
   }),
   /**
-   * Request budget for this route, replacing the app's default for it: `{ max, per, by? }`, or
-   * `false` to exempt it. Recorded in `detail['x-rate-limit']` for `rate-limit.ts` (and OpenAPI).
+   * Request budget for this route, replacing the app's default for it: `{ max, per, by?,
+   * algorithm? }`, a list of budgets that all apply, or `false` to exempt it. Recorded in
+   * `detail['x-rate-limit']` for `rate-limit.ts` (and OpenAPI).
    */
-  rateLimit: (option: false | RateLimitOptions) => ({
-    detail: { 'x-rate-limit': routeRateLimitDetail(option) } as never,
-  }),
+  rateLimit: (option: false | RateLimitSetting) => {
+    const detail = { 'x-rate-limit': routeRateLimitDetail(option) } as never
+    const capped = Array.isArray(option)
+      ? option.some((o) => 'concurrent' in o)
+      : option !== false && 'concurrent' in option
+    // a cap on requests in flight gives its places back when the response is sent
+    return capped ? { detail, afterResponse: releaseHook } : { detail }
+  },
   /**
    * Honour the `Idempotency-Key` header on this route: `true` for a route other than POST, `false`
    * to opt a POST out (a POST honours it by default). Recorded in `detail['x-idempotent']`.

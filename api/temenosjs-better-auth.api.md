@@ -4,12 +4,26 @@
 
 ```ts
 
+import { Duration } from 'temenos';
 import { Elysia } from 'elysia';
 import { PluginMeta } from 'temenos';
 
 // @public
+export interface AuthBudget {
+    max: number;
+    per: Duration;
+}
+
+// @public
+export interface AuthRateLimit {
+    perAccount?: AuthBudget;
+    perAddress?: AuthBudget;
+}
+
+// @public
 export function betterAuth(auth: BetterAuthInstance, options?: {
     prefix?: string;
+    rateLimit?: false | AuthRateLimit;
 }): Elysia<string, {
     decorator: {};
     store: {};

@@ -140,6 +140,22 @@ export const auth = createAuth({
 `/docs` already shows its routes. Better Auth still answers `GET /api/auth/open-api/generate-schema`
 with its own document. Without `openAPI()`, `/docs` lists none of Better Auth's routes.
 
+### Login limits
+
+The routes where passwords are guessed and mail is sent (sign-in, sign-up, password reset,
+verification mail, two-factor and one-time codes) get tighter budgets than the rest of the app:
+10 a minute per address and 5 per 10 minutes per account (the `email`, `username` or
+`phoneNumber` in the body), whatever address the attempts come from. They use the app's rate
+limiting, so with `@temenosjs/redis` they hold across instances, and they follow `trustProxy`.
+
+```ts
+betterAuth(auth, {
+  rateLimit: { perAddress: { max: 20, per: '1m' }, perAccount: { max: 5, per: '15m' } },
+})
+```
+
+`rateLimit: false` leaves those routes on the app budget. See [rate limiting](/guides/rate-limiting).
+
 ## JWT
 
 ```bash

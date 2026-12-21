@@ -12,6 +12,7 @@ export {
   ai,
 } from './ai'
 export {
+  type ConcurrencyLimitOptions,
   type CorsOptions,
   type CreateAppOptions,
   type CsrfOptions,
@@ -20,7 +21,12 @@ export {
   type LoggerOptions,
   type OperationsOptions,
   type OpsRouteOptions,
+  type RateLimitApiKey,
+  type RateLimitBy,
+  type RateLimitEntry,
   type RateLimitOptions,
+  type RateLimitRequest,
+  type RateLimitSetting,
   type RunWithContextOptions,
   runWithContext,
   type ScanInfo,

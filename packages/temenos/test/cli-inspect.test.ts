@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'bun:test'
 import { existsSync } from 'node:fs'
-import { rm, writeFile } from 'node:fs/promises'
+import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { GENERATED, read, scaffold, tmn } from './helpers/scaffold'
 
@@ -311,6 +311,37 @@ describe('tmn doctor', () => {
       message: expect.stringContaining('Cloudflare KV'),
     })
   })
+
+  it('warns when the app is deployed behind a proxy it does not trust', async () => {
+    const dir = await library()
+    const proxy = async (...flags: string[]) => {
+      const r = await run(dir, 'doctor', ...flags)
+      return (r.data ?? r.error.details).checks.find((c: Json) => c.id === 'trust-proxy')
+    }
+    // no deployment files: nothing to say
+    expect(await proxy('--static')).toMatchObject({ status: 'ok' })
+    await mkdir(join(dir, 'infra/k8s/base'), { recursive: true })
+    await write(dir, 'infra/k8s/base/deployment.yaml', 'kind: Deployment\n')
+    expect(await proxy('--static')).toMatchObject({
+      status: 'warn',
+      message: expect.stringContaining('TRUST_PROXY=1'),
+    })
+    await write(dir, 'infra/k8s/base/configmap.yaml', 'data:\n  TRUST_PROXY: "1"\n')
+    expect(await proxy('--static')).toMatchObject({ status: 'ok' })
+  })
+
+  it('reads trustProxy from the loaded app', async () => {
+    const dir = await bare()
+    await write(dir, 'fly.toml', 'app = "library"\n')
+    await write(
+      dir,
+      'src/app.ts',
+      `import { createApp } from 'temenos'\nexport const app = createApp({ security: { trustProxy: 2 } })\n`,
+    )
+    const r = await run(dir, 'doctor')
+    const check = (r.data ?? r.error.details).checks.find((c: Json) => c.id === 'trust-proxy')
+    expect(check).toMatchObject({ status: 'ok', message: expect.stringContaining('2 proxies') })
+  }, 60_000)
 
   it('reads the plugins the loaded app adds, not only package.json', async () => {
     const dir = await bare()

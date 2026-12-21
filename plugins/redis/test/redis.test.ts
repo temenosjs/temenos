@@ -119,12 +119,15 @@ describe.skipIf(!reachable)('@temenosjs/redis against a real Redis', () => {
             return {
               counts: [...counts].sort((x, y) => x - y),
               ttl: await admin.send('TTL', [`${PREFIX}hits`]),
+              // read back without changing it (sliding rate-limit windows)
+              read: [await cache.count('hits'), await cache.count('never')],
             }
           }),
         ),
       ),
     )
-    const { counts, ttl } = (await get('/c')).body.ok
+    const { counts, ttl, read } = (await get('/c')).body.ok
+    expect(read).toEqual([20, 0])
     expect(counts).toEqual(Array.from({ length: 20 }, (_, i) => i + 1))
     expect(ttl).toBeGreaterThan(0)
     expect(ttl).toBeLessThanOrEqual(30)

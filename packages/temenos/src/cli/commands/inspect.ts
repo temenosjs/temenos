@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { readFile, writeFile } from 'node:fs/promises'
+import { readdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { dirname, join, relative, resolve } from 'node:path'
 import type { RouteSummary } from '../../elysia/inspect'
 import {
@@ -491,6 +491,70 @@ function notAdded(installed: Record<string, string>, providers: Providers, names
 }
 
 /**
+ * Files that say where the app is deployed, with a proxy or load balancer in front. Not the
+ * Dockerfile: `tmn new` writes one for every app.
+ */
+const DEPLOY_FILES = [
+  'infra',
+  'fly.toml',
+  'render.yaml',
+  'railway.json',
+  'railway.toml',
+  'app.yaml',
+  '.env.production',
+]
+
+/** Every file under `path` (a file or a folder, a few levels deep at most), read as text. */
+async function textsUnder(path: string, depth = 0): Promise<string[]> {
+  const info = await stat(path).catch(() => undefined)
+  if (!info) return []
+  if (info.isFile()) return info.size < 512 * 1024 ? [await readFile(path, 'utf8')] : []
+  if (depth > 3) return []
+  const names = await readdir(path).catch(() => [] as string[])
+  return (await Promise.all(names.map((n) => textsUnder(join(path, n), depth + 1)))).flat()
+}
+
+/**
+ * Behind a proxy with `trustProxy` off, every client has the proxy's address, so the rate limit
+ * puts them all in one budget (ADR-152). The app's own setting is read when it was loaded; the
+ * deployment files are searched for `TRUST_PROXY`.
+ */
+async function proxyCheck(root: string, srcDir: string, trustProxy?: number): Promise<Check> {
+  if (trustProxy)
+    return {
+      id: 'trust-proxy',
+      status: 'ok',
+      message: `the client address is read from X-Forwarded-For, behind ${trustProxy} prox${trustProxy === 1 ? 'y' : 'ies'}`,
+    }
+  const deploy = DEPLOY_FILES.filter((f) => existsSync(join(root, f)))
+  const texts = (await Promise.all(deploy.map((f) => textsUnder(join(root, f))))).flat()
+  if (texts.some((t) => /TRUST_PROXY/.test(t)))
+    return {
+      id: 'trust-proxy',
+      status: 'ok',
+      message: 'the deployment sets TRUST_PROXY, so the client address comes through the proxy',
+    }
+  if (trustProxy === undefined) {
+    const sources = await readSources(srcDir)
+    const texts = await Promise.all(sources.map((s) => readFile(s.file, 'utf8').catch(() => '')))
+    if (texts.some((text) => /trustProxy/.test(text)))
+      return { id: 'trust-proxy', status: 'ok', message: 'trustProxy is set in the source' }
+  }
+  if (deploy.length)
+    return {
+      id: 'trust-proxy',
+      status: 'warn',
+      message: `trustProxy is off and the deployment (${deploy.join(', ')}) does not set TRUST_PROXY: behind a load balancer or ingress every client gets the proxy's address and they all share one rate-limit budget. Set TRUST_PROXY=1 (the number of proxies in front) in the deployment, or createApp({ security: { trustProxy } })`,
+    }
+  return {
+    id: 'trust-proxy',
+    status: 'ok',
+    message:
+      "the client address is the connection's (trustProxy off); set TRUST_PROXY=1 when a proxy or load balancer sits in front",
+  }
+}
+
+/**
  * Rate limits, idempotency keys and the cache live in the process's memory unless a shared cache
  * (Redis) is installed, so each instance of a scaled-out app would keep its own. With the app
  * loaded, the check reads the Cache provider it really has: a plugin added only when REDIS_URL is
@@ -776,6 +840,7 @@ export const doctorCommand: Command = {
     // the app is loaded first: what it really adds with this environment decides some checks
     const appChecks: Check[] = []
     let providers: Providers
+    let trustProxy: number | undefined
     if (ctx.flags.static === true) {
       appChecks.push({ id: 'app', status: 'skipped', message: '--static: the app was not loaded' })
     } else if (!existsSync(project.app)) {
@@ -786,11 +851,13 @@ export const doctorCommand: Command = {
       })
     } else {
       try {
-        const { routes } = await inspectApp<{ routes: RouteSummary[] }>(
+        const loaded = await inspectApp<{ routes: RouteSummary[]; trustProxy?: number }>(
           project.root,
           project.app,
           'routes',
         )
+        const { routes } = loaded
+        trustProxy = loaded.trustProxy ?? 0
         // a loaded app means the environment passed validation (defineEnv throws on a missing or invalid value)
         appChecks.push({
           id: 'app',
@@ -832,6 +899,7 @@ export const doctorCommand: Command = {
     ]
     checks.push(await databaseCheck(project.root, project.srcDir, project.database, providers))
     checks.push(await sharedStateCheck(project.root, providers))
+    checks.push(await proxyCheck(project.root, project.srcDir, trustProxy))
     checks.push(await providersCheck(project.root, project.srcDir, providers))
     checks.push(
       await migrationCheck(

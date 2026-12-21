@@ -1,4 +1,5 @@
 export type {
+  ConcurrencyLimitOptions,
   CorsOptions,
   CreateAppOptions,
   CsrfOptions,
@@ -6,7 +7,12 @@ export type {
   LoggerOptions,
   OperationsOptions,
   OpsRouteOptions,
+  RateLimitApiKey,
+  RateLimitBy,
+  RateLimitEntry,
   RateLimitOptions,
+  RateLimitRequest,
+  RateLimitSetting,
   ScanInfo,
   SecurityOptions,
   ServiceIdentity,
