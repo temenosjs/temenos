@@ -24,7 +24,7 @@ import { socketLimits } from '../elysia/ws'
 import { loadFrameworkSecretFiles } from '../env/secret-files'
 import { resolveI18n } from '../i18n'
 import { flaggedKeysOf } from '../logger/flagged'
-import { createLogger } from '../logger/logger'
+import { createLogger, type LoggerSettings, registerLoggerSettings } from '../logger/logger'
 import { isHiddenKey } from '../logger/redact'
 import { bindRegistry, createRegistry, resume, stopPlugins } from '../plugins/registry'
 import { checkServices } from '../services/registry'
@@ -74,11 +74,17 @@ export function createApp(options: CreateAppOptions = {}) {
     })
   }
   const flagged = flaggedKeysOf(app)
-  const logger = createLogger({
+  const loggerSettings: LoggerSettings = {
     level: config.logger.level,
+    // a copy: setLogLevel changes it while the app runs
+    levels: Object.assign(Object.create(null), config.logger.levels),
+    format: config.logger.format,
     redact: config.logger.redact,
     flaggedKeys: flagged,
-  })
+    sinks: [],
+  }
+  const logger = createLogger(loggerSettings)
+  registerLoggerSettings(app, loggerSettings)
   const { health, ready, metrics } = config.ops
   const probes = new Set([health, ready, metrics].flatMap((route) => (route ? [route.path] : [])))
   requestLogging(
@@ -86,6 +92,7 @@ export function createApp(options: CreateAppOptions = {}) {
     logger,
     (name) => isHiddenKey(name, { keys: flagged(), paths: config.logger.redact }),
     probes,
+    config.logger.requests ?? null,
   )
   securityDefaults(app, config)
   bodyLimits(app, config)

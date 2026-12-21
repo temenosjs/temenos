@@ -59,6 +59,11 @@ export function requestLogging<const App extends AnyElysia>(
    * 400 is logged at `debug`, so probes do not fill the log. Failures are logged as usual.
    */
   quiet: ReadonlySet<string> = new Set(),
+  /**
+   * `null`: no request lines (the logger is still bound). `sampleRate` keeps that share of
+   * the lines of successful requests; `slowMs` writes slower ones at `warn` and always.
+   */
+  lines: Readonly<{ sampleRate: number; slowMs: number | undefined }> | null,
 ): App {
   const starts = new WeakMap<Request, number>()
   const hidden = new Map<string, number[] | null>()
@@ -87,14 +92,15 @@ export function requestLogging<const App extends AnyElysia>(
     starts.set(request, started)
     const requestId = context?.requestId
     // the timer has no request context, so it logs with the id captured here
-    onRequestTimeout(request, () =>
+    onRequestTimeout(request, () => {
+      if (!lines) return
       logger.child(requestId ? { requestId } : {}).warn('request', {
         method: request.method,
         path: pathOf(request.url),
         status: 408,
         durationMs: Math.round((performance.now() - started) * 100) / 100,
-      }),
-    )
+      })
+    })
   }
   app.onRequest(onRequest as never)
   markSync(app, 'request', onRequest)
@@ -108,18 +114,29 @@ export function requestLogging<const App extends AnyElysia>(
     }
     if (didTimeOut(request)) return // already logged as 408 when it was cut short
     if (isStartRequest(request)) return
+    if (!lines) return
     const status = responseStatus(set, responseValue)
     const started = starts.get(request)
+    const durationMs =
+      started !== undefined ? Math.round((performance.now() - started) * 100) / 100 : undefined
+    const slow = lines.slowMs !== undefined && durationMs !== undefined && durationMs > lines.slowMs
+    // failures and slow requests are always written; a share of the rest when sampling
+    if (status < 400 && !slow && lines.sampleRate < 1 && Math.random() >= lines.sampleRate) return
     const level =
-      status >= 500 ? 'error' : status < 400 && route && quiet.has(route) ? 'debug' : 'info'
+      status >= 500
+        ? 'error'
+        : slow
+          ? 'warn'
+          : status < 400 && route && quiet.has(route)
+            ? 'debug'
+            : 'info'
     logger[level]('request', {
       method: request.method,
       path: hideParams(pathOf(request.url), positionsOf(route, params)),
       ...(route && { route }),
       status,
-      ...(started !== undefined && {
-        durationMs: Math.round((performance.now() - started) * 100) / 100,
-      }),
+      ...(durationMs !== undefined && { durationMs }),
+      ...(slow && { slow: true }),
     })
   }) as unknown as App
 }

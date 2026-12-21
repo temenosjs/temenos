@@ -43,6 +43,7 @@ variables, or from the options:
 | `headers` | `OTEL_EXPORTER_OTLP_HEADERS` (`key=value,key=value`) | none |
 | `sampleRate` | | `1` (every request) |
 | `serviceVersion`, `exporter` | | none |
+| `logs` | `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`, or `OTEL_EXPORTER_OTLP_ENDPOINT` + `/v1/logs` | off |
 
 - Spans are sent in batches and flushed when the app stops.
 - `sampleRate` (0 to 1) decides for requests that start a trace; a request that arrives with a
@@ -50,6 +51,12 @@ variables, or from the options:
 - It does **not** register a global OpenTelemetry SDK, so it does not collide with one your app
   already runs. It also does not install the automatic instrumentation of other libraries.
 - `exporter` takes your own span exporter (to print spans, or to test); spans are then exported at once.
+- `logs: true` also sends the app's log lines to the collector as OpenTelemetry logs: the message
+  is the body, the level the severity, the line's span its context (so the backend links each log
+  to its trace), and every other field an attribute. An error field also fills `exception.type`,
+  `exception.message` and `exception.stacktrace`. Lines are sent at the app's log level, already
+  redacted, in batches, and are still written to standard output. `logs: { endpoint }` names the
+  address; `logs: { exporter }` takes your own log record exporter.
 
 ## Server timing
 

@@ -60,7 +60,7 @@ the code stays plain TypeScript and Elysia stays visible underneath.
 | Payments | `payments` (`checkout`, `get`, `refund`), the events `PaymentSucceeded`, `PaymentFailed`, `PaymentRefunded` |
 | AI | `ai` (`generate`, `stream`), `AiError`; `fakeAi` from `temenos/testing` (ADR-119) |
 | Metrics | `metrics` (`counter`, `gauge`, `histogram`) on `/metrics`; `resetMetrics` from `temenos/testing` (ADR-120) |
-| Services | `mail`, `sms`, `storage`, `cache` (`memoryCache` for development and as a fallback, ADR-053), `search`, `logger`, `http` (`http.create`, `circuitBreaker`, `HttpError`, `CircuitOpenError`, ADR-059) |
+| Services | `mail`, `sms`, `storage`, `cache` (`memoryCache` for development and as a fallback, ADR-053), `search`, `logger` (`setLogLevel`, types `LogRecord`, `LogSink`, `LogLevel`, `LogFormat`, ADR-153), `http` (`http.create`, `circuitBreaker`, `HttpError`, `CircuitOpenError`, ADR-059) |
 | Request context | `currentUser` (the logged-in user or `null`, for public routes and background code), `currentRequest` (`{ id, ip }` of the request, or `null`) and the type `CurrentRequest`, `runWithContext(app, [options], fn)` (work of the app outside a request: scripts, tests) and the type `RunWithContextOptions` (ADR-134) |
 | Tenancy | `createApp({ tenant })` with `tenantFromHeader`, `tenantFromSubdomain`, `tenantFromUser`, `tenantFromPath`; `currentTenant`, `withTenant`, `requireTenant`, `requireMembership` and the type `MembershipCheck` (ADR-078, ADR-128) |
 | Plugins | `definePlugin`, `provider` (read a contract's implementation), contract objects (`Mail`, `Sms`, `Storage`, `Cache`, `Queue`, `Auth`, `Database`, `ErrorTracker`, `Tracing`, `Search`, `Payments`, `Ai`, `Flags`, `Realtime`; `Flags` and `Realtime` are experimental until a provider package ships, API-REVIEW §8, and the `Ai` provider contract until more providers ship, ADR-119); the types a plugin's own declarations must name: `Duration`, `Size`, `CacheOptions`, `ErrorBody`, `ErrorResponses`, `ErrorsInput` |
@@ -514,12 +514,12 @@ confirm route. `files` table records metadata; scheduled orphan cleanup. 413/415
 - `/health` (process up), `/ready` (DB + plugins' health checks), `/metrics` (Prometheus format:
   rate, latency histogram for p95/p99, errors per route, in-flight, process figures, the app's own
   `metrics.counter/gauge/histogram` (ADR-120) and AI token counts; DB pool, connection waits and timeouts, and job queue depth, ADR-132). Protected/disabled via `createApp({ ops })` (ADR-056).
-- JSON logs with `requestId`, method, path, status, duration, user id; PII + secrets redacted.
+- JSON logs with `requestId`, method, path, status, duration, user id; PII + secrets redacted. Readable lines in a terminal outside production (`format`, `LOG_FORMAT`), `LOG_LEVEL`, `levels` per module/plugin/job, `setLogLevel(app, level, part?)` at runtime, request lines `requests: false | { sampleRate, slowMs }`, plugins read lines with `onLog`, `opentelemetry({ logs: true })` exports them (ADR-153).
 - Graceful shutdown: stop accepting, finish in-flight, stop jobs, close plugins in reverse order.
 - `http` client: timeouts, retries with backoff, requestId forwarding; `circuitBreaker(fn, opts)` (ADR-059).
 - Error tracking (Sentry plugin), tracing (`Tracing` contract; OpenTelemetry plugin, ADR-080),
   `Server-Timing` header per request phase (`@temenosjs/server-timing`, ADR-149).
-- Maintenance mode (503), runtime log level change (later).
+- Maintenance mode (503) (later).
 
 ## 18. OpenAPI and Eden
 
@@ -559,6 +559,8 @@ app.use(razorpay({ currency: 'INR' }))
 - Every field optional. A plugin is an Elysia plugin plus Temenos metadata.
 - A provider lists the contract in `provides` and registers its implementation with
   `ctx.provide(Contract, implementation)` in `setup` (ADR-018). One provider per contract.
+- `ctx.onLog(sink)` in `setup` receives every log record the app writes (after levels and
+  redaction), for plugins that ship logs (ADR-153).
 - Start order is `.use()` order (`setup`, then `onStart`, per plugin); `onStop` runs in reverse. Start
   happens on `listen` or the first request. Options are `Partial<Static<schema>>` at the call site
   (defaults and required options are checked at startup); unknown options are rejected.

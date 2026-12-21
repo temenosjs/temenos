@@ -2,7 +2,7 @@ import type { AuthUser } from '../context'
 import { type Duration, toMilliseconds } from '../duration'
 import { TemenosConfigError } from '../errors/config-error'
 import type { I18nOptions } from '../i18n'
-import { LEVELS } from '../logger/logger'
+import { LEVELS, type LogLevelSetting } from '../logger/logger'
 import { assertServiceName } from '../services/names'
 import { type Size, toBytes } from '../size'
 import type { TenantResolver } from '../tenant'
@@ -21,8 +21,43 @@ export interface DocsOptions {
 
 /** `logger` settings of `createApp()`. */
 export interface LoggerOptions {
-  /** Lowest level written. Default `'info'` (`'silent'` when `NODE_ENV` is `test`). */
+  /**
+   * Lowest level written. Default: the `LOG_LEVEL` environment variable, else `'info'` (`'silent'`
+   * when `NODE_ENV` is `test`). Change it while the app runs with `setLogLevel(app, level)`.
+   */
   level?: 'debug' | 'info' | 'warn' | 'error' | 'silent'
+  /**
+   * Levels for parts of the app, by the name on their lines: a plugin (`redis`), a job
+   * (`send-reminders`) or a module logger (`logger.child({ module: 'loans' })`). Parts without an
+   * entry follow `level`.
+   *
+   * @example
+   * createApp({ logger: { level: 'warn', levels: { loans: 'debug', redis: 'info' } } })
+   */
+  levels?: Record<string, 'debug' | 'info' | 'warn' | 'error' | 'silent'>
+  /**
+   * `'json'`: one JSON object per line, for log collectors. `'pretty'`: one readable, coloured line
+   * per entry (`12:04:05.123 INFO  GET /books/12 200 3.42ms`) with error stacks below it, for a
+   * terminal. Default: the `LOG_FORMAT` environment variable, else `'pretty'` when standard output
+   * is a terminal and `NODE_ENV` is not `production`, else `'json'`.
+   */
+  format?: 'json' | 'pretty'
+  /**
+   * The line written for each request (method, path, route, status, duration, request id, user).
+   * `false` turns it off. Failed requests (status 400 and up) and slow ones are always written;
+   * `sampleRate` keeps only a share of the others, for very busy services.
+   */
+  requests?:
+    | boolean
+    | {
+        /** Share of successful requests to log, 0 to 1. Default 1 (all). */
+        sampleRate?: number
+        /**
+         * Requests that take longer than this many milliseconds are written at `warn` with
+         * `slow: true`, and never dropped by `sampleRate`. Default: no limit.
+         */
+        slowMs?: number
+      }
   /**
    * Extra things to hide in logs. `'password'` hides that key at any depth; a dotted path such as
    * `'payment.card.number'` (`*` for any key) hides exactly that path. Fields marked `pii` or
@@ -290,7 +325,11 @@ export interface AppConfig {
   readonly docs: Readonly<DocsOptions & { path: string; enabled: boolean }>
   readonly logger: Readonly<{
     level: NonNullable<LoggerOptions['level']>
+    levels: Readonly<Record<string, NonNullable<LoggerOptions['level']>>>
+    format: 'json' | 'pretty'
     redact: readonly string[]
+    /** `undefined` when request lines are turned off. */
+    requests: Readonly<{ sampleRate: number; slowMs: number | undefined }> | undefined
   }>
   /** Bytes. */
   readonly bodyLimit: number
@@ -326,7 +365,13 @@ export interface AppConfig {
 const DEFAULT_CONFIG: AppConfig = {
   timezone: 'UTC',
   docs: { path: '/docs', enabled: true },
-  logger: { level: 'info', redact: [] },
+  logger: {
+    level: 'info',
+    levels: {},
+    format: 'json',
+    redact: [],
+    requests: { sampleRate: 1, slowMs: undefined },
+  },
   bodyLimit: 1024 ** 2,
   storage: { scan: undefined },
   ops: {
@@ -644,6 +689,66 @@ function resolveOps(options: OperationsOptions | undefined): AppConfig['ops'] {
   return resolved
 }
 
+function assertLevel(level: unknown, where: string): asserts level is LogLevelSetting {
+  if (!LEVELS.includes(level as LogLevelSetting)) {
+    throw new TemenosConfigError(
+      `${where}: '${String(level)}' is not a log level. Use 'debug', 'info', 'warn', 'error' or 'silent'.`,
+    )
+  }
+}
+
+function resolveLogger(options: LoggerOptions = {}): AppConfig['logger'] {
+  const env = process.env
+  const fromEnv = env.LOG_LEVEL?.trim().toLowerCase() || undefined
+  const level =
+    options.level ??
+    (env.NODE_ENV === 'test' && !fromEnv ? 'silent' : (fromEnv ?? DEFAULT_CONFIG.logger.level))
+  assertLevel(
+    level,
+    options.level === undefined ? 'LOG_LEVEL' : `createApp({ logger: { level: '${level}' } })`,
+  )
+  const levels = Object.create(null) as Record<string, LogLevelSetting>
+  for (const [part, partLevel] of Object.entries(options.levels ?? {})) {
+    assertLevel(partLevel, `createApp({ logger: { levels: { '${part}': '${partLevel}' } } })`)
+    levels[part] = partLevel
+  }
+  const formatEnv = env.LOG_FORMAT?.trim().toLowerCase() || undefined
+  const format =
+    options.format ??
+    formatEnv ??
+    (process.stdout.isTTY === true && env.NODE_ENV !== 'production' && env.NODE_ENV !== 'test'
+      ? 'pretty'
+      : 'json')
+  if (format !== 'json' && format !== 'pretty') {
+    throw new TemenosConfigError(
+      `${options.format === undefined ? 'LOG_FORMAT' : 'createApp({ logger: { format } })'}: '${format}' is not a log format. Use 'json' or 'pretty'.`,
+    )
+  }
+  const redact = options.redact ?? []
+  if (redact.some((entry) => typeof entry !== 'string' || entry === '')) {
+    throw new TemenosConfigError(
+      "createApp({ logger: { redact } }): every entry must be a non-empty string such as 'password' or 'payment.card.number'.",
+    )
+  }
+  const requested = options.requests ?? true
+  let requests: AppConfig['logger']['requests']
+  if (requested !== false) {
+    const { sampleRate = 1, slowMs } = requested === true ? {} : requested
+    if (!(typeof sampleRate === 'number' && sampleRate >= 0 && sampleRate <= 1)) {
+      throw new TemenosConfigError(
+        'createApp({ logger: { requests: { sampleRate } } }): a number from 0 to 1, such as 0.1 to log one successful request in ten.',
+      )
+    }
+    if (slowMs !== undefined && !(typeof slowMs === 'number' && slowMs > 0)) {
+      throw new TemenosConfigError(
+        'createApp({ logger: { requests: { slowMs } } }): a number of milliseconds above 0, such as 500.',
+      )
+    }
+    requests = { sampleRate, slowMs }
+  }
+  return { level, levels, format, redact, requests }
+}
+
 /** Applies defaults and validates the options. Throws `TemenosConfigError` with the fix. */
 export function resolveConfig(options: CreateAppOptions = {}): AppConfig {
   const timezone = options.timezone ?? DEFAULT_CONFIG.timezone
@@ -654,24 +759,11 @@ export function resolveConfig(options: CreateAppOptions = {}): AppConfig {
     enabled: options.docs?.enabled ?? process.env.NODE_ENV !== 'production',
   }
   assertDocsPath(docs.path)
-  const level =
-    options.logger?.level ??
-    (process.env.NODE_ENV === 'test' ? 'silent' : DEFAULT_CONFIG.logger.level)
-  if (!LEVELS.includes(level)) {
-    throw new TemenosConfigError(
-      `createApp({ logger: { level: '${level}' } }): '${level}' is not a log level. Use 'debug', 'info', 'warn', 'error' or 'silent'.`,
-    )
-  }
-  const redact = options.logger?.redact ?? []
-  if (redact.some((entry) => typeof entry !== 'string' || entry === '')) {
-    throw new TemenosConfigError(
-      "createApp({ logger: { redact } }): every entry must be a non-empty string such as 'password' or 'payment.card.number'.",
-    )
-  }
+  const logger = resolveLogger(options.logger)
   return {
     timezone,
     docs,
-    logger: { level, redact },
+    logger,
     security: resolveSecurity(options.security),
     storage: { scan: options.storage?.scan },
     ops: resolveOps(options.ops),

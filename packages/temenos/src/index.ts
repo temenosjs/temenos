@@ -92,7 +92,16 @@ export {
   type QueueAddOptions,
   queue,
 } from './jobs'
-export { type Logger, logger } from './logger'
+export {
+  type LogFormat,
+  type Logger,
+  type LogLevel,
+  type LogLevelSetting,
+  type LogRecord,
+  type LogSink,
+  logger,
+  setLogLevel,
+} from './logger'
 export {
   type MailAddressing,
   type MailTemplate,

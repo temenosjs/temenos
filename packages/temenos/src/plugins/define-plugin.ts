@@ -6,7 +6,7 @@ import { failedToStart } from '../elysia/shutdown'
 import type { Env } from '../env'
 import { defineEnvOf, getEnvMeta } from '../env/define-env'
 import { TemenosConfigError } from '../errors/config-error'
-import type { Logger } from '../logger/logger'
+import { type Logger, type LoggerSettings, type LogSink, loggerSettingsOf } from '../logger/logger'
 import { TEMENOS_VERSION } from '../version'
 import type { Contract, ImplementationOf } from './contracts'
 import { currentRegistry, provide, type Registry, registryOf } from './registry'
@@ -35,6 +35,13 @@ export interface PluginContext<Options, EnvValues> {
   readonly app: AnyElysia
   /** Registers the implementation of a contract listed in `provides` (call it in `setup`). */
   provide<C extends Contract>(contract: C, implementation: ImplementationOf<C>): void
+  /**
+   * Receives every line the app logs, as an object, after level checks and redaction: for a plugin
+   * that ships logs somewhere (OpenTelemetry, a log service). Call it in `setup`; a later call
+   * replaces the plugin's earlier sink. Keep it fast and synchronous (queue, then send in batches),
+   * do not log from it, and do not throw: an error it throws is ignored.
+   */
+  onLog(sink: LogSink): void
 }
 
 /**
@@ -111,6 +118,9 @@ export interface PluginMeta {
 }
 
 let instanceId = 0
+
+/** Each app's log sinks by plugin name: a plugin that runs `setup` again replaces its own. */
+const logSinks = new WeakMap<LoggerSettings, Map<string, LogSink>>()
 
 function assertName(name: string): void {
   if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(name)) {
@@ -255,6 +265,17 @@ export function definePlugin<
           }
           provide(registry, definition.name, contract, implementation)
           provided.add(contract.name)
+        },
+        onLog: (sink) => {
+          const settings = loggerSettingsOf(registry.app)
+          if (!settings) return
+          let sinks = logSinks.get(settings)
+          if (!sinks) {
+            sinks = new Map()
+            logSinks.set(settings, sinks)
+          }
+          sinks.set(definition.name, sink)
+          settings.sinks = [...sinks.values()]
         },
       }
       await definition.setup?.(context)
