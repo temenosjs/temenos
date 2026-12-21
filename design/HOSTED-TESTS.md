@@ -69,6 +69,10 @@ Neon skipped (its local proxy image could not be pulled in that environment).
 
 - **2026-12-19, Neon (throwaway database, PR 84):** 10 pass, over the serverless driver and node-postgres.
   Supabase, PlanetScale and Turso were skipped (no secrets yet).
+- **2026-12-20, Neon + Supabase (eu-central-1, PR 94):** 25 pass. Supabase over node-postgres on the
+  session pooler, and the transaction pooler (6543) over postgres.js (`prepare: false`) and node-postgres:
+  the transaction-level advisory lock and the `SKIP LOCKED` outbox claim both work through transaction
+  pooling. PlanetScale and Turso still skipped.
 
 ## Open questions the first real run answers
 
@@ -77,6 +81,6 @@ Neon skipped (its local proxy image could not be pulled in that environment).
   and the "foreign keys enforced" test fails. If it does, the fix belongs in `src/sqlite/plugin.ts`.
 - **Vitess `GET_LOCK`.** Vitess supports it on a reserved connection inside `select` without a table,
   which is how the plugin calls it; not yet seen working.
-- **Supabase and PlanetScale poolers.** The advisory lock is transaction-level and the outbox uses
+- **PlanetScale pooler** (Supabase's answered 2026-12-20: works). The advisory lock is transaction-level and the outbox uses
   `SKIP LOCKED`, both of which should survive transaction pooling; the concurrent-transactions test
   exercises the pool.
