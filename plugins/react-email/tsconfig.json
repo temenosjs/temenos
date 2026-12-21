@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "declaration": false,
+    "paths": {
+      "temenos": ["../../packages/temenos/src/index.ts"],
+      "temenos/testing": ["../../packages/temenos/src/testing/index.ts"],
+      "temenos/testing/contracts": ["../../packages/temenos/src/testing/contracts/index.ts"],
+      "temenos/cli": ["../../packages/temenos/src/cli/index.ts"]
+    },
+    "jsx": "react-jsx"
+  },
+  "include": ["src", "test"]
+}

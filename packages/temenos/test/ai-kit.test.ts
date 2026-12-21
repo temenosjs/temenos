@@ -39,7 +39,11 @@ const DEVTOOLS = '../../../plugins/devtools/src/index'
 const devtools = (
   (await import(DEVTOOLS)) as { default: (o: object) => { commands?: typeof builtIn } }
 ).default
-const commands = [...builtIn, ...(devtools({}).commands ?? [])]
+const REACT_EMAIL = '../../../plugins/react-email/src/index'
+const reactEmail = (
+  (await import(REACT_EMAIL)) as { default: (o: object) => { commands?: typeof builtIn } }
+).default
+const commands = [...builtIn, ...(devtools({}).commands ?? []), ...(reactEmail({}).commands ?? [])]
 const flagsOf = (name: string) => Object.keys(commands.find((c) => c.name === name)?.flags ?? {})
 const allFlags = new Set([...GLOBAL_FLAGS, ...commands.flatMap((c) => Object.keys(c.flags ?? {}))])
 

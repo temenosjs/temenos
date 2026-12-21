@@ -675,6 +675,18 @@ export interface ToolSpec {
   summary: string
   /** The version range added to devDependencies. */
   range: string
+  /** Its guide on the docs site, e.g. `/guides/devtools`. */
+  guide: string
+  /** What the app itself needs at run time, added to `dependencies` (kept by `tmn remove`). */
+  dependencies?: Readonly<Record<string, string>>
+  /** More devDependencies (types), added with the tool and kept by `tmn remove`. */
+  devDependencies?: Readonly<Record<string, string>>
+  /** Turn on JSX in `tsconfig.json` (`"jsx": "react-jsx"`). */
+  jsx?: true
+  /** The tool writes `.env.local`: make sure git ignores it. */
+  envLocal?: true
+  /** Lines shown after the changes. */
+  notes?: readonly string[]
 }
 
 export const TOOLS: readonly ToolSpec[] = [
@@ -683,6 +695,31 @@ export const TOOLS: readonly ToolSpec[] = [
     package: '@temenosjs/devtools',
     summary: 'Development only: `tmn env` and an env editor dashboard served by `tmn dev`',
     range: PACKAGE_RANGE,
+    guide: '/guides/devtools',
+    envLocal: true,
+    notes: ['development only: nothing is added to src/, and tmn build never includes it.'],
+  },
+  {
+    name: 'react-email',
+    package: '@temenosjs/react-email',
+    summary:
+      'React Email for mail templates: a preview of every template in `tmn dev`, and `tmn mail`',
+    range: PACKAGE_RANGE,
+    guide: '/guides/mail#preview',
+    // react-email is the components and render() in one package since React Email 6; temenos renders
+    // through @react-email/render (its optional peer), so it is named too
+    dependencies: {
+      'react-email': '^6.11.0',
+      '@react-email/render': '^2.3.0',
+      react: '^19.0.0',
+      'react-dom': '^19.0.0',
+    },
+    devDependencies: { '@types/react': '^19.0.0' },
+    jsx: true,
+    notes: [
+      "write templates in src/**/*.mail.tsx with components from 'react-email' (Html, Button, Text, ...).",
+      'the preview runs only under tmn dev; the app never imports @temenosjs/react-email.',
+    ],
   },
 ]
 

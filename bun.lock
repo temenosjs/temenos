@@ -451,6 +451,19 @@
         "temenos": "^1.0.0",
       },
     },
+    "plugins/react-email": {
+      "name": "@temenosjs/react-email",
+      "version": "1.0.0",
+      "devDependencies": {
+        "@react-email/render": "^2.3.2",
+        "@types/react": "^19.3.3",
+        "react": "^19.3.1",
+        "temenos": "workspace:*",
+      },
+      "peerDependencies": {
+        "temenos": "^1.0.0",
+      },
+    },
     "plugins/redis": {
       "name": "@temenosjs/redis",
       "version": "1.2.0",
@@ -1393,6 +1406,8 @@
     "@temenosjs/rabbitmq": ["@temenosjs/rabbitmq@workspace:plugins/rabbitmq"],
 
     "@temenosjs/razorpay": ["@temenosjs/razorpay@workspace:plugins/razorpay"],
+
+    "@temenosjs/react-email": ["@temenosjs/react-email@workspace:plugins/react-email"],
 
     "@temenosjs/redis": ["@temenosjs/redis@workspace:plugins/redis"],
 

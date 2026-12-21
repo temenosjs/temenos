@@ -1742,6 +1742,18 @@ response: {};
 }>;
 
 // @public
+export interface RenderedMail {
+    // (undocumented)
+    html: string;
+    // (undocumented)
+    subject: string;
+    text?: string;
+}
+
+// @public
+export function renderMail<Schema extends TSchema>(template: MailTemplate<Schema>, props: Static<Schema>): Promise<RenderedMail>;
+
+// @public
 export class RequestTimeoutException extends HttpException {
     constructor(message?: string, options?: HttpExceptionOptions);
 }
