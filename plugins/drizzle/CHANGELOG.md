@@ -1,5 +1,16 @@
 # @temenosjs/drizzle
 
+## 1.3.1
+
+### Patch Changes
+
+- 5d98965: List routes are faster again (ADR-144). `listQuery()`'s `page` and `limit` defaults are applied by Temenos with one check each instead of Elysia's walk of the whole query (a list route in process: about 70 to 33 µs); the API reference still shows them. On Postgres, `paginate()` and `resource()` lists map the rows of a reused query without Drizzle's per-column lookups. The copy Elysia makes of a response after encoding no longer checks union members one by one where every member is copied as it is (dates, nullable columns). Same output; over Postgres a filtered list went from about 5k to 6.3k-7.3k requests a second on one core, and the app spends 15-25% less CPU per list request.
+- a79480b: Faster list routes (ADR-143). `paginate()` and `resource()` lists on Postgres build their query once per shape (filters, search, range, owner, sort) and reuse it with each request's values, and count the total only when the page is full. Responses with dates (`t.Date()`, every `fromTable()` timestamp) are encoded along the paths that hold one instead of TypeBox's full walk, with the same output. Over Postgres, `GET /books` went from about 4k to about 6k requests a second on one core.
+- Updated dependencies [5d98965]
+- Updated dependencies [a79480b]
+- Updated dependencies [720b377]
+  - temenos@1.10.0
+
 ## 1.3.0
 
 ### Minor Changes
