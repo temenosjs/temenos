@@ -53,6 +53,13 @@ describe('@temenosjs/api-keys', () => {
     })
   })
 
+  it('a record whose user has no id logs nobody in', async () => {
+    for (const user of [{}, { id: '' }, { id: 7 }]) {
+      const key = issue({ user: user as never })
+      expect((await call('/members/me', { 'x-api-key': key })).status).toBe(401)
+    }
+  })
+
   it('no key, an unknown key and a wrongly prefixed key are 401 (the last without a lookup)', async () => {
     expect((await call('/members/me')).status).toBe(401)
     expect((await call('/members/me', { 'x-api-key': generateApiKey().key })).status).toBe(401)

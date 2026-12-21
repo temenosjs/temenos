@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { AnyElysia } from 'elysia'
 import { cacheOf } from '../cache'
-import { currentUser } from '../context'
+import { currentTenant, currentUser } from '../context'
 import { HttpException } from '../errors'
 import type { CacheProvider } from '../plugins/contracts'
 import { currentRegistry } from '../plugins/registry'
@@ -111,7 +111,11 @@ export function idempotency<const App extends AnyElysia>(app: App): App {
     if (!cache.increment) return // a provider that cannot count cannot claim a key atomically
 
     const user = currentUser()
-    const scope = sha(`${user?.id ?? 'anonymous'}\n${request.method} ${route}\n${header}`)
+    // per user and tenant: another caller (or the same person in another workspace) sending the same
+    // key never gets this one's answer
+    const scope = sha(
+      `${user?.id ?? 'anonymous'}\n${currentTenant() ?? ''}\n${request.method} ${route}\n${header}`,
+    )
     const claim = `temenos:idem:claim:${scope}`
     const stored = `temenos:idem:done:${scope}`
     const hash = sha(JSON.stringify(parsedBody(context) ?? null))

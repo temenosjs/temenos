@@ -568,10 +568,15 @@ export const app = createApp({ service: { name: 'gateway' } })
   (`CATALOG_URL`, or the workspace in development), with the same timeout, retries, circuit breaker
   and limit of calls in flight. A service that is down or slow answers `503` or `504`.
 - The gateway checks who the user is, once, and passes the user on in the service token. The
-  `authorization` and `cookie` headers stay at the gateway. Services see the user with
+  `authorization`, `cookie` and `x-api-key` headers stay at the gateway. Services see the user with
   `currentUser()`, but no calling service, so their `internal` routes refuse the call. Their
-  health, readiness, metrics and docs routes are not reachable through it either. With
-  `auth: 'pass'` those headers go on for services that check them themselves.
+  health, readiness, metrics and docs routes are not reachable through it either, and a service
+  answers `404` to a call from the gateway on its health, readiness and metrics routes whatever
+  their path. With `auth: 'pass'` those headers go on for services that check them themselves.
+- A user who logged in with an API key (`@temenosjs/api-keys`) keeps that key's limits in every
+  service behind the gateway, and on each `service()` call after it: the token carries the key's
+  prefix, id, tenant, scopes and `data`, so `requireScope()` and `currentApiKey()` answer there as
+  they do at the gateway. The key itself never leaves the gateway.
 - The gateway's `/docs` shows every service's routes under its prefix.
 - Live connections pass through. An event stream (`realtime.stream`) is sent on as it arrives, and
   the call's timeout only covers the wait for the service to answer. A WebSocket is joined to the

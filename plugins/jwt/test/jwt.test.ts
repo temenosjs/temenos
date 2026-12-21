@@ -62,6 +62,16 @@ describe('@temenosjs/jwt', () => {
       expect((await call('/members/me', forever)).status).toBe(401)
     })
 
+    it('a token with no `sub` (a machine token of the same issuer): never a user with id ""', async () => {
+      for (const claims of [{}, { sub: '' }, { sub: 42 }]) {
+        const anonymous = await new SignJWT(claims as never)
+          .setProtectedHeader({ alg: 'HS256' })
+          .setExpirationTime('1h')
+          .sign(new TextEncoder().encode(SECRET))
+        expect((await call('/members/me', anonymous)).status).toBe(401)
+      }
+    })
+
     it('not a token at all', async () => {
       expect((await call('/members/me', 'not-a-jwt')).status).toBe(401)
     })

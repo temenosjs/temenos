@@ -15,6 +15,7 @@ import {
   SERVICE_TOKEN_HEADER,
   serviceSecrets,
   setCaller,
+  userOfClaims,
   verifyServiceToken,
 } from '../services/token'
 import { assertTenantId } from '../tenant/validate'
@@ -36,6 +37,14 @@ const tenantFromSession = new WeakSet<RequestContext>()
 /** `true` when this request's tenant was set by the session's `tenant` (ADR-131). */
 export function tenantFromCredential(context: RequestContext | undefined): boolean {
   return context !== undefined && tenantFromSession.has(rootContext(context))
+}
+
+/** Requests from outside the system passed on by a gateway (an edge service token). */
+const edgeRequests = new WeakSet<RequestContext>()
+
+/** `true` when this request came from outside through a gateway (its token has `edg`). */
+export function cameThroughGateway(context: RequestContext | undefined): boolean {
+  return context !== undefined && edgeRequests.has(rootContext(context))
 }
 
 const refused = (reason: string) => {
@@ -64,13 +73,16 @@ function fromServiceToken(app: AnyElysia, token: string) {
   // a request from outside passed on by a gateway: the user is vouched for, but it is no service's
   // own call, so internal routes refuse it
   if (context && !claims.edg) setCaller(context, claims.iss)
-  if (claims.usr) setUser(claims.usr)
+  else if (context) edgeRequests.add(rootContext(context))
+  // the key the user logged in with goes back on the user, so its scopes still limit them here
+  const user = userOfClaims(claims)
+  if (user) setUser(user)
   // the caller's tenant goes with the call: the callee works for the same tenant (ADR-121)
   if (claims.tnt) {
     setTenant(claims.tnt)
     if (context) tenantFromToken.add(rootContext(context))
   }
-  return { user: claims.usr as unknown as AuthUser }
+  return { user: user as unknown as AuthUser }
 }
 
 /**

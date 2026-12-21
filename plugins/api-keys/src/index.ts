@@ -186,7 +186,8 @@ export function apiKeys<Data = unknown>(options: ApiKeysOptions<Data>) {
           } catch {
             return null // a lookup that fails logs nobody in
           }
-          if (!record) return null
+          // a record with no user id logs nobody in (it would be a user every check reads as `''`)
+          if (!record || typeof record.user?.id !== 'string' || record.user.id === '') return null
           if (record.expiresAt != null && new Date(record.expiresAt).getTime() <= Date.now())
             return null
           const info: ApiKey<Data> = {

@@ -261,7 +261,17 @@ describe('@temenosjs/oauth against stand-ins for Google and GitHub', () => {
   it('redirect goes back to a local page only', async () => {
     const ok = await signIn(build(), 'google', 'good', '?redirect=/loans/7')
     expect(ok.callback.headers.get('location')).toBe('/loans/7')
-    for (const bad of ['//evil.example', 'https://evil.example', '/\\evil.example']) {
+    // a browser drops tabs and newlines and reads \ as /: each of these lands on evil.example
+    for (const bad of [
+      '//evil.example',
+      'https://evil.example',
+      '/\\evil.example',
+      '/\t/evil.example',
+      '/\n/evil.example',
+      '/\r/evil.example',
+      '/ /evil.example',
+      '/x/..\\..\\/evil.example',
+    ]) {
       const r = await signIn(build(), 'google', 'good', `?redirect=${encodeURIComponent(bad)}`)
       expect(r.callback.headers.get('location')).toBe('/')
     }

@@ -25,7 +25,10 @@ export function requireTenant(): string {
   return id
 }
 
-/** The tenant is in a request header (default `x-tenant-id`). */
+/**
+ * The tenant is in a request header (default `x-tenant-id`). The header is the client's word: pair
+ * it with `requireMembership()`, or any logged-in user can work as any tenant.
+ */
 export function tenantFromHeader(name = 'x-tenant-id'): TenantResolver {
   return (request) => request.headers.get(name)
 }
@@ -33,6 +36,7 @@ export function tenantFromHeader(name = 'x-tenant-id'): TenantResolver {
 /**
  * The tenant is the subdomain: `acme.library.example.com` is `acme` with `base: 'library.example.com'`.
  * Without `base`, the first label of a host with three or more labels. The bare base host has no tenant.
+ * The host is the client's word too: pair it with `requireMembership()`.
  */
 export function tenantFromSubdomain(options: { base?: string } = {}): TenantResolver {
   const base = options.base?.toLowerCase()

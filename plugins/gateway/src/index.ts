@@ -15,8 +15,8 @@ export interface GatewayOptions {
   routes: Readonly<Record<string, GatewayRoute>>
   /**
    * `'verify'` (default): the gateway checks who the user is once, with its own auth plugin, and
-   * passes the user on in the service token; the `authorization` and `cookie` headers are not
-   * passed on. `'pass'`: those headers go on unchanged, for services that check them themselves.
+   * passes the user on in the service token; the `authorization`, `cookie` and `x-api-key` headers
+   * are not passed on. `'pass'`: those headers go on unchanged, for services that check them themselves.
    */
   auth?: 'verify' | 'pass'
   /**
@@ -122,9 +122,19 @@ export function gateway(options: GatewayOptions) {
     let outgoing = request
     if (auth === 'verify') {
       const headers = new Headers(request.headers)
+      // the user travels in the service token: no service behind the gateway sees the credential
       headers.delete('authorization')
       headers.delete('cookie')
-      outgoing = new Request(request, { headers })
+      headers.delete('x-api-key')
+      // a new request from its parts: Bun 1.4 keeps the original headers in `new Request(request,
+      // { headers })` when the new set is empty, which would pass the credential on after all
+      const method = request.method.toUpperCase()
+      outgoing = new Request(request.url, {
+        method,
+        headers,
+        signal: request.signal,
+        ...(method !== 'GET' && method !== 'HEAD' && { body: request.body, duplex: 'half' }),
+      } as RequestInit)
     }
     return target.send(outgoing, rest)
   }

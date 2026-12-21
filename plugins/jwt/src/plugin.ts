@@ -10,7 +10,7 @@ import {
   jwtVerify,
   SignJWT,
 } from 'jose'
-import { Auth, type AuthUser, definePlugin } from 'temenos'
+import { Auth, type AuthUser, definePlugin, logger } from 'temenos'
 
 /** The claims of a verified token, as the issuer wrote them. */
 export type Claims = JWTPayload & Record<string, unknown>
@@ -42,7 +42,8 @@ export interface JwtOptions {
   audience?: string
   /**
    * The user a set of claims describes. Default: `sub` becomes the id, and every other claim is
-   * kept, so `role` in the token is the role Temenos checks.
+   * kept, so `role` in the token is the role Temenos checks; a token without `sub` logs nobody in.
+   * Throw to refuse a token.
    */
   user?: (claims: Claims) => AuthUser
   /** How tokens arrive. Default: the `Authorization: Bearer` header. */
@@ -56,16 +57,20 @@ const bearer = (request: Request): string | null => {
   return scheme?.toLowerCase() === 'bearer' && value ? value : null
 }
 
-/** `sub` is the id; every other claim rides along, so a `role` claim is the role. */
-const defaultUser = (claims: Claims): AuthUser => {
+/**
+ * `sub` is the id; every other claim rides along, so a `role` claim is the role. A token without a
+ * `sub` (a machine token of the same issuer, say) is nobody: it must not log in as a user with id `''`.
+ */
+const defaultUser = (claims: Claims): AuthUser | null => {
   const { sub, iss, aud, exp, iat, nbf, jti, ...rest } = claims
+  if (typeof sub !== 'string' || sub === '') return null
   void iss
   void aud
   void exp
   void iat
   void nbf
   void jti
-  return { ...rest, id: String(sub ?? '') } as AuthUser
+  return { ...rest, id: sub } as AuthUser
 }
 
 /** Signature algorithms accepted from an identity provider's key pair; never `none`, never a shared-secret one. */
@@ -143,6 +148,9 @@ async function publicJwks(options: JwtOptions): Promise<{ keys: JWK[] }> {
   return { keys }
 }
 
+/** RFC 7518 §3.2: an HS256 key is at least as long as the hash (256 bits). */
+const MIN_SECRET_BYTES = 32
+
 function keyFor(options: JwtOptions) {
   const given = [options.secret, options.jwks, options.privateKey].filter(Boolean).length
   if (given > 1) {
@@ -178,6 +186,12 @@ function keyFor(options: JwtOptions) {
     )
   }
   const secret = new TextEncoder().encode(options.secret)
+  if (secret.byteLength < MIN_SECRET_BYTES) {
+    // anyone holding one token can try secrets offline until one verifies it, then sign any user
+    logger.warn(
+      `jwt(): the secret is ${secret.byteLength} bytes; HS256 needs at least ${MIN_SECRET_BYTES} random bytes to resist guessing. Generate one with: openssl rand -base64 32`,
+    )
+  }
   // imported once: handing jose the raw bytes imports a new key for every token it verifies
   let imported: Promise<CryptoKey | Uint8Array> | undefined
   return () => {
@@ -243,7 +257,7 @@ function verifiedTokens() {
  */
 export function jwt(options: JwtOptions) {
   const key = keyFor(options)
-  const toUser = options.user ?? defaultUser
+  const toUser: (claims: Claims) => AuthUser | null = options.user ?? defaultUser
   const readToken = options.token ?? bearer
   const verified = verifiedTokens()
   return definePlugin({
@@ -291,7 +305,8 @@ export function jwt(options: JwtOptions) {
           // a copy per request, so a handler that changes its session changes no other request's
           const claims = { ...payload }
           try {
-            return { user: toUser(claims), session: claims }
+            const user = toUser(claims)
+            return user ? { user, session: claims } : null
           } catch {
             return null
           }

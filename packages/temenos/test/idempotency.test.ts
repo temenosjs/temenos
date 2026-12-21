@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'bun:test'
-import { Cache, type CacheProvider, createApp, definePlugin, memoryCache, routes, t } from '../src'
+import {
+  Cache,
+  type CacheProvider,
+  createApp,
+  currentTenant,
+  definePlugin,
+  memoryCache,
+  routes,
+  t,
+  tenantFromHeader,
+} from '../src'
 import { setAuthProvider } from '../src/auth/provider'
 
 // biome-ignore lint/suspicious/noExplicitAny: tests read arbitrary JSON bodies
@@ -138,6 +148,27 @@ describe('a POST with an Idempotency-Key', () => {
     await send(app, '/no', { key: 'shared', user: 'ann' })
     expect(runs.orders).toBe(2)
     expect((await send(app, '/', { key: 'shared', user: 'ann' })).replayed).toBe('true')
+  })
+
+  it('and to one tenant: the same person in another workspace never gets the first answer', async () => {
+    let runs = 0
+    const app = createApp({ ...quiet, tenant: tenantFromHeader() }).use(
+      routes('/orders', { public: true }).post('/', () => ({ n: ++runs, tenant: currentTenant() })),
+    )
+    const post = async (tenant: string) => {
+      const res = await app.handle(
+        new Request('http://localhost/orders', {
+          method: 'POST',
+          headers: { 'idempotency-key': 'same', 'x-tenant-id': tenant },
+        }),
+      )
+      const body = (await res.json()) as Json
+      await Bun.sleep(10)
+      return { body, replayed: res.headers.get('idempotent-replayed') }
+    }
+    expect((await post('acme')).body).toEqual({ n: 1, tenant: 'acme' })
+    expect((await post('globex')).body).toEqual({ n: 2, tenant: 'globex' })
+    expect(await post('acme')).toEqual({ body: { n: 1, tenant: 'acme' }, replayed: 'true' })
   })
 
   it('while the first request still runs, the same key is 409 IDEMPOTENCY_IN_PROGRESS', async () => {

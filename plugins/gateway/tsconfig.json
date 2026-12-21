@@ -6,7 +6,8 @@
       "temenos": ["../../packages/temenos/src/index.ts"],
       "temenos/testing": ["../../packages/temenos/src/testing/index.ts"],
       "temenos/testing/contracts": ["../../packages/temenos/src/testing/contracts/index.ts"],
-      "temenos/services": ["../../packages/temenos/src/services/index.ts"]
+      "temenos/services": ["../../packages/temenos/src/services/index.ts"],
+      "@temenosjs/api-keys": ["../api-keys/src/index.ts"]
     }
   },
   "include": ["src", "test"]
