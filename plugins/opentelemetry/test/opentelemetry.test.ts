@@ -1,6 +1,16 @@
-import { describe, expect, it } from 'bun:test'
+import { describe, expect, it, spyOn } from 'bun:test'
+import { InMemoryLogRecordExporter } from '@opentelemetry/sdk-logs'
 import { InMemorySpanExporter, type ReadableSpan } from '@opentelemetry/sdk-trace'
-import { createApp, definePlugin, http, job, NotFoundException, Queue, routes } from 'temenos'
+import {
+  createApp,
+  definePlugin,
+  http,
+  job,
+  logger,
+  NotFoundException,
+  Queue,
+  routes,
+} from 'temenos'
 import { opentelemetry } from '../src'
 
 const quiet = { logger: { level: 'silent' as const } }
@@ -232,5 +242,52 @@ describe('@temenosjs/opentelemetry', () => {
       resource.resource.attributes.find((a: { key: string }) => a.key === name)?.value.stringValue
     expect(attr('service.name')).toBe('library-api')
     expect(resource.scopeSpans[0].spans.map((x: { name: string }) => x.name)).toEqual(['GET /x/ok'])
+  })
+})
+
+describe('logs: true', () => {
+  it('sends each log line as an OpenTelemetry log record linked to its trace, still redacted', async () => {
+    const spans = new InMemorySpanExporter()
+    const logs = new InMemoryLogRecordExporter()
+    const write = spyOn(process.stdout, 'write').mockImplementation(() => true)
+    try {
+      const app = createApp({ logger: { level: 'info', requests: false } })
+        .use(opentelemetry({ exporter: spans, logs: { exporter: logs } }))
+        .use(
+          routes('/loans', { public: true }).get('/:id', ({ params }) => {
+            logger.debug('too low to send')
+            logger.info('loan opened', { loanId: params.id, password: 'hunter22' })
+            logger.error('fine failed', { err: new TypeError('no member') })
+            return 'x'
+          }),
+        )
+      await get(app, '/loans/7', { traceparent })
+      await Bun.sleep(5)
+      // the handler's lines (startup can warn first, in production)
+      const all = logs.getFinishedLogRecords()
+      expect(all.map((r) => r.body)).not.toContain('too low to send')
+      const records = all.filter((r) => r.body === 'loan opened' || r.body === 'fine failed')
+      expect(records.map((r) => [r.body, r.severityText, r.severityNumber])).toEqual([
+        ['loan opened', 'INFO', 9],
+        ['fine failed', 'ERROR', 17],
+      ])
+      const [opened, failed] = records
+      expect(opened?.attributes).toMatchObject({ loanId: '7', password: '[REDACTED]' })
+      expect(typeof opened?.attributes.requestId).toBe('string')
+      expect(opened?.spanContext?.traceId).toBe('b'.repeat(32))
+      expect(opened?.spanContext?.spanId).toBe(spans.getFinishedSpans()[0]?.spanContext().spanId)
+      expect(failed?.attributes).toMatchObject({
+        'exception.type': 'TypeError',
+        'exception.message': 'no member',
+      })
+      expect(String(failed?.attributes['exception.stacktrace'])).toContain('no member')
+      // and the lines are still written to standard output
+      // (outside NODE_ENV=test lines are buffered, so one write can hold both)
+      const written = write.mock.calls.map((call) => String(call[0])).join('')
+      expect(written).toContain('loan opened')
+      expect(written).toContain('fine failed')
+    } finally {
+      write.mockRestore()
+    }
   })
 })

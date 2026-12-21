@@ -92,6 +92,7 @@ it('exports exactly the public API (runtime values)', () => {
     'runWithContext',
     'search',
     'send',
+    'setLogLevel',
     'sms',
     'storage',
     't',

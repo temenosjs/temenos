@@ -5,6 +5,7 @@
 ```ts
 
 import { default as default_2 } from 'elysia';
+import { LogRecordExporter } from '@opentelemetry/sdk-logs';
 import { PluginMeta } from 'temenos';
 import { SpanExporter } from '@opentelemetry/sdk-trace';
 
@@ -45,6 +46,10 @@ export interface OpenTelemetryOptions {
     endpoint?: string;
     exporter?: SpanExporter;
     headers?: Record<string, string>;
+    logs?: boolean | {
+        endpoint?: string;
+        exporter?: LogRecordExporter;
+    };
     sampleRate?: number;
     serviceName?: string;
     serviceVersion?: string;

@@ -551,6 +551,13 @@ export async function devSystem(ctx: CommandContext): Promise<void> {
         NODE_ENV: process.env.NODE_ENV ?? 'development',
         PORT: String(service.port),
         SERVICE_NAME: name,
+        // the logs reach a terminal through tmn's pipe: readable lines, coloured like tmn's own
+        ...(process.stderr.isTTY &&
+          !base.LOG_FORMAT &&
+          !shared.LOG_FORMAT && {
+            LOG_FORMAT: 'pretty',
+            ...(err.enabled && { FORCE_COLOR: '1' }),
+          }),
       }
       const child = Bun.spawn([process.execPath, '--watch', config.entry], {
         cwd: dir,

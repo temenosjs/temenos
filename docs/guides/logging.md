@@ -17,16 +17,81 @@ const log = logger.child({ module: 'loans' })     // adds module to every line
 ```
 
 Levels: `debug`, `info`, `warn`, `error`. Set the lowest one written with
-`createApp({ logger: { level } })`. The default is `info`, and `silent` (the default when
-`NODE_ENV=test`) writes nothing.
+`createApp({ logger: { level } })` or the `LOG_LEVEL` environment variable. The default is `info`,
+and `silent` (the default when `NODE_ENV=test`) writes nothing.
 
 ## One line per request
 
-Every response writes `{ msg: 'request', method, path, route, status, durationMs, requestId }`. With a [tracing](tracing.md) plugin installed, lines written inside a trace also carry `traceId` and `spanId`.
-`route` is the pattern (`/loans/:id`), good for grouping. The query string is never logged. 5xx
-responses are logged at `error`, everything else at `info`. An unexpected error also writes
-`request failed` with the full error, so the stack is in the logs even though clients only see a
-generic 500.
+Every response writes `{ msg: 'request', method, path, route, status, durationMs, requestId }`, plus
+`userId` and `tenantId` when there are. With a [tracing](tracing.md) plugin installed, lines written
+inside a trace also carry `traceId` and `spanId`. `route` is the pattern (`/loans/:id`), good for
+grouping. The query string is never logged. 5xx responses are logged at `error`, everything else at
+`info`, and successful `/health`, `/ready` and `/metrics` calls at `debug`, so probes do not fill
+the log. An unexpected error also writes `request failed` with the full error, so the stack is in
+the logs even though clients only see a generic 500.
+
+`logger.requests` tunes these lines:
+
+| Option | Does |
+|---|---|
+| `requests: { slowMs: 500 }` | A request slower than 500 ms is written at `warn` with `slow: true` |
+| `requests: { sampleRate: 0.1 }` | Keeps one successful request line in ten. Failed (400 and up) and slow requests are always written |
+| `requests: false` | No request lines at all (your own lines are still written) |
+
+## Readable lines in a terminal
+
+In a terminal, outside production, lines are written for people instead of machines:
+
+```text
+09:41:02.123 INFO  GET /books/12 200 3.42ms  requestId=4f1c9a2  route=/books/:id
+09:41:02.311 INFO  loan created  loanId=12  memberId=m1
+09:41:03.020 ERROR reminder failed  err=connection refused
+    Error: connection refused
+      at send (src/modules/loans/loans.service.ts:41:11)
+```
+
+The fields are the same as in the JSON line, redaction included. Anywhere else (a container, a pipe,
+`NODE_ENV=production`) lines are JSON. Choose with `createApp({ logger: { format: 'json' } })` or
+`LOG_FORMAT=json|pretty`. `NO_COLOR` turns the colours off. `tmn dev --all` shows each service's
+lines in the readable format too.
+
+## Levels for one part of the app
+
+Turn up one module, plugin or job without drowning in the rest:
+
+```ts
+createApp({ logger: { level: 'warn', levels: { loans: 'debug', redis: 'info' } } })
+```
+
+A name in `levels` matches the `module`, `plugin` or `job` field of a line: plugins and jobs name
+themselves, and a module does it with `const log = logger.child({ module: 'loans' })`. The narrowest
+one wins, so a job in the loans module follows its own entry before the module's.
+
+To change a level while the app runs (to look into a problem in production without a restart):
+
+```ts
+import { setLogLevel } from 'temenos'
+
+const before = setLogLevel(app, 'debug', 'loans') // only the loans module
+setLogLevel(app, 'debug')                         // the whole app; returns the old level
+```
+
+Wire it to an admin-only route or a signal of your own: Temenos does not open one for you.
+
+## Sending logs elsewhere
+
+Standard output is the place for logs: a container platform, systemd or a log agent (Vector, Fluent
+Bit, the Datadog or Grafana agent) collects it. To send them to an OpenTelemetry collector as well,
+each line linked to its trace, use `opentelemetry({ logs: true })` from
+[`@temenosjs/opentelemetry`](tracing.md). A plugin of your own can receive every line through
+`onLog` in its `setup`:
+
+```ts
+definePlugin({
+  name: 'log-shipper',
+  setup: ({ onLog }) => onLog((record) => queue.push(record)), // after levels and redaction
+})
+```
 
 ## When lines are written
 
@@ -67,7 +132,9 @@ name with a flagged one is hidden too: that is the safe direction.
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| No log lines in tests | `NODE_ENV=test` defaults to `silent` | Pass `logger: { level: 'info' }` to the app under test |
+| No log lines in tests | `NODE_ENV=test` defaults to `silent` | Pass `logger: { level: 'info' }` to the app under test, or run with `LOG_LEVEL=debug` |
+| Coloured lines in a log file | `LOG_FORMAT=pretty` or `format: 'pretty'` outside a terminal | Leave both unset, or set `LOG_FORMAT=json` |
+| `levels` has no effect | The line has no `module`, `plugin` or `job` field with that name | Log through `logger.child({ module: 'loans' })` |
 | `'verbose' is not a log level` | Unknown level | Use `debug`, `info`, `warn`, `error` or `silent` |
 | A value you want hidden is visible | Its field is not flagged | Add `pii: true` to the schema field, or add it to `redact` |
 

@@ -1192,6 +1192,9 @@ export interface ListenerOptions {
 }
 
 // @public
+export type LogFormat = 'json' | 'pretty';
+
+// @public
 export interface Logger {
     child(bindings: Record<string, unknown>): Logger;
     // (undocumented)
@@ -1208,9 +1211,32 @@ export const logger: Logger;
 
 // @public
 export interface LoggerOptions {
+    format?: 'json' | 'pretty';
     level?: 'debug' | 'info' | 'warn' | 'error' | 'silent';
+    levels?: Record<string, 'debug' | 'info' | 'warn' | 'error' | 'silent'>;
     redact?: string[];
+    requests?: boolean | {
+        sampleRate?: number;
+        slowMs?: number;
+    };
 }
+
+// @public
+export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
+
+// @public
+export type LogLevelSetting = LogLevel | 'silent';
+
+// @public
+export interface LogRecord {
+    readonly [field: string]: unknown;
+    readonly level: LogLevel;
+    readonly msg: string;
+    readonly time: string;
+}
+
+// @public
+export type LogSink = (record: LogRecord) => void;
 
 // @public (undocumented)
 export const Mail: Contract<"Mail", MailProvider>;
@@ -1523,6 +1549,7 @@ export interface PluginContext<Options, EnvValues> {
     readonly env: EnvValues;
     readonly logger: Logger;
     readonly name: string;
+    onLog(sink: LogSink): void;
     readonly options: Options;
     provide<C extends Contract>(contract: C, implementation: ImplementationOf<C>): void;
 }
@@ -2414,6 +2441,9 @@ export interface ServiceIdentity {
 export class ServiceUnavailableException extends HttpException {
     constructor(message?: string, options?: HttpExceptionOptions);
 }
+
+// @public
+export function setLogLevel(app: object, level: LogLevelSetting, part?: string): LogLevelSetting;
 
 // @public
 export type Size = number | `${number}${'b' | 'kb' | 'mb' | 'gb'}`;
