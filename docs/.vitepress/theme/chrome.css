@@ -1,11 +1,10 @@
 /* What surrounds every page: the top bar, the sidebar and the search dialog. */
 
-/* top bar: frosted, with one hairline */
+/* top bar: the page's own colour, with one hairline */
 .VPNavBar,
 .VPNavBar.has-sidebar,
 .VPNavBar:not(.home.top) {
-  background-color: color-mix(in srgb, var(--t-bg) 82%, transparent);
-  backdrop-filter: blur(14px) saturate(1.6);
+  background-color: var(--t-bg);
 }
 .VPNavBar .content,
 .VPNavBar .content-body,
@@ -42,16 +41,16 @@
 @media (min-width: 768px) {
   .DocSearch-Button {
     width: 230px;
-    height: 40px;
+    height: 36px;
     justify-content: flex-start;
     margin: 0;
     padding: 0 8px 0 12px;
     border: 1px solid var(--t-border);
-    border-radius: 10px;
-    background: var(--t-panel);
+    border-radius: 8px;
+    background: var(--t-bg);
   }
   .DocSearch-Button:hover {
-    border-color: var(--t-accent);
+    border-color: var(--t-muted);
   }
   .DocSearch-Button .DocSearch-Button-Keys {
     margin-left: auto;
@@ -162,16 +161,15 @@
 
 /* search dialog. Its own styles arrive with it, after these, so `body` makes these win */
 body .VPLocalSearchBox .backdrop {
-  background: rgb(14 17 22 / 0.5);
-  backdrop-filter: blur(6px);
+  background: rgb(14 17 22 / 0.45);
 }
 body .VPLocalSearchBox .shell {
   gap: 0;
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--t-border);
-  border-radius: 16px;
-  box-shadow: 0 40px 80px -24px rgb(14 17 22 / 0.5);
+  border-radius: 12px;
+  box-shadow: 0 24px 48px -24px rgb(14 17 22 / 0.4);
 }
 body .VPLocalSearchBox .search-bar {
   padding: 4px 16px;

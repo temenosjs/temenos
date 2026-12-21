@@ -1,11 +1,11 @@
-/* Temenos docs: clean pages, near-black ink, one electric Aegean blue, dark code panels.
+/* Temenos docs: plain pages, one typeface (Inter), one blue accent, dark code panels.
    Tokens are those of the site design (.claude/skills/temenos-docs/references/site-design.md). */
 :root {
   --t-bg: #ffffff;
-  --t-panel: #f5f6f9;
-  --t-text: #0a0c10;
+  --t-panel: #f6f7f9;
+  --t-text: #111318;
   --t-muted: #545b6b;
-  --t-border: #e7e9ef;
+  --t-border: #e6e8ec;
   --t-accent: #2952f5;
   --t-accent-hover: #1b3fc9;
   --t-accent-bg: #eef2ff;
@@ -14,9 +14,8 @@
   --t-warn-border: #f0d9a8;
   --t-code-bg: #0b0e14;
 
-  --t-font-display:
-    "Bricolage Grotesque Variable", "Inter Variable", system-ui, -apple-system, "Segoe UI",
-    sans-serif;
+  /* one typeface for text and headings; code is the only other one */
+  --t-font-display: var(--vp-font-family-base);
   --vp-font-family-base: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
   --vp-font-family-mono:
     "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
@@ -54,7 +53,7 @@
   --vp-custom-block-tip-bg: var(--t-panel);
   --vp-custom-block-warning-bg: var(--t-warn-bg);
   --vp-custom-block-warning-border: var(--t-warn-border);
-  --vp-nav-height: 64px;
+  --vp-nav-height: 60px;
   /* code group tabs sit on the dark panel too */
   --vp-code-tab-divider: #262b36;
   --vp-code-tab-text-color: #a9b0bf;
@@ -66,11 +65,11 @@
 }
 
 .dark {
-  --t-bg: #0a0c10;
-  --t-panel: #12151c;
-  --t-text: #eef0f5;
+  --t-bg: #0d0f13;
+  --t-panel: #15181e;
+  --t-text: #eceef2;
   --t-muted: #a3aab8;
-  --t-border: #222733;
+  --t-border: #23272f;
   --t-accent: #7c9cff;
   --t-accent-hover: #a5bcff;
   --t-accent-bg: #151d3d;
@@ -91,59 +90,52 @@ body {
   background: color-mix(in srgb, var(--t-accent) 28%, transparent);
 }
 
-h1,
-h2,
-h3,
-.VPNavBarTitle .title {
-  font-family: var(--t-font-display);
-  letter-spacing: -0.02em;
-}
+/* headings: the same Inter as the text, heavier and slightly tighter */
 .vp-doc h1 {
-  font-size: 38px;
-  font-weight: 650;
-  line-height: 1.1;
-  letter-spacing: -0.035em;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.022em;
 }
 .vp-doc h2 {
-  font-size: 26px;
+  font-size: 22px;
   font-weight: 650;
-  line-height: 1.2;
-  letter-spacing: -0.025em;
+  line-height: 1.3;
+  letter-spacing: -0.016em;
   border-top: none;
-  margin-top: 56px;
+  margin-top: 48px;
   padding-top: 0;
 }
 .vp-doc h3 {
-  font-size: 19px;
+  font-size: 17px;
   font-weight: 600;
-  line-height: 1.3;
-  letter-spacing: -0.015em;
-  margin-top: 36px;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  margin-top: 32px;
 }
 .vp-doc h4 {
-  font-family: var(--vp-font-family-base);
   font-size: 15px;
-  font-weight: 650;
+  font-weight: 600;
 }
 .vp-doc {
   font-size: 15.5px;
-  line-height: 1.75;
+  line-height: 1.7;
 }
 .vp-doc p,
 .vp-doc li {
-  line-height: 1.75;
+  line-height: 1.7;
 }
 /* the lead: the paragraph right under the page title */
 .vp-doc h1 + p {
-  font-size: 18px;
-  line-height: 1.65;
+  font-size: 17px;
+  line-height: 1.6;
   color: var(--t-muted);
 }
 .vp-doc a:not(.header-anchor) {
   font-weight: 500;
   text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--t-accent) 35%, transparent);
-  text-decoration-thickness: 1.5px;
+  text-decoration-color: color-mix(in srgb, var(--t-accent) 30%, transparent);
+  text-decoration-thickness: 1px;
   text-underline-offset: 3px;
   transition: text-decoration-color 0.15s;
 }
@@ -182,20 +174,17 @@ pre {
 }
 .VPNavBarTitle .title {
   font-weight: 650;
-  font-size: 21px;
-  letter-spacing: -0.04em;
+  font-size: 18px;
+  letter-spacing: -0.02em;
   text-transform: lowercase;
 }
 .VPNavBarTitle .logo {
-  height: 28px;
+  height: 24px;
 }
 /* code blocks stay dark in both themes */
 .vp-doc div[class*="language-"] {
-  border-radius: 12px;
+  border-radius: 10px;
   background-color: var(--t-code-bg);
-  box-shadow:
-    0 1px 0 rgb(255 255 255 / 0.04) inset,
-    0 10px 30px -18px rgb(10 12 16 / 0.45);
 }
 .vp-doc [class*="language-"] code {
   font-size: 13px;
@@ -211,7 +200,7 @@ pre {
 }
 /* tabs of a code group sit on the panel's own colour */
 .vp-doc .vp-code-group .tabs {
-  border-radius: 12px 12px 0 0;
+  border-radius: 10px 10px 0 0;
   background-color: var(--t-code-bg);
   box-shadow: inset 0 -1px var(--vp-code-tab-divider);
 }
@@ -230,7 +219,7 @@ pre {
 
 /* callouts: a tinted panel with an icon-free title line */
 .vp-doc .custom-block {
-  border-radius: 12px;
+  border-radius: 10px;
   padding: 14px 18px;
   font-size: 15px;
 }
@@ -253,7 +242,7 @@ pre {
 
 /* prev / next cards */
 .VPDocFooter .pager-link {
-  border-radius: 12px;
+  border-radius: 10px;
   padding: 14px 18px;
   transition:
     border-color 0.15s,
@@ -263,19 +252,15 @@ pre {
   background: var(--t-accent-bg);
 }
 .VPDocFooter .pager-link .title {
-  font-family: var(--t-font-display);
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
-  letter-spacing: -0.015em;
 }
 
 /* "On this page": a quiet rail with the current section in the accent */
 .VPDocAsideOutline .outline-title {
-  font-size: 11px;
-  font-weight: 650;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--t-muted);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--t-text);
 }
 .VPDocAsideOutline .outline-link {
   font-size: 13px;
@@ -289,7 +274,7 @@ pre {
 .vp-doc .table-wrap {
   margin: 20px 0;
   border: 1px solid var(--t-border);
-  border-radius: 12px;
+  border-radius: 10px;
   overflow-x: auto;
 }
 .vp-doc table {
@@ -322,18 +307,16 @@ pre {
   border-top: none;
 }
 
-/* sidebar: small uppercase group headings, one guide line, active page = accent bar + accent text */
+/* sidebar: plain group headings, one guide line, active page = accent bar + accent text */
 .VPSidebar {
-  padding-top: 24px;
+  padding-top: 20px;
 }
 .VPSidebarItem.level-0 {
-  padding-bottom: 12px;
+  padding-bottom: 14px;
 }
 .VPSidebarItem.level-0 > .item > .text {
-  font-size: 11px;
+  font-size: 13.5px;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--t-text);
   padding: 4px 0 6px;
 }
@@ -345,27 +328,23 @@ pre {
 .VPSidebarItem.level-2 > .item {
   padding-left: 14px;
   margin-left: -1px;
-  border-left: 2px solid transparent;
-  border-radius: 0 6px 6px 0;
-  transition:
-    background-color 0.15s,
-    border-color 0.15s;
+  border-left: 1px solid transparent;
+  transition: border-color 0.15s;
 }
 .VPSidebarItem .indicator {
   display: none;
 }
 .VPSidebarItem.level-1 > .item > .link > .text,
 .VPSidebarItem.level-2 > .item > .link > .text {
-  font-size: 13px;
-  font-weight: 450;
-  line-height: 26px;
+  font-size: 13.5px;
+  font-weight: 400;
+  line-height: 24px;
   color: var(--t-muted);
   transition: color 0.15s;
 }
 .VPSidebarItem.level-1 > .item:hover,
 .VPSidebarItem.level-2 > .item:hover {
-  background: var(--t-panel);
-  border-left-color: var(--t-border);
+  border-left-color: var(--t-muted);
 }
 .VPSidebarItem.level-1 > .item:hover > .link > .text,
 .VPSidebarItem.level-2 > .item:hover > .link > .text {
@@ -373,13 +352,12 @@ pre {
 }
 .VPSidebarItem.level-1.is-active > .item,
 .VPSidebarItem.level-2.is-active > .item {
-  background: var(--t-accent-bg);
   border-left-color: var(--t-accent);
 }
 .VPSidebarItem.level-1.is-active > .item > .link > .text,
 .VPSidebarItem.level-2.is-active > .item > .link > .text {
   color: var(--t-accent);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 /* a long package name (the API reference) wraps instead of running out of the sidebar */
@@ -406,7 +384,7 @@ pre {
 .response-block {
   margin: 16px 0;
   border: 1px solid var(--t-border);
-  border-radius: 12px;
+  border-radius: 10px;
   overflow: hidden;
 }
 .response-block .response-head {
@@ -445,10 +423,10 @@ pre {
   }
 }
 
-/* compact header: 13px links */
+/* compact header: 14px links */
 .VPNavBarMenuLink,
 .VPNavBarMenu .VPNavBarMenuLink {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
 }
 .VPNavBarSearch .DocSearch-Button,
@@ -467,10 +445,10 @@ pre {
     line-height: 1.7;
   }
   .vp-doc h1 {
-    font-size: 28px;
+    font-size: 27px;
   }
   .vp-doc h2 {
-    font-size: 21px;
+    font-size: 20px;
     margin-top: 40px;
   }
   .vp-doc h3 {
@@ -495,15 +473,15 @@ pre {
     margin-left: 0;
   }
   .vp-doc div[class*="language-"] {
-    border-radius: 12px;
+    border-radius: 10px;
   }
   .vp-doc .vp-code-group .tabs {
     margin: 0;
-    border-radius: 12px 12px 0 0;
+    border-radius: 10px 10px 0 0;
   }
   .vp-doc .vp-code-group div[class*="language-"],
   .vp-doc .response-block div[class*="language-"] {
-    border-radius: 0 0 12px 12px;
+    border-radius: 0 0 10px 10px;
   }
   .vp-doc .response-block div[class*="language-"] {
     border-radius: 0;
@@ -571,4 +549,65 @@ a:hover > .t-arrow-out {
 .home-sub a:hover::after,
 .home-cards p a:hover::after {
   transform: translateX(3px);
+}
+
+/* the sidebar group over a page's title ("Routes and requests"), from DocEyebrow.vue */
+.doc-eyebrow {
+  margin: 0 0 8px;
+  color: var(--t-accent);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* the four parts of the site at the top of the sidebar, from SidebarLinks.vue */
+.sidebar-links {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--t-border);
+}
+.sidebar-links a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 6px;
+  border-radius: 8px;
+  color: var(--t-muted);
+  font-size: 14px;
+  font-weight: 500;
+  transition:
+    color 0.15s,
+    background-color 0.15s;
+}
+.sidebar-links a:hover {
+  background: var(--t-panel);
+  color: var(--t-text);
+}
+.sidebar-links a.active {
+  color: var(--t-text);
+  font-weight: 600;
+}
+.sidebar-links .icon {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--t-border);
+  border-radius: 7px;
+  background: var(--t-bg);
+}
+.sidebar-links a.active .icon {
+  border-color: color-mix(in srgb, var(--t-accent) 40%, var(--t-border));
+  background: var(--t-accent-bg);
+  color: var(--t-accent);
+}
+.sidebar-links svg {
+  width: 15px;
+  height: 15px;
+}
+.VPSidebar .sidebar-links {
+  margin-top: 4px;
 }

@@ -1,7 +1,6 @@
 import type { Theme } from 'vitepress'
 import DefaultTheme from 'vitepress/theme'
 import '@fontsource-variable/inter'
-import '@fontsource-variable/bricolage-grotesque'
 import '@fontsource-variable/jetbrains-mono'
 import './tailwind.css'
 import './custom.css'
@@ -20,6 +19,7 @@ import {
   TriangleAlert,
 } from '@lucide/vue'
 import { h } from 'vue'
+import DocEyebrow from './DocEyebrow.vue'
 import HomeFacts from './HomeFacts.vue'
 import InstallBox from './InstallBox.vue'
 import PageMeta from './PageMeta.vue'
@@ -30,6 +30,7 @@ import PluginHeader from './PluginHeader.vue'
 import ProviderWall from './ProviderWall.vue'
 import RequestExplorer from './RequestExplorer.vue'
 import SetupBuilder from './SetupBuilder.vue'
+import SidebarLinks from './SidebarLinks.vue'
 import TableFilter from './TableFilter.vue'
 import ToolCatalog from './ToolCatalog.vue'
 import ToolHeader from './ToolHeader.vue'
@@ -37,7 +38,12 @@ import VersionPill from './VersionPill.vue'
 
 export default {
   extends: DefaultTheme,
-  Layout: () => h(DefaultTheme.Layout, null, { 'nav-bar-content-before': () => h(VersionPill) }),
+  Layout: () =>
+    h(DefaultTheme.Layout, null, {
+      'nav-bar-content-before': () => h(VersionPill),
+      'sidebar-nav-before': () => h(SidebarLinks),
+      'doc-before': () => h(DocEyebrow),
+    }),
   // "Since x.y" and "Copy page for AI": page-meta.ts puts the tag under each page's lead
   enhanceApp({ app }) {
     app.component('PageMeta', PageMeta)

@@ -83,7 +83,7 @@ async function copyTray() {
 <template>
   <div class="catalog">
     <header class="catalog-hero">
-      <p class="catalog-eyebrow">{{ plugins.length }} official plugins · {{ categories.length }} contracts</p>
+      <p class="catalog-eyebrow">{{ plugins.length }} official plugins · {{ categories.length }} categories</p>
       <h1>Plug in the service.<br><span class="hero-accent">Keep your code.</span></h1>
       <p class="catalog-lead">
         Your modules talk to a contract, so changing the service behind it changes one line. Pick what
