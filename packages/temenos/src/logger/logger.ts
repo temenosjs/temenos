@@ -1,9 +1,12 @@
 import { writeSync } from 'node:fs'
 import { getContext } from '../context'
 import { activeTrace } from '../tracing'
+import { formatPretty } from './pretty'
 import { type RedactRules, redact, scrubSecrets } from './redact'
 
+/** The level of one log line. */
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error'
+/** A level setting: the lowest level written, or `'silent'` for none. */
 export type LogLevelSetting = LogLevel | 'silent'
 
 export const LEVELS: readonly LogLevelSetting[] = ['debug', 'info', 'warn', 'error', 'silent']
@@ -26,8 +29,39 @@ export interface Logger {
   child(bindings: Record<string, unknown>): Logger
 }
 
+/** How lines are written: one JSON object per line, or a readable coloured line for a terminal. */
+export type LogFormat = 'json' | 'pretty'
+
+/**
+ * One log line as an object, after level checks and redaction: what is written as JSON, and what a
+ * plugin's `onLog` receives.
+ */
+export interface LogRecord {
+  /** `'debug'`, `'info'`, `'warn'` or `'error'`. */
+  readonly level: LogLevel
+  /** When it was written, ISO 8601. */
+  readonly time: string
+  /** The message. */
+  readonly msg: string
+  /** `requestId`, `userId`, `tenantId`, `traceId`, `spanId` when there are, then the fields logged. */
+  readonly [field: string]: unknown
+}
+
+/** Receives every line the app writes (see the plugin context's `onLog`). */
+export type LogSink = (record: LogRecord) => void
+
 export interface LoggerSettings {
+  /** Lowest level written. Changed at runtime by `setLogLevel`. */
   level: LogLevelSetting
+  /**
+   * Levels for named parts of the app, read from the line's `module`, `plugin` or `job` field
+   * (`{ redis: 'debug' }`). A part without an entry follows `level`.
+   */
+  levels?: Record<string, LogLevelSetting>
+  /** Default `'json'`. */
+  format?: LogFormat
+  /** Called with every line written, after the line itself. A sink that throws is skipped. */
+  sinks?: LogSink[]
   /** Extra redaction entries (see `createApp({ logger: { redact } })`). */
   redact: readonly string[]
   /** Field names flagged `pii`/`secret` in the app's route schemas, read at log time. */
@@ -127,6 +161,9 @@ function bufferedStdout(line: string, level: LogLevel): void {
   }
 }
 
+/** Fields that name a part of the app, narrowest first. */
+const PARTS = ['job', 'plugin', 'module'] as const
+
 export function createLogger(
   settings: LoggerSettings,
   bindings: Record<string, unknown> = {},
@@ -135,11 +172,25 @@ export function createLogger(
   const hasBindings = Object.keys(bindings).length > 0
   const write: (line: string, level: LogLevel) => void =
     settings.write ?? (process.env.NODE_ENV === 'test' ? stdout : bufferedStdout)
+  // the parts of the app this logger speaks for, for `levels`: the narrowest with an entry wins
+  const parts = PARTS.map((key) => bindings[key]).filter(
+    (name): name is string => typeof name === 'string',
+  )
+  const threshold = (): LogLevelSetting => {
+    const levels = settings.levels
+    if (parts.length && levels) {
+      for (const part of parts) {
+        const own = levels[part]
+        if (typeof own === 'string') return own
+      }
+    }
+    return settings.level
+  }
   const emit = (level: LogLevel, message: string, fields?: Record<string, unknown>) => {
-    if (RANK[level] < RANK[settings.level]) return
+    if (RANK[level] < RANK[threshold()]) return
     const rules: RedactRules = { keys: settings.flaggedKeys(), paths: settings.redact }
     const context = getContext()
-    const record = {
+    const record: LogRecord = {
       level,
       time: new Date().toISOString(),
       msg: scrubSecrets(message),
@@ -152,7 +203,17 @@ export function createLogger(
       ...(hasBindings ? (redact(bindings, rules) as object) : {}),
       ...(fields ? (redact(fields, rules) as object) : {}),
     }
-    write(JSON.stringify(record), level)
+    write(settings.format === 'pretty' ? formatPretty(record) : JSON.stringify(record), level)
+    const sinks = settings.sinks
+    if (sinks?.length) {
+      for (const sink of sinks) {
+        try {
+          sink(record)
+        } catch {
+          // a log exporter must never break the code that logs
+        }
+      }
+    }
   }
   return {
     debug: (m, f) => emit('debug', m, f),
@@ -161,4 +222,15 @@ export function createLogger(
     error: (m, f) => emit('error', m, f),
     child: (extra) => createLogger(settings, { ...bindings, ...extra }),
   }
+}
+
+/** The settings of each app's logger, so `setLogLevel(app, ...)` can change them while it runs. */
+const appSettings = new WeakMap<object, LoggerSettings>()
+
+export function registerLoggerSettings(app: object, settings: LoggerSettings): void {
+  appSettings.set(app, settings)
+}
+
+export function loggerSettingsOf(app: object): LoggerSettings | undefined {
+  return appSettings.get(app)
 }

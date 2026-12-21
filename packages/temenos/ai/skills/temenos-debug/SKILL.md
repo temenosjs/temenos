@@ -11,7 +11,9 @@ description: Diagnose and fix failures in a Temenos app - failing tests, unexpec
 - `tmn routes --json` — the route's real path, auth, role, schemas, errors, and whether it comes
   from a module, `resource()` or a plugin.
 - Reproduce: the failing test, or the request with its response body. Every error response has
-  `code` and `requestId`; find that `requestId` in the logs (JSON lines).
+  `code` and `requestId`; find that `requestId` in the logs (JSON lines; set `LOG_FORMAT=json`
+  when you read them from a terminal). For more detail on one part only, run with
+  `logger: { levels: { <module|plugin|job>: 'debug' } }` instead of `LOG_LEVEL=debug` for everything.
 
 ## 2. Common causes
 

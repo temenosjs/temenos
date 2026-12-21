@@ -1,8 +1,18 @@
 import type { RequestContext } from '../context'
 import { getContext, rootContext } from '../context'
-import { createLogger, type Logger } from './logger'
+import { TemenosConfigError } from '../errors/config-error'
+import { createLogger, LEVELS, type Logger, type LogLevelSetting, loggerSettingsOf } from './logger'
 
-export { createLogger, LEVELS, type Logger, type LogLevelSetting } from './logger'
+export {
+  createLogger,
+  LEVELS,
+  type LogFormat,
+  type Logger,
+  type LogLevel,
+  type LogLevelSetting,
+  type LogRecord,
+  type LogSink,
+} from './logger'
 export { registerSecretValue } from './redact'
 
 const fallback = createLogger({ level: 'info', redact: [], flaggedKeys: () => new Set() })
@@ -50,4 +60,38 @@ export const logger: Logger = {
   warn: (message, fields) => current().warn(message, fields),
   error: (message, fields) => current().error(message, fields),
   child: (bindings) => lazyChild(bindings),
+}
+
+/**
+ * Changes an app's log level while it runs, for the whole app or for one part of it: a module
+ * (`logger.child({ module: 'loans' })`), a plugin (`'redis'`) or a job (`'send-reminders'`).
+ * Returns the level it had before, so it can be put back.
+ *
+ * @example
+ * import { setLogLevel } from 'temenos'
+ *
+ * setLogLevel(app, 'debug', 'redis') // only the redis plugin's lines
+ * const before = setLogLevel(app, 'debug')
+ * // ...later
+ * setLogLevel(app, before)
+ */
+export function setLogLevel(app: object, level: LogLevelSetting, part?: string): LogLevelSetting {
+  const settings = loggerSettingsOf(app)
+  if (!settings) {
+    throw new TemenosConfigError('setLogLevel(app, level): pass the app made by createApp().')
+  }
+  if (!LEVELS.includes(level)) {
+    throw new TemenosConfigError(
+      `setLogLevel(app, '${level}'): '${level}' is not a log level. Use 'debug', 'info', 'warn', 'error' or 'silent'.`,
+    )
+  }
+  if (part === undefined) {
+    const before = settings.level
+    settings.level = level
+    return before
+  }
+  settings.levels ??= Object.create(null) as Record<string, LogLevelSetting>
+  const before = settings.levels[part] ?? settings.level
+  settings.levels[part] = level
+  return before
 }

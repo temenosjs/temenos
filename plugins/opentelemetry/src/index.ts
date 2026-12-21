@@ -1,7 +1,14 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { Context } from '@opentelemetry/api'
+import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-http'
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http'
 import { resourceFromAttributes } from '@opentelemetry/resources'
+import {
+  BatchLogRecordProcessor,
+  LoggerProvider,
+  type LogRecordExporter,
+  SimpleLogRecordProcessor,
+} from '@opentelemetry/sdk-logs'
 import {
   BatchSpanProcessor,
   ParentBasedSampler,
@@ -11,6 +18,7 @@ import {
   TracerProvider,
 } from '@opentelemetry/sdk-trace'
 import { definePlugin, Tracing, t } from 'temenos'
+import { logSink } from './logs'
 import { tracingProvider } from './provider'
 
 export interface OpenTelemetryOptions {
@@ -33,6 +41,14 @@ export interface OpenTelemetryOptions {
    * exported at once instead of in batches.
    */
   exporter?: SpanExporter
+  /**
+   * Also send the app's log lines to the collector as OpenTelemetry logs, each linked to its trace
+   * and span. The lines are still written to standard output, at the app's log level and already
+   * redacted. `true` sends them over OTLP/HTTP to `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`, else
+   * `OTEL_EXPORTER_OTLP_ENDPOINT` plus `/v1/logs`; `{ endpoint }` names it; `{ exporter }` is your
+   * own log record exporter (exported at once). Default: off.
+   */
+  logs?: boolean | { endpoint?: string; exporter?: LogRecordExporter }
 }
 
 /** `key=value,key=value`, values percent-encoded (the OpenTelemetry convention). */
@@ -47,6 +63,7 @@ function parseHeaders(text: string | undefined): Record<string, string> {
 }
 
 const providers = new WeakMap<object, TracerProvider>()
+const logProviders = new WeakMap<object, LoggerProvider>()
 
 /**
  * Traces the app with OpenTelemetry and sends the spans to a collector over OTLP/HTTP (Jaeger,
@@ -56,7 +73,8 @@ const providers = new WeakMap<object, TracerProvider>()
  * route, continuing the caller's trace from `traceparent`), every outgoing `http` call (a client
  * span, with `traceparent` sent on so the next service joins the trace), every `transaction()`
  * and every job run. Log lines inside a trace carry `traceId` and `spanId`. A job starts a trace of
- * its own: the trace is not carried through the queue.
+ * its own: the trace is not carried through the queue. With `logs: true` the log lines are sent to
+ * the collector too, each linked to its trace.
  *
  * It does not register a global OpenTelemetry SDK, so it does not collide with one your app
  * already runs.
@@ -80,9 +98,10 @@ export function opentelemetry(options: OpenTelemetryOptions = {}) {
       OTEL_SERVICE_NAME: t.Optional(t.String({ minLength: 1 })),
       OTEL_EXPORTER_OTLP_ENDPOINT: t.Optional(t.String({ minLength: 1 })),
       OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: t.Optional(t.String({ minLength: 1 })),
+      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: t.Optional(t.String({ minLength: 1 })),
       OTEL_EXPORTER_OTLP_HEADERS: t.Optional(t.String({ minLength: 1, secret: true })),
     },
-    setup: ({ provide, env, app, logger }) => {
+    setup: ({ provide, env, app, logger, onLog }) => {
       const rate = options.sampleRate ?? 1
       if (!(rate >= 0 && rate <= 1)) {
         throw new Error('opentelemetry(): sampleRate is a number from 0 to 1.')
@@ -104,11 +123,12 @@ export function opentelemetry(options: OpenTelemetryOptions = {}) {
           headers: { ...parseHeaders(env.OTEL_EXPORTER_OTLP_HEADERS), ...options.headers },
         })
       }
+      const resource = resourceFromAttributes({
+        'service.name': options.serviceName ?? env.OTEL_SERVICE_NAME ?? 'temenos-app',
+        ...(options.serviceVersion && { 'service.version': options.serviceVersion }),
+      })
       const provider = new TracerProvider({
-        resource: resourceFromAttributes({
-          'service.name': options.serviceName ?? env.OTEL_SERVICE_NAME ?? 'temenos-app',
-          ...(options.serviceVersion && { 'service.version': options.serviceVersion }),
-        }),
+        resource,
         sampler: new ParentBasedSampler({ root: new TraceIdRatioBasedSampler(rate) }),
         spanProcessors: [
           options.exporter
@@ -117,11 +137,34 @@ export function opentelemetry(options: OpenTelemetryOptions = {}) {
         ],
       })
       providers.set(app, provider)
+      if (options.logs) {
+        const own = options.logs === true ? {} : options.logs
+        const base = env.OTEL_EXPORTER_OTLP_ENDPOINT?.replace(/\/$/, '')
+        const logExporter =
+          own.exporter ??
+          new OTLPLogExporter({
+            url:
+              own.endpoint ??
+              env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT ??
+              (base ? `${base}/v1/logs` : 'http://localhost:4318/v1/logs'),
+            headers: { ...parseHeaders(env.OTEL_EXPORTER_OTLP_HEADERS), ...options.headers },
+          })
+        const logProvider = new LoggerProvider({
+          resource,
+          processors: [
+            own.exporter
+              ? new SimpleLogRecordProcessor({ exporter: logExporter })
+              : new BatchLogRecordProcessor({ exporter: logExporter }),
+          ],
+        })
+        logProviders.set(app, logProvider)
+        onLog(logSink(logProvider.getLogger('@temenosjs/opentelemetry')))
+      }
       provide(Tracing, tracingProvider(provider.getTracer('@temenosjs/opentelemetry'), storage))
     },
     // spans still waiting in the batch are sent before the app exits
     onStop: async ({ app }) => {
-      await providers.get(app)?.shutdown()
+      await Promise.all([providers.get(app)?.shutdown(), logProviders.get(app)?.shutdown()])
     },
   })()
 }
