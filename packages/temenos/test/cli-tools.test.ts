@@ -354,3 +354,62 @@ describe('tmn add devtools', () => {
     ).toBeUndefined()
   }, 30_000)
 })
+
+describe('tmn add react-email', () => {
+  it('adds React Email to the app, JSX to tsconfig and the tool; remove keeps what templates use', async () => {
+    const dir = await app({
+      'temenos.config.ts': `import { defineProjectConfig } from '${SRC}/cli/index'\n\nexport default defineProjectConfig({})\n`,
+      'tsconfig.json': '{\n  "compilerOptions": { "strict": true }\n}\n',
+      '.gitignore': 'node_modules\n',
+    })
+    await Bun.write(
+      join(dir, 'package.json'),
+      JSON.stringify({ name: 'loans', dependencies: { react: '^19.1.0' } }),
+    )
+    const r = JSON.parse(
+      (await tmn(['add', 'react-email', '--yes', '--no-install', '--json'], { cwd: dir })).out,
+    )
+    expect(r.ok).toBe(true)
+    expect(r.data).toMatchObject({ tool: true, applied: true, package: '@temenosjs/react-email' })
+    const pkg = JSON.parse(await Bun.file(join(dir, 'package.json')).text())
+    expect(pkg.devDependencies).toEqual({
+      '@temenosjs/react-email': PACKAGE_RANGE,
+      '@types/react': '^19.0.0',
+    })
+    // react was there already: it keeps its range
+    expect(pkg.dependencies).toEqual({
+      '@react-email/render': '^2.3.0',
+      react: '^19.1.0',
+      'react-dom': '^19.0.0',
+      'react-email': '^6.11.0',
+    })
+    const tsconfig = JSON.parse(await Bun.file(join(dir, 'tsconfig.json')).text())
+    expect(tsconfig.compilerOptions).toEqual({ strict: true, jsx: 'react-jsx' })
+    expect(await Bun.file(join(dir, 'temenos.config.ts')).text()).toContain(
+      "tools: ['@temenosjs/react-email']",
+    )
+    // it writes no .env.local, so .gitignore is left alone
+    expect(await Bun.file(join(dir, '.gitignore')).text()).toBe('node_modules\n')
+
+    const removed = JSON.parse(
+      (await tmn(['remove', 'react-email', '--yes', '--no-install', '--json'], { cwd: dir })).out,
+    )
+    expect(removed.ok).toBe(true)
+    expect(removed.data.notes.join(' ')).toContain('kept react-email')
+    const after = JSON.parse(await Bun.file(join(dir, 'package.json')).text())
+    expect(after.devDependencies['@temenosjs/react-email']).toBeUndefined()
+    expect(after.dependencies['react-email']).toBe('^6.11.0')
+  }, 30_000)
+
+  it('leaves a tsconfig with comments alone and says what to add', async () => {
+    const dir = await app({
+      'temenos.config.ts': `import { defineProjectConfig } from '${SRC}/cli/index'\n\nexport default defineProjectConfig({})\n`,
+      'tsconfig.json': '{\n  // strict\n  "compilerOptions": { "strict": true }\n}\n',
+    })
+    const r = JSON.parse(
+      (await tmn(['add', 'react-email', '--yes', '--no-install', '--json'], { cwd: dir })).out,
+    )
+    expect(r.data.notes.join(' ')).toContain('"jsx": "react-jsx"')
+    expect(await Bun.file(join(dir, 'tsconfig.json')).text()).toContain('// strict')
+  }, 30_000)
+})

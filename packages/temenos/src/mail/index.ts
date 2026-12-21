@@ -74,7 +74,7 @@ const reactRender = async (element: unknown, plainText: boolean): Promise<string
     module = await import('@react-email/render')
   } catch {
     throw new TemenosConfigError(
-      'This template renders a React element, which needs `@react-email/render` and `react`. Install them: bun add @react-email/render react',
+      'This template renders a React element, which needs React Email. Add it with: tmn add react-email (or bun add @react-email/render react)',
     )
   }
   return module.render(element, plainText ? { plainText: true } : undefined)
@@ -101,28 +101,53 @@ async function prepare(message: PlainMail | TemplateMail): Promise<ProviderMessa
       ...(message.text && { text: message.text }),
     }
   }
-  const { template, props } = message
+  const rendered = await renderMail(message.template, message.props as Record<string, unknown>)
+  return {
+    ...address,
+    subject: message.subject ?? rendered.subject,
+    html: rendered.html,
+    ...(rendered.text && { text: rendered.text }),
+    template: message.template.name,
+    props: message.props as Record<string, unknown>,
+  }
+}
+
+/** A template rendered with one set of props: what a provider would receive. */
+export interface RenderedMail {
+  subject: string
+  html: string
+  /** The plain-text version: the template's `text`, or made from the React element. */
+  text?: string
+}
+
+/**
+ * Renders a template exactly as `mail.send` would, without sending it: props checked against the
+ * template's schema, subject worked out, React elements turned into `html` and `text`. Useful in tests
+ * of a template and for previews. Needs no app or provider.
+ *
+ * @example
+ * import { renderMail } from 'temenos'
+ *
+ * const { subject, html, text } = await renderMail(DueSoon, { title: 'Dune', dueOn: '5 Jan' })
+ * expect(text).toContain('Dune')
+ */
+export async function renderMail<Schema extends TSchema>(
+  template: MailTemplate<Schema>,
+  props: Static<Schema>,
+): Promise<RenderedMail> {
   if (!Value.Check(template.props, props)) {
     throw new TemenosConfigError(
       `mail template '${template.name}': the props do not match its schema (${messageOf(template.props, props)}).`,
     )
   }
   const subject =
-    message.subject ??
-    (typeof template.subject === 'function' ? template.subject(props) : template.subject)
+    typeof template.subject === 'function' ? template.subject(props) : template.subject
   const rendered = template.render(props)
   const html = typeof rendered === 'string' ? rendered : await reactRender(rendered, false)
   const text =
     template.text?.(props) ??
     (typeof rendered === 'string' ? undefined : await reactRender(rendered, true))
-  return {
-    ...address,
-    subject,
-    html,
-    ...(text && { text }),
-    template: template.name,
-    props: props as Record<string, unknown>,
-  }
+  return { subject, html, ...(text && { text }) }
 }
 
 function registryFor(method: string): Registry {

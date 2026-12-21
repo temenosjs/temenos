@@ -93,6 +93,8 @@ export {
   mail,
   mailTemplate,
   type PlainMail,
+  type RenderedMail,
+  renderMail,
   type TemplateMail,
 } from './mail'
 export {

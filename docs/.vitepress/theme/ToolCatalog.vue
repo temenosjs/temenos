@@ -41,7 +41,7 @@ async function copy(name: string) {
             <span class="catalog-tag">Dev tool</span>
           </a>
           <p class="catalog-summary">{{ p.summary.replace(/`/g, '') }}</p>
-          <p class="catalog-needs"><a :href="withBase('/guides/devtools')">Read the guide</a></p>
+          <p class="catalog-needs"><a :href="withBase(p.guide)">Read the guide</a></p>
           <div class="catalog-actions">
             <button
               type="button"

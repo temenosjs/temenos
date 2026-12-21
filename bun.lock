@@ -47,7 +47,7 @@
     },
     "packages/temenos": {
       "name": "temenos",
-      "version": "1.10.0",
+      "version": "1.11.0",
       "bin": {
         "tmn": "./dist/cli/bin.js",
         "temenos": "./dist/cli/bin.js",
@@ -102,7 +102,7 @@
     },
     "plugins/api-keys": {
       "name": "@temenosjs/api-keys",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "devDependencies": {
         "elysia": "^1.4.32",
         "temenos": "workspace:*",
@@ -224,7 +224,7 @@
     },
     "plugins/gateway": {
       "name": "@temenosjs/gateway",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "devDependencies": {
         "@elysiajs/eden": "^1.4.9",
         "elysia": "^1.4.32",
@@ -250,7 +250,7 @@
     },
     "plugins/jwt": {
       "name": "@temenosjs/jwt",
-      "version": "1.1.2",
+      "version": "1.1.3",
       "dependencies": {
         "jose": "^6.2.19",
       },
@@ -350,7 +350,7 @@
     },
     "plugins/oauth": {
       "name": "@temenosjs/oauth",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "devDependencies": {
         "elysia": "^1.4.32",
         "temenos": "workspace:*",
@@ -448,6 +448,19 @@
       },
       "peerDependencies": {
         "elysia": "^1.4",
+        "temenos": "^1.0.0",
+      },
+    },
+    "plugins/react-email": {
+      "name": "@temenosjs/react-email",
+      "version": "1.0.0",
+      "devDependencies": {
+        "@react-email/render": "^2.3.2",
+        "@types/react": "^19.3.3",
+        "react": "^19.3.1",
+        "temenos": "workspace:*",
+      },
+      "peerDependencies": {
         "temenos": "^1.0.0",
       },
     },
@@ -1405,6 +1418,8 @@
     "@temenosjs/rabbitmq": ["@temenosjs/rabbitmq@workspace:plugins/rabbitmq"],
 
     "@temenosjs/razorpay": ["@temenosjs/razorpay@workspace:plugins/razorpay"],
+
+    "@temenosjs/react-email": ["@temenosjs/react-email@workspace:plugins/react-email"],
 
     "@temenosjs/redis": ["@temenosjs/redis@workspace:plugins/redis"],
 

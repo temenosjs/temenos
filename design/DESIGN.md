@@ -49,7 +49,7 @@ the code stays plain TypeScript and Elysia stays visible underneath.
 | Errors | `errors`, `HttpException`, all built-in exceptions, `HttpStatus` |
 | Events | `event`, `emit`, `on`; `outboxTable` (from `@temenosjs/drizzle`) |
 | Jobs | `job`, `queue` (`add`, `cancel`), `cron` |
-| Mail | `mail` (`send`, `queue`), `mailTemplate` |
+| Mail | `mail` (`send`, `queue`), `mailTemplate`, `renderMail` (ADR-150) |
 | SMS | `sms` (`send`, `queue`) |
 | Files | `storage` (`put`, `keep`, `get`, `delete`, `signedUrl`, `presignUpload`); `filesTable` (from `@temenosjs/drizzle`) |
 | Data | `database`, `transaction`; `listQuery` (from `temenos/schemas`); `fromTable`, `paginate`, `resource` (from `@temenosjs/drizzle`) |
@@ -604,6 +604,7 @@ expect(t.sms.sent).toHaveLength(1); await t.events.flush(); t.queue.scheduled(se
 | `tmn upgrade [--codemods]` | apply codemods shipped with a release (shows a diff first) |
 | `tmn ai install` / `tmn ai update` | add or refresh the AI kit (§22) in a project |
 | `tmn mcp` | start the Temenos MCP server for AI agents (§22) |
+| `tmn mail [render <name>]` | from `@temenosjs/react-email` (`tmn add react-email`, development only): list mail templates, print one rendered; `tmn dev` serves a preview page (ADR-150) |
 | `tmn env [set\|unset]` | from `@temenosjs/devtools` (`tmn add devtools`, development only): every env variable with owner, type, source; edits go to `.env.local` (`design/DEVTOOLS.md`) |
 
 Development tools (ADR-094) are listed in `tools` of `temenos.config.ts` by package name, never in

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { createElement as h } from 'react'
-import { createApp, definePlugin, Mail, mail, mailTemplate, t } from '../src'
+import { createApp, definePlugin, Mail, mail, mailTemplate, renderMail, t } from '../src'
 import { TemenosConfigError } from '../src/errors/config-error'
 import { testApp } from '../src/testing'
 
@@ -169,5 +169,32 @@ describe('mail.queue()', () => {
     await run(app)
     await Bun.sleep(50)
     expect(sent).toHaveLength(1)
+  })
+})
+
+describe('renderMail()', () => {
+  it('renders like mail.send, with no app and no provider', async () => {
+    const rendered = await renderMail(DueSoon, { title: 'Emma', dueOn: '25 Dec' })
+    expect(rendered.subject).toBe('"Emma" is due on 25 Dec')
+    expect(rendered.html).toContain('<p>Please return Emma by 25 Dec.</p>')
+    expect(rendered.text).toBe('Please return Emma by 25 Dec.')
+  })
+
+  it('keeps an html string as it is, with no text unless the template gives one', async () => {
+    const Plain = mailTemplate('fine-notice', {
+      props: t.Object({ amount: t.Number() }),
+      subject: 'A fine on your account',
+      render: (p) => `<p>You owe ${p.amount}.</p>`,
+    })
+    expect(await renderMail(Plain, { amount: 40 })).toEqual({
+      subject: 'A fine on your account',
+      html: '<p>You owe 40.</p>',
+    })
+  })
+
+  it('checks the props against the schema', async () => {
+    await expect(
+      renderMail(DueSoon, { title: 'Emma' } as unknown as { title: string; dueOn: string }),
+    ).rejects.toThrow(/dueOn/)
   })
 })

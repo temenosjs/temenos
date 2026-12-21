@@ -171,6 +171,7 @@ export const EXTRAS: readonly Extra[] = [
   { plugin: 'opentelemetry', label: 'OpenTelemetry', group: 'Errors and tracing' },
   { plugin: 'server-timing', label: 'Server timing', group: 'Errors and tracing' },
   { plugin: 'devtools', label: 'Devtools', group: 'Development' },
+  { plugin: 'react-email', label: 'React Email preview', group: 'Development' },
 ]
 
 /** Extras that are one provider each: picking one drops the other. */

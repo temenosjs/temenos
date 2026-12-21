@@ -34,7 +34,7 @@ const source = computed(() => `https://github.com/temenosjs/temenos/tree/main/pl
     </dl>
 
     <p class="plugin-links">
-      <a :href="withBase('/guides/devtools')">Guide<ArrowRight class="t-icon t-arrow" aria-hidden="true" /></a>
+      <a :href="withBase(tool.guide)">Guide<ArrowRight class="t-icon t-arrow" aria-hidden="true" /></a>
       <a :href="source" target="_blank" rel="noreferrer">Source<ArrowUpRight class="t-icon t-arrow-out" aria-hidden="true" /></a>
     </p>
   </div>

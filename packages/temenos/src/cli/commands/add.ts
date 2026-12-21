@@ -546,10 +546,28 @@ async function executeTool(ctx: CommandContext, action: 'add' | 'remove', spec: 
   const notes: string[] = []
   const pkgFile = join(p.root, 'package.json')
   const pkgSource = await readFile(pkgFile, 'utf8')
+  // a package the app already has, in either list, keeps its place and range
+  const extras = (
+    deps: Record<string, string>,
+    other: Record<string, string>,
+    wanted?: Readonly<Record<string, string>>,
+  ) => {
+    const added: string[] = []
+    for (const [name, range] of Object.entries(wanted ?? {}))
+      if (deps[name] === undefined && other[name] === undefined) {
+        deps[name] = range
+        added.push(`${name} ${range}`)
+      }
+    return added
+  }
+  let addedDeps: string[] = []
+  let addedDevDeps: string[] = []
   const pkg = editPackage(pkgSource, (dependencies, devDependencies) => {
     if (action === 'add') {
       delete dependencies[spec.package]
       devDependencies[spec.package] ??= spec.range
+      addedDeps = extras(dependencies, devDependencies, spec.dependencies)
+      addedDevDeps = extras(devDependencies, dependencies, spec.devDependencies)
     } else {
       delete dependencies[spec.package]
       delete devDependencies[spec.package]
@@ -561,10 +579,40 @@ async function executeTool(ctx: CommandContext, action: 'add' | 'remove', spec: 
       file: 'package.json',
       change:
         action === 'add'
-          ? `add ${spec.package} ${spec.range} to devDependencies`
+          ? `add ${spec.package} ${spec.range}${addedDevDeps.length ? `, ${addedDevDeps.join(', ')}` : ''} to devDependencies`
           : `remove ${spec.package}`,
     })
+    if (addedDeps.length)
+      changes.push({ file: 'package.json', change: `add ${addedDeps.join(', ')} to dependencies` })
   }
+  if (action === 'add' && spec.jsx) {
+    const file = join(p.root, 'tsconfig.json')
+    const source = await readFile(file, 'utf8').catch(() => undefined)
+    if (source === undefined)
+      notes.push('there is no tsconfig.json: set "jsx": "react-jsx" in yours.')
+    else {
+      let json: { compilerOptions?: Record<string, unknown> } | undefined
+      try {
+        json = JSON.parse(source) as typeof json
+      } catch {
+        notes.push(
+          'tsconfig.json has comments, so it was left alone: add "jsx": "react-jsx" to its compilerOptions.',
+        )
+      }
+      if (json && json.compilerOptions?.jsx === undefined) {
+        json.compilerOptions = { ...json.compilerOptions, jsx: 'react-jsx' }
+        writes.set(file, `${JSON.stringify(json, null, 2)}\n`)
+        changes.push({
+          file: 'tsconfig.json',
+          change: 'set "jsx": "react-jsx" (templates are .tsx)',
+        })
+      }
+    }
+  }
+  if (action === 'remove' && (spec.dependencies || spec.devDependencies))
+    notes.push(
+      `kept ${Object.keys({ ...spec.dependencies, ...spec.devDependencies }).join(', ')}: your templates still use them.`,
+    )
   const configName = relative(ctx.cwd, p.file)
   const config = await readFile(p.file, 'utf8')
   const edited =
@@ -580,7 +628,7 @@ async function executeTool(ctx: CommandContext, action: 'add' | 'remove', spec: 
   } else if (action === 'add') {
     throw new CliError('ALREADY_ADDED', `${spec.package} is already in tools in ${configName}.`)
   }
-  if (action === 'add' && !(await ignoresEnvLocal(p.root))) {
+  if (action === 'add' && spec.envLocal && !(await ignoresEnvLocal(p.root))) {
     const file = join(p.root, '.gitignore')
     const current = await readFile(file, 'utf8').catch(() => '')
     writes.set(
@@ -589,8 +637,7 @@ async function executeTool(ctx: CommandContext, action: 'add' | 'remove', spec: 
     )
     changes.push({ file: '.gitignore', change: 'add .env.local (devtools writes only there)' })
   }
-  if (action === 'add')
-    notes.push('development only: nothing is added to src/, and tmn build never includes it.')
+  if (action === 'add') notes.push(...(spec.notes ?? []))
 
   ctx.print(
     `${action === 'add' ? 'Adding' : 'Removing'} ${spec.name} (${spec.package}): ${spec.summary}`,

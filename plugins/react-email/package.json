@@ -1,0 +1,59 @@
+{
+  "name": "@temenosjs/react-email",
+  "version": "1.0.0",
+  "description": "React Email for Temenos: a mail template preview in tmn dev and tmn mail",
+  "keywords": [
+    "temenos",
+    "temenos-plugin",
+    "temenos-tool",
+    "bun",
+    "react-email",
+    "email"
+  ],
+  "homepage": "https://temenosjs.github.io/temenos/reference/plugins/react-email",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/temenosjs/temenos.git",
+    "directory": "plugins/react-email"
+  },
+  "bugs": {
+    "url": "https://github.com/temenosjs/temenos/issues"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "bun": ">=1.2"
+  },
+  "peerDependencies": {
+    "temenos": "^1.0.0"
+  },
+  "sideEffects": false,
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test:types": "tsc --noEmit -p .",
+    "build": "rm -rf dist && bun build ./src/index.ts ./src/worker.ts --outdir dist --target bun --define process.env.NODE_ENV=process.env.NODE_ENV --packages external --tsconfig-override tsconfig.build.json && tsc -p tsconfig.build.json",
+    "pack:check": "npm pack --dry-run"
+  },
+  "devDependencies": {
+    "temenos": "workspace:*",
+    "@react-email/render": "^2.3.2",
+    "react": "^19.3.1",
+    "@types/react": "^19.3.3"
+  }
+}
