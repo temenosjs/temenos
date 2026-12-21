@@ -263,8 +263,10 @@ describe('logs: true', () => {
         )
       await get(app, '/loans/7', { traceparent })
       await Bun.sleep(5)
-      // the request's lines (startup can warn first, outside NODE_ENV=test)
-      const records = logs.getFinishedLogRecords().filter((r) => r.attributes.requestId)
+      // the handler's lines (startup can warn first, in production)
+      const all = logs.getFinishedLogRecords()
+      expect(all.map((r) => r.body)).not.toContain('too low to send')
+      const records = all.filter((r) => r.body === 'loan opened' || r.body === 'fine failed')
       expect(records.map((r) => [r.body, r.severityText, r.severityNumber])).toEqual([
         ['loan opened', 'INFO', 9],
         ['fine failed', 'ERROR', 17],
