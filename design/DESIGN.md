@@ -144,7 +144,7 @@ enabled), graceful shutdown and the macro set (§7).
 
 `createApp` options: `timezone`, `docs` (`{ title, version, path='/docs', enabled }`),
 `security` (`cors: { origins, credentials? }`, `csrf: false | { origins? }`,
-`headers: false | { [name]: string | false }`, `rateLimit: false | RateLimitOptions | RateLimitOptions[]` (`{ max, per, by?, algorithm? }`; default 300 per minute per IP), `trustProxy: boolean | number` (default from `TRUST_PROXY`),),
+`headers: false | { [name]: string | false }`, `rateLimit: false | RateLimitOptions | RateLimitOptions[]` (`{ max, per, by?, algorithm? }`; default 300 per minute per IP), `trustProxy: boolean | number` (default from `TRUST_PROXY`), `rateLimitFallback: 'memory' | 'allow' | 'refuse'`,),
 `logger` (`level`, `redact`), `bodyLimit` (bytes or `'1mb'`; default 1 MB; the route option `bodyLimit`
 overrides it), `ops` (`health`, `ready`: `false | { path?, token? }`, on; `metrics`: `boolean | { path?, token? }`, off;
 token from `METRICS_TOKEN` for metrics).
@@ -445,7 +445,7 @@ export const dailySchedule = cron('daily-schedule', '0 6 * * *', async () => { .
 | `Mail` | `send({ to, subject, html \| template, props })` | Resend, SES, SMTP | `queue`, React Email templates, dev preview, test fake |
 | `Sms` | `send({ to, template, variables })` | MSG91, Twilio | `queue`, dev print, test fake, phone redaction |
 | `Storage` | `put, get, delete, signedUrl, presignUpload` | local (default), S3-compatible (Bun S3) | upload checks, `files` table, orphan cleanup |
-| `Cache` | `get, set, delete` (+ TTL); optional `increment`, `count` | memory (default), Redis | `cache.wrap`, `cache.increment`, shared rate limits and webhook replay store |
+| `Cache` | `get, set, delete` (+ TTL); optional `increment`, `incrementBy`, `count` | memory (default), Redis | `cache.wrap`, `cache.increment`, shared rate limits and webhook replay store |
 | `Queue` | `add, process, cancel`; optional `schedule` | pg-boss, BullMQ, SQS, RabbitMQ | jobs, cron, retries, outbox delivery |
 | `ErrorTracker` | `capture(error, context)` | Sentry | 500s reported with requestId/user/route |
 | `Search` | `ensureIndex`, `upsert`, `remove`, `query` (words, filter, sort, page, facets) | memory (default, dev and tests), Meilisearch, Typesense | `defineIndex`, `search`, `indexOn`/`removeOn` fed from events (so from the outbox), one portable filter language (ADR-081) |
@@ -495,7 +495,11 @@ confirm route. `files` table records metadata; scheduled orphan cleanup. 413/415
   from `TRUST_PROXY`) for the real client IP; ignored by default so it cannot be spoofed. Production
   warns once when `X-Forwarded-For` arrives with it off; `tmn doctor` checks deployment files; k8s and
   helm output set `TRUST_PROXY=1` on the edge. `@temenosjs/better-auth` limits its login, sign-up,
-  reset and code routes per address and per account.
+  reset and code routes per address and per account. App limits with `always: true` also count on
+  routes with their own; `404`s count against the app limits; `{ concurrent, by? }` caps requests in
+  flight (per process, `429 CONCURRENCY_LIMITED`); `cost` units per request (optional
+  `Cache.incrementBy`); `rateLimitFallback: 'memory' | 'allow' | 'refuse'` when the cache fails
+  (default memory); `/metrics` counts refusals by route and limit.
 - `temenos/crypto`: `hash/verify` (Bun.password, argon2id), `encrypt/decrypt/reencrypt` (AES-256-GCM,
   `ENCRYPTION_KEY` from env, old keys in `ENCRYPTION_KEYS_PREVIOUS`, stored values name their key).
 - Webhooks: `verifyWebhook(provider, secret | secret[], { tolerance? })` as a route's `webhook`

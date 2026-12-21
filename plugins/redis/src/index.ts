@@ -21,6 +21,9 @@ export interface RedisOptions {
 const INCREMENT = `local n = redis.call('INCR', KEYS[1])
 if n == 1 or redis.call('TTL', KEYS[1]) == -1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end
 return n`
+const INCREMENT_BY = `local n = redis.call('INCRBY', KEYS[1], ARGV[2])
+if n == tonumber(ARGV[2]) or redis.call('TTL', KEYS[1]) == -1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end
+return n`
 
 interface Booted {
   client: RedisClient
@@ -125,6 +128,19 @@ export const redis = definePlugin({
         if (state.fallback) return (await state.fallback.increment?.(key, { ttl })) ?? 0
         const count = await limited(
           client.send('EVAL', [INCREMENT, '1', name(key), String(Math.max(1, Math.ceil(ttl)))]),
+        )
+        return Number(count)
+      },
+      async incrementBy(key, amount, { ttl }) {
+        if (state.fallback) return (await state.fallback.incrementBy?.(key, amount, { ttl })) ?? 0
+        const count = await limited(
+          client.send('EVAL', [
+            INCREMENT_BY,
+            '1',
+            name(key),
+            String(Math.max(1, Math.ceil(ttl))),
+            String(amount),
+          ]),
         )
         return Number(count)
       },

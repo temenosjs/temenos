@@ -112,10 +112,38 @@ export interface RateLimitOptions {
    * cache provider that can read a counter (`@temenosjs/redis`, `@temenosjs/memcached`).
    */
   algorithm?: 'fixed' | 'sliding'
+  /**
+   * How many units of the budget this request uses. Default 1. A function decides it per request,
+   * such as more for a large export or an AI call.
+   */
+  cost?: number | ((request: RateLimitRequest) => number | Promise<number>)
+  /**
+   * App budgets only: also count requests to routes that have their own `rateLimit`, which
+   * otherwise replaces the app's budgets. Use it for a tenant's or a key's quota, so a route with
+   * a budget of its own does not escape it. `rateLimit: false` on a route still exempts it.
+   */
+  always?: boolean
 }
 
-/** One rate limit, or several that all apply: a request over any of them is refused. */
-export type RateLimitSetting = RateLimitOptions | readonly RateLimitOptions[]
+/**
+ * A cap on requests in flight at once, in place of a budget per window: a client over it gets
+ * `429 CONCURRENCY_LIMITED` until one of its requests finishes. Counted in this process: each
+ * instance of the app allows `concurrent`.
+ */
+export interface ConcurrencyLimitOptions {
+  /** Requests in flight at once. A function decides it per request; `Infinity` means no cap. */
+  concurrent: number | ((request: RateLimitRequest) => number | Promise<number>)
+  /** Who is counted, as for a rate limit. Default `'ip'`. */
+  by?: RateLimitBy
+  /** App limits only: also on routes with their own `rateLimit` (see `RateLimitOptions.always`). */
+  always?: boolean
+}
+
+/** One limit in a `rateLimit` setting: a budget per window, or a cap on requests in flight. */
+export type RateLimitEntry = RateLimitOptions | ConcurrencyLimitOptions
+
+/** One limit, or several that all apply: a request over any of them is refused. */
+export type RateLimitSetting = RateLimitEntry | readonly RateLimitEntry[]
 
 /** What a scan hook is told about the file. */
 export interface ScanInfo {
@@ -183,6 +211,12 @@ export interface SecurityOptions {
    * (`true`, `false` or a number), so a deployment can set it.
    */
   trustProxy?: boolean | number
+  /**
+   * What the rate limit does when the shared cache (Redis) fails. `'memory'` (default): counts in
+   * this process until the cache answers again, so each instance still holds the full budget.
+   * `'allow'`: lets requests through uncounted. `'refuse'`: answers `503` with `Retry-After`.
+   */
+  rateLimitFallback?: 'memory' | 'allow' | 'refuse'
 }
 
 /** Options of `createApp()`. */
@@ -278,6 +312,7 @@ export interface AppConfig {
     rateLimit: readonly ResolvedRateLimit[] | undefined
     /** How many proxies to trust; `0` trusts none. */
     trustProxy: number
+    rateLimitFallback: 'memory' | 'allow' | 'refuse'
   }>
   /** `name` is `undefined` for an app that is not one of a system's services. */
   readonly service: Readonly<{
@@ -303,8 +338,19 @@ const DEFAULT_CONFIG: AppConfig = {
     cors: undefined,
     csrf: { origins: [] },
     headers: {},
-    rateLimit: [{ max: 300, windowMs: 60_000, by: 'ip', sliding: false }],
+    rateLimit: [
+      {
+        max: 300,
+        windowMs: 60_000,
+        by: 'ip',
+        sliding: false,
+        cost: 1,
+        always: false,
+        concurrent: false,
+      },
+    ],
     trustProxy: 0,
+    rateLimitFallback: 'memory',
   },
   service: { name: undefined, concurrency: 5, maxMessageSize: 1024 ** 2 },
 }
@@ -349,34 +395,59 @@ function normaliseOrigin(value: unknown, where: string): string {
   }
 }
 
-/** A rate limit as `rate-limit.ts` applies it. */
+/** A limit as `rate-limit.ts` applies it. `windowMs` is `0` for a cap on requests in flight. */
 export interface ResolvedRateLimit {
+  /** The window's budget, or the cap on requests in flight. */
   max: RateLimitOptions['max']
   windowMs: number
   by: RateLimitBy
   sliding: boolean
+  cost: RateLimitOptions['cost'] & {}
+  always: boolean
+  concurrent: boolean
 }
 
-/** Checks a rate limit and returns it in milliseconds. `where` names the option for the message. */
-export function resolveRateLimit(options: RateLimitOptions, where: string): ResolvedRateLimit {
-  if (
-    typeof options.max !== 'function' &&
-    !(Number.isInteger(options.max) && options.max >= 1) &&
-    options.max !== Number.POSITIVE_INFINITY
-  ) {
-    throw new TemenosConfigError(
-      `${where}: max must be a whole number of requests, 1 or more, got ${String(options.max)}.`,
-    )
-  }
-  const windowMs = toMilliseconds(options.per, `${where} per`)
-  if (windowMs < 1) {
-    throw new TemenosConfigError(`${where}: per must be longer than zero, such as '1m'.`)
-  }
+const BY = ['ip', 'user', 'apiKey', 'tenant']
+
+function checkCount(value: unknown, name: string, where: string, least: number): void {
+  if (typeof value === 'function') return
+  if ((Number.isInteger(value) && (value as number) >= least) || value === Number.POSITIVE_INFINITY)
+    return
+  throw new TemenosConfigError(
+    `${where}: ${name} must be a whole number, ${least} or more, got ${String(value)}.`,
+  )
+}
+
+/** Checks a limit and returns it in milliseconds. `where` names the option for the message. */
+export function resolveRateLimit(options: RateLimitEntry, where: string): ResolvedRateLimit {
   const by = options.by ?? 'ip'
-  if (typeof by !== 'function' && !['ip', 'user', 'apiKey', 'tenant'].includes(by)) {
+  if (typeof by !== 'function' && !BY.includes(by)) {
     throw new TemenosConfigError(
       `${where}: by must be 'ip', 'user', 'apiKey', 'tenant' or a function, got '${String(by)}'.`,
     )
+  }
+  const always = options.always === true
+  if ('concurrent' in options) {
+    if ('max' in options || 'per' in options) {
+      throw new TemenosConfigError(
+        `${where}: a limit is either { max, per } (requests per window) or { concurrent } (requests in flight), not both.`,
+      )
+    }
+    checkCount(options.concurrent, 'concurrent', where, 1)
+    return {
+      max: options.concurrent,
+      windowMs: 0,
+      by,
+      sliding: false,
+      cost: 1,
+      always,
+      concurrent: true,
+    }
+  }
+  checkCount(options.max, 'max (requests)', where, 1)
+  const windowMs = toMilliseconds(options.per, `${where} per`)
+  if (windowMs < 1) {
+    throw new TemenosConfigError(`${where}: per must be longer than zero, such as '1m'.`)
   }
   const algorithm = options.algorithm ?? 'fixed'
   if (algorithm !== 'fixed' && algorithm !== 'sliding') {
@@ -384,22 +455,45 @@ export function resolveRateLimit(options: RateLimitOptions, where: string): Reso
       `${where}: algorithm must be 'fixed' or 'sliding', got '${String(algorithm)}'.`,
     )
   }
-  return { max: options.max, windowMs, by, sliding: algorithm === 'sliding' }
+  const cost = options.cost ?? 1
+  checkCount(cost, 'cost', where, 0)
+  if (cost === Number.POSITIVE_INFINITY) {
+    throw new TemenosConfigError(`${where}: cost must be a whole number, got Infinity.`)
+  }
+  return {
+    max: options.max,
+    windowMs,
+    by,
+    sliding: algorithm === 'sliding',
+    cost,
+    always,
+    concurrent: false,
+  }
 }
 
-/** `resolveRateLimit` for one limit or a list of them. */
-export function resolveRateLimits(setting: RateLimitSetting, where: string): ResolvedRateLimit[] {
-  const list: readonly RateLimitOptions[] = Array.isArray(setting)
+/** `resolveRateLimit` for one limit or a list of them. `route` refuses `always`, an app option. */
+export function resolveRateLimits(
+  setting: RateLimitSetting,
+  where: string,
+  route = false,
+): ResolvedRateLimit[] {
+  const list: readonly RateLimitEntry[] = Array.isArray(setting)
     ? setting
-    : [setting as RateLimitOptions]
+    : [setting as RateLimitEntry]
   if (list.length === 0) {
     throw new TemenosConfigError(
       `${where}: the list of limits is empty. Use false to turn rate limiting off.`,
     )
   }
-  return list.map((options, i) =>
-    resolveRateLimit(options, list.length > 1 ? `${where} [${i}]` : where),
-  )
+  return list.map((options, i) => {
+    const at = list.length > 1 ? `${where} [${i}]` : where
+    if (route && options.always) {
+      throw new TemenosConfigError(
+        `${at}: always is for the app's limits (createApp({ security: { rateLimit } })): a route's own limits always apply to it.`,
+      )
+    }
+    return resolveRateLimit(options, at)
+  })
 }
 
 /** `trustProxy`, or the `TRUST_PROXY` environment variable when it is not given. */
@@ -424,6 +518,14 @@ function resolveTrustProxy(value: boolean | number | undefined): number {
     )
   }
   return value
+}
+
+function resolveFallback(value: unknown): 'memory' | 'allow' | 'refuse' {
+  if (value === undefined) return 'memory'
+  if (value === 'memory' || value === 'allow' || value === 'refuse') return value
+  throw new TemenosConfigError(
+    `createApp({ security: { rateLimitFallback } }): use 'memory', 'allow' or 'refuse', got '${String(value)}'.`,
+  )
 }
 
 function resolveSecurity(options: SecurityOptions | undefined): AppConfig['security'] {
@@ -476,6 +578,7 @@ function resolveSecurity(options: SecurityOptions | undefined): AppConfig['secur
     headers,
     rateLimit,
     trustProxy: resolveTrustProxy(options?.trustProxy),
+    rateLimitFallback: resolveFallback(options?.rateLimitFallback),
   }
 }
 

@@ -292,19 +292,51 @@ describe('rate limits with a shared Cache provider', () => {
     expect(Number(r.headers.get('ratelimit-reset'))).toBeGreaterThan(0)
   })
 
-  it('lets the request through when the cache is down', async () => {
-    const down: CacheProvider = {
-      get: async () => undefined,
-      set: async () => {},
-      delete: async () => {},
-      increment: async () => {
-        throw new Error('down')
+  const down: CacheProvider = {
+    get: async () => undefined,
+    set: async () => {},
+    delete: async () => {},
+    increment: async () => {
+      throw new Error('down')
+    },
+  }
+  const buildWith = (rateLimitFallback?: 'memory' | 'allow' | 'refuse') =>
+    createApp({
+      ...quiet,
+      security: {
+        rateLimit: { max: 3, per: '1m' },
+        ...(rateLimitFallback && { rateLimitFallback }),
       },
-    }
-    const app = build(down)
+    })
+      .use(withCache(down)())
+      .use(routes('/loans', { public: true }).get('/', () => 'list'))
+
+  it('counts in this process while the cache is down', async () => {
+    const app = buildWith()
+    expect([await hit(app), await hit(app), await hit(app), await hit(app)]).toEqual([
+      200, 200, 200, 429,
+    ])
+  })
+
+  it("rateLimitFallback: 'allow' lets requests through uncounted", async () => {
+    const app = buildWith('allow')
     expect([await hit(app), await hit(app), await hit(app), await hit(app)]).toEqual([
       200, 200, 200, 200,
     ])
+  })
+
+  it("rateLimitFallback: 'refuse' answers 503 with Retry-After", async () => {
+    const app = buildWith('refuse')
+    const r = await app.handle(new Request('http://localhost/loans'))
+    expect(r.status).toBe(503)
+    expect(((await r.json()) as Json).code).toBe('RATE_LIMIT_UNAVAILABLE')
+    expect(Number(r.headers.get('retry-after'))).toBeGreaterThan(0)
+  })
+
+  it('rejects an unknown rateLimitFallback', () => {
+    expect(() => createApp({ security: { rateLimitFallback: 'maybe' as never } })).toThrow(
+      /rateLimitFallback/,
+    )
   })
 })
 

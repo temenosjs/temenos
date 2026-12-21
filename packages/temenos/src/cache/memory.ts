@@ -53,6 +53,16 @@ export function memoryCache(options: MemoryCacheOptions = {}): CacheProvider & {
     entries.set(key, entry)
   }
 
+  const add = (key: string, amount: number, ttl: number): number => {
+    const found = live(key)
+    if (found && typeof found.value === 'number') {
+      found.value += amount
+      return found.value
+    }
+    put(key, { value: amount, expires: Date.now() + ttl * 1000 })
+    return amount
+  }
+
   return {
     async get(key) {
       return live(key)?.value
@@ -67,13 +77,10 @@ export function memoryCache(options: MemoryCacheOptions = {}): CacheProvider & {
       entries.delete(key)
     },
     async increment(key, { ttl }) {
-      const found = live(key)
-      if (found && typeof found.value === 'number') {
-        found.value += 1
-        return found.value
-      }
-      put(key, { value: 1, expires: Date.now() + ttl * 1000 })
-      return 1
+      return add(key, 1, ttl)
+    },
+    async incrementBy(key, amount, { ttl }) {
+      return add(key, amount, ttl)
     },
     async count(key) {
       const value = live(key)?.value

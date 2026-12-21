@@ -206,6 +206,15 @@ export function cacheContract(name: string, setup: ContractSetup<CacheProvider>)
       expect(await provider.increment(key, { ttl: 60 })).toBe(1) // the first window is over
     })
 
+    it('adds an amount at once with incrementBy', async () => {
+      const { provider } = h()
+      if (!provider.incrementBy) return // optional method
+      const key = unique('by')
+      expect(await provider.incrementBy(key, 3, { ttl: 30 })).toBe(3)
+      expect(await provider.incrementBy(key, 2, { ttl: 30 })).toBe(5)
+      if (provider.increment) expect(await provider.increment(key, { ttl: 30 })).toBe(6)
+    })
+
     it('reads a counter back without changing it', async () => {
       const { provider } = h()
       if (!provider.increment || !provider.count) return // optional methods

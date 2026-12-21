@@ -10,6 +10,7 @@ import { renderAppMetrics } from '../metrics'
 import { checkHealth, type Registry } from '../plugins/registry'
 import { cameThroughGateway } from './auth'
 import { createMetrics } from './metrics'
+import { renderRateLimitMetrics } from './rate-limit'
 import { responseStatus } from './response-status'
 import { isStartRequest } from './start-request'
 
@@ -129,7 +130,12 @@ export function operations<const App extends AnyElysia>(
           renderJobMetrics(registry),
         ])
         return new Response(
-          metrics.render() + renderDatabaseMetrics(registry) + broker + jobs + renderAppMetrics(),
+          metrics.render() +
+            renderDatabaseMetrics(registry) +
+            renderRateLimitMetrics(registry) +
+            broker +
+            jobs +
+            renderAppMetrics(),
           {
             headers: { 'content-type': 'text/plain; version=0.0.4; charset=utf-8' },
           },

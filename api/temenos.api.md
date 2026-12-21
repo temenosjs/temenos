@@ -306,6 +306,9 @@ export interface CacheProvider {
     increment?(key: string, options: {
         ttl: number;
     }): Promise<number>;
+    incrementBy?(key: string, amount: number, options: {
+        ttl: number;
+    }): Promise<number>;
     set(key: string, value: unknown, options?: {
         ttl?: number;
     }): Promise<void>;
@@ -389,6 +392,13 @@ export interface CommandOptions<Payload = unknown, Old extends TSchema = TSchema
     alsoAs?: AlsoAs<Payload, Old>;
     owner: string;
     version: number;
+}
+
+// @public
+export interface ConcurrencyLimitOptions {
+    always?: boolean;
+    by?: RateLimitBy;
+    concurrent: number | ((request: RateLimitRequest) => number | Promise<number>);
 }
 
 // @public
@@ -1648,9 +1658,14 @@ export interface RateLimitApiKey {
 export type RateLimitBy = 'ip' | 'user' | 'apiKey' | 'tenant' | ((request: RateLimitRequest) => string | null | undefined | Promise<string | null | undefined>);
 
 // @public
+export type RateLimitEntry = RateLimitOptions | ConcurrencyLimitOptions;
+
+// @public
 export interface RateLimitOptions {
     algorithm?: 'fixed' | 'sliding';
+    always?: boolean;
     by?: RateLimitBy;
+    cost?: number | ((request: RateLimitRequest) => number | Promise<number>);
     max: number | ((request: RateLimitRequest) => number | Promise<number>);
     per: Duration;
 }
@@ -1667,7 +1682,7 @@ export interface RateLimitRequest {
 }
 
 // @public
-export type RateLimitSetting = RateLimitOptions | readonly RateLimitOptions[];
+export type RateLimitSetting = RateLimitEntry | readonly RateLimitEntry[];
 
 // @public
 export type ReadModel = Elysia & ReadModelApi;
@@ -1853,6 +1868,10 @@ export function routes<const Prefix extends string, const Options extends Routes
             readonly detail: never;
         };
         readonly rateLimit: (option: false | RateLimitSetting) => {
+            readonly detail: never;
+            readonly afterResponse: never;
+        } | {
+            readonly afterResponse?: never;
             readonly detail: never;
         };
         readonly idempotent: (enabled: boolean) => {
@@ -2424,6 +2443,7 @@ export interface SecurityOptions {
     csrf?: false | CsrfOptions;
     headers?: false | Record<string, string | false>;
     rateLimit?: false | RateLimitSetting;
+    rateLimitFallback?: 'memory' | 'allow' | 'refuse';
     trustProxy?: boolean | number;
 }
 

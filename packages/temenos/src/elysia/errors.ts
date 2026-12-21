@@ -10,6 +10,7 @@ import { currentRegistry, getProvider } from '../plugins/registry'
 import { serviceErrorOf } from '../services/registry'
 import { constraintError } from './constraints'
 import { errorResponse } from './error-response'
+import { countNotFound } from './rate-limit'
 import { webhookState } from './webhook-state'
 
 type Set = { status?: number | string; headers: Record<string, unknown> }
@@ -74,7 +75,7 @@ function internalError(error: unknown, set: Set): Response {
  */
 export const errorHandler = new Elysia({ name: 'temenos:errors' }).onError(
   { as: 'global' },
-  ({ code, error, set, request }) => {
+  ({ code, error, set, request, server }) => {
     webhookState.release(request) // a failed webhook handler is not a delivered one
     if (error instanceof HttpException) return exceptionResponse(error, set as Set)
 
@@ -105,7 +106,21 @@ export const errorHandler = new Elysia({ name: 'temenos:errors' }).onError(
 
     const known = typeof code === 'string' ? ELYSIA_ERRORS[code] : undefined
     if (known) {
-      return errorResponse(known.status, { message: known.message, code: known.code }, set as Set)
+      const answer = () =>
+        errorResponse(known.status, { message: known.message, code: known.code }, set as Set)
+      if (code !== 'NOT_FOUND') return answer()
+      // a path with no route still uses the client's budget: probing for paths is limited too
+      const limited = (() => {
+        try {
+          return countNotFound(request, server as never, set as never)
+        } catch (refused) {
+          return Promise.reject(refused)
+        }
+      })()
+      if (!limited) return answer()
+      return limited.then(answer, (refused) =>
+        refused instanceof HttpException ? exceptionResponse(refused, set as Set) : answer(),
+      )
     }
 
     // `throw status(418, 'text')`: Elysia reports the numeric status as the code

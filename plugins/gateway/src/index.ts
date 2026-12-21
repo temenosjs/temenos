@@ -1,4 +1,4 @@
-import { definePlugin, type RateLimitOptions, routes } from 'temenos'
+import { definePlugin, type RateLimitSetting, routes } from 'temenos'
 import { type ForwarderOptions, forwarder, socketForwarder } from 'temenos/services'
 import { mergedReference } from './openapi'
 
@@ -20,10 +20,11 @@ export interface GatewayOptions {
    */
   auth?: 'verify' | 'pass'
   /**
-   * The limit on calls through the gateway, per client address or per user. Default: the app's
-   * own (`createApp({ security: { rateLimit } })`); `false` turns it off for these routes.
+   * The limits on calls through the gateway: one, or a list that all apply (per address, user,
+   * API key or tenant, budgets per plan, requests in flight). Default: the app's own
+   * (`createApp({ security: { rateLimit } })`); `false` turns it off for these routes.
    */
-  rateLimit?: false | RateLimitOptions
+  rateLimit?: false | RateLimitSetting
   /** Merge every service's API reference into the gateway's `/docs`. Default `true`. */
   docs?: boolean
 }

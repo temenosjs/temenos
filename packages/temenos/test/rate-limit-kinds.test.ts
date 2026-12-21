@@ -410,3 +410,221 @@ describe('TRUST_PROXY', () => {
     expect(said[0]).toContain('TRUST_PROXY=1')
   })
 })
+
+describe('always: app limits that also count on routes with their own', () => {
+  const build = () =>
+    createApp({
+      ...quiet,
+      tenant: (request) => request.headers.get('x-tenant'),
+      security: {
+        trustProxy: true,
+        rateLimit: [
+          { max: 100, per: '1m' },
+          { max: 3, per: '1m', by: 'tenant', always: true },
+        ],
+      },
+    }).use(
+      routes('/loans', { public: true })
+        .get('/', () => 'list')
+        .post('/', () => 'made', { rateLimit: { max: 50, per: '1m' } })
+        .get('/probe', () => 'ok', { rateLimit: false }),
+    )
+
+  it('keeps the tenant quota on a route with a budget of its own', async () => {
+    const app = build()
+    const as = (method: string, address: string) =>
+      call(app, '/loans/', { 'x-tenant': 'acme', ...from(address) }, { method })
+    expect((await as('GET', '9.0.0.1')).status).toBe(200)
+    expect((await as('POST', '9.0.0.2')).status).toBe(201)
+    expect((await as('POST', '9.0.0.3')).status).toBe(201)
+    // the tenant's fourth, whichever route
+    expect((await as('POST', '9.0.0.4')).status).toBe(429)
+    expect((await as('GET', '9.0.0.5')).status).toBe(429)
+  })
+
+  it('does not count a route with rateLimit: false', async () => {
+    const app = build()
+    for (let i = 0; i < 5; i++)
+      expect((await call(app, '/loans/probe', { 'x-tenant': 'globex' })).status).toBe(200)
+  })
+
+  it('is refused on a route, where it means nothing', () => {
+    expect(() =>
+      routes('/x').get('/', () => 1, { rateLimit: { max: 1, per: '1m', always: true } }),
+    ).toThrow(/always is for the app/)
+  })
+})
+
+describe('paths with no route', () => {
+  it('use the app budget, so probing for paths is limited', async () => {
+    const app = createApp({
+      ...quiet,
+      security: { rateLimit: { max: 2, per: '1m' }, trustProxy: true },
+    }).use(books)
+    expect((await call(app, '/nope', from('9.1.0.1'))).status).toBe(404)
+    expect((await call(app, '/books/', from('9.1.0.1'))).status).toBe(200)
+    const refused = await call(app, '/wp-admin', from('9.1.0.1'))
+    expect(refused.status).toBe(429)
+    expect(((await refused.json()) as Json).code).toBe('RATE_LIMITED')
+    expect((await call(app, '/nope', from('9.1.0.2'))).status).toBe(404)
+  })
+
+  it('are not counted when the app budget is off', async () => {
+    const app = createApp({ ...quiet, security: { rateLimit: false } }).use(books)
+    for (let i = 0; i < 5; i++) expect((await call(app, '/nope')).status).toBe(404)
+  })
+})
+
+describe('concurrent: requests in flight', () => {
+  const build = () => {
+    const gates: (() => void)[] = []
+    const app = withAuth(
+      createApp({ ...quiet, security: { rateLimit: false } }).use(
+        routes('/reports', { public: true }).get(
+          '/',
+          () => new Promise<string>((done) => gates.push(() => done('report'))),
+          { rateLimit: [{ concurrent: 2, by: 'user' }] },
+        ),
+      ),
+    )
+    return {
+      app,
+      open: () => {
+        for (const g of gates.splice(0)) g()
+      },
+    }
+  }
+
+  it('refuses a third request while two are running, and frees a place when one ends', async () => {
+    const { app, open } = build()
+    const first = call(app, '/reports/', { 'x-user': 'ann' })
+    const second = call(app, '/reports/', { 'x-user': 'ann' })
+    await Bun.sleep(5)
+    const third = await call(app, '/reports/', { 'x-user': 'ann' })
+    expect(third.status).toBe(429)
+    expect(((await third.json()) as Json).code).toBe('CONCURRENCY_LIMITED')
+    expect(third.headers.get('retry-after')).toBe('1')
+    // another user is not held up
+    const bob = call(app, '/reports/', { 'x-user': 'bob' })
+    await Bun.sleep(5)
+    open()
+    expect((await first).status).toBe(200)
+    expect((await second).status).toBe(200)
+    expect((await bob).status).toBe(200)
+    await Bun.sleep(5)
+    const again = call(app, '/reports/', { 'x-user': 'ann' })
+    await Bun.sleep(5)
+    open()
+    expect((await again).status).toBe(200)
+  })
+
+  it('frees the place when the handler fails', async () => {
+    const app = createApp({ ...quiet, security: { rateLimit: false } }).use(
+      routes('/x', { public: true }).get(
+        '/',
+        () => {
+          throw new Error('boom')
+        },
+        { rateLimit: { concurrent: 1 } },
+      ),
+    )
+    for (let i = 0; i < 3; i++) {
+      expect((await call(app, '/x/')).status).toBe(500)
+      await Bun.sleep(1)
+    }
+  })
+
+  it('works as an app limit too', async () => {
+    const gates: (() => void)[] = []
+    const app = createApp({ ...quiet, security: { rateLimit: [{ concurrent: 1 }] } }).use(
+      routes('/slow', { public: true }).get(
+        '/',
+        () => new Promise<string>((done) => gates.push(() => done('ok'))),
+      ),
+    )
+    const first = call(app, '/slow/')
+    await Bun.sleep(5)
+    expect((await call(app, '/slow/')).status).toBe(429)
+    for (const g of gates.splice(0)) g()
+    expect((await first).status).toBe(200)
+    await Bun.sleep(5)
+    const again = call(app, '/slow/')
+    await Bun.sleep(5)
+    for (const g of gates.splice(0)) g()
+    expect((await again).status).toBe(200)
+  })
+
+  it('is checked when declared', () => {
+    for (const option of [{ concurrent: 0 }, { concurrent: 2, max: 1, per: '1m' }])
+      expect(() => routes('/x').get('/', () => 1, { rateLimit: option as never })).toThrow(
+        TemenosConfigError,
+      )
+  })
+})
+
+describe('cost', () => {
+  const build = (cache?: CacheProvider) => {
+    const app = createApp({ ...quiet, security: { rateLimit: false } })
+    const shared =
+      cache &&
+      definePlugin({
+        name: 'shared',
+        provides: Cache,
+        setup: ({ provide }) => provide(Cache, cache),
+      })
+    return (shared ? app.use(shared()) : app).use(
+      routes('/exports', { public: true }).get('/', () => 'csv', {
+        query: t.Object({ rows: t.Optional(t.String()) }),
+        rateLimit: {
+          max: 10,
+          per: '1m',
+          cost: ({ request }) => (new URL(request.url).searchParams.get('rows') === 'all' ? 6 : 1),
+        },
+      }),
+    )
+  }
+
+  for (const [where, cache] of [
+    ['in memory', undefined],
+    ['in a shared cache', memoryCache()],
+  ] as const) {
+    it(`an expensive request uses several units (${where})`, async () => {
+      const app = build(cache)
+      const all = await call(app, '/exports/?rows=all')
+      expect(all.headers.get('ratelimit-remaining')).toBe('4')
+      expect((await call(app, '/exports/')).headers.get('ratelimit-remaining')).toBe('3')
+      expect((await call(app, '/exports/?rows=all')).status).toBe(429)
+    })
+  }
+
+  it('works with a cache that only increments by one', async () => {
+    const counts = new Map<string, number>()
+    const app = build({
+      get: async () => undefined,
+      set: async () => {},
+      delete: async () => {},
+      increment: async (key) => {
+        counts.set(key, (counts.get(key) ?? 0) + 1)
+        return counts.get(key) as number
+      },
+    })
+    expect((await call(app, '/exports/?rows=all')).headers.get('ratelimit-remaining')).toBe('4')
+  })
+})
+
+describe('/metrics', () => {
+  it('counts refusals by route and limit, and store failures', async () => {
+    const app = createApp({
+      ...quiet,
+      ops: { metrics: true },
+      security: { rateLimit: { max: 1, per: '1m', by: 'user' } },
+    }).use(books)
+    await call(app, '/books/')
+    await call(app, '/books/')
+    await call(app, '/books/other')
+    const text = await (await call(app, '/metrics')).text()
+    expect(text).toContain('temenos_rate_limited_total{route="/books/",limit="user"} 1')
+    expect(text).toContain('temenos_rate_limited_total{route="/books/other",limit="user"} 1')
+    expect(text).toContain('temenos_rate_limit_store_errors_total 0')
+  })
+})

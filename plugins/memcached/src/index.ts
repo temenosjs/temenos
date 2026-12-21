@@ -94,6 +94,15 @@ export const memcached = definePlugin({
         )
         return Number(value)
       },
+      async incrementBy(key, amount, { ttl }) {
+        const { value } = await limited(
+          client.increment(name(`count:${key}`), amount, {
+            initial: amount,
+            expires: Math.max(1, Math.ceil(ttl)),
+          }),
+        )
+        return Number(value)
+      },
       async count(key) {
         const { value } = await limited(client.get(name(`count:${key}`)))
         return value === null ? 0 : Number(value.toString('utf8').trim()) || 0

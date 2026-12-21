@@ -18,7 +18,6 @@ import { ForwarderOptions } from 'temenos/services';
 import { HTTPHeaders } from 'elysia';
 import { MessageLimitOptions } from 'temenos';
 import { PluginMeta } from 'temenos';
-import { RateLimitOptions } from 'temenos';
 import { RateLimitSetting } from 'temenos';
 import { redirect } from 'elysia';
 import { RouteGuard } from 'temenos';
@@ -88,6 +87,10 @@ readonly bodyLimit: (size: Size) => {
 readonly detail: never;
 };
 readonly rateLimit: (option: false | RateLimitSetting) => {
+readonly detail: never;
+readonly afterResponse: never;
+} | {
+readonly afterResponse?: never;
 readonly detail: never;
 };
 readonly idempotent: (enabled: boolean) => {
@@ -444,7 +447,7 @@ user: undefined;
 export interface GatewayOptions {
     auth?: 'verify' | 'pass';
     docs?: boolean;
-    rateLimit?: false | RateLimitOptions;
+    rateLimit?: false | RateLimitSetting;
     routes: Readonly<Record<string, GatewayRoute>>;
 }
 
