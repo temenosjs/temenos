@@ -8,6 +8,7 @@ import './chrome.css'
 import './home.css'
 import './reference.css'
 import './plugins.css'
+import './search.css'
 import {
   ArrowRight,
   ArrowUpRight,
@@ -29,6 +30,7 @@ import PluginFlow from './PluginFlow.vue'
 import PluginHeader from './PluginHeader.vue'
 import ProviderWall from './ProviderWall.vue'
 import RequestExplorer from './RequestExplorer.vue'
+import SearchBox from './SearchBox.vue'
 import SetupBuilder from './SetupBuilder.vue'
 import SidebarLinks from './SidebarLinks.vue'
 import TableFilter from './TableFilter.vue'
@@ -40,7 +42,7 @@ export default {
   extends: DefaultTheme,
   Layout: () =>
     h(DefaultTheme.Layout, null, {
-      'nav-bar-content-before': () => h(VersionPill),
+      'nav-bar-content-before': () => [h(SearchBox), h(VersionPill)],
       'sidebar-nav-before': () => h(SidebarLinks),
       'doc-before': () => h(DocEyebrow),
     }),

@@ -5,6 +5,7 @@
       "**",
       "!**/dist",
       "!docs/reference",
+      "!docs/public/search-index.json",
       "!docs/.vitepress/theme/*.vue",
       "!docs/.vitepress/cache",
       "!tools/typedoc/entries",

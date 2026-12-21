@@ -78,8 +78,15 @@ the accent. Round caps and joins on a 48 grid. Files: `docs/public/logo.svg` (li
   the current page are open. Active item = accent bar on the guide line and accent text, no fill.
 - Docs pages: three columns — left nav (max 280px), content (max 880px), "On this page" (max
   260px). Below ~1100px the right column hides; on phones the left nav becomes a menu button.
-- Search: a rounded dialog over a dimmed backdrop; each result shows its page and heading; guides
-  rank above the generated API pages.
+- Search: our own ⌘K dialog (`SearchBox.vue`, MiniSearch), not VitePress's. One box finds guides
+  and their sections, plugins, API symbols and their parameters and properties, CLI commands, error
+  codes and environment variables. Tabs narrow it (All, Guides, API, Plugins, CLI, Errors and env;
+  Tab cycles them), each result wears a kind badge, a title that is exactly what was typed comes
+  first, and guides rank above API members. Synonyms ("login" → auth) live in
+  `theme/search-terms.ts`. The index is `docs/public/search-index.json`, written last by
+  `docs/scripts/search-index.ts` from the same markdown the site is built from, and loaded when the
+  browser is idle. An env var or error code opens its reference page filtered to its row (`?q=`,
+  read by `TableFilter.vue`). Opens with ⌘K, Ctrl K or `/`.
 - Home: max width 1320px, sections 80px apart. In order: a two-column hero on the plain page (pill linking to Philosophy, headline with its second line muted, lead, two buttons, install box, facts
   counted from the plugin catalog; on the right, one module's four files in a dark window); "Start
   here", four numbered steps (Installation, Your first API, Project structure, Build with AI); the
@@ -102,6 +109,12 @@ the accent. Round caps and joins on a 48 grid. Files: `docs/public/logo.svg` (li
   that is in neither `PLUGINS` nor `TOOLS` stops the build, so no plugin is left off the site.
 - Reference pages: CLI opens with an index of commands; long tables have a filter field; API pages
   show the kind ("Function") as a badge over a monospace name, and lists of names as a grid.
+- API pages (`docs/scripts/api-layout.ts`, after TypeDoc): every parameter and property is a field
+  row, the name (accent, monospace), its short type and "optional" on the left, what it does on the
+  right; a row with no description shows its type on the right. A page with a signature or an
+  example has two columns from 1280px: text on the left, the signature and examples in a code
+  column on the right that stays in view (`aside: false`; below 1280px the code comes first).
+  "Inherited from" and "Overrides" are one quiet line, not headings.
 
 ## Components
 

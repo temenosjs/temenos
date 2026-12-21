@@ -410,12 +410,6 @@ pre {
   .VPNavBar .content-body .menu {
     order: 1;
   }
-  .VPNavBar .content-body .search {
-    flex-grow: 0;
-    order: 2;
-    margin-left: 12px;
-    padding-left: 0;
-  }
   .VPNavBar .content-body .appearance,
   .VPNavBar .content-body .social-links,
   .VPNavBar .content-body .extra {
@@ -428,10 +422,6 @@ pre {
 .VPNavBarMenu .VPNavBarMenuLink {
   font-size: 14px;
   font-weight: 500;
-}
-.VPNavBarSearch .DocSearch-Button,
-.VPNavBarSearch .DocSearch-Button-Placeholder {
-  font-size: 13px;
 }
 
 /* phones: smaller type so a line holds more words and code needs less scrolling */
