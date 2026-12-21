@@ -93,7 +93,25 @@ export interface BetterAuthInstance {
         generateOpenAPISchema?: () => Promise<unknown>;
     };
     handler(request: Request): Promise<Response>;
+    options?: object;
 }
+
+// @public
+export interface BetterAuthRateLimitStorage {
+    // (undocumented)
+    consume(key: string, rule: {
+        window: number;
+        max: number;
+    }): Promise<{
+        allowed: boolean;
+        retryAfter: number | null;
+    }>;
+}
+
+// @public
+export function rateLimitStorage(options?: {
+    prefix?: string;
+}): BetterAuthRateLimitStorage;
 
 // (No @packageDocumentation comment for this package)
 

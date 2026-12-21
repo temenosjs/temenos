@@ -95,6 +95,29 @@ export const auth = createAuth({
 })
 ```
 
+### Sign-in limits and client addresses
+
+Better Auth limits sign-in, sign-up and its other sensitive routes by client address. The plugin
+hands it the address Temenos works out, never the `X-Forwarded-For` a client wrote: behind a load
+balancer set `TRUST_PROXY=1` (the number of proxies in front of the app), or every client shares the
+proxy's address and its budget. The same address is what Better Auth stores on a session.
+
+Better Auth counts in each process's memory. With more than one instance, keep the counts in the
+app's cache (Redis, Memcached) so a client cannot multiply its budget by the number of instances:
+
+```ts
+// src/auth/auth.ts
+import { betterAuth as createAuth } from 'better-auth'
+import { rateLimitStorage } from '@temenosjs/better-auth'
+
+export const auth = createAuth({
+  // ...
+  rateLimit: { customStorage: rateLimitStorage() },
+})
+```
+
+If the cache is down, counting goes on in the process's memory.
+
 ### Better Auth's routes in `/docs`
 
 Turn on Better Auth's `openAPI()` plugin and its routes (sign-up, sign-in, session, and those of any

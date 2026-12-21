@@ -2,8 +2,10 @@ import { Elysia } from 'elysia'
 import {
   Auth,
   type AuthUser,
+  currentRequest,
   type Duration,
   definePlugin,
+  type Logger,
   type OpenAPIAdditions,
   type RateLimitOptions,
   type RateLimitRequest,
@@ -23,6 +25,34 @@ export interface BetterAuthInstance {
      */
     generateOpenAPISchema?: () => Promise<unknown>
   }
+  /** The options the instance was made with: read for the headers it takes the client address from. */
+  options?: object
+}
+
+/**
+ * The request Better Auth gets: its client address headers say what Temenos worked out (the socket,
+ * or the `X-Forwarded-For` hop `TRUST_PROXY` points at), never what the client wrote (ADR-154).
+ * Better Auth's rate limits and the address it stores on a session read these headers; left as sent,
+ * a made-up address got a fresh limit on every request, and an address list it could not parse put
+ * every such request in one shared bucket that real users then shared.
+ */
+export function withClientAddress(
+  request: Request,
+  headers: readonly string[],
+  ip: string | null,
+): Request {
+  if (!ip && !headers.some((name) => request.headers.has(name))) return request
+  const rewritten = new Headers(request.headers)
+  for (const name of headers) rewritten.delete(name)
+  if (ip) rewritten.set(headers[0] ?? 'x-forwarded-for', ip)
+  return new Request(request, { headers: rewritten })
+}
+
+/** Whether a request came through a proxy Temenos was not told to trust (`TRUST_PROXY` unset). */
+const untrustedProxy = (request: Request, ip: string | null): boolean => {
+  const forwarded = request.headers.get('x-forwarded-for')
+  if (!forwarded || !ip) return false
+  return !forwarded.split(',').some((hop) => hop.trim() === ip)
 }
 
 type Operation = { tags?: string[]; [key: string]: unknown }
@@ -149,6 +179,25 @@ export function betterAuth(
             algorithm: 'sliding',
           },
         ]
+  const configured = (
+    auth.options as
+      | { advanced?: { ipAddress?: { ipAddressHeaders?: readonly string[] } } }
+      | undefined
+  )?.advanced?.ipAddress?.ipAddressHeaders
+  const addressHeaders = configured?.length ? [...configured] : ['x-forwarded-for']
+  let logger: Logger | undefined
+  let warned = process.env.NODE_ENV !== 'production'
+  const serve = ({ request }: { request: Request }) => {
+    const ip = currentRequest()?.ip ?? null
+    if (!warned && untrustedProxy(request, ip)) {
+      warned = true
+      logger?.warn(
+        'Better Auth sees the address of the proxy in front of the app, so every client behind it shares one sign-in limit. Set TRUST_PROXY to the number of proxies (1 behind one load balancer).',
+        { ip },
+      )
+    }
+    return auth.handler(withClientAddress(request, addressHeaders, ip))
+  }
   return definePlugin({
     name: 'better-auth',
     temenos: '^1',
@@ -159,7 +208,6 @@ export function betterAuth(
     }),
     // a provider's routes belong here, not on the contract (ADR-036): this runs at `.use()` time
     routes: (resolved) => {
-      const serve = ({ request }: { request: Request }) => auth.handler(request)
       // a plain Elysia instance: Better Auth owns these paths, and they must not require a login
       // (they are the login). `routes()` would add the macros and the login-by-default guard.
       // Hidden from the API reference: `openapi` below lists the real routes behind it instead.
@@ -179,7 +227,8 @@ export function betterAuth(
       return new Elysia().use(guarded).use(all) as unknown as typeof all
     },
     openapi: (resolved) => authReference(auth, resolved.prefix),
-    setup: ({ provide }) =>
+    setup: ({ provide, logger: pluginLogger }) => {
+      logger = pluginLogger
       provide(Auth, {
         async getSession(request) {
           const found = await auth.api.getSession({ headers: request.headers })
@@ -188,6 +237,7 @@ export function betterAuth(
         },
         // Better Auth keeps the session in a cookie, which is what turns the CSRF checks on
         cookieBased: true,
-      }),
+      })
+    },
   })(rest)
 }

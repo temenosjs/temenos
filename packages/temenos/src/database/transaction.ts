@@ -97,7 +97,7 @@ export async function transaction<T>(fn: () => T | Promise<T>): Promise<Awaited<
     try {
       const result = await (outermost ? start() : queued(outer as object, start))
       if (scope === null) {
-        afterCommit(registry, entries)
+        await afterCommit(registry, entries)
         for (const hook of hooks.splice(0)) {
           try {
             await hook()
