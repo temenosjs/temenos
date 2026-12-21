@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { count, eq, sql } from 'drizzle-orm'
-import { createApp, Database, emit, event, on, t, transaction } from 'temenos'
+import { createApp, Database, emit, event, job, on, queue, t, transaction } from 'temenos'
 import { testApp } from 'temenos/testing'
 import { getProvider, registryOf } from '../../../packages/temenos/src/plugins/registry'
 import { drizzle } from '../src/sqlite'
@@ -185,6 +185,46 @@ describe.each(KINDS)('@temenosjs/drizzle/sqlite on %s', (kind) => {
     await outbox.fail('e2', { done: ['a'], error: 'gave up' })
     expect(await outbox.claim({ names: ['loan.created'], limit: 10, leaseMs: 30_000 })).toEqual([])
     expect(await outbox.backlog?.()).toEqual({ pending: 0, oldestAt: null })
+  })
+
+  it('a job added inside a transaction is stored with the data and queued after the commit (ADR-154)', async () => {
+    const { db, raw } = await makeSqlite(kind)
+    const welcome = job('send-welcome', async (_p: { email: string }) => {})
+    const jobApp = createApp()
+      .use(drizzle(db, { outbox: outboxEvents }))
+      .use(welcome)
+      .get('/ok', () =>
+        transaction(async () => {
+          await db.insert(members).values({ email: 'kept@example.com', name: 'K' })
+          await queue.add(welcome, { email: 'kept@example.com' })
+          return 'ok'
+        }),
+      )
+      .get('/bad', () =>
+        transaction(async () => {
+          await db.insert(members).values({ email: 'dropped@example.com', name: 'D' })
+          await queue.add(welcome, { email: 'dropped@example.com' })
+          throw new Error('rollback')
+        }),
+      )
+    const tapp = testApp(jobApp)
+    await jobApp.handle(new Request('http://localhost/ok'))
+    // queued by the time transaction() returned: a test needs no flush
+    expect(tapp.queue.scheduled('send-welcome').map((j) => j.payload)).toEqual([
+      { email: 'kept@example.com' },
+    ])
+    await tapp.events.flush()
+    await jobApp.handle(new Request('http://localhost/bad'))
+    await tapp.events.flush()
+    expect(tapp.queue.all).toHaveLength(1)
+    const stored = (await raw.all(sql`select name, delivered_at from sq_outbox`)) as {
+      name: string
+      delivered_at: number | null
+    }[]
+    expect(stored).toHaveLength(1)
+    expect(stored[0]?.name).toBe('temenos.job')
+    expect(stored[0]?.delivered_at).not.toBeNull()
+    await tapp.stop()
   })
 
   it('stores an event with its data in one transaction, and rolls both back together', async () => {

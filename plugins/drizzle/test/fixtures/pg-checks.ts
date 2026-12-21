@@ -171,9 +171,23 @@ export function describePgChecks({ label, prefix, skip, make, exec }: PgSuite) {
       const { tryLock } = await provider()
       if (!tryLock) throw new Error('no tryLock')
       const key = `${prefix}-k`
-      const first = tryLock(key, () => Bun.sleep(300))
-      await Bun.sleep(150)
+      // the holder keeps the lock until the second try has answered: a fixed sleep raced the
+      // round trips of a remote pooler (the second try got the lock before the first had it)
+      let entered = () => {}
+      const inside = new Promise<void>((resolve) => {
+        entered = resolve
+      })
+      let release = () => {}
+      const held = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      const first = tryLock(key, async () => {
+        entered()
+        await held
+      })
+      await inside
       expect(await tryLock(key, async () => {})).toBe(false)
+      release()
       expect(await first).toBe(true)
       expect(await tryLock(key, async () => {})).toBe(true)
     })

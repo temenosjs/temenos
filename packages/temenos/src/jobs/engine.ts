@@ -1,5 +1,6 @@
-import { getContext } from '../context'
+import { getContext, type PendingEvent } from '../context'
 import { type Duration, toMilliseconds } from '../duration'
+import { eventsOf, JOB_EVENT, type Listener, startRelay, storeOf } from '../events/engine'
 import { sanitizeError } from '../logger/redact'
 import {
   ErrorTracker,
@@ -337,4 +338,76 @@ export async function builtinJob(
   }
   await bindJobs(registry)
   return entry
+}
+
+/** What the outbox keeps of a job added inside `transaction()`. */
+interface DeferredJob {
+  job: string
+  payload: unknown
+  /** ISO time: `at`, or the time `delay` pointed at when the job was added. */
+  at?: string
+  key?: string
+}
+
+/**
+ * Lets the outbox hand jobs added inside `transaction()` to the queue (ADR-154). Registered with
+ * the first job of an app, so every instance's relay picks up a job left behind by a crash. Like a
+ * message for the broker, it is never given up on: retried until the queue takes it.
+ */
+export function listenForDeferredJobs(registry: Registry): void {
+  const events = eventsOf(registry)
+  if (events.listeners.has(JOB_EVENT)) return
+  const listener: Listener = {
+    key: 'queue.add',
+    persistent: true,
+    handler: (async (deferred: DeferredJob) => {
+      const entry = jobsOf(registry).jobs.get(deferred.job)
+      // a rolling deploy: an instance that does not know the job yet leaves it to one that does
+      if (!entry) throw new Error(`job '${deferred.job}' is not registered in this instance`)
+      await enqueue(registry, entry, deferred.payload, {
+        ...(deferred.at && { at: new Date(deferred.at) }),
+        ...(deferred.key !== undefined && { key: deferred.key }),
+      })
+    }) as Listener['handler'],
+  }
+  events.listeners.set(JOB_EVENT, [listener])
+  startRelay(registry)
+}
+
+/**
+ * Inside `transaction()` with a durable outbox: keeps the job in the outbox, written with the
+ * transaction's data and added to the queue after it commits (ADR-154). Returns false when the job
+ * must be added now (outside a transaction, or no outbox table).
+ */
+export function deferJob(
+  registry: Registry,
+  entry: JobEntry,
+  payload: unknown,
+  options: EnqueueOptions,
+): boolean {
+  const context = getContext()
+  if (!context?.outbox || !storeOf(registry)) return false
+  const at =
+    options.at ??
+    (options.delay === undefined
+      ? undefined
+      : new Date(Date.now() + toMilliseconds(options.delay, 'delay')))
+  const deferred: DeferredJob = {
+    job: entry.name,
+    payload: JSON.parse(JSON.stringify(payload ?? null)),
+    ...(at && { at: at.toISOString() }),
+    ...(options.key !== undefined && { key: options.key }),
+  }
+  const pending: PendingEvent = {
+    id: crypto.randomUUID(),
+    name: JOB_EVENT,
+    payload: deferred,
+    requestId: context.requestId,
+    userId: context.user?.id ?? null,
+    // the job runs in the tenant it was added in (ADR-130)
+    tenantId: context.tenantId ?? null,
+  }
+  listenForDeferredJobs(registry)
+  context.outbox.push(pending)
+  return true
 }

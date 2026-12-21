@@ -25,10 +25,22 @@ file and adds its `.use()` for you.
 (`delay: '30s'`), or as soon as a worker is free. `key` names the job so `queue.cancel(key)`
 removes it while it waits (a job that already started is not stopped).
 
-`queue.add` is **not part of your database transaction**: a job added inside `transaction()` can
-run before the transaction commits. To start work after a commit, `emit()` an event and call
-`queue.add` from its listener, as above: the event is stored with your data and delivered after
-the commit, and the listener is retried if adding fails.
+Inside `transaction()`, with an outbox table (`outboxTable()` in the schema and
+`drizzle(db, { outbox })`), `queue.add` **is part of the transaction**: the job is written with
+your data, added to the queue when the transaction commits, and dropped if it rolls back. If the
+queue is down at that moment (Redis restarting), the job waits in the outbox and is retried until
+the queue takes it, so a commit never loses a job. `transaction()` returns once the job is queued
+(or kept for a retry), so a test sees it in `t.queue` straight away.
+
+```ts
+await transaction(async () => {
+  const [loan] = await db.insert(loans).values(input).returning()
+  await queue.add(sendReminder, { loanId: String(loan.id) }, { delay: '7d' })
+})
+```
+
+Outside a transaction, or without an outbox table, `queue.add` adds the job at once, and an error
+reaches the caller (inside a transaction it then rolls the data back too).
 
 ## Retries
 
