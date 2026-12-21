@@ -263,7 +263,8 @@ describe('logs: true', () => {
         )
       await get(app, '/loans/7', { traceparent })
       await Bun.sleep(5)
-      const records = logs.getFinishedLogRecords()
+      // the request's lines (startup can warn first, outside NODE_ENV=test)
+      const records = logs.getFinishedLogRecords().filter((r) => r.attributes.requestId)
       expect(records.map((r) => [r.body, r.severityText, r.severityNumber])).toEqual([
         ['loan opened', 'INFO', 9],
         ['fine failed', 'ERROR', 17],
@@ -279,7 +280,10 @@ describe('logs: true', () => {
       })
       expect(String(failed?.attributes['exception.stacktrace'])).toContain('no member')
       // and the lines are still written to standard output
-      expect(write.mock.calls.length).toBe(2)
+      // (outside NODE_ENV=test lines are buffered, so one write can hold both)
+      const written = write.mock.calls.map((call) => String(call[0])).join('')
+      expect(written).toContain('loan opened')
+      expect(written).toContain('fine failed')
     } finally {
       write.mockRestore()
     }
