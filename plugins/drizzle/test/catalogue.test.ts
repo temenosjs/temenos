@@ -48,6 +48,22 @@ describe.skipIf(!reachable)('paginate() on Postgres', () => {
     expect(second.data).toHaveLength(2)
   })
 
+  it('maps reused rows the same as Drizzle does (dates included)', async () => {
+    // /books reuses its built query and maps the rows itself; /mine has a where of its own, so it
+    // is built by Drizzle each time and mapped by Drizzle (ADR-144)
+    const reused = (await t().books.get({ query: { filter: { year: 1925 }, sort: 'title' } }))
+      .data as Page
+    const built = (await t().books.mine.get({ query: { sort: 'title' } })).data as Page
+    expect(reused.data.length).toBe(2)
+    // /mine has no response schema, so its soft-delete column is still in the rows
+    const rows = built.data.map(({ deletedAt, ...row }: Page) => {
+      expect(deletedAt).toBeNull()
+      return row
+    })
+    expect(reused).toEqual({ ...built, data: rows })
+    expect(reused.data[0].createdAt).toBeInstanceOf(Date)
+  })
+
   it('filters on an allowlisted field', async () => {
     const body = (await t().books.get({ query: { filter: { year: 1925 } } })) as unknown as {
       data: Page

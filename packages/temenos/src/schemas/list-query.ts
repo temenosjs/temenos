@@ -8,6 +8,7 @@ import type {
   TUnion,
 } from '@sinclair/typebox'
 import type { TProperties, TSchema } from './internal'
+import { quietDefault } from './quiet-default'
 import { t } from './t'
 
 /** A TypeBox object schema, which is what `listQuery` reads its field types from. */
@@ -64,10 +65,11 @@ export function listQuery<
   const Options extends ListQueryOptions<Extract<keyof Item['properties'], string>>,
 >(item: Item, options: Options = {} as Options) {
   const properties = (item.properties ?? {}) as Record<string, TSchema>
-  // optional for the client, but the defaults still apply, so a handler always has both
+  // optional for the client, but the defaults still apply, so a handler always has both; Temenos
+  // applies them itself, which is cheaper than Elysia's walk of the whole query (ADR-144)
   const fields: TProperties = {
-    page: t.Optional(t.Integer({ minimum: 1, default: 1 })),
-    limit: t.Optional(t.Integer({ minimum: 1, maximum: 100, default: 20 })),
+    page: quietDefault(t.Optional(t.Integer({ minimum: 1, default: 1 }))),
+    limit: quietDefault(t.Optional(t.Integer({ minimum: 1, maximum: 100, default: 20 }))),
   }
 
   if (options.filter?.length) {

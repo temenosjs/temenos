@@ -4,6 +4,7 @@ import { type AnyElysia, t } from 'elysia'
 import type { AppConfig } from '../app/config'
 import { OPENAPI_KEY, type OpenAPIAdditions } from '../plugins/define-plugin'
 import { registryOf } from '../plugins/registry'
+import { quietDefaults, withQuietDefaults } from '../schemas/quiet-default'
 
 type Hooks = {
   body?: unknown
@@ -160,7 +161,10 @@ export function apiReference<const App extends AnyElysia>(app: App, docs: AppCon
       if (!doc || typeof doc !== 'object') return doc
       let done = finished.get(doc)
       if (!done) {
-        if (doc.paths) doc.paths = withoutTrailingSlash(doc.paths)
+        if (doc.paths) {
+          restoreQuietDefaults(app, doc.paths)
+          doc.paths = withoutTrailingSlash(doc.paths)
+        }
         const additions = pluginAdditions(app)
         done = additions.length === 0 ? doc : addPluginDocs(app, doc, additions)
         finished.set(doc, done)
@@ -241,6 +245,29 @@ export function mergeOpenAPI(doc: OpenAPIDocument, added: OpenAPIAdditions): Ope
     for (const tag of added.tags) if (!tags.some((t) => t.name === tag.name)) tags.push({ ...tag })
   }
   return doc
+}
+
+type Parameter = { name?: string; in?: string; schema?: unknown }
+
+/**
+ * The query defaults Temenos applies itself (`listQuery`'s `page`/`limit`, ADR-144) are not
+ * enumerable, so the plugin's copy of each schema leaves them out; they go back into the document
+ * here, in the place they had, so the API reference reads as before.
+ */
+function restoreQuietDefaults(app: AnyElysia, paths: Record<string, Record<string, unknown>>) {
+  for (const route of (app as unknown as { getGlobalRoutes(): RouteInfo[] }).getGlobalRoutes()) {
+    const query = route.hooks?.query as { properties?: Record<string, unknown> } | undefined
+    if (quietDefaults(query).length === 0 || !query?.properties) continue
+    const path = route.path.replace(/:([^/]+)/g, '{$1}')
+    const operation = paths[path]?.[route.method.toLowerCase()] as
+      | { parameters?: Parameter[] }
+      | undefined
+    for (const parameter of operation?.parameters ?? []) {
+      if (parameter.in !== 'query' || !parameter.name) continue
+      const original = query.properties[parameter.name]
+      if (original) parameter.schema = withQuietDefaults(original, parameter.schema)
+    }
+  }
 }
 
 /** `/books/` becomes `/books`; where both exist their methods merge, the one without the slash wins. */

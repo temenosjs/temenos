@@ -1,18 +1,19 @@
 import {
   and,
   asc,
-  type Column,
+  Column,
   desc,
   eq,
   getTableColumns,
   gte,
   ilike,
+  is,
   like,
   lte,
   or,
   Param,
   placeholder,
-  type SQL,
+  SQL,
   count as sqlCount,
   type Table,
 } from 'drizzle-orm'
@@ -298,5 +299,56 @@ export async function paginateOwned<Row = Record<string, unknown>>(
 
 /** Drizzle's own unnamed prepare: what running the builder does, minus building it again. */
 function prepare(builder: unknown): Prepared {
-  return (builder as { _prepare(): Prepared })._prepare()
+  return withRowMapper((builder as { _prepare(): Prepared })._prepare())
+}
+
+/** What a prepared query carries for turning the driver's rows into objects. */
+interface RowMapping {
+  fields?: { path: string[]; field: unknown }[]
+  customResultMapper?: (rows: unknown[][]) => unknown[]
+}
+
+/** A column or an SQL expression: how its value comes back from the driver. */
+interface Decoder {
+  mapFromDriverValue(value: unknown): unknown
+}
+
+/**
+ * Drizzle turns each row into an object by finding, for every column of every row, what kind of
+ * field it is and where in the object it goes (`mapResultRow`): about 5% of a list route. A query
+ * that is reused knows all of that once. For a flat select (every field a column or an SQL
+ * expression at the top level of the row, as `paginate()`'s are) this maps the rows the same way:
+ * the same keys in the same order, `null` kept, every other value through the same decoder.
+ * Anything else keeps Drizzle's own mapping (ADR-144).
+ */
+function withRowMapper(prepared: Prepared): Prepared {
+  const mapping = prepared as unknown as RowMapping
+  if (!Array.isArray(mapping.fields) || mapping.customResultMapper) return prepared
+  const keys: string[] = []
+  const decoders: Decoder[] = []
+  for (const { path, field } of mapping.fields) {
+    if (path.length !== 1) return prepared
+    let decoder: Decoder | undefined
+    if (is(field, Column)) decoder = field as unknown as Decoder
+    else if (is(field, SQL)) decoder = (field as unknown as { decoder: Decoder }).decoder
+    if (!decoder) return prepared
+    keys.push(path[0] as string)
+    decoders.push(decoder)
+  }
+  const width = keys.length
+  mapping.customResultMapper = (rows) => {
+    const out = new Array(rows.length)
+    for (let r = 0; r < rows.length; r++) {
+      const row = rows[r] as unknown[]
+      const result: Record<string, unknown> = {}
+      for (let i = 0; i < width; i++) {
+        const raw = row[i]
+        result[keys[i] as string] =
+          raw === null ? null : (decoders[i] as Decoder).mapFromDriverValue(raw)
+      }
+      out[r] = result
+    }
+    return out
+  }
+  return prepared
 }

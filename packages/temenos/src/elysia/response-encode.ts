@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module'
 import { FormatRegistry, TypeCompiler } from 'elysia/type-system'
 
 /**
@@ -35,6 +36,7 @@ interface TypeCheck {
   hasTransform: boolean
   checkFunc(value: unknown): boolean
   Encode(value: unknown): unknown
+  Clean?: (value: unknown) => unknown
 }
 
 /** Not one of TypeBox's transforms anywhere below; `undefined` when it cannot tell (references). */
@@ -216,6 +218,113 @@ function fastDateTimeFormat(): void {
   FormatRegistry.Set('date-time', fast)
 }
 
+type CreateMirror = (schema: unknown, options: { TypeCompiler: unknown }) => Encoder
+
+/** Elysia's own copy of `exact-mirror` (one of its peer dependencies); `null` where it can't be found. */
+let createMirror: CreateMirror | null | undefined
+export function mirrorFactory(): CreateMirror | null {
+  if (createMirror !== undefined) return createMirror
+  try {
+    const fromHere = createRequire(import.meta.url)
+    const fromElysia = createRequire(fromHere.resolve('elysia'))
+    const module = fromElysia('exact-mirror') as { createMirror?: CreateMirror }
+    createMirror = typeof module.createMirror === 'function' ? module.createMirror : null
+  } catch {
+    createMirror = null
+  }
+  return createMirror
+}
+
+/** A part `exact-mirror` hands back as it came: no object, array or reference anywhere in it. */
+function mirroredAsIs(schema: unknown): boolean {
+  if (!schema || typeof schema !== 'object') return true
+  const s = schema as Schema
+  if (s.type === 'object' || s.type === 'array' || '$ref' in s || '$id' in s) return false
+  const kind = s[Kind]
+  if (kind === 'Ref' || kind === 'This' || kind === 'Import') return false
+  return Array.isArray(s.anyOf) ? s.anyOf.every(mirroredAsIs) : true
+}
+
+/**
+ * `schema` with every union whose members all come back as they came made an empty union, or
+ * `undefined` when nothing changes or the schema has a reference (left to Elysia's cleaner).
+ *
+ * After the response is encoded, Elysia copies it once more with `exact-mirror` to drop the fields
+ * the schema does not list. At each union (every `t.Date()`, every nullable column) that copy
+ * checks the value against the members one by one, compiled, to choose how to copy it; for members
+ * that are a string, a number, a date and the like every choice copies the value as it is, and so
+ * does the fallback when none matches. An empty union is copied the same way without the checks,
+ * and it still marks the field as one whose `undefined` is removed, as a union does (ADR-144).
+ */
+export function withoutPlainUnions(
+  schema: unknown,
+): { schema: unknown; changed: boolean } | undefined {
+  if (!schema || typeof schema !== 'object') return { schema, changed: false }
+  const s = schema as Schema
+  const kind = s[Kind]
+  if ('$ref' in s || '$id' in s || kind === 'Ref' || kind === 'This' || kind === 'Import')
+    return undefined
+  if (Array.isArray(s.anyOf) && s.type !== 'object' && s.type !== 'array') {
+    if (s.anyOf.length > 0 && s.anyOf.every(mirroredAsIs))
+      return { schema: { ...s, anyOf: [] }, changed: true }
+    // exact-mirror compiles the members of any other union to check them: they stay as they are
+    return { schema, changed: false }
+  }
+  if (Array.isArray(s.allOf) || Array.isArray(s.oneOf)) return { schema, changed: false }
+  let changed = false
+  const out: Schema = { ...s }
+  const map = (child: unknown) => {
+    const result = withoutPlainUnions(child)
+    if (!result) throw OUT
+    if (result.changed) changed = true
+    return result.schema as Schema
+  }
+  try {
+    for (const key of ['properties', 'patternProperties'] as const) {
+      const children = s[key]
+      if (children && typeof children === 'object') {
+        const mapped: Record<string, Schema> = {}
+        for (const name of Object.keys(children))
+          mapped[name] = map((children as Record<string, unknown>)[name])
+        out[key] = mapped
+      }
+    }
+    if (Array.isArray(s.items)) out.items = s.items.map(map)
+    else if (s.items) out.items = map(s.items)
+    if (s.additionalProperties && typeof s.additionalProperties === 'object')
+      out.additionalProperties = map(s.additionalProperties)
+  } catch (error) {
+    if (error === OUT) return undefined
+    throw error
+  }
+  return { schema: changed ? out : s, changed }
+}
+const OUT = Symbol('reference')
+
+const cleaned = new WeakSet<object>()
+
+/**
+ * Gives a response check whose cleaner is Elysia's `exact-mirror` copy (no sanitizers) the same
+ * copy built from `withoutPlainUnions()` of its schema. Anything else keeps its cleaner.
+ */
+function fasterClean(check: TypeCheck): void {
+  const clean = check.Clean
+  if (typeof clean !== 'function') return
+  const source = Function.prototype.toString.call(clean)
+  // exact-mirror builds `function mirror(v)` (with unions) or `function anonymous(v)`; `d.h<n>(`
+  // calls a sanitizer, which would also run on the members it copies
+  if (!/^function (mirror|anonymous)\(v\b/.test(source) || source.includes('d.h')) return
+  const make = mirrorFactory()
+  if (!make) return
+  const rewritten = withoutPlainUnions(check.schema)
+  if (!rewritten?.changed) return
+  try {
+    check.Clean = make(rewritten.schema, { TypeCompiler })
+  } catch {
+    // keep Elysia's
+  }
+}
+
 /** Idempotent; called by `createApp()`. */
 export function fastResponseEncode(): void {
   fastDateTimeFormat()
@@ -225,6 +334,10 @@ export function fastResponseEncode(): void {
   const original = prototype.Encode
   prototype.Encode = function (this: TypeCheck, value: unknown): unknown {
     if (!this.hasTransform) return original.call(this, value)
+    if (!cleaned.has(this)) {
+      cleaned.add(this)
+      fasterClean(this)
+    }
     let encode = encoders.get(this)
     if (encode === undefined) {
       try {
