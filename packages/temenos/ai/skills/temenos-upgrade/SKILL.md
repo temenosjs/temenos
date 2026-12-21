@@ -22,7 +22,12 @@ description: Upgrade a project to a newer version of Temenos and its plugins saf
    Temenos declares as a peer dependency.
 5. **Run codemods:** `tmn upgrade --codemods` prints a diff of every file it would change and
    asks; add `--yes` once you have read it. `temenos.lock.json` records which ran: commit it.
-   A codemod that fails changes nothing.
+   A codemod that fails changes nothing. Before `--yes`, read `hints` in `tmn upgrade --json`
+   ("Worth a look"): file and line of code a newer API does for you (`currentRequest()`,
+   `onFailure`, `t.Boolean()` in `defineEnv`, `tmn openapi --check`) or whose behaviour changed
+   (a POST that sets `200`). Nothing is changed for those; adopt the API where it fits, check the
+   tests the behaviour change touches, and list the rest for the user. They stop showing once
+   `--yes` records them.
 6. **Refresh the AI kit:** `tmn ai update`, so `AGENTS.md`, the skills and `llms.txt` match the
    new version.
 7. **Fix** remaining type errors and test failures using the new `node_modules/temenos` types.
@@ -30,6 +35,6 @@ description: Upgrade a project to a newer version of Temenos and its plugins saf
    unintended route or access changes), `tmn db generate --json` (new framework tables, for
    example the outbox, arrive as migrations: read them).
 9. **Report:** versions before -> after, breaking changes handled, migrations to run in other
-   environments, anything the user must check manually.
+   environments, anything the user must check manually, and the hints left as they were.
 
 Never run migrations against non-local databases or deploy as part of an upgrade unless asked.

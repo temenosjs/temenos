@@ -72,6 +72,7 @@ async function plan(
     let current = before
     const by: string[] = []
     for (const codemod of pending) {
+      if (!codemod.transform) continue
       let next: string | undefined
       try {
         next = codemod.transform(file, current)
@@ -94,6 +95,56 @@ async function plan(
   return { changes, after }
 }
 
+interface FoundHint {
+  file: string
+  line: number
+  codemod: string
+  since: string
+  message: string
+}
+
+/**
+ * The places the pending codemods point out (ADR-145): code a newer API replaces, or whose behaviour
+ * a release changed. Read on the files as they are now; nothing is written.
+ */
+async function findHints(root: string, pending: readonly Codemod[]): Promise<FoundHint[]> {
+  const hinting = pending.filter((c) => c.hints)
+  if (hinting.length === 0) return []
+  const found: FoundHint[] = []
+  for (const file of await projectFiles(root)) {
+    const source = await readFile(join(root, file), 'utf8')
+    for (const codemod of hinting) {
+      let hints: ReturnType<NonNullable<Codemod['hints']>>
+      try {
+        hints = codemod.hints?.(file, source)
+      } catch (error) {
+        throw new CliError(
+          'CODEMOD_FAILED',
+          `codemod '${codemod.id}' failed on ${file}: ${error instanceof Error ? error.message : String(error)}. Nothing was changed.`,
+        )
+      }
+      for (const h of hints ?? [])
+        found.push({
+          file,
+          line: h.line,
+          codemod: codemod.id,
+          since: codemod.since,
+          message: h.message,
+        })
+    }
+  }
+  return found
+}
+
+function printHints(ctx: CommandContext, hints: readonly FoundHint[]) {
+  if (hints.length === 0) return
+  ctx.print(
+    `\n${out.bold('Worth a look')} ${out.dim('(new APIs and changed behaviour; nothing is changed for these)')}:`,
+  )
+  for (const h of hints)
+    ctx.print(`  ${out.cyan(`${h.file}:${h.line}`)} ${h.message} ${out.dim(`(${h.since})`)}`)
+}
+
 async function runCodemods(ctx: CommandContext, pending: readonly Codemod[], lock: string[]) {
   const { root } = ctx.project()
   if (pending.length === 0) {
@@ -101,6 +152,7 @@ async function runCodemods(ctx: CommandContext, pending: readonly Codemod[], loc
     return { pending: [], changes: [], applied: false }
   }
   const { changes, after } = await plan(root, pending)
+  const hints = await findHints(root, pending)
   for (const c of pending)
     ctx.print(`${out.bold(`codemod ${c.id}`)} ${out.dim(`(since ${c.since})`)}: ${c.summary}`)
   for (const change of changes) ctx.print(`\n${colorDiff(change.diff.trimEnd())}`)
@@ -109,7 +161,8 @@ async function runCodemods(ctx: CommandContext, pending: readonly Codemod[], loc
       ? `\n${changes.length} file${changes.length === 1 ? '' : 's'} would change.`
       : '\nNo file needs changing.',
   )
-  const summary = { pending: pending.map((c) => c.id), changes }
+  printHints(ctx, hints)
+  const summary = { pending: pending.map((c) => c.id), changes, hints }
   let apply = ctx.yes
   if (!apply && ctx.interactive) apply = await ctx.ask.confirm('\nApply these changes?', false)
   if (!apply) {
@@ -164,6 +217,8 @@ export const upgradeCommand: Command = {
         ? `\n${pending.length} codemod${pending.length === 1 ? '' : 's'} pending: ${pending.map((c) => c.id).join(', ')}`
         : '\nNo codemods are pending.',
     )
+    const hints = await findHints(root, pending)
+    printHints(ctx, hints)
     const names = packages.map((p) => p.name).join(' ')
     const steps = [
       ...(names ? [`bun update ${names}`] : []),
@@ -175,6 +230,7 @@ export const upgradeCommand: Command = {
     return {
       packages,
       pending: pending.map((c) => ({ id: c.id, since: c.since, summary: c.summary })),
+      hints,
       lock: lock.exists ? LOCK_FILE : null,
       steps,
     }
