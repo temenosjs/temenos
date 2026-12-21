@@ -47,7 +47,7 @@
     },
     "packages/temenos": {
       "name": "temenos",
-      "version": "1.9.1",
+      "version": "1.10.0",
       "bin": {
         "tmn": "./dist/cli/bin.js",
         "temenos": "./dist/cli/bin.js",
@@ -152,7 +152,7 @@
     },
     "plugins/bullmq": {
       "name": "@temenosjs/bullmq",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "dependencies": {
         "bullmq": "^6.7.11",
         "ioredis": "^6.1.1",
@@ -190,7 +190,7 @@
     },
     "plugins/drizzle": {
       "name": "@temenosjs/drizzle",
-      "version": "1.3.0",
+      "version": "1.3.1",
       "dependencies": {
         "drizzle-typebox": "^0.3.3",
       },
