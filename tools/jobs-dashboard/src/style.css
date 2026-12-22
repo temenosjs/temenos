@@ -374,7 +374,7 @@
   }
   .list td.id code {
     display: block;
-    max-width: 210px;
+    max-width: 160px;
     overflow: hidden;
     text-overflow: ellipsis;
     font-size: 12px;
@@ -391,7 +391,7 @@
       right: 0;
       z-index: 1;
       background: var(--surface);
-      box-shadow: -1px 0 var(--line);
+      border-left: 1px solid var(--line);
     }
     .list:has(td.do) th:last-child {
       background: var(--bg);
