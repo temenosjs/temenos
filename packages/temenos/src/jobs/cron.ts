@@ -3,7 +3,7 @@ import { Elysia } from 'elysia'
 import { TemenosConfigError } from '../errors/config-error'
 import { Database, Queue } from '../plugins/contracts'
 import { currentRegistry, getProvider, type Registry, registryOf } from '../plugins/registry'
-import { DEFAULT_RETRY, type JobEntry, jobsOf, runJob } from './engine'
+import { countEnd, DEFAULT_RETRY, type JobEntry, jobsOf, runJob } from './engine'
 
 /** Cron settings (ADR-048). Tests may change them. */
 export const CRON = {
@@ -101,12 +101,14 @@ async function runOnce(registry: Registry, entry: CronEntry): Promise<void> {
   try {
     await runJob(registry, entry.job, undefined)
     entry.lastRun = { at: new Date(), outcome: 'ok' }
+    countEnd(registry, entry.name, 'done')
   } catch (error) {
     entry.lastRun = {
       at: new Date(),
       outcome: 'failed',
       error: error instanceof Error ? error.message : String(error),
     }
+    countEnd(registry, entry.name, 'failed')
   }
 }
 

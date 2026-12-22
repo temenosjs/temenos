@@ -3642,7 +3642,21 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
   5. **Totals are what the queue counts, corrected by what was listed**, because counts can lag. Finished jobs have no count, so that list only goes back and forth.
   6. **Schedules are put in words only for the usual forms**; any other shows the expression alone, since a wrong reading is worse than none.
   7. **BullMQ keeps a cron run started by hand** like those of its schedule. It was dropped when it went well, so "Run now" left the last run unknown.
-- **Rejected:** copying the components (two looks again within months); a published UI package (an API to keep stable for two internal users); a chart of throughput (no queue keeps the history; `/metrics` and Grafana have it).
+- **Rejected:** copying the components (two looks again within months); a published UI package (an API to keep stable for two internal users); a chart of throughput (added in ADR-164).
+
+## ADR-164: The job dashboard shows the last day: `background.history` and `JobInspector.history` (2026-12-22)
+- Status: accepted. Asked by Akhil on 2026-12-22 ("do all", to a list that named a chart of finished and failed jobs), with the standing approval of 2026-12-14. Adds `background.history({ job, hours })`, the optional contract member `JobInspector.history` and the type `JobCounts`. Minor; nothing changes for app code.
+- **Context:** the page said how many jobs had failed, not whether it was getting worse. ADR-163 left a chart out because no queue was thought to keep the history; both queues can tell it.
+- **Decisions:**
+  1. **Half hours of the last 24 hours**, up to the one that runs now. Half hours are whole in almost every time zone, so the server needs no zone, and 48 bars fit a phone. A day is what an operator asks about after an alert; longer trends belong to `/metrics` and Grafana.
+  2. **pg-boss: counted from its job table**, through its own index on `(name, completed_on)`, so a read costs what ended in that day and is there right after the upgrade. Its `persistQueueStats` was not used: it writes a row per queue every minute and creates a table a day, which a database user with few rights may not do. The price: a job deleted or run again leaves its old place.
+  3. **BullMQ: its own metrics**, on for every worker and kept for 1,440 minutes: two short lists per job name. Finished jobs are not kept there, so there is nothing else to count. It starts with the first worker that has it.
+  4. **Memory: counted in the process**, crons included.
+  5. **A failure is a job that gave up**, not a try. `null` means the queue does not know, and the page then has no charts.
+  6. **Finished above failed on the same hours, each with its own scale:** a handful of failures would not show beside thousands of finished jobs. The page asks once a minute, not every ten seconds.
+  7. **The overview is built around what needs fixing** (Akhil the same day: "design a better ui"): failed jobs grouped by job and error, ids and numbers left out of the comparison, each group run again with one button (from the latest 100 failed jobs, and the page says so); then a line per job with its day, how much went well and what it has in the queue. The tiles and the table of counts repeated the sidebar and are gone.
+- **Also changed on both dashboards:** messages appear at the bottom right, where they cover no button.
+- **Rejected:** a table of our own (a migration for one chart); a choice of period on the page (Redis would have to keep more for everyone).
 
 ## ADR-165: The user dashboard's sign-in page covers every sign-in method, and hosts the page for a new password (2026-12-22)
 - Status: accepted. Asked by Akhil on 2026-12-22 ("also better auth panels auth pages and add improvements if needed"), with the standing approval of 2026-12-14. No change to the public API; amends ADR-162.

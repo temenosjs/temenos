@@ -707,6 +707,45 @@ export function queueContract(name: string, setup: () => Promise<QueueHarness> |
       expect(await inspect.retry(job, 'nobody')).toBe(false)
       expect(await inspect.remove(unique('never'), 'nobody')).toBe(false)
     })
+
+    it('counts the jobs that finished and failed for good (ADR-164)', async () => {
+      const { provider } = h()
+      const history = provider.inspect?.history
+      if (!history) return // optional
+      const job = unique('history')
+      const retry = { attempts: 2, backoff: 'fixed' as const, delay: 1 }
+      await provider.process(
+        job,
+        (payload) => {
+          if (payload === 'bad') throw new Error('out of ink')
+        },
+        { retry },
+      )
+      const step = 30 * 60_000
+      const read = async () => {
+        const since = new Date((Math.floor(Date.now() / step) - 47) * step)
+        const counts = await history(job, { since, minutes: 30 })
+        for (const { at } of counts) {
+          expect(at.getTime() % step).toBe(0)
+          expect(Date.now() - at.getTime()).toBeLessThan(2 * step)
+        }
+        const sum = (of: 'done' | 'failed') => counts.reduce((n, c) => n + c[of], 0)
+        return { done: sum('done'), failed: sum('failed') }
+      }
+      expect(await read()).toEqual({ done: 0, failed: 0 })
+      for (const payload of ['good', 'bad', 'good']) await provider.add(job, payload, { retry })
+      const end = Date.now() + 15_000
+      for (
+        let now = await read();
+        now.done + now.failed < 3 && Date.now() < end;
+        now = await read()
+      )
+        await sleep(100)
+      // two tries of one job are one failure
+      expect(await read()).toEqual({ done: 2, failed: 1 })
+      // later figures only
+      expect(await history(job, { since: new Date(Date.now() + step), minutes: 30 })).toEqual([])
+    }, 20_000)
   })
 }
 

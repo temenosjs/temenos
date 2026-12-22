@@ -1,6 +1,7 @@
 import { Bar, Dot, Empty, Icon, Title } from '../../../user-dashboard/src/components/pieces'
 import { Button } from '../../../user-dashboard/src/components/ui/button'
 import { Table } from '../../../user-dashboard/src/components/ui/table'
+import { Strip, useDay } from '../components/day'
 import { firstLine, listOf, runCron, When } from '../lib/jobs'
 import { inWords } from '../lib/schedule'
 
@@ -24,6 +25,7 @@ function LastRun({ job }) {
 }
 
 export function Crons({ overview }) {
+  const day = useDay()
   const crons = overview.jobs.filter((j) => j.cron)
   return (
     <>
@@ -44,6 +46,7 @@ export function Crons({ overview }) {
               <th>Schedule</th>
               <th>Next run</th>
               <th>Last run</th>
+              {day && <th>Last 24 hours</th>}
               {overview.canChange && (
                 <th>
                   <span className="sr">Actions</span>
@@ -79,6 +82,11 @@ export function Crons({ overview }) {
                   <td data-label="Last run">
                     <LastRun job={j} />
                   </td>
+                  {day && (
+                    <td data-label="Last 24 hours">
+                      <Strip day={day} name={j.name} />
+                    </td>
+                  )}
                   {overview.canChange && (
                     <td className="end">
                       <Button onClick={() => runCron(j.name)}>

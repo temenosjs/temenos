@@ -81,6 +81,8 @@ interface Timer {
 
 /** Failed jobs kept in memory, all names together: enough to look at and run again. */
 const KEEP_FAILED = 100
+/** Minutes of counts kept in memory: a day. */
+const KEEP_ENDED = 24 * 60
 
 /** Per-app job state. */
 export interface JobsState {
@@ -91,6 +93,8 @@ export interface JobsState {
   readonly running: Set<MemoryJob>
   /** Jobs run from memory that failed every try, oldest first (the last `KEEP_FAILED`). */
   readonly failed: { entry: JobEntry; item: MemoryJob }[]
+  /** Jobs and crons run from memory that ended, by name and minute, for the last `KEEP_ENDED` minutes. */
+  readonly ended: Map<string, Map<number, { done: number; failed: number }>>
   stopped: boolean
   warnedMemory: boolean
 }
@@ -106,6 +110,7 @@ export function jobsOf(registry: Registry): JobsState {
       timers: new Set(),
       running: new Set(),
       failed: [],
+      ended: new Map(),
       stopped: false,
       warnedMemory: false,
     }
@@ -267,6 +272,22 @@ export function addInMemory(
   })
 }
 
+/** Counts a job or cron run from memory that ended, for `JobInspector.history`. */
+export function countEnd(registry: Registry, name: string, outcome: 'done' | 'failed'): void {
+  const { ended } = jobsOf(registry)
+  const minute = Math.floor(Date.now() / 60_000)
+  const minutes = ended.get(name) ?? new Map<number, { done: number; failed: number }>()
+  ended.set(name, minutes)
+  const counts = minutes.get(minute) ?? { done: 0, failed: 0 }
+  counts[outcome]++
+  minutes.set(minute, counts)
+  // the oldest come first
+  for (const old of minutes.keys()) {
+    if (old > minute - KEEP_ENDED) break
+    minutes.delete(old)
+  }
+}
+
 /** Runs a job from memory when it is due, then again after a failure while it has tries left. */
 function arm(registry: Registry, entry: JobEntry, item: MemoryJob, tries = 0): void {
   const state = jobsOf(registry)
@@ -283,11 +304,13 @@ function arm(registry: Registry, entry: JobEntry, item: MemoryJob, tries = 0): v
         track(
           state,
           runJob(registry, entry, item.payload, { attempt: n })
+            .then(() => countEnd(registry, entry.name, 'done'))
             .catch((error: unknown) => {
               item.error = error instanceof Error ? error.message : String(error)
               if (state.stopped) return
               if (n >= entry.retry.attempts) {
                 item.finishedAt = new Date()
+                countEnd(registry, entry.name, 'failed')
                 state.failed.push({ entry, item })
                 if (state.failed.length > KEEP_FAILED) state.failed.shift()
                 return
@@ -359,6 +382,14 @@ export function memoryInspector(registry: Registry): JobInspector {
         .filter((found) => found.job === job && found.state === wanted)
         .sort((a, b) => order[wanted](a) - order[wanted](b))
         .slice(offset, offset + limit)
+    },
+    async history(job, { since, minutes }) {
+      return [...(state.ended.get(job) ?? [])]
+        .map(([minute, counts]) => ({
+          at: new Date(Math.floor(minute / minutes) * minutes * 60_000),
+          ...counts,
+        }))
+        .filter(({ at }) => at >= since)
     },
     async get(job, id) {
       return all().find((found) => found.job === job && found.id === id)

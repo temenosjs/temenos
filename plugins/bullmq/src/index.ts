@@ -88,6 +88,8 @@ function toStored(item: BullJob<Stored>, state: JobState): StoredJob {
 
 /** Finished runs of a cron kept in Redis, so the last ones can be looked at. */
 const KEEP_CRON_RUNS = 20
+/** Minutes of finished and failed counts kept in Redis per job name: a day. */
+const KEEP_MINUTES = 24 * 60
 
 /**
  * Runs `job()`s on a Redis-backed queue (BullMQ): durable, retried, delayed, and shared by every
@@ -235,7 +237,13 @@ export const bullmq = definePlugin({
             // attemptsMade counts the tries that failed before this one
             await handler(item.data?.payload, { attempt: item.attemptsMade + 1 })
           },
-          { connection, prefix: options.prefix, concurrency: options.concurrency },
+          {
+            connection,
+            prefix: options.prefix,
+            concurrency: options.concurrency,
+            // two small counters a minute in Redis: what `history` reads
+            metrics: { maxDataPoints: KEEP_MINUTES },
+          },
         )
         worker.on('error', (error) => logger.error('bullmq worker error', { err: error }))
         // A job whose worker died while running it more than once (BullMQ's stall limit) is failed
@@ -298,6 +306,24 @@ export const bullmq = definePlugin({
           const item = await whenOnline(() => queue.getJob(id))
           const state = item && stateOf(await item.getState())
           return item && state ? toStored(item as BullJob<Stored>, state) : undefined
+        },
+        async history(job, { since, minutes }) {
+          const queue = queueFor(job)
+          const read = async (type: 'completed' | 'failed') => {
+            const { meta, data } = await whenOnline(() => queue.getMetrics(type))
+            // BullMQ closes a minute when the next job ends: `prevTS` is in the minute still open,
+            // whose jobs are `count - prevCount`, and `data` has the minutes before it, latest first
+            const open = Math.floor(meta.prevTS / 60_000)
+            return [meta.count - meta.prevCount, ...data].map((ended, i) => ({
+              at: new Date(Math.floor((open - i) / minutes) * minutes * 60_000),
+              ended,
+            }))
+          }
+          const [done, failed] = await Promise.all([read('completed'), read('failed')])
+          return [
+            ...done.map(({ at, ended }) => ({ at, done: ended, failed: 0 })),
+            ...failed.map(({ at, ended }) => ({ at, done: 0, failed: ended })),
+          ].filter((counts) => counts.at >= since && counts.done + counts.failed > 0)
         },
         async retry(job, id) {
           const queue = queueFor(job)

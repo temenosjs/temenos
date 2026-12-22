@@ -316,6 +316,16 @@ export interface StoredJob {
   readonly error?: string
 }
 
+/** How many jobs ended in one stretch of time. */
+export interface JobCounts {
+  /** When the stretch starts. */
+  readonly at: Date
+  /** Jobs that finished well. */
+  readonly done: number
+  /** Jobs that failed every try. */
+  readonly failed: number
+}
+
 /** Looks inside a queue. Every method answers for one job name and never throws for one it has not seen. */
 export interface JobInspector {
   /**
@@ -330,6 +340,12 @@ export interface JobInspector {
   }): Promise<StoredJob[]>
   /** The counts now, when `QueueProvider.depth` reads figures that lag behind. */
   depth?(job: string): Promise<JobDepth>
+  /**
+   * How many jobs ended since `since`, per stretch of `minutes` (at least the last 24 hours). A
+   * stretch starts at a multiple of `minutes` counted from the Unix epoch; one in which nothing
+   * ended may be left out. A try that is followed by another is not an end.
+   */
+  history?(job: string, options: { since: Date; minutes: number }): Promise<JobCounts[]>
   /** One job, or `undefined` when the queue no longer has it. */
   get(job: string, id: string): Promise<StoredJob | undefined>
   /**

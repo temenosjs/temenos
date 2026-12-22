@@ -297,6 +297,6 @@ function App() {
 createRoot(document.getElementById('root')).render(
   <>
     <App />
-    <Toaster position="top-right" expand gap={8} offset={20} mobileOffset={16} />
+    <Toaster position="bottom-right" expand gap={8} offset={20} mobileOffset={16} />
   </>,
 )

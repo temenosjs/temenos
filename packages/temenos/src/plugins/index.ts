@@ -48,6 +48,7 @@ export {
   type InboxStore,
   type IndexDefinition,
   type IndexFieldType,
+  type JobCounts,
   type JobDepth,
   type JobInspector,
   type JobRetry,

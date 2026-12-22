@@ -299,6 +299,10 @@ export interface AuthUser {
 export const background: {
     jobs(): Promise<BackgroundJobSummary[]>;
     list(options: BackgroundList): Promise<BackgroundJob[]>;
+    history(options?: {
+        job?: string;
+        hours?: number;
+    }): Promise<JobCounts[] | null>;
     get(job: string, id: string): Promise<BackgroundJob | null>;
     retry(job: string, id: string): Promise<boolean>;
     remove(job: string, id: string): Promise<boolean>;
@@ -1384,6 +1388,13 @@ export function job<Payload>(name: string, handler: (payload: Payload) => unknow
 }> & JobDefinition<Payload>;
 
 // @public
+export interface JobCounts {
+    readonly at: Date;
+    readonly done: number;
+    readonly failed: number;
+}
+
+// @public
 export interface JobDefinition<Payload = unknown> {
     readonly [payloadType]?: Payload;
     // (undocumented)
@@ -1403,6 +1414,10 @@ export interface JobDepth {
 export interface JobInspector {
     depth?(job: string): Promise<JobDepth>;
     get(job: string, id: string): Promise<StoredJob | undefined>;
+    history?(job: string, options: {
+        since: Date;
+        minutes: number;
+    }): Promise<JobCounts[]>;
     list(options: {
         job: string;
         state: JobState;
