@@ -4,10 +4,13 @@ import { eventsOf, JOB_EVENT, type Listener, startRelay, storeOf } from '../even
 import { sanitizeError } from '../logger/redact'
 import {
   ErrorTracker,
+  type JobInspector,
   type JobRetry,
   type JobRun,
+  type JobState,
   Queue,
   type QueueProvider,
+  type StoredJob,
 } from '../plugins/contracts'
 import { getProvider, type Registry } from '../plugins/registry'
 import { runBound } from '../plugins/run-bound'
@@ -53,21 +56,41 @@ export interface JobEntry {
   boundTo: QueueProvider | undefined
 }
 
-interface Timer {
-  readonly key: string | undefined
-  readonly handle: ReturnType<typeof setTimeout>
-  /** The job it runs and when, for `/metrics`. */
+/** A job run from memory: what `background.*` and `/metrics` read of it. */
+export interface MemoryJob {
+  readonly id: string
   readonly job: string
-  readonly due: number
+  readonly key: string | undefined
+  /** The stored data (the payload, with its tenant). */
+  readonly payload: unknown
+  readonly createdAt: Date
+  /** Tries made so far. */
+  attempts: number
+  /** When the timer fires. */
+  due: number
+  startedAt?: Date
+  finishedAt?: Date
+  error?: string
 }
+
+interface Timer {
+  readonly entry: JobEntry
+  readonly item: MemoryJob
+  readonly handle: ReturnType<typeof setTimeout>
+}
+
+/** Failed jobs kept in memory, all names together: enough to look at and run again. */
+const KEEP_FAILED = 100
 
 /** Per-app job state. */
 export interface JobsState {
   readonly jobs: Map<string, JobEntry>
   readonly inflight: Set<Promise<unknown>>
   readonly timers: Set<Timer>
-  /** Jobs running from memory now, by name. */
-  readonly running: Map<string, number>
+  /** Jobs running from memory now. */
+  readonly running: Set<MemoryJob>
+  /** Jobs run from memory that failed every try, oldest first (the last `KEEP_FAILED`). */
+  readonly failed: { entry: JobEntry; item: MemoryJob }[]
   stopped: boolean
   warnedMemory: boolean
 }
@@ -81,7 +104,8 @@ export function jobsOf(registry: Registry): JobsState {
       jobs: new Map(),
       inflight: new Set(),
       timers: new Set(),
-      running: new Map(),
+      running: new Set(),
+      failed: [],
       stopped: false,
       warnedMemory: false,
     }
@@ -231,40 +255,138 @@ export function addInMemory(
       'jobs run from memory only: one that has not run before a crash or restart is lost. Add a queue plugin (for example @temenosjs/pg-boss) to make jobs durable.',
     )
   }
-  const attempt = (n: number, wait: number) => {
-    const timer: Timer = {
-      key: options.key,
-      job: entry.name,
-      due: Date.now() + wait,
-      handle: setTimeout(() => {
+  const now = Date.now()
+  arm(registry, entry, {
+    id: crypto.randomUUID(),
+    job: entry.name,
+    key: options.key,
+    payload,
+    createdAt: new Date(now),
+    attempts: 0,
+    due: options.at ? Math.max(now, options.at.getTime()) : now + options.delayMs,
+  })
+}
+
+/** Runs a job from memory when it is due, then again after a failure while it has tries left. */
+function arm(registry: Registry, entry: JobEntry, item: MemoryJob, tries = 0): void {
+  const state = jobsOf(registry)
+  const timer: Timer = {
+    entry,
+    item,
+    handle: setTimeout(
+      () => {
         state.timers.delete(timer)
-        const running = runJob(registry, entry, payload, { attempt: n })
-        state.running.set(entry.name, (state.running.get(entry.name) ?? 0) + 1)
-        void running
-          .catch(() => undefined)
-          .finally(() => state.running.set(entry.name, (state.running.get(entry.name) ?? 1) - 1))
+        const n = tries + 1
+        item.attempts++
+        item.startedAt = new Date()
+        state.running.add(item)
         track(
           state,
-          running.catch(() => {
-            if (n >= entry.retry.attempts || state.stopped) return
-            const next =
-              entry.retry.delay * 1000 * (entry.retry.backoff === 'exponential' ? 2 ** (n - 1) : 1)
-            attempt(n + 1, next)
-          }),
+          runJob(registry, entry, item.payload, { attempt: n })
+            .catch((error: unknown) => {
+              item.error = error instanceof Error ? error.message : String(error)
+              if (state.stopped) return
+              if (n >= entry.retry.attempts) {
+                item.finishedAt = new Date()
+                state.failed.push({ entry, item })
+                if (state.failed.length > KEEP_FAILED) state.failed.shift()
+                return
+              }
+              const wait =
+                entry.retry.delay *
+                1000 *
+                (entry.retry.backoff === 'exponential' ? 2 ** (n - 1) : 1)
+              item.due = Date.now() + wait
+              arm(registry, entry, item, n)
+            })
+            .finally(() => state.running.delete(item)),
         )
-      }, wait),
-    }
-    timer.handle.unref?.()
-    state.timers.add(timer)
+      },
+      Math.max(0, item.due - Date.now()),
+    ),
   }
-  const until = options.at ? Math.max(0, options.at.getTime() - Date.now()) : options.delayMs
-  attempt(1, until)
+  timer.handle.unref?.()
+  state.timers.add(timer)
+}
+
+/** The jobs that wait, run or failed in this process, as a queue plugin would show its own. */
+export function memoryInspector(registry: Registry): JobInspector {
+  const state = jobsOf(registry)
+  const seen = (item: MemoryJob, at: JobState): StoredJob => ({
+    id: item.id,
+    job: item.job,
+    state: at,
+    payload: item.payload,
+    attempts: item.attempts,
+    ...(item.key !== undefined && { key: item.key }),
+    createdAt: item.createdAt,
+    ...(at === 'delayed' && { runAt: new Date(item.due) }),
+    ...(item.startedAt && { startedAt: item.startedAt }),
+    ...(item.finishedAt && { finishedAt: item.finishedAt }),
+    ...(item.error !== undefined && { error: item.error }),
+  })
+  const all = (): StoredJob[] => {
+    const now = Date.now()
+    return [
+      ...[...state.timers].map(({ item }) => seen(item, item.due > now ? 'delayed' : 'waiting')),
+      ...[...state.running].map((item) => seen(item, 'active')),
+      ...state.failed.map(({ item }) => seen(item, 'failed')),
+    ]
+  }
+  const order: Record<JobState, (job: StoredJob) => number> = {
+    waiting: (job) => job.createdAt.getTime(),
+    delayed: (job) => job.runAt?.getTime() ?? 0,
+    active: (job) => job.startedAt?.getTime() ?? 0,
+    failed: (job) => -(job.finishedAt?.getTime() ?? 0),
+    done: () => 0,
+  }
+  const takeTimer = (job: string, id: string): Timer | undefined => {
+    for (const timer of state.timers) {
+      if (timer.item.id !== id || timer.item.job !== job) continue
+      clearTimeout(timer.handle)
+      state.timers.delete(timer)
+      return timer
+    }
+    return undefined
+  }
+  const takeFailed = (job: string, id: string) => {
+    const at = state.failed.findIndex(({ item }) => item.id === id && item.job === job)
+    return at === -1 ? undefined : state.failed.splice(at, 1)[0]
+  }
+  return {
+    async list({ job, state: wanted, limit, offset = 0 }) {
+      return all()
+        .filter((found) => found.job === job && found.state === wanted)
+        .sort((a, b) => order[wanted](a) - order[wanted](b))
+        .slice(offset, offset + limit)
+    },
+    async get(job, id) {
+      return all().find((found) => found.job === job && found.id === id)
+    },
+    async retry(job, id) {
+      const failed = takeFailed(job, id)
+      if (failed) {
+        const { finishedAt: _finished, ...item } = failed.item
+        arm(registry, failed.entry, { ...item, due: Date.now() })
+        return true
+      }
+      const waiting = [...state.timers].find((t) => t.item.id === id && t.item.job === job)
+      if (!waiting || waiting.item.due <= Date.now()) return false
+      const timer = takeTimer(job, id) as Timer
+      timer.item.due = Date.now()
+      arm(registry, timer.entry, timer.item, timer.item.attempts % timer.entry.retry.attempts)
+      return true
+    },
+    async remove(job, id) {
+      return takeTimer(job, id) !== undefined || takeFailed(job, id) !== undefined
+    },
+  }
 }
 
 export function cancelInMemory(registry: Registry, key: string): void {
   const state = jobsOf(registry)
   for (const timer of state.timers) {
-    if (timer.key !== key) continue
+    if (timer.item.key !== key) continue
     clearTimeout(timer.handle)
     state.timers.delete(timer)
   }

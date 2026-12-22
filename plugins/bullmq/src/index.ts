@@ -1,6 +1,6 @@
-import { Queue as BullQueue, Worker } from 'bullmq'
+import { type Job as BullJob, Queue as BullQueue, Worker } from 'bullmq'
 import IORedis from 'ioredis'
-import { definePlugin, type JobRetry, Queue, t } from 'temenos'
+import { definePlugin, type JobRetry, type JobState, Queue, type StoredJob, t } from 'temenos'
 
 /** Options of `bullmq()`. */
 export interface BullMqOptions {
@@ -45,6 +45,46 @@ interface Stored {
  * `k-` prefix and a colon is written as `%3A`.
  */
 const idOf = (key: string) => `k-${key.replaceAll('%', '%25').replaceAll(':', '%3A')}`
+
+/** The `key` a job was added with, from the id `idOf` made of it. */
+const keyOf = (id: string | undefined) =>
+  id?.startsWith('k-') ? id.slice(2).replaceAll('%3A', ':').replaceAll('%25', '%') : undefined
+
+/** What BullMQ calls each state (Temenos never sets a priority, so `prioritized` stays empty). */
+const STATES = {
+  waiting: 'waiting',
+  delayed: 'delayed',
+  active: 'active',
+  failed: 'failed',
+  done: 'completed',
+} as const satisfies Record<JobState, string>
+const stateOf = (name: string): JobState | undefined =>
+  (Object.keys(STATES) as JobState[]).find((state) => STATES[state] === name)
+
+/** A BullMQ job as the framework reads it (`QueueProvider.inspect`). */
+function toStored(item: BullJob<Stored>, state: JobState): StoredJob {
+  const key = keyOf(item.id)
+  const last = state === 'active' ? item.attemptsMade + 1 : item.attemptsMade
+  return {
+    id: String(item.id),
+    job: item.name,
+    state,
+    payload: item.data?.payload,
+    attempts: last,
+    maxAttempts: item.opts.attempts ?? 1,
+    ...(key !== undefined && { key }),
+    createdAt: new Date(item.timestamp),
+    ...(state === 'delayed' && {
+      runAt: new Date((item.processedOn ?? item.timestamp) + item.delay),
+    }),
+    ...(item.processedOn !== undefined && { startedAt: new Date(item.processedOn) }),
+    ...(item.finishedOn !== undefined && { finishedAt: new Date(item.finishedOn) }),
+    ...(item.failedReason && { error: item.failedReason }),
+  }
+}
+
+/** Finished runs of a cron kept in Redis, so the last ones can be looked at. */
+const KEEP_CRON_RUNS = 20
 
 /**
  * Runs `job()`s on a Redis-backed queue (BullMQ): durable, retried, delayed, and shared by every
@@ -138,6 +178,9 @@ export const bullmq = definePlugin({
           }
         : {}
 
+    /** How each job is retried, for the runs its cron schedule adds. */
+    const retries = new Map<string, JobRetry>()
+
     provide(Queue, {
       async add(job, payload, { at, key, delay, retry } = {}) {
         const queue = queueFor(job)
@@ -152,7 +195,8 @@ export const bullmq = definePlugin({
           removeOnFail: { count: 1000 },
         })
       },
-      async process(job, handler) {
+      async process(job, handler, { retry } = {}) {
+        if (retry) retries.set(job, retry)
         queueFor(job) // so `cancel` can find the jobs of every name this process works on
         // an app that only adds jobs starts no worker; another app runs them
         if (!options.process) return
@@ -183,7 +227,16 @@ export const bullmq = definePlugin({
         await queue.upsertJobScheduler(
           `cron:${job}`,
           { pattern: cron, ...(timezone && { tz: timezone }) },
-          { name: job, data: { payload: undefined } satisfies Stored },
+          {
+            name: job,
+            data: { payload: undefined } satisfies Stored,
+            // retried like any job; without a limit BullMQ keeps every finished run for good
+            opts: {
+              ...backoffOf(retries.get(job)),
+              removeOnComplete: { count: KEEP_CRON_RUNS },
+              removeOnFail: { count: 1000 },
+            },
+          },
         )
       },
       // read by /metrics on every scrape (ADR-132): one round trip to Redis per job name
@@ -203,6 +256,62 @@ export const bullmq = definePlugin({
           active: counts.active ?? 0,
           failed: counts.failed ?? 0,
         }
+      },
+      inspect: {
+        async list({ job, state, limit, offset = 0 }) {
+          const queue = queueFor(job)
+          await online()
+          const newestFirst = state === 'failed' || state === 'done'
+          const found = await queue.getJobs(
+            [STATES[state]],
+            offset,
+            offset + limit - 1,
+            !newestFirst,
+          )
+          // a job that went away between the two reads comes back empty
+          return found.filter(Boolean).map((item) => toStored(item as BullJob<Stored>, state))
+        },
+        async get(job, id) {
+          const queue = queueFor(job)
+          await online()
+          const item = await queue.getJob(id)
+          const state = item && stateOf(await item.getState())
+          return item && state ? toStored(item as BullJob<Stored>, state) : undefined
+        },
+        async retry(job, id) {
+          const queue = queueFor(job)
+          await online()
+          const item = await queue.getJob(id)
+          const state = await item?.getState()
+          try {
+            // its tries start again, so it gets every retry it had the first time
+            if (state === 'failed') await item?.retry('failed', { resetAttemptsMade: true })
+            else if (state === 'delayed') await item?.promote()
+            else return false
+            return true
+          } catch (error) {
+            // another click, or the clock, moved it meanwhile
+            if ((await item?.getState()) !== state) return false
+            throw error
+          }
+        },
+        async remove(job, id) {
+          const queue = queueFor(job)
+          await online()
+          const item = await queue.getJob(id)
+          const state = await item?.getState()
+          if (!item || (state !== 'waiting' && state !== 'delayed' && state !== 'failed'))
+            return false
+          // the next run of a cron belongs to its schedule, which BullMQ does not let go of
+          if (item.repeatJobKey && state === 'delayed') return false
+          try {
+            await item.remove()
+            return true
+          } catch (error) {
+            if ((await item.getState()) !== state) return false // a worker took it meanwhile
+            throw error
+          }
+        },
       },
       async cancel(key) {
         await online()

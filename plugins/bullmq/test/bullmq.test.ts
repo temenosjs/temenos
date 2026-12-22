@@ -1,6 +1,6 @@
 import { afterAll, afterEach, describe, expect, it } from 'bun:test'
 import { RedisClient } from 'bun'
-import { createApp, job, Queue, queue } from 'temenos'
+import { background, createApp, cron, job, Queue, queue, runWithContext } from 'temenos'
 import { queueContract, startProvider } from 'temenos/testing/contracts'
 import { bullmq } from '../src'
 
@@ -122,6 +122,47 @@ describe.skipIf(!reachable)('@temenosjs/bullmq on Redis', () => {
       if (saved !== undefined) process.env.REDIS_URL = saved
     }
   })
+
+  it('keeps a cron run to look at, tries a failed one again, and runs the next one early (ADR-160)', async () => {
+    let runs = 0
+    let broken = true
+    const app = createApp(quiet)
+      .use(bullmq({ url: URL, prefix: PREFIX }))
+      .use(
+        cron('daily-fines', '0 6 * * *', async () => {
+          runs++
+          if (broken) throw new Error('fines table is locked')
+        }),
+      )
+      .listen(0)
+    running.push(app)
+    await runWithContext(app, async () => {
+      const delayed = () => background.list({ state: 'delayed', job: 'daily-fines' })
+      const arrive = async (check: () => Promise<boolean>) => {
+        const end = Date.now() + 8000
+        while (Date.now() < end && !(await check())) await Bun.sleep(50)
+        expect(await check()).toBe(true)
+      }
+      await arrive(async () => (await delayed()).length === 1)
+      const [next] = await delayed()
+      // the schedule holds it: it can be run early, not cancelled
+      expect(await background.remove('daily-fines', next?.id as string)).toBe(false)
+      expect(await background.retry('daily-fines', next?.id as string)).toBe(true)
+      // the failed run waits for its next try beside the next occurrence
+      await arrive(async () => runs === 1 && (await delayed()).length === 2)
+      const again = (await delayed()).find((run) => run.error)
+      expect(again).toMatchObject({ error: 'fines table is locked', attempts: 1 })
+      expect(again?.maxAttempts).toBeGreaterThan(1)
+
+      broken = false
+      expect(await background.retry('daily-fines', again?.id as string)).toBe(true)
+      await arrive(async () => runs === 2)
+      const summary = async () =>
+        (await background.jobs()).find((found) => found.name === 'daily-fines')
+      await arrive(async () => (await summary())?.cron?.lastRun?.outcome === 'ok')
+      expect(await delayed()).toHaveLength(1)
+    })
+  }, 30_000)
 })
 
 if (reachable) {

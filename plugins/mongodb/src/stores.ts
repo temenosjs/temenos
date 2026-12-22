@@ -9,6 +9,17 @@ export function checkCollection(name: string): string {
   return name
 }
 
+const entryOf = (doc: Document): OutboxEntry => ({
+  id: String(doc._id),
+  name: String(doc.name),
+  payload: doc.payload,
+  requestId: (doc.requestId as string | null) ?? null,
+  userId: (doc.userId as string | null) ?? null,
+  tenantId: (doc.tenantId as string | null | undefined) ?? null,
+  attempts: Number(doc.attempts),
+  done: (doc.done as string[]) ?? [],
+})
+
 const sessionOf = (tx: unknown) => (tx ? { session: tx as ClientSession } : {})
 
 /**
@@ -59,16 +70,7 @@ export function outboxStore(db: Db, name: string): OutboxStore {
           { sort: { nextAttemptAt: 1, createdAt: 1 }, returnDocument: 'after' },
         )
         if (!doc) break
-        claimed.push({
-          id: String(doc._id),
-          name: String(doc.name),
-          payload: doc.payload,
-          requestId: (doc.requestId as string | null) ?? null,
-          userId: (doc.userId as string | null) ?? null,
-          tenantId: (doc.tenantId as string | null | undefined) ?? null,
-          attempts: Number(doc.attempts),
-          done: (doc.done as string[]) ?? [],
-        })
+        claimed.push(entryOf(doc))
       }
       return claimed
     },
@@ -89,6 +91,35 @@ export function outboxStore(db: Db, name: string): OutboxStore {
         { _id: id as never },
         { $set: { done, lastError: error, failedAt: new Date(), lockedUntil: null } },
       )
+    },
+    deadLetters: {
+      async list({ limit }) {
+        const docs = await events
+          .find({ failedAt: { $type: 'date' } })
+          .sort({ failedAt: -1, _id: 1 })
+          .limit(limit)
+          .toArray()
+        return docs.map((doc) => ({
+          ...entryOf(doc),
+          error: String(doc.lastError ?? ''),
+          failedAt: doc.failedAt as Date,
+        }))
+      },
+      count: () => events.countDocuments({ failedAt: { $type: 'date' } }),
+      async retry(id) {
+        const { modifiedCount } = await events.updateOne(
+          { _id: id as never, failedAt: { $type: 'date' } },
+          { $set: { failedAt: null, attempts: 0, lockedUntil: null, nextAttemptAt: new Date() } },
+        )
+        return modifiedCount > 0
+      },
+      async discard(id) {
+        const { deletedCount } = await events.deleteOne({
+          _id: id as never,
+          failedAt: { $type: 'date' },
+        })
+        return deletedCount > 0
+      },
     },
     async prune({ olderThan, limit }) {
       const old = await events
