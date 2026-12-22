@@ -15,9 +15,18 @@ export interface BullMqOptions {
    * jobs must still be added with `.use()`. Default `true`.
    */
   process?: boolean
+  /**
+   * How long `queue.add` (and `cancel`, `schedule` and the queue's figures on `/metrics`) may wait
+   * for Redis before it fails, in milliseconds. A job refused this way is not sent later. Inside
+   * `transaction()` with an outbox table the job is kept and added once Redis is back. Default 2000.
+   */
+  timeout?: number
 }
 
 interface Booted {
+  /** Adds and reads jobs. Fails instead of waiting for a Redis that is away (ADR-155). */
+  producer: IORedis
+  /** What the workers block on. Waits for Redis for as long as it takes. */
   connection: IORedis
   queues: Map<string, BullQueue>
   workers: Worker[]
@@ -42,7 +51,8 @@ const idOf = (key: string) => `k-${key.replaceAll('%', '%25').replaceAll(':', '%
  * instance of the app. Add it before the modules that define jobs.
  *
  * BullMQ opens its own Redis connections (it needs blocking ones), so it does not share the
- * `redis()` cache plugin's. With `process: false` the app adds jobs and runs none of them, so a
+ * `redis()` cache plugin's. While Redis is away `queue.add` fails after `timeout` (2 seconds)
+ * instead of holding the request; the workers wait and carry on when it is back. With `process: false` the app adds jobs and runs none of them, so a
  * separate worker app (with the same jobs and `process` left on) does the work. A job's `key` is
  * its id: while a job with that key exists (waiting, delayed
  * or running) another `queue.add` with the same key is ignored, and `queue.cancel(key)` removes it.
@@ -62,6 +72,7 @@ export const bullmq = definePlugin({
     prefix: t.String({ default: 'bull', minLength: 1 }),
     concurrency: t.Number({ default: 5, minimum: 1 }),
     process: t.Boolean({ default: true }),
+    timeout: t.Number({ default: 2000, minimum: 10 }),
   }),
   env: { REDIS_URL: t.Optional(t.String({ minLength: 1 })) },
   setup: ({ provide, options, env, logger, app }) => {
@@ -74,8 +85,37 @@ export const bullmq = definePlugin({
     // BullMQ's workers block on Redis, so commands must wait instead of failing after a few retries
     const connection = new IORedis(url, { maxRetriesPerRequest: null, lazyConnect: true })
     connection.on('error', (error) => logger.error('bullmq redis error', { err: error }))
-    const state: Booted = { connection, queues: new Map(), workers: [] }
+    // Jobs are added on a connection of their own, which fails instead of queueing commands: a
+    // request must not hang while Redis is away, and a command kept for later would add the job a
+    // second time, after the caller (or the outbox) tried again (ADR-155).
+    const producer = new IORedis(url, {
+      lazyConnect: true,
+      enableOfflineQueue: false,
+      maxRetriesPerRequest: 0,
+      commandTimeout: options.timeout,
+      // a connection that stopped answering is dropped and made again
+      socketTimeout: options.timeout,
+    })
+    producer.on('error', () => {}) // reported by the queues that use it, below
+    const state: Booted = { producer, connection, queues: new Map(), workers: [] }
     booted.set(app, state)
+
+    /** Resolves when Redis can take a command; a short outage is waited out, up to `timeout`. */
+    const online = async () => {
+      if (producer.status === 'ready') return
+      if (producer.status === 'wait') producer.connect().catch(() => {})
+      await new Promise<void>((resolve, reject) => {
+        const onReady = () => {
+          clearTimeout(timer)
+          resolve()
+        }
+        const timer = setTimeout(() => {
+          producer.off('ready', onReady)
+          reject(new Error(`bullmq: Redis is not reachable (waited ${options.timeout} ms)`))
+        }, options.timeout)
+        producer.once('ready', onReady)
+      })
+    }
 
     const queueFor = (job: string): BullQueue => {
       if (job.includes(':')) {
@@ -83,7 +123,7 @@ export const bullmq = definePlugin({
       }
       let queue = state.queues.get(job)
       if (!queue) {
-        queue = new BullQueue(job, { connection, prefix: options.prefix })
+        queue = new BullQueue(job, { connection: producer, prefix: options.prefix })
         queue.on('error', (error) => logger.error('bullmq queue error', { err: error }))
         state.queues.set(job, queue)
       }
@@ -100,8 +140,10 @@ export const bullmq = definePlugin({
 
     provide(Queue, {
       async add(job, payload, { at, key, delay, retry } = {}) {
+        const queue = queueFor(job)
+        await online()
         const wait = at ? Math.max(0, at.getTime() - Date.now()) : delay ? delay * 1000 : 0
-        await queueFor(job).add(job, { payload } satisfies Stored, {
+        await queue.add(job, { payload } satisfies Stored, {
           ...backoffOf(retry),
           ...(wait > 0 && { delay: wait }),
           ...(key !== undefined && { jobId: idOf(key) }),
@@ -136,7 +178,9 @@ export const bullmq = definePlugin({
         await worker.waitUntilReady()
       },
       async schedule(job, cron, { timezone } = {}) {
-        await queueFor(job).upsertJobScheduler(
+        const queue = queueFor(job)
+        await online()
+        await queue.upsertJobScheduler(
           `cron:${job}`,
           { pattern: cron, ...(timezone && { tz: timezone }) },
           { name: job, data: { payload: undefined } satisfies Stored },
@@ -144,7 +188,9 @@ export const bullmq = definePlugin({
       },
       // read by /metrics on every scrape (ADR-132): one round trip to Redis per job name
       async depth(job) {
-        const counts = await queueFor(job).getJobCounts(
+        const queue = queueFor(job)
+        await online()
+        const counts = await queue.getJobCounts(
           'wait',
           'prioritized',
           'delayed',
@@ -159,6 +205,7 @@ export const bullmq = definePlugin({
         }
       },
       async cancel(key) {
+        await online()
         // every instance defines the same jobs, so the queues this process knows are all of them
         for (const queue of state.queues.values()) {
           const found = await queue.getJob(idOf(key))
@@ -171,10 +218,11 @@ export const bullmq = definePlugin({
     })
   },
   onStart: async ({ app }) => {
-    await booted.get(app)?.connection.connect()
+    const state = booted.get(app)
+    await Promise.all([state?.producer.connect(), state?.connection.connect()])
   },
   health: async ({ app }) => {
-    const answer = await booted.get(app)?.connection.ping()
+    const answer = await booted.get(app)?.producer.ping()
     return answer === 'PONG'
   },
   onStop: async ({ app }) => {
@@ -182,6 +230,7 @@ export const bullmq = definePlugin({
     if (!state) return
     await Promise.all(state.workers.map((w) => w.close()))
     await Promise.all([...state.queues.values()].map((q) => q.close()))
+    state.producer.disconnect()
     state.connection.disconnect()
   },
 })
