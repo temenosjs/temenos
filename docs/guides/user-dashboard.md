@@ -34,12 +34,31 @@ The command writes to the database in `DATABASE_URL`, so run it once for each en
 bunx tmn dev
 ```
 
-Go to `http://localhost:3000/admin/users` and sign in. The dashboard has its own sign-in page with
-the methods your config has: password, username, two-factor codes and social providers. If you are
-already signed in to the app in that browser, you are in.
+Go to `http://localhost:3000/admin/users` and sign in. If you are already signed in to the app in
+that browser, you are in.
 
-![The sign-in page of the dashboard, with a password form and buttons for Google and GitHub](/guides/user-dashboard/sign-in-light.png){.light-only .screenshot}
-![The sign-in page of the dashboard, with a password form and buttons for Google and GitHub](/guides/user-dashboard/sign-in-dark.png){.dark-only .screenshot}
+![The sign-in page of the dashboard: a password form, then buttons for a passkey, a code by mail, Google and GitHub](/guides/user-dashboard/sign-in-light.png){.light-only .screenshot}
+![The sign-in page of the dashboard: a password form, then buttons for a passkey, a code by mail, Google and GitHub](/guides/user-dashboard/sign-in-dark.png){.dark-only .screenshot}
+
+## The sign-in page
+
+It offers what your Better Auth config has, and nothing else:
+
+| In `auth.ts` | On the page |
+|---|---|
+| `emailAndPassword`, `username()` | The password form |
+| `emailAndPassword.sendResetPassword` | "Forgot password?", which mails a link to a page for choosing a new one |
+| `socialProviders` | A button for each |
+| `emailOTP()` or `magicLink()` | A code or a link by mail |
+| `passkey()` from `@better-auth/passkey` | A passkey button. Browsers allow passkeys on https and on `localhost` |
+| `twoFactor()` | The code from an authenticator app, a code by mail if `otpOptions.sendOTP` is set, or a backup code |
+| `emailAndPassword.requireEmailVerification` | Someone with an unverified address can ask for the mail again |
+
+With `twoFactor()`, a person can skip the second step on their device for as long as
+`trustDeviceMaxAge` says, 30 days unless you change it.
+
+The link in "Send password reset mail" on a user ends on the same page. Use the `url` your
+`sendResetPassword` gets, or make your own address from its `token`.
 
 ## Work with the list
 
@@ -66,12 +85,12 @@ in `src/auth/auth.ts` shows up on the page:
 | In `auth.ts` | On the page |
 |---|---|
 | `user.additionalFields` | An input of the right kind for each field, a column and, for choices and yes/no, a filter |
-| `emailAndPassword`, `socialProviders`, `username()`, `twoFactor()` | The sign-in methods, on the sign-in page and on each user |
+| `emailAndPassword`, `socialProviders`, `username()`, `twoFactor()` | The sign-in methods, on [the sign-in page](#the-sign-in-page), on each user and, with how many people use them, on the page Authentication |
 | `emailAndPassword.sendResetPassword`, `emailVerification` | "Send password reset mail" and "Send verification mail" |
 | `admin()` | Add user, ban, set a password, sign in as a user, and its own access control |
 | `organization()` | An Organizations page, and each user's memberships and invitations |
 | Tables of other Better Auth plugins that belong to a user | A tab on the user |
-| All of it | The pages Authentication, Permissions and User fields, which show what is on |
+| All of it | The pages Authentication, Permissions and User fields, which show what is on and the settings for sign-up, passwords and sessions |
 
 A field with `returned: false`, password hashes, tokens and other secrets never reach the browser.
 

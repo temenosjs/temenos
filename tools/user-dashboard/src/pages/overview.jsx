@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Avatar, Bar, Empty, Failed, Skeleton } from '../components/pieces'
+import { MethodMark } from '../components/provider'
 import { at, useApi } from '../lib/api'
 import { count, plural, When } from '../lib/words'
 
@@ -146,7 +147,10 @@ export function Overview() {
               <ul className="methods">
                 {data.methods.map((m) => (
                   <li key={m.id}>
-                    <span>{m.name}</span>
+                    <span>
+                      <MethodMark id={m.id} name={m.name} />
+                      {m.name}
+                    </span>
                     <b>{count(m.count)}</b>
                     <i>
                       <i style={{ width: `${(m.count / most) * 100}%` }} />

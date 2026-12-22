@@ -7,7 +7,7 @@ export const DropdownMenu = DropdownMenuPrimitive.Root
 export const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger
 
 const item =
-  "relative flex min-h-8 cursor-pointer select-none items-center gap-2.5 rounded-md px-2.5 text-[13px] outline-none data-[disabled]:pointer-events-none data-[highlighted]:bg-accent data-[disabled]:opacity-50 max-md:min-h-10 [&_svg:not([class*='size-'])]:size-[15px] [&_svg]:shrink-0"
+  "relative flex min-h-8 cursor-pointer select-none items-center gap-2.5 rounded-md px-2.5 text-[13px] leading-5 outline-none data-[disabled]:pointer-events-none data-[highlighted]:bg-accent data-[disabled]:opacity-50 max-md:min-h-10 [&_svg:not([class*='size-'])]:size-4 [&_svg]:shrink-0"
 
 export const DropdownMenuContent = ({
   className,
@@ -58,7 +58,7 @@ export const DropdownMenuCheckboxItem = ({
     className={cn(item, className)}
     {...props}
   >
-    <span className="grid size-[15px] shrink-0 place-items-center rounded-[4px] border border-input bg-background text-primary-foreground in-data-[state=checked]:border-primary in-data-[state=checked]:bg-primary">
+    <span className="grid size-4 shrink-0 place-items-center rounded-[4px] border border-input bg-background text-primary-foreground in-data-[state=checked]:border-primary in-data-[state=checked]:bg-primary">
       <DropdownMenuPrimitive.ItemIndicator>
         <CheckIcon className="size-3" strokeWidth={3} />
       </DropdownMenuPrimitive.ItemIndicator>

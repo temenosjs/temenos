@@ -11,7 +11,7 @@ import {
 } from './access'
 import { asset, page } from './assets'
 import { type AuthContext, pluginOf, type Row } from './context'
-import { roleRules, signInMethods, userFields } from './describe'
+import { authRules, roleRules, signInMethods, userFields } from './describe'
 import type { DashboardUser, UserDashboardOptions } from './options'
 import * as store from './store'
 
@@ -129,6 +129,7 @@ export function dashboardRoutes({ auth, authPrefix, options, logger }: Dashboard
           },
           minPasswordLength: context.options.emailAndPassword?.minPasswordLength ?? 8,
           plugins: (context.options.plugins ?? []).map((plugin) => plugin.id),
+          rules: authRules(context),
           userData: Object.keys(options.userData ?? {}),
         })
       },
@@ -316,7 +317,13 @@ export function dashboardRoutes({ auth, authPrefix, options, logger }: Dashboard
             await store.callApi(
               auth,
               params.action === 'reset-mail' ? 'requestPasswordReset' : 'sendVerificationEmail',
-              { body: { email } },
+              {
+                body: {
+                  email,
+                  // without an address to go to, the link in the mail ends on an error page
+                  ...(params.action === 'reset-mail' && { redirectTo: `${prefix}?reset` }),
+                },
+              },
             )
           }
         }

@@ -157,10 +157,28 @@ export interface SignInView {
   emailOtp: boolean
   magicLink: boolean
   passkey: boolean
+  /** The app mails a link to choose a new password. */
+  passwordReset: boolean
+  /** The app mails the link that verifies an address. */
+  verificationMail: boolean
+  minPasswordLength: number
+  /** How many digits each code has. */
+  digits: { mail: number; app: number; secondMail: number }
+  /** For how many days a device can skip the second step. */
+  trustDays: number
 }
+
+const DAY_SECONDS = 86_400
+const positive = (value: unknown, usual: number): number =>
+  typeof value === 'number' && value > 0 ? value : usual
 
 export function signInMethods(context: AuthContext): SignInView {
   const password = context.options.emailAndPassword?.enabled === true
+  const second = (pluginOf(context, 'two-factor')?.options ?? {}) as {
+    totpOptions?: { digits?: number }
+    otpOptions?: { digits?: number }
+    trustDeviceMaxAge?: number
+  }
   return {
     password,
     username: password && pluginOf(context, 'username') !== undefined,
@@ -168,6 +186,37 @@ export function signInMethods(context: AuthContext): SignInView {
     emailOtp: pluginOf(context, 'email-otp') !== undefined,
     magicLink: pluginOf(context, 'magic-link') !== undefined,
     passkey: pluginOf(context, 'passkey') !== undefined,
+    passwordReset: password && Boolean(context.options.emailAndPassword?.sendResetPassword),
+    verificationMail: Boolean(context.options.emailVerification?.sendVerificationEmail),
+    minPasswordLength: context.options.emailAndPassword?.minPasswordLength ?? 8,
+    digits: {
+      mail: positive(pluginOf(context, 'email-otp')?.options?.otpLength, 6),
+      app: positive(second.totpOptions?.digits, 6),
+      secondMail: positive(second.otpOptions?.digits, 6),
+    },
+    trustDays: Math.max(
+      1,
+      Math.round(positive(second.trustDeviceMaxAge, 30 * DAY_SECONDS) / DAY_SECONDS),
+    ),
+  }
+}
+
+export interface AuthRules {
+  /** Anyone can make an account with a password; null without passwords. */
+  signUp: boolean | null
+  /** Signing in with a password needs a verified address; null without passwords. */
+  verifiedOnly: boolean | null
+  /** Seconds a session lasts without a visit. */
+  sessionSeconds: number
+}
+
+/** What the configuration says about accounts and sessions, with Better Auth's own defaults. */
+export function authRules(context: AuthContext): AuthRules {
+  const { emailAndPassword: password, session } = context.options
+  return {
+    signUp: password?.enabled ? password.disableSignUp !== true : null,
+    verifiedOnly: password?.enabled ? password.requireEmailVerification === true : null,
+    sessionSeconds: positive(session?.expiresIn, 7 * DAY_SECONDS),
   }
 }
 

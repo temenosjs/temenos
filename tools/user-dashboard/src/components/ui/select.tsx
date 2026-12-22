@@ -15,7 +15,7 @@ export const SelectTrigger = ({
   <SelectPrimitive.Trigger
     data-slot="select-trigger"
     className={cn(
-      'flex h-[34px] w-full cursor-pointer items-center justify-between gap-2 whitespace-nowrap rounded-md border border-input bg-background px-2.5 text-[13px] text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:bg-accent disabled:text-muted-foreground data-[placeholder]:text-muted-foreground max-md:text-base [&>span]:truncate',
+      'flex h-[34px] w-full cursor-pointer items-center justify-between gap-2 whitespace-nowrap rounded-md border border-input bg-background px-2.5 text-[13px] leading-5 text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:bg-accent disabled:text-muted-foreground data-[placeholder]:text-muted-foreground max-md:text-base [&>span]:truncate',
       className,
     )}
     {...props}
@@ -59,7 +59,7 @@ export const SelectItem = ({
   <SelectPrimitive.Item
     data-slot="select-item"
     className={cn(
-      'flex min-h-8 cursor-pointer select-none items-center justify-between gap-3 rounded-md px-2.5 text-[13px] outline-none data-[disabled]:pointer-events-none data-[highlighted]:bg-accent data-[disabled]:opacity-50',
+      'flex min-h-8 cursor-pointer select-none items-center justify-between gap-3 rounded-md px-2.5 text-[13px] leading-5 outline-none data-[disabled]:pointer-events-none data-[highlighted]:bg-accent data-[disabled]:opacity-50',
       className,
     )}
     {...props}
