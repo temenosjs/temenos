@@ -1,5 +1,6 @@
 export { memoryFlags } from '../flags'
 export { resetMetrics } from '../metrics'
+export { memoryNotificationStore } from '../notifications/memory'
 export { memorySagaStore } from '../sagas/memory'
 export { withEnv } from './env'
 export { type FakeAi, type FakeAiReply, fakeAi } from './fake-ai'
@@ -13,6 +14,7 @@ export {
 export type {
   FakeCache,
   FakeMail,
+  FakePush,
   FakeQueue,
   FakeSms,
   FakeStorage,

@@ -12,6 +12,9 @@ import {
   routes,
   t,
 } from 'temenos'
+import { adminCommand } from './dashboard/command'
+import type { UserDashboardOptions } from './dashboard/options'
+import { checkDashboard, dashboardRoutes } from './dashboard/routes'
 
 /** What this plugin needs from a Better Auth instance. */
 export interface BetterAuthInstance {
@@ -154,6 +157,9 @@ async function accountOf({ body, request }: RateLimitRequest): Promise<string | 
  * Roles: Better Auth's admin plugin puts `role` on the user, and Temenos reads it. Only implement
  * the contract's `roles()` yourself if yours live somewhere else.
  *
+ * `dashboard: true` serves a page at `/admin/users` where users with the role `admin` manage users.
+ * It follows the instance's configuration: its fields, sign-in methods and plugins.
+ *
  * @example
  * // src/auth/auth.ts
  * import { betterAuth as createAuth } from 'better-auth'
@@ -165,9 +171,15 @@ async function accountOf({ body, request }: RateLimitRequest): Promise<string | 
  */
 export function betterAuth(
   auth: BetterAuthInstance,
-  options: { prefix?: string; rateLimit?: false | AuthRateLimit } = {},
+  options: {
+    prefix?: string
+    rateLimit?: false | AuthRateLimit
+    dashboard?: boolean | UserDashboardOptions
+  } = {},
 ) {
-  const { rateLimit, ...rest } = options
+  const { rateLimit, dashboard: dashboardOption, ...rest } = options
+  // off unless asked for: it shows personal data
+  const dashboard = dashboardOption === true ? {} : dashboardOption || undefined
   const limits: RateLimitOptions[] | false =
     rateLimit === false
       ? false
@@ -214,7 +226,16 @@ export function betterAuth(
       const all = new Elysia({ prefix: resolved.prefix }).all('/*', serve, {
         detail: { hide: true },
       })
-      if (limits === false) return all
+      const users =
+        dashboard &&
+        dashboardRoutes({
+          auth,
+          authPrefix: resolved.prefix.replace(/\/+$/, ''),
+          options: dashboard,
+          logger: () => logger,
+        })
+      if (limits === false)
+        return users ? (new Elysia().use(users).use(all) as unknown as typeof all) : all
       // the routes that check a password or send mail get tighter budgets, per address and per
       // account, in place of the app's default (ADR-152). Public: they are the login.
       let guarded = routes(resolved.prefix, { public: true })
@@ -224,7 +245,8 @@ export function betterAuth(
           rateLimit: limits,
         }) as unknown as typeof guarded
       // typed as the catch-all: the guarded routes add nothing a client calls through the type
-      return new Elysia().use(guarded).use(all) as unknown as typeof all
+      const served = new Elysia().use(guarded).use(all)
+      return (users ? served.use(users) : served) as unknown as typeof all
     },
     openapi: (resolved) => authReference(auth, resolved.prefix),
     setup: ({ provide, logger: pluginLogger }) => {
@@ -239,5 +261,7 @@ export function betterAuth(
         cookieBased: true,
       })
     },
+    commands: [adminCommand(auth)],
+    ...(dashboard && { onStart: () => checkDashboard(auth, dashboard) }),
   })(rest)
 }

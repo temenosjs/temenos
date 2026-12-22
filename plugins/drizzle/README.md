@@ -20,7 +20,7 @@ bun add @temenosjs/drizzle drizzle-orm
 ## Other databases
 
 `@temenosjs/drizzle/mysql` (and `/mysql/columns`) is the same plugin for MySQL 8+ and MariaDB 10.6+:
-`drizzle`, `outboxTable`, `inboxTable`, `sagaTable`, `filesTable`, `auditTable`, the column helpers, and the same `resource()`, `paginate()`
+`drizzle`, `outboxTable`, `inboxTable`, `sagaTable`, `filesTable`, `auditTable`, `notificationTables`, the column helpers, and the same `resource()`, `paginate()`
 and test helpers. See the [database guide](https://temenosjs.github.io/temenos/guides/database).
 
 `@temenosjs/drizzle/sqlite` (and `/sqlite/columns`) does the same for SQLite: `bun:sqlite` and libsql / Turso.
@@ -38,6 +38,7 @@ and the tables the framework keeps its own rows in, each made by a function of t
 | `sagas` | `sagaTable()` | saga state, so a saga resumes after a crash ([sagas](https://temenosjs.github.io/temenos/guides/microservices#sagas)) |
 | `audit` | `auditTable()` | who changed what, when and from where ([audit log](https://temenosjs.github.io/temenos/guides/audit-log)) |
 | `files` | `filesTable()` | metadata of stored files |
+| `notifications` | `notificationTables()` (three tables; pass your whole schema) | what people were sent, their settings and push devices ([notifications](https://temenosjs.github.io/temenos/guides/notifications)) |
 
 ## Usage
 

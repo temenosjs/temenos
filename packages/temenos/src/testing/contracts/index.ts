@@ -31,6 +31,10 @@ import type {
   FlagsProvider,
   ImplementationOf,
   MailProvider,
+  NotificationRecord,
+  NotificationStore,
+  PushDevice,
+  PushProvider,
   QueueProvider,
   SagaRecord,
   SagaStore,
@@ -1439,6 +1443,222 @@ export function auditStoreContract(
       }, true)
       expect(await find(undefined, kept)).toHaveLength(1)
       expect(await find(undefined, dropped)).toHaveLength(0)
+    })
+  })
+}
+
+/** What `notificationStoreContract` needs: a store, and a way to run work in a transaction. */
+export interface NotificationStoreHarness {
+  /** The store under test, empty or holding only other tests' rows. */
+  readonly store: NotificationStore
+  /**
+   * Runs `fn` in a database transaction with its handle, and rolls it back when `rollback` is
+   * true (resolving normally). Leave it out for a store that has no transactions.
+   */
+  transaction?(fn: (tx: unknown) => Promise<void>, rollback: boolean): Promise<void>
+}
+
+/**
+ * Notification store (`DatabaseProvider.notifications`): records come back as stored, a key is
+ * stored once per user, tenants stay apart, and preferences and devices replace earlier ones.
+ */
+export function notificationStoreContract(
+  name: string,
+  setup: () => Promise<NotificationStoreHarness> | NotificationStoreHarness,
+) {
+  describe(`NotificationStore contract: ${name}`, () => {
+    let harness: NotificationStoreHarness | undefined
+    beforeAll(async () => {
+      harness = await setup()
+    })
+    const store = () => (harness as NotificationStoreHarness).store
+    const someone = () => `user-${crypto.randomUUID()}`
+    const record = (
+      userId: string,
+      more: Partial<NotificationRecord> = {},
+    ): NotificationRecord => ({
+      id: Bun.randomUUIDv7(),
+      userId,
+      tenantId: null,
+      type: 'loan-due',
+      title: '"Dune" is due',
+      body: null,
+      url: null,
+      data: {},
+      inApp: true,
+      dedupeKey: null,
+      readAt: null,
+      createdAt: new Date(),
+      ...more,
+    })
+    const mine = (userId: string, tenantId: string | null = null) => ({ userId, tenantId })
+
+    it('gives a record back unchanged, newest first, page by page', async () => {
+      const userId = someone()
+      const full = record(userId, {
+        body: "Return it by 5 Jan.\nIt's late 📚",
+        url: '/loans/1?a=b',
+        data: { loanId: 1, tags: ['x'], note: null },
+        readAt: new Date(1_800_000_000_123),
+        dedupeKey: 'k',
+      })
+      const rest = [record(userId), record(userId)]
+      expect(await store().insert(undefined, [full, ...rest])).toHaveLength(3)
+      const all = await store().list(undefined, { ...mine(userId), limit: 10 })
+      expect(all.map((r) => r.id)).toEqual([rest[1]?.id, rest[0]?.id, full.id] as string[])
+      expect(all[2]).toEqual(full)
+      const page = await store().list(undefined, { ...mine(userId), limit: 1 })
+      const next = await store().list(undefined, {
+        ...mine(userId),
+        limit: 1,
+        before: page[0]?.id as string,
+      })
+      expect(next[0]?.id).toBe(rest[0]?.id as string)
+      expect(
+        await store().list(undefined, { ...mine(userId), unread: true, limit: 10 }),
+      ).toHaveLength(2)
+    })
+
+    it('stores a key once per user, and resolves only the ids it stored', async () => {
+      const [ada, ravi] = [someone(), someone()]
+      const first = record(ada, { dedupeKey: 'due:1' })
+      expect(await store().insert(undefined, [first])).toEqual([first.id])
+      const again = record(ada, { dedupeKey: 'due:1' })
+      const other = record(ravi, { dedupeKey: 'due:1' })
+      const none = record(ada)
+      const stored = await store().insert(undefined, [again, other, none])
+      expect(stored.sort()).toEqual([other.id, none.id].sort())
+    })
+
+    it('counts, marks read and removes only what the owner sees', async () => {
+      const [ada, ravi] = [someone(), someone()]
+      const rows = [record(ada), record(ada), record(ada, { inApp: false }), record(ravi)]
+      await store().insert(undefined, rows)
+      const ids = rows.map((r) => r.id)
+      expect(await store().unread(undefined, mine(ada))).toBe(2)
+      const at = new Date()
+      expect(await store().markRead(undefined, { ...mine(ada), ids: ids.slice(0, 1), at })).toBe(1)
+      expect(await store().markRead(undefined, { ...mine(ada), at })).toBe(1)
+      expect(await store().markRead(undefined, { ...mine(ada), at })).toBe(0)
+      expect(await store().unread(undefined, mine(ravi))).toBe(1)
+      expect(await store().remove(undefined, { ...mine(ada), id: ids[3] as string })).toBe(false)
+      expect(await store().remove(undefined, { ...mine(ada), id: ids[0] as string })).toBe(true)
+      expect(await store().list(undefined, { ...mine(ada), limit: 10 })).toHaveLength(1)
+    })
+
+    it('shows a tenant its own notifications and those of no tenant', async () => {
+      const userId = someone()
+      const [north, south, none] = [
+        record(userId, { tenantId: 'north' }),
+        record(userId, { tenantId: 'south' }),
+        record(userId),
+      ]
+      await store().insert(undefined, [north, south, none])
+      const seen = async (tenantId: string | null) =>
+        (await store().list(undefined, { ...mine(userId, tenantId), limit: 10 })).map((r) => r.id)
+      expect(await seen('north')).toEqual([none.id, north.id])
+      expect(await seen(null)).toEqual([none.id])
+      expect(await store().remove(undefined, { ...mine(userId, 'north'), id: south.id })).toBe(
+        false,
+      )
+    })
+
+    it('prunes what is older', async () => {
+      const userId = someone()
+      const old = record(userId, { createdAt: new Date(Date.now() - 400 * 86_400_000) })
+      const recent = record(userId)
+      await store().insert(undefined, [old, recent])
+      expect(await store().prune(new Date(Date.now() - 300 * 86_400_000))).toBeGreaterThan(0)
+      const left = await store().list(undefined, { ...mine(userId), limit: 10 })
+      expect(left.map((r) => r.id)).toEqual([recent.id])
+    })
+
+    it('keeps the latest choice of a preference', async () => {
+      const [ada, ravi] = [someone(), someone()]
+      const choice = { userId: ada, category: 'loans', channel: 'email' as const }
+      await store().setPreference(undefined, { ...choice, enabled: false })
+      await store().setPreference(undefined, { ...choice, enabled: true })
+      await store().setPreference(undefined, { ...choice, userId: ravi, enabled: false })
+      const found = await store().preferences(undefined, [ada, ravi])
+      expect(found).toHaveLength(2)
+      expect(found).toContainEqual({ ...choice, enabled: true })
+      expect(found).toContainEqual({ ...choice, userId: ravi, enabled: false })
+    })
+
+    it('keeps one row per device, for whoever registered it last', async () => {
+      const [ada, ravi] = [someone(), someone()]
+      const device: PushDevice = {
+        id: crypto.randomUUID(),
+        userId: ada,
+        platform: 'web',
+        token: 'https://push.example/1',
+        keys: { p256dh: 'p', auth: 'a' },
+        updatedAt: new Date(1_800_000_000_000),
+      }
+      const phone: PushDevice = {
+        ...device,
+        id: crypto.randomUUID(),
+        platform: 'ios',
+        token: 'token',
+        keys: null,
+        updatedAt: new Date(1_800_000_001_000),
+      }
+      await store().saveDevice(undefined, device)
+      await store().saveDevice(undefined, phone)
+      expect(await store().devices(undefined, [ada, ravi])).toEqual([phone, device])
+      await store().saveDevice(undefined, { ...device, userId: ravi })
+      expect(await store().devices(undefined, [ada])).toEqual([phone])
+      expect(await store().removeDevice(undefined, { userId: ada, id: device.id })).toBe(false)
+      expect(await store().removeDevice(undefined, { userId: ravi, id: device.id })).toBe(true)
+      expect(await store().devices(undefined, [ravi])).toEqual([])
+    })
+
+    it('writes with a transaction handle commit and roll back with it', async () => {
+      const transaction = harness?.transaction
+      if (!transaction) return
+      const userId = someone()
+      const insert = (tx: unknown) =>
+        store()
+          .insert(tx, [record(userId)])
+          .then(() => undefined)
+      await transaction(insert, true)
+      expect(await store().unread(undefined, mine(userId))).toBe(0)
+      await transaction(insert, false)
+      expect(await store().unread(undefined, mine(userId))).toBe(1)
+    })
+  })
+}
+
+/** Push: a message goes out to a phone or a browser, and a failure is thrown. */
+export function pushContract(
+  name: string,
+  setup: () =>
+    | Promise<SendHarness<PushProvider> & { device: PushDevice }>
+    | (SendHarness<PushProvider> & { device: PushDevice }),
+) {
+  suite('Push', name, setup, (h) => {
+    const device = () => (h() as unknown as { device: PushDevice }).device
+    const message = { title: '"Dune" is due', body: 'Return it by 5 Jan.', url: '/loans/1' }
+
+    it('accepts its own kind of device', () => {
+      expect(h().provider.accepts?.(device()) ?? true).toBe(true)
+    })
+
+    it('sends a message and answers with nothing or an id', async () => {
+      const result = await h().provider.send(device(), { ...message, tag: 't', data: { a: 'b' } })
+      if (result !== undefined) expect(['string', 'undefined']).toContain(typeof result.id)
+      expect(result?.gone ?? false).toBe(false)
+    })
+
+    it('sends a title alone', async () => {
+      await h().provider.send(device(), { title: 'Hello' })
+    })
+
+    it('throws when the delivery fails', async () => {
+      const { provider, failNext } = h()
+      if (!failNext) return
+      await failNext()
+      await expect(provider.send(device(), message)).rejects.toBeDefined()
     })
   })
 }

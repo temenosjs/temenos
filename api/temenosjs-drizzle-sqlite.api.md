@@ -356,6 +356,7 @@ export interface DrizzleOptions {
     audit?: AuditTable;
     files?: FilesTable;
     inbox?: InboxTable;
+    notifications?: NotificationTables;
     outbox?: OutboxTable;
     sagas?: SagaTable;
 }
@@ -658,6 +659,458 @@ export interface ListQueryValues {
     // (undocumented)
     to?: Date | undefined;
 }
+
+// Warning: (ae-forgotten-export) The symbol "NotificationTableSet" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Tables" needs to be exported by the entry point index.d.ts
+//
+// @public
+export type NotificationTables = NotificationTableSet<Tables['notifications'], Tables['notificationPreferences'], Tables['pushDevices']>;
+
+// @public
+export function notificationTables(): {
+    notifications: SQLiteTableWithColumns<    {
+    name: "notifications";
+    schema: undefined;
+    columns: {
+    id: SQLiteColumn<    {
+    name: "id";
+    tableName: "notifications";
+    dataType: "string";
+    columnType: "SQLiteText";
+    data: string;
+    driverParam: string;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: true;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {
+    length: number | undefined;
+    }>;
+    userId: SQLiteColumn<    {
+    name: "user_id";
+    tableName: "notifications";
+    dataType: "string";
+    columnType: "SQLiteText";
+    data: string;
+    driverParam: string;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {
+    length: number | undefined;
+    }>;
+    tenantId: SQLiteColumn<    {
+    name: "tenant_id";
+    tableName: "notifications";
+    dataType: "string";
+    columnType: "SQLiteText";
+    data: string;
+    driverParam: string;
+    notNull: false;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {
+    length: number | undefined;
+    }>;
+    type: SQLiteColumn<    {
+    name: "type";
+    tableName: "notifications";
+    dataType: "string";
+    columnType: "SQLiteText";
+    data: string;
+    driverParam: string;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {
+    length: number | undefined;
+    }>;
+    title: SQLiteColumn<    {
+    name: "title";
+    tableName: "notifications";
+    dataType: "string";
+    columnType: "SQLiteText";
+    data: string;
+    driverParam: string;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {
+    length: number | undefined;
+    }>;
+    body: SQLiteColumn<    {
+    name: "body";
+    tableName: "notifications";
+    dataType: "string";
+    columnType: "SQLiteText";
+    data: string;
+    driverParam: string;
+    notNull: false;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {
+    length: number | undefined;
+    }>;
+    url: SQLiteColumn<    {
+    name: "url";
+    tableName: "notifications";
+    dataType: "string";
+    columnType: "SQLiteText";
+    data: string;
+    driverParam: string;
+    notNull: false;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {
+    length: number | undefined;
+    }>;
+    data: SQLiteColumn<    {
+    name: "data";
+    tableName: "notifications";
+    dataType: "json";
+    columnType: "SQLiteTextJson";
+    data: unknown;
+    driverParam: string;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: undefined;
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    inApp: SQLiteColumn<    {
+    name: "in_app";
+    tableName: "notifications";
+    dataType: "boolean";
+    columnType: "SQLiteBoolean";
+    data: boolean;
+    driverParam: number;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: undefined;
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    dedupeKey: SQLiteColumn<    {
+    name: "dedupe_key";
+    tableName: "notifications";
+    dataType: "string";
+    columnType: "SQLiteText";
+    data: string;
+    driverParam: string;
+    notNull: false;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {
+    length: number | undefined;
+    }>;
+    readAt: SQLiteColumn<    {
+    name: string;
+    tableName: "notifications";
+    dataType: "date";
+    columnType: "SQLiteTimestamp";
+    data: Date;
+    driverParam: number;
+    notNull: false;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: undefined;
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    createdAt: SQLiteColumn<    {
+    name: string;
+    tableName: "notifications";
+    dataType: "date";
+    columnType: "SQLiteTimestamp";
+    data: Date;
+    driverParam: number;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: undefined;
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    };
+    dialect: 'sqlite';
+    }>;
+    notificationPreferences: SQLiteTableWithColumns<    {
+    name: "notification_preferences";
+    schema: undefined;
+    columns: {
+    userId: SQLiteColumn<    {
+    name: "user_id";
+    tableName: "notification_preferences";
+    dataType: "string";
+    columnType: "SQLiteText";
+    data: string;
+    driverParam: string;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {
+    length: number | undefined;
+    }>;
+    category: SQLiteColumn<    {
+    name: "category";
+    tableName: "notification_preferences";
+    dataType: "string";
+    columnType: "SQLiteText";
+    data: string;
+    driverParam: string;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {
+    length: number | undefined;
+    }>;
+    channel: SQLiteColumn<    {
+    name: "channel";
+    tableName: "notification_preferences";
+    dataType: "string";
+    columnType: "SQLiteText";
+    data: string;
+    driverParam: string;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {
+    length: number | undefined;
+    }>;
+    enabled: SQLiteColumn<    {
+    name: "enabled";
+    tableName: "notification_preferences";
+    dataType: "boolean";
+    columnType: "SQLiteBoolean";
+    data: boolean;
+    driverParam: number;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: undefined;
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    updatedAt: SQLiteColumn<    {
+    name: string;
+    tableName: "notification_preferences";
+    dataType: "date";
+    columnType: "SQLiteTimestamp";
+    data: Date;
+    driverParam: number;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: undefined;
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    };
+    dialect: 'sqlite';
+    }>;
+    pushDevices: SQLiteTableWithColumns<    {
+    name: "push_devices";
+    schema: undefined;
+    columns: {
+    id: SQLiteColumn<    {
+    name: "id";
+    tableName: "push_devices";
+    dataType: "string";
+    columnType: "SQLiteText";
+    data: string;
+    driverParam: string;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: true;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {
+    length: number | undefined;
+    }>;
+    userId: SQLiteColumn<    {
+    name: "user_id";
+    tableName: "push_devices";
+    dataType: "string";
+    columnType: "SQLiteText";
+    data: string;
+    driverParam: string;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {
+    length: number | undefined;
+    }>;
+    platform: SQLiteColumn<    {
+    name: "platform";
+    tableName: "push_devices";
+    dataType: "string";
+    columnType: "SQLiteText";
+    data: string;
+    driverParam: string;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {
+    length: number | undefined;
+    }>;
+    token: SQLiteColumn<    {
+    name: "token";
+    tableName: "push_devices";
+    dataType: "string";
+    columnType: "SQLiteText";
+    data: string;
+    driverParam: string;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {
+    length: number | undefined;
+    }>;
+    subscriptionKeys: SQLiteColumn<    {
+    name: "subscription_keys";
+    tableName: "push_devices";
+    dataType: "json";
+    columnType: "SQLiteTextJson";
+    data: unknown;
+    driverParam: string;
+    notNull: false;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: undefined;
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    updatedAt: SQLiteColumn<    {
+    name: string;
+    tableName: "push_devices";
+    dataType: "date";
+    columnType: "SQLiteTimestamp";
+    data: Date;
+    driverParam: number;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: undefined;
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    };
+    dialect: 'sqlite';
+    }>;
+};
 
 // @public
 export type Operation = 'list' | 'view' | 'create' | 'update' | 'delete';

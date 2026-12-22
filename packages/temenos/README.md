@@ -119,6 +119,7 @@ one contract, so you can swap it for another provider of the same contract.
 | Cache | `@temenosjs/cloudflare-kv`, `@temenosjs/memcached`, `@temenosjs/redis` |
 | Mail | `@temenosjs/resend`, `@temenosjs/smtp` |
 | SMS | `@temenosjs/twilio`, `@temenosjs/msg91` |
+| Push notifications | `@temenosjs/web-push`, `@temenosjs/fcm` |
 | Storage | `@temenosjs/s3`, `@temenosjs/gcs`, `@temenosjs/azure-blob` |
 | Search | `@temenosjs/meilisearch`, `@temenosjs/typesense` |
 | Payments | `@temenosjs/stripe`, `@temenosjs/razorpay` |

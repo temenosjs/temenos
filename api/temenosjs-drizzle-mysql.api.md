@@ -340,6 +340,7 @@ export interface DrizzleOptions {
     audit?: AuditTable;
     files?: FilesTable;
     inbox?: InboxTable;
+    notifications?: NotificationTables;
     outbox?: OutboxTable;
     sagas?: SagaTable;
 }
@@ -630,6 +631,428 @@ export interface ListQueryValues {
     // (undocumented)
     to?: Date | undefined;
 }
+
+// Warning: (ae-forgotten-export) The symbol "NotificationTableSet" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Tables" needs to be exported by the entry point index.d.ts
+//
+// @public
+export type NotificationTables = NotificationTableSet<Tables['notifications'], Tables['notificationPreferences'], Tables['pushDevices']>;
+
+// @public
+export function notificationTables(): {
+    notifications: MySqlTableWithColumns<    {
+    name: "notifications";
+    schema: undefined;
+    columns: {
+    id: MySqlColumn<    {
+    name: "id";
+    tableName: "notifications";
+    dataType: "string";
+    columnType: "MySqlVarChar";
+    data: string;
+    driverParam: string | number;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: true;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    userId: MySqlColumn<    {
+    name: "user_id";
+    tableName: "notifications";
+    dataType: "string";
+    columnType: "MySqlVarChar";
+    data: string;
+    driverParam: string | number;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    tenantId: MySqlColumn<    {
+    name: "tenant_id";
+    tableName: "notifications";
+    dataType: "string";
+    columnType: "MySqlVarChar";
+    data: string;
+    driverParam: string | number;
+    notNull: false;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    type: MySqlColumn<    {
+    name: "type";
+    tableName: "notifications";
+    dataType: "string";
+    columnType: "MySqlVarChar";
+    data: string;
+    driverParam: string | number;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    title: MySqlColumn<    {
+    name: "title";
+    tableName: "notifications";
+    dataType: "string";
+    columnType: "MySqlText";
+    data: string;
+    driverParam: string;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    body: MySqlColumn<    {
+    name: "body";
+    tableName: "notifications";
+    dataType: "string";
+    columnType: "MySqlText";
+    data: string;
+    driverParam: string;
+    notNull: false;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    url: MySqlColumn<    {
+    name: "url";
+    tableName: "notifications";
+    dataType: "string";
+    columnType: "MySqlText";
+    data: string;
+    driverParam: string;
+    notNull: false;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    data: MySqlColumn<    {
+    name: "data";
+    tableName: "notifications";
+    dataType: "json";
+    columnType: "MySqlJson";
+    data: unknown;
+    driverParam: string;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: undefined;
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    inApp: MySqlColumn<    {
+    name: "in_app";
+    tableName: "notifications";
+    dataType: "boolean";
+    columnType: "MySqlBoolean";
+    data: boolean;
+    driverParam: number | boolean;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: undefined;
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    dedupeKey: MySqlColumn<    {
+    name: "dedupe_key";
+    tableName: "notifications";
+    dataType: "string";
+    columnType: "MySqlVarChar";
+    data: string;
+    driverParam: string | number;
+    notNull: false;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    readAt: MySqlColumn<    {
+    name: string;
+    tableName: "notifications";
+    dataType: "date";
+    columnType: "MySqlDateTime";
+    data: Date;
+    driverParam: string | number;
+    notNull: false;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: undefined;
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    createdAt: MySqlColumn<    {
+    name: string;
+    tableName: "notifications";
+    dataType: "date";
+    columnType: "MySqlDateTime";
+    data: Date;
+    driverParam: string | number;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: undefined;
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    };
+    dialect: 'mysql';
+    }>;
+    notificationPreferences: MySqlTableWithColumns<    {
+    name: "notification_preferences";
+    schema: undefined;
+    columns: {
+    userId: MySqlColumn<    {
+    name: "user_id";
+    tableName: "notification_preferences";
+    dataType: "string";
+    columnType: "MySqlVarChar";
+    data: string;
+    driverParam: string | number;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    category: MySqlColumn<    {
+    name: "category";
+    tableName: "notification_preferences";
+    dataType: "string";
+    columnType: "MySqlVarChar";
+    data: string;
+    driverParam: string | number;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    channel: MySqlColumn<    {
+    name: "channel";
+    tableName: "notification_preferences";
+    dataType: "string";
+    columnType: "MySqlVarChar";
+    data: string;
+    driverParam: string | number;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    enabled: MySqlColumn<    {
+    name: "enabled";
+    tableName: "notification_preferences";
+    dataType: "boolean";
+    columnType: "MySqlBoolean";
+    data: boolean;
+    driverParam: number | boolean;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: undefined;
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    updatedAt: MySqlColumn<    {
+    name: string;
+    tableName: "notification_preferences";
+    dataType: "date";
+    columnType: "MySqlDateTime";
+    data: Date;
+    driverParam: string | number;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: undefined;
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    };
+    dialect: 'mysql';
+    }>;
+    pushDevices: MySqlTableWithColumns<    {
+    name: "push_devices";
+    schema: undefined;
+    columns: {
+    id: MySqlColumn<    {
+    name: "id";
+    tableName: "push_devices";
+    dataType: "string";
+    columnType: "MySqlVarChar";
+    data: string;
+    driverParam: string | number;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: true;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    userId: MySqlColumn<    {
+    name: "user_id";
+    tableName: "push_devices";
+    dataType: "string";
+    columnType: "MySqlVarChar";
+    data: string;
+    driverParam: string | number;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    platform: MySqlColumn<    {
+    name: "platform";
+    tableName: "push_devices";
+    dataType: "string";
+    columnType: "MySqlVarChar";
+    data: string;
+    driverParam: string | number;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    token: MySqlColumn<    {
+    name: "token";
+    tableName: "push_devices";
+    dataType: "string";
+    columnType: "MySqlText";
+    data: string;
+    driverParam: string;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    subscriptionKeys: MySqlColumn<    {
+    name: "subscription_keys";
+    tableName: "push_devices";
+    dataType: "json";
+    columnType: "MySqlJson";
+    data: unknown;
+    driverParam: string;
+    notNull: false;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: undefined;
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    updatedAt: MySqlColumn<    {
+    name: string;
+    tableName: "push_devices";
+    dataType: "date";
+    columnType: "MySqlDateTime";
+    data: Date;
+    driverParam: string | number;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: undefined;
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    };
+    dialect: 'mysql';
+    }>;
+};
 
 // @public
 export type Operation = 'list' | 'view' | 'create' | 'update' | 'delete';

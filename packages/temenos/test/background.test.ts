@@ -1,17 +1,24 @@
 import { describe, expect, it } from 'bun:test'
 import {
+  Auth,
   Broker,
   background,
   createApp,
   cron,
+  defineNotification,
   definePlugin,
   job,
   type LogRecord,
   Mail,
   mail,
+  notifications,
+  notify,
+  Push,
   Queue,
   queue,
   runWithContext,
+  Sms,
+  t,
   tenantFromHeader,
 } from '../src'
 import type { BrokerMessage, OutboxStore } from '../src/plugins/contracts'
@@ -163,6 +170,56 @@ describe('background: jobs run from memory', () => {
       expect(JSON.stringify(listed)).toContain('Reset your password')
       expect(JSON.stringify(listed)).toContain('[HIDDEN]')
       await background.remove('mail-send', listed[0]?.id as string)
+    })
+  })
+
+  it('never shows the content of queued notifications, on any channel', async () => {
+    const refuse = async () => {
+      throw new Error('refused')
+    }
+    const broken = definePlugin({
+      name: 'broken-providers',
+      provides: [Mail, Sms, Push],
+      setup: ({ provide }) => {
+        provide(Mail, { send: refuse })
+        provide(Sms, { send: refuse })
+        provide(Push, { send: refuse })
+      },
+    })
+    const Code = defineNotification('sign-in-code', {
+      data: t.Object({ code: t.String() }),
+      title: 'Your sign-in code',
+      body: (d) => `It is ${d.code}`,
+      channels: { email: true, sms: 'code', push: (d) => ({ data: { code: d.code } }) },
+    })
+    const app = createApp(quiet)
+      .use(broken())
+      .use(notifications({ types: [Code] }))
+      .use(
+        definePlugin({
+          name: 'fake-login',
+          provides: Auth,
+          setup: ({ provide }) => provide(Auth, { getSession: () => ({ user: { id: 'ann' } }) }),
+        })(),
+      )
+    const registered = await app.handle(
+      new Request('http://localhost/notifications/devices', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ token: 'phone-1', platform: 'ios' }),
+      }),
+    )
+    expect(registered.status).toBe(201)
+    await runWithContext(app, async () => {
+      const ann = { id: 'ann', email: 'ann@example.com', phone: '+919876543210' }
+      await notify(ann, Code, { code: 's3cret' })
+      await until(async () => (await background.list({ state: 'delayed' })).length === 3)
+      const listed = JSON.stringify(await background.list({ state: 'delayed' }))
+      expect(listed).not.toContain('s3cret')
+      expect(listed).toContain('Your sign-in code')
+      for (const queued of await background.list({ state: 'delayed' })) {
+        await background.remove('notification-send', queued.id)
+      }
     })
   })
 

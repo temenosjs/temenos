@@ -9,6 +9,7 @@ import { DEPTH_TIMEOUT_MS, memoryDepth } from '../jobs/metrics'
 import { loggerSettingsOf } from '../logger/logger'
 import { redact, scrubSecrets } from '../logger/redact'
 import { MAIL_JOB } from '../mail'
+import { SEND_JOB as NOTIFY_JOB } from '../notifications/notify'
 import {
   type DeadLetter,
   type JobDepth,
@@ -112,9 +113,24 @@ function shown(registry: Registry, value: unknown, flagged: ReadonlySet<string>)
   return redact(value, { keys, paths: settings?.redact ?? [] })
 }
 
-/** Queued mail and SMS carry reset links and one-time codes: their content is never shown. */
+/** What a message says, by the channel it goes out on. */
+const CONTENT: Record<string, readonly string[]> = {
+  email: ['html', 'text'],
+  sms: ['variables'],
+  push: ['body', 'data'],
+}
+
+/** Queued messages carry reset links and one-time codes: their content is never shown. */
 function withoutContent(job: string, payload: unknown): unknown {
-  const fields = job === MAIL_JOB ? ['html', 'text'] : job === SMS_JOB ? ['variables'] : undefined
+  const channel =
+    job === MAIL_JOB
+      ? 'email'
+      : job === SMS_JOB
+        ? 'sms'
+        : job === NOTIFY_JOB
+          ? (payload as { channel?: string } | null)?.channel
+          : undefined
+  const fields = channel === undefined ? undefined : CONTENT[channel]
   const message = (payload as { message?: unknown } | null)?.message
   if (!fields || typeof message !== 'object' || message === null) return payload
   const copy: Record<string, unknown> = { ...message }

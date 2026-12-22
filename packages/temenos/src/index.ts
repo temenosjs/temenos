@@ -133,6 +133,19 @@ export {
   type MetricOptions,
   metrics,
 } from './metrics'
+export {
+  defineNotification,
+  type EmailContent,
+  type NotificationChannels,
+  type NotificationDefinition,
+  type NotificationOptions,
+  type NotificationsOptions,
+  type NotificationUser,
+  type NotifyOptions,
+  notifications,
+  notify,
+  type PushContent,
+} from './notifications'
 export type { ProviderChoice, StartSubscription } from './payments'
 export {
   definePlans,

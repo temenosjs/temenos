@@ -19,7 +19,7 @@ your service ──► mail.send()  ──►  Mail contract  ──►  provide
                               test fake replaces it in tests
 ```
 
-The contracts are `Mail`, `Sms`, `Storage`, `Cache`, `Queue`, `Auth`, `Database`, `ErrorTracker`, `Tracing`, `Search`, `Payments`, `Ai`, `Broker`, `Flags` and `Realtime`. The framework builds features on top of them, so a provider gets them free: `mail.queue()` and templates work with any `Mail` provider, rate limits and webhook replay protection work with any `Cache` that has `increment`.
+The contracts are `Mail`, `Sms`, `Push`, `Storage`, `Cache`, `Queue`, `Auth`, `Database`, `ErrorTracker`, `Tracing`, `Search`, `Payments`, `Ai`, `Broker`, `Flags` and `Realtime`. The framework builds features on top of them, so a provider gets them free: `mail.queue()` and templates work with any `Mail` provider, rate limits and webhook replay protection work with any `Cache` that has `increment`.
 
 ## One way to add anything
 

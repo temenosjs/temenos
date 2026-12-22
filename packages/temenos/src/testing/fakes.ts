@@ -4,6 +4,9 @@ import type {
   JobRun,
   MailMessage,
   MailProvider,
+  PushDevice,
+  PushMessage,
+  PushProvider,
   QueueProvider,
   SmsProvider,
   StorageProvider,
@@ -20,6 +23,12 @@ export interface FakeMail extends MailProvider {
 /** In-memory SMS: nothing is sent, every message is kept in `sent`. */
 export interface FakeSms extends SmsProvider {
   readonly sent: SmsMessage[]
+  clear(): void
+}
+
+/** In-memory push: nothing is sent, every message is kept in `sent` with the device it was for. */
+export interface FakePush extends PushProvider {
+  readonly sent: { device: PushDevice; message: PushMessage }[]
   clear(): void
 }
 
@@ -82,6 +91,19 @@ export function fakeSms(): FakeSms {
     async send(message) {
       sent.push(message)
       return { id: `sms-${sent.length}` }
+    },
+    clear: () => void sent.splice(0),
+  }
+}
+
+export function fakePush(): FakePush {
+  const sent: FakePush['sent'] = []
+  return {
+    sent,
+    publicKey: 'test-public-key',
+    async send(device, message) {
+      sent.push({ device, message })
+      return { id: `push-${sent.length}` }
     },
     clear: () => void sent.splice(0),
   }

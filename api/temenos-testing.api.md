@@ -66,6 +66,19 @@ export type FakeOf<T> = (T extends (...args: infer Args) => infer Next ? Next ex
     readonly [Key in keyof T]: Key extends Method ? FakeRoute<DataOf<T[Key]>> : FakeOf<T[Key]>;
 };
 
+// Warning: (ae-forgotten-export) The symbol "PushProvider" needs to be exported by the entry point index.d.ts
+//
+// @public
+export interface FakePush extends PushProvider {
+    // (undocumented)
+    clear(): void;
+    // (undocumented)
+    readonly sent: {
+        device: PushDevice;
+        message: PushMessage;
+    }[];
+}
+
 // Warning: (ae-forgotten-export) The symbol "QueueProvider" needs to be exported by the entry point index.d.ts
 //
 // @public
@@ -179,6 +192,11 @@ export function memoryFlags(values?: Record<string, FlagValue | ((context: FlagC
     set(name: string, value: FlagValue | undefined): void;
 };
 
+// Warning: (ae-forgotten-export) The symbol "NotificationStore" needs to be exported by the entry point index.d.ts
+//
+// @public
+export function memoryNotificationStore(): NotificationStore;
+
 // Warning: (ae-forgotten-export) The symbol "SagaStore" needs to be exported by the entry point index.d.ts
 //
 // @public
@@ -188,6 +206,7 @@ export function memorySagaStore(): SagaStore;
 // Warning: (ae-forgotten-export) The symbol "Ai" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "Mail" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "Sms" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Push" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "Storage_2" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "Cache_2" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "Queue" needs to be exported by the entry point index.d.ts
@@ -202,7 +221,7 @@ export function memorySagaStore(): SagaStore;
 // Warning: (ae-forgotten-export) The symbol "Broker" needs to be exported by the entry point index.d.ts
 //
 // @public
-export type Override = OverrideOf<typeof Ai | typeof Mail | typeof Sms | typeof Storage_2 | typeof Cache_2 | typeof Queue | typeof Auth | typeof ErrorTracker | typeof Database | typeof Tracing | typeof Search | typeof Payments | typeof Flags | typeof Realtime | typeof Broker>;
+export type Override = OverrideOf<typeof Ai | typeof Mail | typeof Sms | typeof Push | typeof Storage_2 | typeof Cache_2 | typeof Queue | typeof Auth | typeof ErrorTracker | typeof Database | typeof Tracing | typeof Search | typeof Payments | typeof Flags | typeof Realtime | typeof Broker>;
 
 // @public
 export interface QueuedJob {
@@ -265,6 +284,7 @@ export interface TestApp<App extends AnyElysia> {
     };
     // (undocumented)
     readonly mail: FakeMail;
+    readonly push: FakePush;
     // (undocumented)
     readonly queue: FakeQueue;
     ready(): Promise<void>;
@@ -355,6 +375,11 @@ export type TestUser = string | AuthUser;
 
 // @public
 export function withEnv<T>(vars: Readonly<Record<string, string | undefined>>, load: () => T | Promise<T>): Promise<T>;
+
+// Warnings were encountered during analysis:
+//
+// dist/testing/fakes.d.ts:16:9 - (ae-forgotten-export) The symbol "PushDevice" needs to be exported by the entry point index.d.ts
+// dist/testing/fakes.d.ts:17:9 - (ae-forgotten-export) The symbol "PushMessage" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 
