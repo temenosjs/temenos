@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto'
 import { type SQL, sql } from 'drizzle-orm'
 import { Database, definePlugin } from 'temenos'
+import { auditStore } from '../audit-store'
 import { filesCleanup } from '../plugin'
 import { driverClient, readPool } from '../pool'
+import type { AuditTable } from './audit'
 import { mysqlClassifier, mysqlTimeout } from './classify'
 import { type FilesTable, filesStore } from './files'
 import { type InboxTable, inboxStore } from './inbox'
@@ -34,6 +36,8 @@ export interface DrizzleOptions {
    * (`import * as schema`). `notify()` then keeps notifications, settings and devices there.
    */
   notifications?: NotificationTables
+  /** The table made by `auditTable()`: the audit log, written in the same transaction as the change. */
+  audit?: AuditTable
 }
 
 /** A MySQL lock name is at most 64 characters, so long keys are hashed. */
@@ -89,6 +93,7 @@ export function drizzle(db: DrizzleClient, options: DrizzleOptions = {}) {
         ...(options.outbox ? { outbox: outboxStore(db, options.outbox) } : {}),
         ...(options.inbox ? { inbox: inboxStore(db, options.inbox) } : {}),
         ...(options.files ? { files: filesStore(db, options.files) } : {}),
+        ...(options.audit ? { audit: auditStore(db, options.audit) } : {}),
         ...(options.sagas ? { sagas: sagaStore(db, options.sagas) } : {}),
         ...(options.notifications
           ? { notifications: mysqlNotifications(db, options.notifications) }

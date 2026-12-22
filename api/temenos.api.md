@@ -21,9 +21,12 @@ import { Server } from 'elysia/universal/server';
 import { Static } from '@sinclair/typebox';
 import { StatusMap } from 'elysia';
 import { t as t_2 } from 'elysia';
+import { TBoolean } from '@sinclair/typebox';
 import { TInteger } from '@sinclair/typebox';
 import { TLiteral } from '@sinclair/typebox';
+import { TNull } from '@sinclair/typebox';
 import { TObject } from '@sinclair/typebox';
+import { TOptional } from '@sinclair/typebox';
 import type { TSchema } from '@sinclair/typebox';
 import { TSchema as TSchema_2 } from 'elysia';
 import { TString } from '@sinclair/typebox';
@@ -161,6 +164,112 @@ export interface AlsoAs<Payload, Old extends TSchema = TSchema> {
     readonly map: (payload: Payload) => Static<Old>;
 }
 
+// @public
+export const audit: {
+    record(action: string, options?: AuditRecordOptions | readonly AuditRecordOptions[]): Promise<void>;
+    list(query?: AuditQuery): Promise<AuditPage>;
+    deleteBefore(date: Date, options?: {
+        allTenants?: boolean;
+    }): Promise<number>;
+};
+
+// @public
+export interface AuditChange {
+    // (undocumented)
+    readonly from?: unknown;
+    // (undocumented)
+    readonly to?: unknown;
+}
+
+// @public
+export interface AuditEntry {
+    readonly action: string;
+    readonly actorId: string | null;
+    readonly apiKeyId: string | null;
+    readonly changes: Readonly<Record<string, AuditChange>> | null;
+    // (undocumented)
+    readonly createdAt: Date;
+    readonly id: string;
+    readonly ip: string | null;
+    // (undocumented)
+    readonly meta: Readonly<Record<string, unknown>> | null;
+    // (undocumented)
+    readonly requestId: string | null;
+    // (undocumented)
+    readonly target: AuditTarget | null;
+    // (undocumented)
+    readonly tenantId: string | null;
+}
+
+// @public
+export interface AuditFilter {
+    // (undocumented)
+    readonly action?: string;
+    // (undocumented)
+    readonly actorId?: string;
+    readonly beforeId?: string;
+    readonly from?: Date;
+    // (undocumented)
+    readonly requestId?: string;
+    // (undocumented)
+    readonly targetId?: string;
+    // (undocumented)
+    readonly targetType?: string;
+    readonly tenantId?: string | null;
+    readonly to?: Date;
+}
+
+// @public
+export interface AuditPage {
+    // (undocumented)
+    readonly data: AuditEntry[];
+    readonly nextCursor: string | null;
+}
+
+// @public
+export interface AuditQuery {
+    action?: string;
+    actorId?: string;
+    allTenants?: boolean;
+    cursor?: string;
+    from?: Date;
+    limit?: number;
+    requestId?: string;
+    target?: {
+        type: string;
+        id?: string | number | bigint;
+    };
+    to?: Date;
+}
+
+// @public
+export interface AuditRecordOptions {
+    after?: object | null;
+    before?: object | null;
+    hide?: readonly string[];
+    meta?: Record<string, unknown>;
+    target?: {
+        type: string;
+        id: string | number | bigint;
+    };
+}
+
+// @public
+export interface AuditStore {
+    deleteBefore(tx: unknown, date: Date, filter: {
+        readonly tenantId?: string | null;
+    }): Promise<number>;
+    list(tx: unknown, filter: AuditFilter, limit: number): Promise<AuditEntry[]>;
+    write(tx: unknown, entries: readonly AuditEntry[]): Promise<void>;
+}
+
+// @public
+export interface AuditTarget {
+    // (undocumented)
+    readonly id: string;
+    readonly type: string;
+}
+
 // @public (undocumented)
 export const Auth: Contract<"Auth", AuthProvider>;
 
@@ -187,6 +296,51 @@ export interface AuthUser {
 }
 
 // @public
+export const background: {
+    jobs(): Promise<BackgroundJobSummary[]>;
+    list(options: BackgroundList): Promise<BackgroundJob[]>;
+    get(job: string, id: string): Promise<BackgroundJob | null>;
+    retry(job: string, id: string): Promise<boolean>;
+    remove(job: string, id: string): Promise<boolean>;
+    runCron(name: string): Promise<boolean>;
+    messages(options?: {
+        limit?: number;
+    }): Promise<{
+        messages: FailedMessage[];
+        total: number;
+    }>;
+    retryMessage: (message: Pick<FailedMessage, 'source' | 'id'>) => Promise<boolean>;
+    discardMessage: (message: Pick<FailedMessage, 'source' | 'id'>) => Promise<boolean>;
+};
+
+// @public
+export interface BackgroundJob extends Omit<StoredJob, 'payload'> {
+    readonly payload: unknown;
+    readonly tenantId: string | null;
+}
+
+// @public
+export interface BackgroundJobSummary {
+    readonly cron?: {
+        readonly expression: string;
+        readonly timezone?: string;
+        readonly next: Date | null;
+        readonly lastRun: CronRun | null;
+    };
+    readonly depth?: JobDepth;
+    readonly inspectable: boolean;
+    readonly name: string;
+}
+
+// @public
+export interface BackgroundList {
+    job?: string;
+    limit?: number;
+    offset?: number;
+    state: JobState;
+}
+
+// @public
 export interface Backlog {
     readonly oldestAt: Date | null;
     readonly pending: number;
@@ -200,6 +354,23 @@ export class BadGatewayException extends HttpException {
 // @public
 export class BadRequestException extends HttpException {
     constructor(message?: string, options?: HttpExceptionOptions);
+}
+
+// @public
+export type BillingPeriod = 'week' | 'month' | 'quarter' | 'year';
+
+// @public
+export interface BillingPlan {
+    // (undocumented)
+    amount: number;
+    // (undocumented)
+    currency: string;
+    // (undocumented)
+    every: BillingPeriod;
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    name: string;
 }
 
 // @public
@@ -532,6 +703,14 @@ export interface CronOptions {
 }
 
 // @public
+export interface CronRun {
+    readonly at: Date;
+    readonly error?: string;
+    // (undocumented)
+    readonly outcome: 'ok' | 'failed';
+}
+
+// @public
 export interface CsrfOptions {
     origins?: readonly string[];
 }
@@ -580,6 +759,7 @@ export interface DatabasePool {
 
 // @public (undocumented)
 export interface DatabaseProvider {
+    readonly audit?: AuditStore;
     classify?(error: unknown): DatabaseViolation | undefined;
     readonly client: object;
     readonly files?: FilesStore;
@@ -643,6 +823,11 @@ export function defineIndex<const Fields extends Record<string, IndexFieldType>>
 
 // @public
 export function defineNotification<const Schema extends TSchema>(name: string, options: NotificationOptions_2<Schema>): NotificationDefinition<Schema>;
+
+// @public
+export function definePlans<const T extends Readonly<Record<string, PlanDefinition>>>(definitions: T): {
+    readonly [K in keyof T & string]: Plan<K>;
+};
 
 // Warning: (ae-forgotten-export) The symbol "TObjectSchema" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "TProperties_2" needs to be exported by the entry point index.d.ts
@@ -772,6 +957,22 @@ export interface EventOptions<Payload = unknown, Old extends TSchema = TSchema> 
     alsoAs?: AlsoAs<Payload, Old>;
     ordered?: boolean | string;
     version?: number;
+}
+
+// @public
+export interface FailedMessage {
+    // (undocumented)
+    readonly attempts: number;
+    readonly error: string;
+    // (undocumented)
+    readonly failedAt: Date;
+    readonly id: string;
+    readonly name: string;
+    readonly payload: unknown;
+    // (undocumented)
+    readonly requestId: string | null;
+    readonly source: 'broker' | 'outbox';
+    readonly userId: string | null;
 }
 
 // @public
@@ -1199,6 +1400,20 @@ export interface JobDepth {
 }
 
 // @public
+export interface JobInspector {
+    depth?(job: string): Promise<JobDepth>;
+    get(job: string, id: string): Promise<StoredJob | undefined>;
+    list(options: {
+        job: string;
+        state: JobState;
+        limit: number;
+        offset?: number;
+    }): Promise<StoredJob[]>;
+    remove(job: string, id: string): Promise<boolean>;
+    retry(job: string, id: string): Promise<boolean>;
+}
+
+// @public
 export interface JobOptions<Payload = unknown> {
     onFailure?: (payload: Payload, error: Error) => unknown;
     retry?: JobRetryOptions;
@@ -1223,6 +1438,9 @@ export interface JobRun {
     attempt: number;
     gaveUp?: Error;
 }
+
+// @public
+export type JobState = 'waiting' | 'delayed' | 'active' | 'failed' | 'done';
 
 // @public
 export interface ListenerOptions {
@@ -2255,6 +2473,13 @@ export interface OpsRouteOptions {
 }
 
 // @public
+export interface OutboxDeadLetter extends OutboxEntry {
+    readonly error: string;
+    // (undocumented)
+    readonly failedAt: Date;
+}
+
+// @public
 export interface OutboxEntry {
     readonly attempts: number;
     readonly done: readonly string[];
@@ -2285,6 +2510,14 @@ export interface OutboxStore {
         ids?: readonly string[];
     }): Promise<OutboxEntry[]>;
     complete(id: string): Promise<void>;
+    readonly deadLetters?: {
+        list(options: {
+            limit: number;
+        }): Promise<OutboxDeadLetter[]>;
+        count(): Promise<number>;
+        retry(id: string): Promise<boolean>;
+        discard(id: string): Promise<boolean>;
+    };
     fail(id: string, update: {
         done: readonly string[];
         error: string;
@@ -2325,6 +2558,7 @@ reference: TString;
 amount: TInteger;
 currency: TString;
 reason: TUnion<[TLiteral<"failed">, TLiteral<"expired">, TLiteral<"cancelled">]>;
+provider: TOptional<TString>;
 }>>;
 
 // @public
@@ -2333,6 +2567,7 @@ paymentId: TString;
 reference: TString;
 amount: TInteger;
 currency: TString;
+provider: TOptional<TString>;
 }>>;
 
 // @public (undocumented)
@@ -2340,11 +2575,11 @@ export const Payments: Contract<"Payments", PaymentsProvider>;
 
 // @public
 export const payments: {
-    checkout(request: CheckoutRequest): Promise<Checkout>;
-    get(id: string): Promise<Payment | null>;
+    checkout(request: CheckoutRequest & ProviderChoice): Promise<Checkout>;
+    get(id: string, options?: ProviderChoice): Promise<Payment | null>;
     refund(id: string, options?: {
         amount?: number;
-    }): Promise<Refund>;
+    } & ProviderChoice): Promise<Refund>;
 };
 
 // @public (undocumented)
@@ -2355,6 +2590,8 @@ export interface PaymentsProvider {
     refund(id: string, options: {
         amount?: number;
     }): Promise<Refund>;
+    subscriptions?: SubscriptionsProvider;
+    webhookPath?: string;
 }
 
 // @public
@@ -2366,6 +2603,7 @@ paymentId: TString;
 reference: TString;
 amount: TInteger;
 currency: TString;
+provider: TOptional<TString>;
 }>>;
 
 // @public
@@ -2374,6 +2612,21 @@ export type PlainMail = MailAddressing & {
     html?: string;
     text?: string;
 };
+
+// @public
+export interface Plan<Id extends string = string> extends Readonly<PlanDefinition> {
+    // (undocumented)
+    readonly id: Id;
+}
+
+// @public
+export interface PlanDefinition {
+    // (undocumented)
+    every: BillingPeriod;
+    name: string;
+    price: Readonly<Record<string, number>>;
+    trialDays?: number;
+}
 
 // @public
 export interface PluginContext<Options, EnvValues> {
@@ -2434,6 +2687,11 @@ export class PreconditionFailedException extends HttpException {
 
 // @public
 export function provider<const C extends Contract>(contract: C): ImplementationOf<C>;
+
+// @public
+export interface ProviderChoice {
+    provider?: string;
+}
 
 // @public
 export interface PublishOptions {
@@ -2537,6 +2795,7 @@ export interface QueueProvider {
     }): Promise<void>;
     cancel(key: string): Promise<void>;
     depth?(job: string): Promise<JobDepth>;
+    readonly inspect?: JobInspector;
     process(job: string, handler: (payload: unknown, run?: JobRun) => Promise<void> | void, options?: {
         retry?: JobRetry;
     }): Promise<void>;
@@ -3410,6 +3669,19 @@ export interface SpanOptions {
     kind?: SpanKind;
 }
 
+// @public
+export interface StartSubscription extends ProviderChoice {
+    cancelUrl: string;
+    currency?: string;
+    customerEmail?: string;
+    customerId?: string;
+    plan: Plan;
+    quantity?: number;
+    reference: string;
+    successUrl: string;
+    trialDays?: number;
+}
+
 export { Static }
 
 // @public
@@ -3472,6 +3744,24 @@ export interface StorageProvider {
 }
 
 // @public
+export interface StoredJob {
+    readonly attempts: number;
+    // (undocumented)
+    readonly createdAt: Date;
+    readonly error?: string;
+    readonly finishedAt?: Date;
+    readonly id: string;
+    readonly job: string;
+    readonly key?: string;
+    readonly maxAttempts?: number;
+    readonly payload: unknown;
+    readonly runAt?: Date;
+    readonly startedAt?: Date;
+    // (undocumented)
+    readonly state: JobState;
+}
+
+// @public
 export interface StoredObject {
     contentType: string;
     key: string;
@@ -3484,6 +3774,136 @@ export interface StreamOptions {
     heartbeat?: Duration;
     room?: string | number;
 }
+
+// @public
+export interface Subscription {
+    access: boolean;
+    amount: number;
+    cancelsAt: string | null;
+    checkedAt: string;
+    // (undocumented)
+    currency: string;
+    customerId: string | null;
+    // (undocumented)
+    id: string;
+    periodEnd: string | null;
+    plan: string;
+    provider: string;
+    // (undocumented)
+    quantity: number;
+    reference: string;
+    // (undocumented)
+    state: SubscriptionState;
+    // (undocumented)
+    trialEnd: string | null;
+}
+
+// @public
+export const SubscriptionChanged: EventDefinition<TObject<    {
+id: TString;
+provider: TString;
+reference: TString;
+plan: TString;
+quantity: TInteger;
+state: TUnion<[TLiteral<"pending">, TLiteral<"trialing">, TLiteral<"active">, TLiteral<"past_due">, TLiteral<"unpaid">, TLiteral<"paused">, TLiteral<"ended">]>;
+access: TBoolean;
+amount: TInteger;
+currency: TString;
+periodEnd: TUnion<[TString, TNull]>;
+trialEnd: TUnion<[TString, TNull]>;
+cancelsAt: TUnion<[TString, TNull]>;
+customerId: TUnion<[TString, TNull]>;
+checkedAt: TString;
+}>>;
+
+// @public
+export const SubscriptionPaid: EventDefinition<TObject<    {
+subscriptionId: TString;
+provider: TString;
+reference: TString;
+plan: TString;
+paymentId: TString;
+amount: TInteger;
+currency: TString;
+periodEnd: TUnion<[TString, TNull]>;
+}>>;
+
+// @public
+export const SubscriptionPaymentFailed: EventDefinition<TObject<    {
+subscriptionId: TString;
+provider: TString;
+reference: TString;
+plan: TString;
+amount: TInteger;
+currency: TString;
+retryAt: TUnion<[TString, TNull]>;
+}>>;
+
+// @public
+export interface SubscriptionRequest {
+    // (undocumented)
+    cancelUrl: string;
+    // (undocumented)
+    customerEmail?: string;
+    // (undocumented)
+    customerId?: string;
+    // (undocumented)
+    plan: BillingPlan;
+    // (undocumented)
+    quantity: number;
+    // (undocumented)
+    reference: string;
+    // (undocumented)
+    successUrl: string;
+    trialDays: number;
+}
+
+// @public
+export const subscriptions: {
+    start(request: StartSubscription): Promise<{
+        url: string;
+    }>;
+    get(id: string, options?: ProviderChoice): Promise<Subscription | null>;
+    change(id: string, change: {
+        plan?: Plan;
+        quantity?: number;
+    } & ProviderChoice): Promise<Subscription>;
+    cancel(id: string, options?: {
+        now?: boolean;
+    } & ProviderChoice): Promise<Subscription>;
+    uncancel(id: string, options?: ProviderChoice): Promise<Subscription>;
+    manage(id: string, options: {
+        returnUrl: string;
+    } & ProviderChoice): Promise<{
+        url: string;
+    }>;
+};
+
+// @public
+export interface SubscriptionsProvider {
+    // (undocumented)
+    cancel(id: string, options: {
+        now: boolean;
+    }): Promise<Subscription>;
+    change(id: string, change: {
+        plan?: BillingPlan;
+        quantity?: number;
+    }): Promise<Subscription>;
+    get(id: string): Promise<Subscription | null>;
+    manage(id: string, options: {
+        returnUrl: string;
+    }): Promise<{
+        url: string;
+    }>;
+    // (undocumented)
+    start(request: SubscriptionRequest): Promise<{
+        url: string;
+    }>;
+    uncancel(id: string): Promise<Subscription>;
+}
+
+// @public
+export type SubscriptionState = 'pending' | 'trialing' | 'active' | 'past_due' | 'unpaid' | 'paused' | 'ended';
 
 // @public
 export const t: typeof t_2 & {

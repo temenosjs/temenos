@@ -190,7 +190,7 @@ message. The app file must export `app` (setting `app` in `temenos.config.ts`).
 - `elysia-version` and `plugin-versions`: the installed Elysia fits temenos's range, and each `@temenosjs/*` plugin's `temenos` peer range includes the installed `temenos`.
 - `shared-state`: rate limits, idempotency keys and the cache are shared (Redis or Memcached) or kept per instance.
 - `trust-proxy` (a warning): the project has deployment files (`infra/`, `fly.toml`, `render.yaml`, ...) but neither the app nor those files set `trustProxy` / `TRUST_PROXY`, so behind a load balancer every client would share one rate-limit budget.
-- `providers`: the code calls `payments.*` and has no payments plugin (an error), calls `search.*` without Meilisearch or Typesense, or publishes realtime messages (warnings: in-memory or one instance only).
+- `providers`: the code calls `payments.*` or `subscriptions.*` and has no payments plugin (an error), calls `search.*` without Meilisearch or Typesense, or publishes realtime messages (warnings: in-memory or one instance only).
 - `app` and `ready`: the app loads (so the environment is valid) and `/ready` answers 200, which checks the database and every plugin.
 
 A failing check makes the command exit 1 with `DOCTOR_FAILED`; with `--json` the error carries every check in
@@ -352,7 +352,8 @@ tmn dlq discard 42 --yes           # deletes it for good
 ```
 
 It loads the app and uses its broker plugin, so run it in any service of the system with that
-service's `.env`. The app's listeners do not run inside the command.
+service's `.env`. The app's listeners do not run inside the command. To do the same in
+the browser, add the [job dashboard](./jobs-dashboard.md).
 
 ## `tmn sagas`
 

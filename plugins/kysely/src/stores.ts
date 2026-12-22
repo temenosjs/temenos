@@ -97,6 +97,45 @@ export function outboxStore(db: Executor, name: string): OutboxStore {
       await sql`update ${t} set done = ${JSON.stringify(done)}::text::jsonb, last_error = ${error},
         failed_at = now(), locked_until = null where id = ${id}`.execute(db)
     },
+    deadLetters: {
+      async list({ limit }) {
+        const tenant = (await tenants()) ? sql`, tenant_id` : sql``
+        const { rows } = await sql<Record<string, unknown>>`
+          select id, name, payload, request_id, user_id, attempts, done, last_error,
+            (extract(epoch from failed_at) * 1000)::float8 as failed_ms${tenant}
+          from ${t} where failed_at is not null order by failed_at desc, id limit ${limit}`.execute(
+          db,
+        )
+        return rows.map((r) => ({
+          id: String(r.id),
+          name: String(r.name),
+          payload: json(r.payload),
+          requestId: (r.request_id as string | null) ?? null,
+          userId: (r.user_id as string | null) ?? null,
+          tenantId: (r.tenant_id as string | null | undefined) ?? null,
+          attempts: Number(r.attempts),
+          done: json(r.done) as string[],
+          error: String(r.last_error ?? ''),
+          failedAt: new Date(Number(r.failed_ms)),
+        }))
+      },
+      async count() {
+        const { rows } = await sql<{ n: number }>`
+          select count(*)::int as n from ${t} where failed_at is not null`.execute(db)
+        return Number(rows[0]?.n ?? 0)
+      },
+      async retry(id) {
+        const { rows } = await sql`
+          update ${t} set failed_at = null, attempts = 0, locked_until = null, next_attempt_at = now()
+          where id = ${id} and failed_at is not null returning id`.execute(db)
+        return rows.length > 0
+      },
+      async discard(id) {
+        const { rows } = await sql`
+          delete from ${t} where id = ${id} and failed_at is not null returning id`.execute(db)
+        return rows.length > 0
+      },
+    },
     async prune({ olderThan, limit }) {
       const { rows } = await sql<{ n: number }>`with old as (
           select id from ${t} where delivered_at < ${olderThan.toISOString()}::timestamptz

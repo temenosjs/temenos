@@ -7,6 +7,16 @@
 import type { AnyElysia } from 'elysia';
 
 // @public
+export function auditStoreContract(name: string, setup: () => Promise<AuditStoreHarness> | AuditStoreHarness): void;
+
+// @public
+export interface AuditStoreHarness {
+    // Warning: (ae-forgotten-export) The symbol "AuditStore" needs to be exported by the entry point index.d.ts
+    readonly store: AuditStore;
+    transaction(fn: (tx: unknown) => Promise<void>, rollback: boolean): Promise<void>;
+}
+
+// @public
 export function brokerContract(name: string, setup: () => Promise<BrokerHarness> | BrokerHarness): void;
 
 // Warning: (ae-forgotten-export) The symbol "BrokerProvider" needs to be exported by the entry point index.d.ts
@@ -122,7 +132,7 @@ export function storageContract(name: string, setup: ContractSetup<StorageProvid
 // Warnings were encountered during analysis:
 //
 // dist/testing/contracts/index.d.ts:20:5 - (ae-forgotten-export) The symbol "ImplementationOf" needs to be exported by the entry point index.d.ts
-// dist/testing/contracts/index.d.ts:109:5 - (ae-forgotten-export) The symbol "PushDevice" needs to be exported by the entry point index.d.ts
+// dist/testing/contracts/index.d.ts:125:5 - (ae-forgotten-export) The symbol "PushDevice" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

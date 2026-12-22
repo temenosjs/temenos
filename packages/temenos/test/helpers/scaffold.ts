@@ -131,6 +131,7 @@ const PATHS = {
   '@temenosjs/api-keys': 'plugins/api-keys/src/index.ts',
   '@temenosjs/opentelemetry': 'plugins/opentelemetry/src/index.ts',
   '@temenosjs/server-timing': 'plugins/server-timing/src/index.ts',
+  '@temenosjs/jobs-dashboard': 'plugins/jobs-dashboard/src/index.ts',
   '@temenosjs/webhooks': 'plugins/webhooks/src/index.ts',
   '@temenosjs/webhooks/drizzle': 'plugins/webhooks/src/drizzle/index.ts',
   '@temenosjs/webhooks/drizzle/mysql': 'plugins/webhooks/src/drizzle/mysql.ts',

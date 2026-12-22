@@ -131,7 +131,7 @@ type Outgoing =
   | { channel: 'push'; userId: string; deviceId: string; message: PushMessage }
 
 /** The name of the job that sends emails, texts and pushes of notifications. */
-const SEND_JOB = 'notification-send'
+export const SEND_JOB = 'notification-send'
 
 /** Sends one email, text or push: each is a job of its own, so one that fails is retried alone. */
 export const makeSendJob = () =>

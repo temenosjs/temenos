@@ -33,6 +33,7 @@
     "../../plugins/openai/src/index.ts",
     "../../plugins/opentelemetry/src/index.ts",
     "../../plugins/server-timing/src/index.ts",
+    "../../plugins/jobs-dashboard/src/index.ts",
     "../../plugins/webhooks/src/index.ts",
     "../../plugins/webhooks/src/drizzle/index.ts",
     "../../plugins/posthog/src/index.ts",

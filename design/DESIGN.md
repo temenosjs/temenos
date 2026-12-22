@@ -48,17 +48,18 @@ the code stays plain TypeScript and Elysia stays visible underneath.
 | HTTP | `routes`, `t` (Elysia's `t` + extras); `verifyWebhook` (the `webhook` route option); `resource` (from `@temenosjs/drizzle`) |
 | Errors | `errors`, `HttpException`, all built-in exceptions, `HttpStatus` |
 | Events | `event`, `emit`, `on`, `currentEvent` (`{ id }` in a listener, the same on a retry, or `null`) and the type `CurrentEvent` (ADR-157); `outboxTable` (from `@temenosjs/drizzle`) |
-| Jobs | `job`, `queue` (`add`, `cancel`), `cron` |
+| Jobs | `job`, `queue` (`add`, `cancel`), `cron`; `background` (`jobs`, `list`, `get`, `retry`, `remove`, `runCron`, `messages`, `retryMessage`, `discardMessage`) for operators, with its types (ADR-160) |
 | Mail | `mail` (`send`, `queue`), `mailTemplate`, `renderMail` (ADR-150) |
 | SMS | `sms` (`send`, `queue`) |
 | Notifications | `defineNotification`, `notifications` (the plugin and its routes), `notify` (in-app, email, SMS, push; each person's settings); the types `NotificationUser` (apps add fields), `NotificationDefinition`, `NotificationOptions`, `NotificationChannels`, `NotificationsOptions`, `NotifyOptions`, `EmailContent`, `PushContent`; `notificationTables` (from `@temenosjs/drizzle`) (ADR-159) |
 | Files | `storage` (`put`, `keep`, `get`, `delete`, `signedUrl`, `presignUpload`); `filesTable` (from `@temenosjs/drizzle`) |
 | Data | `database`, `transaction`; `listQuery` (from `temenos/schemas`); `fromTable`, `paginate`, `resource` (from `@temenosjs/drizzle`) |
+| Audit log | `audit` (`record`, `list`, `deleteBefore`); `auditTable`, `insertAudited`, `updateAudited`, `deleteAudited`, `resource({ audit })` (from `@temenosjs/drizzle`) (ADR-158) |
 | Background | `event`, `emit`, `on`, `job`, `cron`, `queue` |
 | Search | `defineIndex`, `search` (`query`, `upsert`, `remove`), `indexOn`, `removeOn` |
 | Realtime | `defineChannel`, `realtime` (`publish`, `stream`, `join`, `leave`, `online`): Server-Sent Events to browsers; WebSocket routes are `.ws()` on a `routes()` module with the route rules, `channels`, `presence` and `messageLimit` options and the type `MessageLimitOptions` (ADR-126); rooms, presence, `skipSender`, socket catch-up, `memoryPresence` for providers, `temenos/client` (`connectSocket`) for browsers and `t.socket()` in tests (ADR-136); the `resync` event and frame after a gap too long to replay, `onResync` on the client, and the channel name `resync` reserved (ADR-140); a publish stays in the current tenant unless `to.tenantId` or `to.allTenants` (ADR-148) |
 | Flags | `defineFlag`, `flags` (`enabled`, `value`), `envFlags` (the default provider, for plugins); `memoryFlags` from `temenos/testing` |
-| Payments | `payments` (`checkout`, `get`, `refund`), the events `PaymentSucceeded`, `PaymentFailed`, `PaymentRefunded` |
+| Payments | `payments` (`checkout`, `get`, `refund`), the events `PaymentSucceeded`, `PaymentFailed`, `PaymentRefunded`; `definePlans`, `subscriptions` (`start`, `get`, `change`, `cancel`, `uncancel`, `manage`), the events `SubscriptionChanged`, `SubscriptionPaid`, `SubscriptionPaymentFailed`, and the `provider` option for an app with several (ADR-156) |
 | AI | `ai` (`generate`, `stream`), `AiError`; `fakeAi` from `temenos/testing` (ADR-119) |
 | Metrics | `metrics` (`counter`, `gauge`, `histogram`) on `/metrics`; `resetMetrics` from `temenos/testing` (ADR-120) |
 | Services | `mail`, `sms`, `storage`, `cache` (`memoryCache` for development and as a fallback, ADR-053), `search`, `logger` (`setLogLevel`, types `LogRecord`, `LogSink`, `LogLevel`, `LogFormat`, ADR-153), `http` (`http.create`, `circuitBreaker`, `HttpError`, `CircuitOpenError`, ADR-059) |
@@ -371,6 +372,8 @@ export const db = database(drizzle({ client: new SQL(env.DATABASE_URL), schema }
   `version()` (optimistic locking), `money()`, `encrypted()`, `audited(table)`.
 - `updateVersioned(table, row, changes)` → `409 STALE_VERSION` on concurrent change (from
   `@temenosjs/drizzle/columns`; resolves the app's database with `provider(Database)`).
+- Audit log (ADR-158): `drizzle(db, { audit: auditTable() })`; `audit.record()` and the `*Audited()` writes add an entry
+  (actor, API key, tenant, request id, ip, changed fields) in the change's own transaction. Plain writes are not recorded.
 - `notDeleted(table)` filters a hand-written query of a `softDelete()` table; `resource()` and
   `paginate()` filter on their own.
 - `paginate(table, query, { where, filter, sort, search, range })` (from `@temenosjs/drizzle`) applies
@@ -451,10 +454,10 @@ export const dailySchedule = cron('daily-schedule', '0 6 * * *', async () => { .
 | `Push` | `send(device, message)` returning `{ id?, gone? }`; optional `accepts(device)`, `publicKey` | Web Push (`@temenosjs/web-push`), Firebase (`@temenosjs/fcm`) | `notify`: devices per person, a job per device with retries, devices that are gone are forgotten, test fake (ADR-159) |
 | `Storage` | `put, get, delete, signedUrl, presignUpload` | local (default), S3-compatible (Bun S3) | upload checks, `files` table, orphan cleanup |
 | `Cache` | `get, set, delete` (+ TTL); optional `increment`, `incrementBy`, `count` | memory (default), Redis | `cache.wrap`, `cache.increment`, shared rate limits and webhook replay store |
-| `Queue` | `add, process, cancel`; optional `schedule` | pg-boss, BullMQ, SQS, RabbitMQ | jobs, cron, retries, outbox delivery |
+| `Queue` | `add, process, cancel`; optional `schedule`, `inspect` (ADR-160) | pg-boss, BullMQ, SQS, RabbitMQ | jobs, cron, retries, outbox delivery |
 | `ErrorTracker` | `capture(error, context)` | Sentry | 500s reported with requestId/user/route |
 | `Search` | `ensureIndex`, `upsert`, `remove`, `query` (words, filter, sort, page, facets) | memory (default, dev and tests), Meilisearch, Typesense | `defineIndex`, `search`, `indexOn`/`removeOn` fed from events (so from the outbox), one portable filter language (ADR-081) |
-| `Payments` | `checkout` (hosted page), `get`, `refund` | Stripe (Checkout), Razorpay (Payment Links); none by default | `payments`; the plugin mounts a verified webhook route and emits `PaymentSucceeded`/`PaymentFailed`/`PaymentRefunded` (ADR-082) |
+| `Payments` | `checkout` (hosted page), `get`, `refund`; optional `subscriptions` (`start`, `get`, `change`, `cancel`, `uncancel`, `manage`) | Stripe (Checkout, Billing), Razorpay (Payment Links, Subscriptions), alone or together; none by default | `payments`, `definePlans`, `subscriptions`; the plugin mounts a verified webhook route and emits `PaymentSucceeded`/`PaymentFailed`/`PaymentRefunded` (ADR-082) and `SubscriptionChanged`/`SubscriptionPaid`/`SubscriptionPaymentFailed` (ADR-156) |
 | `Ai` | `generate(request)`; optional `stream` | Anthropic, OpenAI; none by default (`fakeAi` in tests) | `ai.generate` (schema-checked JSON answers, timeout, `AiError`), `ai.stream` (SSE with `yield*`), token metrics and spans (ADR-119) |
 | `Flags` | `evaluate(name, context, fallback)` returning a boolean, string, number or nothing | environment variables (default, no plugin), PostHog, LaunchDarkly (ADR-161), memory (tests) | `defineFlag`, `flags.enabled/value`; unknown or failing means the declared default (ADR-083) |
 | `Realtime` | `publish(message)`, `subscribe(channel, handler)`, optional `recent(channel)` | in-process (default; one instance), Redis (`@temenosjs/redis`, ADR-124) | `defineChannel`, `realtime.publish/stream`; SSE, `Last-Event-ID` replay of the last 100 messages per channel for 5 minutes, targeting by user or tenant (ADR-084, ADR-124) |
@@ -529,6 +532,8 @@ confirm route. `files` table records metadata; scheduled orphan cleanup. 413/415
 - `http` client: timeouts, retries with backoff, requestId forwarding; `circuitBreaker(fn, opts)` (ADR-059).
 - Error tracking (Sentry plugin), tracing (`Tracing` contract; OpenTelemetry plugin, ADR-080),
   `Server-Timing` header per request phase (`@temenosjs/server-timing`, ADR-149).
+- Job dashboard (`@temenosjs/jobs-dashboard`, ADR-160): a page for operators at `/admin/jobs`, closed
+  until `allow` or `password` says who may open it.
 - Maintenance mode (503) (later).
 
 ## 18. OpenAPI and Eden
@@ -568,7 +573,8 @@ app.use(razorpay({ currency: 'INR' }))
 
 - Every field optional. A plugin is an Elysia plugin plus Temenos metadata.
 - A provider lists the contract in `provides` and registers its implementation with
-  `ctx.provide(Contract, implementation)` in `setup` (ADR-018). One provider per contract.
+  `ctx.provide(Contract, implementation)` in `setup` (ADR-018). One provider per contract, except
+  `Auth` (ADR-131) and `Payments` (ADR-156).
 - `ctx.onLog(sink)` in `setup` receives every log record the app writes (after levels and
   redaction), for plugins that ship logs (ADR-153).
 - Start order is `.use()` order (`setup`, then `onStart`, per plugin); `onStop` runs in reverse. Start

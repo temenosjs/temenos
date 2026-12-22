@@ -22,7 +22,7 @@ export interface PluginSpec {
   name: string
   package: string
   summary: string
-  /** The contract it provides; one provider per contract, except Auth (ADR-131). */
+  /** The contract it provides; one provider per contract, except Auth (ADR-131) and Payments (ADR-156). */
   provides:
     | 'Database'
     | 'Auth'
@@ -41,6 +41,7 @@ export interface PluginSpec {
     | 'Broker'
     | 'Gateway'
     | 'ServerTiming'
+    | 'JobsDashboard'
     | 'Webhooks'
   /** Other plugins that must be added first. */
   needs?: readonly string[]
@@ -448,7 +449,8 @@ export const PLUGINS: readonly PluginSpec[] = [
   {
     name: 'stripe',
     package: '@temenosjs/stripe',
-    summary: 'Payments on Stripe Checkout (payments.checkout, webhook route, payment events)',
+    summary:
+      'Payments and subscriptions on Stripe (payments.checkout, subscriptions.start, webhook route, events)',
     provides: 'Payments',
     call: 'stripe',
     use: 'stripe()',
@@ -468,7 +470,7 @@ export const PLUGINS: readonly PluginSpec[] = [
     name: 'razorpay',
     package: '@temenosjs/razorpay',
     summary:
-      'Payments on Razorpay Payment Links (payments.checkout, webhook route, payment events)',
+      'Payments and subscriptions on Razorpay (payments.checkout, subscriptions.start, webhook route, events)',
     provides: 'Payments',
     call: 'razorpay',
     use: 'razorpay()',
@@ -577,6 +579,25 @@ export const PLUGINS: readonly PluginSpec[] = [
     position: 'before-modules',
     dependencies: { '@temenosjs/server-timing': PACKAGE_RANGE },
     adds: {},
+  },
+  {
+    name: 'jobs-dashboard',
+    package: '@temenosjs/jobs-dashboard',
+    summary: 'A page to see, retry and cancel jobs, crons and failed messages (/admin/jobs)',
+    provides: 'JobsDashboard',
+    call: 'jobsDashboard',
+    use: 'jobsDashboard({ password: env.JOBS_DASHBOARD_PASSWORD })',
+    position: 'before-modules',
+    imports: [ENV],
+    dependencies: { '@temenosjs/jobs-dashboard': PACKAGE_RANGE },
+    appEnv: [
+      {
+        name: 'JOBS_DASHBOARD_PASSWORD',
+        schema: 't.String({ minLength: 16, secret: true })',
+        example: 'local-only-password',
+      },
+    ],
+    adds: { routes: ['/admin/jobs (job dashboard, behind a password)'] },
   },
   {
     name: 'webhooks',

@@ -13,20 +13,10 @@ import {
   t,
   verifyWebhook,
 } from 'temenos'
+import { RazorpayError } from './error'
+import { razorpaySubscriptions } from './subscriptions'
 
-/** Thrown when Razorpay refuses a request. `retryable` is true for 429 and 5xx. */
-export class RazorpayError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-    /** Razorpay's error `code` (`BAD_REQUEST_ERROR`), when it sent one. */
-    readonly code: string | undefined,
-    readonly retryable: boolean,
-  ) {
-    super(message)
-    this.name = 'RazorpayError'
-  }
-}
+export { RazorpayError } from './error'
 
 export interface RazorpayOptions {
   /** Where the webhook route is mounted: `POST {prefix}/webhook`. Default `/payments`. */
@@ -50,6 +40,8 @@ interface PaymentLink {
 interface RazorpayEvent {
   event: string
   payload: {
+    subscription?: { entity: { id: string } }
+    payment?: { entity: { id: string; amount: number; currency: string } }
     payment_link?: { entity: PaymentLink }
     refund?: {
       entity: { id: string; amount: number; currency: string; payment_id: string; status?: string }
@@ -68,6 +60,7 @@ const summary = (link: PaymentLink) => ({
   reference: link.reference_id ?? '',
   amount: link.amount,
   currency: link.currency.toUpperCase(),
+  provider: 'razorpay',
 })
 
 /**
@@ -84,6 +77,12 @@ const summary = (link: PaymentLink) => ({
  * when the customer leaves, so `cancelUrl` is not used; a declined attempt leaves the link open for
  * another try, so `PaymentFailed` is sent only when the link expires or is cancelled.
  *
+ * Runs `subscriptions.*` on Razorpay Subscriptions (turn them on in the dashboard first): a plan is
+ * made at Razorpay the first time someone subscribes. For `SubscriptionChanged`, `SubscriptionPaid`
+ * and `SubscriptionPaymentFailed` also send the endpoint every `subscription.*` event. A Razorpay
+ * subscription has an end, so these run for ten years; a cancellation cannot be taken back; cancelling
+ * during a trial ends it at once; and a plan paid by UPI or e-mandate cannot be changed.
+ *
  * @example
  * // src/app.ts
  * import { razorpay } from '@temenosjs/razorpay'
@@ -99,7 +98,7 @@ export function razorpay(options: RazorpayOptions = {}) {
   let webhookSecret: string | undefined
 
   async function call<T>(
-    method: 'GET' | 'POST',
+    method: 'GET' | 'POST' | 'PATCH',
     path: string,
     body?: Record<string, unknown>,
   ): Promise<T> {
@@ -126,10 +125,17 @@ export function razorpay(options: RazorpayOptions = {}) {
     return answer as T
   }
 
+  const billing = razorpaySubscriptions(call)
+
   const link = (id: string) =>
     call<PaymentLink>('GET', `/v1/payment_links/${encodeURIComponent(id)}`)
 
   async function handle(event: RazorpayEvent): Promise<void> {
+    if (event.event.startsWith('subscription.')) {
+      const { subscription, payment } = event.payload
+      if (subscription) await billing.handle(event.event, subscription.entity.id, payment?.entity)
+      return
+    }
     const entity = event.payload.payment_link?.entity
     switch (event.event) {
       case 'payment_link.paid':
@@ -187,6 +193,8 @@ export function razorpay(options: RazorpayOptions = {}) {
       authorization = `Basic ${Buffer.from(`${env.RAZORPAY_KEY_ID}:${env.RAZORPAY_KEY_SECRET}`).toString('base64')}`
       webhookSecret = env.RAZORPAY_WEBHOOK_SECRET
       provide(Payments, {
+        subscriptions: billing.provider,
+        webhookPath: `${prefix}/webhook`,
         async checkout(request: CheckoutRequest): Promise<Checkout> {
           const created = await call<PaymentLink>('POST', '/v1/payment_links', {
             amount: request.amount,

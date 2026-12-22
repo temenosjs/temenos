@@ -80,7 +80,8 @@ async function deliver(
 
 /** Retry policy of queued texts: 3 tries, 30 s then 60 s (a late OTP is useless). */
 const QUEUED_RETRY = { attempts: 3, backoff: 'exponential', delay: 30 } as const
-const JOB = 'sms-send'
+/** The job `sms.queue` adds. */
+export const SMS_JOB = 'sms-send'
 
 /**
  * Sends text messages through the installed `Sms` provider (MSG91, Twilio). With no provider,
@@ -110,7 +111,7 @@ export const sms = {
     const prepared = check(message)
     const entry = await builtinJob(
       registry,
-      JOB,
+      SMS_JOB,
       (payload: { message: ProviderMessage }) => deliver(registry, payload.message),
       QUEUED_RETRY,
     )

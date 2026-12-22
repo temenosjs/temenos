@@ -186,7 +186,8 @@ export async function deliver(
 
 /** Retry policy of queued mail: 5 tries, 30 s doubling. */
 const QUEUED_RETRY = { attempts: 5, backoff: 'exponential', delay: 30 } as const
-const JOB = 'mail-send'
+/** The job `mail.queue` adds. */
+export const MAIL_JOB = 'mail-send'
 
 /**
  * Sends email through the installed `Mail` provider (Resend, SES, SMTP). With no provider, outside
@@ -218,7 +219,7 @@ export const mail = {
     const { props: _props, ...prepared } = await prepare(message as PlainMail | TemplateMail)
     const entry = await builtinJob(
       registry,
-      JOB,
+      MAIL_JOB,
       (payload: { message: ProviderMessage }) => deliver(registry, payload.message),
       QUEUED_RETRY,
     )

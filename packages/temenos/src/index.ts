@@ -35,6 +35,14 @@ export {
   type ServiceIdentity,
   type StorageOptions,
 } from './app'
+export { type AuditPage, type AuditQuery, type AuditRecordOptions, audit } from './audit'
+export {
+  type BackgroundJob,
+  type BackgroundJobSummary,
+  type BackgroundList,
+  background,
+  type FailedMessage,
+} from './background'
 export { cache, type MemoryCacheOptions, memoryCache } from './cache'
 export {
   type AuthUser,
@@ -87,6 +95,7 @@ export type { I18nOptions } from './i18n'
 export {
   type CronDefinition,
   type CronOptions,
+  type CronRun,
   cron,
   type JobDefinition,
   type JobOptions,
@@ -137,7 +146,18 @@ export {
   notify,
   type PushContent,
 } from './notifications'
-export { PaymentFailed, PaymentRefunded, PaymentSucceeded, payments } from './payments'
+export type { ProviderChoice, StartSubscription } from './payments'
+export {
+  definePlans,
+  PaymentFailed,
+  PaymentRefunded,
+  PaymentSucceeded,
+  payments,
+  SubscriptionChanged,
+  SubscriptionPaid,
+  SubscriptionPaymentFailed,
+  subscriptions,
+} from './payments'
 export * from './plugins'
 export {
   type ReadModel,

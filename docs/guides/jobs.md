@@ -55,8 +55,8 @@ job('send-reminder', handler, { retry: { attempts: 5, backoff: 'exponential', de
 ```
 
 `attempts` counts every try, the first included. `backoff: 'fixed'` waits `delay` each time;
-`'exponential'` doubles it. After the last try the job is failed and stays in the queue's tables
-for inspection. Delivery is **at least once**: a job can run again after a crash, so make the
+`'exponential'` doubles it. After the last try the job is failed and stays in the queue,
+where the [job dashboard](./jobs-dashboard.md) shows it and can run it again. Delivery is **at least once**: a job can run again after a crash, so make the
 handler safe to repeat.
 
 ### When the last try fails
@@ -99,8 +99,9 @@ The expression has 5 fields (minute, hour, day, month, weekday), or 6 with secon
 time zone is an IANA name and defaults to UTC. A bad expression or time zone fails when the file
 loads. Add it with `.use()`.
 
-- **With a queue plugin** (`@temenosjs/pg-boss`) the queue schedules it: one run per occurrence,
-  retried like a job (3 tries) if it throws.
+- **With a queue plugin** (`@temenosjs/pg-boss`, `@temenosjs/bullmq`) the queue schedules it: one run
+  per occurrence, retried like a job (3 tries) if it throws. BullMQ keeps the last 20 finished runs and
+  the last 1000 failed ones of each cron.
 - **With a queue plugin that has no scheduler** (`@temenosjs/sqs`, `@temenosjs/rabbitmq`) it works as below: the timer and lock.
 - **Without one**, each instance keeps a timer and takes a Postgres advisory lock for the
   occurrence: one instance runs it, the others skip. The lock is kept a few seconds past the
@@ -175,6 +176,8 @@ by itself when the broker restarts, and `/ready` is `503` while it is down. Thei
 RabbitMQ: `docker compose up -d elasticmq rabbitmq`.
 
 ## Watch the queues
+
+To see single jobs, retry them or cancel them in the browser, add the [job dashboard](./jobs-dashboard.md).
 
 With `createApp({ ops: { metrics: true } })`, `/metrics` shows each job's queue, labelled with the job's
 name (`queue="send-reminder"`):

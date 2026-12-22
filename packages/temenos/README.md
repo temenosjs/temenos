@@ -129,6 +129,7 @@ one contract, so you can swap it for another provider of the same contract.
 | Tracing | `@temenosjs/opentelemetry` |
 | Errors | `@temenosjs/sentry` |
 | Server timing | `@temenosjs/server-timing` |
+| Job dashboard | `@temenosjs/jobs-dashboard` |
 
 ## Documentation
 

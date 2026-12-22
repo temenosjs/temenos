@@ -55,7 +55,7 @@ export const GROUPS: { text: string; pages: string[] }[] = [
       'route-options',
     ],
   },
-  { text: 'Data', pages: ['database', 'columns', 'multi-tenancy'] },
+  { text: 'Data', pages: ['database', 'columns', 'audit-log', 'multi-tenancy'] },
   { text: 'Errors', pages: ['errors', 'i18n'] },
   {
     text: 'Login and security',
@@ -72,7 +72,7 @@ export const GROUPS: { text: string; pages: string[] }[] = [
   },
   {
     text: 'Background and realtime',
-    pages: ['events', 'jobs', 'outgoing-webhooks', 'realtime', 'websockets'],
+    pages: ['events', 'jobs', 'jobs-dashboard', 'outgoing-webhooks', 'realtime', 'websockets'],
   },
   {
     text: 'Services',
@@ -84,6 +84,7 @@ export const GROUPS: { text: string; pages: string[] }[] = [
       'cache',
       'search',
       'payments',
+      'subscriptions',
       'ai',
       'flags',
     ],

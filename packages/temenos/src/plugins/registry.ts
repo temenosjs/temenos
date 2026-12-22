@@ -3,7 +3,8 @@ import { getContext, type RequestContext, rootContext } from '../context'
 import { TemenosConfigError } from '../errors/config-error'
 import type { Logger } from '../logger/logger'
 import { chainAuthProviders } from './auth-chain'
-import type { AuthProvider, Contract, ImplementationOf } from './contracts'
+import type { AuthProvider, Contract, ImplementationOf, PaymentsProvider } from './contracts'
+import { combinePayments } from './payments-choice'
 
 /** What the registry keeps about one plugin. */
 export interface PluginRecord {
@@ -18,7 +19,7 @@ export interface Registry {
   app: AnyElysia
   logger: Logger
   readonly providers: Map<string, { plugin: string; implementation: unknown }>
-  /** Contracts that take several providers (`Auth`): each plugin's own, in the order they came. */
+  /** Contracts that take several providers (`Auth`, `Payments`): each plugin's own, in the order they came. */
   readonly providerLists: Map<string, Map<string, unknown>>
   /** Implementations that win over plugin providers (`temenos/testing`). */
   readonly overrides: Map<string, unknown>
@@ -62,6 +63,8 @@ export interface Registry {
   readonly reopen: Array<() => void>
   /** True between a finished shutdown and the app's next start (`stopping` stays true until then). */
   reopening?: boolean
+  /** The logs' redaction rules (field names, schema flags, secret values), for what the app stores about itself. */
+  redaction?: { hides(field: string): boolean; apply(value: unknown): unknown }
   removeSignals?: (() => void) | undefined
   /** Warnings already logged (see `warnOnce`). */
   warned?: Set<string>
@@ -155,14 +158,16 @@ export function currentRegistry(): Registry | undefined {
 }
 
 /**
- * Contracts that take several providers, and how they are made into one. `Auth` alone (ADR-131):
- * an app signs browsers in with a cookie and scripts with API keys.
+ * Contracts that take several providers, and how they are made into one. `Auth` (ADR-131): an app
+ * signs browsers in with a cookie and scripts with API keys. `Payments` (ADR-156): an app charges
+ * some customers through Razorpay and others through Stripe, and each call names which.
  */
-const COMBINED: Record<string, (implementations: unknown[]) => unknown> = {
-  Auth: (list) => chainAuthProviders(list as AuthProvider[]),
+const COMBINED: Record<string, (implementations: Map<string, unknown>) => unknown> = {
+  Auth: (all) => chainAuthProviders([...all.values()] as AuthProvider[]),
+  Payments: (all) => combinePayments(all as Map<string, PaymentsProvider>),
 }
 
-/** Registers the implementation of a contract. One provider per contract, except `Auth`. */
+/** Registers the implementation of a contract. One provider per contract, except those in `COMBINED`. */
 export function provide<C extends Contract>(
   registry: Registry,
   plugin: string,
@@ -174,10 +179,9 @@ export function provide<C extends Contract>(
     const list = registry.providerLists.get(contract.name) ?? new Map<string, unknown>()
     registry.providerLists.set(contract.name, list)
     list.set(plugin, implementation) // a plugin that starts again replaces its own
-    const all = [...list.values()]
     registry.providers.set(contract.name, {
       plugin: [...list.keys()].join(', '),
-      implementation: all.length === 1 ? all[0] : combine(all),
+      implementation: list.size === 1 ? implementation : combine(list),
     })
     return
   }
