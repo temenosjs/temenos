@@ -1,3 +1,4 @@
+import { getAppConfig } from '../app/config'
 import type { PendingEvent } from '../context'
 import { sanitizeError } from '../logger/redact'
 import { Database, ErrorTracker, type OutboxEntry, type OutboxStore } from '../plugins/contracts'
@@ -19,6 +20,14 @@ export const EVENTS = {
   backoffCapMs: 3_600_000,
   /** Longest wait between tries to hand a message to the broker (they never give up). */
   publishRetryCapMs: 30_000,
+  /** Longest a commit waits for its jobs to reach the queue; the outbox has them either way. */
+  jobWaitMs: 1_000,
+  /** How often an instance deletes delivered events that are past their keep time (ADR-155). */
+  pruneIntervalMs: 3_600_000,
+  /** The first look after a start, so apps that restart often get to it too. */
+  firstPruneMs: 60_000,
+  /** Rows deleted per statement, so a first run on a big table holds no long lock. */
+  pruneBatch: 1_000,
 } as const
 
 /** How long to wait before the next try, after `attempts` tries have failed. */
@@ -40,6 +49,9 @@ export interface EventsState {
   readonly inflight: Set<Promise<unknown>>
   timer: ReturnType<typeof setInterval> | undefined
   ticking: boolean
+  pruning: boolean
+  /** When this instance next deletes old delivered events (ms since the epoch). */
+  nextPrune: number
   stopped: boolean
   warnedMemory: boolean
   /** Run first when the events stop (closing broker subscriptions). */
@@ -58,6 +70,8 @@ export function eventsOf(registry: Registry): EventsState {
       inflight: new Set(),
       timer: undefined,
       ticking: false,
+      pruning: false,
+      nextPrune: 0,
       stopped: false,
       warnedMemory: false,
       beforeStop: [],
@@ -236,7 +250,8 @@ export const JOB_EVENT = 'temenos.job'
 /**
  * Delivers events of a transaction that has committed. Resolves once the jobs it added are in the
  * queue (or kept for a retry), so `await transaction()` returns with them added, as when
- * `queue.add` ran inline; listeners of events still run after the response.
+ * `queue.add` ran inline; listeners of events still run after the response. A queue that does not
+ * answer holds the caller for a second at most: the jobs are safe in the outbox (ADR-155).
  */
 export function afterCommit(registry: Registry, entries: readonly PendingEvent[]): Promise<void> {
   if (entries.length === 0) return Promise.resolve()
@@ -252,7 +267,11 @@ export function afterCommit(registry: Registry, entries: readonly PendingEvent[]
   if (jobs.length === 0) return Promise.resolve()
   const work = deliverStored(registry, store, jobs)
   track(eventsOf(registry), work)
-  return work
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const enough = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, EVENTS.jobWaitMs)
+  })
+  return Promise.race([work, enough]).finally(() => clearTimeout(timer))
 }
 
 /** Delivers an event emitted outside any transaction: written on its own, then delivered. */
@@ -300,11 +319,50 @@ export async function relayOnce(registry: Registry): Promise<number> {
   }
 }
 
+/**
+ * Deletes delivered events older than the app keeps them (`createApp({ outbox: { keep } })`), a
+ * batch at a time. No lock across instances: the deletes are safe side by side, and holding one
+ * would take a second connection from the pool. Returns how many went.
+ */
+export async function pruneOutbox(registry: Registry): Promise<number> {
+  const state = eventsOf(registry)
+  const store = storeOf(registry)
+  const { keepMs } = getAppConfig(registry.app).outbox
+  if (state.stopped || state.pruning || !store?.prune || keepMs === undefined) return 0
+  state.pruning = true
+  const olderThan = new Date(Date.now() - keepMs)
+  let total = 0
+  try {
+    while (!state.stopped) {
+      const gone = await store.prune({ olderThan, limit: EVENTS.pruneBatch })
+      total += gone
+      if (gone < EVENTS.pruneBatch) break
+      await Bun.sleep(10) // leaves room for requests between batches
+    }
+  } catch (error) {
+    registry.logger.error('could not delete old delivered events from the outbox', { err: error })
+  } finally {
+    state.pruning = false
+  }
+  return total
+}
+
+/** Runs from the relay's timer. The spread keeps instances from pruning at the same moment. */
+function pruneWhenDue(registry: Registry, state: EventsState): void {
+  if (Date.now() < state.nextPrune) return
+  state.nextPrune = Date.now() + EVENTS.pruneIntervalMs * (0.9 + Math.random() * 0.2)
+  track(state, pruneOutbox(registry))
+}
+
 /** Starts this instance's relay: it finds events whose delivery was lost or failed. */
 export function startRelay(registry: Registry): void {
   const state = eventsOf(registry)
   if (state.timer || state.stopped) return
-  state.timer = setInterval(() => track(state, relayOnce(registry)), EVENTS.relayIntervalMs)
+  state.nextPrune = Date.now() + EVENTS.firstPruneMs * (1 + Math.random())
+  state.timer = setInterval(() => {
+    track(state, relayOnce(registry))
+    pruneWhenDue(registry, state)
+  }, EVENTS.relayIntervalMs)
   state.timer.unref?.()
 }
 

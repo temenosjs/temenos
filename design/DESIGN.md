@@ -426,7 +426,8 @@ export const dailySchedule = cron('daily-schedule', '0 6 * * *', async () => { .
 
 - Events inside a transaction are stored in an **outbox** (a table in the app's database, written in
   the same transaction) and delivered after commit; a relay re-delivers what a crash or a failing
-  listener left behind (at least once, backoff, dead letter). See ADR-046. `t.events.flush()` waits
+  listener left behind (at least once, backoff, dead letter). See ADR-046. Delivered rows are deleted
+  after 7 days, `createApp({ outbox: { keep } })` (ADR-155). `t.events.flush()` waits
   for delivery in tests.
 - Event bus: in-process by default; cross-instance with Redis pub/sub.
 - Queue contract (`Queue`): providers **pg-boss** (first; no Redis needed), **BullMQ**. `job()` needs
@@ -434,7 +435,8 @@ export const dailySchedule = cron('daily-schedule', '0 6 * * *', async () => { .
   is passed to the provider on `add`/`process`. With no provider, jobs run from memory (ADR-047).
   Inside `transaction()` with an outbox store, `queue.add` goes through the outbox: stored with the
   data, queued after the commit, retried until the queue takes it (ADR-154). Without one it adds
-  at once.
+  at once. A queue that does not answer never holds a request: a commit waits a second for it, and
+  `bullmq({ timeout })` bounds a direct `queue.add` (ADR-155).
 - `cron` runs once across instances: a queue schedule when a Queue provider is installed (exactly once
   per slot, retried), otherwise a per-instance timer behind the database lock (ADR-048). A Queue provider may leave `schedule` out (a broker with no scheduler, such as SQS or RabbitMQ): cron then uses the timer and lock as if there were no queue (ADR-079).
 - `mail.queue` / `sms.queue` send in the background with retries (mail 5 tries with one idempotency key, SMS 3 tries); with no
