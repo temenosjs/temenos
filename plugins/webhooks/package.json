@@ -1,6 +1,6 @@
 {
   "name": "@temenosjs/webhooks",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Outgoing webhooks for Temenos: signed, retried and logged deliveries to your customers' endpoints",
   "keywords": [
     "temenos",
@@ -51,7 +51,7 @@
     "bun": ">=1.2"
   },
   "peerDependencies": {
-    "temenos": "^1.12.0",
+    "temenos": "^1.13.0",
     "elysia": "^1.4",
     "drizzle-orm": "^0.45"
   },

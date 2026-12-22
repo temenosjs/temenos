@@ -10,7 +10,7 @@ const { testApp } = await import('temenos/testing')
 // services/loans/src/modules/loans/loans.test.ts
 // The catalog runs for real, in its own process with its own database, as in production.
 let catalog: ReturnType<typeof Bun.spawn> | undefined
-const port = 20_000 + Math.floor(Math.random() * 20_000)
+const port = 20_000 + Math.floor(Math.random() * 12_000) // below the ports Linux hands out itself
 
 beforeAll(async () => {
   if (!reachable) return

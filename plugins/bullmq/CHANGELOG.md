@@ -1,5 +1,35 @@
 # @temenosjs/bullmq
 
+## 1.4.0
+
+### Minor Changes
+
+- dd3c652: A job dashboard: see, retry and cancel jobs, crons and failed messages in the browser (ADR-160).
+  
+  - New plugin `@temenosjs/jobs-dashboard`: `tmn add jobs-dashboard`, then open `/admin/jobs`: an overview, lists with search, columns and bulk actions, a board, crons in words, a page for each job, quick actions with Ctrl K, light and dark, on a phone too. Apps need no frontend build. It is closed until you say who may open it, with `password` or `allow`. Payloads are redacted like the logs.
+  - New in `temenos`: `background`, the functions the dashboard is built on (`jobs`, `list`, `get`, `retry`, `remove`, `runCron`, `messages`, `retryMessage`, `discardMessage`), for an admin page or script of your own.
+  - **`@temenosjs/bullmq`: a cron run that throws is now retried** (3 tries), as the guide always said and as pg-boss does. Finished cron runs no longer pile up in Redis: the last 20 finished and 1000 failed runs of each cron are kept, those started by hand too.
+  - Jobs run from memory: the last 100 that failed for good are kept and counted in `temenos_jobs_failed`.
+  - Queue and database plugins can offer `QueueProvider.inspect` and `OutboxStore.deadLetters`; both are optional, and the official plugins that can do so have them.
+- 08d73dd: Requests no longer hang while Redis is down, and the outbox cleans up after itself (ADR-155).
+  
+  - `@temenosjs/bullmq`: `queue.add` waits up to `timeout` (new option, default 2000 ms) for Redis and then throws, instead of holding the request until Redis is back. A job refused this way is not sent later, so trying again adds it once. The plugin opens one more Redis connection per instance.
+  - `transaction()` waits a second at most for the jobs added inside it to reach the queue, whatever the queue plugin. They are in the outbox, which hands them over once the queue answers.
+  - **Delivered rows are now deleted from the outbox table after 7 days.** Set `createApp({ outbox: { keep: '30d' } })` for another time, or `keep: false` to keep every row as before. Events still waiting and dead letters are never deleted. Needs the new version of the database plugin too; no migration.
+
+### Patch Changes
+
+- 5fd9193: `queue.add` also waits out a short Redis outage when it is called at the moment the connection drops, instead of failing at once with "Stream isn't writeable".
+- Updated dependencies [2a0c6eb]
+- Updated dependencies [3a557f5]
+- Updated dependencies [dd3c652]
+- Updated dependencies [c611d13]
+- Updated dependencies [5fd9193]
+- Updated dependencies [08d73dd]
+- Updated dependencies [b8d9ba2]
+- Updated dependencies [251ea14]
+  - temenos@1.13.0
+
 ## 1.3.0
 
 ### Minor Changes

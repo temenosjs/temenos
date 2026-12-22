@@ -1,6 +1,6 @@
 {
   "name": "@temenosjs/stripe",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Stripe Checkout payments for Temenos",
   "keywords": [
     "temenos",
