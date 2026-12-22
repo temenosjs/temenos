@@ -206,6 +206,23 @@ export const pgBoss = definePlugin({
             failed: Number(row?.failed ?? 0),
           }
         },
+        // read through pg-boss's index on (name, completed_on), so it costs what ended in that time
+        async history(job, { since, minutes }) {
+          const rows = await select(
+            `select floor(extract(epoch from completed_on) / $3)::float8 * $3 as at,
+               count(*) filter (where state = 'completed')::int as done,
+               count(*) filter (where state = 'failed')::int as failed
+             from ${table}
+             where name = $1 and completed_on >= $2 and state in ('completed', 'failed')
+             group by 1`,
+            [job, since, minutes * 60],
+          )
+          return rows.map((row) => ({
+            at: new Date(Number(row.at) * 1000),
+            done: Number(row.done),
+            failed: Number(row.failed),
+          }))
+        },
         async retry(job, id) {
           const found = await find(job, id)
           if (found?.state === 'failed') return (await boss.retry(job, id)).affected > 0

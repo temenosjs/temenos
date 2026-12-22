@@ -170,6 +170,42 @@ describe.skipIf(!reachable)('@temenosjs/bullmq on Redis', () => {
   }, 30_000)
 })
 
+describe.skipIf(!reachable)('@temenosjs/bullmq history (ADR-164)', () => {
+  it('puts the jobs of an earlier minute where they ended', async () => {
+    const redis = new RedisClient(URL)
+    const work = job('renew-loan', async () => {})
+    const app = createApp(quiet)
+      .use(bullmq({ url: URL, prefix: PREFIX }))
+      .use(work)
+      .listen(0)
+    running.push(app)
+    await runWithContext(app, async () => {
+      const seen = async () =>
+        ((await background.history({ job: 'renew-loan' })) ?? []).flatMap((point, i, all) =>
+          point.done > 0 ? [[all.length - 1 - i, point.done]] : [],
+        )
+      const run = async (total: number) => {
+        await queue.add(work, undefined)
+        const end = Date.now() + 8000
+        const sum = async () => (await seen()).reduce((n, [, done]) => n + (done ?? 0), 0)
+        while (Date.now() < end && (await sum()) < total) await Bun.sleep(50)
+      }
+      await run(1)
+      await run(2)
+      // as if both had ended three hours ago: the next one closes that minute
+      const meta = `${PREFIX}:renew-loan:metrics:completed`
+      await redis.send('HSET', [meta, 'prevTS', String(Date.now() - 3 * 3_600_000)])
+      expect(await seen()).toEqual([[6, 2]])
+      await run(3)
+      expect(await seen()).toEqual([
+        [6, 2],
+        [0, 1],
+      ])
+    })
+    redis.close()
+  }, 30_000)
+})
+
 if (reachable) {
   queueContract('@temenosjs/bullmq', async () => {
     const { provider, stop } = await startProvider(bullmq({ url: URL, prefix: PREFIX }), Queue)

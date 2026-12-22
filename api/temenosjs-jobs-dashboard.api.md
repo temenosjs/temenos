@@ -500,6 +500,44 @@ expected?: string;
 } & {
 [x: string]: {
 api: {
+history: {
+get: {
+body: {};
+params: {};
+query: {};
+headers: {};
+response: {
+200: {
+jobs: null;
+start?: never;
+points?: never;
+} | {
+start: number;
+points: number | undefined;
+jobs: {
+[k: string]: {
+done: number[] | undefined;
+failed: number[] | undefined;
+};
+};
+};
+422: {
+type: 'validation';
+on: string;
+summary?: string;
+message?: string;
+found?: unknown;
+property?: string;
+expected?: string;
+};
+};
+};
+};
+};
+};
+} & {
+[x: string]: {
+api: {
 jobs: {
 get: {
 body: {};

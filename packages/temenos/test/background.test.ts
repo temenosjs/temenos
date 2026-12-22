@@ -134,6 +134,42 @@ describe('background: jobs run from memory', () => {
     })
   })
 
+  it('counts what finished and failed per half hour of the last day (ADR-164)', async () => {
+    const work = job(
+      'renew',
+      async (ok: boolean) => {
+        if (!ok) throw new Error('the member has a fine')
+      },
+      { retry: { attempts: 2, delay: 0.001 } },
+    )
+    const app = createApp(quiet)
+      .use(work)
+      .use(cron('daily-fines', '0 6 * * *', async () => {}))
+    await runWithContext(app, async () => {
+      const total = async (job?: string) => {
+        const points = await background.history(job === undefined ? {} : { job })
+        return {
+          done: points?.reduce((sum, p) => sum + p.done, 0),
+          failed: points?.reduce((sum, p) => sum + p.failed, 0),
+        }
+      }
+      for (const ok of [true, true, false]) await queue.add(work, ok)
+      await background.runCron('daily-fines')
+      // a failed job counts once, not once a try
+      await until(async () => (await total()).failed === 1 && (await total()).done === 3)
+      expect(await total('renew')).toEqual({ done: 2, failed: 1 })
+      expect(await total('daily-fines')).toEqual({ done: 1, failed: 0 })
+      expect(await total('other')).toEqual({ done: 0, failed: 0 })
+
+      const points = (await background.history()) ?? []
+      expect(points).toHaveLength(48)
+      const gaps = points.slice(1).map((p, i) => p.at.getTime() - (points[i]?.at.getTime() ?? 0))
+      expect(new Set(gaps)).toEqual(new Set([30 * 60_000]))
+      expect(Date.now() - (points.at(-1)?.at.getTime() ?? 0)).toBeLessThan(31 * 60_000)
+      expect(await background.history({ hours: 1 })).toHaveLength(2)
+    })
+  })
+
   it('answers nothing for a job the app does not have', async () => {
     const app = createApp(quiet).use(job('renew', async () => {}))
     await runWithContext(app, async () => {
@@ -284,6 +320,7 @@ describe('background: a queue plugin that cannot list', () => {
       ])
       expect(await background.list({ state: 'failed' })).toEqual([])
       expect(await background.get('renew', '1')).toBeNull()
+      expect(await background.history()).toBeNull()
       expect(background.retry('renew', '1')).rejects.toThrow('cannot list, retry or remove')
       expect(background.remove('renew', '1')).rejects.toThrow('@temenosjs/bullmq')
     })

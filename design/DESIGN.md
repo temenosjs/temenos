@@ -48,7 +48,7 @@ the code stays plain TypeScript and Elysia stays visible underneath.
 | HTTP | `routes`, `t` (Elysia's `t` + extras); `verifyWebhook` (the `webhook` route option); `resource` (from `@temenosjs/drizzle`) |
 | Errors | `errors`, `HttpException`, all built-in exceptions, `HttpStatus` |
 | Events | `event`, `emit`, `on`, `currentEvent` (`{ id }` in a listener, the same on a retry, or `null`) and the type `CurrentEvent` (ADR-157); `outboxTable` (from `@temenosjs/drizzle`) |
-| Jobs | `job`, `queue` (`add`, `cancel`), `cron`; `background` (`jobs`, `list`, `get`, `retry`, `remove`, `runCron`, `messages`, `retryMessage`, `discardMessage`) for operators, with its types (ADR-160) |
+| Jobs | `job`, `queue` (`add`, `cancel`), `cron`; `background` (`jobs`, `list`, `history`, `get`, `retry`, `remove`, `runCron`, `messages`, `retryMessage`, `discardMessage`) for operators, with its types (ADR-160, ADR-164) |
 | Mail | `mail` (`send`, `queue`), `mailTemplate`, `renderMail` (ADR-150) |
 | SMS | `sms` (`send`, `queue`) |
 | Notifications | `defineNotification`, `notifications` (the plugin and its routes), `notify` (in-app, email, SMS, push; each person's settings); the types `NotificationUser` (apps add fields), `NotificationDefinition`, `NotificationOptions`, `NotificationChannels`, `NotificationsOptions`, `NotifyOptions`, `EmailContent`, `PushContent`; `notificationTables` (from `@temenosjs/drizzle`) (ADR-159) |

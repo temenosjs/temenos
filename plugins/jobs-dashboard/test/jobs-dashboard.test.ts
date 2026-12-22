@@ -157,6 +157,7 @@ describe('who gets in', () => {
   const READS = [
     '/assets/app.js',
     '/api/overview',
+    '/api/history',
     '/api/jobs?state=failed',
     '/api/messages',
     '/api/job?job=a&id=1',
@@ -332,6 +333,14 @@ describe('what it does', () => {
         { name: 'send-reminder', depth: { failed: 1 }, inspectable: true },
       ],
     })
+    const day = (await (await get(app, '/api/history')).json()) as {
+      points: number
+      jobs: Record<string, { done: number[]; failed: number[] }>
+    }
+    expect(day.points).toBe(48)
+    expect(Object.keys(day.jobs)).toEqual(['daily-fines', 'send-reminder'])
+    expect(day.jobs['send-reminder']?.failed.at(-1)).toBe(1)
+    expect(day.jobs['send-reminder']?.done.at(-1)).toBe(0)
     const list = await json(get(app, '/api/jobs?state=failed&job=send-reminder'))
     expect(list).toMatchObject({ more: false, jobs: [{ id, error: 'mail server answered 451' }] })
     expect(list.jobs[0]).not.toHaveProperty('payload')

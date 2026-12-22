@@ -247,6 +247,31 @@ export function jobsDashboard(options: JobsDashboardOptions) {
           hide,
         )
         .get(
+          '/api/history',
+          async (context) => {
+            await gate(context, 'view')
+            const names = (await background.jobs()).map((summary) => summary.name)
+            const days = await Promise.all(names.map((job) => background.history({ job })))
+            const start = days[0]?.[0]?.at.getTime()
+            // the queue cannot tell
+            if (start === undefined) return { jobs: null }
+            return {
+              start,
+              points: days[0]?.length,
+              jobs: Object.fromEntries(
+                names.map((name, i) => [
+                  name,
+                  {
+                    done: days[i]?.map((point) => point.done),
+                    failed: days[i]?.map((point) => point.failed),
+                  },
+                ]),
+              ),
+            }
+          },
+          hide,
+        )
+        .get(
           '/api/jobs',
           async (context) => {
             await gate(context, 'view')

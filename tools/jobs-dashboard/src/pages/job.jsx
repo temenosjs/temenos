@@ -8,6 +8,7 @@ import {
 } from '../../../user-dashboard/src/components/pieces'
 import { go } from '../../../user-dashboard/src/lib/route'
 import { cn } from '../../../user-dashboard/src/lib/utils'
+import { Strip, useDay } from '../components/day'
 import { ActionButtons, Contents, Facts, State, useActions } from '../components/shared'
 import { actionsFor, exactly, lasted, listOf, STATES } from '../lib/jobs'
 import { useLive } from '../lib/live'
@@ -44,6 +45,7 @@ function stepsOf(j) {
 
 export function JobPage({ name, id, overview }) {
   const { data: j, error, reload } = useLive(`/job?${new URLSearchParams({ job: name, id })}`)
+  const day = useDay()
   const [start, dialog] = useActions()
   const trail = (state) => [
     ['Jobs'],
@@ -101,6 +103,10 @@ export function JobPage({ name, id, overview }) {
           <dl className="facts">
             <Facts
               facts={[
+                [
+                  `Every ${j.job}, last 24 hours`,
+                  day && <Strip key="day" day={day} name={j.job} />,
+                ],
                 ['Tries', j.maxAttempts ? `${j.attempts} of ${j.maxAttempts}` : j.attempts],
                 ['Tenant', j.tenantId],
                 ['Key', j.key && <Copy text={j.key} label="key" />],

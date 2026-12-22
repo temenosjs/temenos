@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { call, PREFIX } from '../../../user-dashboard/src/lib/api'
 
 const EVERY = 10_000
@@ -36,18 +36,24 @@ export function keepLive() {
   }
 }
 
-/** Loads `path`, and again on every refresh. An answer that fails leaves the last good one in place. */
-export function useLive(path) {
+/**
+ * Loads `path`, and again on every refresh, but not sooner than `rest` ms after the last time. An
+ * answer that fails leaves the last good one in place.
+ */
+export function useLive(path, rest = 0) {
   const [state, setState] = useState({ path: null, data: null, error: null, loading: true })
   const [turn, setTurn] = useState(0)
   const reload = useCallback(() => setTurn((n) => n + 1), [])
+  const last = useRef(0)
   useEffect(() => {
-    addEventListener('jobs-refresh', reload)
-    return () => removeEventListener('jobs-refresh', reload)
-  }, [])
+    const again = () => Date.now() - last.current >= rest && reload()
+    addEventListener('jobs-refresh', again)
+    return () => removeEventListener('jobs-refresh', again)
+  }, [rest])
   useEffect(() => {
     if (path === null) return
     let current = true
+    last.current = Date.now()
     setState((s) => (s.path === path ? s : { ...s, loading: true }))
     load(path).then(
       (data) => current && setState({ path, data, error: null, loading: false }),

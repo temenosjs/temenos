@@ -5,8 +5,8 @@ wait, run or failed, the crons with their next and last run, and the messages th
 From the page you can run a failed job again, cancel one that waits, run a cron now, and send a
 failed message again.
 
-![The overview: how many jobs failed, wait, are delayed or run, a row for each job, the latest failures and the next crons](/guides/jobs-dashboard/overview-light.png){.light-only .screenshot}
-![The overview: how many jobs failed, wait, are delayed or run, a row for each job, the latest failures and the next crons](/guides/jobs-dashboard/overview-dark.png){.dark-only .screenshot}
+![The overview: how many jobs failed, a chart of what finished and failed over the last day, the failures by what went wrong, and the next crons](/guides/jobs-dashboard/overview-light.png){.light-only .screenshot}
+![The overview: how many jobs failed, a chart of what finished and failed over the last day, the failures by what went wrong, and the next crons](/guides/jobs-dashboard/overview-dark.png){.dark-only .screenshot}
 
 ## Add it
 
@@ -65,7 +65,7 @@ the browser sends the password with each request.
 
 | Page | What it shows | What you can do |
 |---|---|---|
-| Overview | Whether something needs a look, every job with its counts, the latest failures, the next crons | Open any of them |
+| Overview | How many jobs finished and failed in each half hour of the last day, what is in the queue now, the failures by what went wrong, the next crons, and a line for every job | Run all jobs that failed for the same reason again |
 | Crons | The schedule in words, the next run, and how the last run went | Run one now |
 | Failed messages | Events whose listener gave up, from the [outbox](./events.md#delivery) and from the [broker](./microservices.md#events-between-services) | Send again, delete |
 | Failed | Jobs that used up their tries, with the error | Retry, delete |
@@ -122,7 +122,15 @@ leaves all payloads out.
 | none (memory) | yes, the jobs of this instance; the last 100 failed ones | none |
 | `@temenosjs/sqs`, `@temenosjs/rabbitmq` | no: counts and crons only | none |
 
-SQS and RabbitMQ cannot list the messages they hold; use their own console. Failed messages need the
+The charts of the last 24 hours come from the queue as well:
+
+- **pg-boss** counts the finished and failed jobs still in its table, so they are there at once. A
+  failed job that you delete or run again leaves its old place.
+- **BullMQ** keeps two small counts a minute for each job name in Redis, for a day. They start with the
+  first worker on the version that added the charts; a worker on an older version is not counted.
+- **Memory** counts for this instance, from its start.
+
+SQS and RabbitMQ have no charts and cannot list the messages they hold; use their own console. Failed messages need the
 [outbox table](./events.md) or a broker plugin. In a system of services each service shows its own
 failed messages; `tmn dlq` lists those of all of them.
 
@@ -150,6 +158,7 @@ your own:
 |---|---|
 | `background.jobs()` | Every job and cron, with counts |
 | `background.list({ state, job, limit, offset })` | Jobs that are `waiting`, `delayed`, `active`, `failed` or `done` |
+| `background.history({ job, hours })` | How many finished and failed in each half hour of the last day (`{ at, done, failed }`), or `null` when the queue does not know |
 | `background.get(job, id)` | One job, or `null` |
 | `background.retry(job, id)` / `remove(job, id)` | Runs it again or now / cancels or deletes it. `false` when it is gone |
 | `background.runCron(name)` | Runs a cron once, on top of its schedule |

@@ -12,6 +12,7 @@ import { MAIL_JOB } from '../mail'
 import { SEND_JOB as NOTIFY_JOB } from '../notifications/notify'
 import {
   type DeadLetter,
+  type JobCounts,
   type JobDepth,
   type JobInspector,
   type JobState,
@@ -191,6 +192,9 @@ const STAMP: Record<JobState, (job: StoredJob) => number> = {
 const whole = (value: number | undefined, fallback: number, min: number, max: number) =>
   Math.min(max, Math.max(min, Math.trunc(Number.isFinite(value) ? (value as number) : fallback)))
 
+/** The width of one point of `background.history`: whole in almost every time zone. */
+const HISTORY_MINUTES = 30
+
 /** The latest run a queue still keeps of a cron. */
 async function lastQueueRun(inspector: JobInspector, job: string): Promise<CronRun | null> {
   const [done, failed] = await Promise.all(
@@ -345,6 +349,49 @@ export const background = {
       .sort((a, b) => STAMP[state](a) - STAMP[state](b))
       .slice(only ? 0 : offset, only ? limit : offset + limit)
       .map((job) => toBackgroundJob(registry, job, known.get(job.job)))
+  },
+
+  /**
+   * How many jobs and cron runs finished and failed for good per half hour, oldest first, up to the
+   * half hour that runs now: of one `job`, or of all together. It goes back `hours` (1 to 24,
+   * default 24). `null` when the queue does not know (SQS, RabbitMQ).
+   *
+   * Postgres counts the jobs it still has, so one that was deleted, or run again, moves or is gone.
+   * Redis counts from the first run with a `@temenosjs/bullmq` that keeps history; memory counts
+   * for this instance since it started.
+   */
+  async history(options: { job?: string; hours?: number } = {}): Promise<JobCounts[] | null> {
+    const registry = registryFor('history()')
+    const inspector = inspectorOf(registry)
+    if (!inspector?.history) return null
+    const known = [...namesOf(registry).keys()]
+    const names = options.job === undefined ? known : known.filter((name) => name === options.job)
+    const step = HISTORY_MINUTES * 60_000
+    const count = whole(options.hours, 24, 1, 24) * (60 / HISTORY_MINUTES)
+    const start = (Math.floor(Date.now() / step) - count + 1) * step
+    const points = Array.from({ length: count }, (_, i) => ({
+      at: new Date(start + i * step),
+      done: 0,
+      failed: 0,
+    }))
+    const found = await Promise.all(
+      names.map((name) =>
+        withinTime(
+          Promise.resolve(
+            inspector.history?.(name, { since: new Date(start), minutes: HISTORY_MINUTES }),
+          ),
+          DEPTH_TIMEOUT_MS,
+          `the history of the '${name}' queue`,
+        ),
+      ),
+    )
+    for (const counts of found.flat()) {
+      const point = counts && points[Math.floor((counts.at.getTime() - start) / step)]
+      if (!point) continue
+      point.done += counts.done
+      point.failed += counts.failed
+    }
+    return points
   },
 
   /** One job, or `null` when the queue no longer has it. */
