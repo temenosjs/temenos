@@ -43,7 +43,17 @@ const REACT_EMAIL = '../../../plugins/react-email/src/index'
 const reactEmail = (
   (await import(REACT_EMAIL)) as { default: (o: object) => { commands?: typeof builtIn } }
 ).default
-const commands = [...builtIn, ...(devtools({}).commands ?? []), ...(reactEmail({}).commands ?? [])]
+// `tmn better-auth admin`: a command of an app plugin, under the plugin's name
+const BETTER_AUTH = '../../../plugins/better-auth/src/dashboard/command'
+const { adminCommand } = (await import(BETTER_AUTH)) as {
+  adminCommand: (auth: unknown) => (typeof builtIn)[number]
+}
+const commands = [
+  ...builtIn,
+  ...(devtools({}).commands ?? []),
+  ...(reactEmail({}).commands ?? []),
+  { ...adminCommand({}), name: 'better-auth' },
+]
 const flagsOf = (name: string) => Object.keys(commands.find((c) => c.name === name)?.flags ?? {})
 const allFlags = new Set([...GLOBAL_FLAGS, ...commands.flatMap((c) => Object.keys(c.flags ?? {}))])
 

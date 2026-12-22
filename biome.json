@@ -10,6 +10,7 @@
       "!docs/.vitepress/cache",
       "!tools/typedoc/entries",
       "!plugins/prisma/test/fixtures/generated",
+      "!plugins/better-auth/src/dashboard/ui/vendor/*.js",
       "!packages/temenos/test/.generated",
       "!**/node_modules",
       "!.claude",

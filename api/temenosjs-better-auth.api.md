@@ -24,6 +24,7 @@ export interface AuthRateLimit {
 export function betterAuth(auth: BetterAuthInstance, options?: {
     prefix?: string;
     rateLimit?: false | AuthRateLimit;
+    dashboard?: boolean | UserDashboardOptions;
 }): Elysia<string, {
     decorator: {};
     store: {};
@@ -109,9 +110,38 @@ export interface BetterAuthRateLimitStorage {
 }
 
 // @public
+export interface DashboardRequest {
+    // (undocumented)
+    action: 'view' | 'change';
+    // (undocumented)
+    user: DashboardUser;
+}
+
+// @public
+export interface DashboardUser {
+    // (undocumented)
+    [field: string]: unknown;
+    // (undocumented)
+    email: string;
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    name: string;
+}
+
+// @public
 export function rateLimitStorage(options?: {
     prefix?: string;
 }): BetterAuthRateLimitStorage;
+
+// @public
+export interface UserDashboardOptions {
+    allow?: (request: DashboardRequest) => boolean | Promise<boolean>;
+    appUrl?: string;
+    prefix?: string;
+    title?: string;
+    userData?: Record<string, (user: DashboardUser) => readonly object[] | Promise<readonly object[]>>;
+}
 
 // (No @packageDocumentation comment for this package)
 

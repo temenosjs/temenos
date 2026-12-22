@@ -224,6 +224,12 @@ adds with this environment, so a Redis or queue plugin added only when its varia
 only when it is set.
 `tmn db` expects `drizzle.config.ts` to keep `out: './src/database/migrations'`.
 
+## `tmn better-auth admin`: the first administrator
+
+With `@temenosjs/better-auth` in the app, `tmn better-auth admin <email>` gives a user the admin role.
+With `--create` it makes the account when there is none and prints its password once; `--name` sets
+the name. It is how you get into the [user dashboard](/guides/user-dashboard) the first time.
+
 ## A system of services: `tmn new system`, `tmn gen service`, `tmn dev --all`, `tmn doctor --system`, `tmn build --all`
 
 For several services in one repository ([microservices](./microservices.md)):

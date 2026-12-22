@@ -61,6 +61,8 @@ export interface PluginSpec {
   gitignore?: readonly string[]
   /** What it adds to the app, for the preview. */
   adds: { routes?: readonly string[]; tables?: readonly string[]; events?: readonly string[] }
+  /** Said after adding it: what to do next, or what else it can do. */
+  notes?: readonly string[]
 }
 
 const ENV = { from: 'config/env', local: true, names: ['env'] } as const
@@ -228,6 +230,9 @@ export const PLUGINS: readonly PluginSpec[] = [
       routes: ['/api/auth/* (Better Auth: sign-up, sign-in, sessions)'],
       tables: ['user', 'session', 'account', 'verification'],
     },
+    notes: [
+      'to manage users in the browser, write betterAuth(auth, { dashboard: true }) in src/app.ts, make yourself an administrator with "tmn better-auth admin <email> --create" and open /admin/users.',
+    ],
   },
   {
     name: 'api-keys',

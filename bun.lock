@@ -35,6 +35,7 @@
         "@temenosjs/sentry": "workspace:*",
         "@temenosjs/stripe": "workspace:*",
         "@types/react": "^19",
+        "better-auth": "^1.7.30",
         "drizzle-orm": "^0.45.4",
         "elysia": "^1.4",
         "minisearch": "^7.2.0",
