@@ -12,10 +12,12 @@ import './search.css'
 import {
   ArrowRight,
   ArrowUpRight,
+  Blocks,
   Bot,
   Clock,
   FlaskConical,
   FolderTree,
+  LayoutDashboard,
   ShieldCheck,
   TriangleAlert,
 } from '@lucide/vue'
@@ -64,10 +66,12 @@ export default {
     // Lucide icons for markdown pages (index.md); components import their own
     app.component('IconArrowRight', ArrowRight)
     app.component('IconArrowUpRight', ArrowUpRight)
+    app.component('IconBlocks', Blocks)
     app.component('IconBot', Bot)
     app.component('IconClock', Clock)
     app.component('IconFlask', FlaskConical)
     app.component('IconFolderTree', FolderTree)
+    app.component('IconLayoutDashboard', LayoutDashboard)
     app.component('IconShieldCheck', ShieldCheck)
     app.component('IconTriangleAlert', TriangleAlert)
   },
