@@ -65,7 +65,7 @@ export {
   on,
   send,
 } from './events'
-export { defineFlag, type FlagDefinition, flags } from './flags'
+export { defineFlag, envFlags, type FlagDefinition, flags } from './flags'
 export {
   type CircuitBreaker,
   type CircuitBreakerOptions,

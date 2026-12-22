@@ -3,9 +3,11 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { memoryCache } from '../src'
+import { memoryFlags } from '../src/flags'
 import { LocalStorage } from '../src/storage/local'
 import {
   cacheContract,
+  flagsContract,
   mailContract,
   queueContract,
   smsContract,
@@ -19,6 +21,17 @@ cacheContract('fake', () => ({ provider: fakeCache() }))
 mailContract('fake', () => ({ provider: fakeMail() }))
 smsContract('fake', () => ({ provider: fakeSms() }))
 storageContract('fake', () => ({ provider: fakeStorage() }))
+flagsContract('memoryFlags()', () => ({
+  provider: memoryFlags({
+    'contract-on': true,
+    'contract-off': false,
+    'contract-limit': 9,
+    'contract.theme': 'dark',
+    'contract-member': (c) => c.userId === 'ada',
+    'contract-tenant': (c) => c.tenantId === 'north',
+    'contract-plan': (c) => c.attributes?.plan === 'pro',
+  }),
+}))
 
 const dir = mkdtempSync(join(tmpdir(), 'temenos-contract-'))
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
