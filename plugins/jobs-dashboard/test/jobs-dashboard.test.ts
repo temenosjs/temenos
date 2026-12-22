@@ -51,7 +51,7 @@ const post = (
 /** An app with one job that always fails, one cron and two failed messages. */
 function library(options: JobsDashboardOptions = { password: PASSWORD }) {
   const letters = new Map(
-    ['a', 'b'].map((id) => [
+    ['a', 'b'].map((id, i) => [
       id,
       {
         id,
@@ -62,7 +62,8 @@ function library(options: JobsDashboardOptions = { password: PASSWORD }) {
         attempts: 8,
         done: [],
         error: 'no address',
-        failedAt: new Date(),
+        // the page lists the latest first: 'a', then 'b'
+        failedAt: new Date(Date.now() - i * 60_000),
       } satisfies OutboxDeadLetter,
     ]),
   )
