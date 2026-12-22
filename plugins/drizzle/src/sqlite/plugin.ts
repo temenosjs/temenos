@@ -1,6 +1,8 @@
 import { type SQL, sql } from 'drizzle-orm'
 import { Database, definePlugin } from 'temenos'
+import { auditStore } from '../audit-store'
 import { filesCleanup } from '../plugin'
+import type { AuditTable } from './audit'
 import { sqliteClassifier } from './classify'
 import { type FilesTable, filesStore } from './files'
 import { type InboxTable, inboxStore } from './inbox'
@@ -24,6 +26,8 @@ export interface DrizzleOptions {
   files?: FilesTable
   /** The table made by `sagaTable()`: sagas keep their state there and resume after a crash. */
   sagas?: SagaTable
+  /** The table made by `auditTable()`: the audit log, written in the same transaction as the change. */
+  audit?: AuditTable
 }
 
 /** A `bun:sqlite` database: Drizzle runs its transactions synchronously, so they are handled here. */
@@ -200,6 +204,7 @@ export function drizzle(db: DrizzleClient, options: DrizzleOptions = {}) {
         ...(options.outbox ? { outbox: outboxStore(db, options.outbox) } : {}),
         ...(options.inbox ? { inbox: inboxStore(db, options.inbox) } : {}),
         ...(options.files ? { files: filesStore(db, options.files) } : {}),
+        ...(options.audit ? { audit: auditStore(db, options.audit) } : {}),
         ...(options.sagas ? { sagas: sagaStore(db, options.sagas) } : {}),
         classify: sqliteClassifier(() => db._?.fullSchema),
       })

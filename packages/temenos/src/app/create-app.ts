@@ -25,7 +25,7 @@ import { loadFrameworkSecretFiles } from '../env/secret-files'
 import { resolveI18n } from '../i18n'
 import { flaggedKeysOf } from '../logger/flagged'
 import { createLogger, type LoggerSettings, registerLoggerSettings } from '../logger/logger'
-import { isHiddenKey } from '../logger/redact'
+import { isHiddenKey, redact } from '../logger/redact'
 import { bindRegistry, createRegistry, resume, stopPlugins } from '../plugins/registry'
 import { checkServices } from '../services/registry'
 import { type CreateAppOptions, resolveConfig, setAppConfig } from './config'
@@ -85,15 +85,11 @@ export function createApp(options: CreateAppOptions = {}) {
   }
   const logger = createLogger(loggerSettings)
   registerLoggerSettings(app, loggerSettings)
+  const redactRules = () => ({ keys: flagged(), paths: config.logger.redact })
+  const hides = (name: string) => isHiddenKey(name, redactRules())
   const { health, ready, metrics } = config.ops
   const probes = new Set([health, ready, metrics].flatMap((route) => (route ? [route.path] : [])))
-  requestLogging(
-    app,
-    logger,
-    (name) => isHiddenKey(name, { keys: flagged(), paths: config.logger.redact }),
-    probes,
-    config.logger.requests ?? null,
-  )
+  requestLogging(app, logger, hides, probes, config.logger.requests ?? null)
   securityDefaults(app, config)
   bodyLimits(app, config)
   socketLimits(app, config)
@@ -101,6 +97,7 @@ export function createApp(options: CreateAppOptions = {}) {
   idempotency(app)
   const registry = createRegistry(app, logger)
   made.registry = registry
+  registry.redaction = { hides, apply: (value) => redact(value, redactRules()) }
   requestTracing(app, registry)
   app
     .onRequest(() => {

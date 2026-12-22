@@ -35,6 +35,7 @@ export {
   type ServiceIdentity,
   type StorageOptions,
 } from './app'
+export { type AuditPage, type AuditQuery, type AuditRecordOptions, audit } from './audit'
 export { cache, type MemoryCacheOptions, memoryCache } from './cache'
 export {
   type AuthUser,

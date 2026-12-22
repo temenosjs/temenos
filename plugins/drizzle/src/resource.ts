@@ -25,8 +25,10 @@ import {
   provider,
   routes,
   t,
+  transaction,
 } from 'temenos'
 import { listQuery, paginated } from 'temenos/schemas'
+import { type AuditedOperation, recordRows, selectForUpdate } from './audit-writes'
 import { notDeleted, softDeleteColumn } from './columns/soft-delete'
 import { updateVersioned } from './columns/update-versioned'
 import { deleteWhere, insertReturning, updateReturning } from './dialect'
@@ -70,6 +72,12 @@ export interface ResourceOptions {
   input?: { create?: TSchema; update?: TSchema }
   /** Which routes to generate. Default: all five. */
   operations?: readonly Operation[]
+  /**
+   * Writes an audit entry for every create, update and delete, in the same transaction as the
+   * change (`books.created`, `books.updated`, `books.deleted`). Values of `hide` columns are not
+   * stored. Needs `drizzle(db, { audit: auditTable() })`.
+   */
+  audit?: boolean
 }
 
 /**
@@ -326,6 +334,21 @@ export function resource<const T extends Table, const Options extends ResourceOp
     if (!row) throw new NotFoundException()
     return row
   }
+  // with `audit`, a write and its entry share a transaction, and the row is locked while it is
+  // read, so the entry's old values are the ones that were replaced
+  const writing = <R>(work: () => Promise<R>) => (options.audit ? transaction(work) : work())
+  const loadToWrite = async (id: unknown) => {
+    if (!options.audit) return load(id)
+    const [row] = await selectForUpdate(db(), table, live(id))
+    if (!row) throw new NotFoundException()
+    return row
+  }
+  const record = async (
+    operation: AuditedOperation,
+    rows: { before?: Record<string, unknown>; after?: Record<string, unknown> },
+  ) => {
+    if (options.audit) await recordRows(table, operation, [rows], { hide })
+  }
 
   const prefix = (options.prefix ?? `/${getTableName(table)}`) as PrefixOf<T, Options>
   const base = routes(prefix, {
@@ -354,41 +377,51 @@ export function resource<const T extends Table, const Options extends ResourceOp
     const values = { ...(body as Record<string, unknown>) }
     for (const column of owners) values[column] = currentUser()?.id ?? null
     checkRow(access.create, values)
-    const [row] = await insertReturning(db(), table, [values])
-    return row as never
+    return (await writing(async () => {
+      const [row] = await insertReturning(db(), table, [values])
+      if (row) await record('created', { after: row })
+      return row
+    })) as never
   }
   const createOptions = { body: Create, response: Item, ...guardOf(access.create) }
 
-  const updateHandler = async ({ params, body }: { params: unknown; body: unknown }) => {
-    const row = await load(idOf(params as Record<string, unknown>))
-    checkRow(access.update, row)
-    const { version: sent, ...changes } = body as Record<string, unknown>
-    if (versioned) {
-      // the client's version; a custom `input.update` without one falls back to the row just read
-      const version = typeof sent === 'number' ? sent : (row.version as number)
-      return (await updateVersioned(
-        table as never,
-        { id: row[pkKey] as never, version },
-        changes as never,
-      )) as never
-    }
-    const [next] = await updateReturning(db(), table, changes, live(row[pkKey]))
-    if (!next) throw new NotFoundException()
-    return next as never
-  }
+  const updateHandler = async ({ params, body }: { params: unknown; body: unknown }) =>
+    (await writing(async () => {
+      const row = await loadToWrite(idOf(params as Record<string, unknown>))
+      checkRow(access.update, row)
+      const { version: sent, ...changes } = body as Record<string, unknown>
+      let next: Record<string, unknown> | undefined
+      if (versioned) {
+        // the client's version; a custom `input.update` without one falls back to the row just read
+        const version = typeof sent === 'number' ? sent : (row.version as number)
+        next = await updateVersioned(
+          table as never,
+          { id: row[pkKey] as never, version },
+          changes as never,
+        )
+      } else {
+        ;[next] = await updateReturning(db(), table, changes, live(row[pkKey]))
+      }
+      if (!next) throw new NotFoundException()
+      await record('updated', { before: row, after: next })
+      return next
+    })) as never
   const updateOptions = { params: Id, body: Update, response: Item, ...guardOf(access.update) }
 
-  const deleteHandler = async ({ params }: { params: unknown }) => {
-    const row = await load(idOf(params as Record<string, unknown>))
-    checkRow(access.delete, row)
-    const id = row[pkKey]
-    if (softDeleteColumn(table)) {
-      await updateReturning(db(), table, { deletedAt: new Date() }, live(id))
+  const deleteHandler = ({ params }: { params: unknown }) =>
+    writing(async () => {
+      const row = await loadToWrite(idOf(params as Record<string, unknown>))
+      checkRow(access.delete, row)
+      const id = row[pkKey]
+      if (softDeleteColumn(table)) {
+        const [after] = await updateReturning(db(), table, { deletedAt: new Date() }, live(id))
+        if (after) await record('deleted', { before: row, after })
+        return undefined
+      }
+      await deleteWhere(db(), table, eq(pk, id))
+      await record('deleted', { before: row })
       return undefined
-    }
-    await deleteWhere(db(), table, eq(pk, id))
-    return undefined
-  }
+    })
   const deleteOptions = { params: Id, ...guardOf(access.delete) }
 
   // One unbroken chain, so Eden sees every generated route (DESIGN §2.4). A branch here would make
