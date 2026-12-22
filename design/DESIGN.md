@@ -53,6 +53,7 @@ the code stays plain TypeScript and Elysia stays visible underneath.
 | SMS | `sms` (`send`, `queue`) |
 | Files | `storage` (`put`, `keep`, `get`, `delete`, `signedUrl`, `presignUpload`); `filesTable` (from `@temenosjs/drizzle`) |
 | Data | `database`, `transaction`; `listQuery` (from `temenos/schemas`); `fromTable`, `paginate`, `resource` (from `@temenosjs/drizzle`) |
+| Audit log | `audit` (`record`, `list`, `deleteBefore`); `auditTable`, `insertAudited`, `updateAudited`, `deleteAudited`, `resource({ audit })` (from `@temenosjs/drizzle`) (ADR-158) |
 | Background | `event`, `emit`, `on`, `job`, `cron`, `queue` |
 | Search | `defineIndex`, `search` (`query`, `upsert`, `remove`), `indexOn`, `removeOn` |
 | Realtime | `defineChannel`, `realtime` (`publish`, `stream`, `join`, `leave`, `online`): Server-Sent Events to browsers; WebSocket routes are `.ws()` on a `routes()` module with the route rules, `channels`, `presence` and `messageLimit` options and the type `MessageLimitOptions` (ADR-126); rooms, presence, `skipSender`, socket catch-up, `memoryPresence` for providers, `temenos/client` (`connectSocket`) for browsers and `t.socket()` in tests (ADR-136); the `resync` event and frame after a gap too long to replay, `onResync` on the client, and the channel name `resync` reserved (ADR-140); a publish stays in the current tenant unless `to.tenantId` or `to.allTenants` (ADR-148) |
@@ -370,6 +371,8 @@ export const db = database(drizzle({ client: new SQL(env.DATABASE_URL), schema }
   `version()` (optimistic locking), `money()`, `encrypted()`, `audited(table)`.
 - `updateVersioned(table, row, changes)` → `409 STALE_VERSION` on concurrent change (from
   `@temenosjs/drizzle/columns`; resolves the app's database with `provider(Database)`).
+- Audit log (ADR-158): `drizzle(db, { audit: auditTable() })`; `audit.record()` and the `*Audited()` writes add an entry
+  (actor, API key, tenant, request id, ip, changed fields) in the change's own transaction. Plain writes are not recorded.
 - `notDeleted(table)` filters a hand-written query of a `softDelete()` table; `resource()` and
   `paginate()` filter on their own.
 - `paginate(table, query, { where, filter, sort, search, range })` (from `@temenosjs/drizzle`) applies

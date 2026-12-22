@@ -20,7 +20,8 @@ instead: it is typed as non-null there.
 
 ## The request id and client address
 
-`currentRequest()` answers `{ id, ip }` for the request being handled, which is what an audit log needs:
+`currentRequest()` answers `{ id, ip }` for the request being handled. (To keep a history of changes, use the
+[audit log](audit-log.md), which fills both in for you.)
 
 ```ts include=snippets/request-context/request-info.ts#audit
 ```

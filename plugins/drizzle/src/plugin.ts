@@ -1,5 +1,7 @@
 import { type SQL, sql } from 'drizzle-orm'
 import { cron, currentTenant, Database, definePlugin, provider, storage } from 'temenos'
+import type { AuditTable } from './audit'
+import { auditStore } from './audit-store'
 import { postgresClassifier, postgresTimeout } from './classify'
 import { TENANT_SETTING } from './columns/tenant'
 import { type FilesTable, filesStore } from './files'
@@ -55,6 +57,8 @@ export interface DrizzleOptions {
   files?: FilesTable
   /** The table made by `sagaTable()`: sagas keep their state there and resume after a crash. */
   sagas?: SagaTable
+  /** The table made by `auditTable()`: the audit log, written in the same transaction as the change. */
+  audit?: AuditTable
 }
 
 /** Neon's HTTP driver cannot hold a transaction open; say which driver to use instead of its bare message. */
@@ -217,6 +221,7 @@ export function drizzle(db: DrizzleClient, options: DrizzleOptions = {}) {
         ...(options.outbox ? { outbox: outboxStore(db, options.outbox) } : {}),
         ...(options.inbox ? { inbox: inboxStore(db, options.inbox) } : {}),
         ...(options.files ? { files: filesStore(db, options.files) } : {}),
+        ...(options.audit ? { audit: auditStore(db, options.audit) } : {}),
         ...(options.sagas ? { sagas: sagaStore(db, options.sagas) } : {}),
         // unique → 409 DUPLICATE, foreign key → 409 REFERENCE_ERROR, not-null/check → 400
         classify: postgresClassifier(() => db._?.fullSchema),

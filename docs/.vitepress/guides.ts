@@ -55,7 +55,7 @@ export const GROUPS: { text: string; pages: string[] }[] = [
       'route-options',
     ],
   },
-  { text: 'Data', pages: ['database', 'columns', 'multi-tenancy'] },
+  { text: 'Data', pages: ['database', 'columns', 'audit-log', 'multi-tenancy'] },
   { text: 'Errors', pages: ['errors', 'i18n'] },
   {
     text: 'Login and security',

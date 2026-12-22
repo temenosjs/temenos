@@ -474,6 +474,74 @@ export interface FilesStore {
   pending(options: { olderThan: Date; limit: number }): Promise<string[]>
 }
 
+/** What an audit entry is about. */
+export interface AuditTarget {
+  /** The kind of thing, such as `'loan'` or a table's name. */
+  readonly type: string
+  readonly id: string
+}
+
+/** One changed field: `from` is missing for something new, `to` for something removed. */
+export interface AuditChange {
+  readonly from?: unknown
+  readonly to?: unknown
+}
+
+/** One line of the audit log (`audit.record`): who did what, to what, when and from where. */
+export interface AuditEntry {
+  /** A version 7 UUID, so ids sort by time. */
+  readonly id: string
+  /** What was done, such as `'loan.returned'`. */
+  readonly action: string
+  /** The user who did it, or `null` for a job, a script or a visitor who is not logged in. */
+  readonly actorId: string | null
+  /** The API key the user came in with (`@temenosjs/api-keys`), or `null`. */
+  readonly apiKeyId: string | null
+  readonly target: AuditTarget | null
+  /** The changed fields by name, or `null` when the entry carries no record. */
+  readonly changes: Readonly<Record<string, AuditChange>> | null
+  readonly meta: Readonly<Record<string, unknown>> | null
+  readonly requestId: string | null
+  /** The client's address (`currentRequest().ip`), or `null` outside a request. */
+  readonly ip: string | null
+  readonly tenantId: string | null
+  readonly createdAt: Date
+}
+
+/** Which entries an audit store reads; conditions that are present all apply. */
+export interface AuditFilter {
+  /** A tenant's entries, or with `null` those without a tenant. Left out: every tenant's. */
+  readonly tenantId?: string | null
+  readonly targetType?: string
+  readonly targetId?: string
+  readonly actorId?: string
+  readonly action?: string
+  readonly requestId?: string
+  /** `createdAt` at or after. */
+  readonly from?: Date
+  /** `createdAt` at or before. */
+  readonly to?: Date
+  /** Only entries whose id sorts before this one (the next page). */
+  readonly beforeId?: string
+}
+
+/**
+ * The audit log's table, offered by a database plugin given one (`auditTable()` from
+ * `@temenosjs/drizzle`). Every method works in `tx` (the open transaction's handle) when given.
+ */
+export interface AuditStore {
+  /** Adds the entries, all or none. Never changes one that is there. */
+  write(tx: unknown, entries: readonly AuditEntry[]): Promise<void>
+  /** Up to `limit` entries that match, highest id (newest) first. */
+  list(tx: unknown, filter: AuditFilter, limit: number): Promise<AuditEntry[]>
+  /** Deletes entries created before `date`, of one tenant when `tenantId` is there; resolves how many. */
+  deleteBefore(
+    tx: unknown,
+    date: Date,
+    filter: { readonly tenantId?: string | null },
+  ): Promise<number>
+}
+
 export interface DatabaseProvider {
   /** The client the app uses (for example a Drizzle instance, wrapped with `database()` or not). */
   readonly client: object
@@ -500,6 +568,8 @@ export interface DatabaseProvider {
   readonly files?: FilesStore
   /** Where sagas keep their state, when the database plugin was given a table for it (ADR-114). */
   readonly sagas?: SagaStore
+  /** The audit log's table, when the database plugin was given one (ADR-158). */
+  readonly audit?: AuditStore
   /**
    * Runs `work` only if no other instance holds the lock named `key`, and holds the lock until
    * `work` finishes (a Postgres advisory lock). Resolves `false` without running `work` when

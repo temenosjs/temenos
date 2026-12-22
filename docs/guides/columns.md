@@ -51,7 +51,8 @@ read; if anyone changed the row in between, the write is refused instead of over
 ```
 
 `updateVersioned(table, row, changes)` raises `version` by one and returns the new row. It uses the
-database of your `drizzle(db)` plugin and joins an open `transaction()`. A row that was **deleted**
+database of your `drizzle(db)` plugin and joins an open `transaction()`. A last argument `{ audit: true }` also
+writes an [audit entry](audit-log.md). A row that was **deleted**
 meanwhile gives the same `409 STALE_VERSION`.
 
 ## `money(name)`
@@ -79,6 +80,9 @@ that need protecting, not the ones you query by.
 Who changed the row, next to `timestamps()`' when. `createdBy` and `updatedBy` reference the id of
 the user table you pass, and are filled from the logged-in user. Both are `null` when nobody is
 logged in — a job, a seed, a script. The user table's `id` must be text, like `AuthUser['id']`.
+
+These hold the last change only. For the full history (old and new values, when, from which address), use the
+[audit log](audit-log.md).
 
 ## Common errors
 

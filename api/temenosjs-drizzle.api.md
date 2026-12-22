@@ -4,6 +4,7 @@
 
 ```ts
 
+import type { AuditChange } from 'temenos';
 import { AuthUser } from 'temenos';
 import { CacheOptions } from 'temenos';
 import { ChannelDefinition } from 'temenos';
@@ -19,6 +20,8 @@ import { ErrorResponses } from 'temenos';
 import { ErrorsInput } from 'temenos';
 import { ExtractErrorFromHandle } from 'elysia';
 import { HTTPHeaders } from 'elysia';
+import { InferInsertModel } from 'drizzle-orm';
+import { InferSelectModel } from 'drizzle-orm';
 import { IntersectIfObject } from 'elysia/types';
 import { IsNever } from 'elysia/types';
 import { JoinPath } from 'elysia/types';
@@ -54,10 +57,240 @@ export type AccessRule = 'public' | 'auth' | string | readonly string[] | {
 } | ((user: AuthUser, row: Record<string, unknown>) => boolean);
 
 // @public
+export interface AuditedOptions<T extends Table = Table> {
+    action?: string;
+    hide?: readonly Extract<keyof T['_']['columns'], string>[];
+    meta?: Record<string, unknown>;
+}
+
+// @public
+export type AuditTable = ReturnType<typeof auditTable>;
+
+// @public
+export function auditTable(name?: string): PgTableWithColumns<    {
+name: string;
+schema: undefined;
+columns: {
+id: PgColumn<    {
+name: "id";
+tableName: string;
+dataType: "string";
+columnType: "PgText";
+data: string;
+driverParam: string;
+notNull: true;
+hasDefault: false;
+isPrimaryKey: true;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: [string, ...string[]];
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+action: PgColumn<    {
+name: "action";
+tableName: string;
+dataType: "string";
+columnType: "PgText";
+data: string;
+driverParam: string;
+notNull: true;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: [string, ...string[]];
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+actorId: PgColumn<    {
+name: "actor_id";
+tableName: string;
+dataType: "string";
+columnType: "PgText";
+data: string;
+driverParam: string;
+notNull: false;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: [string, ...string[]];
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+apiKeyId: PgColumn<    {
+name: "api_key_id";
+tableName: string;
+dataType: "string";
+columnType: "PgText";
+data: string;
+driverParam: string;
+notNull: false;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: [string, ...string[]];
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+targetType: PgColumn<    {
+name: "target_type";
+tableName: string;
+dataType: "string";
+columnType: "PgText";
+data: string;
+driverParam: string;
+notNull: false;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: [string, ...string[]];
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+targetId: PgColumn<    {
+name: "target_id";
+tableName: string;
+dataType: "string";
+columnType: "PgText";
+data: string;
+driverParam: string;
+notNull: false;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: [string, ...string[]];
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+changes: PgColumn<    {
+name: "changes";
+tableName: string;
+dataType: "json";
+columnType: "PgJsonb";
+data: Record<string, AuditChange>;
+driverParam: unknown;
+notNull: false;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: undefined;
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {
+$type: Record<string, AuditChange>;
+}>;
+meta: PgColumn<    {
+name: "meta";
+tableName: string;
+dataType: "json";
+columnType: "PgJsonb";
+data: Record<string, unknown>;
+driverParam: unknown;
+notNull: false;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: undefined;
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {
+$type: Record<string, unknown>;
+}>;
+requestId: PgColumn<    {
+name: "request_id";
+tableName: string;
+dataType: "string";
+columnType: "PgText";
+data: string;
+driverParam: string;
+notNull: false;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: [string, ...string[]];
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+ip: PgColumn<    {
+name: "ip";
+tableName: string;
+dataType: "string";
+columnType: "PgText";
+data: string;
+driverParam: string;
+notNull: false;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: [string, ...string[]];
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+tenantId: PgColumn<    {
+name: "tenant_id";
+tableName: string;
+dataType: "string";
+columnType: "PgText";
+data: string;
+driverParam: string;
+notNull: false;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: [string, ...string[]];
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+createdAt: PgColumn<    {
+name: "created_at";
+tableName: string;
+dataType: "date";
+columnType: "PgTimestamp";
+data: Date;
+driverParam: string;
+notNull: true;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: undefined;
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+};
+dialect: 'pg';
+}>;
+
+// @public
 export function defineFactory<T extends Table, Row = T['$inferSelect']>(db: unknown, table: T, build: (args: FactoryArgs) => Partial<T['$inferInsert']>): Factory<Row>;
 
 // @public
 export function defineSeed(name: string, run: () => Promise<void> | void): Seed;
+
+// @public
+export function deleteAudited<T extends Table>(table: T, where: SQL | undefined, options?: AuditedOptions<T>): Promise<InferSelectModel<T>[]>;
 
 // @public
 export function drizzle(db: DrizzleClient, options?: DrizzleOptions): default_2<"", {
@@ -104,6 +337,7 @@ export interface DrizzleClient {
 
 // @public
 export interface DrizzleOptions {
+    audit?: AuditTable;
     files?: FilesTable;
     inbox?: InboxTable;
     outbox?: OutboxTable;
@@ -376,6 +610,9 @@ generated: undefined;
 };
 dialect: 'pg';
 }>;
+
+// @public
+export function insertAudited<T extends Table>(table: T, values: InferInsertModel<T> | InferInsertModel<T>[], options?: AuditedOptions<T>): Promise<InferSelectModel<T>[]>;
 
 // @public
 export interface ListQueryValues {
@@ -1234,6 +1471,7 @@ user: AuthUser;
 // @public (undocumented)
 export interface ResourceOptions {
     access?: Partial<Record<Operation, AccessRule>>;
+    audit?: boolean;
     filter?: readonly string[];
     hide?: readonly string[];
     input?: {
@@ -1421,10 +1659,13 @@ export interface TenantOptions {
     schema?: (tenantId: string) => string;
 }
 
+// @public
+export function updateAudited<T extends Table>(table: T, where: SQL | undefined, changes: Partial<InferInsertModel<T>>, options?: AuditedOptions<T>): Promise<InferSelectModel<T>[]>;
+
 // Warnings were encountered during analysis:
 //
-// dist/resource.d.ts:502:21 - (ae-forgotten-export) The symbol "Hidden" needs to be exported by the entry point index.d.ts
-// dist/resource.d.ts:550:9 - (ae-forgotten-export) The symbol "InputOf" needs to be exported by the entry point index.d.ts
+// dist/resource.d.ts:508:21 - (ae-forgotten-export) The symbol "Hidden" needs to be exported by the entry point index.d.ts
+// dist/resource.d.ts:556:9 - (ae-forgotten-export) The symbol "InputOf" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

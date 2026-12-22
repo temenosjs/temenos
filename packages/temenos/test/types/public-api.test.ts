@@ -49,6 +49,7 @@ it('exports exactly the public API (runtime values)', () => {
     'UnprocessableEntityException',
     'UnsupportedMediaTypeException',
     'ai',
+    'audit',
     'background',
     'cache',
     'circuitBreaker',
