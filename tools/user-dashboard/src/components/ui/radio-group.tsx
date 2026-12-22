@@ -20,7 +20,7 @@ export const RadioGroupItem = ({
   <RadioGroupPrimitive.Item
     data-slot="radio-group-item"
     className={cn(
-      'grid size-[15px] shrink-0 cursor-pointer place-items-center rounded-full border border-input bg-background outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 data-[state=checked]:border-primary',
+      'grid size-4 shrink-0 cursor-pointer place-items-center rounded-full border border-input bg-background outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 data-[state=checked]:border-primary',
       className,
     )}
     {...props}

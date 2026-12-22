@@ -37,7 +37,7 @@ export function Organizations({ query }) {
         <Empty title={query.get('search') ? 'No organization matches' : 'No organizations yet'} />
       ) : (
         <>
-          <div className="table">
+          <div className="table-box">
             <table className="list">
               <thead>
                 <tr>
@@ -118,7 +118,7 @@ export function Organization({ id, query }) {
         </div>
       </header>
       <h2>Members</h2>
-      <div className="table">
+      <div className="table-box">
         <table className="list">
           <thead>
             <tr>

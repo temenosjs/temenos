@@ -32,4 +32,6 @@
 | react, react-dom | 19.3.1 | 2026-12-22 | built into the pages of `@temenosjs/better-auth` and `@temenosjs/jobs-dashboard` from `tools/user-dashboard` and `tools/jobs-dashboard`, not a dependency of them; pinned, like the ones below. Versions under 14 days old were passed over |
 | @tanstack/react-table | 9.3.1 | 2026-12-22 | v9: features are registered with `tableFeatures`, `useTable` keeps the state; 9.3.3 to 9.3.5 were 0 to 2 days old |
 | radix-ui, cmdk, sonner | 1.8.4, 1.1.1, 2.0.8 | 2026-12-22 | under the shadcn/ui components; sonner adds a style element by itself, which `build.ts` takes out for the page's policy |
+| @fontsource-variable/inter | 5.3.1 | 2026-12-22 | the font of both dashboards, OFL 1.1; its files are in the plugins as base64 text (5.3.2 was under 14 days old) |
+| simple-icons | 16.40.0 | 2026-12-22 | logos of the sign-in providers on the user dashboard, CC0; only the ones used are in the result (16.41.0 was under 14 days old) |
 | tailwindcss, lucide-react | 4.3.5, 1.88.0 | 2026-12-22 | only what the page uses is in the result |

@@ -1,9 +1,11 @@
 import { at } from '../lib/api'
 import { Value } from '../lib/words'
 
-export function Rows({ columns, rows, names = {}, action }) {
+export function Rows({ columns: all, rows, names = {}, action }) {
+  // the name stands there instead of the id
+  const columns = all.map((c) => (names[c.name] ? { ...c, label: c.label.replace(/ ID$/, '') } : c))
   return (
-    <div className="table">
+    <div className="table-box">
       <table className="stack">
         <thead>
           <tr>

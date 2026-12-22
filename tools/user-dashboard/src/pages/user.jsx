@@ -13,6 +13,7 @@ import {
   Status,
   toast,
 } from '../components/pieces'
+import { MethodMark } from '../components/provider'
 import { Rows } from '../components/rows'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
@@ -126,83 +127,86 @@ function Profile({ session, user, reload }) {
   )
 }
 
-function Sessions({ session, user, sessions, act }) {
+function Sessions({ session, user, sessions, act, ask }) {
   if (sessions === null) return <Empty title="Not shown">Your account may not see sessions.</Empty>
   if (sessions.length === 0)
     return (
       <Empty title="Not signed in anywhere">Sessions appear here when this person signs in.</Empty>
     )
   return (
-    <ul className="rows">
-      {sessions.map((s) => {
-        const d = device(s.userAgent)
-        const own = s.id === session.sessionId
-        return (
-          <li key={s.id}>
-            <span className="glyph">
-              <Icon name={d.mobile ? 'phone' : 'laptop'} />
-            </span>
-            <div>
-              <b title={s.userAgent}>{d.name}</b>
-              {own && <Badge variant="ok">This is you</Badge>}
-              {s.impersonatedBy && <Badge variant="warn">Opened by an administrator</Badge>}
-              <small>
-                {s.ipAddress ? `${s.ipAddress}, ` : ''}active <When value={s.updatedAt} />, signed
-                in {shortDate(s.createdAt)}, ends <When value={s.expiresAt} />
-              </small>
-            </div>
-            {session.can.revoke && !own && (
-              <Button
-                onClick={() =>
-                  act(
-                    () => api(at('users', user.id, 'sessions', s.id), { method: 'DELETE' }),
-                    'Session ended',
-                  )
-                }
-              >
-                End session
-              </Button>
-            )}
-          </li>
-        )
-      })}
-    </ul>
+    <>
+      {session.can.revoke && sessions.length > 1 && (
+        <header className="panel-bar">
+          <p className="muted">Where this person is signed in now.</p>
+          <Button onClick={() => ask('sign-out')}>Sign out everywhere</Button>
+        </header>
+      )}
+      <ul className="rows">
+        {sessions.map((s) => {
+          const d = device(s.userAgent)
+          const own = s.id === session.sessionId
+          return (
+            <li key={s.id}>
+              <span className="glyph">
+                <Icon name={d.mobile ? 'phone' : 'laptop'} />
+              </span>
+              <div>
+                <b title={s.userAgent}>{d.name}</b>
+                {own && <Badge variant="ok">This is you</Badge>}
+                {s.impersonatedBy && <Badge variant="warn">Opened by an administrator</Badge>}
+                <small>
+                  {s.ipAddress ? `${s.ipAddress}, ` : ''}active <When value={s.updatedAt} />, signed
+                  in {shortDate(s.createdAt)}, ends <When value={s.expiresAt} />
+                </small>
+              </div>
+              {session.can.revoke && !own && (
+                <Button
+                  onClick={() =>
+                    act(
+                      () => api(at('users', user.id, 'sessions', s.id), { method: 'DELETE' }),
+                      'Session ended',
+                    )
+                  }
+                >
+                  End session
+                </Button>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </>
   )
 }
 
 function SignIn({ session, user, accounts, ask }) {
   const name = (id) =>
     id === 'credential' ? 'Password' : (session.signIn.social.find((p) => p.id === id)?.name ?? id)
+  const nothing = accounts.length === 0
   return (
     <>
-      {session.has.twoFactor && (
+      {(session.has.twoFactor || !nothing) && (
         <ul className="rows">
-          <li>
-            <span className="glyph">
-              <Icon name="shield" />
-            </span>
-            <div>
-              <b>Two-factor sign-in</b>
-              <small>
-                {user.twoFactorEnabled ? 'On: a code is asked for after the password' : 'Off'}
-              </small>
-            </div>
-            {user.twoFactorEnabled && session.can.update && (
-              <Button onClick={() => ask('two-factor')}>Turn off</Button>
-            )}
-          </li>
-        </ul>
-      )}
-      {accounts.length === 0 ? (
-        <Empty title="No password or linked account">
-          This person signs in another way, such as a link by mail or a passkey.
-        </Empty>
-      ) : (
-        <ul className="rows">
+          {session.has.twoFactor && (
+            <li>
+              <span className="glyph">
+                <Icon name="shield" />
+              </span>
+              <div>
+                <b>Two-factor sign-in</b>
+                <small>
+                  {user.twoFactorEnabled ? 'On: a code is asked for after the password' : 'Off'}
+                </small>
+              </div>
+              {user.twoFactorEnabled && session.can.update && (
+                <Button onClick={() => ask('two-factor')}>Turn off</Button>
+              )}
+            </li>
+          )}
           {accounts.map((a) => (
             <li key={a.id}>
               <span className="glyph">
-                <Icon name={a.providerId === 'credential' ? 'key' : 'link'} />
+                <MethodMark id={a.providerId} name={name(a.providerId)} />
               </span>
               <div>
                 <b>{name(a.providerId)}</b>
@@ -211,18 +215,28 @@ function SignIn({ session, user, accounts, ask }) {
                   {shortDate(a.createdAt)}
                 </small>
               </div>
-              {session.can.update && (
-                <Button
-                  onClick={() =>
-                    ask({ unlink: a, last: accounts.length === 1, name: name(a.providerId) })
-                  }
-                >
-                  Remove
-                </Button>
-              )}
+              <span className="with">
+                {a.providerId === 'credential' && session.can.password && (
+                  <Button onClick={() => ask('password')}>Set a new password</Button>
+                )}
+                {session.can.update && (
+                  <Button
+                    onClick={() =>
+                      ask({ unlink: a, last: accounts.length === 1, name: name(a.providerId) })
+                    }
+                  >
+                    Remove
+                  </Button>
+                )}
+              </span>
             </li>
           ))}
         </ul>
+      )}
+      {nothing && (
+        <Empty title="No password or linked account">
+          This person signs in another way, such as a link by mail or a passkey.
+        </Empty>
       )}
     </>
   )
@@ -318,6 +332,11 @@ export function UserPage({ session, id, tab }) {
   if (!data || String(data.user.id) !== id) return <Skeleton rows={8} />
   const { user } = data
   const { can, has } = session
+  // from the sessions that are open; without one nobody knows
+  const seen = data.sessions
+    ?.map((s) => s.updatedAt)
+    .sort()
+    .at(-1)
   const self = String(user.id) === session.me.id
   const act = async (work, done) => {
     try {
@@ -372,7 +391,14 @@ export function UserPage({ session, id, tab }) {
         <Avatar user={user} size="large" />
         <div>
           <h1>{user.name || user.email}</h1>
-          <p>{user.email}</p>
+          <p>
+            {user.email}
+            {seen && (
+              <>
+                , last seen <When value={seen} />
+              </>
+            )}
+          </p>
           <p className="tags">
             <Status user={user} />
             {rolesOf(user).map((r) => (
@@ -465,7 +491,13 @@ export function UserPage({ session, id, tab }) {
       <div className="panel">
         {open === 'profile' && <Profile session={session} user={user} reload={reload} />}
         {open === 'sessions' && (
-          <Sessions session={session} user={user} sessions={data.sessions} act={act} />
+          <Sessions
+            session={session}
+            user={user}
+            sessions={data.sessions}
+            act={act}
+            ask={setAsking}
+          />
         )}
         {open === 'sign-in' && (
           <SignIn session={session} user={user} accounts={data.accounts} ask={setAsking} />
