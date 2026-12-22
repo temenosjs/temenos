@@ -297,6 +297,19 @@ export interface CreateAppOptions {
    * Default: the `SERVICE_NAME` environment variable (`tmn dev --all` sets it).
    */
   service?: ServiceIdentity
+  /** The outbox table of the database plugin: events and jobs written inside `transaction()`. */
+  outbox?: OutboxOptions
+}
+
+/** `outbox` of `createApp()`. */
+export interface OutboxOptions {
+  /**
+   * How long a delivered row stays in the outbox table before it is deleted; `false` keeps every
+   * row. Default `'7d'`. Rows not delivered yet and dead letters (`failed_at`) are never deleted.
+   *
+   * @example '1d'
+   */
+  keep?: Duration | false
 }
 
 /** `service` of `createApp()`. */
@@ -360,6 +373,8 @@ export interface AppConfig {
     /** Bytes. */
     maxMessageSize: number
   }>
+  /** `keepMs` is `undefined` when delivered rows are kept for good. */
+  readonly outbox: Readonly<{ keepMs: number | undefined }>
 }
 
 const DEFAULT_CONFIG: AppConfig = {
@@ -398,6 +413,7 @@ const DEFAULT_CONFIG: AppConfig = {
     rateLimitFallback: 'memory',
   },
   service: { name: undefined, concurrency: 5, maxMessageSize: 1024 ** 2 },
+  outbox: { keepMs: 7 * 86_400_000 },
 }
 
 const DAY = 86_400
@@ -772,7 +788,14 @@ export function resolveConfig(options: CreateAppOptions = {}): AppConfig {
         ? DEFAULT_CONFIG.bodyLimit
         : toBytes(options.bodyLimit, 'createApp({ bodyLimit })'),
     service: resolveService(options.service),
+    outbox: resolveOutbox(options.outbox),
   }
+}
+
+function resolveOutbox(options: OutboxOptions | undefined): AppConfig['outbox'] {
+  if (options?.keep === undefined) return DEFAULT_CONFIG.outbox
+  if (options.keep === false) return { keepMs: undefined }
+  return { keepMs: toMilliseconds(options.keep, 'createApp({ outbox: { keep } })') }
 }
 
 function resolveService(options: ServiceIdentity | undefined): AppConfig['service'] {

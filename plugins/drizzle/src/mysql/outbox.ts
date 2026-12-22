@@ -136,6 +136,16 @@ export function outboxStore(db: DrizzleClient, table: OutboxTable): OutboxStore 
             failed_at = utc_timestamp(3), locked_until = null where id = ${id}`,
       )
     },
+    async prune({ olderThan, limit }) {
+      // read first, then delete by key: a delete that searches would lock every row it passes
+      const old = rowsOf(
+        await db.execute(
+          sql`select id from ${t} where delivered_at < ${utc(olderThan)} limit ${limit}`,
+        ),
+      ).map((row) => String(row.id))
+      if (old.length > 0) await db.execute(sql`delete from ${t} where id in (${list(old)})`)
+      return old.length
+    },
     async backlog() {
       const rows = rowsOf(
         await db.execute(

@@ -124,6 +124,14 @@ export function outboxStore(db: Executor, table: OutboxTable): OutboxStore {
             failed_at = ${clock}, locked_until = null where id = ${id}`,
       )
     },
+    async prune({ olderThan, limit }) {
+      const rows = await db.all(
+        sql`delete from ${t} where id in (
+              select id from ${t} where delivered_at < ${olderThan.getTime()} limit ${limit}
+            ) returning 1`,
+      )
+      return rowsOf(rows).length
+    },
     async backlog() {
       const rows = rowsOf(
         await db.all(

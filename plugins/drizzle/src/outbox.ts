@@ -140,6 +140,16 @@ export function outboxStore(db: DrizzleClient, table: OutboxTable): OutboxStore 
             failed_at = now(), locked_until = null where id = ${id}`,
       )
     },
+    async prune({ olderThan, limit }) {
+      const result = await db.execute(
+        sql`with old as (
+              select id from ${t} where delivered_at < ${olderThan.toISOString()}::timestamptz
+              limit ${limit} for update skip locked
+            ), gone as (delete from ${t} where id in (select id from old) returning 1)
+            select count(*)::int as n from gone`,
+      )
+      return Number(rowsOf(result)[0]?.n ?? 0)
+    },
     async backlog() {
       const rows = rowsOf(
         await db.execute(

@@ -90,6 +90,14 @@ export function outboxStore(db: Db, name: string): OutboxStore {
         { $set: { done, lastError: error, failedAt: new Date(), lockedUntil: null } },
       )
     },
+    async prune({ olderThan, limit }) {
+      const old = await events
+        .find({ deliveredAt: { $lt: olderThan } }, { projection: { _id: 1 } })
+        .limit(limit)
+        .toArray()
+      if (old.length > 0) await events.deleteMany({ _id: { $in: old.map((e) => e._id) } })
+      return old.length
+    },
   }
 }
 

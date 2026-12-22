@@ -7,6 +7,7 @@ export type {
   LoggerOptions,
   OperationsOptions,
   OpsRouteOptions,
+  OutboxOptions,
   RateLimitApiKey,
   RateLimitBy,
   RateLimitEntry,
