@@ -127,6 +127,17 @@ export function outboxStore(db: RawExecutor, table: string): OutboxStore {
         error,
       )
     },
+    async prune({ olderThan, limit }) {
+      return db.$executeRawUnsafe(
+        `with old as (
+           select id from ${t} where delivered_at < $1::timestamptz
+           limit $2 for update skip locked
+         )
+         delete from ${t} where id in (select id from old)`,
+        olderThan.toISOString(),
+        limit,
+      )
+    },
   }
 }
 

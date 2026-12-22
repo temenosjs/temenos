@@ -185,6 +185,12 @@ describe.each(KINDS)('@temenosjs/drizzle/sqlite on %s', (kind) => {
     await outbox.fail('e2', { done: ['a'], error: 'gave up' })
     expect(await outbox.claim({ names: ['loan.created'], limit: 10, leaseMs: 30_000 })).toEqual([])
     expect(await outbox.backlog?.()).toEqual({ pending: 0, oldestAt: null })
+    // e1 was delivered, e2 is a dead letter: only e1 goes, once it is old enough (ADR-155)
+    const minute = 60_000
+    const prune = (at: number) => outbox.prune?.({ olderThan: new Date(at), limit: 10 })
+    expect(await prune(Date.now() - minute)).toBe(0)
+    expect(await prune(Date.now() + minute)).toBe(1)
+    expect(await prune(Date.now() + minute)).toBe(0)
   })
 
   it('a job added inside a transaction is stored with the data and queued after the commit (ADR-154)', async () => {
