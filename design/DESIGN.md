@@ -51,6 +51,7 @@ the code stays plain TypeScript and Elysia stays visible underneath.
 | Jobs | `job`, `queue` (`add`, `cancel`), `cron` |
 | Mail | `mail` (`send`, `queue`), `mailTemplate`, `renderMail` (ADR-150) |
 | SMS | `sms` (`send`, `queue`) |
+| Notifications | `defineNotification`, `notifications` (the plugin and its routes), `notify` (in-app, email, SMS, push; each person's settings); the types `NotificationUser` (apps add fields), `NotificationDefinition`, `NotificationOptions`, `NotificationChannels`, `NotificationsOptions`, `NotifyOptions`, `EmailContent`, `PushContent`; `notificationTables` (from `@temenosjs/drizzle`) (ADR-159) |
 | Files | `storage` (`put`, `keep`, `get`, `delete`, `signedUrl`, `presignUpload`); `filesTable` (from `@temenosjs/drizzle`) |
 | Data | `database`, `transaction`; `listQuery` (from `temenos/schemas`); `fromTable`, `paginate`, `resource` (from `@temenosjs/drizzle`) |
 | Background | `event`, `emit`, `on`, `job`, `cron`, `queue` |
@@ -63,11 +64,11 @@ the code stays plain TypeScript and Elysia stays visible underneath.
 | Services | `mail`, `sms`, `storage`, `cache` (`memoryCache` for development and as a fallback, ADR-053), `search`, `logger` (`setLogLevel`, types `LogRecord`, `LogSink`, `LogLevel`, `LogFormat`, ADR-153), `http` (`http.create`, `circuitBreaker`, `HttpError`, `CircuitOpenError`, ADR-059) |
 | Request context | `currentUser` (the logged-in user or `null`, for public routes and background code), `currentRequest` (`{ id, ip }` of the request, or `null`) and the type `CurrentRequest`, `runWithContext(app, [options], fn)` (work of the app outside a request: scripts, tests) and the type `RunWithContextOptions` (ADR-134) |
 | Tenancy | `createApp({ tenant })` with `tenantFromHeader`, `tenantFromSubdomain`, `tenantFromUser`, `tenantFromPath`; `currentTenant`, `withTenant`, `requireTenant`, `requireMembership` and the type `MembershipCheck` (ADR-078, ADR-128) |
-| Plugins | `definePlugin`, `provider` (read a contract's implementation), contract objects (`Mail`, `Sms`, `Storage`, `Cache`, `Queue`, `Auth`, `Database`, `ErrorTracker`, `Tracing`, `Search`, `Payments`, `Ai`, `Flags`, `Realtime`; `Flags` and `Realtime` are experimental until a provider package ships, API-REVIEW §8, and the `Ai` provider contract until more providers ship, ADR-119); the types a plugin's own declarations must name: `Duration`, `Size`, `CacheOptions`, `ErrorBody`, `ErrorResponses`, `ErrorsInput` |
+| Plugins | `definePlugin`, `provider` (read a contract's implementation), contract objects (`Mail`, `Sms`, `Push`, `Storage`, `Cache`, `Queue`, `Auth`, `Database`, `ErrorTracker`, `Tracing`, `Search`, `Payments`, `Ai`, `Flags`, `Realtime`; `Flags` and `Realtime` are experimental until a provider package ships, API-REVIEW §8, and the `Ai` provider contract until more providers ship, ADR-119); the types a plugin's own declarations must name: `Duration`, `Size`, `CacheOptions`, `ErrorBody`, `ErrorResponses`, `ErrorsInput` |
 | Schemas | `temenos/schemas`: `Phone`, `Email`, `Url`, `IdParam`, `Pagination`, `DateRange`, `Money`, `rupees`, `formatMoney`, `paginated`, `listQuery`, `refine`, `transform` |
 | Crypto | `temenos/crypto`: `hash`, `verify`, `encrypt`, `decrypt`, `reencrypt` (keys: `ENCRYPTION_KEY`, `ENCRYPTION_KEYS_PREVIOUS`) |
 | Time | `temenos/time`: `localDay`, `localHour`, `formatLocal`, `addMinutes`, `hoursUntil`, `hoursBefore`, `isOnTheHour` |
-| Testing | `temenos/testing`: `testApp` (options `database: 'rollback'`, `auth: 'real'`; `serve()`, ADR-128), `testModule`, `memoryFlags`, `fakeAi`, `resetMetrics`; `temenos/testing/contracts`: the provider suites and `startProvider`; `defineFactory`, `defineSeed` (from `@temenosjs/drizzle`) |
+| Testing | `temenos/testing`: `testApp` (options `database: 'rollback'`, `auth: 'real'`; `serve()`, ADR-128), `testModule`, `memoryFlags`, `memoryNotificationStore`, `fakeAi`, `resetMetrics`; `temenos/testing/contracts`: the provider suites and `startProvider`; `defineFactory`, `defineSeed` (from `@temenosjs/drizzle`) |
 | CLI config | `temenos/cli`: `defineProjectConfig`, `defineCommand`; for development tools `defineTool` and `describeEnv` (ADR-093, ADR-094) |
 
 Anything not in this table is internal. Adding a public export requires an ADR. The exact surface,
@@ -447,6 +448,7 @@ export const dailySchedule = cron('daily-schedule', '0 6 * * *', async () => { .
 |---|---|---|---|
 | `Mail` | `send({ to, subject, html \| template, props })` | Resend, SES, SMTP | `queue`, React Email templates, dev preview, test fake |
 | `Sms` | `send({ to, template, variables })` | MSG91, Twilio | `queue`, dev print, test fake, phone redaction |
+| `Push` | `send(device, message)` returning `{ id?, gone? }`; optional `accepts(device)`, `publicKey` | Web Push (`@temenosjs/web-push`), Firebase (`@temenosjs/fcm`) | `notify`: devices per person, a job per device with retries, devices that are gone are forgotten, test fake (ADR-159) |
 | `Storage` | `put, get, delete, signedUrl, presignUpload` | local (default), S3-compatible (Bun S3) | upload checks, `files` table, orphan cleanup |
 | `Cache` | `get, set, delete` (+ TTL); optional `increment`, `incrementBy`, `count` | memory (default), Redis | `cache.wrap`, `cache.increment`, shared rate limits and webhook replay store |
 | `Queue` | `add, process, cancel`; optional `schedule` | pg-boss, BullMQ, SQS, RabbitMQ | jobs, cron, retries, outbox delivery |
@@ -577,7 +579,7 @@ app.use(razorpay({ currency: 'INR' }))
 - Plugin package: same 4-file module structure + `src/index.ts`; `temenos` and `elysia` as
   **peerDependencies**; keyword `temenos-plugin`.
 - `testApp(createApp().use(plugin()))` + shared **contract test suites** for providers: `temenos/testing/contracts` has
-  `cacheContract`, `mailContract`, `smsContract`, `storageContract`, `queueContract` and
+  `cacheContract`, `mailContract`, `smsContract`, `pushContract`, `notificationStoreContract`, `storageContract`, `queueContract` and
   `startProvider` (ADR-054); Auth, Database and ErrorTracker suites come with their providers.
 - `tmn new plugin <name>`, `tmn plugin check`.
 - **The plugin API is the most important API to keep stable.** Strict semver, type tests. From 1.0: plugin

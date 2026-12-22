@@ -43,6 +43,25 @@ export function errorTrackerContract(name: string, setup: ContractSetup<ErrorTra
 export function mailContract(name: string, setup: ContractSetup<MailProvider> | (() => Promise<SendHarness<MailProvider>> | SendHarness<MailProvider>)): void;
 
 // @public
+export function notificationStoreContract(name: string, setup: () => Promise<NotificationStoreHarness> | NotificationStoreHarness): void;
+
+// @public
+export interface NotificationStoreHarness {
+    // Warning: (ae-forgotten-export) The symbol "NotificationStore" needs to be exported by the entry point index.d.ts
+    readonly store: NotificationStore;
+    transaction?(fn: (tx: unknown) => Promise<void>, rollback: boolean): Promise<void>;
+}
+
+// Warning: (ae-forgotten-export) The symbol "PushProvider" needs to be exported by the entry point index.d.ts
+//
+// @public
+export function pushContract(name: string, setup: () => Promise<SendHarness<PushProvider> & {
+    device: PushDevice;
+}> | (SendHarness<PushProvider> & {
+    device: PushDevice;
+})): void;
+
+// @public
 export function queueContract(name: string, setup: () => Promise<QueueHarness> | QueueHarness): void;
 
 // Warning: (ae-forgotten-export) The symbol "QueueProvider" needs to be exported by the entry point index.d.ts
@@ -98,6 +117,7 @@ export function storageContract(name: string, setup: ContractSetup<StorageProvid
 // Warnings were encountered during analysis:
 //
 // dist/testing/contracts/index.d.ts:20:5 - (ae-forgotten-export) The symbol "ImplementationOf" needs to be exported by the entry point index.d.ts
+// dist/testing/contracts/index.d.ts:95:5 - (ae-forgotten-export) The symbol "PushDevice" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

@@ -22,7 +22,7 @@ typed client, so a test reads like a user story and sends nothing real.
 | `t.client` | typed client, nobody logged in (or the `user` given to `testModule`) |
 | `t.as(user)` | typed client logged in as `'member-1'` or a whole `AuthUser` such as `{ id, role }` (no real login; see below) |
 | `t.request(path, init?)` | a raw request: a standard `RequestInit` (`method`, `headers`, `body: JSON.stringify(...)`) plus `user` to log in; returns a `Response` |
-| `t.mail.sent`, `t.sms.sent` | messages that would have been sent |
+| `t.mail.sent`, `t.sms.sent`, `t.push.sent` | messages that would have been sent; a push is `{ device, message }` |
 | `t.storage.files` | stored files by key |
 | `t.cache` | an in-memory cache (`get`, `set` with ttl, `delete`) |
 | `t.queue.scheduled(job)` | jobs added for that name, each `{ job, payload, options: { at, delay, key } }`; `t.queue.run(job)` runs their handler now |

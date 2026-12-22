@@ -13,7 +13,10 @@ import { ElysiaCookie } from 'elysia/cookies';
 import { ElysiaCustomStatusResponse } from 'elysia';
 import { ExtractErrorFromHandle } from 'elysia';
 import { HTTPHeaders } from 'elysia';
+import { IntersectIfObject } from 'elysia/types';
+import { IsNever } from 'elysia/types';
 import { redirect } from 'elysia';
+import { ResolvePath } from 'elysia';
 import { Server } from 'elysia/universal/server';
 import { Static } from '@sinclair/typebox';
 import { StatusMap } from 'elysia';
@@ -575,6 +578,7 @@ export interface DatabaseProvider {
     readonly inbox?: InboxStore;
     // (undocumented)
     migrate?(): Promise<void>;
+    readonly notifications?: NotificationStore;
     readonly outbox?: OutboxStore;
     // (undocumented)
     ping(): Promise<void>;
@@ -629,6 +633,9 @@ export function defineFlag<const T extends FlagValue>(name: string, options: {
 // @public
 export function defineIndex<const Fields extends Record<string, IndexFieldType>>(name: string, fields: Fields, options?: IndexOptions): IndexDefinition;
 
+// @public
+export function defineNotification<const Schema extends TSchema>(name: string, options: NotificationOptions_2<Schema>): NotificationDefinition<Schema>;
+
 // Warning: (ae-forgotten-export) The symbol "TObjectSchema" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "TProperties_2" needs to be exported by the entry point index.d.ts
 //
@@ -650,6 +657,13 @@ export interface DocsOptions {
 
 // @public
 export type Duration = number | `${number}${'ms' | 's' | 'm' | 'h' | 'd'}`;
+
+// @public
+export type EmailContent = {
+    template: MailTemplate<any>;
+    props: Record<string, unknown>;
+    subject?: string;
+} | Pick<PlainMail, 'subject' | 'html' | 'text'>;
 
 // @public
 export function emit<const Schema extends TSchema>(definition: EventDefinition<Schema>, payload: Static<Schema>): void;
@@ -1387,6 +1401,791 @@ export class NotFoundException extends HttpException {
 }
 
 // @public
+export type NotificationChannel = 'inApp' | 'email' | 'sms' | 'push';
+
+// @public
+export interface NotificationChannels<Data = unknown> {
+    email?: boolean | MailTemplate<any> | ((data: Data, user: NotificationUser) => EmailContent);
+    inApp?: boolean;
+    push?: boolean | ((data: Data, user: NotificationUser) => PushContent);
+    sms?: string | ((data: Data, user: NotificationUser) => {
+        template: string;
+        variables?: Record<string, string>;
+    });
+}
+
+// @public
+export interface NotificationDefinition<Schema extends TSchema = TSchema> extends Omit<NotificationOptions_2<Schema>, 'channels' | 'category' | 'required' | 'optIn'> {
+    // (undocumented)
+    readonly category: string;
+    // (undocumented)
+    readonly channels: NotificationChannels<Static<Schema>>;
+    // (undocumented)
+    readonly name: string;
+    // (undocumented)
+    readonly optIn: readonly NotificationChannel[];
+    // (undocumented)
+    readonly required: readonly NotificationChannel[];
+}
+
+// @public
+interface NotificationOptions_2<Schema extends TSchema> {
+    body?: string | ((data: Static<Schema>, user: NotificationUser) => string);
+    category?: string;
+    channels?: NotificationChannels<Static<Schema>>;
+    data: Schema;
+    optIn?: readonly NotificationChannel[];
+    required?: true | readonly NotificationChannel[];
+    title: string | ((data: Static<Schema>, user: NotificationUser) => string);
+    url?: string | ((data: Static<Schema>, user: NotificationUser) => string);
+}
+export { NotificationOptions_2 as NotificationOptions }
+
+// @public
+export interface NotificationOwner {
+    // (undocumented)
+    readonly tenantId: string | null;
+    // (undocumented)
+    readonly userId: string;
+}
+
+// @public
+export interface NotificationPreference {
+    // (undocumented)
+    readonly category: string;
+    // (undocumented)
+    readonly channel: NotificationChannel;
+    // (undocumented)
+    readonly enabled: boolean;
+    // (undocumented)
+    readonly userId: string;
+}
+
+// @public
+export interface NotificationRecord {
+    // (undocumented)
+    readonly body: string | null;
+    // (undocumented)
+    readonly createdAt: Date;
+    readonly data: unknown;
+    readonly dedupeKey: string | null;
+    readonly id: string;
+    readonly inApp: boolean;
+    // (undocumented)
+    readonly readAt: Date | null;
+    readonly tenantId: string | null;
+    // (undocumented)
+    readonly title: string;
+    readonly type: string;
+    // (undocumented)
+    readonly url: string | null;
+    // (undocumented)
+    readonly userId: string;
+}
+
+// @public
+export function notifications<const Prefix extends string = '/notifications'>(options: NotificationsOptions<Prefix>): default_2<Prefix, {
+decorator: {};
+store: {};
+derive: {};
+resolve: {};
+}, {
+typebox: {};
+error: {};
+}, {
+schema: {};
+standaloneSchema: {};
+macro: {};
+macroFn: {};
+parser: {};
+response: {};
+} & {
+schema: {};
+standaloneSchema: {};
+macro: Partial<{
+readonly public: boolean;
+readonly role: string | readonly string[];
+readonly guard: readonly RouteGuard[] | RouteGuard;
+readonly errors: ErrorsInput;
+readonly bodyLimit: Size;
+readonly rateLimit: false | RateLimitSetting;
+readonly idempotent: boolean;
+readonly webhook: WebhookGuard;
+readonly csrf: false;
+readonly channels: readonly ChannelDefinition<TSchema_2>[];
+readonly presence: boolean;
+readonly messageLimit: false | MessageLimitOptions;
+readonly timeout: Duration;
+readonly cache: CacheOptions;
+}>;
+macroFn: {
+readonly public: {
+resolve: () => {
+user: never;
+};
+detail: {
+security: [];
+};
+};
+readonly role: (allowed: RoleOf | readonly RoleOf[]) => {
+readonly detail: never;
+readonly transform: () => void;
+};
+readonly guard: (guards: RouteGuard | readonly RouteGuard[]) => {
+readonly transform: never;
+};
+readonly errors: <const Input extends ErrorsInput>(input: Input) => {
+response: ErrorResponses<Input>;
+seed?: undefined;
+};
+readonly bodyLimit: (size: Size) => {
+readonly detail: never;
+};
+readonly rateLimit: (option: false | RateLimitSetting) => {
+readonly detail: never;
+readonly afterResponse: never;
+} | {
+readonly afterResponse?: never;
+readonly detail: never;
+};
+readonly idempotent: (enabled: boolean) => {
+readonly detail: never;
+};
+readonly webhook: (guard: WebhookGuard) => {
+readonly resolve: () => {
+user: never;
+};
+readonly detail: never;
+readonly parse: never;
+readonly transform: never;
+readonly afterResponse: never;
+};
+readonly csrf: (enabled: false) => {
+readonly detail: never;
+};
+readonly channels: (list: readonly ChannelDefinition[]) => {
+readonly detail: never;
+};
+readonly presence: (enabled: boolean) => {
+readonly detail: never;
+};
+readonly messageLimit: (option: false | MessageLimitOptions) => {
+readonly detail: never;
+};
+readonly timeout: (limit: Duration) => {
+readonly beforeHandle: (input: {
+body: unknown;
+query: Record<string, string>;
+params: {};
+headers: Record<string, string | undefined>;
+cookie: Record<string, Cookie<unknown>>;
+server: Server | null;
+redirect: redirect;
+set: {
+headers: HTTPHeaders;
+status?: number | keyof StatusMap;
+redirect?: string;
+cookie?: Record<string, ElysiaCookie>;
+};
+path: string;
+route: string;
+request: Request;
+store: {};
+status: <const Code extends number | keyof StatusMap, const T = Code extends 100 | 101 | 102 | 103 | 200 | 201 | 202 | 203 | 204 | 205 | 206 | 207 | 208 | 300 | 301 | 302 | 303 | 304 | 307 | 308 | 400 | 401 | 402 | 403 | 404 | 405 | 406 | 407 | 408 | 409 | 410 | 411 | 412 | 413 | 414 | 415 | 416 | 417 | 418 | 420 | 421 | 422 | 423 | 424 | 425 | 426 | 428 | 429 | 431 | 451 | 500 | 501 | 502 | 503 | 504 | 505 | 506 | 507 | 508 | 510 | 511 ? {
+readonly 100: "Continue";
+readonly 101: "Switching Protocols";
+readonly 102: "Processing";
+readonly 103: "Early Hints";
+readonly 200: "OK";
+readonly 201: "Created";
+readonly 202: "Accepted";
+readonly 203: "Non-Authoritative Information";
+readonly 204: "No Content";
+readonly 205: "Reset Content";
+readonly 206: "Partial Content";
+readonly 207: "Multi-Status";
+readonly 208: "Already Reported";
+readonly 300: "Multiple Choices";
+readonly 301: "Moved Permanently";
+readonly 302: "Found";
+readonly 303: "See Other";
+readonly 304: "Not Modified";
+readonly 307: "Temporary Redirect";
+readonly 308: "Permanent Redirect";
+readonly 400: "Bad Request";
+readonly 401: "Unauthorized";
+readonly 402: "Payment Required";
+readonly 403: "Forbidden";
+readonly 404: "Not Found";
+readonly 405: "Method Not Allowed";
+readonly 406: "Not Acceptable";
+readonly 407: "Proxy Authentication Required";
+readonly 408: "Request Timeout";
+readonly 409: "Conflict";
+readonly 410: "Gone";
+readonly 411: "Length Required";
+readonly 412: "Precondition Failed";
+readonly 413: "Payload Too Large";
+readonly 414: "URI Too Long";
+readonly 415: "Unsupported Media Type";
+readonly 416: "Range Not Satisfiable";
+readonly 417: "Expectation Failed";
+readonly 418: "I'm a teapot";
+readonly 420: "Enhance Your Calm";
+readonly 421: "Misdirected Request";
+readonly 422: "Unprocessable Content";
+readonly 423: "Locked";
+readonly 424: "Failed Dependency";
+readonly 425: "Too Early";
+readonly 426: "Upgrade Required";
+readonly 428: "Precondition Required";
+readonly 429: "Too Many Requests";
+readonly 431: "Request Header Fields Too Large";
+readonly 451: "Unavailable For Legal Reasons";
+readonly 500: "Internal Server Error";
+readonly 501: "Not Implemented";
+readonly 502: "Bad Gateway";
+readonly 503: "Service Unavailable";
+readonly 504: "Gateway Timeout";
+readonly 505: "HTTP Version Not Supported";
+readonly 506: "Variant Also Negotiates";
+readonly 507: "Insufficient Storage";
+readonly 508: "Loop Detected";
+readonly 510: "Not Extended";
+readonly 511: "Network Authentication Required";
+}[Code] : Code>(code: Code, response?: T) => ElysiaCustomStatusResponse<Code, T, Code extends "Continue" | "Switching Protocols" | "Processing" | "Early Hints" | "OK" | "Created" | "Accepted" | "Non-Authoritative Information" | "No Content" | "Reset Content" | "Partial Content" | "Multi-Status" | "Already Reported" | "Multiple Choices" | "Moved Permanently" | "Found" | "See Other" | "Not Modified" | "Temporary Redirect" | "Permanent Redirect" | "Bad Request" | "Unauthorized" | "Payment Required" | "Forbidden" | "Not Found" | "Method Not Allowed" | "Not Acceptable" | "Proxy Authentication Required" | "Request Timeout" | "Conflict" | "Gone" | "Length Required" | "Precondition Failed" | "Payload Too Large" | "URI Too Long" | "Unsupported Media Type" | "Range Not Satisfiable" | "Expectation Failed" | "I'm a teapot" | "Enhance Your Calm" | "Misdirected Request" | "Unprocessable Content" | "Locked" | "Failed Dependency" | "Too Early" | "Upgrade Required" | "Precondition Required" | "Too Many Requests" | "Request Header Fields Too Large" | "Unavailable For Legal Reasons" | "Internal Server Error" | "Not Implemented" | "Bad Gateway" | "Service Unavailable" | "Gateway Timeout" | "HTTP Version Not Supported" | "Variant Also Negotiates" | "Insufficient Storage" | "Loop Detected" | "Not Extended" | "Network Authentication Required" ? {
+readonly Continue: 100;
+readonly 'Switching Protocols': 101;
+readonly Processing: 102;
+readonly 'Early Hints': 103;
+readonly OK: 200;
+readonly Created: 201;
+readonly Accepted: 202;
+readonly 'Non-Authoritative Information': 203;
+readonly 'No Content': 204;
+readonly 'Reset Content': 205;
+readonly 'Partial Content': 206;
+readonly 'Multi-Status': 207;
+readonly 'Already Reported': 208;
+readonly 'Multiple Choices': 300;
+readonly 'Moved Permanently': 301;
+readonly Found: 302;
+readonly 'See Other': 303;
+readonly 'Not Modified': 304;
+readonly 'Temporary Redirect': 307;
+readonly 'Permanent Redirect': 308;
+readonly 'Bad Request': 400;
+readonly Unauthorized: 401;
+readonly 'Payment Required': 402;
+readonly Forbidden: 403;
+readonly 'Not Found': 404;
+readonly 'Method Not Allowed': 405;
+readonly 'Not Acceptable': 406;
+readonly 'Proxy Authentication Required': 407;
+readonly 'Request Timeout': 408;
+readonly Conflict: 409;
+readonly Gone: 410;
+readonly 'Length Required': 411;
+readonly 'Precondition Failed': 412;
+readonly 'Payload Too Large': 413;
+readonly 'URI Too Long': 414;
+readonly 'Unsupported Media Type': 415;
+readonly 'Range Not Satisfiable': 416;
+readonly 'Expectation Failed': 417;
+readonly "I'm a teapot": 418;
+readonly 'Enhance Your Calm': 420;
+readonly 'Misdirected Request': 421;
+readonly 'Unprocessable Content': 422;
+readonly Locked: 423;
+readonly 'Failed Dependency': 424;
+readonly 'Too Early': 425;
+readonly 'Upgrade Required': 426;
+readonly 'Precondition Required': 428;
+readonly 'Too Many Requests': 429;
+readonly 'Request Header Fields Too Large': 431;
+readonly 'Unavailable For Legal Reasons': 451;
+readonly 'Internal Server Error': 500;
+readonly 'Not Implemented': 501;
+readonly 'Bad Gateway': 502;
+readonly 'Service Unavailable': 503;
+readonly 'Gateway Timeout': 504;
+readonly 'HTTP Version Not Supported': 505;
+readonly 'Variant Also Negotiates': 506;
+readonly 'Insufficient Storage': 507;
+readonly 'Loop Detected': 508;
+readonly 'Not Extended': 510;
+readonly 'Network Authentication Required': 511;
+}[Code] : Code>;
+}) => undefined;
+};
+readonly cache: (options: CacheOptions) => {
+readonly mapResponse: (input: {
+body: unknown;
+query: Record<string, string>;
+params: {};
+headers: Record<string, string | undefined>;
+cookie: Record<string, Cookie<unknown>>;
+server: Server | null;
+redirect: redirect;
+set: {
+headers: HTTPHeaders;
+status?: number | keyof StatusMap;
+redirect?: string;
+cookie?: Record<string, ElysiaCookie>;
+};
+path: string;
+route: string;
+request: Request;
+store: {};
+status: <const Code extends number | keyof StatusMap, const T = Code extends 100 | 101 | 102 | 103 | 200 | 201 | 202 | 203 | 204 | 205 | 206 | 207 | 208 | 300 | 301 | 302 | 303 | 304 | 307 | 308 | 400 | 401 | 402 | 403 | 404 | 405 | 406 | 407 | 408 | 409 | 410 | 411 | 412 | 413 | 414 | 415 | 416 | 417 | 418 | 420 | 421 | 422 | 423 | 424 | 425 | 426 | 428 | 429 | 431 | 451 | 500 | 501 | 502 | 503 | 504 | 505 | 506 | 507 | 508 | 510 | 511 ? {
+readonly 100: "Continue";
+readonly 101: "Switching Protocols";
+readonly 102: "Processing";
+readonly 103: "Early Hints";
+readonly 200: "OK";
+readonly 201: "Created";
+readonly 202: "Accepted";
+readonly 203: "Non-Authoritative Information";
+readonly 204: "No Content";
+readonly 205: "Reset Content";
+readonly 206: "Partial Content";
+readonly 207: "Multi-Status";
+readonly 208: "Already Reported";
+readonly 300: "Multiple Choices";
+readonly 301: "Moved Permanently";
+readonly 302: "Found";
+readonly 303: "See Other";
+readonly 304: "Not Modified";
+readonly 307: "Temporary Redirect";
+readonly 308: "Permanent Redirect";
+readonly 400: "Bad Request";
+readonly 401: "Unauthorized";
+readonly 402: "Payment Required";
+readonly 403: "Forbidden";
+readonly 404: "Not Found";
+readonly 405: "Method Not Allowed";
+readonly 406: "Not Acceptable";
+readonly 407: "Proxy Authentication Required";
+readonly 408: "Request Timeout";
+readonly 409: "Conflict";
+readonly 410: "Gone";
+readonly 411: "Length Required";
+readonly 412: "Precondition Failed";
+readonly 413: "Payload Too Large";
+readonly 414: "URI Too Long";
+readonly 415: "Unsupported Media Type";
+readonly 416: "Range Not Satisfiable";
+readonly 417: "Expectation Failed";
+readonly 418: "I'm a teapot";
+readonly 420: "Enhance Your Calm";
+readonly 421: "Misdirected Request";
+readonly 422: "Unprocessable Content";
+readonly 423: "Locked";
+readonly 424: "Failed Dependency";
+readonly 425: "Too Early";
+readonly 426: "Upgrade Required";
+readonly 428: "Precondition Required";
+readonly 429: "Too Many Requests";
+readonly 431: "Request Header Fields Too Large";
+readonly 451: "Unavailable For Legal Reasons";
+readonly 500: "Internal Server Error";
+readonly 501: "Not Implemented";
+readonly 502: "Bad Gateway";
+readonly 503: "Service Unavailable";
+readonly 504: "Gateway Timeout";
+readonly 505: "HTTP Version Not Supported";
+readonly 506: "Variant Also Negotiates";
+readonly 507: "Insufficient Storage";
+readonly 508: "Loop Detected";
+readonly 510: "Not Extended";
+readonly 511: "Network Authentication Required";
+}[Code] : Code>(code: Code, response?: T) => ElysiaCustomStatusResponse<Code, T, Code extends "Continue" | "Switching Protocols" | "Processing" | "Early Hints" | "OK" | "Created" | "Accepted" | "Non-Authoritative Information" | "No Content" | "Reset Content" | "Partial Content" | "Multi-Status" | "Already Reported" | "Multiple Choices" | "Moved Permanently" | "Found" | "See Other" | "Not Modified" | "Temporary Redirect" | "Permanent Redirect" | "Bad Request" | "Unauthorized" | "Payment Required" | "Forbidden" | "Not Found" | "Method Not Allowed" | "Not Acceptable" | "Proxy Authentication Required" | "Request Timeout" | "Conflict" | "Gone" | "Length Required" | "Precondition Failed" | "Payload Too Large" | "URI Too Long" | "Unsupported Media Type" | "Range Not Satisfiable" | "Expectation Failed" | "I'm a teapot" | "Enhance Your Calm" | "Misdirected Request" | "Unprocessable Content" | "Locked" | "Failed Dependency" | "Too Early" | "Upgrade Required" | "Precondition Required" | "Too Many Requests" | "Request Header Fields Too Large" | "Unavailable For Legal Reasons" | "Internal Server Error" | "Not Implemented" | "Bad Gateway" | "Service Unavailable" | "Gateway Timeout" | "HTTP Version Not Supported" | "Variant Also Negotiates" | "Insufficient Storage" | "Loop Detected" | "Not Extended" | "Network Authentication Required" ? {
+readonly Continue: 100;
+readonly 'Switching Protocols': 101;
+readonly Processing: 102;
+readonly 'Early Hints': 103;
+readonly OK: 200;
+readonly Created: 201;
+readonly Accepted: 202;
+readonly 'Non-Authoritative Information': 203;
+readonly 'No Content': 204;
+readonly 'Reset Content': 205;
+readonly 'Partial Content': 206;
+readonly 'Multi-Status': 207;
+readonly 'Already Reported': 208;
+readonly 'Multiple Choices': 300;
+readonly 'Moved Permanently': 301;
+readonly Found: 302;
+readonly 'See Other': 303;
+readonly 'Not Modified': 304;
+readonly 'Temporary Redirect': 307;
+readonly 'Permanent Redirect': 308;
+readonly 'Bad Request': 400;
+readonly Unauthorized: 401;
+readonly 'Payment Required': 402;
+readonly Forbidden: 403;
+readonly 'Not Found': 404;
+readonly 'Method Not Allowed': 405;
+readonly 'Not Acceptable': 406;
+readonly 'Proxy Authentication Required': 407;
+readonly 'Request Timeout': 408;
+readonly Conflict: 409;
+readonly Gone: 410;
+readonly 'Length Required': 411;
+readonly 'Precondition Failed': 412;
+readonly 'Payload Too Large': 413;
+readonly 'URI Too Long': 414;
+readonly 'Unsupported Media Type': 415;
+readonly 'Range Not Satisfiable': 416;
+readonly 'Expectation Failed': 417;
+readonly "I'm a teapot": 418;
+readonly 'Enhance Your Calm': 420;
+readonly 'Misdirected Request': 421;
+readonly 'Unprocessable Content': 422;
+readonly Locked: 423;
+readonly 'Failed Dependency': 424;
+readonly 'Too Early': 425;
+readonly 'Upgrade Required': 426;
+readonly 'Precondition Required': 428;
+readonly 'Too Many Requests': 429;
+readonly 'Request Header Fields Too Large': 431;
+readonly 'Unavailable For Legal Reasons': 451;
+readonly 'Internal Server Error': 500;
+readonly 'Not Implemented': 501;
+readonly 'Bad Gateway': 502;
+readonly 'Service Unavailable': 503;
+readonly 'Gateway Timeout': 504;
+readonly 'HTTP Version Not Supported': 505;
+readonly 'Variant Also Negotiates': 506;
+readonly 'Insufficient Storage': 507;
+readonly 'Loop Detected': 508;
+readonly 'Not Extended': 510;
+readonly 'Network Authentication Required': 511;
+}[Code] : Code>;
+} & {
+responseValue: unknown;
+response: unknown;
+}) => Response | undefined;
+};
+};
+parser: {};
+response: {};
+}, (Prefix extends "" ? {} : {} & CreateEden<Prefix, {}>) & CreateEden<`${Prefix}/`, {
+get: {
+body: {};
+params: IsNever<keyof IntersectIfObject<IsNever<keyof ResolvePath<`${Prefix}/`>> extends true ? {} : ResolvePath<`${Prefix}/`>, unknown>> extends true ? {} : IntersectIfObject<IsNever<keyof ResolvePath<`${Prefix}/`>> extends true ? {} : ResolvePath<`${Prefix}/`>, unknown> extends infer T ? { [K in keyof T]: T[K]; } : never;
+query: {
+limit?: number;
+before?: string;
+unread?: boolean;
+};
+headers: {};
+response: {
+200: {
+data: {
+id: string;
+type: string;
+title: string;
+body: string | null;
+url: string | null;
+data: unknown;
+readAt: string | null;
+createdAt: string;
+}[];
+meta: {
+unread: number;
+next: string | null;
+};
+};
+422: {
+type: 'validation';
+on: string;
+summary?: string;
+message?: string;
+found?: unknown;
+property?: string;
+expected?: string;
+};
+};
+};
+}> & CreateEden<`${Prefix}/stream`, {
+get: {
+body: {};
+params: IsNever<keyof IntersectIfObject<IsNever<keyof ResolvePath<`${Prefix}/stream`>> extends true ? {} : ResolvePath<`${Prefix}/stream`>, unknown>> extends true ? {} : IntersectIfObject<IsNever<keyof ResolvePath<`${Prefix}/stream`>> extends true ? {} : ResolvePath<`${Prefix}/stream`>, unknown> extends infer T_1 ? { [K in keyof T_1]: T_1[K]; } : never;
+query: {};
+headers: {};
+response: {
+200: Response;
+422: {
+type: 'validation';
+on: string;
+summary?: string;
+message?: string;
+found?: unknown;
+property?: string;
+expected?: string;
+};
+};
+};
+}> & CreateEden<`${Prefix}/read`, {
+put: {
+body: {
+ids?: string[];
+} | null;
+params: IsNever<keyof IntersectIfObject<IsNever<keyof ResolvePath<`${Prefix}/read`>> extends true ? {} : ResolvePath<`${Prefix}/read`>, unknown>> extends true ? {} : IntersectIfObject<IsNever<keyof ResolvePath<`${Prefix}/read`>> extends true ? {} : ResolvePath<`${Prefix}/read`>, unknown> extends infer T_2 ? { [K in keyof T_2]: T_2[K]; } : never;
+query: {};
+headers: {};
+response: {
+200: {
+read: number;
+};
+422: {
+type: 'validation';
+on: string;
+summary?: string;
+message?: string;
+found?: unknown;
+property?: string;
+expected?: string;
+};
+};
+};
+}> & CreateEden<`${Prefix}/preferences`, {
+get: {
+body: {};
+params: IsNever<keyof IntersectIfObject<IsNever<keyof ResolvePath<`${Prefix}/preferences`>> extends true ? {} : ResolvePath<`${Prefix}/preferences`>, unknown>> extends true ? {} : IntersectIfObject<IsNever<keyof ResolvePath<`${Prefix}/preferences`>> extends true ? {} : ResolvePath<`${Prefix}/preferences`>, unknown> extends infer T_3 ? { [K in keyof T_3]: T_3[K]; } : never;
+query: {};
+headers: {};
+response: {
+200: {
+data: {
+category: string;
+channels: {
+channel: "email" | "inApp" | "push" | "sms";
+enabled: boolean;
+required: boolean;
+}[];
+}[];
+};
+422: {
+type: 'validation';
+on: string;
+summary?: string;
+message?: string;
+found?: unknown;
+property?: string;
+expected?: string;
+};
+};
+};
+}> & CreateEden<`${Prefix}/preferences`, {
+put: {
+body: {
+category: string;
+channel: "email" | "inApp" | "push" | "sms";
+enabled: boolean;
+};
+params: IsNever<keyof IntersectIfObject<IsNever<keyof ResolvePath<`${Prefix}/preferences`>> extends true ? {} : ResolvePath<`${Prefix}/preferences`>, unknown>> extends true ? {} : IntersectIfObject<IsNever<keyof ResolvePath<`${Prefix}/preferences`>> extends true ? {} : ResolvePath<`${Prefix}/preferences`>, unknown> extends infer T_4 ? { [K in keyof T_4]: T_4[K]; } : never;
+query: {};
+headers: {};
+response: {
+200: {
+data: {
+category: string;
+channels: {
+channel: "email" | "inApp" | "push" | "sms";
+enabled: boolean;
+required: boolean;
+}[];
+}[];
+};
+422: {
+type: 'validation';
+on: string;
+summary?: string;
+message?: string;
+found?: unknown;
+property?: string;
+expected?: string;
+};
+};
+};
+}> & CreateEden<`${Prefix}/push`, {
+get: {
+body: {};
+params: IsNever<keyof IntersectIfObject<IsNever<keyof ResolvePath<`${Prefix}/push`>> extends true ? {} : ResolvePath<`${Prefix}/push`>, unknown>> extends true ? {} : IntersectIfObject<IsNever<keyof ResolvePath<`${Prefix}/push`>> extends true ? {} : ResolvePath<`${Prefix}/push`>, unknown> extends infer T_5 ? { [K in keyof T_5]: T_5[K]; } : never;
+query: {};
+headers: {};
+response: {
+200: {
+publicKey: string | null;
+};
+422: {
+type: 'validation';
+on: string;
+summary?: string;
+message?: string;
+found?: unknown;
+property?: string;
+expected?: string;
+};
+};
+};
+}> & CreateEden<`${Prefix}/devices`, {
+post: {
+body: {
+endpoint: string;
+keys: {
+p256dh: string;
+auth: string;
+};
+expirationTime?: number | null;
+} | {
+token: string;
+platform: "android" | "ios" | "web";
+};
+params: IsNever<keyof IntersectIfObject<IsNever<keyof ResolvePath<`${Prefix}/devices`>> extends true ? {} : ResolvePath<`${Prefix}/devices`>, unknown>> extends true ? {} : IntersectIfObject<IsNever<keyof ResolvePath<`${Prefix}/devices`>> extends true ? {} : ResolvePath<`${Prefix}/devices`>, unknown> extends infer T_6 ? { [K in keyof T_6]: T_6[K]; } : never;
+query: {};
+headers: {};
+response: {
+200: {
+id: string;
+};
+422: {
+type: 'validation';
+on: string;
+summary?: string;
+message?: string;
+found?: unknown;
+property?: string;
+expected?: string;
+};
+};
+};
+}> & CreateEden<`${Prefix}/devices/:id`, {
+delete: {
+body: {};
+params: {
+id: string;
+};
+query: {};
+headers: {};
+response: {
+422: {
+type: 'validation';
+on: string;
+summary?: string;
+message?: string;
+found?: unknown;
+property?: string;
+expected?: string;
+};
+};
+};
+}> & CreateEden<`${Prefix}/:id`, {
+delete: {
+body: {};
+params: {
+id: string;
+};
+query: {};
+headers: {};
+response: {
+422: {
+type: 'validation';
+on: string;
+summary?: string;
+message?: string;
+found?: unknown;
+property?: string;
+expected?: string;
+};
+};
+};
+}>, {
+derive: {};
+resolve: {};
+schema: {};
+standaloneSchema: {};
+response: {};
+}, {
+derive: {};
+resolve: {
+user: AuthUser;
+};
+schema: UnwrapRoute<    {
+detail: {
+tags: string[];
+security: {
+bearerAuth: never[];
+}[];
+};
+response: {};
+}, {}, "">;
+standaloneSchema: {};
+response: ExtractErrorFromHandle<    {
+user: AuthUser;
+}>;
+}> & {
+    readonly pluginMeta: PluginMeta;
+};
+
+// @public
+export interface NotificationsOptions<Prefix extends string = '/notifications'> {
+    appUrl?: string;
+    keep?: Duration | false;
+    prefix?: Prefix;
+    // Warning: (ae-forgotten-export) The symbol "AnyNotification" needs to be exported by the entry point index.d.ts
+    types: readonly AnyNotification[];
+    users?: (ids: string[]) => Promise<readonly NotificationUser[]> | readonly NotificationUser[];
+}
+
+// @public
+export interface NotificationStore {
+    devices(tx: unknown, userIds: readonly string[]): Promise<PushDevice[]>;
+    insert(tx: unknown, records: readonly NotificationRecord[]): Promise<string[]>;
+    list(tx: unknown, options: NotificationOwner & {
+        unread?: boolean;
+        before?: string;
+        limit: number;
+    }): Promise<NotificationRecord[]>;
+    markRead(tx: unknown, options: NotificationOwner & {
+        ids?: readonly string[];
+        at: Date;
+    }): Promise<number>;
+    preferences(tx: unknown, userIds: readonly string[]): Promise<NotificationPreference[]>;
+    prune(olderThan: Date): Promise<number>;
+    remove(tx: unknown, options: NotificationOwner & {
+        id: string;
+    }): Promise<boolean>;
+    removeDevice(tx: unknown, options: {
+        userId: string;
+        id: string;
+    }): Promise<boolean>;
+    saveDevice(tx: unknown, device: PushDevice): Promise<void>;
+    setPreference(tx: unknown, preference: NotificationPreference): Promise<void>;
+    unread(tx: unknown, owner: NotificationOwner): Promise<number>;
+}
+
+// @public
+export interface NotificationUser {
+    email?: string | null | undefined;
+    // (undocumented)
+    id: string | number;
+    phone?: string | null | undefined;
+}
+
+// Warning: (ae-forgotten-export) The symbol "Recipient" needs to be exported by the entry point index.d.ts
+//
+// @public
+export function notify<Schema extends TSchema>(to: Recipient | readonly Recipient[], definition: NotificationDefinition<Schema>, data: Static<Schema>, options?: NotifyOptions): Promise<void>;
+
+// @public
+export interface NotifyOptions {
+    key?: string;
+}
+
+// @public
 export class NotImplementedException extends HttpException {
     constructor(message?: string, options?: HttpExceptionOptions);
 }
@@ -1634,6 +2433,57 @@ export interface PublishOptions {
         room?: string | number;
         allTenants?: boolean;
     };
+}
+
+// @public
+export const Push: Contract<"Push", PushProvider>;
+
+// @public
+export interface PushContent {
+    // (undocumented)
+    body?: string;
+    data?: Record<string, string>;
+    tag?: string;
+    // (undocumented)
+    title?: string;
+    // (undocumented)
+    url?: string;
+}
+
+// @public
+export interface PushDevice {
+    readonly id: string;
+    readonly keys: {
+        readonly p256dh: string;
+        readonly auth: string;
+    } | null;
+    // (undocumented)
+    readonly platform: 'web' | 'ios' | 'android';
+    readonly token: string;
+    readonly updatedAt: Date;
+    // (undocumented)
+    readonly userId: string;
+}
+
+// @public
+export interface PushMessage {
+    // (undocumented)
+    body?: string;
+    data?: Record<string, string>;
+    tag?: string;
+    // (undocumented)
+    title: string;
+    url?: string;
+}
+
+// @public
+export interface PushProvider {
+    accepts?(device: Pick<PushDevice, 'platform' | 'token' | 'keys'>): boolean;
+    readonly publicKey?: string;
+    send(device: PushDevice, message: PushMessage): Promise<{
+        id?: string;
+        gone?: boolean;
+    } | undefined>;
 }
 
 // @public
@@ -2723,7 +3573,7 @@ export function withTenant<T>(tenantId: string, fn: () => T): T;
 // Warnings were encountered during analysis:
 //
 // dist/ai/index.d.ts:102:5 - (ae-forgotten-export) The symbol "stream" needs to be exported by the entry point index.d.ts
-// dist/routes/routes.d.ts:80:9 - (ae-forgotten-export) The symbol "RoleOf" needs to be exported by the entry point index.d.ts
+// dist/notifications/plugin.d.ts:83:9 - (ae-forgotten-export) The symbol "RoleOf" needs to be exported by the entry point index.d.ts
 // dist/schemas/t.d.ts:22:5 - (ae-forgotten-export) The symbol "CommaList" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)

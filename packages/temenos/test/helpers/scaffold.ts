@@ -149,6 +149,8 @@ const PATHS = {
   '@temenosjs/msg91': 'plugins/msg91/src/index.ts',
   '@temenosjs/smtp': 'plugins/smtp/src/index.ts',
   '@temenosjs/twilio': 'plugins/twilio/src/index.ts',
+  '@temenosjs/web-push': 'plugins/web-push/src/index.ts',
+  '@temenosjs/fcm': 'plugins/fcm/src/index.ts',
   '@temenosjs/s3': 'plugins/s3/src/index.ts',
   '@temenosjs/gcs': 'plugins/gcs/src/index.ts',
   '@temenosjs/azure-blob': 'plugins/azure-blob/src/index.ts',

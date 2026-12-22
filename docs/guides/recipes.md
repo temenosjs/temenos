@@ -358,6 +358,8 @@ See [Health and metrics](/guides/operations).
 | Accept a payment | [Payments](/guides/payments) |
 | List with pagination, filters and search | [Lists](/guides/lists) |
 | Soft delete | [Columns](/guides/columns) and [`resource()`](/guides/resource) |
+| Tell a member something in the app, by email, SMS or push | [Notifications](/guides/notifications) |
+| Let people choose what they are notified about | [Notifications](/guides/notifications#what-people-choose) |
 | Remind a member before a due date, and cancel it on return | [Background jobs](/guides/jobs) |
 | Rotate an encryption key | [Hashing and encryption](/guides/crypto) |
 | Move a module into its own service | [Microservices](/guides/microservices#moving-a-module-into-its-own-service) |

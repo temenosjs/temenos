@@ -1,6 +1,6 @@
 ---
 name: temenos-plugin
-description: Create, test and prepare for publishing a Temenos plugin - either a feature plugin (routes, tables, events, jobs) or a provider for a Temenos contract (Mail, Sms, Storage, Cache, Queue, ErrorTracker). Use when a user wants to integrate a new service with Temenos, reuse a feature across apps, or publish a temenos-plugin package.
+description: Create, test and prepare for publishing a Temenos plugin - either a feature plugin (routes, tables, events, jobs) or a provider for a Temenos contract (Mail, Sms, Push, Storage, Cache, Queue, ErrorTracker). Use when a user wants to integrate a new service with Temenos, reuse a feature across apps, or publish a temenos-plugin package.
 ---
 
 # Write a Temenos plugin

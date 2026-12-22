@@ -163,6 +163,8 @@ export const EXTRAS: readonly Extra[] = [
   { plugin: 'azure-blob', label: 'Azure Blob', group: 'File storage' },
   { plugin: 'twilio', label: 'Twilio', group: 'SMS' },
   { plugin: 'msg91', label: 'MSG91', group: 'SMS' },
+  { plugin: 'web-push', label: 'Browsers (Web Push)', group: 'Push notifications' },
+  { plugin: 'fcm', label: 'Phones (Firebase)', group: 'Push notifications' },
   { plugin: 'meilisearch', label: 'Meilisearch', group: 'Search' },
   { plugin: 'typesense', label: 'Typesense', group: 'Search' },
   { plugin: 'anthropic', label: 'Anthropic (Claude)', group: 'AI models' },
@@ -175,7 +177,14 @@ export const EXTRAS: readonly Extra[] = [
 ]
 
 /** Extras that are one provider each: picking one drops the other. */
-export const ONE_OF: readonly string[] = ['Payments', 'File storage', 'SMS', 'Search', 'AI models']
+export const ONE_OF: readonly string[] = [
+  'Payments',
+  'File storage',
+  'SMS',
+  'Push notifications',
+  'Search',
+  'AI models',
+]
 
 export type Answers = Record<SetupQuestion['key'], string>
 

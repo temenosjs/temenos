@@ -455,3 +455,14 @@ describe('setup mistakes', () => {
 })
 
 notificationStoreContract('memory', () => ({ store: memoryNotificationStore() }))
+
+it('each testApp() starts with no notifications', async () => {
+  const app = createApp(quiet).use(notifications({ types: [NewLogin], users }))
+  for (const _ of [1, 2]) {
+    const test = testApp(app)
+    await runWithContext(test as never, () => notify('ada', NewLogin, { city: 'Kochi' }))
+    const list = await test.as('ada').notifications.get({ query: {} })
+    expect(list.data?.meta.unread).toBe(1)
+    await test.stop()
+  }
+})

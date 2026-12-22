@@ -354,6 +354,22 @@ describe('an app grown with tmn add compiles', () => {
     expect((await typecheck(dir)).text.trim()).toBe('')
   }, 60_000)
 
+  it.each([
+    ['web-push', '.use(webPush({ subject: env.PUSH_SUBJECT }))', 'VAPID_PUBLIC_KEY', 'fcm'],
+    ['fcm', '.use(fcm())', 'FCM_CREDENTIALS', 'web-push'],
+  ])(
+    '%s: wired in, one Push provider only',
+    async (name, use, variable, other) => {
+      const dir = await bare()
+      expect(code(await add(dir, name))).toBeUndefined()
+      expect(await read(dir, 'src/app.ts')).toContain(use)
+      expect(await read(dir, '.env.example')).toContain(variable)
+      expect((await typecheck(dir)).text.trim()).toBe('')
+      expect(code(await add(dir, other))).toBeTruthy()
+    },
+    60_000,
+  )
+
   it.each(['meilisearch', 'typesense'])(
     '%s: wired in, one Search provider only',
     async (name) => {

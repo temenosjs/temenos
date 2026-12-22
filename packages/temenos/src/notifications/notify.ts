@@ -40,6 +40,9 @@ export interface NotificationConfig {
 const configs = new WeakMap<Registry, NotificationConfig>()
 const memory = new WeakMap<Registry, NotificationStore>()
 
+/** Starts an app with no tables empty again: each `testApp()` does, so tests do not see each other's. */
+export const forgetNotifications = (registry: Registry): void => void memory.delete(registry)
+
 export const configure = (registry: Registry, config: NotificationConfig): void =>
   void configs.set(registry, config)
 

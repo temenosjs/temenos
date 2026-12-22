@@ -16,6 +16,9 @@ Each call goes to the provider the running app has installed, looked up at the m
 So the same service code runs against Resend in production and a fake in tests, and two apps in one
 process never mix their providers.
 
+To reach a person on several of these at once (in the app, by email, SMS or push, as they prefer), use
+[`notify()`](notifications.md).
+
 ## Install a provider
 
 A provider is a plugin that implements the contract (see Plugins). Add it before the modules that use it:

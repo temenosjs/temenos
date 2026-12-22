@@ -33,7 +33,7 @@ Every field except `name` is optional.
 | `temenos` | Semver range of Temenos versions the plugin works with. A mismatch stops startup and says which version to install |
 | `options` | A `t.Object` schema. Defaults apply, a missing required option or a misspelled one stops startup with the option's name. Users pass them as `textLocal({ sender: 'READ' })` |
 | `env` | Environment variables, validated like `defineEnv` (all problems listed at once; `secret: true` is never printed). Read them as `ctx.env` |
-| `provides` | The contract(s) the plugin implements: `Database`, `Auth`, `Queue`, `Cache`, `Mail`, `Sms`, `Storage`, `Search`, `Payments`, `Ai`, `Broker`, `Tracing`, `ErrorTracker`, `Flags` or `Realtime` |
+| `provides` | The contract(s) the plugin implements: `Database`, `Auth`, `Queue`, `Cache`, `Mail`, `Sms`, `Push`, `Storage`, `Search`, `Payments`, `Ai`, `Broker`, `Tracing`, `ErrorTracker`, `Flags` or `Realtime` |
 | `routes` | A function from the options to your routes. Use the `prefix` option so users can move them |
 | `jobs` | Jobs and cron definitions, mounted with the plugin |
 | `health` | Return `false` or throw when the plugin's dependency is down; it gets the same context as `setup`. `/ready` answers 503 while it fails ([operations](operations.md)) |
@@ -44,7 +44,7 @@ Every field except `name` is optional.
 ## Testing a provider
 
 `temenos/testing/contracts` has one shared test suite per contract: `cacheContract`, `mailContract`,
-`smsContract`, `storageContract` and `queueContract`. Call the one for your contract in your plugin's
+`smsContract`, `pushContract`, `storageContract` and `queueContract`. Call the one for your contract in your plugin's
 test file and your provider is held to the same behaviour as every other:
 
 ```ts
@@ -59,7 +59,7 @@ cacheContract('my-cache', async () => {
 ```
 
 `startProvider(plugin, Contract)` starts the plugin inside a real app and returns what it provided.
-Providers that send something out (`mailContract`, `smsContract`) take a `failNext()` that makes the
+Providers that send something out (`mailContract`, `smsContract`, `pushContract`) take a `failNext()` that makes the
 next send fail, so the suite can check the failure is thrown. A queue that runs its own workers needs
 nothing more; one that runs jobs only when asked passes `drain(job)`, and `features: { delay, retry }`
 turns off the tests for what it does not do. The suites import `bun:test`: use them in test files only.

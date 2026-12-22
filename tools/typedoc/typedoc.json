@@ -19,6 +19,7 @@
     "../../plugins/bullmq/src/index.ts",
     "../../plugins/cloudflare-kv/src/index.ts",
     "../../plugins/drizzle/src/index.ts",
+    "../../plugins/fcm/src/index.ts",
     "../../plugins/gateway/src/index.ts",
     "../../plugins/gcs/src/index.ts",
     "../../plugins/jwt/src/index.ts",
@@ -44,7 +45,8 @@
     "../../plugins/sqs/src/index.ts",
     "../../plugins/stripe/src/index.ts",
     "../../plugins/twilio/src/index.ts",
-    "../../plugins/typesense/src/index.ts"
+    "../../plugins/typesense/src/index.ts",
+    "../../plugins/web-push/src/index.ts"
   ],
   "entryPointStrategy": "resolve",
   "out": "../../docs/reference/api",

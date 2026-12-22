@@ -6,6 +6,9 @@ and CSRF rules like any route. Use it to say "something changed" (a fine was pai
 Messages from the browser stay ordinary `POST` routes. When the browser needs to talk back
 constantly (a chat, a live desk, collaborative editing), use a [WebSocket route](/guides/websockets).
 
+For a bell icon with unread notifications you need none of this: [`notify()`](/guides/notifications) stores them
+and streams them for you.
+
 ## Declare, listen, publish
 
 ```ts

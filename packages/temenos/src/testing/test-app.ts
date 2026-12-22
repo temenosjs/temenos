@@ -5,6 +5,7 @@ import type { AuthUser } from '../context'
 import { generateRequestId, runWithContext } from '../context'
 import { shutdown } from '../elysia/shutdown'
 import { settleEvents } from '../events/engine'
+import { forgetNotifications } from '../notifications/notify'
 import {
   type Ai,
   Auth,
@@ -304,6 +305,7 @@ export function testApp<const App extends AnyElysia>(
     cache: fakeCache(),
     queue: fakeQueue(),
   }
+  forgetNotifications(registry)
   registry.overrides.set(Mail.name, fakes.mail)
   registry.overrides.set(Sms.name, fakes.sms)
   registry.overrides.set(Push.name, fakes.push)
