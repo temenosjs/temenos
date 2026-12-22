@@ -3,7 +3,7 @@
 "@temenosjs/jobs-dashboard": patch
 ---
 
-The user dashboard has new sign-in pages (ADR-164). They look like the rest of the dashboard and cover what your Better Auth config has: passkeys, a code or link by mail, two-factor by app, mail or backup code, a trusted device, and "Forgot password?" with its own page for a new one.
+The user dashboard has new sign-in pages (ADR-165). They look like the rest of the dashboard and cover what your Better Auth config has: passkeys, a code or link by mail, two-factor by app, mail or backup code, a trusted device, and "Forgot password?" with its own page for a new one.
 
 Fixed: the link in "Send password reset mail" ended on an error page unless the app built its own address from the token.
 

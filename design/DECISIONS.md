@@ -3644,7 +3644,7 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
   7. **BullMQ keeps a cron run started by hand** like those of its schedule. It was dropped when it went well, so "Run now" left the last run unknown.
 - **Rejected:** copying the components (two looks again within months); a published UI package (an API to keep stable for two internal users); a chart of throughput (no queue keeps the history; `/metrics` and Grafana have it).
 
-## ADR-164: The user dashboard's sign-in page covers every sign-in method, and hosts the page for a new password (2026-12-22)
+## ADR-165: The user dashboard's sign-in page covers every sign-in method, and hosts the page for a new password (2026-12-22)
 - Status: accepted. Asked by Akhil on 2026-12-22 ("also better auth panels auth pages and add improvements if needed"), with the standing approval of 2026-12-14. No change to the public API; amends ADR-162.
 - **Context:** the sign-in page had its own dark blue picture, unlike the pages behind it. It could not sign in with a passkey, sent people elsewhere for a forgotten password, and offered no code by mail as a second step. "Send password reset mail" gave Better Auth no address to return to, so the link in the mail ended on an error page unless the app built its own from the token.
 - **Decisions:**
