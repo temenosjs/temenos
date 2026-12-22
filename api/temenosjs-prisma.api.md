@@ -52,6 +52,7 @@ export interface PrismaClientLike extends RawExecutor {
 
 // @public
 export interface PrismaOptions {
+    audit?: string;
     files?: string;
     lockTimeoutMs?: number;
     outbox?: string;

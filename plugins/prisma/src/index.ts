@@ -1,6 +1,6 @@
 import { cron, Database, definePlugin, provider, storage } from 'temenos'
 import { prismaClassifier, prismaTimeout } from './classify'
-import { filesStore, outboxStore, type RawExecutor } from './stores'
+import { auditStore, filesStore, outboxStore, type RawExecutor } from './stores'
 
 /**
  * What the plugin needs from a Prisma client (a `PrismaClient` made with a driver adapter): interactive
@@ -27,6 +27,11 @@ export interface PrismaOptions {
    * stored but never kept are deleted after 24 hours.
    */
   files?: string
+  /**
+   * The table the audit log goes to (`audit_log` in the guide's `schema.prisma`). With it `audit.record()`
+   * writes who changed what in the same transaction as the change.
+   */
+  audit?: string
   /**
    * Prisma ends an interactive transaction after `timeout` ms (its default is 5000) and waits
    * `maxWait` ms for a connection (default 2000). Set these for requests that do more.
@@ -102,6 +107,7 @@ export function prisma(client: PrismaClientLike, options: PrismaOptions = {}) {
         },
         ...(options.outbox ? { outbox: outboxStore(client, options.outbox) } : {}),
         ...(options.files ? { files: filesStore(client, options.files) } : {}),
+        ...(options.audit ? { audit: auditStore(client, options.audit) } : {}),
         classify: prismaClassifier,
         timeout: prismaTimeout,
       }),

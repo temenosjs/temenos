@@ -12,6 +12,7 @@ import {
   routes,
   t,
 } from 'temenos'
+import { recordSignInAs } from './dashboard/audit'
 import { adminCommand } from './dashboard/command'
 import type { UserDashboardOptions } from './dashboard/options'
 import { checkDashboard, dashboardRoutes } from './dashboard/routes'
@@ -208,7 +209,11 @@ export function betterAuth(
         { ip },
       )
     }
-    return auth.handler(withClientAddress(request, addressHeaders, ip))
+    const answer = () => auth.handler(withClientAddress(request, addressHeaders, ip))
+    // signing in as someone else is the one dashboard action that Better Auth serves itself
+    if (dashboard && new URL(request.url).pathname.endsWith('/admin/impersonate-user'))
+      return recordSignInAs(answer)
+    return answer()
   }
   return definePlugin({
     name: 'better-auth',

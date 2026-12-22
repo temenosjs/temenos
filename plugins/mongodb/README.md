@@ -15,7 +15,7 @@ or by hand: `bun add @temenosjs/mongodb mongodb`.
 
 | | |
 |---|---|
-| Contract | `Database` (client, transactions, `ping`, duplicate-key errors, cron lock, outbox, files) |
+| Contract | `Database` (client, transactions, `ping`, duplicate-key errors, cron lock, outbox, files, audit log) |
 | Errors | duplicate key → `409 DUPLICATE`, failed validator → `400` |
 | Not included | `resource()`, `paginate()`, migrations, foreign keys, savepoints |
 | Needs | a replica set (Atlas has one) for transactions |

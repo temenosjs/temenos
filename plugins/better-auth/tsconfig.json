@@ -4,8 +4,12 @@
     "declaration": false,
     "paths": {
       "@temenosjs/api-keys": ["../api-keys/src/index.ts"],
+      "@temenosjs/drizzle": ["../drizzle/src/index.ts"],
+      "@temenosjs/drizzle/sqlite": ["../drizzle/src/sqlite/index.ts"],
       "temenos": ["../../packages/temenos/src/index.ts"],
       "temenos/cli": ["../../packages/temenos/src/cli/index.ts"],
+      "temenos/crypto": ["../../packages/temenos/src/crypto/index.ts"],
+      "temenos/schemas": ["../../packages/temenos/src/schemas/index.ts"],
       "temenos/testing": ["../../packages/temenos/src/testing/index.ts"],
       "temenos/testing/contracts": ["../../packages/temenos/src/testing/contracts/index.ts"]
     }

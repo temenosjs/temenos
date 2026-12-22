@@ -168,6 +168,15 @@ export function redact(value: unknown, rules: RedactRules, seen = new WeakSet<ob
         return out
       }
       if (Array.isArray(node)) return node.map((item) => walk(item, path, depth + 1))
+      // a value that says how it is written as JSON (a MongoDB ObjectId, a Prisma Decimal, a URL)
+      const { toJSON } = node as { toJSON?: unknown }
+      if (typeof toJSON === 'function') {
+        try {
+          return walk(toJSON.call(node), path, depth + 1)
+        } catch {
+          // it cannot: its fields, below
+        }
+      }
       const out: Record<string, unknown> = {}
       for (const [key, child] of Object.entries(node)) {
         const lower = key.toLowerCase()

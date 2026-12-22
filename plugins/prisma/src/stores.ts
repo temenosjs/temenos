@@ -1,4 +1,6 @@
 import {
+  type AuditEntry,
+  type AuditStore,
   type FileRecord,
   type FilesStore,
   logger,
@@ -221,6 +223,113 @@ export function filesStore(db: RawExecutor, table: string): FilesStore {
         limit,
       )
       return rows.map((r) => r.key)
+    },
+  }
+}
+
+/** A row of the audit table as an entry. */
+const auditEntry = (r: Record<string, unknown>): AuditEntry => {
+  const text = (key: string) => (r[key] as string | null) ?? null
+  return {
+    id: String(r.id),
+    action: String(r.action),
+    actorId: text('actor_id'),
+    apiKeyId: text('api_key_id'),
+    target: r.target_type == null ? null : { type: String(r.target_type), id: String(r.target_id) },
+    changes: json(r.changes ?? null) as AuditEntry['changes'],
+    meta: json(r.meta ?? null) as AuditEntry['meta'],
+    requestId: text('request_id'),
+    ip: text('ip'),
+    tenantId: text('tenant_id'),
+    createdAt: new Date(Number(r.created_ms)),
+  }
+}
+
+/** The entries as one JSON parameter: one statement writes them all or none, however many there are. */
+const auditRows = (entries: readonly AuditEntry[]) =>
+  JSON.stringify(
+    entries.map((e) => ({
+      id: e.id,
+      action: e.action,
+      actor_id: e.actorId,
+      api_key_id: e.apiKeyId,
+      target_type: e.target?.type ?? null,
+      target_id: e.target?.id ?? null,
+      changes: e.changes,
+      meta: e.meta,
+      request_id: e.requestId,
+      ip: e.ip,
+      tenant_id: e.tenantId,
+      created_at: e.createdAt.toISOString(),
+    })),
+  )
+
+/** Entries deleted per statement, so a large clean-up never holds one long lock. */
+const AUDIT_BATCH = 500
+
+/** The store `audit` uses, on the table a Prisma model maps to (`@@map("audit_log")`). */
+export function auditStore(db: RawExecutor, table: string): AuditStore {
+  const t = quoteTable(table)
+  const on = (tx: unknown) => (tx as RawExecutor | undefined) ?? db
+  return {
+    async write(tx, entries) {
+      if (entries.length === 0) return
+      await on(tx).$executeRawUnsafe(
+        `insert into ${t} (id, action, actor_id, api_key_id, target_type, target_id, changes, meta,
+           request_id, ip, tenant_id, created_at)
+         select id, action, actor_id, api_key_id, target_type, target_id, changes, meta,
+           request_id, ip, tenant_id, created_at
+         from jsonb_to_recordset($1::text::jsonb) as r(id text, action text, actor_id text,
+           api_key_id text, target_type text, target_id text, changes jsonb, meta jsonb,
+           request_id text, ip text, tenant_id text, created_at timestamptz)`,
+        auditRows(entries),
+      )
+    },
+    async list(tx, filter, limit) {
+      const values: unknown[] = []
+      const conditions: string[] = []
+      const where = (condition: string, value: unknown, type = 'text') => {
+        if (value !== undefined) conditions.push(`${condition} $${values.push(value)}::${type}`)
+      }
+      if (filter.tenantId === null) conditions.push('tenant_id is null')
+      else where('tenant_id =', filter.tenantId)
+      where('target_type =', filter.targetType)
+      where('target_id =', filter.targetId)
+      where('actor_id =', filter.actorId)
+      where('action =', filter.action)
+      where('request_id =', filter.requestId)
+      where('created_at >=', filter.from?.toISOString(), 'timestamptz')
+      where('created_at <=', filter.to?.toISOString(), 'timestamptz')
+      where('id <', filter.beforeId)
+      const rows = await on(tx).$queryRawUnsafe<Record<string, unknown>[]>(
+        `select id, action, actor_id, api_key_id, target_type, target_id, changes, meta, request_id,
+           ip, tenant_id, (extract(epoch from created_at) * 1000)::float8 as created_ms
+         from ${t} ${conditions.length ? `where ${conditions.join(' and ')}` : ''}
+         order by id desc limit $${values.push(limit)}`,
+        ...values,
+      )
+      return rows.map(auditEntry)
+    },
+    async deleteBefore(tx, date, { tenantId }) {
+      const tenant =
+        tenantId === undefined
+          ? ''
+          : tenantId === null
+            ? 'and tenant_id is null'
+            : 'and tenant_id = $3'
+      let deleted = 0
+      for (;;) {
+        const gone = await on(tx).$executeRawUnsafe(
+          `delete from ${t} where id in (
+             select id from ${t} where created_at < $1::timestamptz ${tenant}
+             order by created_at limit $2)`,
+          date.toISOString(),
+          AUDIT_BATCH,
+          ...(tenantId ? [tenantId] : []),
+        )
+        deleted += gone
+        if (gone < AUDIT_BATCH) return deleted
+      }
     },
   }
 }

@@ -1,5 +1,7 @@
 import { type RawBuilder, sql } from 'kysely'
 import {
+  type AuditEntry,
+  type AuditStore,
   type FileRecord,
   type FilesStore,
   logger,
@@ -171,6 +173,101 @@ export function filesStore(db: Executor, name: string): FilesStore {
         where confirmed_at is null and created_at < ${olderThan.toISOString()}::timestamptz
         order by created_at limit ${limit}`.execute(db)
       return rows.map((r) => r.key)
+    },
+  }
+}
+
+/** A row of the audit table as an entry. */
+const auditEntry = (r: Record<string, unknown>): AuditEntry => {
+  const text = (key: string) => (r[key] as string | null) ?? null
+  return {
+    id: String(r.id),
+    action: String(r.action),
+    actorId: text('actor_id'),
+    apiKeyId: text('api_key_id'),
+    target: r.target_type == null ? null : { type: String(r.target_type), id: String(r.target_id) },
+    changes: json(r.changes ?? null) as AuditEntry['changes'],
+    meta: json(r.meta ?? null) as AuditEntry['meta'],
+    requestId: text('request_id'),
+    ip: text('ip'),
+    tenantId: text('tenant_id'),
+    createdAt: new Date(Number(r.created_ms)),
+  }
+}
+
+/** The entries as one JSON parameter: one statement writes them all or none, however many there are. */
+const auditRows = (entries: readonly AuditEntry[]) =>
+  JSON.stringify(
+    entries.map((e) => ({
+      id: e.id,
+      action: e.action,
+      actor_id: e.actorId,
+      api_key_id: e.apiKeyId,
+      target_type: e.target?.type ?? null,
+      target_id: e.target?.id ?? null,
+      changes: e.changes,
+      meta: e.meta,
+      request_id: e.requestId,
+      ip: e.ip,
+      tenant_id: e.tenantId,
+      created_at: e.createdAt.toISOString(),
+    })),
+  )
+
+/** Entries deleted per statement, so a large clean-up never holds one long lock. */
+const AUDIT_BATCH = 500
+
+/** The store `audit` uses: plain SQL on the audit table. */
+export function auditStore(db: Executor, name: string): AuditStore {
+  const t = sql.id(checkTable(name))
+  const on = (tx: unknown) => (tx as Executor | undefined) ?? db
+  const tenantIs = (tenantId: string | null) =>
+    tenantId === null ? sql`tenant_id is null` : sql`tenant_id = ${tenantId}`
+  return {
+    async write(tx, entries) {
+      if (entries.length === 0) return
+      await sql`insert into ${t} (id, action, actor_id, api_key_id, target_type, target_id, changes,
+          meta, request_id, ip, tenant_id, created_at)
+        select id, action, actor_id, api_key_id, target_type, target_id, changes,
+          meta, request_id, ip, tenant_id, created_at
+        from jsonb_to_recordset(${auditRows(entries)}::text::jsonb) as r(id text, action text,
+          actor_id text, api_key_id text, target_type text, target_id text, changes jsonb,
+          meta jsonb, request_id text, ip text, tenant_id text, created_at timestamptz)`.execute(
+        on(tx),
+      )
+    },
+    async list(tx, filter, limit) {
+      const conditions = [sql`true`]
+      if (filter.tenantId !== undefined) conditions.push(tenantIs(filter.tenantId))
+      if (filter.targetType !== undefined) conditions.push(sql`target_type = ${filter.targetType}`)
+      if (filter.targetId !== undefined) conditions.push(sql`target_id = ${filter.targetId}`)
+      if (filter.actorId !== undefined) conditions.push(sql`actor_id = ${filter.actorId}`)
+      if (filter.action !== undefined) conditions.push(sql`action = ${filter.action}`)
+      if (filter.requestId !== undefined) conditions.push(sql`request_id = ${filter.requestId}`)
+      if (filter.from) conditions.push(sql`created_at >= ${filter.from.toISOString()}::timestamptz`)
+      if (filter.to) conditions.push(sql`created_at <= ${filter.to.toISOString()}::timestamptz`)
+      if (filter.beforeId !== undefined) conditions.push(sql`id < ${filter.beforeId}`)
+      const { rows } = await sql<Record<string, unknown>>`
+        select id, action, actor_id, api_key_id, target_type, target_id, changes, meta, request_id,
+          ip, tenant_id, (extract(epoch from created_at) * 1000)::float8 as created_ms
+        from ${t} where ${sql.join(conditions, sql` and `)}
+        order by id desc limit ${limit}`.execute(on(tx))
+      return rows.map(auditEntry)
+    },
+    async deleteBefore(tx, date, { tenantId }) {
+      const tenant = tenantId === undefined ? sql`` : sql`and ${tenantIs(tenantId)}`
+      let deleted = 0
+      for (;;) {
+        const { rows } = await sql<{ n: number }>`with gone as (
+            delete from ${t} where id in (
+              select id from ${t} where created_at < ${date.toISOString()}::timestamptz ${tenant}
+              order by created_at limit ${AUDIT_BATCH})
+            returning 1)
+          select count(*)::int as n from gone`.execute(on(tx))
+        const gone = Number(rows[0]?.n ?? 0)
+        deleted += gone
+        if (gone < AUDIT_BATCH) return deleted
+      }
     },
   }
 }

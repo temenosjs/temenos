@@ -3,7 +3,7 @@ import type { ClientSession, Db, Document } from 'mongodb'
 import { cron, Database, definePlugin, provider, storage } from 'temenos'
 import { mongoClassifier, mongoTimeout } from './classify'
 import { CORE, mongoDatabase, RAW } from './session'
-import { filesStore, outboxStore } from './stores'
+import { auditStore, filesStore, outboxStore } from './stores'
 
 export { mongoDatabase }
 
@@ -20,6 +20,11 @@ export interface MongoOptions {
    * stored but never kept are deleted after 24 hours.
    */
   files?: string
+  /**
+   * The collection the audit log goes to (for example `audit_log`). With it `audit.record()` writes
+   * who changed what in the same transaction as the change. Created for you, with its indexes.
+   */
+  audit?: string
   /** How long a cron lock is held at most if the instance that took it dies. Default 10 minutes. */
   lockTimeoutMs?: number
 }
@@ -68,6 +73,13 @@ export function mongodb(db: Db, options: MongoOptions = {}) {
         await raw
           .collection(options.files)
           .createIndex({ confirmedAt: 1, createdAt: 1 }, { name: 'temenos_pending' })
+      if (options.audit)
+        await raw.collection(options.audit).createIndexes([
+          { key: { targetType: 1, targetId: 1, _id: -1 }, name: 'temenos_target' },
+          { key: { actorId: 1, _id: -1 }, name: 'temenos_actor' },
+          { key: { tenantId: 1, _id: -1 }, name: 'temenos_tenant' },
+          { key: { createdAt: 1 }, name: 'temenos_created' },
+        ])
     },
     setup: ({ provide }) =>
       provide(Database, {
@@ -113,6 +125,7 @@ export function mongodb(db: Db, options: MongoOptions = {}) {
         },
         ...(options.outbox ? { outbox: outboxStore(raw, options.outbox) } : {}),
         ...(options.files ? { files: filesStore(raw, options.files) } : {}),
+        ...(options.audit ? { audit: auditStore(raw, options.audit) } : {}),
         classify: mongoClassifier,
         timeout: mongoTimeout,
       }),

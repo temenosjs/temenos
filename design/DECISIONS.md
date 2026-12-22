@@ -3669,3 +3669,26 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
   5. **Logos** come from `simple-icons` 16.40.0 (CC0), in one colour. A provider without one there gets its first letter.
   6. **Both dashboards bring their font.** The style named Inter, which most computers do not have, so the text there had other proportions and sat off the middle of buttons. Inter 5.3.1 (OFL, Latin and Latin extended) is now in each plugin as text, about 180 KB, and is served by the app; `font-src 'self'` in the page's policy. Other alphabets use the computer's own font. Line heights and icon sizes are whole pixels, and there are fewer text sizes.
 - **Rejected:** a setting for the picture or colours of the sign-in page (nobody asked; `title` is enough); signing up here (the dashboard is for administrators, and `tmn better-auth admin --create` makes them).
+
+## ADR-166: The audit log on Prisma, Kysely and MongoDB; `actorId` in `audit.record()` (2026-12-22)
+- Status: accepted. Asked by Akhil on 2026-12-22 ("do it", on a list with "Make the audit log work with Prisma, Kysely and MongoDB"), with the standing approval of 2026-12-14. Additive: an `audit` option on `prisma()`, `kysely()` and `mongodb()`, and `actorId` in `AuditRecordOptions`. Builds on ADR-158, which left these stores out.
+- **Decisions:**
+  1. **The table is named, not built**, like `outbox` and `files` in these plugins: `{ audit: 'audit_log' }`. Same columns as Drizzle's `auditTable()`, so an app that changes its client keeps its log. MongoDB makes its collection and indexes at start.
+  2. **Stores only.** `updateAudited()` and the rest need a table object with columns and keys, which only Drizzle has. Here `audit.record()` with `before` and `after` does it, in the app's own transaction.
+  3. **One statement per write on Postgres** (`jsonb_to_recordset` over one parameter), so any number of entries goes in all or none, also outside a transaction. MongoDB opens a transaction of its own for a list outside one.
+  4. **JSON in MongoDB too:** `changes` and `meta` hold what the SQL databases hold (dates and ids as text), so an entry reads the same whatever keeps it.
+  5. **Values that define `toJSON`** (Prisma's `Decimal`, MongoDB's `ObjectId`, `URL`) are stored as that. Redaction walked their private fields before, so a price became `{ s, e, d }`; log lines had the same fault and are fixed with it.
+  6. **`actorId`** says who did it when that is not `currentUser()`: a webhook, a script, a route with a login of its own (ADR-167). The API key is left out then, since it belongs to the logged-in user.
+- **Rejected:** a Prisma client extension or a Kysely plugin that records every write (a hidden read before each write, and nothing for raw SQL; the reasoning of ADR-158).
+
+## ADR-167: The user dashboard writes to the audit log (2026-12-22)
+- Status: accepted. Asked by Akhil on 2026-12-22 ("do it", on a list with "Record user dashboard changes in the audit log"), with the standing approval of 2026-12-14. No new option. Amends ADR-162, which wrote a log line only.
+- **Decisions:**
+  1. **On when the app has an audit table.** Whoever keeps an audit log wants the most sensitive page in it; an option could only be forgotten. Without a table nothing changes, and no transaction is opened.
+  2. **The change and its entry share a transaction.** Better Auth's adapter runs on the app's `db`, so its writes join. If the entry cannot be written, the change is undone. An instance with its own connection cannot join; there a failed entry is an error after the change, and the guide says so.
+  3. **The actor is the person at the dashboard**, found by its own session check, not `currentUser()`, which may come from another login provider.
+  4. **No personal data.** The log outlives the user, and deleting a user is often an erasure request. Only yes/no fields, choices, the role and the ban keep their values; every other field is named with `[REDACTED]`. The user's id is the target.
+  5. **Signing in as a user is recorded** where Better Auth serves it, since the page calls that endpoint for its cookies. The answer names both people, so a refused attempt writes nothing.
+  6. **Downloads and mails are recorded** without a transaction: they change no user, and a mail cannot be taken back.
+- **Not covered:** `tmn better-auth admin` (runs outside the app) and the app's own calls to `auth.api`.
+- **Rejected:** Better Auth's `databaseHooks` (they see rows, not who acted or why, and are the app's to use); an `audit: false` option (nobody asked).

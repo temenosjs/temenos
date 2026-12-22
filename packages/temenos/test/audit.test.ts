@@ -165,6 +165,42 @@ describe('audit.record()', () => {
     expect(entries[0]).toMatchObject({ actorId: 'u-1', apiKeyId: 'key-7' })
   })
 
+  it('takes another actor, who did not come in with the API key of the logged-in user', async () => {
+    const { plugin, entries } = auditDatabase()
+    const app = createApp(silent).use(plugin)
+    const user = { id: 'lib-1', [Symbol.for('temenos.apiKey')]: { id: 'key-1' } }
+    await runWithContext(app, { user }, async () => {
+      await audit.record('fine.paid', { actorId: 'member-7' })
+      await audit.record('fine.paid', { actorId: null })
+      await audit.record('fine.paid', { actorId: 'lib-1' })
+    })
+    expect(entries.map((e) => [e.actorId, e.apiKeyId])).toEqual([
+      ['member-7', null],
+      [null, null],
+      ['lib-1', 'key-1'],
+    ])
+  })
+
+  it('stores a value the way it writes itself as JSON', async () => {
+    const { plugin, entries } = auditDatabase()
+    const app = createApp(silent).use(plugin)
+    class Decimal {
+      constructor(private readonly digits: string) {}
+      toJSON() {
+        return this.digits
+      }
+    }
+    await runWithContext(app, async () => {
+      await audit.record('fine.raised', {
+        before: { amount: new Decimal('1.50') },
+        after: { amount: new Decimal('2.50') },
+        meta: { rate: new Decimal('0.1') },
+      })
+    })
+    expect(entries[0]?.changes).toEqual({ amount: { from: '1.50', to: '2.50' } })
+    expect(entries[0]?.meta).toEqual({ rate: '0.1' })
+  })
+
   it('writes a list as one entry each, in order, and nothing for an empty list', async () => {
     const { plugin, entries } = auditDatabase()
     const app = createApp(silent).use(plugin)

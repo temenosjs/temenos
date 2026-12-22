@@ -235,7 +235,7 @@ export const db = database(drizzle({ client: new Pool({ connectionString: env.DA
 
 `@temenosjs/prisma` connects a Prisma client (Prisma 7 with a driver adapter) to the app. It covers the
 database contract only: `transaction()` (nested ones are savepoints), `/ready`, constraint errors, the
-outbox, the files table and the cron lock. You write queries with Prisma and routes with `routes()`;
+outbox, the files table, the audit log and the cron lock. You write queries with Prisma and routes with `routes()`;
 `resource()`, the column helpers and `paginate()` are Drizzle's and are not available. Postgres only for now.
 
 ```bash
@@ -293,7 +293,8 @@ createApp().use(prisma(db, { outbox: 'outbox_events' }))
 ```
 
 The files table is the same idea (`prisma(db, { files: 'files' })`); its model is `StoredFile` in
-`plugins/prisma/test/fixtures/schema.prisma`.
+`plugins/prisma/test/fixtures/schema.prisma`. For a history of who changed what, add the
+[audit log](./audit-log.md#prisma-kysely-and-mongodb) table (`prisma(db, { audit: 'audit_log' })`).
 
 `tmn db generate` runs `prisma migrate dev --create-only` (it writes `prisma/migrations/<time>_<name>/migration.sql`
 for you to read, and drops the empty one Prisma writes when nothing changed), `tmn db migrate` runs
@@ -305,7 +306,7 @@ throwaway `temenos_prisma_test` database next to it.
 
 `@temenosjs/kysely` connects a [Kysely](https://kysely.dev) instance to the app. It covers the database
 contract only, like the Prisma plugin: `transaction()` (nested ones are savepoints), `/ready`, constraint errors,
-the outbox, the files table and the cron lock. You write queries with Kysely and routes with `routes()`.
+the outbox, the files table, the audit log and the cron lock. You write queries with Kysely and routes with `routes()`.
 Postgres only for now.
 
 ```bash
@@ -353,7 +354,8 @@ createApp().use(kysely(db, { outbox: 'outbox_events' }))
 ```
 
 The files table is the same idea (`kysely(db, { files: 'files' })`); its columns are in
-`plugins/kysely/test/fixtures/library.ts`.
+`plugins/kysely/test/fixtures/library.ts`. For a history of who changed what, add the
+[audit log](./audit-log.md#prisma-kysely-and-mongodb) table (`kysely(db, { audit: 'audit_log' })`).
 
 ## MongoDB
 
@@ -388,7 +390,8 @@ How it differs from the SQL databases:
   after an error inside a transaction MongoDB has aborted it: do not catch the error and carry on.
 - **Errors:** a duplicate key is `409 DUPLICATE` naming the fields of the index, never the values; a failed
   collection validator is `400`. There are no foreign keys and no not-null constraints.
-- **Outbox and files** are collections (`outbox`, `files` options), with their indexes created at start.
+- **Outbox, files and [audit log](./audit-log.md#prisma-kysely-and-mongodb)** are collections (`outbox`, `files`
+  and `audit` options), with their indexes created at start.
 - **Cron lock:** a document with an expiry in `temenos_locks` (`lockTimeoutMs`, default 10 minutes), so one
   instance runs each occurrence and a crashed one is taken over after the timeout.
 - Tests: `docker compose up -d mongo` starts a one-node replica set on port 27019; the plugin's tests use
