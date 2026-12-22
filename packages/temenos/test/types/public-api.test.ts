@@ -55,6 +55,7 @@ it('exports exactly the public API (runtime values)', () => {
     'command',
     'createApp',
     'cron',
+    'currentEvent',
     'currentRequest',
     'currentTenant',
     'currentUser',

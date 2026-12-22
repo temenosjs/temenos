@@ -33,6 +33,8 @@
     "../../plugins/opentelemetry/src/index.ts",
     "../../plugins/server-timing/src/index.ts",
     "../../plugins/jobs-dashboard/src/index.ts",
+    "../../plugins/webhooks/src/index.ts",
+    "../../plugins/webhooks/src/drizzle/index.ts",
     "../../plugins/posthog/src/index.ts",
     "../../plugins/launchdarkly/src/index.ts",
     "../../plugins/pg-boss/src/index.ts",

@@ -167,6 +167,7 @@ export const EXTRAS: readonly Extra[] = [
   { plugin: 'typesense', label: 'Typesense', group: 'Search' },
   { plugin: 'anthropic', label: 'Anthropic (Claude)', group: 'AI models' },
   { plugin: 'openai', label: 'OpenAI', group: 'AI models' },
+  { plugin: 'webhooks', label: 'Outgoing webhooks', group: 'Integrations' },
   { plugin: 'posthog', label: 'PostHog', group: 'Feature flags' },
   { plugin: 'launchdarkly', label: 'LaunchDarkly', group: 'Feature flags' },
   { plugin: 'sentry', label: 'Sentry', group: 'Errors and tracing' },

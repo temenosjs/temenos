@@ -47,7 +47,7 @@ the code stays plain TypeScript and Elysia stays visible underneath.
 | App | `createApp`, `env` (`defineEnv`) |
 | HTTP | `routes`, `t` (Elysia's `t` + extras); `verifyWebhook` (the `webhook` route option); `resource` (from `@temenosjs/drizzle`) |
 | Errors | `errors`, `HttpException`, all built-in exceptions, `HttpStatus` |
-| Events | `event`, `emit`, `on`; `outboxTable` (from `@temenosjs/drizzle`) |
+| Events | `event`, `emit`, `on`, `currentEvent` (`{ id }` in a listener, the same on a retry, or `null`) and the type `CurrentEvent` (ADR-157); `outboxTable` (from `@temenosjs/drizzle`) |
 | Jobs | `job`, `queue` (`add`, `cancel`), `cron`; `background` (`jobs`, `list`, `get`, `retry`, `remove`, `runCron`, `messages`, `retryMessage`, `discardMessage`) for operators, with its types (ADR-160) |
 | Mail | `mail` (`send`, `queue`), `mailTemplate`, `renderMail` (ADR-150) |
 | SMS | `sms` (`send`, `queue`) |
@@ -509,6 +509,11 @@ confirm route. `files` table records metadata; scheduled orphan cleanup. 413/415
   option checks the signature on the raw body, then the timestamp window, then replay. Providers:
   `stripe`, `github`, `razorpay`, `standard` (Standard Webhooks / Svix / Resend). `401` with
   `INVALID_SIGNATURE`, `WEBHOOK_EXPIRED` or `WEBHOOK_REPLAYED`; implies public and `csrf: false`.
+- Outgoing webhooks (`@temenosjs/webhooks`, ADR-157): `webhooks({ store, events })` sends every `emit` of a
+  listed event to the endpoints of its tenant (or `webhookEvent({ owner })`), signed as Standard
+  Webhooks, from a delivery table that is also the queue and the log: ten tries in three days, endpoints
+  switched off after five days of failure. Public `https` addresses only, connected by the checked IP.
+  `webhookRoutes()` is the opt-in self-service API.
 - Body size limit (413, from `Content-Length` before the body is read), request timeout (408),
   idempotency keys.
 
@@ -695,7 +700,7 @@ Rules for the kit:
 ## 25. Later (only when needed)
 
 Multi-tenancy, WebSockets helpers, API versioning, GraphQL plugin, microservice transports,
-CQRS package, OpenTelemetry, feature flags, secrets-vault env providers, outgoing webhooks,
+CQRS package, OpenTelemetry, feature flags, secrets-vault env providers,
 cursor pagination, i18n of error messages, admin/ops dashboard, DPDP data export/deletion helpers,
 custom names for Temenos (project brand + company distributions — deferred, see ADR-001).
 
