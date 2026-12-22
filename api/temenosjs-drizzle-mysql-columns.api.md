@@ -61,7 +61,14 @@ export function timestamps(): {
 export function updateVersioned<const T extends VersionedTable>(table: T, row: {
     id: T['id']['_']['data'];
     version: number;
-}, changes: Partial<Omit<InferInsertModel<T>, 'id' | 'version'>>): Promise<InferSelectModel<T>>;
+}, changes: Partial<Omit<InferInsertModel<T>, 'id' | 'version'>>, options?: UpdateVersionedOptions<T>): Promise<InferSelectModel<T>>;
+
+// Warning: (ae-forgotten-export) The symbol "AuditedOptions" needs to be exported by the entry point index.d.ts
+//
+// @public
+export interface UpdateVersionedOptions<T extends Table = Table> extends AuditedOptions<T> {
+    audit?: boolean;
+}
 
 // @public
 export function version(): {

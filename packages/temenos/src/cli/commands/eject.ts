@@ -137,6 +137,7 @@ interface Spec {
   range: string | undefined
   input: { create?: string; update?: string }
   operations: Operation[]
+  audit: boolean
 }
 
 function readResource(file: string, source: string): Spec {
@@ -162,6 +163,7 @@ function readResource(file: string, source: string): Spec {
     range: undefined,
     input: {},
     operations: [...OPERATIONS],
+    audit: false,
   }
   if (!optionsNode) return spec
   if (optionsNode.type !== 'ObjectExpression')
@@ -179,6 +181,10 @@ function readResource(file: string, source: string): Spec {
       spec[key] = strings(file, source, value, key)
     } else if (key === 'operations') {
       spec.operations = strings(file, source, value, key) as Operation[]
+    } else if (key === 'audit') {
+      if (value.type !== 'Literal' || typeof value.value !== 'boolean')
+        throw cannotEject(file, "'audit' is not a plain true or false")
+      spec.audit = value.value
     } else if (key === 'access') {
       if (value.type !== 'ObjectExpression')
         throw cannotEject(file, "'access' is not an object written in place")
@@ -235,6 +241,9 @@ function build(
   const service = `${module.camel}Service`
   const pk = table.primaryKey as { key: string; numeric: boolean }
   const wanted = (op: Operation) => spec.operations.includes(op)
+  // with `audit: true` the writes go through the functions that record them
+  const audited = (op: Operation) => spec.audit && wanted(op)
+  const hideInAudit = spec.hide.length ? `, { hide: ${list(spec.hide)} }` : ''
   const owners = ownerOf(spec)
   const T = spec.table
   const idType = pk.numeric ? 'number' : 'string'
@@ -312,21 +321,23 @@ function build(
       ? `{ ...body, ${owners.map((c) => `${c}: user.id`).join(', ')} }`
       : 'body'
     methods.push(
-      `  async create(body: Static<typeof ${Create}>${userParam('create')}) {\n    const [row] = await db.insert(${T}).values(${values}).returning()\n    if (!row) throw new Error('the insert returned no row')\n    return row\n  },`,
+      `  async create(body: Static<typeof ${Create}>${userParam('create')}) {\n    const [row] = await ${spec.audit ? `insertAudited(${T}, ${values}${hideInAudit})` : `db.insert(${T}).values(${values}).returning()`}\n    if (!row) throw new Error('the insert returned no row')\n    return row\n  },`,
     )
   }
   if (wanted('update')) {
     const write = table.version
-      ? `    const { version, ...changes } = body as typeof body & { version?: number }\n    return updateVersioned(${T}, { id: row.id, version: version ?? row.version }, changes)\n`
-      : `    const [next] = await db.update(${T}).set(body).where(live(row.${pk.key})).returning()\n    if (!next) throw new NotFoundException()\n    return next\n`
+      ? `    const { version, ...changes } = body as typeof body & { version?: number }\n    return updateVersioned(${T}, { id: row.id, version: version ?? row.version }, changes${spec.audit ? `, { audit: true${spec.hide.length ? `, hide: ${list(spec.hide)}` : ''} }` : ''})\n`
+      : `    const [next] = await ${spec.audit ? `updateAudited(${T}, live(row.${pk.key}), body${hideInAudit})` : `db.update(${T}).set(body).where(live(row.${pk.key})).returning()`}\n    if (!next) throw new NotFoundException()\n    return next\n`
     methods.push(
       `  async update(id: ${idType}, body: Static<typeof ${Update}>${userParam('update')}) {\n    const row = await load(id)\n${check('update')}${write}  },`,
     )
   }
   if (wanted('delete')) {
-    const write = table.softDelete
-      ? `    await db.update(${T}).set({ deletedAt: new Date() }).where(live(row.${pk.key}))\n`
-      : `    await db.delete(${T}).where(eq(${T}.${pk.key}, row.${pk.key}))\n`
+    const write = spec.audit
+      ? `    await deleteAudited(${T}, eq(${T}.${pk.key}, row.${pk.key})${hideInAudit})\n`
+      : table.softDelete
+        ? `    await db.update(${T}).set({ deletedAt: new Date() }).where(live(row.${pk.key}))\n`
+        : `    await db.delete(${T}).where(eq(${T}.${pk.key}, row.${pk.key}))\n`
     methods.push(
       `  async remove(id: ${idType}${userParam('delete')}) {\n    const row = await load(id)\n${check('delete')}${write}  },`,
     )
@@ -343,7 +354,15 @@ function build(
   const serviceImports: [string, string[]][] = [
     ['drizzle-orm', table.softDelete ? ['and', 'eq'] : ['eq']],
     ['temenos', temenosNames],
-    ['@temenosjs/drizzle', wanted('list') ? ['paginate', 'type ListQueryValues', 'type Page'] : []],
+    [
+      '@temenosjs/drizzle',
+      [
+        ...(wanted('list') ? ['paginate', 'type ListQueryValues', 'type Page'] : []),
+        ...(audited('create') ? ['insertAudited'] : []),
+        ...(audited('update') && !table.version ? ['updateAudited'] : []),
+        ...(audited('delete') ? ['deleteAudited'] : []),
+      ],
+    ],
     [
       '@temenosjs/drizzle/columns',
       [
@@ -351,7 +370,8 @@ function build(
         ...(wanted('update') && table.version ? ['updateVersioned'] : []),
       ],
     ],
-    [dbImport, ['db']],
+    // every query of an audited resource that has no read of its own goes through those functions
+    [dbImport, needsLoad || (wanted('create') && !spec.audit) ? ['db'] : []],
   ]
   const serviceSchemaNames = [
     T,

@@ -107,6 +107,11 @@ Auth's default random ones (serial ids, your own `generateId`) or when you set
 ever verified, so invited users get `403`. Send the verification mail (`emailVerification.sendVerificationEmail`,
 with [Mail](./mail.md)) before you rely on invitations.
 
+## Audit log
+
+Entries of the [audit log](./audit-log.md) carry the tenant they were made in, and `audit.list()` returns only the
+current tenant's.
+
 ## Events and jobs
 
 Work that runs later runs for the same tenant as the request that started it:

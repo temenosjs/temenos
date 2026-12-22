@@ -62,6 +62,8 @@ export interface Registry {
   readonly reopen: Array<() => void>
   /** True between a finished shutdown and the app's next start (`stopping` stays true until then). */
   reopening?: boolean
+  /** The logs' redaction rules (field names, schema flags, secret values), for what the app stores about itself. */
+  redaction?: { hides(field: string): boolean; apply(value: unknown): unknown }
   removeSignals?: (() => void) | undefined
   /** Warnings already logged (see `warnOnce`). */
   warned?: Set<string>

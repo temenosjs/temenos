@@ -1,5 +1,5 @@
 import { customType } from 'drizzle-orm/sqlite-core'
-import { decrypt, encrypt } from 'temenos/crypto'
+import { decryptValue, encryptValue } from '../../encrypted-driver'
 
 /**
  * A column encrypted in the database and plain in your code: it reads and writes a normal string,
@@ -19,7 +19,7 @@ import { decrypt, encrypt } from 'temenos/crypto'
 export function encrypted(name: string) {
   return customType<{ data: string; driverData: string }>({
     dataType: () => 'text',
-    toDriver: (value: string): string => encrypt(value),
-    fromDriver: (value: string): string => decrypt(value),
+    toDriver: encryptValue,
+    fromDriver: decryptValue,
   })(name)
 }
