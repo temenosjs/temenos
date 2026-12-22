@@ -18,6 +18,7 @@ import {
   type ImplementationOf,
   Mail,
   type Payments,
+  Push,
   Queue,
   type Realtime,
   type Search,
@@ -29,11 +30,13 @@ import { linkRegistry, type Registry, registryOf } from '../plugins/registry'
 import {
   type FakeCache,
   type FakeMail,
+  type FakePush,
   type FakeQueue,
   type FakeSms,
   type FakeStorage,
   fakeCache,
   fakeMail,
+  fakePush,
   fakeQueue,
   fakeSms,
   fakeStorage,
@@ -49,6 +52,7 @@ export type Override = OverrideOf<
   | typeof Ai
   | typeof Mail
   | typeof Sms
+  | typeof Push
   | typeof Storage
   | typeof Cache
   | typeof Queue
@@ -106,6 +110,8 @@ export interface TestApp<App extends AnyElysia> {
   request(path: string, init?: RawRequestInit): Promise<Response>
   readonly mail: FakeMail
   readonly sms: FakeSms
+  /** Push notifications sent to devices (`notify()`). */
+  readonly push: FakePush
   readonly storage: FakeStorage
   readonly cache: FakeCache
   readonly queue: FakeQueue
@@ -269,7 +275,7 @@ function testAuth(): AuthProvider {
 }
 
 /**
- * Wraps an app for tests: in-memory mail, SMS, storage, cache and queue (read them from the
+ * Wraps an app for tests: in-memory mail, SMS, push, storage, cache and queue (read them from the
  * returned object), a typed client, and `as(user)` to log in without a real login.
  *
  * @example
@@ -293,12 +299,14 @@ export function testApp<const App extends AnyElysia>(
   const fakes = {
     mail: fakeMail(),
     sms: fakeSms(),
+    push: fakePush(),
     storage: fakeStorage(),
     cache: fakeCache(),
     queue: fakeQueue(),
   }
   registry.overrides.set(Mail.name, fakes.mail)
   registry.overrides.set(Sms.name, fakes.sms)
+  registry.overrides.set(Push.name, fakes.push)
   registry.overrides.set(Storage.name, fakes.storage)
   registry.overrides.set(Cache.name, fakes.cache)
   registry.overrides.set(Queue.name, fakes.queue)

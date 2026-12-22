@@ -121,6 +121,19 @@ export {
   type MetricOptions,
   metrics,
 } from './metrics'
+export {
+  defineNotification,
+  type EmailContent,
+  type NotificationChannels,
+  type NotificationDefinition,
+  type NotificationOptions,
+  type NotificationsOptions,
+  type NotificationUser,
+  type NotifyOptions,
+  notifications,
+  notify,
+  type PushContent,
+} from './notifications'
 export { PaymentFailed, PaymentRefunded, PaymentSucceeded, payments } from './payments'
 export * from './plugins'
 export {

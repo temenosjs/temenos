@@ -87,7 +87,7 @@ const messageOf = (schema: TSchema, value: unknown): string =>
     .join('; ')
 
 /** Turns a message into what a provider receives: templates rendered, subject known. */
-async function prepare(message: PlainMail | TemplateMail): Promise<ProviderMessage> {
+export async function prepare(message: PlainMail | TemplateMail): Promise<ProviderMessage> {
   const address = {
     to: message.to,
     ...(message.from && { from: message.from }),
@@ -164,7 +164,7 @@ const preview = (text: string | undefined, html: string | undefined): string =>
   (text ?? html?.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ') ?? '').trim().slice(0, 500)
 
 /** Sends one prepared message through the provider, or prints it when developing without one. */
-async function deliver(
+export async function deliver(
   registry: Registry,
   message: ProviderMessage,
 ): Promise<{ id?: string } | undefined> {

@@ -53,6 +53,133 @@ export interface SmsProvider {
   }): Promise<{ id?: string } | undefined>
 }
 
+/** Where a push notification is delivered: one browser or one phone of a user. */
+export interface PushDevice {
+  /** A hash of `token`: the same device registered twice is one device. */
+  readonly id: string
+  readonly userId: string
+  readonly platform: 'web' | 'ios' | 'android'
+  /** The registration token of the app on a phone, or the endpoint URL of a browser's subscription. */
+  readonly token: string
+  /** The keys of a browser's push subscription, which encrypt what is sent to it; `null` for a phone. */
+  readonly keys: { readonly p256dh: string; readonly auth: string } | null
+  /** When it was last registered. */
+  readonly updatedAt: Date
+}
+
+/** What a push provider is asked to show on a device. */
+export interface PushMessage {
+  title: string
+  body?: string
+  /** Opened when the person taps the notification: a path of your app or a full URL. */
+  url?: string
+  /** A second message with the same tag replaces the first on the device. */
+  tag?: string
+  /** Extra values for the app's own code. */
+  data?: Record<string, string>
+}
+
+/**
+ * Sends push notifications (`@temenosjs/web-push`, `@temenosjs/fcm`).
+ *
+ * @experimental The provider contract may change in a 1.x minor while more providers ship
+ * (ADR-159). `notify()` in app code is stable.
+ */
+export interface PushProvider {
+  /**
+   * Sends one message to one device. Resolve `{ gone: true }` when the service says the device no
+   * longer exists (the app was removed, the permission withdrawn): it is then forgotten. Throw for
+   * any other failure; it is tried again.
+   */
+  send(
+    device: PushDevice,
+    message: PushMessage,
+  ): Promise<{ id?: string; gone?: boolean } | undefined>
+  /**
+   * Whether this provider can send to such a device. Asked before one is stored; `false` answers
+   * the client `400`. Optional: without it every device is accepted.
+   */
+  accepts?(device: Pick<PushDevice, 'platform' | 'token' | 'keys'>): boolean
+  /** The public key a browser needs to subscribe (web push), served by the notification routes. */
+  readonly publicKey?: string
+}
+
+/** The ways a notification reaches someone. */
+export type NotificationChannel = 'inApp' | 'email' | 'sms' | 'push'
+
+/** A stored notification: what a person's in-app list shows. */
+export interface NotificationRecord {
+  /** A UUIDv7, so ids sort by time. */
+  readonly id: string
+  readonly userId: string
+  /** The tenant it was sent in, or `null`. */
+  readonly tenantId: string | null
+  /** The notification's name (`defineNotification(name)`). */
+  readonly type: string
+  readonly title: string
+  readonly body: string | null
+  readonly url: string | null
+  /** The data `notify()` was given, as JSON. */
+  readonly data: unknown
+  /** `false` for a row kept only to remember its `dedupeKey`: never listed or counted. */
+  readonly inApp: boolean
+  /** Unique per user when set: a second record with the same key is not stored. */
+  readonly dedupeKey: string | null
+  readonly readAt: Date | null
+  readonly createdAt: Date
+}
+
+/** One choice a person made: a channel of a category turned on or off. */
+export interface NotificationPreference {
+  readonly userId: string
+  readonly category: string
+  readonly channel: NotificationChannel
+  readonly enabled: boolean
+}
+
+/** Whose notifications: those of the tenant and those sent in no tenant; with `null`, only the latter. */
+export interface NotificationOwner {
+  readonly userId: string
+  readonly tenantId: string | null
+}
+
+/**
+ * Keeps notifications, preferences and push devices, offered by a database plugin given their
+ * tables (`notificationTables()` from `@temenosjs/drizzle`). Every method takes the open
+ * transaction's handle first, or `undefined` outside one. Without a store they are kept in memory
+ * (lost on restart).
+ */
+export interface NotificationStore {
+  /** Stores records, leaving out those whose `(userId, dedupeKey)` exists; resolves the ids stored. */
+  insert(tx: unknown, records: readonly NotificationRecord[]): Promise<string[]>
+  /** In-app notifications, newest first; with `before`, those older than that id. */
+  list(
+    tx: unknown,
+    options: NotificationOwner & { unread?: boolean; before?: string; limit: number },
+  ): Promise<NotificationRecord[]>
+  /** How many in-app notifications are unread. */
+  unread(tx: unknown, owner: NotificationOwner): Promise<number>
+  /** Marks unread ones read (all, or only `ids`); resolves how many changed. */
+  markRead(
+    tx: unknown,
+    options: NotificationOwner & { ids?: readonly string[]; at: Date },
+  ): Promise<number>
+  /** Deletes one notification of the owner; `false` when there is none. */
+  remove(tx: unknown, options: NotificationOwner & { id: string }): Promise<boolean>
+  /** Deletes notifications created before `olderThan`, in every tenant; resolves how many. */
+  prune(olderThan: Date): Promise<number>
+  /** The choices these people made. */
+  preferences(tx: unknown, userIds: readonly string[]): Promise<NotificationPreference[]>
+  /** Stores a choice, replacing the earlier one. */
+  setPreference(tx: unknown, preference: NotificationPreference): Promise<void>
+  /** The devices of these people, most recently registered first. */
+  devices(tx: unknown, userIds: readonly string[]): Promise<PushDevice[]>
+  /** Stores a device by its `id`; one that belonged to someone else becomes this user's. */
+  saveDevice(tx: unknown, device: PushDevice): Promise<void>
+  /** Forgets a device of this user; `false` when there is none. */
+  removeDevice(tx: unknown, options: { userId: string; id: string }): Promise<boolean>
+}
+
 export interface StorageProvider {
   put(
     file: Blob | Uint8Array,
@@ -409,6 +536,8 @@ export interface DatabaseProvider {
   readonly files?: FilesStore
   /** Where sagas keep their state, when the database plugin was given a table for it (ADR-114). */
   readonly sagas?: SagaStore
+  /** Where notifications are kept, when the database plugin was given their tables (ADR-159). */
+  readonly notifications?: NotificationStore
   /**
    * Runs `work` only if no other instance holds the lock named `key`, and holds the lock until
    * `work` finishes (a Postgres advisory lock). Resolves `false` without running `work` when
@@ -945,6 +1074,8 @@ export const Auth = contract<AuthProvider, 'Auth'>('Auth')
 export const Tracing = contract<TracingProvider, 'Tracing'>('Tracing')
 export const Search = contract<SearchProvider, 'Search'>('Search')
 export const Payments = contract<PaymentsProvider, 'Payments'>('Payments')
+/** @experimental See `PushProvider`. */
+export const Push = contract<PushProvider, 'Push'>('Push')
 /** @experimental See `AiProvider`. */
 export const Ai = contract<AiProvider, 'Ai'>('Ai')
 /** @experimental See `FlagsProvider`. */

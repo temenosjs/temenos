@@ -18,7 +18,7 @@ export interface SmsMessage {
   variables?: Record<string, string>
 }
 
-const E164 = /^\+[1-9]\d{6,14}$/
+export const E164 = /^\+[1-9]\d{6,14}$/
 
 function check(message: SmsMessage): ProviderMessage {
   if (!E164.test(message.to)) {
