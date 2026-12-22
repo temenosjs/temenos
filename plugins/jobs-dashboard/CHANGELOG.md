@@ -1,5 +1,31 @@
 # @temenosjs/jobs-dashboard
 
+## 1.2.0
+
+### Minor Changes
+
+- b24128c: The job dashboard shows whether failures are getting worse: how many jobs finished and failed in each half hour of the last day (ADR-164).
+  
+  - New in `temenos`: `background.history({ job, hours })`, for a page of your own. Queue plugins offer it with the optional `JobInspector.history`; pg-boss, BullMQ and jobs run from memory have it, SQS and RabbitMQ do not.
+  - `@temenosjs/bullmq`: workers now keep two small counts a minute for each job name in Redis, for a day.
+  - A new overview: the last day as a chart, failures grouped by what went wrong with one button to run a whole group again, and a line for every job with its day, how much went well and what it has in the queue.
+  - The board fits a laptop screen and shows more of each error; the buttons of a list stay in sight when the table is wider than the screen; crons and the page of a job show their last day.
+  - In both dashboards, messages appear at the bottom right, where they cover no button.
+
+### Patch Changes
+
+- 9e92619: The user dashboard has new sign-in pages (ADR-165). They look like the rest of the dashboard and cover what your Better Auth config has: passkeys, a code or link by mail, two-factor by app, mail or backup code, a trusted device, and "Forgot password?" with its own page for a new one.
+  
+  Fixed: the link in "Send password reset mail" ended on an error page unless the app built its own address from the token.
+  
+  Both dashboards bring their own font (Inter), so they look the same on every computer, and the text of buttons, labels and rows sits in the middle.
+  
+  The page Authentication shows how many people use each method and the settings for sign-up, passwords and sessions. A user's page shows when they were last seen.
+- b24128c: The tables of the job dashboard and the user dashboard have a border all around, so they stand apart from what is beside them.
+- Updated dependencies [54e1b05]
+- Updated dependencies [b24128c]
+  - temenos@1.14.0
+
 ## 1.1.0
 
 ### Minor Changes
