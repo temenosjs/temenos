@@ -29,7 +29,9 @@
         "@temenosjs/drizzle": "workspace:*",
         "@temenosjs/gateway": "workspace:*",
         "@temenosjs/jwt": "workspace:*",
+        "@temenosjs/launchdarkly": "workspace:*",
         "@temenosjs/pg-boss": "workspace:*",
+        "@temenosjs/posthog": "workspace:*",
         "@temenosjs/redis": "workspace:*",
         "@temenosjs/resend": "workspace:*",
         "@temenosjs/sentry": "workspace:*",
@@ -280,6 +282,21 @@
         "temenos": "^1.6.0",
       },
     },
+    "plugins/launchdarkly": {
+      "name": "@temenosjs/launchdarkly",
+      "version": "1.0.0",
+      "dependencies": {
+        "@launchdarkly/node-server-sdk": "^9.17.2",
+      },
+      "devDependencies": {
+        "elysia": "^1.4.32",
+        "temenos": "workspace:*",
+      },
+      "peerDependencies": {
+        "elysia": "^1.4",
+        "temenos": "^1.13.0",
+      },
+    },
     "plugins/meilisearch": {
       "name": "@temenosjs/meilisearch",
       "version": "1.0.0",
@@ -410,6 +427,21 @@
       "peerDependencies": {
         "elysia": "^1.4",
         "temenos": "^1.8.0",
+      },
+    },
+    "plugins/posthog": {
+      "name": "@temenosjs/posthog",
+      "version": "1.0.0",
+      "dependencies": {
+        "posthog-node": "^6.3.0",
+      },
+      "devDependencies": {
+        "elysia": "^1.4.32",
+        "temenos": "workspace:*",
+      },
+      "peerDependencies": {
+        "elysia": "^1.4",
+        "temenos": "^1.13.0",
       },
     },
     "plugins/prisma": {
@@ -1055,6 +1087,14 @@
 
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
 
+    "@launchdarkly/eventsource": ["@launchdarkly/eventsource@0.2.6", "", {}, "sha512-G9FVgQaTqrUnaS4XjXQd6rx2MxAimKX+rgoH9g1fvBsCKj2vHX0LOT5GqDOXzw3cdcxqJpWSNOpT3++hsNtWOQ=="],
+
+    "@launchdarkly/js-sdk-common": ["@launchdarkly/js-sdk-common@2.32.4", "", {}, "sha512-0m2+UlNO7ec6+Mo2ZlrRfesmRx/+TD6bGTFlhJQ5SVac8O9UV7NebHFT5hisTAGev1RafcBc5rLsxGEl9yai5Q=="],
+
+    "@launchdarkly/js-server-sdk-common": ["@launchdarkly/js-server-sdk-common@2.27.0", "", { "dependencies": { "@launchdarkly/js-sdk-common": "2.32.4", "semver": "7.5.4" } }, "sha512-E6aZyu6qw1Vv5X+HWJ2HC1knq+FMn6ExlHsSyGp7Yq3ofRVabCwRCKPDFzeQLTy0oir+Yq+e2TuE0+V88MgY3Q=="],
+
+    "@launchdarkly/node-server-sdk": ["@launchdarkly/node-server-sdk@9.17.2", "", { "dependencies": { "@launchdarkly/eventsource": "0.2.6", "@launchdarkly/js-server-sdk-common": "2.27.0", "https-proxy-agent": "^7.0.6" } }, "sha512-k3gnWgxMErc/XDA4uC2sv8tIPYoSNZ7x5EU8yY091J0OEIMOJUjQLNcgAoesV+z26B0g3VbNQh3PWo9/7tjeXw=="],
+
     "@libsql/client": ["@libsql/client@0.18.0", "", { "dependencies": { "@libsql/core": "^0.18.0", "@libsql/hrana-client": "^0.10.0", "js-base64": "^3.7.5", "libsql": "^0.5.28", "promise-limit": "^2.7.0" } }, "sha512-zMCCo58vv7w27j7+cnt/GW+X6/Rih6cHZ86PKi0AxCMOqMfrVgG9OZ5lW2bDMJhSeOjsv2szH2nJF3A9l36UmA=="],
 
     "@libsql/core": ["@libsql/core@0.18.0", "", { "dependencies": { "js-base64": "^3.7.5" } }, "sha512-N8RR2CIpcgtbKZnXs2KVpw2lJQfinUj3I56e7qRDRpK18Hty0Rr8nr00VmFb4R/DsqOanPB/TaP3+QAQLZeXMg=="],
@@ -1194,6 +1234,10 @@
     "@oxc-project/types": ["@oxc-project/types@0.150.0", "", {}, "sha512-rDS5/31E9HfPl/CIzGrn0DOlvBbXFseQ5URJ9sYMfstbKLD/c6Gm9vmRzRGDdAXyOIL4zmO37lc9RIwYqVruZw=="],
 
     "@pnpm/deps.graph-sequencer": ["@pnpm/deps.graph-sequencer@1100.0.1", "", {}, "sha512-pOr5+q1fLYKwFN3LAJuGZEnfXDcQ73zqgDHMtGy+K+uIoUqyY+6MeDCWFwfu+4EFuq76I5EPFofoNAI+Bmmq4A=="],
+
+    "@posthog/core": ["@posthog/core@1.71.5", "", { "dependencies": { "@posthog/types": "^1.428.1" } }, "sha512-Pb4naVWUO6EwdlB1PkBp0sQxQVCTFPCYD1uHIktlIOWbsiwxz85KyHjrGMaj80evf6H4dC7IJXXMQMXi0jInSQ=="],
+
+    "@posthog/types": ["@posthog/types@1.428.1", "", {}, "sha512-Aq35UVDX/fUIlsfIYtau18Rn10ZCcNy9fEwkED6GfsvCjYn+VGE1EtXj/qZN+3RmBkltBxRAzNw2XTXgxuXD7Q=="],
 
     "@prisma/adapter-pg": ["@prisma/adapter-pg@7.10.1", "", { "dependencies": { "@prisma/driver-adapter-utils": "7.10.1", "@types/pg": "^8.16.0", "pg": "^8.16.3", "postgres-array": "3.0.4" } }, "sha512-EP9ruPYHjKP80WZlb5qVaEXKgZjJieBFjAxcBtQnDAHD6+16UN4keVmBh6L/RUpuDQT2FQRbvKNgq5d4Ix+IkQ=="],
 
@@ -1419,6 +1463,8 @@
 
     "@temenosjs/kysely": ["@temenosjs/kysely@workspace:plugins/kysely"],
 
+    "@temenosjs/launchdarkly": ["@temenosjs/launchdarkly@workspace:plugins/launchdarkly"],
+
     "@temenosjs/meilisearch": ["@temenosjs/meilisearch@workspace:plugins/meilisearch"],
 
     "@temenosjs/memcached": ["@temenosjs/memcached@workspace:plugins/memcached"],
@@ -1436,6 +1482,8 @@
     "@temenosjs/opentelemetry": ["@temenosjs/opentelemetry@workspace:plugins/opentelemetry"],
 
     "@temenosjs/pg-boss": ["@temenosjs/pg-boss@workspace:plugins/pg-boss"],
+
+    "@temenosjs/posthog": ["@temenosjs/posthog@workspace:plugins/posthog"],
 
     "@temenosjs/prisma": ["@temenosjs/prisma@workspace:plugins/prisma"],
 
@@ -1628,6 +1676,8 @@
     "@vueuse/shared": ["@vueuse/shared@12.8.2", "", { "dependencies": { "vue": "^3.5.13" } }, "sha512-dznP38YzxZoNloI0qpEfpkms8knDtaoQ6Y/sfS0L7Yki4zh40LFHEhur0odJC6xTHG5dxWVPiUWBXn+wCG2s5w=="],
 
     "accepts": ["accepts@2.0.0", "", { "dependencies": { "mime-types": "^3.0.0", "negotiator": "^1.0.0" } }, "sha512-5cvg6CtKwfgdmVqY1WIiXKc3Q1bkRqGLi+2W/6ao+6Y7gu/RCwRuAhGEzh5B4KlszSuTLgZYuqFqo5bImjNKng=="],
+
+    "agent-base": ["agent-base@7.1.4", "", {}, "sha512-MnA+YT8fwfJPgBx3m60MNqakm30XOkyIoH1y6huTQvC0PwZG7ki8NacLBcrPbNoo8vEZy7Jpuk7+jMO+CUovTQ=="],
 
     "ajv": ["ajv@8.20.0", "", { "dependencies": { "fast-deep-equal": "^3.1.3", "fast-uri": "^3.0.1", "json-schema-traverse": "^1.0.0", "require-from-string": "^2.0.2" } }, "sha512-Thbli+OlOj+iMPYFBVBfJ3OmCAnaSyNn4M1vz9T6Gka5Jt9ba/HIR56joy65tY6kx/FCF5VXNB819Y7/GUrBGA=="],
 
@@ -1905,6 +1955,8 @@
 
     "http-errors": ["http-errors@2.0.1", "", { "dependencies": { "depd": "~2.0.0", "inherits": "~2.0.4", "setprototypeof": "~1.2.0", "statuses": "~2.0.2", "toidentifier": "~1.0.1" } }, "sha512-4FbRdAX+bSdmo4AUFuS0WNiPz8NgFt+r8ThgNWmlrjQjt1Q7ZR9+zTlce2859x4KSXrwIsaeTqDoKQmtP8pLmQ=="],
 
+    "https-proxy-agent": ["https-proxy-agent@7.0.6", "", { "dependencies": { "agent-base": "^7.1.2", "debug": "4" } }, "sha512-vK9P5/iUfdl95AI+JVyUuIcVtd4ofvtrOr3HNtM2yxC9bnMbEdp3x01OhQNnjb8IJYi38VlTE3mBXwcfvywuSw=="],
+
     "human-id": ["human-id@4.2.2", "", { "bin": { "human-id": "dist/cli.js" } }, "sha512-Z+8unD6em/MJwyrkWQ2M3wygRGI1+MztbutiNwk1DCuEPXOZRWGjtcMPZYP1exY9iNZMhd7ZOSMQSo9WYtiQRw=="],
 
     "iconv-lite": ["iconv-lite@0.7.3", "", { "dependencies": { "safer-buffer": ">= 2.1.2 < 3.0.0" } }, "sha512-IKXpvIzjnC9XTAUbVBcMfGS0EPaIXtW6v+zr+RRp+hqULEpo0owZax6wyRwPOJbWbzjYspQwusTsfVr0ifh4uQ=="],
@@ -2144,6 +2196,8 @@
     "postgres-date": ["postgres-date@1.0.7", "", {}, "sha512-suDmjLVQg78nMK2UZ454hAG+OAW+HQPZ6n++TNDUX+L0+uUlLywnoxJKDou51Zm+zTCjrCl0Nq6J9C5hP9vK/Q=="],
 
     "postgres-interval": ["postgres-interval@1.2.0", "", { "dependencies": { "xtend": "^4.0.0" } }, "sha512-9ZhXKM/rw350N1ovuWHbGxnGh/SNJ4cnxHiM0rxE4VN41wsg8P8zWn9hv/buK00RP4WvlOyr/RBDiptyxVbkZQ=="],
+
+    "posthog-node": ["posthog-node@6.8.2", "", { "dependencies": { "@posthog/core": "^1.71.5" }, "peerDependencies": { "@opentelemetry/api": "^1.2.0", "@react-email/render": "^2.1.0", "rxjs": "^7.0.0" }, "optionalPeers": ["@opentelemetry/api", "@react-email/render", "rxjs"] }, "sha512-qfCAmnR4uM7y1yR9rriqFTcVB0bp4o2TOPdl/WgR2lBYuwaaI2L+u/TNpoFa99FQTA/0SLEyOIxYDzHuR5JfBg=="],
 
     "preact": ["preact@10.29.8", "", { "peerDependencies": { "preact-render-to-string": ">=5" }, "optionalPeers": ["preact-render-to-string"] }, "sha512-ej2aVZ+vZ8WO7tvlQWRM9N63A0KzF9q4mWJfDUHgYaIofWY9hu74QdnQrjoPMmZi2/nZ5gN0bJCQF49xQqx09Q=="],
 

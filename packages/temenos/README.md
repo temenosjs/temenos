@@ -124,6 +124,7 @@ one contract, so you can swap it for another provider of the same contract.
 | Payments | `@temenosjs/stripe`, `@temenosjs/razorpay` |
 | Outgoing webhooks | `@temenosjs/webhooks` |
 | AI models | `@temenosjs/anthropic`, `@temenosjs/openai` |
+| Feature flags | `@temenosjs/posthog`, `@temenosjs/launchdarkly` |
 | Tracing | `@temenosjs/opentelemetry` |
 | Errors | `@temenosjs/sentry` |
 | Server timing | `@temenosjs/server-timing` |

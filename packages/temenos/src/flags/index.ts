@@ -58,7 +58,8 @@ const warned = new Set<string>()
  * The provider used when the app has none: reads `FLAG_<NAME>` from the environment. `true`, `on`,
  * `1` and `false`, `off`, `0` switch a flag for everyone; `25%` switches it on for that share of
  * people, chosen by a stable hash of the user id (no user, never on); anything else is the value of
- * a string or number flag. Read at each call, so a restart is not needed in tests.
+ * a string or number flag. Read at each call, so a restart is not needed in tests. A Flags plugin
+ * can provide it when its service is not configured, as `@temenosjs/posthog` does without a key.
  */
 export function envFlags(env: Record<string, string | undefined> = process.env): FlagsProvider {
   return {
@@ -133,7 +134,7 @@ async function resolveFlag<T extends FlagValue>(
 ): Promise<T> {
   const { provider, warn } = providerOf()
   try {
-    const value = await provider.evaluate(flag.name, contextOf(context))
+    const value = await provider.evaluate(flag.name, contextOf(context), flag.default)
     if (value === undefined) return flag.default
     if (typeof value !== typeof flag.default) {
       warn(

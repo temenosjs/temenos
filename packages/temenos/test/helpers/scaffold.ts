@@ -135,6 +135,8 @@ const PATHS = {
   '@temenosjs/webhooks/drizzle': 'plugins/webhooks/src/drizzle/index.ts',
   '@temenosjs/webhooks/drizzle/mysql': 'plugins/webhooks/src/drizzle/mysql.ts',
   '@temenosjs/webhooks/drizzle/sqlite': 'plugins/webhooks/src/drizzle/sqlite.ts',
+  '@temenosjs/posthog': 'plugins/posthog/src/index.ts',
+  '@temenosjs/launchdarkly': 'plugins/launchdarkly/src/index.ts',
   '@temenosjs/meilisearch': 'plugins/meilisearch/src/index.ts',
   '@temenosjs/typesense': 'plugins/typesense/src/index.ts',
   '@temenosjs/stripe': 'plugins/stripe/src/index.ts',
