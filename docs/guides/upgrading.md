@@ -70,6 +70,18 @@ It shows the diff of `AGENTS.md` and the skills before it changes a file. Only t
 
 The [Changelog](/reference/changelog) lists every release: what was added, what changed and what needs your attention. Breaking changes are called out at the top of a release.
 
+## From 1.12 to 1.13
+
+**Delivered outbox rows are deleted after 7 days.** With an outbox table and this release's database plugin, the app deletes rows whose `delivered_at` is older than that, starting a minute or two after it starts. Events still waiting and dead letters stay. If something reads the table as a history, set how long to keep them before you upgrade:
+
+```ts
+createApp({ outbox: { keep: '90d' } }) // or false: keep every row, as before
+```
+
+A cleanup job of your own for this table can go. There is no migration.
+
+**`queue.add` with `bullmq()` throws while Redis is away**, after 2 seconds (`bullmq({ timeout })`), where it used to wait. Inside `transaction()` with an outbox table nothing changes for the caller: the job is kept and queued later.
+
 ## From 1.8 to 1.9
 
 1.9 changes one behaviour on purpose: **a status the handler chose always wins**. Before, a POST
