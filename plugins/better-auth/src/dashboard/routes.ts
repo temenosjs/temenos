@@ -10,6 +10,7 @@ import {
   visit,
 } from './access'
 import { asset, page } from './assets'
+import { recordChange, recordEvent } from './audit'
 import { type AuthContext, pluginOf, type Row } from './context'
 import { authRules, roleRules, signInMethods, userFields } from './describe'
 import type { DashboardUser, UserDashboardOptions } from './options'
@@ -174,6 +175,7 @@ export function dashboardRoutes({ auth, authPrefix, options, logger }: Dashboard
       async ({ request }) => {
         const { context, operator } = await enter(request)
         const csv = await store.usersCsv(context, userQuery(new URL(request.url).searchParams))
+        await recordEvent({ action: 'user.list_exported', operatorId: operator.id })
         record(operator, 'export list')
         return new Response(csv, {
           headers: { 'content-type': 'text/csv; charset=utf-8', 'cache-control': 'no-store' },
@@ -185,7 +187,11 @@ export function dashboardRoutes({ auth, authPrefix, options, logger }: Dashboard
       '/api/users',
       async ({ request, body }) => {
         const { context, operator, headers } = await enter(request, 'create')
-        const created = await store.createUser(auth, context, operator, body, headers)
+        const created = await recordChange(
+          context,
+          { action: 'user.created', operatorId: operator.id },
+          () => store.createUser(auth, context, operator, body, headers),
+        )
         record(operator, 'create', created)
         return answer({ id: created }, 201)
       },
@@ -212,7 +218,11 @@ export function dashboardRoutes({ auth, authPrefix, options, logger }: Dashboard
       '/api/users/:id',
       async ({ request, params, body }) => {
         const { context, operator, headers } = await enter(request)
-        await store.updateUser(auth, context, operator, params.id, body as Row, headers)
+        await recordChange(
+          context,
+          { action: 'user.updated', operatorId: operator.id, userId: params.id },
+          () => store.updateUser(auth, context, operator, params.id, body as Row, headers),
+        )
         record(operator, 'update', params.id)
         return answer({ ok: true })
       },
@@ -222,7 +232,11 @@ export function dashboardRoutes({ auth, authPrefix, options, logger }: Dashboard
       '/api/users/:id',
       async ({ request, params }) => {
         const { context, operator, headers } = await enter(request, 'delete')
-        await store.removeUser(auth, context, operator, params.id, headers)
+        await recordChange(
+          context,
+          { action: 'user.deleted', operatorId: operator.id, userId: params.id },
+          () => store.removeUser(auth, context, operator, params.id, headers),
+        )
         record(operator, 'delete', params.id)
         return answer({ ok: true })
       },
@@ -234,6 +248,11 @@ export function dashboardRoutes({ auth, authPrefix, options, logger }: Dashboard
         const { context, operator } = await enter(request)
         const user = await store.findUser(context, params.id)
         const document = await store.exportUser(context, operator, params.id, userData(user))
+        await recordEvent({
+          action: 'user.exported',
+          operatorId: operator.id,
+          userId: params.id,
+        })
         record(operator, 'export', params.id)
         return answer(document)
       },
@@ -265,9 +284,25 @@ export function dashboardRoutes({ auth, authPrefix, options, logger }: Dashboard
           request,
           kind === 'sessions' ? 'revoke' : 'update',
         )
-        if (kind === 'sessions') await store.revokeSession(context, userId, row)
-        else if (kind === 'accounts') await store.unlinkAccount(context, userId, row)
-        else await store.removeRow(context, kind, userId, row)
+        const meta: Record<string, unknown> = {}
+        await recordChange(
+          context,
+          {
+            action: REMOVED[kind] ?? 'user.data_removed',
+            operatorId: operator.id,
+            userId,
+            meta,
+          },
+          async () => {
+            if (kind === 'sessions') await store.revokeSession(context, userId, row)
+            else if (kind === 'accounts')
+              meta.provider = await store.unlinkAccount(context, userId, row)
+            else {
+              await store.removeRow(context, kind, userId, row)
+              meta.kind = kind
+            }
+          },
+        )
         record(operator, `remove ${kind}`, userId)
         return answer({ ok: true })
       },
@@ -276,8 +311,9 @@ export function dashboardRoutes({ auth, authPrefix, options, logger }: Dashboard
     .post(
       '/api/users/:id/actions/:action',
       async ({ request, params, body }) => {
-        const permission = ACTIONS[params.action]
-        if (!permission) throw new NotFoundException('There is no such action')
+        const known = ACTIONS[params.action]
+        if (!known) throw new NotFoundException('There is no such action')
+        const [permission, action] = known
         const { context, operator, headers } = await enter(request, permission)
         const userId = params.id
         const input = (body ?? {}) as {
@@ -288,45 +324,49 @@ export function dashboardRoutes({ auth, authPrefix, options, logger }: Dashboard
         }
         const api = (name: string, fields: Row = {}) =>
           store.callApi(auth, name, { body: { userId, ...fields }, headers })
-        switch (params.action) {
-          case 'role':
-            await store.setRoles(auth, context, operator, userId, input.roles ?? [], headers)
-            break
-          case 'ban':
-            await api('banUser', {
-              ...(input.reason && { banReason: input.reason }),
-              ...(input.seconds && { banExpiresIn: input.seconds }),
-            })
-            break
-          case 'unban':
-            await api('unbanUser')
-            break
-          case 'password':
-            await api('setUserPassword', { newPassword: input.password ?? '' })
-            // whoever knew the old password is signed out with it
-            if (userId !== operator.id) await context.internalAdapter.deleteUserSessions(userId)
-            break
-          case 'sign-out':
-            await context.internalAdapter.deleteUserSessions(userId)
-            break
-          case 'reset-two-factor':
-            await store.resetTwoFactor(context, userId)
-            break
-          default: {
-            const { email } = (await store.findUser(context, userId)) as { email: string }
-            await store.callApi(
-              auth,
-              params.action === 'reset-mail' ? 'requestPasswordReset' : 'sendVerificationEmail',
-              {
-                body: {
-                  email,
-                  // without an address to go to, the link in the mail ends on an error page
-                  ...(params.action === 'reset-mail' && { redirectTo: `${prefix}?reset` }),
-                },
-              },
-            )
+        const work = async () => {
+          switch (params.action) {
+            case 'role':
+              await store.setRoles(auth, context, operator, userId, input.roles ?? [], headers)
+              break
+            case 'ban':
+              await api('banUser', {
+                ...(input.reason && { banReason: input.reason }),
+                ...(input.seconds && { banExpiresIn: input.seconds }),
+              })
+              break
+            case 'unban':
+              await api('unbanUser')
+              break
+            case 'password':
+              await api('setUserPassword', { newPassword: input.password ?? '' })
+              // whoever knew the old password is signed out with it
+              if (userId !== operator.id) await context.internalAdapter.deleteUserSessions(userId)
+              break
+            case 'sign-out':
+              await context.internalAdapter.deleteUserSessions(userId)
+              break
+            case 'reset-two-factor':
+              await store.resetTwoFactor(context, userId)
+              break
           }
         }
+        if (params.action === 'reset-mail' || params.action === 'verification-mail') {
+          const { email } = (await store.findUser(context, userId)) as { email: string }
+          await store.callApi(
+            auth,
+            params.action === 'reset-mail' ? 'requestPasswordReset' : 'sendVerificationEmail',
+            {
+              body: {
+                email,
+                // without an address to go to, the link in the mail ends on an error page
+                ...(params.action === 'reset-mail' && { redirectTo: `${prefix}?reset` }),
+              },
+            },
+          )
+          // a mail cannot be taken back, so there is no transaction to keep open while it is sent
+          await recordEvent({ action, operatorId: operator.id, userId })
+        } else await recordChange(context, { action, operatorId: operator.id, userId }, work)
         record(operator, params.action, userId)
         return answer({ ok: true })
       },
@@ -372,15 +412,22 @@ export function dashboardRoutes({ auth, authPrefix, options, logger }: Dashboard
   return app as unknown as Elysia
 }
 
-const ACTIONS: Record<string, keyof Permissions | undefined> = {
-  role: 'role',
-  ban: 'ban',
-  unban: 'ban',
-  password: 'password',
-  'sign-out': 'revoke',
-  'reset-two-factor': 'update',
-  'reset-mail': 'update',
-  'verification-mail': 'update',
+/** What an action needs, and its name in the audit log. */
+const ACTIONS: Record<string, readonly [keyof Permissions, string] | undefined> = {
+  role: ['role', 'user.role_changed'],
+  ban: ['ban', 'user.banned'],
+  unban: ['ban', 'user.unbanned'],
+  password: ['password', 'user.password_set'],
+  'sign-out': ['revoke', 'user.signed_out'],
+  'reset-two-factor': ['update', 'user.two_factor_reset'],
+  'reset-mail': ['update', 'user.reset_mail_sent'],
+  'verification-mail': ['update', 'user.verification_mail_sent'],
+}
+
+/** The same for one thing of a user that is taken away. */
+const REMOVED: Record<string, string | undefined> = {
+  sessions: 'user.session_revoked',
+  accounts: 'user.account_unlinked',
 }
 
 /** Fails at start when the settings would leave the dashboard open to nobody, or to anybody. */

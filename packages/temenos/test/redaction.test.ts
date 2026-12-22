@@ -49,6 +49,31 @@ describe('built-in names', () => {
     expect(out).toEqual({ tokens: 3, cookies: 'oat', secretary: 'Ann' })
   })
 
+  it('shows a value the way it writes itself as JSON, and still hides credentials in it', () => {
+    const self = {
+      toJSON() {
+        return self
+      },
+    }
+    const input = {
+      site: new URL('https://library.example.com/books'),
+      member: { toJSON: () => ({ id: 7, password: 'p' }) },
+      broken: {
+        name: 'Emma',
+        toJSON: () => {
+          throw new Error('no')
+        },
+      },
+      self,
+    }
+    expect(redact(input, rules)).toMatchObject({
+      site: 'https://library.example.com/books',
+      member: { id: 7, password: '[REDACTED]' },
+      broken: { name: 'Emma' },
+      self: '[Circular]',
+    })
+  })
+
   it('answers isHiddenKey for built-in, flagged and configured names', () => {
     const r = { keys: new Set(['pin']), paths: ['internalNote'] }
     expect(isHiddenKey('X-Api-Key', r)).toBe(true)

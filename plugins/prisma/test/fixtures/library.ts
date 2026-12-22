@@ -16,6 +16,8 @@ interface Delegate<Row, Data> {
   create(args: { data: Data }): Promise<Row>
   deleteMany(args?: unknown): Promise<unknown>
   delete(args: { where: { id: number } }): Promise<Row>
+  findUniqueOrThrow(args: { where: { id: number } }): Promise<Row>
+  update(args: { where: { id: number }; data: Partial<Data> }): Promise<Row>
   findMany(args?: unknown): Promise<Row[]>
   count(): Promise<number>
 }
@@ -121,13 +123,13 @@ export const loanRoutes = routes('/loans')
 
 export const resetTables = async () => {
   await client.$executeRawUnsafe(
-    'truncate loans, members, outbox_events, files restart identity cascade',
+    'truncate loans, members, outbox_events, files, audit_log restart identity cascade',
   )
 }
 
 export const app = () =>
   createApp()
-    .use(prisma(db, { outbox: 'outbox_events', files: 'files' }))
+    .use(prisma(db, { outbox: 'outbox_events', files: 'files', audit: 'audit_log' }))
     .use(on(LoanCreated, () => {}))
     .use(memberRoutes)
     .use(loanRoutes)

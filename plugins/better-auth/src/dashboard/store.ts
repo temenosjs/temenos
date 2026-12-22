@@ -489,11 +489,17 @@ export async function revokeSession(context: AuthContext, userId: string, sessio
   await context.internalAdapter.deleteSession(String(session.token))
 }
 
-export async function unlinkAccount(context: AuthContext, userId: string, accountId: string) {
+/** Resolves the provider the account was with, such as `google`. */
+export async function unlinkAccount(
+  context: AuthContext,
+  userId: string,
+  accountId: string,
+): Promise<string> {
   const rows = await context.internalAdapter.findAccounts(userId)
-  if (!rows.some((row) => String(row.id) === accountId))
-    throw new NotFoundException('This sign-in method has already been removed')
+  const account = rows.find((row) => String(row.id) === accountId)
+  if (!account) throw new NotFoundException('This sign-in method has already been removed')
   await context.internalAdapter.deleteAccount(accountId)
+  return String(account.providerId)
 }
 
 export async function removeRow(context: AuthContext, key: string, userId: string, id: string) {

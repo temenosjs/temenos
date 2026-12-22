@@ -28,6 +28,11 @@ export interface AuditRecordOptions {
   hide?: readonly string[]
   /** Anything else worth keeping, such as a reason. Stored as JSON, with the same fields hidden. */
   meta?: Record<string, unknown>
+  /**
+   * The id of whoever did it, when that is not the logged-in user: in a webhook, a script, or a
+   * route with a login of its own. Default: `currentUser()`.
+   */
+  actorId?: string | null
 }
 
 /** What `audit.list()` can narrow by. Everything is optional. */
@@ -72,7 +77,7 @@ function storeFor(method: string): { registry: Registry; store: AuditStore; tx: 
   const provider = getProvider(registry, Database)
   if (!provider?.audit) {
     throw new TemenosConfigError(
-      `audit.${method}() needs a table to keep the audit log in. Add auditTable() from @temenosjs/drizzle to your schema, generate and run a migration, and pass it on: drizzle(db, { audit: auditLog }).`,
+      `audit.${method}() needs a table to keep the audit log in. With Drizzle, add auditTable() from @temenosjs/drizzle to your schema, generate and run a migration, and pass it on: drizzle(db, { audit: auditLog }). With Prisma, Kysely or MongoDB, name the table: prisma(db, { audit: 'audit_log' }). See the audit log guide.`,
     )
   }
   return { registry, store: provider.audit, tx: activeTransaction(rawClient(provider.client)) }
@@ -139,7 +144,8 @@ const tenantFilter = (allTenants: boolean | undefined) =>
 
 /**
  * The audit log: who did what, to what, when and from where. Needs a table for it:
- * `drizzle(db, { audit: auditTable() })`.
+ * `drizzle(db, { audit: auditTable() })`, or `{ audit: 'audit_log' }` with `prisma()`, `kysely()`
+ * and `mongodb()`.
  *
  * The user, API key, tenant, request id and client address are filled in from the request.
  */
@@ -186,6 +192,10 @@ export const audit = {
       return {
         id: Bun.randomUUIDv7(),
         ...shared,
+        // someone else did it: the key the logged-in user came with says nothing about them
+        ...(item.actorId !== undefined && item.actorId !== shared.actorId
+          ? { actorId: item.actorId, apiKeyId: null }
+          : {}),
         target,
         changes: changesOf(registry, item),
         meta,

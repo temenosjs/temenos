@@ -70,6 +70,17 @@ It shows the diff of `AGENTS.md` and the skills before it changes a file. Only t
 
 The [Changelog](/reference/changelog) lists every release: what was added, what changed and what needs your attention. Breaking changes are called out at the top of a release.
 
+## From 1.13 to 1.14
+
+| You have | What changed | What to do |
+|---|---|---|
+| The [user dashboard](/guides/user-dashboard) and an [audit log](/guides/audit-log) table | What administrators do on the dashboard is written to the audit log, in one transaction with the change | Nothing. If the audit table has not been migrated yet, do that first: a change whose entry cannot be written is undone |
+| `@temenosjs/better-auth` | It needs `temenos` 1.14 | Update them together |
+| `@temenosjs/prisma`, `@temenosjs/kysely`, `@temenosjs/mongodb` | They need `temenos` 1.13 | Update them together |
+| Something that reads your log lines | A value that writes itself as JSON (`Decimal`, `ObjectId`, `URL`) is logged as its text, not as its inner fields | Nothing, or adjust a query on those fields |
+
+New, opt-in: the audit log with [Prisma, Kysely and MongoDB](/guides/audit-log#prisma-kysely-and-mongodb).
+
 ## From 1.12 to 1.13
 
 | You have | What changed | What to do |

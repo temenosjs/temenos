@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
-import { Database, emit, transaction } from 'temenos'
+import { ObjectId } from 'mongodb'
+import { audit, Database, emit, runWithContext, transaction } from 'temenos'
 import { testApp } from 'temenos/testing'
+import { auditStoreContract } from 'temenos/testing/contracts'
 import { getProvider, registryOf } from '../../../packages/temenos/src/plugins/registry'
 import { mongoDatabase } from '../src'
 import { mongoClassifier, mongoTimeout } from '../src/classify'
-import { filesStore, outboxStore } from '../src/stores'
+import { auditStore, filesStore, outboxStore } from '../src/stores'
 import {
   app,
   client,
@@ -362,5 +364,85 @@ describe.skipIf(!reachable)('@temenosjs/mongodb: timeouts (ADR-132)', () => {
     expect(mongoTimeout({ name: 'MongoWaitQueueTimeoutError' })).toBe('connection')
     expect(mongoTimeout({ code: 11000 })).toBeUndefined()
     expect((await providerOf()).timeout).toBe(mongoTimeout)
+  })
+})
+
+// The audit log (ADR-166)
+class Rollback extends Error {}
+/** Runs `fn` in a transaction, rolled back when asked. */
+const rollingBack =
+  (open: (fn: (tx: unknown) => Promise<void>) => Promise<unknown>) =>
+  async (fn: (tx: unknown) => Promise<void>, rollback: boolean) => {
+    try {
+      await open(async (tx) => {
+        await fn(tx)
+        if (rollback) throw new Rollback()
+      })
+    } catch (error) {
+      if (!(error instanceof Rollback)) throw error
+    }
+  }
+
+describe.skipIf(!reachable)('@temenosjs/mongodb: audit log', () => {
+  auditStoreContract('mongodb', () => ({
+    store: auditStore(raw(), 'audit'),
+    transaction: rollingBack((fn) => client.withSession((s) => s.withTransaction(() => fn(s)))),
+  }))
+
+  it('an entry is kept with its change, and goes when the change is rolled back', async () => {
+    const bookId = String(new ObjectId())
+    const { insertedId: _id } = await loans.insertOne({ memberId: 'm-1', bookId })
+    const pass = (memberId: string) =>
+      transaction(async () => {
+        const before = await loans.findOne({ _id })
+        const after = await loans.findOneAndUpdate(
+          { _id },
+          { $set: { memberId } },
+          { returnDocument: 'after' },
+        )
+        await audit.record('loan.passed-on', {
+          target: { type: 'loan', id: String(_id) },
+          before,
+          after,
+        })
+        if (memberId === 'fails') throw new Error('rolled back')
+      })
+    await runWithContext(app(), { user: { id: 'lib-1' } }, async () => {
+      await pass('m-2')
+      await expect(pass('fails')).rejects.toThrow('rolled back')
+      const { data } = await audit.list({ target: { type: 'loan', id: String(_id) } })
+      expect(data).toHaveLength(1)
+      // `_id` is the same on both sides, so it is not a change
+      expect(data[0]?.changes).toEqual({ memberId: { from: 'm-1', to: 'm-2' } })
+    })
+  })
+
+  it('stores an ObjectId as its text, and a list of entries all or none', async () => {
+    const memberId = new ObjectId()
+    await runWithContext(app(), async () => {
+      await audit.record('loan.created', { after: { memberId }, meta: { by: memberId } })
+      const [entry] = (await audit.list({ action: 'loan.created' })).data
+      expect(entry?.changes).toEqual({ memberId: { to: memberId.toHexString() } })
+      expect(entry?.meta).toEqual({ by: memberId.toHexString() })
+    })
+    const store = auditStore(raw(), 'audit')
+    const one = { ...(await store.list(undefined, {}, 1))[0], action: 'twice' } as never
+    const other = { ...(one as object), id: Bun.randomUUIDv7() } as never
+    // the second one's id is taken, so the first one must not stay either
+    await expect(store.write(undefined, [other, one])).rejects.toThrow('E11000')
+    expect(await store.list(undefined, { action: 'twice' }, 10)).toEqual([])
+  })
+
+  it('creates its indexes at start', async () => {
+    await app().handle(new Request('http://localhost/ready'))
+    const names = (await raw().collection('audit').indexes()).map((index) => index.name)
+    expect(names).toEqual(
+      expect.arrayContaining([
+        'temenos_target',
+        'temenos_actor',
+        'temenos_tenant',
+        'temenos_created',
+      ]),
+    )
   })
 })

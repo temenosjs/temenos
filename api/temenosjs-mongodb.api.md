@@ -48,6 +48,7 @@ response: {};
 
 // @public
 export interface MongoOptions {
+    audit?: string;
     files?: string;
     lockTimeoutMs?: number;
     outbox?: string;

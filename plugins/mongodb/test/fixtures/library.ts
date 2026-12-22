@@ -55,7 +55,8 @@ export const setup = async () => {
   await client.db('temenos_mongo_test').dropDatabase()
   const raw = client.db('temenos_mongo_test')
   // collections must exist before a transaction touches them
-  for (const name of ['members', 'loans', 'outbox', 'files']) await raw.createCollection(name)
+  for (const name of ['members', 'loans', 'outbox', 'files', 'audit'])
+    await raw.createCollection(name)
   await raw.collection('members').createIndex({ email: 1 }, { unique: true })
 }
 export const teardown = async () => {
@@ -64,13 +65,13 @@ export const teardown = async () => {
 }
 export const resetCollections = async () => {
   const raw = client.db('temenos_mongo_test')
-  for (const name of ['members', 'loans', 'outbox', 'files', 'temenos_locks'])
+  for (const name of ['members', 'loans', 'outbox', 'files', 'audit', 'temenos_locks'])
     await raw.collection(name).deleteMany({})
 }
 
 export const app = () =>
   createApp()
-    .use(mongodb(db, { outbox: 'outbox', files: 'files' }))
+    .use(mongodb(db, { outbox: 'outbox', files: 'files', audit: 'audit' }))
     .use(on(LoanCreated, () => {}))
     .use(memberRoutes)
     .use(loanRoutes)

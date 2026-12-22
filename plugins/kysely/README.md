@@ -15,7 +15,7 @@ or by hand: `bun add @temenosjs/kysely kysely pg` and `bun add -d @types/pg`.
 
 | | |
 |---|---|
-| Contract | `Database` (client, transactions with savepoints, `ping`, constraint errors, cron lock, outbox, files) |
+| Contract | `Database` (client, transactions with savepoints, `ping`, constraint errors, cron lock, outbox, files, audit log) |
 | Errors | unique → `409 DUPLICATE`, foreign key → `409 REFERENCE_ERROR`, not-null/check → `400` |
 | Not included | `resource()`, column helpers, `paginate()`, migrations and seeds |
 | Database | Postgres |

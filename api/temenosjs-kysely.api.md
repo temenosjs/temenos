@@ -52,6 +52,7 @@ export interface KyselyLike {
 
 // @public
 export interface KyselyOptions {
+    audit?: string;
     files?: string;
     outbox?: string;
     pool?: PgPoolLike;

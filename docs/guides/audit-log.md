@@ -6,6 +6,8 @@ that was rolled back. Since 1.13.
 
 ## Quick start
 
+This is for Drizzle. With another client, start at [Prisma, Kysely and MongoDB](#prisma-kysely-and-mongodb).
+
 Add the table to your schema and hand it to the Drizzle plugin:
 
 ```ts include=snippets/audit/audit.ts#schema
@@ -83,12 +85,86 @@ When one step touches several tables, one entry with a good name reads better th
 ```ts include=snippets/audit/audit.ts#record
 ```
 
-`audit.record(action, options)` takes `target`, `before`, `after`, `hide` and `meta`, all optional. Given
+`audit.record(action, options)` takes `target`, `before`, `after`, `hide`, `meta` and `actorId`, all optional. Given
 `before` and `after` it stores the fields that differ. Given a list of options it writes one entry for each.
+`actorId` names who did it when that is not the logged-in user, such as the member behind a payment webhook.
 
 **Call it inside `transaction()`** when it describes a change. Outside one it is stored at once, on its own.
 That is what you want for something that changes no data (an export, a refused login), or for an attempt
 that should stay on record even though its transaction rolls back.
+
+## Prisma, Kysely and MongoDB
+
+`audit.record()`, `audit.list()` and `audit.deleteBefore()` work the same with these. `resource()` and the
+`*Audited()` functions are Drizzle's, so here you record each change yourself. Since 1.14.
+
+**1. Add the table.** MongoDB needs nothing: the collection and its indexes are created at start.
+
+With Prisma, in `prisma/schema.prisma`, then `tmn db generate` and `tmn db migrate`:
+
+```prisma
+model AuditLog {
+  id         String   @id
+  action     String
+  actorId    String?  @map("actor_id")
+  apiKeyId   String?  @map("api_key_id")
+  targetType String?  @map("target_type")
+  targetId   String?  @map("target_id")
+  changes    Json?
+  meta       Json?
+  requestId  String?  @map("request_id")
+  ip         String?
+  tenantId   String?  @map("tenant_id")
+  createdAt  DateTime @map("created_at") @db.Timestamptz()
+
+  @@index([targetType, targetId, id])
+  @@index([actorId, id])
+  @@index([tenantId, id])
+  @@index([createdAt])
+  @@map("audit_log")
+}
+```
+
+With Kysely, in a migration:
+
+```sql
+create table audit_log (
+  id text primary key, action text not null, actor_id text, api_key_id text,
+  target_type text, target_id text, changes jsonb, meta jsonb, request_id text, ip text,
+  tenant_id text, created_at timestamptz not null
+);
+create index on audit_log (target_type, target_id, id);
+create index on audit_log (actor_id, id);
+create index on audit_log (tenant_id, id);
+create index on audit_log (created_at);
+```
+
+**2. Name it** in `src/app.ts`:
+
+```ts
+createApp().use(prisma(db, { audit: 'audit_log' }))
+createApp().use(kysely(db, { audit: 'audit_log' }))
+createApp().use(mongodb(db, { audit: 'audit_log' }))
+```
+
+**3. Record the change** in the transaction that makes it. With Prisma:
+
+```ts
+await transaction(async () => {
+  const before = await db.book.findUniqueOrThrow({ where: { id } })
+  const after = await db.book.update({ where: { id }, data: { title } })
+  await audit.record('book.renamed', { target: { type: 'book', id }, before, after })
+})
+```
+
+If two people can edit the same row at once, lock it while you read `before`, or the old value may be one that
+somebody else has just replaced: `.forUpdate()` in Kysely, and in Prisma `select … for update` with
+`db.$queryRaw`. In MongoDB the second transaction fails with a write conflict instead.
+
+## The user dashboard
+
+With `betterAuth(auth, { dashboard: true })` and an audit table, whatever an administrator does on the
+[user dashboard](./user-dashboard.md) is recorded too. There is nothing to switch on.
 
 ## Show the history
 
@@ -137,7 +213,7 @@ With [`createApp({ tenant })`](./multi-tenancy.md) each entry carries its tenant
 current tenant's entries, so a customer's admin page can use it as it is. With no tenant in the request it
 returns entries that have none. An operator's screen across customers passes `allTenants: true`.
 
-Your own queries on `auditLog` are not filtered: add the tenant yourself.
+Your own queries on the table are not filtered: add the tenant yourself.
 
 ## Keep it for as long as you must
 
@@ -180,8 +256,8 @@ In a rollback test the entries go away with the rest:
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `audit.record() needs a table to keep the audit log in` | The plugin was not given the table | `drizzle(db, { audit: auditLog })` |
-| `relation "audit_log" does not exist` | The migration has not run | `tmn db generate`, then `tmn db migrate` |
+| `audit.record() needs a table to keep the audit log in` | The plugin was not given the table | `drizzle(db, { audit: auditLog })`, or `{ audit: 'audit_log' }` with another client |
+| `relation "audit_log" does not exist` | The migration has not run, or the plugin got another name | `tmn db generate`, then `tmn db migrate` |
 | A change is missing from the log | It was made with plain `db.update()` | Use `updateAudited()`, or `audit.record()` in the same `transaction()` |
 | An entry exists but the change does not | `audit.record()` ran outside the `transaction()` | Move it inside |
 | `An audited write needs the db … wrapped with database()` | `drizzle()` got the bare Drizzle client | `database(drizzle({ client, schema }))` |

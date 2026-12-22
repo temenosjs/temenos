@@ -244,6 +244,7 @@ export interface AuditQuery {
 
 // @public
 export interface AuditRecordOptions {
+    actorId?: string | null;
     after?: object | null;
     before?: object | null;
     hide?: readonly string[];

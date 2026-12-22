@@ -670,7 +670,7 @@ export interface AuditFilter {
 
 /**
  * The audit log's table, offered by a database plugin given one (`auditTable()` from
- * `@temenosjs/drizzle`). Every method works in `tx` (the open transaction's handle) when given.
+ * `@temenosjs/drizzle`, or the `audit` option of the Prisma, Kysely and MongoDB plugins). Every method works in `tx` (the open transaction's handle) when given.
  */
 export interface AuditStore {
   /** Adds the entries, all or none. Never changes one that is there. */

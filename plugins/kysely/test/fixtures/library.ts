@@ -46,7 +46,9 @@ export const loanRoutes = routes('/loans').post(
 )
 
 export const setup = async () => {
-  await sql`drop table if exists ky_loans, ky_members, ky_outbox, ky_files`.execute(client)
+  await sql`drop table if exists ky_loans, ky_members, ky_outbox, ky_files, ky_audit`.execute(
+    client,
+  )
   await sql`create table ky_members (id serial primary key, email text not null unique, name text not null)`.execute(
     client,
   )
@@ -64,21 +66,28 @@ export const setup = async () => {
     key text primary key, size bigint not null, content_type text not null, private boolean not null default true,
     pii boolean not null default false, owner_type text, owner_id text,
     created_at timestamptz not null default now(), confirmed_at timestamptz)`.execute(client)
+  await sql`create table ky_audit (
+    id text primary key, action text not null, actor_id text, api_key_id text, target_type text, target_id text,
+    changes jsonb, meta jsonb, request_id text, ip text, tenant_id text, created_at timestamptz not null)`.execute(
+    client,
+  )
 }
 export const teardown = async () => {
   if (reachable)
-    await sql`drop table if exists ky_loans, ky_members, ky_outbox, ky_files`.execute(client)
+    await sql`drop table if exists ky_loans, ky_members, ky_outbox, ky_files, ky_audit`.execute(
+      client,
+    )
   await client.destroy()
 }
 export const resetTables = async () => {
-  await sql`truncate ky_loans, ky_members, ky_outbox, ky_files restart identity cascade`.execute(
+  await sql`truncate ky_loans, ky_members, ky_outbox, ky_files, ky_audit restart identity cascade`.execute(
     client,
   )
 }
 
 export const app = () =>
   createApp()
-    .use(kysely(db, { outbox: 'ky_outbox', files: 'ky_files' }))
+    .use(kysely(db, { outbox: 'ky_outbox', files: 'ky_files', audit: 'ky_audit' }))
     .use(on(LoanCreated, () => {}))
     .use(memberRoutes)
     .use(loanRoutes)

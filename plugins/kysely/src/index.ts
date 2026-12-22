@@ -1,7 +1,7 @@
 import { sql } from 'kysely'
 import { cron, Database, definePlugin, provider, storage } from 'temenos'
 import { kyselyClassifier, kyselyTimeout } from './classify'
-import { type Executor, filesStore, outboxStore } from './stores'
+import { auditStore, type Executor, filesStore, outboxStore } from './stores'
 
 /**
  * What the plugin needs from a Kysely instance: transactions and raw queries. A `Kysely` and the
@@ -25,6 +25,11 @@ export interface KyselyOptions {
    * kept are deleted after 24 hours.
    */
   files?: string
+  /**
+   * The table the audit log goes to (`audit_log` in the guide's SQL). With it `audit.record()`
+   * writes who changed what in the same transaction as the change.
+   */
+  audit?: string
   /**
    * The node-postgres `Pool` you gave the dialect. With it `/metrics` shows the pool's open, idle
    * and waiting connections (ADR-132); Kysely does not hand its pool out, so it must be passed.
@@ -104,6 +109,7 @@ export function kysely(db: KyselyLike & Executor, options: KyselyOptions = {}) {
         },
         ...(options.outbox ? { outbox: outboxStore(db, options.outbox) } : {}),
         ...(options.files ? { files: filesStore(db, options.files) } : {}),
+        ...(options.audit ? { audit: auditStore(db, options.audit) } : {}),
         classify: kyselyClassifier,
         // statement_timeout / lock_timeout → 503 DATABASE_TIMEOUT
         timeout: kyselyTimeout,

@@ -59,3 +59,24 @@ model StoredFile {
   @@index([ownerType, ownerId], map: "files_owner_idx")
   @@map("files")
 }
+
+model AuditLog {
+  id         String   @id
+  action     String
+  actorId    String?  @map("actor_id")
+  apiKeyId   String?  @map("api_key_id")
+  targetType String?  @map("target_type")
+  targetId   String?  @map("target_id")
+  changes    Json?
+  meta       Json?
+  requestId  String?  @map("request_id")
+  ip         String?
+  tenantId   String?  @map("tenant_id")
+  createdAt  DateTime @map("created_at") @db.Timestamptz()
+
+  @@index([targetType, targetId, id], map: "audit_log_target_idx")
+  @@index([actorId, id], map: "audit_log_actor_idx")
+  @@index([tenantId, id], map: "audit_log_tenant_idx")
+  @@index([createdAt], map: "audit_log_created_idx")
+  @@map("audit_log")
+}

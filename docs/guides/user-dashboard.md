@@ -158,6 +158,37 @@ Pass them with `admin({ ac, roles, defaultRole: 'member' })`.
 An app whose users have no `role` field stops at startup with a message, unless you write `allow`.
 It also stops when `role` lacks `input: false`, because anyone could then sign up as an admin.
 
+## Who did what
+
+Each change and each export writes a log line, `user dashboard action`, with the action, the admin and,
+for a change, the user. If your app keeps an [audit log](/guides/audit-log), the same is recorded there,
+where you can search it and show it. There is nothing to switch on:
+
+| On the dashboard | In the audit log |
+|---|---|
+| Add, edit, delete a user | `user.created`, `user.updated`, `user.deleted` |
+| Change a role, ban, unban | `user.role_changed`, `user.banned`, `user.unbanned` |
+| Set a password, turn off two-factor | `user.password_set`, `user.two_factor_reset` |
+| Sign someone out, end one session | `user.signed_out`, `user.session_revoked` |
+| Remove a sign-in method or a passkey | `user.account_unlinked`, `user.data_removed` |
+| Sign in as a user | `user.signed_in_as` |
+| Send a reset or verification mail | `user.reset_mail_sent`, `user.verification_mail_sent` |
+| Download a user, or the list | `user.exported`, `user.list_exported` |
+
+```ts
+await audit.list({ target: { type: 'user', id } }) // what was done to this user
+await audit.list({ actorId: adminId }) // what this administrator did
+```
+
+- **Personal data stays out.** The log outlives the user, so an entry says that the name, the email or one
+  of your own fields changed, not what it was. Roles, bans with their reason, and yes/no and choice fields
+  keep their old and new value.
+- **The change and its entry are saved together** when Better Auth uses the app's `db`, as in the
+  `src/auth/auth.ts` that `tmn new` writes. If the entry cannot be written, the change is undone. A Better
+  Auth instance with a connection of its own saves the change first.
+- **Not recorded:** `tmn better-auth admin`, and changes your own code makes with `auth.api`, except signing
+  in as a user. Call `audit.record()` next to those.
+
 ## In production
 
 It runs in production like any other route of the app. The page comes ready-made in the package, so
@@ -178,7 +209,7 @@ What protects it:
   database, not a cached cookie, so an admin who loses the role is out at once.
 - Changes are only accepted from the page's own address.
 - The page loads nothing from other sites, cannot be put in a frame and is never cached.
-- Each change and each export writes a log line, `user dashboard action`, with the action, the admin and, for a change, the user.
+- Every change and export is on record: see [Who did what](#who-did-what).
 
 ## When something is wrong
 
