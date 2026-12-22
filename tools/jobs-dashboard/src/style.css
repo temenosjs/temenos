@@ -52,6 +52,10 @@
     background: var(--run-dot);
   }
 
+  .bar:has(+ .table-box) {
+    border-bottom: 0;
+  }
+
   /* overview */
   .tiles {
     display: grid;
@@ -119,9 +123,6 @@
   }
   .name > .icon {
     color: var(--muted);
-  }
-  .bar + .table-box {
-    border-top: 0;
   }
   .events li > * {
     display: grid;

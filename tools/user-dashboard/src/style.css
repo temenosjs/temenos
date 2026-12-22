@@ -809,7 +809,9 @@
   }
   .table-box {
     overflow-x: auto;
-    border-block: 1px solid var(--line);
+    /* the columns have lines between them, so the table has one all around */
+    border: 1px solid var(--line);
+    border-radius: 10px;
     scrollbar-width: thin;
   }
   .table-box.busy tbody,
@@ -1468,6 +1470,11 @@
     }
   }
   @media (max-width: 760px) {
+    /* rows are stacked here, without columns */
+    .table-box:has(.list, .stack) {
+      border-width: 1px 0;
+      border-radius: 0;
+    }
     .growth {
       padding: 18px;
     }
