@@ -9,6 +9,7 @@ it('exports exactly the public testing API (runtime values)', () => {
     'fakeService',
     'memoryBroker',
     'memoryFlags',
+    'memoryNotificationStore',
     'memorySagaStore',
     'resetMetrics',
     'runSaga',

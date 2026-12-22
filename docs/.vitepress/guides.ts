@@ -80,6 +80,7 @@ export const GROUPS: { text: string; pages: string[] }[] = [
     pages: [
       'mail',
       'sms',
+      'notifications',
       'storage',
       'cache',
       'search',

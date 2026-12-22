@@ -19,10 +19,11 @@ bunx tmn add stripe --yes       # or: bunx tmn add razorpay --yes
 5. [Subscriptions](/guides/subscriptions): monthly and yearly plans, trials, seats and cancelling, with one row per customer that says whether they have access.
 6. [Webhooks](/guides/webhooks): hear that a payment succeeded, with the signature checked.
 7. [Mail](/guides/mail) and [Background jobs](/guides/jobs): welcome mails, receipts and reminders, sent in the background and retried.
-8. [Idempotency keys](/guides/idempotency): a retried request does not create a second invoice.
-9. [Outgoing webhooks](/guides/outgoing-webhooks): let your customers' own systems receive your events, signed and retried.
-10. [Audit log](/guides/audit-log): who changed what, when and from where. Business customers ask for it, and it is one option on a `resource()`.
-11. [Feature flags](/guides/flags): turn a feature on for one tenant before everyone, from PostHog or LaunchDarkly if you like.
+8. [Notifications](/guides/notifications): one call tells a person in the app, by email, SMS or push, and they choose which.
+9. [Idempotency keys](/guides/idempotency): a retried request does not create a second invoice.
+10. [Outgoing webhooks](/guides/outgoing-webhooks): let your customers' own systems receive your events, signed and retried.
+11. [Audit log](/guides/audit-log): who changed what, when and from where. Business customers ask for it, and it is one option on a `resource()`.
+12. [Feature flags](/guides/flags): turn a feature on for one tenant before everyone, from PostHog or LaunchDarkly if you like.
 
 ## 3. Copy a finished example
 

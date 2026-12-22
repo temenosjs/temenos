@@ -23,7 +23,7 @@ export const app = createApp()
 - The page shows the work of **every tenant and user**: allow your own operators, never a customer's admin.
 - Works with `@temenosjs/pg-boss`, `@temenosjs/bullmq` and jobs run from memory. SQS and RabbitMQ cannot list their messages, so there it shows counts and crons only.
 - Failed messages come from the outbox table and from this service's own dead letters in the broker.
-- Payloads are redacted like the logs, and the content of queued mail and SMS is never shown. `payloads: false` leaves payloads out.
+- Payloads are redacted like the logs, and the content of queued mail, SMS and notifications is never shown. `payloads: false` leaves payloads out.
 - `prefix` moves the page (default `/admin/jobs`).
 
 To build a page of your own, use `background` from `temenos`.

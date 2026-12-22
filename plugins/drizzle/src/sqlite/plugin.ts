@@ -6,6 +6,7 @@ import type { AuditTable } from './audit'
 import { sqliteClassifier } from './classify'
 import { type FilesTable, filesStore } from './files'
 import { type InboxTable, inboxStore } from './inbox'
+import { type NotificationTables, sqliteNotifications } from './notifications'
 import { type OutboxTable, outboxStore } from './outbox'
 import type { Executor } from './rows'
 import { type SagaTable, sagaStore } from './sagas'
@@ -26,6 +27,11 @@ export interface DrizzleOptions {
   files?: FilesTable
   /** The table made by `sagaTable()`: sagas keep their state there and resume after a crash. */
   sagas?: SagaTable
+  /**
+   * The tables made by `notificationTables()`, by their exported names: pass your schema module
+   * (`import * as schema`). `notify()` then keeps notifications, settings and devices there.
+   */
+  notifications?: NotificationTables
   /** The table made by `auditTable()`: the audit log, written in the same transaction as the change. */
   audit?: AuditTable
 }
@@ -206,6 +212,9 @@ export function drizzle(db: DrizzleClient, options: DrizzleOptions = {}) {
         ...(options.files ? { files: filesStore(db, options.files) } : {}),
         ...(options.audit ? { audit: auditStore(db, options.audit) } : {}),
         ...(options.sagas ? { sagas: sagaStore(db, options.sagas) } : {}),
+        ...(options.notifications
+          ? { notifications: sqliteNotifications(db, options.notifications) }
+          : {}),
         classify: sqliteClassifier(() => db._?.fullSchema),
       })
     },

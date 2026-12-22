@@ -30,6 +30,7 @@ export interface PluginSpec {
     | 'Cache'
     | 'Mail'
     | 'Sms'
+    | 'Push'
     | 'Storage'
     | 'ErrorTracker'
     | 'Tracing'
@@ -714,6 +715,45 @@ export const PLUGINS: readonly PluginSpec[] = [
     position: 'before-modules',
     dependencies: { '@temenosjs/msg91': PACKAGE_RANGE },
     env: [{ name: 'MSG91_AUTH_KEY', example: '' }],
+    adds: {},
+  },
+  {
+    name: 'web-push',
+    package: '@temenosjs/web-push',
+    summary: 'Push notifications to browsers',
+    provides: 'Push',
+    call: 'webPush',
+    use: 'webPush({ subject: env.PUSH_SUBJECT })',
+    position: 'before-modules',
+    imports: [ENV],
+    dependencies: { '@temenosjs/web-push': PACKAGE_RANGE },
+    appEnv: [{ name: 'PUSH_SUBJECT', schema: 't.String()', example: 'mailto:help@example.com' }],
+    env: [
+      {
+        name: 'VAPID_PUBLIC_KEY',
+        example: '',
+        comment: 'make both with: bunx @temenosjs/web-push',
+      },
+      { name: 'VAPID_PRIVATE_KEY', example: '' },
+    ],
+    adds: {},
+  },
+  {
+    name: 'fcm',
+    package: '@temenosjs/fcm',
+    summary: 'Push notifications to iOS, Android and browsers through Firebase',
+    provides: 'Push',
+    call: 'fcm',
+    use: 'fcm()',
+    position: 'before-modules',
+    dependencies: { '@temenosjs/fcm': PACKAGE_RANGE },
+    env: [
+      {
+        name: 'FCM_CREDENTIALS',
+        example: '',
+        comment: 'the JSON of a Firebase service account key',
+      },
+    ],
     adds: {},
   },
   {

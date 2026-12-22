@@ -9,6 +9,7 @@ export const CONTRACTS = [
   { id: 'Cache', label: 'Cache', calls: 'cache.wrap()', hue: 350 },
   { id: 'Mail', label: 'Mail', calls: 'mail.send()', hue: 178 },
   { id: 'Sms', label: 'SMS', calls: 'sms.send()', hue: 142 },
+  { id: 'Push', label: 'Push', calls: 'notify()', hue: 118 },
   { id: 'Storage', label: 'Storage', calls: 'storage.put()', hue: 18 },
   { id: 'Search', label: 'Search', calls: 'search.query()', hue: 196 },
   { id: 'Payments', label: 'Payments', calls: 'payments.checkout()', hue: 158 },

@@ -8,6 +8,7 @@ import type { AuditTable } from './audit'
 import { mysqlClassifier, mysqlTimeout } from './classify'
 import { type FilesTable, filesStore } from './files'
 import { type InboxTable, inboxStore } from './inbox'
+import { mysqlNotifications, type NotificationTables } from './notifications'
 import { type OutboxTable, outboxStore } from './outbox'
 import { rowsOf } from './rows'
 import { type SagaTable, sagaStore } from './sagas'
@@ -30,6 +31,11 @@ export interface DrizzleOptions {
   files?: FilesTable
   /** The table made by `sagaTable()`: sagas keep their state there and resume after a crash. */
   sagas?: SagaTable
+  /**
+   * The tables made by `notificationTables()`, by their exported names: pass your schema module
+   * (`import * as schema`). `notify()` then keeps notifications, settings and devices there.
+   */
+  notifications?: NotificationTables
   /** The table made by `auditTable()`: the audit log, written in the same transaction as the change. */
   audit?: AuditTable
 }
@@ -89,6 +95,9 @@ export function drizzle(db: DrizzleClient, options: DrizzleOptions = {}) {
         ...(options.files ? { files: filesStore(db, options.files) } : {}),
         ...(options.audit ? { audit: auditStore(db, options.audit) } : {}),
         ...(options.sagas ? { sagas: sagaStore(db, options.sagas) } : {}),
+        ...(options.notifications
+          ? { notifications: mysqlNotifications(db, options.notifications) }
+          : {}),
         classify: mysqlClassifier(() => db._?.fullSchema),
         // max_execution_time / lock waits → 503 DATABASE_TIMEOUT; the pool's figures on /metrics
         timeout: mysqlTimeout,

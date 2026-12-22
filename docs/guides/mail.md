@@ -2,6 +2,9 @@
 
 `mail` sends email through whichever mail plugin the app has. Your code never names the provider.
 
+Telling a person that something happened? [`notify()`](/guides/notifications) emails them and also shows it in
+your app, texts it or pushes it, following what each person chose. Use `mail` for everything else.
+
 ## Templates
 
 An email is a React component. `mailTemplate` gives it a name, the data it needs (checked when you

@@ -1,6 +1,7 @@
 # Text messages (SMS)
 
-`sms` sends texts through whichever SMS plugin the app has.
+`sms` sends texts through whichever SMS plugin the app has. To tell a person that something happened, on
+the channels they chose, use [`notify()`](/guides/notifications).
 
 ## Send
 

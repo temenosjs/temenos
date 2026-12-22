@@ -340,6 +340,7 @@ export interface DrizzleOptions {
     audit?: AuditTable;
     files?: FilesTable;
     inbox?: InboxTable;
+    notifications?: NotificationTables;
     outbox?: OutboxTable;
     sagas?: SagaTable;
     tenant?: TenantOptions;
@@ -631,6 +632,428 @@ export interface ListQueryValues {
     // (undocumented)
     to?: Date | undefined;
 }
+
+// Warning: (ae-forgotten-export) The symbol "NotificationTableSet" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Tables" needs to be exported by the entry point index.d.ts
+//
+// @public
+export type NotificationTables = NotificationTableSet<Tables['notifications'], Tables['notificationPreferences'], Tables['pushDevices']>;
+
+// @public
+export function notificationTables(): {
+    notifications: PgTableWithColumns<    {
+    name: "notifications";
+    schema: undefined;
+    columns: {
+    id: PgColumn<    {
+    name: "id";
+    tableName: "notifications";
+    dataType: "string";
+    columnType: "PgText";
+    data: string;
+    driverParam: string;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: true;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    userId: PgColumn<    {
+    name: "user_id";
+    tableName: "notifications";
+    dataType: "string";
+    columnType: "PgText";
+    data: string;
+    driverParam: string;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    tenantId: PgColumn<    {
+    name: "tenant_id";
+    tableName: "notifications";
+    dataType: "string";
+    columnType: "PgText";
+    data: string;
+    driverParam: string;
+    notNull: false;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    type: PgColumn<    {
+    name: "type";
+    tableName: "notifications";
+    dataType: "string";
+    columnType: "PgText";
+    data: string;
+    driverParam: string;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    title: PgColumn<    {
+    name: "title";
+    tableName: "notifications";
+    dataType: "string";
+    columnType: "PgText";
+    data: string;
+    driverParam: string;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    body: PgColumn<    {
+    name: "body";
+    tableName: "notifications";
+    dataType: "string";
+    columnType: "PgText";
+    data: string;
+    driverParam: string;
+    notNull: false;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    url: PgColumn<    {
+    name: "url";
+    tableName: "notifications";
+    dataType: "string";
+    columnType: "PgText";
+    data: string;
+    driverParam: string;
+    notNull: false;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    data: PgColumn<    {
+    name: "data";
+    tableName: "notifications";
+    dataType: "json";
+    columnType: "PgJsonb";
+    data: unknown;
+    driverParam: unknown;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: undefined;
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    inApp: PgColumn<    {
+    name: "in_app";
+    tableName: "notifications";
+    dataType: "boolean";
+    columnType: "PgBoolean";
+    data: boolean;
+    driverParam: boolean;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: undefined;
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    dedupeKey: PgColumn<    {
+    name: "dedupe_key";
+    tableName: "notifications";
+    dataType: "string";
+    columnType: "PgText";
+    data: string;
+    driverParam: string;
+    notNull: false;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    readAt: PgColumn<    {
+    name: string;
+    tableName: "notifications";
+    dataType: "date";
+    columnType: "PgTimestamp";
+    data: Date;
+    driverParam: string;
+    notNull: false;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: undefined;
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    createdAt: PgColumn<    {
+    name: string;
+    tableName: "notifications";
+    dataType: "date";
+    columnType: "PgTimestamp";
+    data: Date;
+    driverParam: string;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: undefined;
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    };
+    dialect: 'pg';
+    }>;
+    notificationPreferences: PgTableWithColumns<    {
+    name: "notification_preferences";
+    schema: undefined;
+    columns: {
+    userId: PgColumn<    {
+    name: "user_id";
+    tableName: "notification_preferences";
+    dataType: "string";
+    columnType: "PgText";
+    data: string;
+    driverParam: string;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    category: PgColumn<    {
+    name: "category";
+    tableName: "notification_preferences";
+    dataType: "string";
+    columnType: "PgText";
+    data: string;
+    driverParam: string;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    channel: PgColumn<    {
+    name: "channel";
+    tableName: "notification_preferences";
+    dataType: "string";
+    columnType: "PgText";
+    data: string;
+    driverParam: string;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    enabled: PgColumn<    {
+    name: "enabled";
+    tableName: "notification_preferences";
+    dataType: "boolean";
+    columnType: "PgBoolean";
+    data: boolean;
+    driverParam: boolean;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: undefined;
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    updatedAt: PgColumn<    {
+    name: string;
+    tableName: "notification_preferences";
+    dataType: "date";
+    columnType: "PgTimestamp";
+    data: Date;
+    driverParam: string;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: undefined;
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    };
+    dialect: 'pg';
+    }>;
+    pushDevices: PgTableWithColumns<    {
+    name: "push_devices";
+    schema: undefined;
+    columns: {
+    id: PgColumn<    {
+    name: "id";
+    tableName: "push_devices";
+    dataType: "string";
+    columnType: "PgText";
+    data: string;
+    driverParam: string;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: true;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    userId: PgColumn<    {
+    name: "user_id";
+    tableName: "push_devices";
+    dataType: "string";
+    columnType: "PgText";
+    data: string;
+    driverParam: string;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    platform: PgColumn<    {
+    name: "platform";
+    tableName: "push_devices";
+    dataType: "string";
+    columnType: "PgText";
+    data: string;
+    driverParam: string;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    token: PgColumn<    {
+    name: "token";
+    tableName: "push_devices";
+    dataType: "string";
+    columnType: "PgText";
+    data: string;
+    driverParam: string;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: [string, ...string[]];
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    subscriptionKeys: PgColumn<    {
+    name: "subscription_keys";
+    tableName: "push_devices";
+    dataType: "json";
+    columnType: "PgJsonb";
+    data: unknown;
+    driverParam: unknown;
+    notNull: false;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: undefined;
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    updatedAt: PgColumn<    {
+    name: string;
+    tableName: "push_devices";
+    dataType: "date";
+    columnType: "PgTimestamp";
+    data: Date;
+    driverParam: string;
+    notNull: true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: undefined;
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+    }, {}, {}>;
+    };
+    dialect: 'pg';
+    }>;
+};
 
 // @public
 export type Operation = 'list' | 'view' | 'create' | 'update' | 'delete';
