@@ -36,6 +36,7 @@ export interface PluginSpec {
     | 'Search'
     | 'Payments'
     | 'Ai'
+    | 'Flags'
     | 'Broker'
     | 'Gateway'
     | 'ServerTiming'
@@ -502,6 +503,48 @@ export const PLUGINS: readonly PluginSpec[] = [
     position: 'before-modules',
     dependencies: { '@temenosjs/openai': PACKAGE_RANGE },
     env: [{ name: 'OPENAI_API_KEY', example: 'sk-...' }],
+    adds: {},
+  },
+  {
+    name: 'posthog',
+    package: '@temenosjs/posthog',
+    summary: 'Feature flags from PostHog (flags.enabled, flags.value), with experiment events',
+    provides: 'Flags',
+    call: 'posthog',
+    use: 'posthog()',
+    position: 'before-modules',
+    dependencies: { '@temenosjs/posthog': PACKAGE_RANGE },
+    env: [
+      {
+        name: 'POSTHOG_PROJECT_TOKEN',
+        example: '',
+        comment: 'phc_...; empty: flags are read from FLAG_<NAME> variables',
+      },
+      {
+        name: 'POSTHOG_SECRET_KEY',
+        example: '',
+        comment: 'optional, phs_...: works flags out in the process, with no request per person',
+      },
+      { name: 'POSTHOG_HOST', example: 'https://us.i.posthog.com' },
+    ],
+    adds: {},
+  },
+  {
+    name: 'launchdarkly',
+    package: '@temenosjs/launchdarkly',
+    summary: 'Feature flags from LaunchDarkly (flags.enabled, flags.value), streamed to the app',
+    provides: 'Flags',
+    call: 'launchdarkly',
+    use: 'launchdarkly()',
+    position: 'before-modules',
+    dependencies: { '@temenosjs/launchdarkly': PACKAGE_RANGE },
+    env: [
+      {
+        name: 'LAUNCHDARKLY_SDK_KEY',
+        example: '',
+        comment: 'sdk-...; empty: flags are read from FLAG_<NAME> variables',
+      },
+    ],
     adds: {},
   },
   {

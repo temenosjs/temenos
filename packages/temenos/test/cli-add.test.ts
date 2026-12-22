@@ -354,6 +354,23 @@ describe('an app grown with tmn add compiles', () => {
     expect((await typecheck(dir)).text.trim()).toBe('')
   }, 60_000)
 
+  it.each([
+    ['posthog', 'POSTHOG_PROJECT_TOKEN='],
+    ['launchdarkly', 'LAUNCHDARKLY_SDK_KEY='],
+  ])(
+    '%s: wired in, one Flags provider only',
+    async (name, line) => {
+      const dir = await bare()
+      expect(code(await add(dir, name))).toBeUndefined()
+      expect(await read(dir, 'src/app.ts')).toContain(`.use(${name}())`)
+      // no key yet: flags still come from FLAG_<NAME>
+      expect((await read(dir, '.env.example')).split('\n')).toContain(line)
+      expect((await typecheck(dir)).text.trim()).toBe('')
+      expect(code(await add(dir, name === 'posthog' ? 'launchdarkly' : 'posthog'))).toBeTruthy()
+    },
+    60_000,
+  )
+
   it.each(['meilisearch', 'typesense'])(
     '%s: wired in, one Search provider only',
     async (name) => {
