@@ -26,6 +26,7 @@ import type {
   CacheProvider,
   Contract,
   ErrorTrackerProvider,
+  FlagsProvider,
   ImplementationOf,
   MailProvider,
   QueueProvider,
@@ -673,6 +674,56 @@ export function errorTrackerContract(name: string, setup: ContractSetup<ErrorTra
         nested: { a: [1, 2] },
         big: 'x'.repeat(10_000),
       })
+    })
+  })
+}
+
+/**
+ * Flags: values come back in the type of the declared default, and rules see who is asking. The
+ * service under test must hold these flags:
+ *
+ * | Flag | Rule |
+ * |---|---|
+ * | `contract-on`, `contract-off` | on and off for everyone |
+ * | `contract-limit` | the number `9` for everyone |
+ * | `contract.theme` | the text `dark` for everyone |
+ * | `contract-member` | on for the user `ada` only |
+ * | `contract-tenant` | on for the tenant `north` only |
+ * | `contract-plan` | on where the attribute `plan` is `pro` |
+ */
+export function flagsContract(name: string, setup: ContractSetup<FlagsProvider>) {
+  suite('Flags', name, setup, (h) => {
+    const ask = async (flag: string, fallback: boolean | number | string, context = {}) =>
+      h().provider.evaluate(flag, context, fallback)
+
+    it('switches a flag on and off, whatever its default', async () => {
+      expect(await ask('contract-on', false, { userId: 'ada' })).toBe(true)
+      expect(await ask('contract-off', true, { userId: 'ada' })).toBe(false)
+    })
+
+    it('answers when nobody is logged in', async () => {
+      expect(await ask('contract-on', false)).toBe(true)
+      expect(await ask('contract-off', true)).toBe(false)
+    })
+
+    it('gives a number and a text in their own type', async () => {
+      expect(await ask('contract-limit', 5, { userId: 'ada' })).toBe(9)
+      expect(await ask('contract.theme', 'plain', { userId: 'ada' })).toBe('dark')
+    })
+
+    it('leaves a flag it does not know to the default', async () => {
+      const value = await ask('contract-missing', 'plain', { userId: 'ada' })
+      expect([undefined, 'plain']).toContain(value as string | undefined)
+    })
+
+    it('tells users, tenants and attributes apart', async () => {
+      expect(await ask('contract-member', false, { userId: 'ada' })).toBe(true)
+      expect(await ask('contract-member', false, { userId: 'bob' })).toBe(false)
+      expect(await ask('contract-tenant', false, { userId: 'bob', tenantId: 'north' })).toBe(true)
+      expect(await ask('contract-tenant', false, { userId: 'bob', tenantId: 'south' })).toBe(false)
+      const plan = (value: string) => ({ userId: 'bob', attributes: { plan: value } })
+      expect(await ask('contract-plan', false, plan('pro'))).toBe(true)
+      expect(await ask('contract-plan', false, plan('free'))).toBe(false)
     })
   })
 }

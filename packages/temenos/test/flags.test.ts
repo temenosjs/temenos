@@ -25,7 +25,7 @@ describe('defineFlag', () => {
 
 describe('envFlags', () => {
   const ask = (raw: string | undefined, context = {}, name = 'new-fine-rules') =>
-    envFlags({ [flagEnvName(name)]: raw }).evaluate(name, context)
+    envFlags({ [flagEnvName(name)]: raw }).evaluate(name, context, false)
 
   it('switches on and off for everyone', () => {
     for (const on of ['true', 'ON', '1']) expect(ask(on)).toBe(true)
@@ -107,15 +107,16 @@ describe('flags', () => {
     process.env.FLAG_NEW_FINE_RULES = 'false'
     const seen: unknown[] = []
     const provider = {
-      evaluate(name: string, context: unknown) {
-        seen.push([name, context])
+      evaluate(name: string, context: unknown, fallback: unknown) {
+        seen.push([name, context, fallback])
         return name === 'new-fine-rules' ? true : undefined
       },
     }
     try {
       const body = await get(build(provider as never), '?u=ada')
       expect(body).toEqual({ rules: true, limit: 5, theme: 'plain' })
-      expect(seen[0]).toEqual(['new-fine-rules', { userId: 'ada' }])
+      expect(seen[0]).toEqual(['new-fine-rules', { userId: 'ada' }, false])
+      expect(seen.map((s) => (s as unknown[])[2])).toEqual([false, 5, 'plain'])
     } finally {
       delete process.env.FLAG_NEW_FINE_RULES
     }
