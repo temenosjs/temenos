@@ -123,6 +123,28 @@ describe.skipIf(!reachable)('the Postgres outbox', () => {
       0,
     )
     expect(await store.backlog?.()).toEqual({ pending: 0, oldestAt: null })
+    // the dead letter is listed, and tried again with all its tries (ADR-160)
+    const dead = store.deadLetters
+    expect(await dead?.count()).toBe(1)
+    const [letter] = (await dead?.list({ limit: 10 })) ?? []
+    expect(letter).toMatchObject({
+      id: 'a',
+      error: 'gave up',
+      done: ['x'],
+      payload: { loanId: 'a' },
+    })
+    expect(Math.abs((letter?.failedAt.getTime() ?? 0) - Date.now())).toBeLessThan(60_000)
+    expect(await dead?.retry('nobody')).toBe(false)
+    expect(await dead?.discard('nobody')).toBe(false)
+    expect(await dead?.retry('a')).toBe(true)
+    expect(await dead?.retry('a')).toBe(false)
+    expect(await dead?.discard('a')).toBe(false)
+    expect(await dead?.count()).toBe(0)
+    const redelivered = await store.claim({ names: ['loan.created'], limit: 10, leaseMs: 60_000 })
+    expect(redelivered).toMatchObject([{ id: 'a', attempts: 1, done: ['x'] }])
+    await store.fail('a', { done: ['x'], error: 'gave up' })
+    expect(await dead?.discard('a')).toBe(true)
+    expect(await dead?.count()).toBe(0)
   })
 
   it('prunes delivered events that are old enough, and nothing else (ADR-155)', async () => {

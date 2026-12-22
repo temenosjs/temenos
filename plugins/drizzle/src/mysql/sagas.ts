@@ -3,7 +3,7 @@ import { datetime, index, int, json, mysqlTable, varchar } from 'drizzle-orm/mys
 import type { SagaStore } from 'temenos'
 import { decodeSaga, encodeSaga, FINISHED } from '../saga-data'
 import type { DrizzleClient } from './plugin'
-import { type Executor, rowsOf, utc } from './rows'
+import { affected, type Executor, rowsOf, utc } from './rows'
 
 /**
  * The table where sagas keep their state (MySQL and MariaDB), so a saga carries on after a crash
@@ -35,11 +35,6 @@ export function sagaTable(name = 'saga_runs') {
 
 /** The saga table's type, whatever its name. */
 export type SagaTable = ReturnType<typeof sagaTable>
-
-const affected = (result: unknown): number => {
-  const header = Array.isArray(result) ? result[0] : result
-  return Number((header as { affectedRows?: unknown } | null)?.affectedRows ?? 0)
-}
 
 const at = (date: Date | null) => (date ? utc(date) : null)
 

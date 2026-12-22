@@ -195,6 +195,28 @@ describe.skipIf(!reachable)('@temenosjs/drizzle/mysql: outbox and files', () => 
     expect(await prune(Date.now() - minute)).toBe(0)
     expect(await prune(Date.now() + minute)).toBe(1)
     expect(await prune(Date.now() + minute)).toBe(0)
+    // the dead letter is listed, and tried again with all its tries (ADR-160)
+    const dead = outbox.deadLetters
+    expect(await dead?.count()).toBe(1)
+    const [letter] = (await dead?.list({ limit: 10 })) ?? []
+    expect(letter).toMatchObject({
+      id: 'e2',
+      error: 'gave up',
+      done: ['a'],
+      payload: { loanId: 'e2' },
+    })
+    expect(Math.abs((letter?.failedAt.getTime() ?? 0) - Date.now())).toBeLessThan(60_000)
+    expect(await dead?.retry('nobody')).toBe(false)
+    expect(await dead?.discard('nobody')).toBe(false)
+    expect(await dead?.retry('e2')).toBe(true)
+    expect(await dead?.retry('e2')).toBe(false)
+    expect(await dead?.discard('e2')).toBe(false)
+    expect(await dead?.count()).toBe(0)
+    const redelivered = await outbox.claim({ names: ['loan.created'], limit: 10, leaseMs: 60_000 })
+    expect(redelivered).toMatchObject([{ id: 'e2', attempts: 1, done: ['a'] }])
+    await outbox.fail('e2', { done: ['a'], error: 'gave up' })
+    expect(await dead?.discard('e2')).toBe(true)
+    expect(await dead?.count()).toBe(0)
   })
 
   it('stores an event with its data in one transaction, and rolls both back together', async () => {

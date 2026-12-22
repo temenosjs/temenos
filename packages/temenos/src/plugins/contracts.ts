@@ -150,6 +150,71 @@ export interface QueueProvider {
    * it `/metrics` shows no queue depth for the provider. Leave out a figure the queue cannot tell.
    */
   depth?(job: string): Promise<JobDepth>
+  /**
+   * Reads and changes the jobs the queue holds, for `background.*` and the job dashboard (ADR-160).
+   * Optional: a broker that cannot look inside its queues (SQS, RabbitMQ) leaves it out.
+   */
+  readonly inspect?: JobInspector
+}
+
+/**
+ * Where a job a queue holds is: due and not taken yet, waiting for a later time (a delay, or the
+ * wait before a retry), running, failed for good, or finished (only while the queue keeps it).
+ */
+export type JobState = 'waiting' | 'delayed' | 'active' | 'failed' | 'done'
+
+/** One job as the queue holds it. */
+export interface StoredJob {
+  /** The queue's own id of it, unique within its job name. */
+  readonly id: string
+  /** The job's name. */
+  readonly job: string
+  readonly state: JobState
+  /** Exactly what `add` was given. */
+  readonly payload: unknown
+  /** Tries made so far, the one running now included. */
+  readonly attempts: number
+  /** Tries it may make in all, when the queue knows. */
+  readonly maxAttempts?: number
+  /** The `key` it was added with. */
+  readonly key?: string
+  readonly createdAt: Date
+  /** `delayed`: when it is due. */
+  readonly runAt?: Date
+  /** When its last try started. */
+  readonly startedAt?: Date
+  /** `failed` and `done`: when it ended. */
+  readonly finishedAt?: Date
+  /** What its last try threw. */
+  readonly error?: string
+}
+
+/** Looks inside a queue. Every method answers for one job name and never throws for one it has not seen. */
+export interface JobInspector {
+  /**
+   * Jobs in one state: `failed` and `done` with the latest to end first, `delayed` with the first
+   * due first, the others with the oldest first.
+   */
+  list(options: {
+    job: string
+    state: JobState
+    limit: number
+    offset?: number
+  }): Promise<StoredJob[]>
+  /** The counts now, when `QueueProvider.depth` reads figures that lag behind. */
+  depth?(job: string): Promise<JobDepth>
+  /** One job, or `undefined` when the queue no longer has it. */
+  get(job: string, id: string): Promise<StoredJob | undefined>
+  /**
+   * Runs a `failed` job again, or a `delayed` one now. Resolves `false`, changing nothing, when the
+   * job is gone or in another state.
+   */
+  retry(job: string, id: string): Promise<boolean>
+  /**
+   * Takes a `waiting`, `delayed` or `failed` job out of the queue, so it never runs (again).
+   * Resolves `false`, changing nothing, when it is gone, finished or running.
+   */
+  remove(job: string, id: string): Promise<boolean>
 }
 
 /** What a queue holds for one job name, as `QueueProvider.depth` reports it. */
@@ -231,6 +296,26 @@ export interface OutboxStore {
   prune?(options: { olderThan: Date; limit: number }): Promise<number>
   /** Events not delivered yet (dead letters not counted), for `/metrics`. */
   backlog?(): Promise<Backlog>
+  /** The events given up on (`fail`), for `background.*` and the job dashboard (ADR-160). */
+  readonly deadLetters?: {
+    /** Latest first. */
+    list(options: { limit: number }): Promise<OutboxDeadLetter[]>
+    count(): Promise<number>
+    /**
+     * Makes it due now with its tries back at 0; listeners in `done` stay skipped. Resolves `false`
+     * when there is no such dead letter.
+     */
+    retry(id: string): Promise<boolean>
+    /** Deletes it. Resolves `false` when there is no such dead letter. */
+    discard(id: string): Promise<boolean>
+  }
+}
+
+/** An event the outbox gave up on, after its last try failed. */
+export interface OutboxDeadLetter extends OutboxEntry {
+  /** What the listeners threw on the last try. */
+  readonly error: string
+  readonly failedAt: Date
 }
 
 /** Work waiting: how many, and since when (`null` when nothing waits or it is not known). */
@@ -722,12 +807,117 @@ export interface Refund {
   currency: string
 }
 
+/** How often a plan is charged. */
+export type BillingPeriod = 'week' | 'month' | 'quarter' | 'year'
+
+/** One entry of `definePlans()`. */
+export interface PlanDefinition {
+  /** Shown to the customer on the payment page and on invoices: `'Pro'`. */
+  name: string
+  /** What one period costs, per currency, in minor units: `{ INR: 99_900, USD: 1_200 }`. */
+  price: Readonly<Record<string, number>>
+  every: BillingPeriod
+  /** Days before the first charge. The card is saved when the trial starts. Default: no trial. */
+  trialDays?: number
+}
+
+/** A plan made by `definePlans()`. `id` is its key there, and `plan` in subscriptions and events. */
+export interface Plan<Id extends string = string> extends Readonly<PlanDefinition> {
+  readonly id: Id
+}
+
+/** A plan in one currency, as providers get it. */
+export interface BillingPlan {
+  id: string
+  name: string
+  amount: number
+  currency: string
+  every: BillingPeriod
+}
+
+/** What `subscriptions.start()` hands a provider, checked and with the defaults filled in. */
+export interface SubscriptionRequest {
+  plan: BillingPlan
+  quantity: number
+  /** `0` means the first period is charged at once. */
+  trialDays: number
+  reference: string
+  customerEmail?: string
+  customerId?: string
+  successUrl: string
+  cancelUrl: string
+}
+
+/**
+ * Where a subscription stands.
+ * - `pending`: the first payment has not gone through yet.
+ * - `trialing`: in its trial; the card is saved and charged when the trial ends.
+ * - `active`: paid up.
+ * - `past_due`: the last charge failed and the provider is trying again.
+ * - `unpaid`: every retry failed. The customer has to pay or change the card.
+ * - `paused`: paused in the provider's dashboard.
+ * - `ended`: cancelled, completed or never started. Final.
+ */
+export type SubscriptionState =
+  | 'pending'
+  | 'trialing'
+  | 'active'
+  | 'past_due'
+  | 'unpaid'
+  | 'paused'
+  | 'ended'
+
+/** A subscription as the provider has it now. Dates are ISO strings. */
+export interface Subscription {
+  id: string
+  /** The plugin it lives in: `'stripe'`, `'razorpay'`. */
+  provider: string
+  /** Yours, from `subscriptions.start()`. Empty for a subscription made in the provider's dashboard. */
+  reference: string
+  /** The plan's key in `definePlans()`. Empty for a plan made in the provider's dashboard. */
+  plan: string
+  quantity: number
+  state: SubscriptionState
+  /** Whether the customer should have what they pay for: `trialing`, `active` or `past_due`. */
+  access: boolean
+  /** What one unit costs per period, in minor units. */
+  amount: number
+  currency: string
+  /** When the current period (or the trial) ends and the next charge is due. */
+  periodEnd: string | null
+  trialEnd: string | null
+  /** When it will end because it was cancelled; `null` while it renews. */
+  cancelsAt: string | null
+  /** The provider's id of the customer; pass it to `subscriptions.start()` when they subscribe again. */
+  customerId: string | null
+  /** When the provider was asked. Save it, and ignore an event that is older than what you saved. */
+  checkedAt: string
+}
+
+/** The subscription half of a Payments provider. */
+export interface SubscriptionsProvider {
+  start(request: SubscriptionRequest): Promise<{ url: string }>
+  /** `null` when the provider does not know the id. */
+  get(id: string): Promise<Subscription | null>
+  /** Changes the plan, the quantity or both, from now on. */
+  change(id: string, change: { plan?: BillingPlan; quantity?: number }): Promise<Subscription>
+  cancel(id: string, options: { now: boolean }): Promise<Subscription>
+  /** Takes back a cancellation that has not happened yet. */
+  uncancel(id: string): Promise<Subscription>
+  /** A hosted page where the customer changes the saved card. */
+  manage(id: string, options: { returnUrl: string }): Promise<{ url: string }>
+}
+
 export interface PaymentsProvider {
   checkout(request: CheckoutRequest): Promise<Checkout>
   /** `null` when the provider does not know the id. */
   get(id: string): Promise<Payment | null>
   /** Refunds a paid checkout, all of it or `amount` of it. Throws when it is not paid or already refunded. */
   refund(id: string, options: { amount?: number }): Promise<Refund>
+  /** Plans charged again every period. Optional: `subscriptions.*` says so when a provider has none. */
+  subscriptions?: SubscriptionsProvider
+  /** Where its webhook is mounted, so two providers on one address are refused when the app starts. */
+  webhookPath?: string
 }
 
 /** What a flag can be: on or off, or a string or number (a variant, a limit). */

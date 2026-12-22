@@ -2,7 +2,7 @@ import { getTableName, type SQL, sql } from 'drizzle-orm'
 import { datetime, index, mysqlTable, primaryKey, varchar } from 'drizzle-orm/mysql-core'
 import type { InboxStore } from 'temenos'
 import type { DrizzleClient } from './plugin'
-import { type Executor, utc } from './rows'
+import { affected, type Executor, utc } from './rows'
 
 /**
  * The table that de-duplicates messages from a broker (MySQL and MariaDB). Pass it to
@@ -30,12 +30,6 @@ export function inboxTable(name = 'inbox_messages') {
 
 /** The inbox table's type, whatever its name. */
 export type InboxTable = ReturnType<typeof inboxTable>
-
-/** `affectedRows` of a raw `execute()` result (mysql2 answers `[header, fields]`). */
-const affected = (result: unknown): number => {
-  const header = Array.isArray(result) ? result[0] : result
-  return Number((header as { affectedRows?: unknown } | null)?.affectedRows ?? 0)
-}
 
 /** The store the broker consumer uses: `insert ignore` on the `(consumer, id)` key. */
 export function inboxStore(db: DrizzleClient, table: InboxTable): InboxStore {

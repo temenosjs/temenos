@@ -642,6 +642,67 @@ export function queueContract(name: string, setup: () => Promise<QueueHarness> |
       if (tries.every((n) => n === undefined)) return
       expect(tries).toEqual([1, 2])
     })
+
+    it('lists its jobs, runs a failed one again and removes one (ADR-160)', async () => {
+      const { provider } = h()
+      const { inspect } = provider
+      if (!inspect) return // optional
+      const job = unique('inspect')
+      let broken = true
+      const seen: unknown[] = []
+      const retry = { attempts: 1, backoff: 'fixed' as const, delay: 1 }
+      await provider.process(
+        job,
+        (payload) => {
+          if (broken) throw new Error('out of ink')
+          seen.push(payload)
+        },
+        { retry },
+      )
+      expect(await inspect.list({ job, state: 'failed', limit: 10 })).toEqual([])
+      await provider.add(job, { book: 'Dune' }, { retry })
+      const failed = async () => (await inspect.list({ job, state: 'failed', limit: 10 }))[0]
+      const end = Date.now() + 8000
+      while (!(await failed()) && Date.now() < end) await sleep(100)
+      const found = await failed()
+      expect(found).toMatchObject({
+        job,
+        state: 'failed',
+        payload: { book: 'Dune' },
+        attempts: 1,
+        error: 'out of ink',
+      })
+      expect(found?.finishedAt).toBeInstanceOf(Date)
+      const id = found?.id as string
+      expect((await inspect.get(job, id))?.state).toBe('failed')
+      broken = false
+      expect(await inspect.retry(job, id)).toBe(true)
+      expect(await wait(() => seen.length === 1, job)).toBe(true)
+      expect(seen).toEqual([{ book: 'Dune' }])
+      expect(await failed()).toBeUndefined()
+
+      // delayed: listed first due first, page by page; one run now, one removed
+      await provider.add(job, 'later', { delay: 7200, retry })
+      await provider.add(job, 'sooner', { delay: 3600, retry, key: 'loan:7%' })
+      const delayed = (offset = 0) => inspect.list({ job, state: 'delayed', limit: 1, offset })
+      const [first] = await delayed()
+      const [second] = await delayed(1)
+      expect(first).toMatchObject({ payload: 'sooner', key: 'loan:7%', attempts: 0 })
+      expect(second?.payload).toBe('later')
+      const wait1h = (first?.runAt?.getTime() ?? 0) - Date.now()
+      expect(Math.abs(wait1h - 3_600_000)).toBeLessThan(60_000)
+      expect(await inspect.retry(job, first?.id as string)).toBe(true)
+      expect(await wait(() => seen.length === 2, job)).toBe(true)
+      expect(seen[1]).toBe('sooner')
+      expect(await inspect.remove(job, second?.id as string)).toBe(true)
+      expect(await inspect.remove(job, second?.id as string)).toBe(false)
+      expect(await inspect.retry(job, second?.id as string)).toBe(false)
+      expect(await delayed()).toEqual([])
+      // a job or id it never saw is nobody, not an error
+      expect(await inspect.get(job, 'nobody')).toBeUndefined()
+      expect(await inspect.retry(job, 'nobody')).toBe(false)
+      expect(await inspect.remove(unique('never'), 'nobody')).toBe(false)
+    })
   })
 }
 

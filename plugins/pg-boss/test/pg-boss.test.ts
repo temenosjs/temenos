@@ -1,6 +1,6 @@
 import { afterAll, afterEach, describe, expect, it } from 'bun:test'
 import { SQL } from 'bun'
-import { createApp, cron, job, Queue, queue } from 'temenos'
+import { background, createApp, cron, job, Queue, queue, runWithContext } from 'temenos'
 import { queueContract, startProvider } from 'temenos/testing/contracts'
 import { pgBoss } from '../src'
 
@@ -134,6 +134,22 @@ describe.skipIf(!reachable)('@temenosjs/pg-boss on Postgres', () => {
       timezone: 'Asia/Kolkata',
     })
   })
+
+  it('runs a cron by hand and shows how its last run went (ADR-160)', async () => {
+    const app = createApp(quiet)
+      .use(pgBoss({ url: URL, schema: SCHEMA, pollSeconds: 0.5 }))
+      .use(cron('daily-report', '0 6 * * *', async () => {}))
+      .listen(0)
+    running.push(app)
+    await runWithContext(app, async () => {
+      const lastRun = async () =>
+        (await background.jobs()).find((found) => found.name === 'daily-report')?.cron?.lastRun
+      expect(await background.runCron('daily-report')).toBe(true)
+      const end = Date.now() + 8000
+      while (Date.now() < end && !(await lastRun())) await Bun.sleep(100)
+      expect(await lastRun()).toMatchObject({ outcome: 'ok' })
+    })
+  }, 20_000)
 })
 
 if (reachable) {

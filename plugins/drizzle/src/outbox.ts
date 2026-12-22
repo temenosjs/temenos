@@ -150,6 +150,47 @@ export function outboxStore(db: DrizzleClient, table: OutboxTable): OutboxStore 
       )
       return Number(rowsOf(result)[0]?.n ?? 0)
     },
+    deadLetters: {
+      async list({ limit }) {
+        const tenant = (await tenants()) ? sql`, tenant_id` : sql``
+        const result = await db.execute(
+          sql`select id, name, payload, request_id, user_id, attempts, done, last_error,
+                (extract(epoch from failed_at) * 1000)::float8 as failed_ms${tenant}
+              from ${t} where failed_at is not null order by failed_at desc, id limit ${limit}`,
+        )
+        return rowsOf(result).map((r) => ({
+          id: String(r.id),
+          name: String(r.name),
+          payload: typeof r.payload === 'string' ? JSON.parse(r.payload) : r.payload,
+          requestId: (r.request_id as string | null) ?? null,
+          userId: (r.user_id as string | null) ?? null,
+          tenantId: (r.tenant_id as string | null | undefined) ?? null,
+          attempts: Number(r.attempts),
+          done: (typeof r.done === 'string' ? JSON.parse(r.done) : r.done) as string[],
+          error: String(r.last_error ?? ''),
+          failedAt: new Date(Number(r.failed_ms)),
+        }))
+      },
+      async count() {
+        const result = await db.execute(
+          sql`select count(*)::int as n from ${t} where failed_at is not null`,
+        )
+        return Number(rowsOf(result)[0]?.n ?? 0)
+      },
+      async retry(id) {
+        const result = await db.execute(
+          sql`update ${t} set failed_at = null, attempts = 0, locked_until = null, next_attempt_at = now()
+              where id = ${id} and failed_at is not null returning id`,
+        )
+        return rowsOf(result).length > 0
+      },
+      async discard(id) {
+        const result = await db.execute(
+          sql`delete from ${t} where id = ${id} and failed_at is not null returning id`,
+        )
+        return rowsOf(result).length > 0
+      },
+    },
     async backlog() {
       const rows = rowsOf(
         await db.execute(

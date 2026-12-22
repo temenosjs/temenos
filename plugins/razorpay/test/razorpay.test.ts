@@ -336,7 +336,13 @@ describe('the webhook route', () => {
     expect(heard).toEqual([
       {
         name: 'succeeded',
-        data: { paymentId: 'plink_9', reference: 'fine-9', amount: 5000, currency: 'INR' },
+        data: {
+          paymentId: 'plink_9',
+          reference: 'fine-9',
+          amount: 5000,
+          currency: 'INR',
+          provider: 'razorpay',
+        },
       },
     ])
   })
@@ -374,7 +380,13 @@ describe('the webhook route', () => {
     expect(heard).toEqual([
       {
         name: 'refunded',
-        data: { paymentId: 'plink_r', reference: 'fine-r', amount: 1200, currency: 'INR' },
+        data: {
+          paymentId: 'plink_r',
+          reference: 'fine-r',
+          amount: 1200,
+          currency: 'INR',
+          provider: 'razorpay',
+        },
       },
     ])
   })

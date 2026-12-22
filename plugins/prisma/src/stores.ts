@@ -127,6 +127,50 @@ export function outboxStore(db: RawExecutor, table: string): OutboxStore {
         error,
       )
     },
+    deadLetters: {
+      async list({ limit }) {
+        const tenant = (await tenants()) ? ', tenant_id' : ''
+        const rows = await db.$queryRawUnsafe<Record<string, unknown>[]>(
+          `select id, name, payload, request_id, user_id, attempts, done, last_error,
+             (extract(epoch from failed_at) * 1000)::float8 as failed_ms${tenant}
+           from ${t} where failed_at is not null order by failed_at desc, id limit $1`,
+          limit,
+        )
+        return rows.map((r) => ({
+          id: String(r.id),
+          name: String(r.name),
+          payload: json(r.payload),
+          requestId: (r.request_id as string | null) ?? null,
+          userId: (r.user_id as string | null) ?? null,
+          tenantId: (r.tenant_id as string | null | undefined) ?? null,
+          attempts: Number(r.attempts),
+          done: json(r.done) as string[],
+          error: String(r.last_error ?? ''),
+          failedAt: new Date(Number(r.failed_ms)),
+        }))
+      },
+      async count() {
+        const rows = await db.$queryRawUnsafe<{ n: number }[]>(
+          `select count(*)::int as n from ${t} where failed_at is not null`,
+        )
+        return Number(rows[0]?.n ?? 0)
+      },
+      async retry(id) {
+        const changed = await db.$executeRawUnsafe(
+          `update ${t} set failed_at = null, attempts = 0, locked_until = null, next_attempt_at = now()
+           where id = $1 and failed_at is not null`,
+          id,
+        )
+        return changed > 0
+      },
+      async discard(id) {
+        const gone = await db.$executeRawUnsafe(
+          `delete from ${t} where id = $1 and failed_at is not null`,
+          id,
+        )
+        return gone > 0
+      },
+    },
     async prune({ olderThan, limit }) {
       return db.$executeRawUnsafe(
         `with old as (

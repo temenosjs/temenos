@@ -14,20 +14,10 @@ import {
   t,
   verifyWebhook,
 } from 'temenos'
+import { StripeError } from './error'
+import { stripeSubscriptions } from './subscriptions'
 
-/** Thrown when Stripe refuses a request. `retryable` is true for 429 and 5xx. */
-export class StripeError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-    /** Stripe's error `code`, when it sent one (`resource_missing`, `charge_already_refunded`). */
-    readonly code: string | undefined,
-    readonly retryable: boolean,
-  ) {
-    super(message)
-    this.name = 'StripeError'
-  }
-}
+export { StripeError } from './error'
 
 export interface StripeOptions {
   /** Where the webhook route is mounted: `POST {prefix}/webhook`. Default `/payments`. */
@@ -40,6 +30,7 @@ export interface StripeOptions {
 
 interface Session {
   id: string
+  mode?: string | null
   url?: string | null
   status?: string | null
   payment_status?: string | null
@@ -80,6 +71,13 @@ const toState = (session: Session): Payment['state'] =>
  * `checkout.session.async_payment_failed`, `checkout.session.expired` and `refund.created`.
  * Stripe is the record of payments; nothing is stored in your database.
  *
+ * Runs `subscriptions.*` on Stripe Billing: a plan becomes a product and a price at Stripe the first
+ * time someone subscribes, and `subscriptions.manage()` opens the customer portal (turn it on once in
+ * the dashboard). For `SubscriptionChanged`, `SubscriptionPaid` and `SubscriptionPaymentFailed` also
+ * send `customer.subscription.created`, `customer.subscription.updated`,
+ * `customer.subscription.deleted`, `customer.subscription.paused`, `customer.subscription.resumed`,
+ * `invoice.paid` and `invoice.payment_failed`.
+ *
  * @example
  * // src/app.ts
  * import { stripe } from '@temenosjs/stripe'
@@ -95,7 +93,7 @@ export function stripe(options: StripeOptions = {}) {
   let webhookSecret: string | undefined
 
   async function call<T>(
-    method: 'GET' | 'POST',
+    method: 'GET' | 'POST' | 'DELETE',
     path: string,
     params?: Record<string, unknown>,
   ): Promise<T> {
@@ -122,6 +120,8 @@ export function stripe(options: StripeOptions = {}) {
     }
     return body as T
   }
+
+  const billing = stripeSubscriptions(call)
 
   const session = (id: string) =>
     call<Session>('GET', `/v1/checkout/sessions/${encodeURIComponent(id)}`)
@@ -151,10 +151,14 @@ export function stripe(options: StripeOptions = {}) {
     reference: s.client_reference_id ?? '',
     amount: s.amount_total ?? 0,
     currency: (s.currency ?? '').toUpperCase(),
+    provider: 'stripe',
   })
 
   async function handle(event: StripeEvent): Promise<void> {
     const object = event.data.object
+    if (await billing.handle(event.type, object)) return
+    // a checkout that starts a subscription is told by the subscription's own events
+    if (object.mode === 'subscription') return
     switch (event.type) {
       case 'checkout.session.completed': {
         // a delayed payment method completes unpaid: its own event tells when the money arrives
@@ -176,7 +180,8 @@ export function stripe(options: StripeOptions = {}) {
           limit: 1,
         })
         const checkout = found.data[0]
-        if (!checkout) return // not a payment made through checkout
+        // not a payment made through payments.checkout()
+        if (!checkout || checkout.mode === 'subscription') return
         emit(PaymentRefunded, {
           ...money(checkout),
           amount: Number(object.amount),
@@ -222,6 +227,8 @@ export function stripe(options: StripeOptions = {}) {
       secretKey = env.STRIPE_SECRET_KEY
       webhookSecret = env.STRIPE_WEBHOOK_SECRET
       provide(Payments, {
+        subscriptions: billing.provider,
+        webhookPath: `${prefix}/webhook`,
         async checkout(request: CheckoutRequest): Promise<Checkout> {
           const created = await call<Session>('POST', '/v1/checkout/sessions', {
             mode: 'payment',

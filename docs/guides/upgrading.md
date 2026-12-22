@@ -72,15 +72,15 @@ The [Changelog](/reference/changelog) lists every release: what was added, what 
 
 ## From 1.12 to 1.13
 
-**Delivered outbox rows are deleted after 7 days.** With an outbox table and this release's database plugin, the app deletes rows whose `delivered_at` is older than that, starting a minute or two after it starts. Events still waiting and dead letters stay. If something reads the table as a history, set how long to keep them before you upgrade:
-
-```ts
-createApp({ outbox: { keep: '90d' } }) // or false: keep every row, as before
-```
-
-A cleanup job of your own for this table can go. There is no migration.
-
-**`queue.add` with `bullmq()` throws while Redis is away**, after 2 seconds (`bullmq({ timeout })`), where it used to wait. Inside `transaction()` with an outbox table nothing changes for the caller: the job is kept and queued later.
+| You have | What changed | What to do |
+|---|---|---|
+| `@temenosjs/stripe`, and Stripe subscriptions you built yourself on the plugin's webhook | A Checkout session with `mode=subscription` no longer emits `PaymentSucceeded` or `PaymentFailed` | Move to [`subscriptions`](/guides/subscriptions), or listen to Stripe's events on [a webhook route](/guides/webhooks) of your own |
+| Tests that compare the whole data of a payment event | `PaymentSucceeded`, `PaymentFailed` and `PaymentRefunded` also carry `provider` | Add it, or compare with `toMatchObject` |
+| `@temenosjs/stripe` or `@temenosjs/razorpay` | They need `temenos` 1.13 | Update them together |
+| An outbox table (`outboxTable()`) | Delivered rows older than 7 days are deleted, starting a minute or two after the app starts. Waiting events and dead letters stay | Nothing, or before upgrading `createApp({ outbox: { keep: '90d' } })` (`false` keeps every row, as before). A cleanup job of your own can go |
+| `@temenosjs/bullmq` | `queue.add` throws after 2 seconds while Redis is away, where it used to wait. Inside `transaction()` with an outbox table the job is kept and queued later | Nothing, or `bullmq({ timeout })` in milliseconds |
+| `@temenosjs/bullmq` and `cron()` | A run that fails is tried again, 3 tries in all | Make the handler safe to repeat |
+| `@temenosjs/drizzle` | It needs `temenos` 1.13 | Update them together |
 
 ## From 1.8 to 1.9
 
