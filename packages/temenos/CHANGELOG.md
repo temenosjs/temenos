@@ -1,5 +1,48 @@
 # temenos
 
+## 1.13.0
+
+### Minor Changes
+
+- 2a0c6eb: Audit log: who changed what, when and from where, saved in the same transaction as the change (ADR-158). Add `auditTable()` to the schema and pass it to `drizzle(db, { audit: auditLog })` (Postgres, MySQL, SQLite). Then `resource(books, { audit: true })` records every create, update and delete; `insertAudited`, `updateAudited` and `deleteAudited` do it for writes in your own services (`updateVersioned(…, { audit: true })` in a table with `version()`); and `audit.record('loan.returned', { target, before, after, meta })` from `temenos` records a business action. The user, API key, tenant, request id and client address are filled in. `encrypted()` columns and every field hidden in the logs are stored as `[REDACTED]`. `audit.list()` reads the history a page at a time within the current tenant, and `audit.deleteBefore()` trims it. Database plugins can offer the same through `DatabaseProvider.audit`, checked by `auditStoreContract`.
+- 3a557f5: Feature flags from a dashboard (ADR-161): new plugins `@temenosjs/posthog` and `@temenosjs/launchdarkly` answer `flags.enabled()` and `flags.value()`; the code that declares and reads flags stays the same. `tmn add posthog` or `tmn add launchdarkly`. With no key, flags are still read from `FLAG_<NAME>` variables; when the service is down, the last known value or the declared default is used. For plugin authors: `FlagsProvider.evaluate` also gets the declared default, `envFlags()` is exported, `flagsContract` tests a provider, and the `Flags` contract is no longer experimental.
+- dd3c652: A job dashboard: see, retry and cancel jobs, crons and failed messages in the browser (ADR-160).
+  
+  - New plugin `@temenosjs/jobs-dashboard`: `tmn add jobs-dashboard`, then open `/admin/jobs`: an overview, lists with search, columns and bulk actions, a board, crons in words, a page for each job, quick actions with Ctrl K, light and dark, on a phone too. Apps need no frontend build. It is closed until you say who may open it, with `password` or `allow`. Payloads are redacted like the logs.
+  - New in `temenos`: `background`, the functions the dashboard is built on (`jobs`, `list`, `get`, `retry`, `remove`, `runCron`, `messages`, `retryMessage`, `discardMessage`), for an admin page or script of your own.
+  - **`@temenosjs/bullmq`: a cron run that throws is now retried** (3 tries), as the guide always said and as pg-boss does. Finished cron runs no longer pile up in Redis: the last 20 finished and 1000 failed runs of each cron are kept, those started by hand too.
+  - Jobs run from memory: the last 100 that failed for good are kept and counted in `temenos_jobs_failed`.
+  - Queue and database plugins can offer `QueueProvider.inspect` and `OutboxStore.deadLetters`; both are optional, and the official plugins that can do so have them.
+- c611d13: Notifications: one `notify(user, LoanDue, data)` shows it in the app, emails it, texts it and pushes it to the person's devices, following what each person chose (ADR-159).
+  
+  - `defineNotification()` says what it is and where it goes; `notifications({ types, users })` turns it on and adds the routes for a bell icon, a live stream, a settings page and push devices.
+  - `notify(..., { key })` sends it once per person, however often the code runs. Inside `transaction()` it is dropped on a rollback. Each email, text and push is retried on its own.
+  - `@temenosjs/drizzle`: `notificationTables()` for the schema and `drizzle(db, { notifications: schema })`, for Postgres, MySQL and SQLite. Needs a migration when you use it.
+  - New plugins: `@temenosjs/web-push` (browsers; no account) and `@temenosjs/fcm` (iOS, Android and browsers through Firebase), behind a new `Push` contract.
+  - Tests: `t.push.sent`.
+- 5fd9193: Outgoing webhooks (ADR-157): let your customers receive your app's events at their own address.
+  
+  - New plugin `@temenosjs/webhooks` (`tmn add webhooks`, on Postgres, MySQL and SQLite): `webhooks({ store, events: [LoanCreated] })` sends every `emit` of a listed event to the endpoints of the tenant it happened in. Deliveries are signed as Standard Webhooks, retried ten times over about three days, kept in a log, and never sent to an address inside your network. `webhookRoutes()` lets customers manage endpoints, rotate secrets, read the log and resend.
+  - New in `temenos`: `currentEvent()` answers `{ id }` in a listener, the same id when the listener is retried, so it can do its work once.
+- 08d73dd: Requests no longer hang while Redis is down, and the outbox cleans up after itself (ADR-155).
+  
+  - `@temenosjs/bullmq`: `queue.add` waits up to `timeout` (new option, default 2000 ms) for Redis and then throws, instead of holding the request until Redis is back. A job refused this way is not sent later, so trying again adds it once. The plugin opens one more Redis connection per instance.
+  - `transaction()` waits a second at most for the jobs added inside it to reach the queue, whatever the queue plugin. They are in the outbox, which hands them over once the queue answers.
+  - **Delivered rows are now deleted from the outbox table after 7 days.** Set `createApp({ outbox: { keep: '30d' } })` for another time, or `keep: false` to keep every row as before. Events still waiting and dead letters are never deleted. Needs the new version of the database plugin too; no migration.
+- b8d9ba2: Subscriptions on Stripe and Razorpay, and both in one app (ADR-156).
+  
+  - `definePlans()` declares plans in code, with a price per currency, a period and a trial; the plugin makes them at the provider on first use. `subscriptions.start/get/change/cancel/uncancel/manage` runs them on the provider's hosted pages, where the card is saved. The webhook emits `SubscriptionChanged` (the whole subscription, with `access`), `SubscriptionPaid` and `SubscriptionPaymentFailed`. Add the subscription events to the webhook in the provider's dashboard.
+  - An app can install `stripe()` and `razorpay()` together: each `payments.*` and `subscriptions.*` call names one with `provider`, `tmn add` gives the second its own webhook address, and payment events now carry `provider`.
+  - `@temenosjs/stripe` no longer emits `PaymentSucceeded` or `PaymentFailed` for a Stripe Checkout that starts a subscription.
+
+### Patch Changes
+
+- 251ea14: A user dashboard for apps with Better Auth, served by the app itself (ADR-162).
+  
+  `betterAuth(auth, { dashboard: true })` serves a page at `/admin/users` to search, edit, ban, sign out and delete users, change roles, see sessions, sign-in methods and organizations, and show your own data about a user. The list has table, board and list views, filters, columns you can move, resize and hide, CSV export, actions on several users and undo. It is built from your Better Auth config: your additional fields, sign-in methods and plugins appear on their own. `tmn better-auth admin <email> [--create]` makes the first administrator. See the [user dashboard guide](https://temenosjs.github.io/temenos/guides/user-dashboard).
+  
+  Off unless you switch it on: an app that does not set `dashboard` behaves as before.
+
 ## 1.12.0
 
 ### Minor Changes

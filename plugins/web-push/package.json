@@ -1,6 +1,6 @@
 {
   "name": "@temenosjs/web-push",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Web push for Temenos notifications: encrypted messages to browsers, no SDK",
   "keywords": [
     "temenos",
