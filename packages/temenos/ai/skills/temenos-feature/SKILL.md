@@ -21,6 +21,7 @@ description: Add or change a feature in an existing Temenos app (Bun + Elysia) t
 | A reaction to something another module does | `on(Event, …)` in the reacting module's service |
 | Delayed or scheduled work | `job(...)` + `queue.add` / `cron(...)` in the service |
 | A third-party service (mail, SMS, storage, cache, queue) | `tmn add <plugin>`; use `mail`/`sms`/… from `temenos` |
+| "Who changed this?", a change history | `auditTable()` + `resource(table, { audit: true })` or `updateAudited()`; `audit.record()` for a business step |
 | Reusable across apps | a plugin (see the `temenos-plugin` skill) |
 
 ## 3. Implement in this order

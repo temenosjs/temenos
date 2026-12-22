@@ -1,11 +1,16 @@
-import { afterEach, describe, expect, it } from 'bun:test'
+import { afterAll, afterEach, describe, expect, it } from 'bun:test'
 import { readFile } from 'node:fs/promises'
 import { networkInterfaces } from 'node:os'
 import { join } from 'node:path'
 import { type Dashboard, startDashboard } from '../src/dashboard'
 import { app, SECRET } from './helpers'
 
+const nodeEnv = process.env.NODE_ENV ?? 'test'
 process.env.NODE_ENV = 'development'
+// every test file runs in one process, so the next one must not inherit this
+afterAll(() => {
+  process.env.NODE_ENV = nodeEnv
+})
 
 // biome-ignore lint/suspicious/noExplicitAny: tests read arbitrary JSON
 type Json = any

@@ -357,6 +357,7 @@ See [Health and metrics](/guides/operations).
 |---|---|
 | Accept a payment | [Payments](/guides/payments) |
 | List with pagination, filters and search | [Lists](/guides/lists) |
+| Keep a history of who changed what | [Audit log](/guides/audit-log) |
 | Soft delete | [Columns](/guides/columns) and [`resource()`](/guides/resource) |
 | Remind a member before a due date, and cancel it on return | [Background jobs](/guides/jobs) |
 | Rotate an encryption key | [Hashing and encryption](/guides/crypto) |

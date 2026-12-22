@@ -148,7 +148,28 @@ it('lists for a logged-in user and has no write routes', async () => {
 })
 `
 
-async function library(operations = false) {
+// with `audit: true` the ejected writes must still be recorded, hidden columns included
+const AUDITED = BEHAVIOUR.replace(
+  'import { app }',
+  "import { audit, runWithContext } from 'temenos'\nimport { app }",
+).concat(`
+it('records every write in the audit log', async () => {
+  const made = await mine().loans.post({ title: 'Persuasion' })
+  const id = (made.data as any).id
+  await mine().loans({ id }).patch({ title: 'Persuasion II', version: 1 })
+  await admin().loans({ id }).delete()
+  const { data } = await runWithContext(app, () => audit.list({ target: { type: 'loans', id } }))
+  expect(data.map((e) => [e.action, e.actorId])).toEqual([
+    ['loans.deleted', 'boss'],
+    ['loans.updated', 'u1'],
+    ['loans.created', 'u1'],
+  ])
+  expect(data[1]?.changes).toEqual({ title: { from: 'Persuasion', to: 'Persuasion II' } })
+  expect(Object.keys(data[0]?.changes ?? {})).toEqual(['deletedAt'])
+})
+`)
+
+async function library(operations = false, audited = false) {
   const dir = await scaffold(`eject-${stamp}-${++counter}`, ['--auth', 'none', '--queue', 'none'])
   const name = `tmn_eject_${stamp}_${counter}`
   created.push(name)
@@ -166,9 +187,27 @@ async function library(operations = false) {
           "delete: 'admin' }",
           "delete: 'admin' },\n  operations: ['list', 'view']",
         ).replace('.post(', '.get(')
-      : ROUTES,
+      : audited
+        ? ROUTES.replace("hide: ['secret'],", "hide: ['secret'],\n  audit: true,")
+        : ROUTES,
   )
-  await write(dir, 'src/modules/loans/loans.test.ts', operations ? READ_ONLY : BEHAVIOUR)
+  await write(
+    dir,
+    'src/modules/loans/loans.test.ts',
+    operations ? READ_ONLY : audited ? AUDITED : BEHAVIOUR,
+  )
+  if (audited) {
+    const schema = await read(dir, 'src/database/schema.ts')
+    await write(
+      dir,
+      'src/database/schema.ts',
+      `import { auditTable } from '@temenosjs/drizzle'\n${schema}\nexport const auditLog = auditTable()\n`,
+    )
+    const main = await read(dir, 'src/app.ts')
+    const wired = main.replace('drizzle(db)', 'drizzle(db, { audit: auditLog })')
+    expect(wired).not.toBe(main)
+    await write(dir, 'src/app.ts', `import { auditLog } from './database/schema'\n${wired}`)
+  }
   await run(dir, 'db', 'generate')
   await run(dir, 'db', 'migrate')
   return dir
@@ -206,6 +245,18 @@ describe.skipIf(!databaseReachable)('tmn eject <module> (real Postgres)', () => 
     expect(checked.text.trim()).toBe('')
     // nothing in the module rules is broken by the rewrite
     expect((await run(dir, 'doctor', '--static')).ok).toBe(true)
+  }, 180_000)
+
+  it('keeps the audit log of an audited resource', async () => {
+    const dir = await library(false, true)
+    expect(await run(dir, 'test')).toMatchObject({ ok: true })
+    expect(await run(dir, 'eject', 'loans', '--yes')).toMatchObject({ ok: true })
+    const service = await read(dir, 'src/modules/loans/loans.service.ts')
+    expect(service).toContain('insertAudited(loans')
+    expect(service).toContain('deleteAudited(loans')
+    expect(service).toContain("{ audit: true, hide: ['secret'] }")
+    expect(await run(dir, 'test')).toMatchObject({ ok: true })
+    expect((await typecheck(dir)).text.trim()).toBe('')
   }, 180_000)
 
   it('writes only the operations the resource had', async () => {

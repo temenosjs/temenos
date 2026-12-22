@@ -237,3 +237,36 @@ export function currentRequest(): CurrentRequest | null {
   if (address && !('ip' in address)) address.ip = address.read()
   return { id: ctx.requestId, ip: address?.ip ?? null }
 }
+
+/** What `currentEvent()` answers. */
+export interface CurrentEvent {
+  /**
+   * The id of this one `emit`: the same when the listener is retried, runs again after a crash, or
+   * runs on another instance. Store it with what the listener writes to do the work once.
+   */
+  readonly id: string
+}
+
+/** The event a listener is handling, by the listener's own context. */
+const events = new WeakMap<RequestContext, CurrentEvent>()
+
+/** Notes which event the work in this context handles. */
+export function noteEvent(ctx: RequestContext, event: CurrentEvent): void {
+  events.set(rootContext(ctx), { id: event.id })
+}
+
+/**
+ * The event the current listener (`on`) is handling, or `null` anywhere else. Delivery is at least
+ * once, so a listener can run twice for one event; its `id` tells the second run from a new event.
+ *
+ * @example
+ * import { currentEvent, on } from 'temenos'
+ *
+ * export const loanListeners = on(LoanCreated, async function chargeDeposit({ loanId }) {
+ *   await deposits.charge(loanId, { idempotencyKey: currentEvent()?.id })
+ * })
+ */
+export function currentEvent(): CurrentEvent | null {
+  const ctx = storage.getStore()
+  return (ctx && events.get(rootContext(ctx))) ?? null
+}

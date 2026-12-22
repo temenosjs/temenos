@@ -42,6 +42,7 @@ The table drives everything else:
 | `filter`, `sort`, `search`, `range` | What a client may ask for, exactly as `listQuery()` takes them |
 | `input` | Replaces the create/update schemas derived from the table |
 | `operations` | Which of the five to generate |
+| `audit` | `true` writes an [audit entry](audit-log.md) for every create, update and delete, in the same transaction |
 | `prefix`, `tag` | URL prefix and OpenAPI tag |
 
 ## `access`

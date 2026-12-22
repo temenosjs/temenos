@@ -47,12 +47,13 @@ the code stays plain TypeScript and Elysia stays visible underneath.
 | App | `createApp`, `env` (`defineEnv`) |
 | HTTP | `routes`, `t` (Elysia's `t` + extras); `verifyWebhook` (the `webhook` route option); `resource` (from `@temenosjs/drizzle`) |
 | Errors | `errors`, `HttpException`, all built-in exceptions, `HttpStatus` |
-| Events | `event`, `emit`, `on`; `outboxTable` (from `@temenosjs/drizzle`) |
+| Events | `event`, `emit`, `on`, `currentEvent` (`{ id }` in a listener, the same on a retry, or `null`) and the type `CurrentEvent` (ADR-157); `outboxTable` (from `@temenosjs/drizzle`) |
 | Jobs | `job`, `queue` (`add`, `cancel`), `cron` |
 | Mail | `mail` (`send`, `queue`), `mailTemplate`, `renderMail` (ADR-150) |
 | SMS | `sms` (`send`, `queue`) |
 | Files | `storage` (`put`, `keep`, `get`, `delete`, `signedUrl`, `presignUpload`); `filesTable` (from `@temenosjs/drizzle`) |
 | Data | `database`, `transaction`; `listQuery` (from `temenos/schemas`); `fromTable`, `paginate`, `resource` (from `@temenosjs/drizzle`) |
+| Audit log | `audit` (`record`, `list`, `deleteBefore`); `auditTable`, `insertAudited`, `updateAudited`, `deleteAudited`, `resource({ audit })` (from `@temenosjs/drizzle`) (ADR-158) |
 | Background | `event`, `emit`, `on`, `job`, `cron`, `queue` |
 | Search | `defineIndex`, `search` (`query`, `upsert`, `remove`), `indexOn`, `removeOn` |
 | Realtime | `defineChannel`, `realtime` (`publish`, `stream`, `join`, `leave`, `online`): Server-Sent Events to browsers; WebSocket routes are `.ws()` on a `routes()` module with the route rules, `channels`, `presence` and `messageLimit` options and the type `MessageLimitOptions` (ADR-126); rooms, presence, `skipSender`, socket catch-up, `memoryPresence` for providers, `temenos/client` (`connectSocket`) for browsers and `t.socket()` in tests (ADR-136); the `resync` event and frame after a gap too long to replay, `onResync` on the client, and the channel name `resync` reserved (ADR-140); a publish stays in the current tenant unless `to.tenantId` or `to.allTenants` (ADR-148) |
@@ -370,6 +371,8 @@ export const db = database(drizzle({ client: new SQL(env.DATABASE_URL), schema }
   `version()` (optimistic locking), `money()`, `encrypted()`, `audited(table)`.
 - `updateVersioned(table, row, changes)` → `409 STALE_VERSION` on concurrent change (from
   `@temenosjs/drizzle/columns`; resolves the app's database with `provider(Database)`).
+- Audit log (ADR-158): `drizzle(db, { audit: auditTable() })`; `audit.record()` and the `*Audited()` writes add an entry
+  (actor, API key, tenant, request id, ip, changed fields) in the change's own transaction. Plain writes are not recorded.
 - `notDeleted(table)` filters a hand-written query of a `softDelete()` table; `resource()` and
   `paginate()` filter on their own.
 - `paginate(table, query, { where, filter, sort, search, range })` (from `@temenosjs/drizzle`) applies
@@ -509,6 +512,11 @@ confirm route. `files` table records metadata; scheduled orphan cleanup. 413/415
   option checks the signature on the raw body, then the timestamp window, then replay. Providers:
   `stripe`, `github`, `razorpay`, `standard` (Standard Webhooks / Svix / Resend). `401` with
   `INVALID_SIGNATURE`, `WEBHOOK_EXPIRED` or `WEBHOOK_REPLAYED`; implies public and `csrf: false`.
+- Outgoing webhooks (`@temenosjs/webhooks`, ADR-157): `webhooks({ store, events })` sends every `emit` of a
+  listed event to the endpoints of its tenant (or `webhookEvent({ owner })`), signed as Standard
+  Webhooks, from a delivery table that is also the queue and the log: ten tries in three days, endpoints
+  switched off after five days of failure. Public `https` addresses only, connected by the checked IP.
+  `webhookRoutes()` is the opt-in self-service API.
 - Body size limit (413, from `Content-Length` before the body is read), request timeout (408),
   idempotency keys.
 
@@ -693,7 +701,7 @@ Rules for the kit:
 ## 25. Later (only when needed)
 
 Multi-tenancy, WebSockets helpers, API versioning, GraphQL plugin, microservice transports,
-CQRS package, OpenTelemetry, feature flags, secrets-vault env providers, outgoing webhooks,
+CQRS package, OpenTelemetry, feature flags, secrets-vault env providers,
 cursor pagination, i18n of error messages, admin/ops dashboard, DPDP data export/deletion helpers,
 custom names for Temenos (project brand + company distributions — deferred, see ADR-001).
 

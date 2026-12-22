@@ -7,6 +7,16 @@
 import type { AnyElysia } from 'elysia';
 
 // @public
+export function auditStoreContract(name: string, setup: () => Promise<AuditStoreHarness> | AuditStoreHarness): void;
+
+// @public
+export interface AuditStoreHarness {
+    // Warning: (ae-forgotten-export) The symbol "AuditStore" needs to be exported by the entry point index.d.ts
+    readonly store: AuditStore;
+    transaction(fn: (tx: unknown) => Promise<void>, rollback: boolean): Promise<void>;
+}
+
+// @public
 export function brokerContract(name: string, setup: () => Promise<BrokerHarness> | BrokerHarness): void;
 
 // Warning: (ae-forgotten-export) The symbol "BrokerProvider" needs to be exported by the entry point index.d.ts
