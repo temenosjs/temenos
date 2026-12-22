@@ -73,7 +73,7 @@ Verdicts:
 | `Sms`, `SmsProvider` | keep | 2 provider packages and a contract suite |
 | `Storage`, `StorageProvider` | keep | 3 provider packages, the local disk store and a contract suite |
 | `Tracing`, `TracingProvider`, `TraceSpan`, `SpanOptions`, `SpanKind`, `SpanAttributes` | keep | OpenTelemetry. Microservices should extend this contract rather than add a second `Tracer` contract (§9) |
-| `Flags`, `FlagsProvider`, `FlagContext`, `FlagValue` | experimental | No provider package exists, only `memoryFlags()`. The provider shape is unproven until one does |
+| `Flags`, `FlagsProvider`, `FlagContext`, `FlagValue` | keep (was experimental until 1.13) | Two provider packages ship since ADR-161 (`@temenosjs/posthog`, `@temenosjs/launchdarkly`); `evaluate` gained the declared default as third argument |
 | `Realtime`, `RealtimeProvider`, `RealtimeMessage` | experimental | No provider package exists. The multi-instance fan-out (Redis or Postgres) has not been built against it |
 
 ## 2. `temenos/schemas`
@@ -150,7 +150,7 @@ appears in `api/*.api.md`.
 4. **A plugin declares `temenos: '^1.0'`**, and its peer range follows. `tmn doctor` reads the
    peer range (PR 12).
 5. **Experimental contracts** (`Flags`, `Realtime`) are exempt until a provider package ships and
-   they are marked stable in a minor.
+   they are marked stable in a minor (`Flags`: done, ADR-161).
 6. **Return types that are Elysia generics** (`createApp`, `routes`, `job`, `cron`, `on`,
    `indexOn`, `removeOn`) change when Elysia's own types change. A report diff that comes only from
    an Elysia upgrade is acknowledged with `api:update` and needs no ADR.

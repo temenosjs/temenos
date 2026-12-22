@@ -16,7 +16,7 @@ const SUMMARY =
   'auth and an AI kit, with less code. Each page below is a section of llms-full.txt, which holds ' +
   'the guides with their tested code examples.'
 
-const INCLUDE = /^```(\w*) include=(\S+?)(?:#(\S+))?\n```$/gm
+const INCLUDE = /^( *)```(\w*) include=(\S+?)(?:#(\S+))?\n\1```$/gm
 
 /** The text of one region of a snippet file (or the whole file), without region markers, dedented. */
 export function region(file: string, source: string, name: string | undefined): string {
@@ -39,7 +39,13 @@ export async function inlineIncludes(page: string, docsDir: string): Promise<str
   const found = [...page.matchAll(INCLUDE)]
   let out = page
   for (const m of found) {
-    const [block, lang, path, name] = m as unknown as [string, string, string, string | undefined]
+    const [block, indent, lang, path, name] = m as unknown as [
+      string,
+      string,
+      string,
+      string,
+      string | undefined,
+    ]
     const file = resolve(root, path)
     if (relative(root, file).split(sep)[0] === '..')
       throw new Error(`${path}: include points outside the docs folder`)
@@ -49,8 +55,10 @@ export async function inlineIncludes(page: string, docsDir: string): Promise<str
     } catch {
       throw new Error(`${path}: include file not found`)
     }
+    // a block inside a list item keeps the item's indentation
+    const code = `\`\`\`${lang}\n${region(path, source, name)}\n\`\`\``.replace(/^(?=.)/gm, indent)
     // a function, so `$&` or `$1` in the code is not read as a replacement pattern
-    out = out.replace(block, () => `\`\`\`${lang}\n${region(path, source, name)}\n\`\`\``)
+    out = out.replace(block, () => code)
   }
   return out
 }
