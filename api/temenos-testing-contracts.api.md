@@ -37,6 +37,11 @@ export type ContractSetup<Provider> = () => Promise<ContractHarness<Provider>> |
 // @public
 export function errorTrackerContract(name: string, setup: ContractSetup<ErrorTrackerProvider>): void;
 
+// Warning: (ae-forgotten-export) The symbol "FlagsProvider" needs to be exported by the entry point index.d.ts
+//
+// @public
+export function flagsContract(name: string, setup: ContractSetup<FlagsProvider>): void;
+
 // Warning: (ae-forgotten-export) The symbol "MailProvider" needs to be exported by the entry point index.d.ts
 //
 // @public
@@ -117,7 +122,7 @@ export function storageContract(name: string, setup: ContractSetup<StorageProvid
 // Warnings were encountered during analysis:
 //
 // dist/testing/contracts/index.d.ts:20:5 - (ae-forgotten-export) The symbol "ImplementationOf" needs to be exported by the entry point index.d.ts
-// dist/testing/contracts/index.d.ts:95:5 - (ae-forgotten-export) The symbol "PushDevice" needs to be exported by the entry point index.d.ts
+// dist/testing/contracts/index.d.ts:109:5 - (ae-forgotten-export) The symbol "PushDevice" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

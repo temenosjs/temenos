@@ -44,7 +44,7 @@ Read the generated `src/index.ts` and the types of `definePlugin` in `node_modul
 - Provider plugins: run the shared contract suite for the contract you provide, e.g.
   `smsContract('my-sms', async () => startProvider(mySms(options), Sms))` from
   `temenos/testing/contracts` (also `cacheContract`, `mailContract`, `storageContract`,
-  `queueContract`, `errorTrackerContract`), with a recorded or fake HTTP layer — never call real
+  `queueContract`, `errorTrackerContract`, `flagsContract`), with a recorded or fake HTTP layer — never call real
   paid APIs in tests without the user's say-so.
 - `tmn plugin check` must pass (package.json keyword and peer dependencies, the `temenos` range, the four files, secrets marked).
 - A command for the user's terminal: `commands: [defineCommand({ name, summary, flags, run(ctx) })]` with `defineCommand` and `CliError` from `temenos/cli`; it runs as `tmn <plugin name> <command>` (it cannot prompt: use flags).
