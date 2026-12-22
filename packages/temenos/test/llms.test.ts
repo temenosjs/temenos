@@ -51,6 +51,13 @@ describe('inlineIncludes', () => {
     )
   })
 
+  it('an include inside a list item keeps the indentation of the item', async () => {
+    const plain = await inlineIncludes('```ts include=snippets/a/x.ts#one\n```', dir)
+    expect(
+      await inlineIncludes('1. Add it:\n\n   ```ts include=snippets/a/x.ts#one\n   ```\n', dir),
+    ).toBe(`1. Add it:\n\n${plain.replace(/^(?=.)/gm, '   ')}\n`)
+  })
+
   it('a whole-file include, and a region among several, work', async () => {
     const dir = await docs({}, SNIPPET)
     expect(await inlineIncludes('```ts include=snippets/a/x.ts#two\n```', dir)).toBe(
