@@ -23,3 +23,6 @@ docs/.vitepress/dist/
 docs/.vitepress/cache/
 tools/typedoc/entries/
 .neon-throwaway.json
+
+# the ⌘K search index, written by docs/scripts/generate.ts
+docs/public/search-index.json

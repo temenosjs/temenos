@@ -15,7 +15,9 @@ import { defaultCode } from '../../packages/temenos/src/errors/http-exception'
 import { REASON_PHRASES } from '../../packages/temenos/src/errors/http-status'
 import { CONTRACTS, monogram } from '../.vitepress/theme/contracts'
 import { tileHtml } from '../.vitepress/theme/logos'
+import { layoutApiPage } from './api-layout'
 import { changelogMarkdown, type Pending } from './changelog'
+import { writeSearchIndex } from './search-index'
 
 const root = join(import.meta.dir, '..', '..')
 const docs = join(root, 'docs')
@@ -188,7 +190,10 @@ async function finishApiPages(api: string) {
       )
       // members are separated by their headings; drop TypeDoc's rules between them
       .replace(/^\*\*\*\n\n/gm, '')
-    await writeFile(path, `---\npageClass: api-page\neditLink: false\n---\n\n${text}`)
+    // field rows, and the signature and examples in a code column beside the text
+    const { body, split } = layoutApiPage(text)
+    const front = split ? 'pageClass: api-page api-split-page\naside: false' : 'pageClass: api-page'
+    await writeFile(path, `---\n${front}\neditLink: false\n---\n\n${body}`)
   }
 }
 
@@ -714,4 +719,6 @@ await Promise.all([
   changelogPage(),
   mcpPage(),
 ])
-console.log('reference pages written to docs/reference')
+// the ⌘K search reads every page above, so it is written last
+const searchEntries = await writeSearchIndex(docs)
+console.log(`reference pages written to docs/reference, ${searchEntries} search entries`)

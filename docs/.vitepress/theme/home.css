@@ -70,7 +70,7 @@
 }
 .home-hero h1 {
   margin: 24px 0 0;
-  font-size: clamp(36px, 3.9vw, 54px);
+  font-size: clamp(30px, 3.1vw, 44px);
   font-weight: 700;
   line-height: 1.08;
   letter-spacing: -0.03em;
@@ -81,9 +81,9 @@
 }
 .home-lead {
   max-width: 540px;
-  margin: 24px 0 32px;
+  margin: 20px 0 28px;
   color: var(--home-muted);
-  font-size: 18px;
+  font-size: 16px;
   line-height: 1.65;
 }
 .home-start {
@@ -99,12 +99,12 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 44px;
-  padding: 0 18px;
+  min-height: 40px;
+  padding: 0 16px;
   border: 1px solid var(--home-edge);
   border-radius: 8px;
   background: var(--t-bg);
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 600;
   transition:
     border-color 0.15s,
@@ -250,7 +250,7 @@
 .home-band h2 {
   max-width: 760px;
   margin: 0;
-  font-size: clamp(26px, 2.6vw, 34px);
+  font-size: clamp(22px, 2.1vw, 28px);
   font-weight: 700;
   line-height: 1.15;
   letter-spacing: -0.025em;
@@ -258,9 +258,9 @@
 }
 .home-sub {
   max-width: 640px;
-  margin-top: 14px;
+  margin-top: 12px;
   color: var(--home-muted);
-  font-size: 17px;
+  font-size: 15px;
   line-height: 1.6;
 }
 .home-sub code {
@@ -279,7 +279,7 @@
 .home-page .eyebrow {
   margin: 0 0 10px;
   color: var(--t-accent);
-  font-size: 13.5px;
+  font-size: 12.5px;
   font-weight: 600;
 }
 
@@ -326,7 +326,7 @@
 }
 .home-path h3 {
   margin: 12px 0 8px;
-  font-size: 17px;
+  font-size: 15.5px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -339,7 +339,7 @@
 }
 .home-path .go {
   color: var(--t-accent);
-  font-size: 13.5px;
+  font-size: 12.5px;
   font-weight: 600;
 }
 .home-path .go::after {
@@ -493,7 +493,7 @@
 }
 .home-cards h3 {
   margin: 14px 0 8px;
-  font-size: 17px;
+  font-size: 15.5px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -571,9 +571,9 @@
   padding: 56px;
 }
 .home-band p {
-  margin: 14px 0 24px;
+  margin: 12px 0 22px;
   color: var(--home-muted);
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1.65;
 }
 .home-band .home-start {
@@ -632,16 +632,16 @@
 @media (max-width: 639px) {
   .home-hero h1 {
     margin-top: 20px;
-    font-size: 32px;
+    font-size: 28px;
     letter-spacing: -0.025em;
   }
   .home-lead {
-    margin: 16px auto 24px;
-    font-size: 15px;
+    margin: 14px auto 22px;
+    font-size: 14.5px;
   }
   .home-section h2,
   .home-band h2 {
-    font-size: 24px;
+    font-size: 21px;
   }
   .home-sub,
   .home-band p {
@@ -660,9 +660,9 @@
     padding: 20px;
   }
   .home-button {
-    min-height: 44px;
-    padding: 0 18px;
-    font-size: 14px;
+    min-height: 40px;
+    padding: 0 14px;
+    font-size: 13.5px;
   }
   .home-code .vp-code-group div[class*="language-"] pre {
     min-height: 0;

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 // `scope`: only the tables inside this selector (default: every table of the page)
 const props = withDefaults(defineProps<{ label: string; scope?: string }>(), { scope: '.vp-doc' })
@@ -22,6 +22,17 @@ watch(query, (value) => {
   }
   matches.value = value.trim() ? shown : null
 })
+
+// `?q=REDIS_URL` opens the page filtered: the search links to a row this way
+const fromUrl = () => {
+  const q = new URLSearchParams(window.location.search).get('q')
+  if (q) query.value = q
+}
+onMounted(() => {
+  fromUrl()
+  window.addEventListener('temenos:navigated', fromUrl)
+})
+onBeforeUnmount(() => window.removeEventListener('temenos:navigated', fromUrl))
 </script>
 
 <template>

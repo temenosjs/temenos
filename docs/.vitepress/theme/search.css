@@ -1,0 +1,339 @@
+/* The ⌘K search (SearchBox.vue): a button in the top bar and a dialog over the page. */
+
+.t-search-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  margin-left: 12px;
+  padding: 0 5px 0 10px;
+  border: 1px solid var(--t-border);
+  border-radius: 8px;
+  background: var(--t-bg);
+  color: var(--t-muted);
+  font-size: 13px;
+  transition: border-color 0.15s;
+}
+.t-search-button:hover {
+  border-color: var(--t-muted);
+}
+.t-search-button .t-icon {
+  width: 15px;
+  height: 15px;
+}
+.t-search-button .label {
+  min-width: 140px;
+  text-align: left;
+  line-height: 1;
+}
+.t-search-button .keys {
+  display: inline-flex;
+  gap: 3px;
+}
+.t-search-button kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--t-border);
+  border-radius: 4px;
+  background: var(--t-panel);
+  color: var(--t-muted);
+  font-family: var(--vp-font-family-base);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+}
+.t-search-foot kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--t-border);
+  border-radius: 5px;
+  background: var(--t-panel);
+  color: var(--t-muted);
+  font-family: var(--vp-font-family-base);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.VPNavBar .content-body .t-search-button {
+  order: 2;
+}
+@media (max-width: 1099px) {
+  .t-search-button .label {
+    min-width: 0;
+  }
+  .t-search-button {
+    padding-right: 12px;
+  }
+  .t-search-button .keys {
+    display: none;
+  }
+}
+/* a phone: an icon beside the menu button */
+@media (max-width: 767px) {
+  .t-search-button {
+    width: 40px;
+    height: 40px;
+    margin: 0;
+    padding: 0;
+    justify-content: center;
+    border: 0;
+    color: var(--t-text);
+  }
+  .t-search-button .label {
+    display: none;
+  }
+  .t-search-button .t-icon {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+.t-search-open body {
+  overflow: hidden;
+}
+.t-search {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  justify-content: center;
+  padding: 10vh 16px 16px;
+}
+.t-search-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgb(14 17 22 / 0.45);
+}
+.t-search-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 680px;
+  max-height: min(640px, 80vh);
+  overflow: hidden;
+  border: 1px solid var(--t-border);
+  border-radius: 12px;
+  background: var(--t-bg);
+  box-shadow: 0 24px 48px -24px rgb(14 17 22 / 0.45);
+}
+.t-search-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px 0 16px;
+  border-bottom: 1px solid var(--t-border);
+  color: var(--t-muted);
+}
+.t-search-field:focus-within {
+  border-bottom-color: var(--t-accent);
+}
+.t-search-field > .t-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.t-search-field input {
+  flex: 1;
+  min-width: 0;
+  height: 50px;
+  border: 0;
+  background: none;
+  color: var(--t-text);
+  font-size: 15px;
+  outline: none;
+}
+.t-search-field input::-webkit-search-cancel-button {
+  display: none;
+}
+.t-search-close {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  color: var(--t-muted);
+}
+.t-search-close:hover {
+  background: var(--t-panel);
+  color: var(--t-text);
+}
+
+.t-search-scopes {
+  display: flex;
+  gap: 4px;
+  padding: 8px 12px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--t-border);
+  scrollbar-width: none;
+}
+.t-search-scopes button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  color: var(--t-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.t-search-scopes button:hover {
+  color: var(--t-text);
+}
+.t-search-scopes button[aria-selected="true"] {
+  background: var(--t-accent-bg);
+  color: var(--t-accent);
+}
+.t-search-scopes .count {
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+
+.t-search-results {
+  flex: 1;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  list-style: none;
+  overscroll-behavior: contain;
+}
+.t-search-results li[role="option"] a {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 10px;
+  border-radius: 8px;
+  color: var(--t-text);
+}
+.t-search-results li[aria-selected="true"] a {
+  background: var(--t-panel);
+}
+.t-search-results .badge {
+  flex: none;
+  width: 72px;
+  margin-top: 1px;
+  padding: 1px 0;
+  border-radius: 5px;
+  background: var(--t-panel);
+  color: var(--t-muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+}
+.t-search-results li[aria-selected="true"] .badge {
+  background: var(--t-bg);
+}
+.t-search-results .badge[data-kind="Guide"],
+.t-search-results .badge[data-kind="Example"] {
+  color: var(--t-accent);
+}
+.t-search-results .badge[data-kind="API"] {
+  color: hsl(262 60% 52%);
+}
+.t-search-results .badge[data-kind="Plugin"] {
+  color: hsl(158 60% 32%);
+}
+.t-search-results .badge[data-kind="CLI"] {
+  color: hsl(32 80% 38%);
+}
+.dark .t-search-results .badge[data-kind="API"] {
+  color: hsl(262 80% 76%);
+}
+.dark .t-search-results .badge[data-kind="Plugin"] {
+  color: hsl(158 60% 60%);
+}
+.dark .t-search-results .badge[data-kind="CLI"] {
+  color: hsl(32 85% 64%);
+}
+.t-search-results .main {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.t-search-results .title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.t-search-results .title mark {
+  background: none;
+  color: var(--t-accent);
+}
+.t-search-results .parent {
+  color: var(--t-muted);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.t-search-results .text {
+  overflow: hidden;
+  color: var(--t-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.t-search-results .enter {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+  color: var(--t-muted);
+}
+.t-search-note {
+  padding: 8px 10px 4px;
+  color: var(--t-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.t-search-empty {
+  padding: 28px 16px;
+  color: var(--t-muted);
+  font-size: 14px;
+  text-align: center;
+}
+.t-search-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--t-border);
+  background: var(--t-panel);
+  color: var(--t-muted);
+  font-size: 12px;
+}
+.t-search-foot kbd {
+  margin-right: 3px;
+  background: var(--t-bg);
+}
+@media (max-width: 639px) {
+  .t-search {
+    padding: 0;
+  }
+  .t-search-panel {
+    max-width: none;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+  .t-search-foot {
+    display: none;
+  }
+  .t-search-results .badge {
+    width: 62px;
+  }
+}
+@media (max-width: 767px) {
+  .VPNavBar .content-body .hamburger {
+    order: 5;
+  }
+}

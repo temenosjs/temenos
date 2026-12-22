@@ -36,13 +36,13 @@ All text pairs meet WCAG AA (4.5:1). Keep it that way when adding colors.
 ## Type
 
 - One typeface: **Inter** (`@fontsource-variable/inter`) for body, UI, headings and the wordmark.
-  Body 15.5px, line-height 1.7. Headings 600-700, letter-spacing -0.01 to -0.03em. Don't add a
+  Body 14.5px, line-height 1.7 (the owner asked for smaller type on 2026-12-21). Headings 600-700, letter-spacing -0.01 to -0.03em. Don't add a
   display font.
 - Code: **JetBrains Mono** (`@fontsource-variable/jetbrains-mono`), 13px, ligatures off so code
   reads as typed.
-- Scale (desktop): home H1 up to 54px · home H2 up to 34px · page H1 32px · H2 22px · H3 17px ·
-  lead 17px (muted) · sidebar 13.5px · header links 14px · metadata 11-12px.
-- Eyebrows: 13.5px, 600, accent, sentence case. Every doc page has one over its title: the name of
+- Scale (desktop): home H1 up to 44px · home H2 up to 28px · page H1 28px · H2 20px · H3 16px ·
+  lead 15.5px (muted) · code 12.5px · sidebar 13px · header links 13.5px · metadata 11-12.5px.
+- Eyebrows: 12.5px, 600, accent, sentence case. Every doc page has one over its title: the name of
   its sidebar group ("Routes and requests"), drawn by `DocEyebrow.vue`; `eyebrow: false` in a page's
   front matter turns it off. Small uppercase labels stay only on fact labels (plugin header, API).
 
@@ -68,9 +68,9 @@ the accent. Round caps and joins on a 48 grid. Files: `docs/public/logo.svg` (li
 
 ## Layout
 
-- Header: 60px, solid page colour, one hairline. Logo left; then links
-  Docs / Reference / Plugins (accent underline on the current one) · search field (⌘K) · version
-  pill · theme toggle · GitHub.
+- Header: 56px, solid page colour, one hairline. Left: logo, version pill, then the links Docs /
+  Examples / Reference / Plugins (the current one in the text colour on a soft panel pill). Right:
+  the ⌘K search button, theme toggle, GitHub. On a phone: logo, search icon, menu.
 - Sidebar: page colour with a hairline edge. At its top, the four parts of the site (Guides,
   Examples, Reference, Plugins) with a line icon each (`SidebarLinks.vue`; the only nav on a phone).
   Group headings are plain 13.5px semibold text, not uppercase. A long guide title gets a short sidebar name in
@@ -78,8 +78,15 @@ the accent. Round caps and joins on a 48 grid. Files: `docs/public/logo.svg` (li
   the current page are open. Active item = accent bar on the guide line and accent text, no fill.
 - Docs pages: three columns — left nav (max 280px), content (max 880px), "On this page" (max
   260px). Below ~1100px the right column hides; on phones the left nav becomes a menu button.
-- Search: a rounded dialog over a dimmed backdrop; each result shows its page and heading; guides
-  rank above the generated API pages.
+- Search: our own ⌘K dialog (`SearchBox.vue`, MiniSearch), not VitePress's. One box finds guides
+  and their sections, plugins, API symbols and their parameters and properties, CLI commands, error
+  codes and environment variables. Tabs narrow it (All, Guides, API, Plugins, CLI, Errors and env;
+  Tab cycles them), each result wears a kind badge, a title that is exactly what was typed comes
+  first, and guides rank above API members. Synonyms ("login" → auth) live in
+  `theme/search-terms.ts`. The index is `docs/public/search-index.json`, written last by
+  `docs/scripts/search-index.ts` from the same markdown the site is built from, and loaded when the
+  browser is idle. An env var or error code opens its reference page filtered to its row (`?q=`,
+  read by `TableFilter.vue`). Opens with ⌘K, Ctrl K or `/`.
 - Home: max width 1320px, sections 80px apart. In order: a two-column hero on the plain page (pill linking to Philosophy, headline with its second line muted, lead, two buttons, install box, facts
   counted from the plugin catalog; on the right, one module's four files in a dark window); "Start
   here", four numbered steps (Installation, Your first API, Project structure, Build with AI); the
@@ -102,6 +109,12 @@ the accent. Round caps and joins on a 48 grid. Files: `docs/public/logo.svg` (li
   that is in neither `PLUGINS` nor `TOOLS` stops the build, so no plugin is left off the site.
 - Reference pages: CLI opens with an index of commands; long tables have a filter field; API pages
   show the kind ("Function") as a badge over a monospace name, and lists of names as a grid.
+- API pages (`docs/scripts/api-layout.ts`, after TypeDoc): every parameter and property is a field
+  row, the name (accent, monospace), its short type and "optional" on the left, what it does on the
+  right; a row with no description shows its type on the right. A page with a signature or an
+  example has two columns from 1280px: text on the left, the signature and examples in a code
+  column on the right that stays in view (`aside: false`; below 1280px the code comes first).
+  "Inherited from" and "Overrides" are one quiet line, not headings.
 
 ## Components
 

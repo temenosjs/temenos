@@ -4,7 +4,7 @@
 .plugin-page .vp-doc h1,
 .api-page .vp-doc h1 {
   font-family: var(--vp-font-family-mono);
-  font-size: clamp(24px, 4vw, 36px);
+  font-size: clamp(22px, 3vw, 28px);
   font-weight: 600;
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
@@ -233,7 +233,7 @@
 
 /* the reference hub */
 .reference-hub .vp-doc h1 {
-  font-size: clamp(28px, 3vw, 36px);
+  font-size: clamp(24px, 2.4vw, 30px);
   letter-spacing: -0.025em;
 }
 .vp-doc .hub-lead {
@@ -298,7 +298,7 @@
   font-size: inherit;
 }
 .hub-card-title {
-  font-size: 17px;
+  font-size: 15.5px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -421,7 +421,7 @@
 .api-page .vp-doc h3 {
   margin-top: 28px;
   font-family: var(--vp-font-family-mono);
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -481,4 +481,151 @@
 }
 .api-page .vp-doc :is(h1, h3, h4) + div[class*="language-"] > span.lang {
   display: none;
+}
+
+/* ---------------------------------------------------------------- API pages: fields and two columns
+   Built by docs/scripts/api-layout.ts from TypeDoc's markdown. */
+
+/* a parameter or property: name, type and "optional" on the left, what it does on the right */
+.api-field {
+  display: grid;
+  grid-template-columns: minmax(140px, 0.34fr) minmax(0, 1fr);
+  gap: 6px 28px;
+  padding: 14px 0;
+  border-top: 1px solid var(--t-border);
+}
+.vp-doc .api-field :is(h3, h4, h5, h6) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-family: var(--vp-font-family-mono);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  color: var(--t-accent);
+}
+.vp-doc .api-field-head > :not(:first-child) {
+  margin-top: 4px;
+}
+.vp-doc .api-field-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.vp-doc .api-field-meta code,
+.vp-doc .api-field-type code {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--t-muted);
+  font-size: 12px;
+}
+.vp-doc .api-field-type p {
+  margin: 0;
+  color: var(--t-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.vp-doc .api-field-optional {
+  color: var(--t-muted);
+  font-size: 11.5px;
+  font-style: italic;
+}
+.vp-doc .api-field-body {
+  min-width: 0;
+  font-size: 14px;
+}
+.vp-doc .api-field-body > :first-child {
+  margin-top: 0;
+}
+.vp-doc .api-field-body > :last-child {
+  margin-bottom: 0;
+}
+.vp-doc .api-field-body p {
+  line-height: 1.6;
+}
+.vp-doc .api-field-body div[class*="language-"] {
+  margin: 0 0 10px;
+}
+.vp-doc .api-field-body .api-source {
+  margin-top: 6px;
+}
+/* a row with nothing to say: the type is the whole right side */
+.vp-doc .api-field-plain .api-field-body .api-field-type p {
+  font-size: 13.5px;
+}
+/* a nested field list (an options object inside a parameter) sits flush in the body */
+.vp-doc .api-field-body .api-field {
+  grid-template-columns: minmax(110px, 0.3fr) minmax(0, 1fr);
+  padding: 10px 0;
+}
+.vp-doc .api-field-body :is(h4, h5, h6):not(.api-field *) {
+  margin: 14px 0 6px;
+  font-size: 13px;
+}
+/* "Inherited from X", "Overrides X": one quiet line */
+.vp-doc .api-note {
+  color: var(--t-muted);
+  font-size: 12.5px;
+  margin-right: 4px;
+}
+
+/* the code column: signature and examples beside the text, and in view while the text scrolls */
+.api-split-page .VPDoc.VPDoc .content-container {
+  max-width: 1240px !important;
+}
+.api-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 40px;
+}
+.vp-doc .api-code > :first-child {
+  margin-top: 0;
+}
+.vp-doc .api-code-label {
+  margin: 20px 0 8px;
+  color: var(--t-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+@media (min-width: 1280px) {
+  .api-split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.92fr);
+  }
+  .api-code {
+    grid-column: 2;
+    grid-row: 1;
+    position: sticky;
+    top: calc(var(--vp-nav-height) + 24px);
+    align-self: start;
+    max-height: calc(100vh - var(--vp-nav-height) - 48px);
+    overflow-y: auto;
+  }
+  .api-main {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .vp-doc .api-main > :first-child {
+    margin-top: 0;
+  }
+}
+/* below that, the code comes first, as it did before */
+@media (max-width: 1279px) {
+  .api-code {
+    order: -1;
+  }
+  .vp-doc .api-main > h2:first-child {
+    margin-top: 32px;
+  }
+}
+@media (max-width: 639px) {
+  .api-field {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

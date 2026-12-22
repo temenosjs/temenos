@@ -15,55 +15,25 @@
 .VPNavBar .divider-line {
   background-color: var(--t-border);
 }
-.VPNavBarMenuLink {
-  position: relative;
-  height: var(--vp-nav-height);
+.VPNavBarMenuLink.VPNavBarMenuLink {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  margin: 0 2px;
+  padding: 0 10px;
+  border-radius: 6px;
+  color: var(--t-muted);
+  transition:
+    color 0.15s,
+    background-color 0.15s;
 }
-/* the section you are in */
-.VPNavBarMenuLink::after {
-  content: "";
-  position: absolute;
-  right: 12px;
-  bottom: -1px;
-  left: 12px;
-  height: 2px;
-  background: var(--t-accent);
-  opacity: 0;
-  transition: opacity 0.15s;
+.VPNavBarMenuLink.VPNavBarMenuLink:hover {
+  color: var(--t-text);
 }
-.VPNavBarMenuLink.active::after {
-  opacity: 1;
-}
-.VPNavBarMenuLink:hover::after {
-  opacity: 0.4;
-}
-
-@media (min-width: 768px) {
-  .DocSearch-Button {
-    width: 230px;
-    height: 36px;
-    justify-content: flex-start;
-    margin: 0;
-    padding: 0 8px 0 12px;
-    border: 1px solid var(--t-border);
-    border-radius: 8px;
-    background: var(--t-bg);
-  }
-  .DocSearch-Button:hover {
-    border-color: var(--t-muted);
-  }
-  .DocSearch-Button .DocSearch-Button-Keys {
-    margin-left: auto;
-  }
-}
-@media (min-width: 768px) and (max-width: 1099px) {
-  .DocSearch-Button {
-    width: 160px;
-  }
-  /* no room for the shortcut beside the placeholder: it ran into the version pill */
-  .DocSearch-Button .DocSearch-Button-Keys {
-    display: none;
-  }
+/* the section you are in: text colour on a soft panel */
+.VPNavBarMenuLink.VPNavBarMenuLink.active {
+  background: var(--t-panel);
+  color: var(--t-text);
 }
 
 /* sidebar: the page's own white, set apart by a wall */
@@ -140,7 +110,7 @@
     max-width: 920px;
   }
   :root .vp-doc {
-    font-size: 16.5px;
+    font-size: 15px;
   }
 }
 @media (min-width: 2200px) {
@@ -148,7 +118,7 @@
     max-width: 1040px;
   }
   :root .vp-doc {
-    font-size: 17px;
+    font-size: 15.5px;
   }
 }
 /* card and table pages have no long lines, so they take the whole column */
@@ -156,84 +126,5 @@
   :root .reference-page .VPDoc.VPDoc .content-container,
   :root .api-index-page .VPDoc.VPDoc .content-container {
     max-width: 1280px;
-  }
-}
-
-/* search dialog. Its own styles arrive with it, after these, so `body` makes these win */
-body .VPLocalSearchBox .backdrop {
-  background: rgb(14 17 22 / 0.45);
-}
-body .VPLocalSearchBox .shell {
-  gap: 0;
-  padding: 0;
-  overflow: hidden;
-  border: 1px solid var(--t-border);
-  border-radius: 12px;
-  box-shadow: 0 24px 48px -24px rgb(14 17 22 / 0.4);
-}
-body .VPLocalSearchBox .search-bar {
-  padding: 4px 16px;
-  border: none;
-  border-bottom: 1px solid var(--t-border);
-  border-radius: 0;
-}
-body .VPLocalSearchBox .search-input {
-  height: 56px;
-  font-size: 17px;
-}
-/* the dialog's own ring is the bar above the results */
-body .VPLocalSearchBox .search-input:focus-visible {
-  outline: none;
-}
-body .VPLocalSearchBox .search-bar:focus-within {
-  border-bottom-color: var(--t-accent);
-}
-body .VPLocalSearchBox .shell .results {
-  gap: 4px;
-  padding: 12px;
-}
-body .VPLocalSearchBox .result {
-  border: 1px solid transparent;
-  border-radius: 10px;
-  outline: none;
-}
-body .VPLocalSearchBox .result > div {
-  margin: 10px 14px;
-}
-body .VPLocalSearchBox .result.selected {
-  border-color: var(--t-accent);
-  background: var(--t-accent-bg);
-}
-body .VPLocalSearchBox .titles {
-  font-size: 13px;
-}
-body .VPLocalSearchBox .title.main {
-  font-size: 14.5px;
-  font-weight: 600;
-}
-body .VPLocalSearchBox .result.selected .title.main,
-body .VPLocalSearchBox .result.selected .title-icon {
-  color: var(--t-accent);
-}
-body .VPLocalSearchBox .result .titles mark {
-  padding: 0 1px;
-  border-radius: 3px;
-  background: transparent;
-  box-shadow: inset 0 -2px 0 var(--t-accent);
-  color: inherit;
-}
-body .VPLocalSearchBox .search-keyboard-shortcuts {
-  margin: 0;
-  padding: 10px 16px;
-  border-top: 1px solid var(--t-border);
-  background: var(--t-panel);
-}
-body .VPLocalSearchBox .search-keyboard-shortcuts kbd {
-  background: var(--t-bg);
-}
-@media (max-width: 767px) {
-  body .VPLocalSearchBox .shell {
-    border: none;
-    border-radius: 0;
   }
 }
