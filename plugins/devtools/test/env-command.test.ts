@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test'
+import { afterAll, describe, expect, it } from 'bun:test'
 import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { runCli } from '../../../packages/temenos/src/cli/runner'
@@ -7,7 +7,12 @@ import type { Surroundings } from '../src/guard'
 import { app, laptop, SECRET } from './helpers'
 
 // `bun test` sets NODE_ENV=test, which makes Bun (and so describeEnv) skip .env.local; devtools is for development
+const nodeEnv = process.env.NODE_ENV ?? 'test'
 process.env.NODE_ENV = 'development'
+// every test file runs in one process, so the next one must not inherit this
+afterAll(() => {
+  process.env.NODE_ENV = nodeEnv
+})
 
 // biome-ignore lint/suspicious/noExplicitAny: tests read arbitrary JSON
 type Json = any

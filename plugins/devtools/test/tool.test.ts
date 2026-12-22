@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test'
+import { afterAll, describe, expect, it } from 'bun:test'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { buildCommand } from '../../../packages/temenos/src/cli/commands/run'
@@ -9,7 +9,12 @@ import * as entry from '../src/index'
 import { makeTool } from '../src/tool'
 import { app, laptop } from './helpers'
 
+const nodeEnv = process.env.NODE_ENV ?? 'test'
 process.env.NODE_ENV = 'development'
+// every test file runs in one process, so the next one must not inherit this
+afterAll(() => {
+  process.env.NODE_ENV = nodeEnv
+})
 
 const context = async (dir: string, restarts: string[], logs: string[]): Promise<DevContext> => ({
   root: dir,
