@@ -359,6 +359,7 @@ See [Health and metrics](/guides/operations).
 | Charge every month, with a trial | [Subscriptions](/guides/subscriptions) |
 | Use Stripe and Razorpay in one app | [Two providers](/guides/payments#two-providers-in-one-app) |
 | List with pagination, filters and search | [Lists](/guides/lists) |
+| Keep a history of who changed what | [Audit log](/guides/audit-log) |
 | Soft delete | [Columns](/guides/columns) and [`resource()`](/guides/resource) |
 | Remind a member before a due date, and cancel it on return | [Background jobs](/guides/jobs) |
 | Rotate an encryption key | [Hashing and encryption](/guides/crypto) |

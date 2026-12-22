@@ -725,3 +725,10 @@ a:hover > .t-arrow-out {
   color: var(--t-text);
   font-size: 12.5px;
 }
+
+/* form fields take the page font, not the browser's default */
+input,
+textarea,
+select {
+  font-family: inherit;
+}

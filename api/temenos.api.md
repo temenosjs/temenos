@@ -161,6 +161,112 @@ export interface AlsoAs<Payload, Old extends TSchema = TSchema> {
     readonly map: (payload: Payload) => Static<Old>;
 }
 
+// @public
+export const audit: {
+    record(action: string, options?: AuditRecordOptions | readonly AuditRecordOptions[]): Promise<void>;
+    list(query?: AuditQuery): Promise<AuditPage>;
+    deleteBefore(date: Date, options?: {
+        allTenants?: boolean;
+    }): Promise<number>;
+};
+
+// @public
+export interface AuditChange {
+    // (undocumented)
+    readonly from?: unknown;
+    // (undocumented)
+    readonly to?: unknown;
+}
+
+// @public
+export interface AuditEntry {
+    readonly action: string;
+    readonly actorId: string | null;
+    readonly apiKeyId: string | null;
+    readonly changes: Readonly<Record<string, AuditChange>> | null;
+    // (undocumented)
+    readonly createdAt: Date;
+    readonly id: string;
+    readonly ip: string | null;
+    // (undocumented)
+    readonly meta: Readonly<Record<string, unknown>> | null;
+    // (undocumented)
+    readonly requestId: string | null;
+    // (undocumented)
+    readonly target: AuditTarget | null;
+    // (undocumented)
+    readonly tenantId: string | null;
+}
+
+// @public
+export interface AuditFilter {
+    // (undocumented)
+    readonly action?: string;
+    // (undocumented)
+    readonly actorId?: string;
+    readonly beforeId?: string;
+    readonly from?: Date;
+    // (undocumented)
+    readonly requestId?: string;
+    // (undocumented)
+    readonly targetId?: string;
+    // (undocumented)
+    readonly targetType?: string;
+    readonly tenantId?: string | null;
+    readonly to?: Date;
+}
+
+// @public
+export interface AuditPage {
+    // (undocumented)
+    readonly data: AuditEntry[];
+    readonly nextCursor: string | null;
+}
+
+// @public
+export interface AuditQuery {
+    action?: string;
+    actorId?: string;
+    allTenants?: boolean;
+    cursor?: string;
+    from?: Date;
+    limit?: number;
+    requestId?: string;
+    target?: {
+        type: string;
+        id?: string | number | bigint;
+    };
+    to?: Date;
+}
+
+// @public
+export interface AuditRecordOptions {
+    after?: object | null;
+    before?: object | null;
+    hide?: readonly string[];
+    meta?: Record<string, unknown>;
+    target?: {
+        type: string;
+        id: string | number | bigint;
+    };
+}
+
+// @public
+export interface AuditStore {
+    deleteBefore(tx: unknown, date: Date, filter: {
+        readonly tenantId?: string | null;
+    }): Promise<number>;
+    list(tx: unknown, filter: AuditFilter, limit: number): Promise<AuditEntry[]>;
+    write(tx: unknown, entries: readonly AuditEntry[]): Promise<void>;
+}
+
+// @public
+export interface AuditTarget {
+    // (undocumented)
+    readonly id: string;
+    readonly type: string;
+}
+
 // @public (undocumented)
 export const Auth: Contract<"Auth", AuthProvider>;
 
@@ -597,6 +703,7 @@ export interface DatabasePool {
 
 // @public (undocumented)
 export interface DatabaseProvider {
+    readonly audit?: AuditStore;
     classify?(error: unknown): DatabaseViolation | undefined;
     readonly client: object;
     readonly files?: FilesStore;
