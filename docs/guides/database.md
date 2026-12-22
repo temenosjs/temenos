@@ -418,6 +418,7 @@ skip, with a message, when it is not reachable.
 ## Related
 
 - Column helpers (`timestamps`, `softDelete`, `version`, `money`, `encrypted`, `audited`)
+- [Audit log](audit-log.md) (`auditTable`, `updateAudited`)
 - Plugins (`@temenosjs/drizzle`)
 - Request context
 - Testing (`temenos/testing`)

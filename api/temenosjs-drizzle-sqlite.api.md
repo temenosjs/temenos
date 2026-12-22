@@ -4,6 +4,7 @@
 
 ```ts
 
+import type { AuditChange } from 'temenos';
 import { AuthUser } from 'temenos';
 import { CacheOptions } from 'temenos';
 import { ChannelDefinition } from 'temenos';
@@ -19,6 +20,8 @@ import { ErrorResponses } from 'temenos';
 import { ErrorsInput } from 'temenos';
 import { ExtractErrorFromHandle } from 'elysia';
 import { HTTPHeaders } from 'elysia';
+import { InferInsertModel } from 'drizzle-orm';
+import { InferSelectModel } from 'drizzle-orm';
 import { IntersectIfObject } from 'elysia/types';
 import { IsNever } from 'elysia/types';
 import { JoinPath } from 'elysia/types';
@@ -54,10 +57,258 @@ export type AccessRule = 'public' | 'auth' | string | readonly string[] | {
 } | ((user: AuthUser, row: Record<string, unknown>) => boolean);
 
 // @public
+export interface AuditedOptions<T extends Table = Table> {
+    action?: string;
+    hide?: readonly Extract<keyof T['_']['columns'], string>[];
+    meta?: Record<string, unknown>;
+}
+
+// @public
+export type AuditTable = ReturnType<typeof auditTable>;
+
+// @public
+export function auditTable(name?: string): SQLiteTableWithColumns<    {
+name: string;
+schema: undefined;
+columns: {
+id: SQLiteColumn<    {
+name: "id";
+tableName: string;
+dataType: "string";
+columnType: "SQLiteText";
+data: string;
+driverParam: string;
+notNull: true;
+hasDefault: false;
+isPrimaryKey: true;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: [string, ...string[]];
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {
+length: number | undefined;
+}>;
+action: SQLiteColumn<    {
+name: "action";
+tableName: string;
+dataType: "string";
+columnType: "SQLiteText";
+data: string;
+driverParam: string;
+notNull: true;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: [string, ...string[]];
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {
+length: number | undefined;
+}>;
+actorId: SQLiteColumn<    {
+name: "actor_id";
+tableName: string;
+dataType: "string";
+columnType: "SQLiteText";
+data: string;
+driverParam: string;
+notNull: false;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: [string, ...string[]];
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {
+length: number | undefined;
+}>;
+apiKeyId: SQLiteColumn<    {
+name: "api_key_id";
+tableName: string;
+dataType: "string";
+columnType: "SQLiteText";
+data: string;
+driverParam: string;
+notNull: false;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: [string, ...string[]];
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {
+length: number | undefined;
+}>;
+targetType: SQLiteColumn<    {
+name: "target_type";
+tableName: string;
+dataType: "string";
+columnType: "SQLiteText";
+data: string;
+driverParam: string;
+notNull: false;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: [string, ...string[]];
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {
+length: number | undefined;
+}>;
+targetId: SQLiteColumn<    {
+name: "target_id";
+tableName: string;
+dataType: "string";
+columnType: "SQLiteText";
+data: string;
+driverParam: string;
+notNull: false;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: [string, ...string[]];
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {
+length: number | undefined;
+}>;
+changes: SQLiteColumn<    {
+name: "changes";
+tableName: string;
+dataType: "json";
+columnType: "SQLiteTextJson";
+data: Record<string, AuditChange>;
+driverParam: string;
+notNull: false;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: undefined;
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {
+$type: Record<string, AuditChange>;
+}>;
+meta: SQLiteColumn<    {
+name: "meta";
+tableName: string;
+dataType: "json";
+columnType: "SQLiteTextJson";
+data: Record<string, unknown>;
+driverParam: string;
+notNull: false;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: undefined;
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {
+$type: Record<string, unknown>;
+}>;
+requestId: SQLiteColumn<    {
+name: "request_id";
+tableName: string;
+dataType: "string";
+columnType: "SQLiteText";
+data: string;
+driverParam: string;
+notNull: false;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: [string, ...string[]];
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {
+length: number | undefined;
+}>;
+ip: SQLiteColumn<    {
+name: "ip";
+tableName: string;
+dataType: "string";
+columnType: "SQLiteText";
+data: string;
+driverParam: string;
+notNull: false;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: [string, ...string[]];
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {
+length: number | undefined;
+}>;
+tenantId: SQLiteColumn<    {
+name: "tenant_id";
+tableName: string;
+dataType: "string";
+columnType: "SQLiteText";
+data: string;
+driverParam: string;
+notNull: false;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: [string, ...string[]];
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {
+length: number | undefined;
+}>;
+createdAt: SQLiteColumn<    {
+name: "created_at";
+tableName: string;
+dataType: "date";
+columnType: "SQLiteTimestamp";
+data: Date;
+driverParam: number;
+notNull: true;
+hasDefault: false;
+isPrimaryKey: false;
+isAutoincrement: false;
+hasRuntimeDefault: false;
+enumValues: undefined;
+baseColumn: never;
+identity: undefined;
+generated: undefined;
+}, {}, {}>;
+};
+dialect: 'sqlite';
+}>;
+
+// @public
 export function defineFactory<T extends Table, Row = T['$inferSelect']>(db: unknown, table: T, build: (args: FactoryArgs) => Partial<T['$inferInsert']>): Factory<Row>;
 
 // @public
 export function defineSeed(name: string, run: () => Promise<void> | void): Seed;
+
+// @public
+export function deleteAudited<T extends Table>(table: T, where: SQL | undefined, options?: AuditedOptions<T>): Promise<InferSelectModel<T>[]>;
 
 // @public
 export function drizzle(db: DrizzleClient, options?: DrizzleOptions): default_2<"", {
@@ -102,6 +353,7 @@ export interface DrizzleClient extends Executor {
 
 // @public
 export interface DrizzleOptions {
+    audit?: AuditTable;
     files?: FilesTable;
     inbox?: InboxTable;
     outbox?: OutboxTable;
@@ -385,6 +637,9 @@ generated: undefined;
 };
 dialect: 'sqlite';
 }>;
+
+// @public
+export function insertAudited<T extends Table>(table: T, values: InferInsertModel<T> | InferInsertModel<T>[], options?: AuditedOptions<T>): Promise<InferSelectModel<T>[]>;
 
 // @public
 export interface ListQueryValues {
@@ -1259,6 +1514,7 @@ user: AuthUser;
 // @public (undocumented)
 export interface ResourceOptions {
     access?: Partial<Record<Operation, AccessRule>>;
+    audit?: boolean;
     filter?: readonly string[];
     hide?: readonly string[];
     input?: {
@@ -1448,10 +1704,13 @@ export interface Seed {
     run(): Promise<void>;
 }
 
+// @public
+export function updateAudited<T extends Table>(table: T, where: SQL | undefined, changes: Partial<InferInsertModel<T>>, options?: AuditedOptions<T>): Promise<InferSelectModel<T>[]>;
+
 // Warnings were encountered during analysis:
 //
-// dist/resource.d.ts:502:21 - (ae-forgotten-export) The symbol "Hidden" needs to be exported by the entry point index.d.ts
-// dist/resource.d.ts:550:9 - (ae-forgotten-export) The symbol "InputOf" needs to be exported by the entry point index.d.ts
+// dist/resource.d.ts:508:21 - (ae-forgotten-export) The symbol "Hidden" needs to be exported by the entry point index.d.ts
+// dist/resource.d.ts:556:9 - (ae-forgotten-export) The symbol "InputOf" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

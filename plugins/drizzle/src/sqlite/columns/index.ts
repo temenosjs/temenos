@@ -1,5 +1,9 @@
 export { notDeleted, softDeleteColumn } from '../../columns/soft-delete'
-export { updateVersioned, type VersionedTable } from '../../columns/update-versioned'
+export {
+  type UpdateVersionedOptions,
+  updateVersioned,
+  type VersionedTable,
+} from '../../columns/update-versioned'
 export { audited } from './audited'
 export { encrypted } from './encrypted'
 export { money } from './money'

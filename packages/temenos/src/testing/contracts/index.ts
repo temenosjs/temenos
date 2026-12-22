@@ -19,6 +19,8 @@ import { createApp } from '../../app'
 import { runWithContext } from '../../context'
 import { shutdown } from '../../elysia/shutdown'
 import type {
+  AuditEntry,
+  AuditStore,
   BrokerDelivery,
   BrokerMessage,
   BrokerOutcome,
@@ -1233,6 +1235,149 @@ export function sagaStoreContract(
         expect(await h().store.update(tx, { ...kept, step: 3, version: 2 }, 1)).toBe(true)
       }, true)
       expect((await h().store.get(kept.id))?.step).toBe(0)
+    })
+  })
+}
+
+/** What `auditStoreContract` needs: a store, and a way to run work in a transaction. */
+export interface AuditStoreHarness {
+  /** The store under test, empty or holding only other tests' entries. */
+  readonly store: AuditStore
+  /**
+   * Runs `fn` in a database transaction with its handle, and rolls it back when `rollback` is
+   * true (resolving normally).
+   */
+  transaction(fn: (tx: unknown) => Promise<void>, rollback: boolean): Promise<void>
+}
+
+/**
+ * Audit store (`DatabaseProvider.audit`): an entry comes back as it was written, every filter
+ * narrows, pages follow the ids, tenants stay apart, old entries can be deleted, and entries
+ * written with a transaction handle commit and roll back with it.
+ */
+export function auditStoreContract(
+  name: string,
+  setup: () => Promise<AuditStoreHarness> | AuditStoreHarness,
+) {
+  describe(`AuditStore contract: ${name}`, () => {
+    let harness: AuditStoreHarness | undefined
+    beforeAll(async () => {
+      harness = await setup()
+    })
+    const h = () => harness as AuditStoreHarness
+    const unique = () => crypto.randomUUID().slice(0, 8)
+    const entry = (overrides: Partial<AuditEntry> = {}): AuditEntry => ({
+      id: Bun.randomUUIDv7(),
+      action: 'loan.returned',
+      actorId: 'member-7',
+      apiKeyId: null,
+      target: { type: 'loan', id: 'l-1' },
+      changes: null,
+      meta: null,
+      requestId: 'req-1',
+      ip: '203.0.113.7',
+      tenantId: null,
+      createdAt: new Date(Math.floor(Date.now() / 1000) * 1000),
+      ...overrides,
+    })
+    const ids = (entries: readonly AuditEntry[]) => entries.map((e) => e.id)
+
+    it('gives entries back as they were written', async () => {
+      const actorId = `a-${unique()}`
+      const full = entry({
+        actorId,
+        apiKeyId: 'key-1',
+        tenantId: 'acme',
+        changes: {
+          title: { from: 'Emma', to: 'Emma\'s \\ "2nd" é' },
+          tags: { to: ['a', 1, null] },
+        },
+        meta: { reason: 'damaged', nested: { ok: true } },
+      })
+      const bare = entry({ actorId, target: null, requestId: null, ip: null })
+      await h().store.write(undefined, [full, bare])
+      expect(await h().store.list(undefined, { actorId }, 10)).toEqual([bare, full])
+      await h().store.write(undefined, [])
+    })
+
+    it('narrows by every filter', async () => {
+      const type = `t-${unique()}`
+      const at = (ms: number) => new Date(1_700_000_000_000 + ms)
+      const one = entry({ target: { type, id: '1' }, createdAt: at(0) })
+      const two = entry({
+        target: { type, id: '2' },
+        actorId: 'member-8',
+        action: 'loan.opened',
+        requestId: 'req-2',
+        createdAt: at(1000),
+      })
+      await h().store.write(undefined, [one, two])
+      const list = async (filter: object) =>
+        ids(await h().store.list(undefined, { targetType: type, ...filter }, 10))
+      expect(await list({})).toEqual([two.id, one.id])
+      expect(await list({ targetId: '1' })).toEqual([one.id])
+      expect(await list({ actorId: 'member-8' })).toEqual([two.id])
+      expect(await list({ action: 'loan.opened' })).toEqual([two.id])
+      expect(await list({ requestId: 'req-1' })).toEqual([one.id])
+      expect(await list({ from: at(1000) })).toEqual([two.id])
+      expect(await list({ to: at(0) })).toEqual([one.id])
+      expect(await list({ from: at(0), to: at(1000) })).toEqual([two.id, one.id])
+      expect(await list({ beforeId: two.id })).toEqual([one.id])
+    })
+
+    it('keeps tenants apart', async () => {
+      const type = `t-${unique()}`
+      const [acme, zed, none] = ['acme', 'zed', null].map((tenantId) =>
+        entry({ tenantId, target: { type, id: '1' } }),
+      ) as [AuditEntry, AuditEntry, AuditEntry]
+      await h().store.write(undefined, [acme, zed, none])
+      const list = async (filter: object) =>
+        ids(await h().store.list(undefined, { targetType: type, ...filter }, 10))
+      expect(await list({ tenantId: 'acme' })).toEqual([acme.id])
+      expect(await list({ tenantId: null })).toEqual([none.id])
+      expect(await list({})).toHaveLength(3)
+    })
+
+    it('writes many entries and returns no more than asked, newest first', async () => {
+      const actorId = `a-${unique()}`
+      const many = Array.from({ length: 1200 }, () => entry({ actorId }))
+      await h().store.write(undefined, many)
+      expect(ids(await h().store.list(undefined, { actorId }, 3))).toEqual(
+        ids(many).slice(-3).reverse(),
+      )
+      expect(await h().store.list(undefined, { actorId }, 5000)).toHaveLength(1200)
+    })
+
+    it('deletes old entries, of one tenant when asked', async () => {
+      const tenantId = `t-${unique()}`
+      const other = `t-${unique()}`
+      const old = new Date(Date.now() - 86_400_000)
+      await h().store.write(undefined, [
+        ...Array.from({ length: 700 }, () => entry({ tenantId, createdAt: old })),
+        entry({ tenantId }),
+        entry({ tenantId: other, createdAt: old }),
+      ])
+      const before = new Date(Date.now() - 3_600_000)
+      expect(await h().store.deleteBefore(undefined, before, { tenantId })).toBe(700)
+      expect(await h().store.list(undefined, { tenantId }, 10)).toHaveLength(1)
+      expect(await h().store.list(undefined, { tenantId: other }, 10)).toHaveLength(1)
+      expect(await h().store.deleteBefore(undefined, before, {})).toBeGreaterThanOrEqual(1)
+      expect(await h().store.list(undefined, { tenantId: other }, 10)).toHaveLength(0)
+    })
+
+    it('commits and rolls back with the transaction it is given', async () => {
+      const kept = entry({ actorId: `a-${unique()}` })
+      const dropped = entry({ actorId: `a-${unique()}` })
+      const find = (tx: unknown, e: AuditEntry) =>
+        h().store.list(tx, { actorId: e.actorId as string }, 10)
+      await h().transaction((tx) => h().store.write(tx, [kept]), false)
+      await h().transaction(async (tx) => {
+        await h().store.write(tx, [dropped])
+        // read in the same transaction, it is already there
+        expect(await find(tx, dropped)).toHaveLength(1)
+      }, true)
+      expect(await find(undefined, kept)).toHaveLength(1)
+      expect(await find(undefined, dropped)).toHaveLength(0)
     })
   })
 }
