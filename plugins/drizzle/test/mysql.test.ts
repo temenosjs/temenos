@@ -189,6 +189,12 @@ describe.skipIf(!reachable)('@temenosjs/drizzle/mysql: outbox and files', () => 
     await outbox.fail('e2', { done: ['a'], error: 'gave up' })
     expect(await outbox.claim({ names: ['loan.created'], limit: 10, leaseMs: 30_000 })).toEqual([])
     expect(await outbox.backlog?.()).toEqual({ pending: 0, oldestAt: null })
+    // e1 was delivered, e2 is a dead letter: only e1 goes, once it is old enough (ADR-155)
+    const minute = 60_000
+    const prune = (at: number) => outbox.prune?.({ olderThan: new Date(at), limit: 10 })
+    expect(await prune(Date.now() - minute)).toBe(0)
+    expect(await prune(Date.now() + minute)).toBe(1)
+    expect(await prune(Date.now() + minute)).toBe(0)
   })
 
   it('stores an event with its data in one transaction, and rolls both back together', async () => {

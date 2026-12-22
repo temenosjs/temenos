@@ -223,6 +223,12 @@ export interface OutboxStore {
   ): Promise<void>
   /** Gives up on an event (a dead letter): kept for inspection, never claimed again. */
   fail(id: string, update: { done: readonly string[]; error: string }): Promise<void>
+  /**
+   * Deletes up to `limit` events delivered before `olderThan` and resolves how many; called until
+   * fewer than `limit` go. Never touches an event that is waiting or was given up on. Several
+   * instances may call it at the same time. A store without it keeps every row (ADR-155).
+   */
+  prune?(options: { olderThan: Date; limit: number }): Promise<number>
   /** Events not delivered yet (dead letters not counted), for `/metrics`. */
   backlog?(): Promise<Backlog>
 }

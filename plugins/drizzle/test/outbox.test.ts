@@ -125,6 +125,25 @@ describe.skipIf(!reachable)('the Postgres outbox', () => {
     expect(await store.backlog?.()).toEqual({ pending: 0, oldestAt: null })
   })
 
+  it('prunes delivered events that are old enough, and nothing else (ADR-155)', async () => {
+    for (const id of ['old1', 'old2', 'old3', 'new', 'waiting', 'dead'])
+      await store.write(undefined, entry(id))
+    for (const id of ['old1', 'old2', 'old3', 'new']) await store.complete(id)
+    await store.fail('dead', { done: [], error: 'gave up' })
+    await client`update ob_events set created_at = now() - interval '9 days'`
+    await client`update ob_events set failed_at = now() - interval '9 days' where id = 'dead'`
+    await client`update ob_events set delivered_at = now() - interval '8 days' where id like 'old%'`
+    const olderThan = new Date(Date.now() - 7 * 86_400_000)
+    expect(await store.prune?.({ olderThan, limit: 2 })).toBe(2)
+    // two instances at once: each row goes once, neither waits or fails
+    const both = await Promise.all([
+      store.prune?.({ olderThan, limit: 2 }),
+      store.prune?.({ olderThan, limit: 2 }),
+    ])
+    expect(both.reduce<number>((sum, n) => sum + (n ?? 0), 0)).toBe(1)
+    expect((await rows()).map((r: { id: string }) => r.id)).toEqual(['dead', 'new', 'waiting'])
+  })
+
   it('ignores events nobody in this app listens to', async () => {
     await store.write(undefined, entry('a'))
     expect(await store.claim({ names: ['fine.paid'], limit: 5, leaseMs: 60_000 })).toHaveLength(0)
