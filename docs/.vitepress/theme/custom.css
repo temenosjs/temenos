@@ -164,6 +164,12 @@ pre {
   color: var(--t-accent);
   font-weight: 500;
 }
+/* the theme moves the h2 anchor down by its 24px top padding; ours has none, so keep every
+   anchor level with its heading's first line */
+.vp-doc :is(h1, h2, h3, h4, h5, h6) .header-anchor {
+  top: 0;
+  line-height: inherit;
+}
 .vp-doc hr {
   border-top-color: var(--t-border);
   margin: 40px 0;
@@ -424,9 +430,6 @@ pre {
   .VPNavBar .content-body .search {
     display: none;
   }
-  .VPNavBar .content-body .t-version {
-    margin-left: 10px;
-  }
   .VPNavBar .content-body .menu {
     order: 1;
     margin-left: 24px;
@@ -434,6 +437,11 @@ pre {
   .VPNavBar .content-body .t-search-button {
     order: 2;
     margin-left: auto;
+  }
+  /* the version sits at the right, between search and the theme switch */
+  .VPNavBar .content-body .t-version {
+    order: 3;
+    margin-left: 12px;
   }
   .VPNavBar .content-body .appearance,
   .VPNavBar .content-body .social-links,
@@ -626,4 +634,94 @@ a:hover > .t-arrow-out {
 }
 .VPSidebar .sidebar-links {
   margin-top: 0;
+}
+
+/* the version badge (VersionPill.vue): a small chip whose text sits on the optical centre */
+.t-version {
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--t-border);
+  border-radius: 999px;
+  background: var(--t-panel);
+  color: var(--t-muted);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    color 0.15s,
+    border-color 0.15s;
+}
+.t-version span {
+  display: block;
+  text-box: trim-both cap alphabetic;
+}
+.t-version:hover {
+  border-color: var(--t-accent);
+  color: var(--t-accent);
+}
+
+/* status code lists (guides/errors.md): two groups, one row per exception */
+.vp-doc .status-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+  margin: 16px 0;
+  align-items: start;
+}
+.vp-doc .status-group {
+  border: 1px solid var(--t-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.vp-doc .status-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--t-border);
+  background: var(--t-panel);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.vp-doc .status-head span {
+  color: var(--t-muted);
+  font-family: var(--vp-font-family-mono);
+  font-weight: 500;
+}
+.vp-doc .status-group ul {
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+}
+.vp-doc .status-group li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 5px 14px;
+  line-height: 1.5;
+}
+.vp-doc .status-group li + li {
+  border-top: 1px solid color-mix(in srgb, var(--t-border) 60%, transparent);
+}
+.vp-doc .status-code {
+  flex: none;
+  min-width: 34px;
+  color: var(--t-muted);
+  font-family: var(--vp-font-family-mono);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.vp-doc .status-group li code {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--t-text);
+  font-size: 12.5px;
 }

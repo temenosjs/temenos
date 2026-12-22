@@ -68,9 +68,10 @@ the accent. Round caps and joins on a 48 grid. Files: `docs/public/logo.svg` (li
 
 ## Layout
 
-- Header: 56px, solid page colour, one hairline. Left: logo, version pill, then the links Docs /
+- Header: 56px, solid page colour, one hairline. Left: logo, then the links Docs /
   Examples / Reference / Plugins (the current one in the text colour on a soft panel pill). Right:
-  the ⌘K search button, theme toggle, GitHub. On a phone: logo, search icon, menu.
+  the ⌘K search button, the version badge (24px chip, text trimmed to cap height so it sits
+  centred), theme toggle, GitHub. On a phone: logo, search icon, menu.
 - Sidebar: page colour with a hairline edge. At its top, the four parts of the site (Guides,
   Examples, Reference, Plugins) with a line icon each (`SidebarLinks.vue`; the only nav on a phone).
   Group headings are plain 13.5px semibold text, not uppercase. A long guide title gets a short sidebar name in
