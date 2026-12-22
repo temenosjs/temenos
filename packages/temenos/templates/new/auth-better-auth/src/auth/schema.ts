@@ -7,7 +7,7 @@ export const user = pgTable('user', {
   email: text('email').notNull().unique(),
   emailVerified: boolean('email_verified').notNull().default(false),
   image: text('image'),
-  // 'member' for everyone who signs up; promote an admin in the database
+  // 'member' for everyone who signs up; make an admin with: tmn better-auth admin <email>
   role: text('role').notNull().default('member'),
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
