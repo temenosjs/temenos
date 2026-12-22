@@ -48,7 +48,7 @@ the code stays plain TypeScript and Elysia stays visible underneath.
 | HTTP | `routes`, `t` (Elysia's `t` + extras); `verifyWebhook` (the `webhook` route option); `resource` (from `@temenosjs/drizzle`) |
 | Errors | `errors`, `HttpException`, all built-in exceptions, `HttpStatus` |
 | Events | `event`, `emit`, `on`, `currentEvent` (`{ id }` in a listener, the same on a retry, or `null`) and the type `CurrentEvent` (ADR-157); `outboxTable` (from `@temenosjs/drizzle`) |
-| Jobs | `job`, `queue` (`add`, `cancel`), `cron` |
+| Jobs | `job`, `queue` (`add`, `cancel`), `cron`; `background` (`jobs`, `list`, `get`, `retry`, `remove`, `runCron`, `messages`, `retryMessage`, `discardMessage`) for operators, with its types (ADR-160) |
 | Mail | `mail` (`send`, `queue`), `mailTemplate`, `renderMail` (ADR-150) |
 | SMS | `sms` (`send`, `queue`) |
 | Files | `storage` (`put`, `keep`, `get`, `delete`, `signedUrl`, `presignUpload`); `filesTable` (from `@temenosjs/drizzle`) |
@@ -452,7 +452,7 @@ export const dailySchedule = cron('daily-schedule', '0 6 * * *', async () => { .
 | `Sms` | `send({ to, template, variables })` | MSG91, Twilio | `queue`, dev print, test fake, phone redaction |
 | `Storage` | `put, get, delete, signedUrl, presignUpload` | local (default), S3-compatible (Bun S3) | upload checks, `files` table, orphan cleanup |
 | `Cache` | `get, set, delete` (+ TTL); optional `increment`, `incrementBy`, `count` | memory (default), Redis | `cache.wrap`, `cache.increment`, shared rate limits and webhook replay store |
-| `Queue` | `add, process, cancel`; optional `schedule` | pg-boss, BullMQ, SQS, RabbitMQ | jobs, cron, retries, outbox delivery |
+| `Queue` | `add, process, cancel`; optional `schedule`, `inspect` (ADR-160) | pg-boss, BullMQ, SQS, RabbitMQ | jobs, cron, retries, outbox delivery |
 | `ErrorTracker` | `capture(error, context)` | Sentry | 500s reported with requestId/user/route |
 | `Search` | `ensureIndex`, `upsert`, `remove`, `query` (words, filter, sort, page, facets) | memory (default, dev and tests), Meilisearch, Typesense | `defineIndex`, `search`, `indexOn`/`removeOn` fed from events (so from the outbox), one portable filter language (ADR-081) |
 | `Payments` | `checkout` (hosted page), `get`, `refund`; optional `subscriptions` (`start`, `get`, `change`, `cancel`, `uncancel`, `manage`) | Stripe (Checkout, Billing), Razorpay (Payment Links, Subscriptions), alone or together; none by default | `payments`, `definePlans`, `subscriptions`; the plugin mounts a verified webhook route and emits `PaymentSucceeded`/`PaymentFailed`/`PaymentRefunded` (ADR-082) and `SubscriptionChanged`/`SubscriptionPaid`/`SubscriptionPaymentFailed` (ADR-156) |
@@ -530,6 +530,8 @@ confirm route. `files` table records metadata; scheduled orphan cleanup. 413/415
 - `http` client: timeouts, retries with backoff, requestId forwarding; `circuitBreaker(fn, opts)` (ADR-059).
 - Error tracking (Sentry plugin), tracing (`Tracing` contract; OpenTelemetry plugin, ADR-080),
   `Server-Timing` header per request phase (`@temenosjs/server-timing`, ADR-149).
+- Job dashboard (`@temenosjs/jobs-dashboard`, ADR-160): a page for operators at `/admin/jobs`, closed
+  until `allow` or `password` says who may open it.
 - Maintenance mode (503) (later).
 
 ## 18. OpenAPI and Eden

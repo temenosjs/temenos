@@ -354,6 +354,16 @@ describe('an app grown with tmn add compiles', () => {
     expect((await typecheck(dir)).text.trim()).toBe('')
   }, 60_000)
 
+  it('job dashboard: behind a password from the environment', async () => {
+    const dir = await bare()
+    expect(code(await add(dir, 'jobs-dashboard'))).toBeUndefined()
+    expect(await read(dir, 'src/app.ts')).toContain(
+      '.use(jobsDashboard({ password: env.JOBS_DASHBOARD_PASSWORD }))',
+    )
+    expect(await read(dir, '.env.example')).toContain('JOBS_DASHBOARD_PASSWORD=local-only-password')
+    expect((await typecheck(dir)).text.trim()).toBe('')
+  }, 60_000)
+
   it.each(['postgres', 'sqlite'])(
     'webhooks on %s: tables, options file and what is left to do',
     async (dialect) => {

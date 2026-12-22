@@ -87,6 +87,8 @@ export const SYNONYMS: Record<string, string[]> = {
   trace: ['tracing'],
   otel: ['tracing', 'opentelemetry'],
   timing: ['tracing', 'server-timing'],
+  dashboard: ['jobs-dashboard', 'operations'],
+  dlq: ['jobs-dashboard', 'microservices'],
   csv: ['recipes', 'responses'],
 }
 

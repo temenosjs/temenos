@@ -15,7 +15,7 @@ import {
   resolveRetry,
 } from './engine'
 
-export { type CronDefinition, type CronOptions, cron } from './cron'
+export { type CronDefinition, type CronOptions, type CronRun, cron } from './cron'
 export type { JobRetryOptions } from './engine'
 export { settleJobs, stopJobs } from './engine'
 

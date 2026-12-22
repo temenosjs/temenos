@@ -14,3 +14,9 @@ export function rowsOf(result: unknown): Record<string, unknown>[] {
 export const utc = (date: Date): string => date.toISOString().slice(0, 23).replace('T', ' ')
 
 export type Executor = { execute(query: SQL): PromiseLike<unknown> }
+
+/** `affectedRows` of a raw `execute()` result (mysql2 answers `[header, fields]`). */
+export const affected = (result: unknown): number => {
+  const header = Array.isArray(result) ? result[0] : result
+  return Number((header as { affectedRows?: unknown } | null)?.affectedRows ?? 0)
+}

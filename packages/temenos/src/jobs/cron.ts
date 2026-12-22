@@ -20,12 +20,23 @@ export const CRON = {
   maxWaitMs: 2 ** 31 - 1,
 }
 
+/** How a cron's latest run went. */
+export interface CronRun {
+  /** When it ended. */
+  readonly at: Date
+  readonly outcome: 'ok' | 'failed'
+  /** What it threw. */
+  readonly error?: string
+}
+
 interface CronEntry {
   readonly name: string
   readonly expression: string
   readonly timezone: string | undefined
   readonly job: JobEntry
   boundTo: unknown
+  /** The latest run on this instance, for a cron no queue runs. */
+  lastRun?: CronRun
 }
 
 interface CronsState {
@@ -38,7 +49,7 @@ interface CronsState {
 
 const states = new WeakMap<Registry, CronsState>()
 
-function cronsOf(registry: Registry): CronsState {
+export function cronsOf(registry: Registry): CronsState {
   let state = states.get(registry)
   if (!state) {
     state = {
@@ -85,10 +96,56 @@ export function holdUntil(at: Date, pattern: Cron): number {
   return start + Math.min(CRON.skewMs, gap - Math.min(CRON.releaseMs, gap / 4))
 }
 
+/** Runs a cron's handler here and remembers how it went. A failure is logged, never thrown. */
+async function runOnce(registry: Registry, entry: CronEntry): Promise<void> {
+  try {
+    await runJob(registry, entry.job, undefined)
+    entry.lastRun = { at: new Date(), outcome: 'ok' }
+  } catch (error) {
+    entry.lastRun = {
+      at: new Date(),
+      outcome: 'failed',
+      error: error instanceof Error ? error.message : String(error),
+    }
+  }
+}
+
+/** When a cron runs next, or `null` when it never does again. */
+export const nextRunOf = (entry: Pick<CronEntry, 'expression' | 'timezone'>): Date | null =>
+  parse(entry.expression, entry.timezone).nextRun()
+
+/**
+ * Runs a cron now, on top of its schedule (`background.runCron`): through the queue that schedules
+ * it, or here, in the background, behind the same lock an occurrence takes.
+ */
+export async function runCronNow(registry: Registry, entry: CronEntry): Promise<void> {
+  const queue = getProvider(registry, Queue)
+  if (queue?.schedule) {
+    await queue.add(entry.name, null, { retry: entry.job.retry })
+    return
+  }
+  const state = cronsOf(registry)
+  const database = getProvider(registry, Database)
+  const work = database?.tryLock
+    ? database
+        .tryLock(`temenos:cron:${entry.name}`, () => runOnce(registry, entry))
+        .then((ran) => {
+          if (!ran)
+            registry.logger.warn('cron not run by hand: it is running already', {
+              cron: entry.name,
+            })
+        })
+        .catch((error: unknown) => {
+          registry.logger.error('cron lock failed; not run', { cron: entry.name, err: error })
+        })
+    : runOnce(registry, entry)
+  track(state, work)
+}
+
 /** Runs one occurrence: behind a lock when a database provider can give one, so one instance runs it. */
 async function occur(registry: Registry, entry: CronEntry, at: Date, pattern: Cron): Promise<void> {
   const state = cronsOf(registry)
-  const run = () => runJob(registry, entry.job, undefined).catch(() => undefined)
+  const run = () => runOnce(registry, entry)
   const database = getProvider(registry, Database)
   if (!database?.tryLock) {
     if (!state.warnedNoLock) {

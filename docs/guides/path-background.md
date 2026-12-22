@@ -16,9 +16,10 @@ pg-boss keeps the jobs in your Postgres, so there is nothing else to run. If you
 1. [Events](/guides/events): `emit` says that something happened and `on` reacts to it. Add the outbox table so an event is kept in your database until it is delivered, and a restart does not lose it.
 2. [Background jobs](/guides/jobs): define a job, add it from a route, and choose how often it is retried.
 3. [Background jobs: scheduled work](/guides/jobs#scheduled-work-cron): `cron` with a time zone, which runs on one instance at a time.
-4. [Mail](/guides/mail): `mail.queue` sends each mail as its own job, so one bad address does not stop the rest.
-5. [Realtime](/guides/realtime): tell the browser that a long job has finished.
-6. [Graceful shutdown](/guides/graceful-shutdown): a deploy lets running jobs finish before the process stops.
+4. [Job dashboard](/guides/jobs-dashboard): see what failed and run it again, in the browser.
+5. [Mail](/guides/mail): `mail.queue` sends each mail as its own job, so one bad address does not stop the rest.
+6. [Realtime](/guides/realtime): tell the browser that a long job has finished.
+7. [Graceful shutdown](/guides/graceful-shutdown): a deploy lets running jobs finish before the process stops.
 
 ## 3. Copy a finished example
 
