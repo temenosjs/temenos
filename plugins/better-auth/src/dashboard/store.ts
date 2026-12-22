@@ -14,6 +14,7 @@ import {
 import { roleRules, rolesOf, type Section, sections, userFields } from './describe'
 
 export const PAGE_SIZE = 25
+const CSV_BATCH = 500
 const SECTION_LIMIT = 100
 const EXPORT_LIMIT = 1000
 const DAY = 86_400_000
@@ -69,6 +70,8 @@ export interface UserQuery {
   sort: string
   direction: 'asc' | 'desc'
   page: number
+  /** Rows on a page. */
+  size: number
   filters: Record<string, string>
 }
 
@@ -110,8 +113,8 @@ export async function listUsers(context: AuthContext, query: UserQuery) {
     context.adapter.findMany({
       model: 'user',
       where,
-      limit: PAGE_SIZE,
-      offset: (query.page - 1) * PAGE_SIZE,
+      limit: query.size,
+      offset: (query.page - 1) * query.size,
       sortBy: { field: query.sort, direction: query.direction },
     }),
     context.adapter.count({ model: 'user', where }),
@@ -120,8 +123,45 @@ export async function listUsers(context: AuthContext, query: UserQuery) {
     users: rows.map((row) => pick(row, names)),
     total: number(total),
     page: query.page,
-    pageSize: PAGE_SIZE,
+    pageSize: query.size,
   }
+}
+
+/** One cell of a CSV file. Text a spreadsheet would run as a formula gets a quote in front. */
+function cell(value: unknown): string {
+  if (value === null || value === undefined) return ''
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
+  const text =
+    value instanceof Date
+      ? value.toISOString()
+      : typeof value === 'string'
+        ? value
+        : JSON.stringify(value)
+  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text
+  return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe
+}
+
+/** Every user the query matches as CSV, read a batch at a time, so a large table fits in memory. */
+export async function usersCsv(
+  context: AuthContext,
+  query: Omit<UserQuery, 'page' | 'size'>,
+): Promise<ReadableStream<Uint8Array>> {
+  const names = ['id', ...userFields(context).map((field) => field.name)]
+  let page = 1
+  // the first batch before the answer starts, so a wrong filter is still an error
+  let batch = (await listUsers(context, { ...query, page, size: CSV_BATCH })).users
+  const encoder = new TextEncoder()
+  const lines = (rows: Row[]) =>
+    rows.map((row) => `${names.map((name) => cell(row[name])).join(',')}\r\n`).join('')
+  return new ReadableStream({
+    start: (out) => out.enqueue(encoder.encode(`${names.join(',')}\r\n`)),
+    async pull(out) {
+      if (batch.length > 0) out.enqueue(encoder.encode(lines(batch)))
+      if (batch.length < CSV_BATCH) return out.close()
+      page++
+      batch = (await listUsers(context, { ...query, page, size: CSV_BATCH })).users
+    },
+  })
 }
 
 /** Sign-ups per day for 30 days, totals, and how people sign in. `offset`: minutes behind UTC. */

@@ -44,7 +44,7 @@ bunx tmn better-auth admin you@example.com --create   # your admin account; prin
 bunx tmn dev                                          # then open http://localhost:3000/admin/users
 ```
 
-![The user dashboard](https://temenosjs.github.io/temenos/guides/user-dashboard/overview-light.png)
+![The user dashboard](https://temenosjs.github.io/temenos/guides/user-dashboard/users-light.png)
 
 It is off unless you switch it on, and only administrators get in. The
 [user dashboard guide](https://temenosjs.github.io/temenos/guides/user-dashboard) has the options, the

@@ -2,17 +2,11 @@
 import { NotFoundException } from 'temenos'
 import script from './ui/app.js' with { type: 'text' }
 import styles from './ui/style.css' with { type: 'text' }
-import hooks from './ui/vendor/hooks.js' with { type: 'text' }
-import htm from './ui/vendor/htm.js' with { type: 'text' }
-import preact from './ui/vendor/preact.js' with { type: 'text' }
 
-// Text in the bundle, so they are there in `tmn build` and in a compiled binary too.
+// Built from tools/user-dashboard. Text in the bundle, so they are there in `tmn build` and in a compiled binary too.
 const FILES: Record<string, { body: string; type: string }> = {
   'app.js': { body: script as unknown as string, type: 'text/javascript' },
   'style.css': { body: styles as unknown as string, type: 'text/css' },
-  'hooks.js': { body: hooks as unknown as string, type: 'text/javascript' },
-  'htm.js': { body: htm as unknown as string, type: 'text/javascript' },
-  'preact.js': { body: preact as unknown as string, type: 'text/javascript' },
 }
 
 const VERSION = Bun.hash(
@@ -21,12 +15,22 @@ const VERSION = Bun.hash(
     .join('\0'),
 ).toString(36)
 
-export function asset(name: string): Response {
+const zipped = new Map<string, Uint8Array<ArrayBuffer>>()
+
+/** One of the page's files, compressed for a browser that takes it. */
+export function asset(name: string, encodings: string | null): Response {
   const file = Object.hasOwn(FILES, name) ? FILES[name] : undefined
   if (!file) throw new NotFoundException()
-  return new Response(file.body, {
+  let body: string | Uint8Array<ArrayBuffer> = file.body
+  if (encodings?.includes('gzip')) {
+    body = zipped.get(name) ?? Bun.gzipSync(file.body)
+    zipped.set(name, body)
+  }
+  return new Response(body, {
     headers: {
       'content-type': `${file.type}; charset=utf-8`,
+      ...(typeof body !== 'string' && { 'content-encoding': 'gzip' }),
+      vary: 'accept-encoding',
       // the page names the version, so a new release is a new address
       'cache-control': 'public, max-age=31536000, immutable',
     },
@@ -39,11 +43,6 @@ const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.char
 export function page({ prefix, title }: { prefix: string; title: string }): Response {
   const nonce = Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString('base64')
   const at = (name: string) => `${prefix}/assets/${name}?v=${VERSION}`
-  const imports = {
-    preact: at('preact.js'),
-    'preact/hooks': at('hooks.js'),
-    htm: at('htm.js'),
-  }
   const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -61,7 +60,6 @@ export function page({ prefix, title }: { prefix: string; title: string }): Resp
 })()
 </script>
 <link rel="stylesheet" href="${at('style.css')}">
-<script type="importmap" nonce="${nonce}">${JSON.stringify({ imports }).replaceAll('<', '\\u003c')}</script>
 <script type="module" nonce="${nonce}" src="${at('app.js')}"></script>
 </head>
 <body data-prefix="${escapeHtml(prefix)}">
@@ -78,7 +76,8 @@ export function page({ prefix, title }: { prefix: string; title: string }): Resp
       'content-security-policy': [
         "default-src 'none'",
         `script-src 'self' 'nonce-${nonce}'`,
-        "style-src 'self'",
+        // menus and dialogs add a style element that locks scrolling
+        `style-src 'self' 'nonce-${nonce}'`,
         "img-src 'self' data:",
         "connect-src 'self'",
         "form-action 'none'",

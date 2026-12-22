@@ -5,8 +5,8 @@ their data, change roles, ban, sign them out, and see what your app knows about 
 `@temenosjs/better-auth` and runs inside your app, on your server and your database. Nothing is sent
 to another service, and there is nothing else to deploy.
 
-![The overview: 212 users, sign-ups per day for the last 30 days, the newest users and how people sign in](/guides/user-dashboard/overview-light.png){.light-only .screenshot}
-![The overview: 212 users, sign-ups per day for the last 30 days, the newest users and how people sign in](/guides/user-dashboard/overview-dark.png){.dark-only .screenshot}
+![A table of users with their email, role, status, joined date and two-factor state, filters above it and buttons to edit and delete](/guides/user-dashboard/users-light.png){.light-only .screenshot}
+![A table of users with their email, role, status, joined date and two-factor state, filters above it and buttons to edit and delete](/guides/user-dashboard/users-dark.png){.dark-only .screenshot}
 
 ## Start it
 
@@ -41,6 +41,23 @@ already signed in to the app in that browser, you are in.
 ![The sign-in page of the dashboard, with a password form and buttons for Google and GitHub](/guides/user-dashboard/sign-in-light.png){.light-only .screenshot}
 ![The sign-in page of the dashboard, with a password form and buttons for Google and GitHub](/guides/user-dashboard/sign-in-dark.png){.dark-only .screenshot}
 
+## Work with the list
+
+- **Table, Board or List.** The board has a column for each role: drag someone to another one to
+  change their role.
+- **Filters.** Role and two-factor are ready; "Add filter" offers every yes/no and choice field.
+- **Columns.** "Hide" chooses them. Drag a heading to move it, or its edge to change the width. With
+  the keyboard, Alt and an arrow move a column, and Shift as well makes it wider or narrower.
+  "Customize" has the row height, the date style and a reset. Your browser remembers all of it.
+- **Export** downloads everyone who matches the filters as a CSV file, with the fields the page may
+  show. The download is written to your app's log.
+- **Several at once.** Tick users to sign them out, ban or delete them together.
+- **Undo.** After a change of details or role, the message offers a way back.
+- **Quick actions.** Ctrl K (⌘K on a Mac) finds a person, a page or an action.
+
+![The overview: 212 users, sign-ups per day for the last 30 days, the newest users and how people sign in](/guides/user-dashboard/overview-light.png){.light-only .screenshot}
+![The overview: 212 users, sign-ups per day for the last 30 days, the newest users and how people sign in](/guides/user-dashboard/overview-dark.png){.dark-only .screenshot}
+
 ## It follows your `auth.ts`
 
 There is no second configuration. The dashboard reads the Better Auth instance you pass, so a change
@@ -54,6 +71,7 @@ in `src/auth/auth.ts` shows up on the page:
 | `admin()` | Add user, ban, set a password, sign in as a user, and its own access control |
 | `organization()` | An Organizations page, and each user's memberships and invitations |
 | Tables of other Better Auth plugins that belong to a user | A tab on the user |
+| All of it | The pages Authentication, Permissions and User fields, which show what is on |
 
 A field with `returned: false`, password hashes, tokens and other secrets never reach the browser.
 
@@ -123,8 +141,8 @@ It also stops when `role` lacks `input: false`, because anyone could then sign u
 
 ## In production
 
-It runs in production like any other route of the app; there is no separate build step, and
-`tmn build --binary` includes it.
+It runs in production like any other route of the app. The page comes ready-made in the package, so
+your app needs no frontend build, and `tmn build --binary` includes it.
 
 - **Set `BETTER_AUTH_URL`** to the address people use, such as `https://library.example.com`. Better
   Auth refuses sign-ins from other addresses (or list them in its `trustedOrigins`).
@@ -141,7 +159,7 @@ What protects it:
   database, not a cached cookie, so an admin who loses the role is out at once.
 - Changes are only accepted from the page's own address.
 - The page loads nothing from other sites, cannot be put in a frame and is never cached.
-- Each change writes a log line, `user dashboard action`, with the action, the user and the admin.
+- Each change and each export writes a log line, `user dashboard action`, with the action, the admin and, for a change, the user.
 
 ## When something is wrong
 

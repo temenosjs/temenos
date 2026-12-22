@@ -186,6 +186,8 @@ export interface RoleRules {
   admin: string[]
   /** Every role the configuration names; empty when it names none. */
   known: string[]
+  /** Roles to offer: the known ones, else the administrator's and the default one. */
+  suggested: string[]
   adminUserIds: string[]
 }
 
@@ -202,10 +204,13 @@ export function roleRules(context: AuthContext): RoleRules {
     : Array.isArray(field?.type)
       ? [...field.type]
       : []
+  const administrators = adminRoles.length > 0 ? adminRoles : ['admin']
+  const usual = typeof field?.defaultValue === 'string' ? list(field.defaultValue) : []
   return {
     exists: field !== undefined,
-    admin: adminRoles.length > 0 ? adminRoles : ['admin'],
+    admin: administrators,
     known: [...new Set(known)],
+    suggested: [...new Set(known.length > 0 ? known : field ? [...administrators, ...usual] : [])],
     adminUserIds: list(options.adminUserIds),
   }
 }

@@ -18,6 +18,7 @@
     "audit": "bun scripts/audit.ts",
     "test:types": "bun run --filter '*' test:types",
     "build": "bun run --filter '*' build",
+    "build:ui": "bun tools/user-dashboard/build.ts",
     "pack:check": "bun run --filter '*' pack:check",
     "api:check": "bun tools/api-report/index.ts",
     "api:update": "bun tools/api-report/index.ts --update",

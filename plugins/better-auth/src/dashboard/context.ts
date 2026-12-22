@@ -3,6 +3,7 @@
 export type Row = Record<string, unknown>
 
 export interface Field {
+  defaultValue?: unknown
   type: string | readonly string[]
   required?: boolean
   returned?: boolean

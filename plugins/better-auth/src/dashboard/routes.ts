@@ -33,6 +33,18 @@ const answer = (data: unknown, status = 200, headers: Record<string, string> = {
 
 const OVERVIEW_MS = 30_000
 
+/** Search, filters and order of the user list, from the address. */
+function userQuery(params: URLSearchParams) {
+  const filters: Record<string, string> = {}
+  for (const [name, value] of params) if (name.startsWith('is.')) filters[name.slice(3)] = value
+  return {
+    search: (params.get('search') ?? '').slice(0, 200),
+    sort: params.get('sort') ?? 'createdAt',
+    direction: params.get('direction') === 'asc' ? ('asc' as const) : ('desc' as const),
+    filters,
+  }
+}
+
 /** The dashboard's page, its files and its API. Every API route checks the visitor by itself. */
 export function dashboardRoutes({ auth, authPrefix, options, logger }: DashboardSettings) {
   const prefix = (options.prefix ?? DEFAULT_PREFIX).replace(/\/+$/, '')
@@ -49,8 +61,12 @@ export function dashboardRoutes({ auth, authPrefix, options, logger }: Dashboard
   }
 
   /** One line in the app's log for each change: who did what to whom. */
-  const record = (operator: Operator, action: string, userId: string) =>
-    logger()?.info('user dashboard action', { action, userId, adminId: operator.id })
+  const record = (operator: Operator, action: string, userId?: string) =>
+    logger()?.info('user dashboard action', {
+      action,
+      ...(userId && { userId }),
+      adminId: operator.id,
+    })
 
   const userData = (user: Row) =>
     Object.fromEntries(
@@ -64,10 +80,14 @@ export function dashboardRoutes({ auth, authPrefix, options, logger }: Dashboard
 
   const app = routes(prefix as '/admin/users', { public: true })
     .get('/', () => page({ prefix, title: options.title ?? 'Users' }), hide)
-    .get('/assets/:file', ({ params }) => asset(params.file), {
-      ...hide,
-      params: t.Object({ file: t.String() }),
-    })
+    .get(
+      '/assets/:file',
+      ({ params, request }) => asset(params.file, request.headers.get('accept-encoding')),
+      {
+        ...hide,
+        params: t.Object({ file: t.String() }),
+      },
+    )
     .get(
       '/api/session',
       async ({ request }) => {
@@ -97,6 +117,7 @@ export function dashboardRoutes({ auth, authPrefix, options, logger }: Dashboard
           roles: {
             exists: rules.exists,
             known: rules.known,
+            suggested: rules.suggested,
             several: !!pluginOf(context, 'admin'),
           },
           has: {
@@ -136,18 +157,26 @@ export function dashboardRoutes({ auth, authPrefix, options, logger }: Dashboard
       async ({ request }) => {
         const { context } = await enter(request)
         const params = new URL(request.url).searchParams
-        const filters: Record<string, string> = {}
-        for (const [name, value] of params)
-          if (name.startsWith('is.')) filters[name.slice(3)] = value
+        const whole = (name: string) => Math.floor(Number(params.get(name)))
         return answer(
           await store.listUsers(context, {
-            search: (params.get('search') ?? '').slice(0, 200),
-            sort: params.get('sort') ?? 'createdAt',
-            direction: params.get('direction') === 'asc' ? 'asc' : 'desc',
-            page: Math.max(1, Math.floor(Number(params.get('page'))) || 1),
-            filters,
+            ...userQuery(params),
+            page: Math.max(1, whole('page') || 1),
+            size: Math.min(100, Math.max(1, whole('pageSize') || store.PAGE_SIZE)),
           }),
         )
+      },
+      hide,
+    )
+    .get(
+      '/api/users.csv',
+      async ({ request }) => {
+        const { context, operator } = await enter(request)
+        const csv = await store.usersCsv(context, userQuery(new URL(request.url).searchParams))
+        record(operator, 'export list')
+        return new Response(csv, {
+          headers: { 'content-type': 'text/csv; charset=utf-8', 'cache-control': 'no-store' },
+        })
       },
       hide,
     )

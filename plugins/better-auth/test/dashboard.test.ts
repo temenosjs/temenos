@@ -1,5 +1,6 @@
 import { Database } from 'bun:sqlite'
 import { describe, expect, it } from 'bun:test'
+import { join } from 'node:path'
 import { betterAuth as createAuth } from 'better-auth'
 import { admin, organization, twoFactor } from 'better-auth/plugins'
 import { createAccessControl } from 'better-auth/plugins/access'
@@ -467,7 +468,7 @@ describe('actions', () => {
       name: 'capture',
       setup: ({ onLog }) => onLog((r) => lines.push(r)),
     })
-    const { app, person, api } = await library()
+    const { app, person, api, send } = await library()
     app.use(capture())
     setLogLevel(app, 'info')
     const ann = await person('Ann', { role: 'admin' })
@@ -476,6 +477,10 @@ describe('actions', () => {
     const line = lines.find((l) => l.msg === 'user dashboard action')
     expect(line).toMatchObject({ action: 'ban', userId: raj.id, adminId: ann.id })
     expect(JSON.stringify(line)).not.toContain('example.com')
+    await send(`${PATH}/api/users.csv`, { cookie: ann.cookie })
+    expect(lines).toContainEqual(
+      expect.objectContaining({ action: 'export list', adminId: ann.id }),
+    )
   })
 })
 
@@ -491,13 +496,100 @@ describe('the page', () => {
     expect(html).not.toContain('<b>Staff')
     expect(html).not.toMatch(/(src|href)="https?:/)
     const files = [...html.matchAll(/\/staff\/people\/assets\/[^"]+/g)].map((m) => m[0])
-    expect(files).toHaveLength(5)
+    expect(files).toHaveLength(2)
     for (const file of files) {
       const asset = await send(file)
       expect(asset.status).toBe(200)
       expect((await asset.text()).length).toBeGreaterThan(500)
     }
     expect((await send('/staff/people/assets/constructor')).status).toBe(404)
+  })
+
+  it('is compressed for a browser that takes it', async () => {
+    const { send } = await library()
+    const plain = await send(`${PATH}/assets/app.js`)
+    const zipped = await send(`${PATH}/assets/app.js`, { headers: { 'accept-encoding': 'gzip' } })
+    expect(plain.headers.get('content-encoding')).toBeNull()
+    expect(zipped.headers.get('content-encoding')).toBe('gzip')
+    expect(new TextDecoder().decode(Bun.gunzipSync(await zipped.arrayBuffer()))).toBe(
+      await plain.text(),
+    )
+  })
+
+  it('is built from the source in tools/user-dashboard', () => {
+    const build = join(import.meta.dir, '../../../tools/user-dashboard/build.ts')
+    const { exitCode, stderr } = Bun.spawnSync(['bun', build, '--check'], { stderr: 'pipe' })
+    expect(stderr.toString()).toBe('')
+    expect(exitCode).toBe(0)
+  })
+})
+
+describe('the list', () => {
+  const rows = (csv: string) => csv.trim().split('\r\n')
+
+  it('comes in pages of the size that was asked for, up to 100', async () => {
+    const { person, api } = await library()
+    const boss = await person('Boss', { role: 'admin' })
+    await person('Ada')
+    await person('Grace')
+    const page = await api(boss.cookie, '/users?pageSize=2')
+    expect(page.body).toMatchObject({ total: 3, pageSize: 2 })
+    expect(page.body.users).toHaveLength(2)
+    expect((await api(boss.cookie, '/users?pageSize=5000')).body.pageSize).toBeLessThanOrEqual(100)
+    expect((await api(boss.cookie, '/users?pageSize=nonsense')).body.pageSize).toBe(25)
+  })
+
+  it('exports the users that match, without hidden fields', async () => {
+    const { send, person } = await library({
+      user: {
+        additionalFields: {
+          nickname: { type: 'string', required: false },
+          internalNote: { type: 'string', required: false, returned: false },
+        },
+      },
+    })
+    const boss = await person('Boss', { role: 'admin' })
+    await person('Ada', { nickname: '=HYPERLINK("x")', internalNote: 'owes money' })
+    await person('Grace', { nickname: 'Amazing, really' })
+    const all = await send(`${PATH}/api/users.csv`, { cookie: boss.cookie })
+    expect(all.headers.get('content-type')).toContain('text/csv')
+    expect(all.headers.get('cache-control')).toBe('no-store')
+    const csv = await all.text()
+    expect(rows(csv)).toHaveLength(4)
+    // a spreadsheet must not run what a user typed
+    expect(csv).toContain(`"'=HYPERLINK(""x"")"`)
+    expect(csv).toContain('"Amazing, really"')
+    expect(csv).not.toContain('internalNote')
+    expect(csv).not.toContain('owes money')
+    const some = await send(`${PATH}/api/users.csv?is.role=admin`, { cookie: boss.cookie })
+    expect(rows(await some.text())).toHaveLength(2)
+  })
+
+  it('exports nothing for someone who may not see users', async () => {
+    const { send, person } = await library()
+    const member = await person('Ada')
+    expect((await send(`${PATH}/api/users.csv`)).status).toBe(401)
+    expect((await send(`${PATH}/api/users.csv`, { cookie: member.cookie })).status).toBe(403)
+  })
+
+  it('offers the roles of the configuration, and a new user their default one', async () => {
+    const plain = await library()
+    const boss = await plain.person('Boss', { role: 'admin' })
+    expect((await plain.api(boss.cookie, '/session')).body.roles.suggested).toEqual([
+      'admin',
+      'user',
+    ])
+    const ac = createAccessControl(defaultStatements)
+    const own = await library({
+      plugins: [
+        admin({ ac, roles: { admin: adminAc, librarian: ac.newRole({ user: ['list'] }) } }),
+      ],
+    })
+    const head = await own.person('Head', { role: 'admin' })
+    expect((await own.api(head.cookie, '/session')).body.roles.suggested).toEqual([
+      'admin',
+      'librarian',
+    ])
   })
 })
 
