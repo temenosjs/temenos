@@ -1,5 +1,27 @@
 # @temenosjs/stripe
 
+## 1.1.0
+
+### Minor Changes
+
+- b8d9ba2: Subscriptions on Stripe and Razorpay, and both in one app (ADR-156).
+  
+  - `definePlans()` declares plans in code, with a price per currency, a period and a trial; the plugin makes them at the provider on first use. `subscriptions.start/get/change/cancel/uncancel/manage` runs them on the provider's hosted pages, where the card is saved. The webhook emits `SubscriptionChanged` (the whole subscription, with `access`), `SubscriptionPaid` and `SubscriptionPaymentFailed`. Add the subscription events to the webhook in the provider's dashboard.
+  - An app can install `stripe()` and `razorpay()` together: each `payments.*` and `subscriptions.*` call names one with `provider`, `tmn add` gives the second its own webhook address, and payment events now carry `provider`.
+  - `@temenosjs/stripe` no longer emits `PaymentSucceeded` or `PaymentFailed` for a Stripe Checkout that starts a subscription.
+
+### Patch Changes
+
+- Updated dependencies [2a0c6eb]
+- Updated dependencies [3a557f5]
+- Updated dependencies [dd3c652]
+- Updated dependencies [c611d13]
+- Updated dependencies [5fd9193]
+- Updated dependencies [08d73dd]
+- Updated dependencies [b8d9ba2]
+- Updated dependencies [251ea14]
+  - temenos@1.13.0
+
 ## 1.0.0
 
 ### Major Changes
