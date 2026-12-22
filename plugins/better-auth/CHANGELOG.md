@@ -1,5 +1,25 @@
 # @temenosjs/better-auth
 
+## 1.2.0
+
+### Minor Changes
+
+- a7a4d80: Fixes from Pageloom's 1.10.0 report (ADR-154).
+  
+  - `@temenosjs/better-auth`: Better Auth's rate limits no longer trust the `X-Forwarded-For` a client sends. The plugin hands Better Auth the address Temenos works out (`TRUST_PROXY`), so a made-up header no longer gets a fresh limit on each request, and padded headers no longer put real users in one shared bucket. New `rateLimitStorage()` for Better Auth's `rateLimit.customStorage` keeps its counters in the app's cache, shared by every instance.
+  - `queue.add` inside `transaction()`, with an outbox table, is now part of the transaction: the job is stored with the data, queued after the commit, retried until the queue takes it, and dropped on rollback. A queue that is down right after a commit no longer loses the job.
+- 52644b4: Rate limits for SaaS apps (ADR-152). `rateLimit` now counts `by: 'apiKey'` or `by: 'tenant'` (or a function returning a name, such as the email a login is for), takes `max` as a function for per-plan budgets, accepts a list of limits that all apply (checked in order; a refused request is not counted by the later ones), and offers `algorithm: 'sliding'` so a client cannot send twice the budget across a window edge. Sliding windows read the previous window with the new optional `Cache.count` (memory, `@temenosjs/redis` and `@temenosjs/memcached` have it; `cache.count(key)` is public). `@temenosjs/better-auth` now limits its sign-in, sign-up, password reset and code routes to 10 a minute per address and 5 per 10 minutes per account (`betterAuth(auth, { rateLimit })` to change, `false` to turn off). `trustProxy` defaults to the `TRUST_PROXY` environment variable; production logs a warning when `X-Forwarded-For` arrives while it is off, `tmn doctor` warns when deployment files do not set it, and `tmn gen infra --target k8s|helm` sets `TRUST_PROXY=1` on the service behind the ingress. Also: app limits with `always: true` count on routes with their own `rateLimit`; requests to unknown paths (404) count against the app budget; `{ concurrent, by }` caps requests in flight (`429 CONCURRENCY_LIMITED`); `cost` makes a request use several units (new optional `Cache.incrementBy`); `rateLimitFallback` decides what happens when the shared cache fails, and now defaults to counting in memory instead of letting requests through; `/metrics` shows `temenos_rate_limited_total{route,limit}` and `temenos_rate_limit_store_errors_total`; `@temenosjs/gateway` accepts a list of limits.
+
+### Patch Changes
+
+- Updated dependencies [a7a4d80]
+- Updated dependencies [2e9c29e]
+- Updated dependencies [52644b4]
+- Updated dependencies [203c930]
+- Updated dependencies [f65cf5a]
+- Updated dependencies [248351b]
+  - temenos@1.12.0
+
 ## 1.1.0
 
 ### Minor Changes
