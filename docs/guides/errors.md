@@ -16,18 +16,49 @@ time, with the request id, so clients and logs always agree.
 
 ## Built-in exceptions
 
-`BadRequestException` 400, `UnauthorizedException` 401, `ForbiddenException` 403,
-`NotFoundException` 404, `MethodNotAllowedException` 405, `NotAcceptableException` 406,
-`RequestTimeoutException` 408, `ConflictException` 409, `GoneException` 410,
-`PreconditionFailedException` 412, `PayloadTooLargeException` 413,
-`UnsupportedMediaTypeException` 415, `ImATeapotException` 418, `MisdirectedException` 421,
-`UnprocessableEntityException` 422, `InternalServerErrorException` 500,
-`NotImplementedException` 501, `BadGatewayException` 502, `ServiceUnavailableException` 503,
-`GatewayTimeoutException` 504, `HttpVersionNotSupportedException` 505.
+<div class="status-grid">
+<div class="status-group">
+<p class="status-head">Client errors <span>4xx</span></p>
+<ul>
+<li><span class="status-code">400</span><code>BadRequestException</code></li>
+<li><span class="status-code">401</span><code>UnauthorizedException</code></li>
+<li><span class="status-code">403</span><code>ForbiddenException</code></li>
+<li><span class="status-code">404</span><code>NotFoundException</code></li>
+<li><span class="status-code">405</span><code>MethodNotAllowedException</code></li>
+<li><span class="status-code">406</span><code>NotAcceptableException</code></li>
+<li><span class="status-code">408</span><code>RequestTimeoutException</code></li>
+<li><span class="status-code">409</span><code>ConflictException</code></li>
+<li><span class="status-code">410</span><code>GoneException</code></li>
+<li><span class="status-code">412</span><code>PreconditionFailedException</code></li>
+<li><span class="status-code">413</span><code>PayloadTooLargeException</code></li>
+<li><span class="status-code">415</span><code>UnsupportedMediaTypeException</code></li>
+<li><span class="status-code">418</span><code>ImATeapotException</code></li>
+<li><span class="status-code">421</span><code>MisdirectedException</code></li>
+<li><span class="status-code">422</span><code>UnprocessableEntityException</code></li>
+</ul>
+</div>
+<div class="status-group">
+<p class="status-head">Server errors <span>5xx</span></p>
+<ul>
+<li><span class="status-code">500</span><code>InternalServerErrorException</code></li>
+<li><span class="status-code">501</span><code>NotImplementedException</code></li>
+<li><span class="status-code">502</span><code>BadGatewayException</code></li>
+<li><span class="status-code">503</span><code>ServiceUnavailableException</code></li>
+<li><span class="status-code">504</span><code>GatewayTimeoutException</code></li>
+<li><span class="status-code">505</span><code>HttpVersionNotSupportedException</code></li>
+</ul>
+</div>
+</div>
 
 All take `(message?, options?)`. The default message is the status text and the `code` is the class
-name in upper case (`NOT_FOUND`). Options: `cause` (logged, never sent), `description` and
-`details` (sent), `code` (replaces the default).
+name in upper case (`NOT_FOUND`).
+
+| Option | Sent to the client | What it does |
+| --- | --- | --- |
+| `cause` | No | The original error, logged with the request |
+| `description` | Yes | A longer explanation next to the message |
+| `details` | Yes | Extra data, such as `{ max: 3 }` |
+| `code` | Yes | Replaces the default code |
 
 For any other status use `new HttpException(message, status, options?)`; `HttpStatus` names the
 numbers (`HttpStatus.CONFLICT`). Only 400 to 599 are accepted.
