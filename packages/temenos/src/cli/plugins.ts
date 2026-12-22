@@ -22,7 +22,7 @@ export interface PluginSpec {
   name: string
   package: string
   summary: string
-  /** The contract it provides; one provider per contract, except Auth (ADR-131). */
+  /** The contract it provides; one provider per contract, except Auth (ADR-131) and Payments (ADR-156). */
   provides:
     | 'Database'
     | 'Auth'
@@ -443,7 +443,8 @@ export const PLUGINS: readonly PluginSpec[] = [
   {
     name: 'stripe',
     package: '@temenosjs/stripe',
-    summary: 'Payments on Stripe Checkout (payments.checkout, webhook route, payment events)',
+    summary:
+      'Payments and subscriptions on Stripe (payments.checkout, subscriptions.start, webhook route, events)',
     provides: 'Payments',
     call: 'stripe',
     use: 'stripe()',
@@ -463,7 +464,7 @@ export const PLUGINS: readonly PluginSpec[] = [
     name: 'razorpay',
     package: '@temenosjs/razorpay',
     summary:
-      'Payments on Razorpay Payment Links (payments.checkout, webhook route, payment events)',
+      'Payments and subscriptions on Razorpay (payments.checkout, subscriptions.start, webhook route, events)',
     provides: 'Payments',
     call: 'razorpay',
     use: 'razorpay()',

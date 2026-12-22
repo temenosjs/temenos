@@ -602,7 +602,13 @@ async function providersCheck(root: string, srcDir: string, providers?: Provider
     if (source.kind === 'test') continue
     const text = await readFile(source.file, 'utf8').catch(() => '')
     if (!/from ['"]temenos['"]/.test(text)) continue
-    if (/\bpayments\s*\.\s*(checkout|get|refund)\s*\(/.test(text)) used.payments = true
+    if (
+      /\b(payments\s*\.\s*(checkout|get|refund)|subscriptions\s*\.\s*(start|get|change|cancel|uncancel|manage))\s*\(/.test(
+        text,
+      ) &&
+      /\b(payments|subscriptions)\b[^;]*from ['"]temenos['"]/.test(text)
+    )
+      used.payments = true
     if (/\bai\s*\.\s*(generate|stream)\s*\(/.test(text)) used.ai = true
     if (/\bsearch\s*\.\s*(query|upsert|remove)\s*\(|\b(indexOn|removeOn)\s*\(/.test(text))
       used.search = true
@@ -612,7 +618,7 @@ async function providersCheck(root: string, srcDir: string, providers?: Provider
   const warnings: string[] = []
   if (used.payments && !has('@temenosjs/stripe', '@temenosjs/razorpay'))
     errors.push(
-      "the code calls payments.* but no payments plugin is installed: run 'tmn add stripe' or 'tmn add razorpay'",
+      "the code calls payments.* or subscriptions.* but no payments plugin is installed: run 'tmn add stripe' or 'tmn add razorpay'",
     )
   if (used.ai && !has('@temenosjs/anthropic', '@temenosjs/openai'))
     errors.push(

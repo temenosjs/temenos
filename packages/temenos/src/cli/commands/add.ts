@@ -85,6 +85,10 @@ function projectOf(ctx: CommandContext): Project {
   }
 }
 
+/** A comment that names the webhook address, for the second Payments provider of an app. */
+const ownWebhook = (spec: PluginSpec, comment: string) =>
+  comment.replace('/payments/webhook', `/payments/${spec.name}/webhook`)
+
 /** Which catalogue plugins the app already `.use()`s. */
 function wiredPlugins(app: string, source: string): PluginSpec[] {
   return PLUGINS.filter((p) => hasUse(app, source, 'app', p.call))
@@ -170,13 +174,22 @@ async function planAdd(ctx: CommandContext, spec: PluginSpec): Promise<PluginPla
       'NEEDS_POSTGRES',
       `pg-boss keeps its jobs in Postgres, and this app uses ${dialect}. Use 'tmn add bullmq' (Redis) instead.`,
     )
-  // an app may sign people in more than one way (ADR-131): Auth providers join each other
-  const taken =
-    spec.provides === 'Auth' ? undefined : wired.find((w) => w.provides === spec.provides)
+  // an app may sign people in more than one way (ADR-131) and charge through more than one provider
+  // (ADR-156): Auth and Payments providers join each other
+  const several = spec.provides === 'Auth' || spec.provides === 'Payments'
+  const taken = several ? undefined : wired.find((w) => w.provides === spec.provides)
   if (taken)
     throw new CliError(
       'CONFLICT',
       `${spec.provides} is already provided by ${taken.name}, and there is one provider per contract. Run 'tmn remove ${taken.name}' first.`,
+    )
+
+  // a second Payments provider hears its webhooks at an address of its own
+  const second = spec.provides === 'Payments' && wired.some((w) => w.provides === 'Payments')
+  const use = second ? `${spec.call}({ prefix: '/payments/${spec.name}' })` : spec.use
+  if (second)
+    plan.notes.push(
+      `The app now has two Payments providers, so say which one in every call: payments.checkout({ ..., provider: '${spec.name}' }). ${spec.name} sends its webhooks to POST /payments/${spec.name}/webhook.`,
     )
 
   // package.json
@@ -210,11 +223,11 @@ async function planAdd(ctx: CommandContext, spec: PluginSpec): Promise<PluginPla
       extra.local ? importPath(p.app, join(p.srcDir, extra.from)) : extra.from,
       extra.names,
     )
-  app = addUse(appName, app, 'app', spec.use, spec.position)
+  app = addUse(appName, app, 'app', use, spec.position)
   plan.writes.set(p.app, app)
   plan.changes.push({
     file: appName,
-    change: `import { ${spec.call} } from '${source}' and .use(${spec.use})`,
+    change: `import { ${spec.call} } from '${source}' and .use(${use})`,
   })
 
   // src/config/env.ts
@@ -248,7 +261,9 @@ async function planAdd(ctx: CommandContext, spec: PluginSpec): Promise<PluginPla
         `${e.name}=${(e.name === 'DATABASE_URL' ? DATABASE_URL_EXAMPLES[dialect] : e.example).replaceAll('{dbname}', dbname)}`,
     ),
     ...(spec.env ?? []).flatMap((e) =>
-      (e.comment ? [`# ${e.comment}`] : []).concat(`${e.name}=${e.example}`),
+      (e.comment ? [`# ${second ? ownWebhook(spec, e.comment) : e.comment}`] : []).concat(
+        `${e.name}=${e.example}`,
+      ),
     ),
   ]
   if (lines.length) {
@@ -434,7 +449,11 @@ async function planRemove(ctx: CommandContext, spec: PluginSpec): Promise<Plugin
     ])
     for (const name of needed) names.delete(name)
     const current = await readFile(p.envExample, 'utf8')
-    const comments = new Set((spec.env ?? []).flatMap((e) => (e.comment ? [`# ${e.comment}`] : [])))
+    const comments = new Set(
+      (spec.env ?? []).flatMap((e) =>
+        e.comment ? [`# ${e.comment}`, `# ${ownWebhook(spec, e.comment)}`] : [],
+      ),
+    )
     const kept = current.split('\n').filter((line) => {
       const name = lineName(line)
       return !(name && names.has(name)) && !comments.has(line)

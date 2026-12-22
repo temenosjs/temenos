@@ -402,6 +402,24 @@ export { app }
     })
     await write(
       dir,
+      'src/billing.ts',
+      "import { subscriptions } from 'temenos'\nexport const stop = () => subscriptions.cancel('sub_1')\n",
+    )
+    expect(await providers()).toMatchObject({ status: 'error' })
+    // an app's own `subscriptions` is not ours
+    await write(
+      dir,
+      'src/billing.ts',
+      "import { t } from 'temenos'\nimport { subscriptions } from './own'\nexport const s = [t, subscriptions.get('x')]\n",
+    )
+    expect(await providers()).toMatchObject({ status: 'skipped' })
+    await write(
+      dir,
+      'src/billing.ts',
+      "import { payments } from 'temenos'\nexport const pay = () => payments.checkout({} as never)\n",
+    )
+    await write(
+      dir,
       'package.json',
       JSON.stringify({ dependencies: { '@temenosjs/razorpay': '*' } }),
     )

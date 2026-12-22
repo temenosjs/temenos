@@ -121,7 +121,18 @@ export {
   type MetricOptions,
   metrics,
 } from './metrics'
-export { PaymentFailed, PaymentRefunded, PaymentSucceeded, payments } from './payments'
+export type { ProviderChoice, StartSubscription } from './payments'
+export {
+  definePlans,
+  PaymentFailed,
+  PaymentRefunded,
+  PaymentSucceeded,
+  payments,
+  SubscriptionChanged,
+  SubscriptionPaid,
+  SubscriptionPaymentFailed,
+  subscriptions,
+} from './payments'
 export * from './plugins'
 export {
   type ReadModel,
