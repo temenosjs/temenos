@@ -94,8 +94,8 @@ in), such as `job run again by hand`.
 
 Payloads are redacted like your [logs](./logging.md): names such as `password` and `token`, the
 names in `createApp({ logger: { redact } })`, and fields marked `pii` or `secret` in an event. The
-body of queued mail and the variables of queued SMS are never shown, because they carry reset links
-and codes. A payload can still hold personal data under a name nothing marks; `payloads: false`
+body of queued mail, the variables of queued SMS and the text of queued notifications are never
+shown, because they carry reset links and codes. A payload can still hold personal data under a name nothing marks; `payloads: false`
 leaves all payloads out.
 
 ## Which queues it works with

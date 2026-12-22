@@ -20,6 +20,8 @@
       "@temenosjs/msg91": ["../plugins/msg91/src/index.ts"],
       "@temenosjs/smtp": ["../plugins/smtp/src/index.ts"],
       "@temenosjs/twilio": ["../plugins/twilio/src/index.ts"],
+      "@temenosjs/web-push": ["../plugins/web-push/src/index.ts"],
+      "@temenosjs/fcm": ["../plugins/fcm/src/index.ts"],
       "@temenosjs/bullmq": ["../plugins/bullmq/src/index.ts"],
       "@temenosjs/pg-boss": ["../plugins/pg-boss/src/index.ts"],
       "@temenosjs/sqs": ["../plugins/sqs/src/index.ts"],

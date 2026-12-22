@@ -51,6 +51,8 @@
       "@temenosjs/sqs": ["../../plugins/sqs/src/index.ts"],
       "@temenosjs/stripe": ["../../plugins/stripe/src/index.ts"],
       "@temenosjs/twilio": ["../../plugins/twilio/src/index.ts"],
+      "@temenosjs/web-push": ["../../plugins/web-push/src/index.ts"],
+      "@temenosjs/fcm": ["../../plugins/fcm/src/index.ts"],
       "@temenosjs/typesense": ["../../plugins/typesense/src/index.ts"]
     }
   },
