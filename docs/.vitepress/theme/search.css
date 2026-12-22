@@ -141,8 +141,16 @@
   border: 0;
   background: none;
   color: var(--t-text);
+  /* form fields don't inherit the page font: name it, or the browser falls back to Arial */
+  font-family: var(--vp-font-family-base);
   font-size: 15px;
+  font-weight: 400;
+  letter-spacing: -0.006em;
   outline: none;
+}
+.t-search-field input::placeholder {
+  color: var(--t-muted);
+  opacity: 0.8;
 }
 .t-search-field input::-webkit-search-cancel-button {
   display: none;
