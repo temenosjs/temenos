@@ -52,6 +52,7 @@ describe('inlineIncludes', () => {
   })
 
   it('an include inside a list item keeps the indentation of the item', async () => {
+    const dir = await docs({}, SNIPPET)
     const plain = await inlineIncludes('```ts include=snippets/a/x.ts#one\n```', dir)
     expect(
       await inlineIncludes('1. Add it:\n\n   ```ts include=snippets/a/x.ts#one\n   ```\n', dir),
