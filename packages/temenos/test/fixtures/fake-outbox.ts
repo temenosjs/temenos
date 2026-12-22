@@ -9,6 +9,7 @@ export interface OutboxRow extends Mutable<OutboxEntry> {
   retryAt: Date
   leasedUntil: number
   error: string | null
+  deliveredAt: Date | null
 }
 
 /** An outbox that behaves like the real one: rows are visible only once written. */
@@ -24,6 +25,7 @@ export function fakeOutbox() {
         retryAt: new Date(0),
         leasedUntil: 0,
         error: null,
+        deliveredAt: null,
       })
     },
     async claim({ names, limit, leaseMs, ids }) {
@@ -42,7 +44,9 @@ export function fakeOutbox() {
     },
     async complete(id) {
       const row = rows.get(id)
-      if (row) row.state = 'delivered'
+      if (!row) return
+      row.state = 'delivered'
+      row.deliveredAt = new Date()
     },
     async retry(id, { done, error, retryAt }) {
       const row = rows.get(id)
@@ -58,6 +62,13 @@ export function fakeOutbox() {
       row.state = 'failed'
       row.done = done
       row.error = error
+    },
+    async prune({ olderThan, limit }) {
+      const old = [...rows.values()]
+        .filter((row) => row.deliveredAt && row.deliveredAt < olderThan)
+        .slice(0, limit)
+      for (const row of old) rows.delete(row.id)
+      return old.length
     },
   }
   return { rows, store }

@@ -97,6 +97,14 @@ export function outboxStore(db: Executor, name: string): OutboxStore {
       await sql`update ${t} set done = ${JSON.stringify(done)}::text::jsonb, last_error = ${error},
         failed_at = now(), locked_until = null where id = ${id}`.execute(db)
     },
+    async prune({ olderThan, limit }) {
+      const { rows } = await sql<{ n: number }>`with old as (
+          select id from ${t} where delivered_at < ${olderThan.toISOString()}::timestamptz
+          limit ${limit} for update skip locked
+        ), gone as (delete from ${t} where id in (select id from old) returning 1)
+        select count(*)::int as n from gone`.execute(db)
+      return Number(rows[0]?.n ?? 0)
+    },
   }
 }
 

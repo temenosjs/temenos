@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { createApp, definePlugin, job, Queue, queue, tenantFromHeader, transaction } from '../src'
-import { JOB_EVENT, relayOnce, settleEvents, stopEvents } from '../src/events/engine'
+import { EVENTS, JOB_EVENT, relayOnce, settleEvents, stopEvents } from '../src/events/engine'
 import type { QueueProvider } from '../src/plugins/contracts'
 import { registryOf } from '../src/plugins/registry'
 import { fakeDatabase, fakeOutbox, type OutboxRow } from './fixtures/fake-outbox'
@@ -8,10 +8,11 @@ import { fakeDatabase, fakeOutbox, type OutboxRow } from './fixtures/fake-outbox
 /** A queue whose `add` can be made to fail, as Redis being down does. */
 function flakyQueue() {
   const added: { job: string; payload: unknown; options: unknown }[] = []
-  const state = { down: false }
+  const state: { down: boolean; hang?: Promise<void> } = { down: false }
   const impl: QueueProvider = {
     async add(name, payload, options) {
       if (state.down) throw new Error('connect ECONNREFUSED 127.0.0.1:6379')
+      await state.hang
       added.push({ job: name, payload, options })
     },
     async process() {},
@@ -168,6 +169,30 @@ describe('queue.add inside transaction() with an outbox', () => {
     )
     const t = harness(app)
     expect(await run(app)).toBe('ok')
+    await t.stop()
+  })
+})
+
+describe('a queue that does not answer (ADR-155)', () => {
+  it('holds transaction() for a second at most, and the job still arrives once', async () => {
+    const { app, rows, q } = build(() =>
+      transaction(async () => {
+        await queue.add(sendReminder, { loanId: 'l7' })
+      }),
+    )
+    const t = harness(app)
+    const answer = Promise.withResolvers<void>()
+    q.state.hang = answer.promise
+    const started = performance.now()
+    expect(await run(app)).toBe('ok')
+    const took = performance.now() - started
+    expect(took).toBeGreaterThan(EVENTS.jobWaitMs - 100)
+    expect(took).toBeLessThan(EVENTS.jobWaitMs + 1000)
+    expect(jobRows(rows)[0]?.state).toBe('ready')
+    answer.resolve()
+    await t.events.flush()
+    expect(jobRows(rows)[0]?.state).toBe('delivered')
+    expect(q.added).toHaveLength(1)
     await t.stop()
   })
 })

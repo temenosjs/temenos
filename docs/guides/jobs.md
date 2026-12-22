@@ -30,7 +30,8 @@ Inside `transaction()`, with an outbox table (`outboxTable()` in the schema and
 your data, added to the queue when the transaction commits, and dropped if it rolls back. If the
 queue is down at that moment (Redis restarting), the job waits in the outbox and is retried until
 the queue takes it, so a commit never loses a job. `transaction()` returns once the job is queued
-(or kept for a retry), so a test sees it in `t.queue` straight away.
+(or kept for a retry), so a test sees it in `t.queue` straight away. A queue that does not answer
+holds it for a second at most: the request goes on, and the job follows once the queue is back.
 
 ```ts
 await transaction(async () => {
@@ -40,7 +41,9 @@ await transaction(async () => {
 ```
 
 Outside a transaction, or without an outbox table, `queue.add` adds the job at once, and an error
-reaches the caller (inside a transaction it then rolls the data back too).
+reaches the caller (inside a transaction it then rolls the data back too). While Redis is away,
+`bullmq()` waits up to `timeout` (2000 ms) for it and then `queue.add` throws; the job is not sent
+later, so it is safe to try again.
 
 ## Retries
 
@@ -132,7 +135,7 @@ connection pool and creates its tables in its own schema (`pgboss`) when the app
 ```ts
 import { bullmq } from '@temenosjs/bullmq'
 
-app.use(bullmq()) // REDIS_URL; or bullmq({ url, prefix, concurrency, process })
+app.use(bullmq()) // REDIS_URL; or bullmq({ url, prefix, concurrency, process, timeout })
 ```
 
 To run jobs in a separate worker, give the API `bullmq({ process: false })`: it adds jobs and runs

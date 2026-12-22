@@ -291,6 +291,18 @@ describe.skipIf(!reachable)('@temenosjs/kysely: outbox', () => {
     expect(await s.claim({ names: ['loan.created'], limit: 5, leaseMs: 1 })).toEqual([])
   })
 
+  it('prunes delivered events that are old enough, and nothing else', async () => {
+    const s = store()
+    for (const id of ['a', 'b', 'c', 'd']) await s.write(undefined, entry(id))
+    for (const id of ['a', 'b']) await s.complete(id)
+    await s.fail('c', { done: [], error: 'gave up' })
+    expect(await s.prune?.({ olderThan: new Date(Date.now() - 60_000), limit: 5 })).toBe(0)
+    const olderThan = new Date(Date.now() + 60_000)
+    expect(await s.prune?.({ olderThan, limit: 1 })).toBe(1)
+    expect(await s.prune?.({ olderThan, limit: 5 })).toBe(1)
+    expect((await rows()).map((r) => r.id)).toEqual(['c', 'd'])
+  })
+
   it('a table name is checked before it goes into SQL', () => {
     expect(() => outboxStore(client, 'x"; drop table ky_members; --')).toThrow(
       'not a plain table name',

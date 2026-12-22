@@ -479,6 +479,7 @@ export interface CreateAppOptions {
     i18n?: I18nOptions;
     logger?: LoggerOptions;
     ops?: OperationsOptions;
+    outbox?: OutboxOptions;
     security?: SecurityOptions;
     service?: ServiceIdentity;
     storage?: StorageOptions;
@@ -1460,6 +1461,11 @@ export interface OutboxEntry {
 }
 
 // @public
+export interface OutboxOptions {
+    keep?: Duration | false;
+}
+
+// @public
 export interface OutboxStore {
     backlog?(): Promise<Backlog>;
     claim(options: {
@@ -1473,6 +1479,10 @@ export interface OutboxStore {
         done: readonly string[];
         error: string;
     }): Promise<void>;
+    prune?(options: {
+        olderThan: Date;
+        limit: number;
+    }): Promise<number>;
     retry(id: string, update: {
         done: readonly string[];
         error: string;
