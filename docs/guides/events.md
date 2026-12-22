@@ -54,6 +54,9 @@ every 5 seconds, and a lease keeps two instances from delivering the same event 
 
 - A failing listener is retried after 10 s, then 20 s, 40 s and so on up to an hour, up to 8 tries.
   After that the event stays in the table as a dead letter (`failed_at` and `last_error` are set).
+- Delivered events are deleted from the table after 7 days (within an hour or so). Change it with
+  `createApp({ outbox: { keep: '1d' } })`, or `keep: false` to keep every row. Events still waiting
+  and dead letters are never deleted.
 - A retry runs only the listeners that did not finish. They are matched by name: the function's
   name, or `on(Event, handler, { name: 'notify-member' })`. Two listeners of one event cannot share
   a name.
