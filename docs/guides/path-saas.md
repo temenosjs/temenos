@@ -24,6 +24,7 @@ bunx tmn add stripe --yes       # or: bunx tmn add razorpay --yes
 10. [Outgoing webhooks](/guides/outgoing-webhooks): let your customers' own systems receive your events, signed and retried.
 11. [Audit log](/guides/audit-log): who changed what, when and from where. Business customers ask for it, and it is one option on a `resource()`.
 12. [Feature flags](/guides/flags): turn a feature on for one tenant before everyone, from PostHog or LaunchDarkly if you like.
+13. [User dashboard](/guides/user-dashboard) and [Job dashboard](/guides/jobs-dashboard): pages in the app for support and operations, to find a user, ban or sign them out, and retry a failed job.
 
 ## 3. Copy a finished example
 

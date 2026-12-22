@@ -299,6 +299,12 @@ describe('the page', () => {
       const body = new TextDecoder().decode(Bun.gunzipSync(await zipped.arrayBuffer()))
       expect(body === (await plain.text())).toBe(true)
     }
+    const css = await (await get(app, '/assets/style.css')).text()
+    const fonts = [...css.matchAll(/url\("?([^")]+\.woff2[^")]*)/g)].map((m) => m[1] as string)
+    expect(fonts).toHaveLength(2)
+    expect(fonts.some((file) => html.includes(`"/admin/jobs/assets/${file}"`))).toBe(true)
+    for (const file of fonts)
+      expect((await (await get(app, `/assets/${file}`)).text()).slice(0, 4)).toBe('wOF2')
     for (const name of ['index.ts', 'constructor', '..%2Findex.ts'])
       expect((await get(app, `/assets/${name}`)).status).toBe(404)
   })

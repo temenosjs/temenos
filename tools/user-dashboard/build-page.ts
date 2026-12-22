@@ -20,6 +20,11 @@ export interface Page {
   readonly shared?: readonly string[]
 }
 
+// The font goes along, because a computer without Inter would show another one with other proportions.
+// As base64 text: a plugin imports its files as text, so they are in a bundle and a binary too.
+const FONT = join(import.meta.dir, 'node_modules/@fontsource-variable/inter')
+const FONTS = ['latin', 'latin-ext']
+
 /** Of everything the result depends on: the source, these scripts and the locked versions. */
 function fingerprint({ here, shared = [] }: Page): string {
   const globs = [
@@ -86,9 +91,17 @@ export async function buildPage(page: Page): Promise<void> {
   )
   if (tailwind.exitCode !== 0) throw new Error(tailwind.stderr.toString())
 
+  const wanted = `woff2?v=${manifest(FONT).version}`
+  if (!readFileSync(css, 'utf8').includes(wanted))
+    throw new Error(`style.css must ask for the font as ${wanted}`)
+
   writeFileSync(join(out, 'app.js'), `${banner}${await bundle.text()}`)
   writeFileSync(join(out, 'style.css'), `${banner}${readFileSync(css, 'utf8')}`)
   rmSync(temp, { recursive: true })
+  for (const letters of FONTS) {
+    const file = readFileSync(join(FONT, `files/inter-${letters}-wght-normal.woff2`))
+    writeFileSync(join(out, `inter-${letters}.txt`), file.toString('base64'))
+  }
 
   // --- whose code is in there
 
@@ -101,6 +114,7 @@ export async function buildPage(page: Page): Promise<void> {
     add(dir)
   }
   for (const name of ['tailwindcss']) add(join(here, 'node_modules', name))
+  add(FONT)
 
   function manifest(dir: string): { name: string; version?: string; license?: string } {
     return JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))

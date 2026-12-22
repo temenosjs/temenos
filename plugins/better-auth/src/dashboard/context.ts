@@ -42,8 +42,11 @@ export interface AuthContext {
       enabled?: boolean
       sendResetPassword?: unknown
       minPasswordLength?: number
+      requireEmailVerification?: boolean
+      disableSignUp?: boolean
     }
     emailVerification?: { sendVerificationEmail?: unknown }
+    session?: { expiresIn?: number }
     plugins?: readonly Plugin[]
     advanced?: { database?: { generateId?: unknown } }
   }

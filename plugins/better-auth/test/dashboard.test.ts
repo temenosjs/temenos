@@ -2,7 +2,7 @@ import { Database } from 'bun:sqlite'
 import { describe, expect, it } from 'bun:test'
 import { join } from 'node:path'
 import { betterAuth as createAuth } from 'better-auth'
-import { admin, organization, twoFactor } from 'better-auth/plugins'
+import { admin, emailOTP, organization, twoFactor } from 'better-auth/plugins'
 import { createAccessControl } from 'better-auth/plugins/access'
 import { adminAc, defaultStatements } from 'better-auth/plugins/admin/access'
 import { createApp, definePlugin, type LogRecord, routes, setLogLevel } from 'temenos'
@@ -451,6 +451,88 @@ describe('actions', () => {
     expect((await api(ann.cookie, '/organizations')).status).toBe(404)
   })
 
+  it('tells the sign-in page which methods and codes the config has', async () => {
+    const { api } = await library({
+      emailAndPassword: { enabled: true, minPasswordLength: 12, sendResetPassword: async () => {} },
+      plugins: [
+        admin(),
+        twoFactor({ trustDeviceMaxAge: 7 * 86_400, totpOptions: { digits: 8 } }),
+        emailOTP({ otpLength: 5, sendVerificationOTP: async () => {} }),
+      ],
+    })
+    const { body } = await api('', '/session')
+    expect(body.signIn).toMatchObject({
+      password: true,
+      emailOtp: true,
+      magicLink: false,
+      passkey: false,
+      passwordReset: true,
+      verificationMail: false,
+      minPasswordLength: 12,
+      digits: { mail: 5, app: 8, secondMail: 6 },
+      trustDays: 7,
+    })
+    // the rest of the settings is for people who are in
+    expect(body.rules).toBeUndefined()
+  })
+
+  it('shows the account settings of the config, with the defaults of Better Auth', async () => {
+    const usual = await library()
+    const ann = await usual.person('Ann', { role: 'admin' })
+    expect((await usual.api(ann.cookie, '/session')).body.rules).toEqual({
+      signUp: true,
+      verifiedOnly: false,
+      sessionSeconds: 7 * 86_400,
+    })
+    const strict = await library({
+      emailAndPassword: { enabled: true, disableSignUp: true, requireEmailVerification: true },
+      session: { expiresIn: 3600 },
+    })
+    const eva = await strict.person('Eva', { role: 'admin' })
+    expect((await strict.api(eva.cookie, '/session')).body.rules).toEqual({
+      signUp: false,
+      verifiedOnly: true,
+      sessionSeconds: 3600,
+    })
+  })
+
+  it('mails a password link that ends on the page for a new password', async () => {
+    const mails: { url: string }[] = []
+    const { api, person, send } = await library({
+      emailAndPassword: {
+        enabled: true,
+        sendResetPassword: async (mail: { url: string }) => void mails.push(mail),
+      },
+    })
+    const ann = await person('Ann', { role: 'admin' })
+    const raj = await person('Raj')
+    expect((await api(ann.cookie, `/users/${raj.id}/actions/reset-mail`, 'POST', {})).status).toBe(
+      200,
+    )
+    // the same mail, asked for on the sign-in page
+    await send('/api/auth/request-password-reset', {
+      method: 'POST',
+      headers: { origin: 'http://localhost' },
+      body: JSON.stringify({ email: raj.email, redirectTo: `${PATH}?reset` }),
+    })
+    expect(mails).toHaveLength(2)
+    for (const { url } of mails) {
+      const link = new URL(url)
+      const opened = await send(link.pathname + link.search)
+      expect(opened.status).toBe(302)
+      const page = new URL(opened.headers.get('location') as string, 'http://localhost')
+      expect(page.pathname).toBe(PATH)
+      expect(page.searchParams.has('reset')).toBe(true)
+      expect((await send(page.pathname + page.search)).status).toBe(200)
+      const changed = await send('/api/auth/reset-password', {
+        method: 'POST',
+        headers: { origin: 'http://localhost' },
+        body: JSON.stringify({ newPassword: 'another1234', token: page.searchParams.get('token') }),
+      })
+      expect(changed.status).toBe(200)
+    }
+  })
+
   it('counts sign-ups by day for the overview', async () => {
     const { person, api } = await library()
     const ann = await person('Ann', { role: 'admin' })
@@ -496,13 +578,31 @@ describe('the page', () => {
     expect(html).not.toContain('<b>Staff')
     expect(html).not.toMatch(/(src|href)="https?:/)
     const files = [...html.matchAll(/\/staff\/people\/assets\/[^"]+/g)].map((m) => m[0])
-    expect(files).toHaveLength(2)
+    // the script, the styles and the font
+    expect(files).toHaveLength(3)
     for (const file of files) {
       const asset = await send(file)
       expect(asset.status).toBe(200)
       expect((await asset.text()).length).toBeGreaterThan(500)
     }
     expect((await send('/staff/people/assets/constructor')).status).toBe(404)
+  })
+
+  it('brings the font its styles ask for', async () => {
+    const { send } = await library()
+    const css = await (await send(`${PATH}/assets/style.css`)).text()
+    const fonts = [...css.matchAll(/url\("?([^")]+\.woff2[^")]*)/g)].map((m) => m[1])
+    expect(fonts).toHaveLength(2)
+    for (const file of fonts) {
+      const font = await send(`${PATH}/assets/${file}`)
+      expect(font.headers.get('content-type')).toBe('font/woff2')
+      expect((await font.text()).slice(0, 4)).toBe('wOF2')
+    }
+    const page = await send(PATH)
+    expect(page.headers.get('content-security-policy')).toContain("font-src 'self'")
+    // the one that is loaded early is one of them
+    const early = /as="font"[^>]*assets\/([^"]+)"/.exec(await page.text())?.[1]
+    expect(fonts).toContain(early)
   })
 
   it('is compressed for a browser that takes it', async () => {

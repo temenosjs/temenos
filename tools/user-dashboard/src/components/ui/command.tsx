@@ -29,7 +29,7 @@ export const CommandInput = ({
   ...props
 }: ComponentProps<typeof CommandPrimitive.Input>) => (
   <div className="flex items-center gap-2.5 border-border border-b px-4">
-    <SearchIcon className="size-[15px] shrink-0 text-muted-foreground" />
+    <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
     <CommandPrimitive.Input
       data-slot="command-input"
       className={cn(
@@ -77,7 +77,7 @@ export const CommandItem = ({
   <CommandPrimitive.Item
     data-slot="command-item"
     className={cn(
-      "flex min-h-[34px] cursor-pointer select-none items-center gap-2.5 rounded-md px-2.5 text-[13px] outline-none data-[selected=true]:bg-accent [&>svg:not([class*='size-'])]:size-[15px] [&>svg]:shrink-0 [&>svg]:text-muted-foreground",
+      "flex min-h-[34px] cursor-pointer select-none items-center gap-2.5 rounded-md px-2.5 text-[13px] leading-5 outline-none data-[selected=true]:bg-accent [&>svg:not([class*='size-'])]:size-4 [&>svg]:shrink-0 [&>svg]:text-muted-foreground",
       className,
     )}
     {...props}

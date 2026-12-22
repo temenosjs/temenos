@@ -78,9 +78,12 @@ The [Changelog](/reference/changelog) lists every release: what was added, what 
 | Tests that compare the whole data of a payment event | `PaymentSucceeded`, `PaymentFailed` and `PaymentRefunded` also carry `provider` | Add it, or compare with `toMatchObject` |
 | `@temenosjs/stripe` or `@temenosjs/razorpay` | They need `temenos` 1.13 | Update them together |
 | An outbox table (`outboxTable()`) | Delivered rows older than 7 days are deleted, starting a minute or two after the app starts. Waiting events and dead letters stay | Nothing, or before upgrading `createApp({ outbox: { keep: '90d' } })` (`false` keeps every row, as before). A cleanup job of your own can go |
-| `@temenosjs/bullmq` | `queue.add` throws after 2 seconds while Redis is away, where it used to wait. Inside `transaction()` with an outbox table the job is kept and queued later | Nothing, or `bullmq({ timeout })` in milliseconds |
-| `@temenosjs/bullmq` and `cron()` | A run that fails is tried again, 3 tries in all | Make the handler safe to repeat |
-| `@temenosjs/drizzle` | It needs `temenos` 1.13 | Update them together |
+| `@temenosjs/bullmq` | `queue.add` throws after 2 seconds while Redis is away, where it used to wait. Inside `transaction()` with an outbox table the job is kept and queued later. The plugin opens one more Redis connection per instance | Nothing, or `bullmq({ timeout })` in milliseconds. Count the extra connection if your Redis plan limits them |
+| `@temenosjs/bullmq` and `cron()` | A run that fails is tried again, 3 tries in all. Only the last 20 finished and 1000 failed runs of each cron are kept in Redis | Make the handler safe to repeat |
+| A database plugin (`drizzle`, `kysely`, `prisma`, `mongodb`) | The outbox clean-up, the job dashboard and (drizzle) the audit log and notifications need its new version, which needs `temenos` 1.13 | Update them together |
+| A `Flags` provider you wrote | `FlagsProvider.evaluate` also gets the declared default, and `Flags` is no longer experimental | Use the default when your service has no value; test it with `flagsContract` |
+
+New in 1.13, all opt-in: [subscriptions](/guides/subscriptions), [outgoing webhooks](/guides/outgoing-webhooks), the [audit log](/guides/audit-log), [notifications](/guides/notifications) with push by `@temenosjs/web-push` or `@temenosjs/fcm`, the [job dashboard](/guides/jobs-dashboard), the [user dashboard](/guides/user-dashboard), and [feature flags](/guides/flags) from PostHog or LaunchDarkly. The audit log and notifications need tables of their own, so they need a migration when you turn them on.
 
 ## From 1.8 to 1.9
 
@@ -131,7 +134,7 @@ A plugin you wrote declares `temenos: '^1'` in `definePlugin` and `"temenos": "^
 New and optional:
 - `ttl` (cache), `expiresIn` (storage) and `heartbeat` (realtime) accept a duration such as `'10m'`. Numbers still mean seconds.
 - `http.create()` is typed (`HttpClient`), so a mistyped method is a compile error.
-- The `Flags` and `Realtime` provider contracts are experimental, which matters only if you write a provider for them. `flags.*` and `realtime.*` in apps are stable.
+- The `Flags` and `Realtime` provider contracts are experimental, which matters only if you write a provider for them. `flags.*` and `realtime.*` in apps are stable. (`Flags` is stable since 1.13.)
 
 Every public type is listed in the repository's `api/` folder. A change there is visible in the release's pull request.
 

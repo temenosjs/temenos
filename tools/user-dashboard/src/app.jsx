@@ -20,6 +20,7 @@ import {
   DropdownMenuTrigger,
 } from './components/ui/dropdown-menu'
 import { api, at, call, useApi } from './lib/api'
+import { landing } from './lib/landing'
 import { go, useRoute } from './lib/route'
 import { useStored } from './lib/stored'
 import { useTheme } from './lib/theme'
@@ -121,6 +122,8 @@ function App() {
   const [adding, setAdding] = useState(false)
   const [folded, setFolded] = useStored('temenos-users-sidebar', false)
   const [drawer, setDrawer] = useState(false)
+  // a link to choose a new password also works for someone who is signed in
+  const [resetting, setResetting] = useState(landing.reset)
   const [nextTheme, switchTheme] = useTheme()
   const { parts, query } = useRoute()
   const refresh = useCallback(
@@ -184,7 +187,15 @@ function App() {
       </main>
     )
   if (!session) return null
-  if (!inside) return <Gate session={session} refresh={refresh} />
+  if (!inside || resetting)
+    return (
+      <Gate
+        session={session}
+        refresh={refresh}
+        resetting={resetting}
+        onReset={() => setResetting(false)}
+      />
+    )
   const full = { ...session, pages, refresh, add: () => setAdding(true) }
   const signOut = async () => {
     try {

@@ -217,6 +217,10 @@ export async function overview(context: AuthContext, offset: number) {
       ? await count('user', [{ field: 'banned', value: true }])
       : null,
     organizations: tables.organization ? await count('organization') : null,
+    twoFactor: tables.user?.fields.twoFactorEnabled
+      ? await count('user', [{ field: 'twoFactorEnabled', value: true }])
+      : null,
+    passkeys: tables.passkey ? await count('passkey') : null,
     methods,
   }
 }

@@ -96,6 +96,10 @@ export const SYNONYMS: Record<string, string[]> = {
   otel: ['tracing', 'opentelemetry'],
   timing: ['tracing', 'server-timing'],
   dashboard: ['jobs-dashboard', 'operations'],
+  admin: ['dashboard', 'authorization'],
+  ban: ['dashboard', 'users'],
+  history: ['audit'],
+  activity: ['audit'],
   dlq: ['jobs-dashboard', 'microservices'],
   csv: ['recipes', 'responses'],
 }
