@@ -36,6 +36,7 @@
         "@temenosjs/resend": "workspace:*",
         "@temenosjs/sentry": "workspace:*",
         "@temenosjs/stripe": "workspace:*",
+        "@temenosjs/webhooks": "workspace:*",
         "@types/react": "^19",
         "drizzle-orm": "^0.45.4",
         "elysia": "^1.4",
@@ -652,6 +653,26 @@
         "elysia": "^1.4",
         "temenos": "^1.13.0",
       },
+    },
+    "plugins/webhooks": {
+      "name": "@temenosjs/webhooks",
+      "version": "1.0.0",
+      "devDependencies": {
+        "@elysiajs/eden": "^1.4.9",
+        "@temenosjs/drizzle": "workspace:*",
+        "drizzle-orm": "^0.45.4",
+        "elysia": "^1.4.32",
+        "mysql2": "^3.26.6",
+        "temenos": "workspace:*",
+      },
+      "peerDependencies": {
+        "drizzle-orm": "^0.45",
+        "elysia": "^1.4",
+        "temenos": "^1.12.0",
+      },
+      "optionalPeers": [
+        "drizzle-orm",
+      ],
     },
     "spikes/als": {
       "name": "spike-als",
@@ -1522,6 +1543,8 @@
     "@temenosjs/typesense": ["@temenosjs/typesense@workspace:plugins/typesense"],
 
     "@temenosjs/web-push": ["@temenosjs/web-push@workspace:plugins/web-push"],
+
+    "@temenosjs/webhooks": ["@temenosjs/webhooks@workspace:plugins/webhooks"],
 
     "@tokenizer/inflate": ["@tokenizer/inflate@0.6.1", "", { "dependencies": { "debug": "^4.4.3", "strtok3": "^10.8.0", "token-types": "^6.2.0" } }, "sha512-EuqSyHdOXN61cc5/rsW6uUn1TJZJGZr56jlkUbsLwVJ6uHgvwQyFkYfOCf+zzPFAYjftPk1WeJnEhpLVvzbm1A=="],
 

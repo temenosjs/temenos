@@ -97,6 +97,8 @@ async function start(options: { timeout?: number } = {}) {
     return { text: await res.text(), ms: performance.now() - started }
   }
   expect((await add(1)).text).toBe('queued')
+  // the first job ran, so the workers are connected and the outage does not hit a start
+  expect(await until(() => seen.length === 1)).toBe(true)
   return { redis, seen, add, base }
 }
 
@@ -116,7 +118,6 @@ afterAll(() => admin.close())
 describe.skipIf(!reachable)('@temenosjs/bullmq while Redis is away (ADR-155)', () => {
   it('queue.add fails after the timeout, and the job it refused never runs later', async () => {
     const { redis, seen, add } = await start({ timeout: 300 })
-    await until(() => seen.length === 1)
     redis.down()
     const refused = await add(2)
     expect(refused.text).toStartWith('failed: bullmq: ')

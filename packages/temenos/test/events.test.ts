@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import {
   createApp,
+  currentEvent,
   currentTenant,
   Database,
   definePlugin,
@@ -364,6 +365,37 @@ describe('the durable outbox', () => {
     await tapp.events.flush()
     expect(row.state).toBe('delivered')
     expect(calls).toEqual({ good: 1, flaky: 2 })
+    await tapp.stop()
+  })
+
+  it('currentEvent() is the same id on a retry, and null outside a listener', async () => {
+    const { rows, store } = fakeStore()
+    const ids: (string | undefined)[] = []
+    let outside: unknown = 'not asked'
+    const { app } = setup(
+      store,
+      [
+        on(LoanCreated, async function flaky() {
+          ids.push(currentEvent()?.id)
+          // still known inside a transaction of the listener
+          await transaction(async () => ids.push(currentEvent()?.id))
+          if (ids.length === 2) throw new Error('later')
+        }),
+      ],
+      () => {
+        outside = currentEvent()
+        emit(LoanCreated, { loanId: 'a' })
+      },
+    )
+    const tapp = testApp(app)
+    await run(app)
+    await tapp.events.flush()
+    const row = [...rows.values()][0] as Row
+    row.retryAt = new Date(0)
+    await relayOnce(registryOf(app as never) as never)
+    await tapp.events.flush()
+    expect(ids).toEqual([row.id, row.id, row.id, row.id])
+    expect(outside).toBeNull()
     await tapp.stop()
   })
 
