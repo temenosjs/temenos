@@ -4,6 +4,9 @@
 Card details never reach your server. The provider remembers every payment; nothing is stored in
 your database, so keep your own row keyed by the `reference` you give.
 
+This page is about paying once. For plans that renew, with trials and saved cards, see
+[Subscriptions](./subscriptions.md).
+
 ```bash
 tmn add stripe          # or: tmn add razorpay
 ```
@@ -49,6 +52,8 @@ export const fineListeners = on(PaymentSucceeded, async function markFinePaid({ 
 })
 ```
 
+Each event also has `provider` (`'stripe'` or `'razorpay'`).
+
 Events are delivered at least once, so make the handler safe to run twice (marking a fine paid
 already is). The plugin also counts each provider event once, so a retried webhook is not emitted
 twice.
@@ -72,6 +77,30 @@ Differences to know:
 - **Stripe** sends a delayed payment method (some bank debits) as completed but unpaid, then tells
   you later whether it succeeded: `PaymentSucceeded` is emitted only once the money is paid.
 - Both providers answer errors with `StripeError` or `RazorpayError` (`status`, `code`, `retryable`).
+
+## Two providers in one app
+
+Since 1.13 an app can use Stripe and Razorpay together. Add both; `tmn add` gives the second one its
+own webhook address:
+
+```bash
+tmn add stripe
+tmn add razorpay        # .use(razorpay({ prefix: '/payments/razorpay' }))
+```
+
+Then say which one you mean in every call:
+
+```ts
+const provider = member.country === 'IN' ? 'razorpay' : 'stripe'
+const { id, url } = await payments.checkout({ ...request, provider })
+
+await payments.refund(id, { provider }) // keep `provider` next to `id` in your row
+```
+
+`payments.*` and `subscriptions.*` all take it. A call without one is refused rather than guessed,
+because a wrong guess charges someone in the wrong account. Events say where they came from in
+`provider`. In the dashboards, set `/payments/webhook` for the first and
+`/payments/razorpay/webhook` for the second. Two providers on one address stop the app at startup.
 
 ## Testing
 

@@ -36,4 +36,5 @@ API keys are for callers that are programs, not people. Only a hash of each key 
 
 - [What are you building?](/guides/start)
 - [Payments](/guides/payments)
+- [Subscriptions](/guides/subscriptions)
 - [Security](/guides/security)
