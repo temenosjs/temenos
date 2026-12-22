@@ -10,6 +10,7 @@ export interface OutboxRow extends Mutable<OutboxEntry> {
   leasedUntil: number
   error: string | null
   deliveredAt: Date | null
+  failedAt: Date | null
 }
 
 /** An outbox that behaves like the real one: rows are visible only once written. */
@@ -26,6 +27,7 @@ export function fakeOutbox() {
         leasedUntil: 0,
         error: null,
         deliveredAt: null,
+        failedAt: null,
       })
     },
     async claim({ names, limit, leaseMs, ids }) {
@@ -62,6 +64,7 @@ export function fakeOutbox() {
       row.state = 'failed'
       row.done = done
       row.error = error
+      row.failedAt = new Date()
     },
     async prune({ olderThan, limit }) {
       const old = [...rows.values()]
@@ -69,6 +72,30 @@ export function fakeOutbox() {
         .slice(0, limit)
       for (const row of old) rows.delete(row.id)
       return old.length
+    },
+    deadLetters: {
+      async list({ limit }) {
+        return [...rows.values()]
+          .filter((row) => row.state === 'failed')
+          .slice(0, limit)
+          .map((row) => ({
+            ...row,
+            error: row.error ?? '',
+            failedAt: row.failedAt ?? new Date(0),
+          }))
+      },
+      async count() {
+        return [...rows.values()].filter((row) => row.state === 'failed').length
+      },
+      async retry(id) {
+        const row = rows.get(id)
+        if (row?.state !== 'failed') return false
+        Object.assign(row, { state: 'ready', attempts: 0, retryAt: new Date(0), leasedUntil: 0 })
+        return true
+      },
+      async discard(id) {
+        return rows.get(id)?.state === 'failed' && rows.delete(id)
+      },
     },
   }
   return { rows, store }

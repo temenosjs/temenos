@@ -289,6 +289,28 @@ describe.skipIf(!reachable)('@temenosjs/kysely: outbox', () => {
     expect(c).toMatchObject({ last_error: 'gave up', done: ['y'] })
     expect(c?.failed_at).not.toBeNull()
     expect(await s.claim({ names: ['loan.created'], limit: 5, leaseMs: 1 })).toEqual([])
+    // the dead letter is listed, and tried again with all its tries (ADR-160)
+    const dead = s.deadLetters
+    expect(await dead?.count()).toBe(1)
+    const [letter] = (await dead?.list({ limit: 10 })) ?? []
+    expect(letter).toMatchObject({
+      id: 'c',
+      error: 'gave up',
+      done: ['y'],
+      payload: { loanId: 'c' },
+    })
+    expect(Math.abs((letter?.failedAt.getTime() ?? 0) - Date.now())).toBeLessThan(60_000)
+    expect(await dead?.retry('nobody')).toBe(false)
+    expect(await dead?.discard('nobody')).toBe(false)
+    expect(await dead?.retry('c')).toBe(true)
+    expect(await dead?.retry('c')).toBe(false)
+    expect(await dead?.discard('c')).toBe(false)
+    expect(await dead?.count()).toBe(0)
+    const redelivered = await s.claim({ names: ['loan.created'], limit: 10, leaseMs: 60_000 })
+    expect(redelivered).toMatchObject([{ id: 'c', attempts: 1, done: ['y'] }])
+    await s.fail('c', { done: ['y'], error: 'gave up' })
+    expect(await dead?.discard('c')).toBe(true)
+    expect(await dead?.count()).toBe(0)
   })
 
   it('prunes delivered events that are old enough, and nothing else', async () => {

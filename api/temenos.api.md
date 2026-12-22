@@ -290,6 +290,51 @@ export interface AuthUser {
 }
 
 // @public
+export const background: {
+    jobs(): Promise<BackgroundJobSummary[]>;
+    list(options: BackgroundList): Promise<BackgroundJob[]>;
+    get(job: string, id: string): Promise<BackgroundJob | null>;
+    retry(job: string, id: string): Promise<boolean>;
+    remove(job: string, id: string): Promise<boolean>;
+    runCron(name: string): Promise<boolean>;
+    messages(options?: {
+        limit?: number;
+    }): Promise<{
+        messages: FailedMessage[];
+        total: number;
+    }>;
+    retryMessage: (message: Pick<FailedMessage, 'source' | 'id'>) => Promise<boolean>;
+    discardMessage: (message: Pick<FailedMessage, 'source' | 'id'>) => Promise<boolean>;
+};
+
+// @public
+export interface BackgroundJob extends Omit<StoredJob, 'payload'> {
+    readonly payload: unknown;
+    readonly tenantId: string | null;
+}
+
+// @public
+export interface BackgroundJobSummary {
+    readonly cron?: {
+        readonly expression: string;
+        readonly timezone?: string;
+        readonly next: Date | null;
+        readonly lastRun: CronRun | null;
+    };
+    readonly depth?: JobDepth;
+    readonly inspectable: boolean;
+    readonly name: string;
+}
+
+// @public
+export interface BackgroundList {
+    job?: string;
+    limit?: number;
+    offset?: number;
+    state: JobState;
+}
+
+// @public
 export interface Backlog {
     readonly oldestAt: Date | null;
     readonly pending: number;
@@ -635,6 +680,14 @@ export interface CronOptions {
 }
 
 // @public
+export interface CronRun {
+    readonly at: Date;
+    readonly error?: string;
+    // (undocumented)
+    readonly outcome: 'ok' | 'failed';
+}
+
+// @public
 export interface CsrfOptions {
     origins?: readonly string[];
 }
@@ -865,6 +918,22 @@ export interface EventOptions<Payload = unknown, Old extends TSchema = TSchema> 
     alsoAs?: AlsoAs<Payload, Old>;
     ordered?: boolean | string;
     version?: number;
+}
+
+// @public
+export interface FailedMessage {
+    // (undocumented)
+    readonly attempts: number;
+    readonly error: string;
+    // (undocumented)
+    readonly failedAt: Date;
+    readonly id: string;
+    readonly name: string;
+    readonly payload: unknown;
+    // (undocumented)
+    readonly requestId: string | null;
+    readonly source: 'broker' | 'outbox';
+    readonly userId: string | null;
 }
 
 // @public
@@ -1292,6 +1361,20 @@ export interface JobDepth {
 }
 
 // @public
+export interface JobInspector {
+    depth?(job: string): Promise<JobDepth>;
+    get(job: string, id: string): Promise<StoredJob | undefined>;
+    list(options: {
+        job: string;
+        state: JobState;
+        limit: number;
+        offset?: number;
+    }): Promise<StoredJob[]>;
+    remove(job: string, id: string): Promise<boolean>;
+    retry(job: string, id: string): Promise<boolean>;
+}
+
+// @public
 export interface JobOptions<Payload = unknown> {
     onFailure?: (payload: Payload, error: Error) => unknown;
     retry?: JobRetryOptions;
@@ -1316,6 +1399,9 @@ export interface JobRun {
     attempt: number;
     gaveUp?: Error;
 }
+
+// @public
+export type JobState = 'waiting' | 'delayed' | 'active' | 'failed' | 'done';
 
 // @public
 export interface ListenerOptions {
@@ -1563,6 +1649,13 @@ export interface OpsRouteOptions {
 }
 
 // @public
+export interface OutboxDeadLetter extends OutboxEntry {
+    readonly error: string;
+    // (undocumented)
+    readonly failedAt: Date;
+}
+
+// @public
 export interface OutboxEntry {
     readonly attempts: number;
     readonly done: readonly string[];
@@ -1593,6 +1686,14 @@ export interface OutboxStore {
         ids?: readonly string[];
     }): Promise<OutboxEntry[]>;
     complete(id: string): Promise<void>;
+    readonly deadLetters?: {
+        list(options: {
+            limit: number;
+        }): Promise<OutboxDeadLetter[]>;
+        count(): Promise<number>;
+        retry(id: string): Promise<boolean>;
+        discard(id: string): Promise<boolean>;
+    };
     fail(id: string, update: {
         done: readonly string[];
         error: string;
@@ -1794,6 +1895,7 @@ export interface QueueProvider {
     }): Promise<void>;
     cancel(key: string): Promise<void>;
     depth?(job: string): Promise<JobDepth>;
+    readonly inspect?: JobInspector;
     process(job: string, handler: (payload: unknown, run?: JobRun) => Promise<void> | void, options?: {
         retry?: JobRetry;
     }): Promise<void>;
@@ -2726,6 +2828,24 @@ export interface StorageProvider {
     signedUrl(key: string, options?: {
         expiresIn?: number;
     }): Promise<string>;
+}
+
+// @public
+export interface StoredJob {
+    readonly attempts: number;
+    // (undocumented)
+    readonly createdAt: Date;
+    readonly error?: string;
+    readonly finishedAt?: Date;
+    readonly id: string;
+    readonly job: string;
+    readonly key?: string;
+    readonly maxAttempts?: number;
+    readonly payload: unknown;
+    readonly runAt?: Date;
+    readonly startedAt?: Date;
+    // (undocumented)
+    readonly state: JobState;
 }
 
 // @public

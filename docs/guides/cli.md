@@ -358,7 +358,8 @@ tmn dlq discard 42 --yes           # deletes it for good
 ```
 
 It loads the app and uses its broker plugin, so run it in any service of the system with that
-service's `.env`. The app's listeners do not run inside the command.
+service's `.env`. The app's listeners do not run inside the command. To do the same in
+the browser, add the [job dashboard](./jobs-dashboard.md).
 
 ## `tmn sagas`
 

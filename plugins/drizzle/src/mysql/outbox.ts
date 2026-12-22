@@ -3,7 +3,7 @@ import { datetime, index, int, json, mysqlTable, text, varchar } from 'drizzle-o
 import type { OutboxEntry, OutboxStore } from 'temenos'
 import { tenantColumn } from '../tenant-column'
 import type { DrizzleClient } from './plugin'
-import { type Executor, rowsOf, utc } from './rows'
+import { affected, type Executor, rowsOf, utc } from './rows'
 
 const now = sql`(utc_timestamp(3))`
 
@@ -145,6 +145,47 @@ export function outboxStore(db: DrizzleClient, table: OutboxTable): OutboxStore 
       ).map((row) => String(row.id))
       if (old.length > 0) await db.execute(sql`delete from ${t} where id in (${list(old)})`)
       return old.length
+    },
+    deadLetters: {
+      async list({ limit }) {
+        const tenant = (await tenants()) ? sql`, tenant_id` : sql``
+        const result = await db.execute(
+          sql`select id, name, payload, request_id, user_id, attempts, done, last_error,
+                timestampdiff(microsecond, failed_at, utc_timestamp(3)) as age${tenant}
+              from ${t} where failed_at is not null order by failed_at desc, id limit ${limit}`,
+        )
+        return rowsOf(result).map((r) => ({
+          id: String(r.id),
+          name: String(r.name),
+          payload: parse(r.payload),
+          requestId: (r.request_id as string | null) ?? null,
+          userId: (r.user_id as string | null) ?? null,
+          tenantId: (r.tenant_id as string | null | undefined) ?? null,
+          attempts: Number(r.attempts),
+          done: parse(r.done) as string[],
+          error: String(r.last_error ?? ''),
+          failedAt: new Date(Date.now() - Number(r.age) / 1000),
+        }))
+      },
+      async count() {
+        const result = await db.execute(
+          sql`select count(*) as n from ${t} where failed_at is not null`,
+        )
+        return Number(rowsOf(result)[0]?.n ?? 0)
+      },
+      async retry(id) {
+        const result = await db.execute(
+          sql`update ${t} set failed_at = null, attempts = 0, locked_until = null, next_attempt_at = utc_timestamp(3)
+              where id = ${id} and failed_at is not null`,
+        )
+        return affected(result) > 0
+      },
+      async discard(id) {
+        const result = await db.execute(
+          sql`delete from ${t} where id = ${id} and failed_at is not null`,
+        )
+        return affected(result) > 0
+      },
     },
     async backlog() {
       const rows = rowsOf(
