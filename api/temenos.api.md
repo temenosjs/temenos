@@ -534,6 +534,14 @@ export interface CsrfOptions {
 }
 
 // @public
+export interface CurrentEvent {
+    readonly id: string;
+}
+
+// @public
+export function currentEvent(): CurrentEvent | null;
+
+// @public
 export interface CurrentRequest {
     readonly id: string;
     readonly ip: string | null;
@@ -656,6 +664,9 @@ export function emit<const Schema extends TSchema>(definition: EventDefinition<S
 
 // @public
 export type Env<Schema extends TProperties> = Readonly<ReturnType<typeof t_2.Object<Schema>>['static']>;
+
+// @public
+export function envFlags(env?: Record<string, string | undefined>): FlagsProvider;
 
 // @public
 export interface ErrorBody<Code extends string = string> {
@@ -814,7 +825,7 @@ export const flags: {
 
 // @public
 export interface FlagsProvider {
-    evaluate(name: string, context: FlagContext): Promise<FlagValue | undefined> | FlagValue | undefined;
+    evaluate(name: string, context: FlagContext, fallback: FlagValue): Promise<FlagValue | undefined> | FlagValue | undefined;
 }
 
 // @public

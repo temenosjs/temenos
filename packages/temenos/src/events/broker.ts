@@ -827,22 +827,30 @@ async function decide(
   watch.unref?.()
   await Promise.all(
     listeners.map((listener) =>
-      runBound(registry, { requestId: message.requestId, tenantId, ...actingUser(message) }, () =>
-        traced(
-          `consume ${message.topic}`,
-          {
-            kind: 'consumer',
-            headers: new Headers(message.headers as Record<string, string>),
-            attributes: {
-              'messaging.destination': message.topic,
-              'messaging.message.id': message.id,
-              'messaging.consumer': listener.key,
-              'messaging.attempt': attempt,
+      runBound(
+        registry,
+        {
+          requestId: message.requestId,
+          tenantId,
+          ...actingUser(message),
+          event: { id: message.id },
+        },
+        () =>
+          traced(
+            `consume ${message.topic}`,
+            {
+              kind: 'consumer',
+              headers: new Headers(message.headers as Record<string, string>),
+              attributes: {
+                'messaging.destination': message.topic,
+                'messaging.message.id': message.id,
+                'messaging.consumer': listener.key,
+                'messaging.attempt': attempt,
+              },
             },
-          },
-          () => handleOnce(registry, listener, message),
-          registry,
-        ),
+            () => handleOnce(registry, listener, message),
+            registry,
+          ),
       ).catch((error: unknown) => {
         failures.push({ key: listener.key, error })
         const err = error instanceof Error ? error : new Error(String(error))
