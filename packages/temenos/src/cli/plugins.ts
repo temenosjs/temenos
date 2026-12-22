@@ -65,8 +65,6 @@ export interface PluginSpec {
   notes?: readonly string[]
   /** What it adds to the app, for the preview. */
   adds: { routes?: readonly string[]; tables?: readonly string[]; events?: readonly string[] }
-  /** Said after adding it: what to do next, or what else it can do. */
-  notes?: readonly string[]
 }
 
 const ENV = { from: 'config/env', local: true, names: ['env'] } as const
