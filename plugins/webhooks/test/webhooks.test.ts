@@ -381,6 +381,7 @@ describe('managing endpoints over HTTP', () => {
     const sent = await acme('POST', `/webhooks/${id}/test`)
     expect(sent.body).toMatchObject({ eventType: 'webhook.test', status: 'pending' })
     await settle()
+    expect((await acme('GET', `/webhooks/${id}/deliveries`)).body.meta.total).toBe(1) // any status
     const log = await acme('GET', `/webhooks/${id}/deliveries?status=delivered&limit=5`)
     expect(log.body).toMatchObject({
       data: [{ id: sent.body.id, log: [{ status: 200 }] }],

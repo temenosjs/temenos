@@ -122,6 +122,7 @@ one contract, so you can swap it for another provider of the same contract.
 | Storage | `@temenosjs/s3`, `@temenosjs/gcs`, `@temenosjs/azure-blob` |
 | Search | `@temenosjs/meilisearch`, `@temenosjs/typesense` |
 | Payments | `@temenosjs/stripe`, `@temenosjs/razorpay` |
+| Outgoing webhooks | `@temenosjs/webhooks` |
 | AI models | `@temenosjs/anthropic`, `@temenosjs/openai` |
 | Tracing | `@temenosjs/opentelemetry` |
 | Errors | `@temenosjs/sentry` |

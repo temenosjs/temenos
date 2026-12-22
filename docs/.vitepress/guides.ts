@@ -70,7 +70,10 @@ export const GROUPS: { text: string; pages: string[] }[] = [
       'webhooks',
     ],
   },
-  { text: 'Background and realtime', pages: ['events', 'jobs', 'realtime', 'websockets'] },
+  {
+    text: 'Background and realtime',
+    pages: ['events', 'jobs', 'outgoing-webhooks', 'realtime', 'websockets'],
+  },
   {
     text: 'Services',
     pages: ['mail', 'sms', 'storage', 'cache', 'search', 'payments', 'ai', 'flags'],
@@ -123,6 +126,7 @@ export const SIDEBAR_LABELS: Record<string, string> = {
   'build-with-ai': 'Build with an AI agent',
   'write-a-plugin': 'Write a plugin',
   'request-context': 'The current user',
+  'outgoing-webhooks': 'Outgoing webhooks',
   services: 'Services overview',
   http: 'Calling other services',
   time: 'Dates and timezones',

@@ -30,13 +30,16 @@ const Endpoint = t.Object({
 })
 const Secret = t.String({ description: 'Signing secret (whsec_…). Shown once: store it now' })
 
+/** `UnionEnum` fills in its first value when a query leaves it out, unless told not to. */
+const Status = t.UnionEnum(['pending', 'delivered', 'failed'], { default: undefined })
+
 const Delivery = t.Object({
   id: t.String(),
   endpointId: t.String(),
   messageId: t.String({ description: 'The webhook-id header' }),
   eventType: t.String(),
   payload: t.Object({ type: t.String(), timestamp: t.String(), data: t.Any() }),
-  status: t.UnionEnum(['pending', 'delivered', 'failed']),
+  status: Status,
   attempts: t.Integer(),
   nextAttemptAt: t.Nullable(t.Date()),
   log: t.Array(
@@ -195,7 +198,7 @@ export function webhookRoutes<const Prefix extends string = '/webhooks'>(
         query: t.Composite([
           Pagination,
           t.Object({
-            status: t.Optional(t.UnionEnum(['pending', 'delivered', 'failed'])),
+            status: t.Optional(Status),
             eventType: t.Optional(t.String({ maxLength: 200 })),
           }),
         ]),
