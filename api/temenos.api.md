@@ -640,6 +640,14 @@ export interface CsrfOptions {
 }
 
 // @public
+export interface CurrentEvent {
+    readonly id: string;
+}
+
+// @public
+export function currentEvent(): CurrentEvent | null;
+
+// @public
 export interface CurrentRequest {
     readonly id: string;
     readonly ip: string | null;

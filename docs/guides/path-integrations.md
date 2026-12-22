@@ -20,6 +20,7 @@ API keys are for callers that are programs, not people. Only a hash of each key 
 5. [Authentication: API keys](/guides/auth#api-keys): issue a key, show it once, and revoke it with `revokeApiKey`.
 6. [Hashing and encryption](/guides/crypto): keep the tokens other services gave you encrypted in your database.
 7. [Rate limiting](/guides/rate-limiting): a budget per key, so one caller cannot use up the server.
+8. [Outgoing webhooks](/guides/outgoing-webhooks): send your own events to other systems, signed, retried and logged.
 
 ## 3. Copy a finished example
 

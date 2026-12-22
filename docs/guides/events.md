@@ -61,6 +61,12 @@ every 5 seconds, and a lease keeps two instances from delivering the same event 
   name, or `on(Event, handler, { name: 'notify-member' })`. Two listeners of one event cannot share
   a name.
 - Make listeners **safe to repeat**: a crash between the work and the record of it runs it again.
+  `currentEvent()` answers `{ id }`, the same id each time a listener runs for one `emit`, so pass it on
+  as an idempotency key or store it with what you write:
+
+```ts include=snippets/events/current-event.ts#current-event
+```
+
 - A listener runs with the request id and user of the code that emitted the event, so its logs
   line up with the request.
 - An event is stored only if the app that emits it has a listener for it. Listeners live in
@@ -75,6 +81,11 @@ every 5 seconds, and a lease keeps two instances from delivering the same event 
 
 On shutdown the relay stops and deliveries in flight finish (within the shutdown timeout) before
 plugins stop.
+
+## To your customers
+
+`@temenosjs/webhooks` sends the events you choose to addresses your customers register. See
+[Send webhooks to your customers](./outgoing-webhooks.md).
 
 ## Between services
 

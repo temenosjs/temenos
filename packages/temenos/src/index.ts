@@ -39,7 +39,9 @@ export { type AuditPage, type AuditQuery, type AuditRecordOptions, audit } from 
 export { cache, type MemoryCacheOptions, memoryCache } from './cache'
 export {
   type AuthUser,
+  type CurrentEvent,
   type CurrentRequest,
+  currentEvent,
   currentRequest,
   currentTenant,
   currentUser,
