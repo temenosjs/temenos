@@ -35,6 +35,9 @@ interface Booted {
 /** The BullMQ state of each app. */
 const booted = new WeakMap<object, Booted>()
 
+/** How ioredis's error starts when a command was refused before it was written. */
+const NOT_SENT = "Stream isn't writeable"
+
 /** Jobs are stored as `{ payload }` so a payload may be any JSON value, not only an object. */
 interface Stored {
   payload: unknown
@@ -100,8 +103,8 @@ export const bullmq = definePlugin({
     const state: Booted = { producer, connection, queues: new Map(), workers: [] }
     booted.set(app, state)
 
-    /** Resolves when Redis can take a command; a short outage is waited out, up to `timeout`. */
-    const online = async () => {
+    /** Resolves when the connection is up; rejects when it is not by `deadline`. */
+    const online = async (deadline: number) => {
       if (producer.status === 'ready') return
       if (producer.status === 'wait') producer.connect().catch(() => {})
       await new Promise<void>((resolve, reject) => {
@@ -109,12 +112,35 @@ export const bullmq = definePlugin({
           clearTimeout(timer)
           resolve()
         }
-        const timer = setTimeout(() => {
-          producer.off('ready', onReady)
-          reject(new Error(`bullmq: Redis is not reachable (waited ${options.timeout} ms)`))
-        }, options.timeout)
+        const timer = setTimeout(
+          () => {
+            producer.off('ready', onReady)
+            reject(new Error(`bullmq: Redis is not reachable (waited ${options.timeout} ms)`))
+          },
+          Math.max(0, deadline - Date.now()),
+        )
         producer.once('ready', onReady)
       })
+    }
+
+    /**
+     * Runs `work` once Redis can take a command, waiting out a short outage up to `timeout`. A lost
+     * connection reads as `ready` for a moment longer; ioredis then refuses the command without
+     * sending it, so waiting again is safe. A command that was sent is never repeated here: Redis
+     * may have run it.
+     */
+    const whenOnline = async <T>(work: () => Promise<T>): Promise<T> => {
+      const deadline = Date.now() + options.timeout
+      for (;;) {
+        await online(deadline)
+        try {
+          return await work()
+        } catch (error) {
+          const unsent = error instanceof Error && error.message.startsWith(NOT_SENT)
+          if (!unsent || Date.now() >= deadline) throw error
+          await Bun.sleep(10)
+        }
+      }
     }
 
     const queueFor = (job: string): BullQueue => {
@@ -141,16 +167,17 @@ export const bullmq = definePlugin({
     provide(Queue, {
       async add(job, payload, { at, key, delay, retry } = {}) {
         const queue = queueFor(job)
-        await online()
         const wait = at ? Math.max(0, at.getTime() - Date.now()) : delay ? delay * 1000 : 0
-        await queue.add(job, { payload } satisfies Stored, {
-          ...backoffOf(retry),
-          ...(wait > 0 && { delay: wait }),
-          ...(key !== undefined && { jobId: idOf(key) }),
-          // finished jobs are not kept, so a key can be used again; failures are kept for a look
-          removeOnComplete: true,
-          removeOnFail: { count: 1000 },
-        })
+        await whenOnline(() =>
+          queue.add(job, { payload } satisfies Stored, {
+            ...backoffOf(retry),
+            ...(wait > 0 && { delay: wait }),
+            ...(key !== undefined && { jobId: idOf(key) }),
+            // finished jobs are not kept, so a key can be used again; failures are kept for a look
+            removeOnComplete: true,
+            removeOnFail: { count: 1000 },
+          }),
+        )
       },
       async process(job, handler) {
         queueFor(job) // so `cancel` can find the jobs of every name this process works on
@@ -179,23 +206,19 @@ export const bullmq = definePlugin({
       },
       async schedule(job, cron, { timezone } = {}) {
         const queue = queueFor(job)
-        await online()
-        await queue.upsertJobScheduler(
-          `cron:${job}`,
-          { pattern: cron, ...(timezone && { tz: timezone }) },
-          { name: job, data: { payload: undefined } satisfies Stored },
+        await whenOnline(() =>
+          queue.upsertJobScheduler(
+            `cron:${job}`,
+            { pattern: cron, ...(timezone && { tz: timezone }) },
+            { name: job, data: { payload: undefined } satisfies Stored },
+          ),
         )
       },
       // read by /metrics on every scrape (ADR-132): one round trip to Redis per job name
       async depth(job) {
         const queue = queueFor(job)
-        await online()
-        const counts = await queue.getJobCounts(
-          'wait',
-          'prioritized',
-          'delayed',
-          'active',
-          'failed',
+        const counts = await whenOnline(() =>
+          queue.getJobCounts('wait', 'prioritized', 'delayed', 'active', 'failed'),
         )
         return {
           waiting: (counts.wait ?? 0) + (counts.prioritized ?? 0),
@@ -205,10 +228,9 @@ export const bullmq = definePlugin({
         }
       },
       async cancel(key) {
-        await online()
         // every instance defines the same jobs, so the queues this process knows are all of them
         for (const queue of state.queues.values()) {
-          const found = await queue.getJob(idOf(key))
+          const found = await whenOnline(() => queue.getJob(idOf(key)))
           if (!found) continue
           const status = await found.getState()
           // a job that is running cannot be removed (the contract says it is not stopped)
