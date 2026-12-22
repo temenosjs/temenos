@@ -495,7 +495,7 @@
       },
       "peerDependencies": {
         "elysia": "^1.4",
-        "temenos": "^1.0.0",
+        "temenos": "^1.13.0",
       },
     },
     "plugins/react-email": {
@@ -612,7 +612,7 @@
       },
       "peerDependencies": {
         "elysia": "^1.4",
-        "temenos": "^1.0.0",
+        "temenos": "^1.13.0",
       },
     },
     "plugins/twilio": {

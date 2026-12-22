@@ -807,12 +807,117 @@ export interface Refund {
   currency: string
 }
 
+/** How often a plan is charged. */
+export type BillingPeriod = 'week' | 'month' | 'quarter' | 'year'
+
+/** One entry of `definePlans()`. */
+export interface PlanDefinition {
+  /** Shown to the customer on the payment page and on invoices: `'Pro'`. */
+  name: string
+  /** What one period costs, per currency, in minor units: `{ INR: 99_900, USD: 1_200 }`. */
+  price: Readonly<Record<string, number>>
+  every: BillingPeriod
+  /** Days before the first charge. The card is saved when the trial starts. Default: no trial. */
+  trialDays?: number
+}
+
+/** A plan made by `definePlans()`. `id` is its key there, and `plan` in subscriptions and events. */
+export interface Plan<Id extends string = string> extends Readonly<PlanDefinition> {
+  readonly id: Id
+}
+
+/** A plan in one currency, as providers get it. */
+export interface BillingPlan {
+  id: string
+  name: string
+  amount: number
+  currency: string
+  every: BillingPeriod
+}
+
+/** What `subscriptions.start()` hands a provider, checked and with the defaults filled in. */
+export interface SubscriptionRequest {
+  plan: BillingPlan
+  quantity: number
+  /** `0` means the first period is charged at once. */
+  trialDays: number
+  reference: string
+  customerEmail?: string
+  customerId?: string
+  successUrl: string
+  cancelUrl: string
+}
+
+/**
+ * Where a subscription stands.
+ * - `pending`: the first payment has not gone through yet.
+ * - `trialing`: in its trial; the card is saved and charged when the trial ends.
+ * - `active`: paid up.
+ * - `past_due`: the last charge failed and the provider is trying again.
+ * - `unpaid`: every retry failed. The customer has to pay or change the card.
+ * - `paused`: paused in the provider's dashboard.
+ * - `ended`: cancelled, completed or never started. Final.
+ */
+export type SubscriptionState =
+  | 'pending'
+  | 'trialing'
+  | 'active'
+  | 'past_due'
+  | 'unpaid'
+  | 'paused'
+  | 'ended'
+
+/** A subscription as the provider has it now. Dates are ISO strings. */
+export interface Subscription {
+  id: string
+  /** The plugin it lives in: `'stripe'`, `'razorpay'`. */
+  provider: string
+  /** Yours, from `subscriptions.start()`. Empty for a subscription made in the provider's dashboard. */
+  reference: string
+  /** The plan's key in `definePlans()`. Empty for a plan made in the provider's dashboard. */
+  plan: string
+  quantity: number
+  state: SubscriptionState
+  /** Whether the customer should have what they pay for: `trialing`, `active` or `past_due`. */
+  access: boolean
+  /** What one unit costs per period, in minor units. */
+  amount: number
+  currency: string
+  /** When the current period (or the trial) ends and the next charge is due. */
+  periodEnd: string | null
+  trialEnd: string | null
+  /** When it will end because it was cancelled; `null` while it renews. */
+  cancelsAt: string | null
+  /** The provider's id of the customer; pass it to `subscriptions.start()` when they subscribe again. */
+  customerId: string | null
+  /** When the provider was asked. Save it, and ignore an event that is older than what you saved. */
+  checkedAt: string
+}
+
+/** The subscription half of a Payments provider. */
+export interface SubscriptionsProvider {
+  start(request: SubscriptionRequest): Promise<{ url: string }>
+  /** `null` when the provider does not know the id. */
+  get(id: string): Promise<Subscription | null>
+  /** Changes the plan, the quantity or both, from now on. */
+  change(id: string, change: { plan?: BillingPlan; quantity?: number }): Promise<Subscription>
+  cancel(id: string, options: { now: boolean }): Promise<Subscription>
+  /** Takes back a cancellation that has not happened yet. */
+  uncancel(id: string): Promise<Subscription>
+  /** A hosted page where the customer changes the saved card. */
+  manage(id: string, options: { returnUrl: string }): Promise<{ url: string }>
+}
+
 export interface PaymentsProvider {
   checkout(request: CheckoutRequest): Promise<Checkout>
   /** `null` when the provider does not know the id. */
   get(id: string): Promise<Payment | null>
   /** Refunds a paid checkout, all of it or `amount` of it. Throws when it is not paid or already refunded. */
   refund(id: string, options: { amount?: number }): Promise<Refund>
+  /** Plans charged again every period. Optional: `subscriptions.*` says so when a provider has none. */
+  subscriptions?: SubscriptionsProvider
+  /** Where its webhook is mounted, so two providers on one address are refused when the app starts. */
+  webhookPath?: string
 }
 
 /** What a flag can be: on or off, or a string or number (a variant, a limit). */

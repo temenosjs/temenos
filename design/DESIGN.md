@@ -58,7 +58,7 @@ the code stays plain TypeScript and Elysia stays visible underneath.
 | Search | `defineIndex`, `search` (`query`, `upsert`, `remove`), `indexOn`, `removeOn` |
 | Realtime | `defineChannel`, `realtime` (`publish`, `stream`, `join`, `leave`, `online`): Server-Sent Events to browsers; WebSocket routes are `.ws()` on a `routes()` module with the route rules, `channels`, `presence` and `messageLimit` options and the type `MessageLimitOptions` (ADR-126); rooms, presence, `skipSender`, socket catch-up, `memoryPresence` for providers, `temenos/client` (`connectSocket`) for browsers and `t.socket()` in tests (ADR-136); the `resync` event and frame after a gap too long to replay, `onResync` on the client, and the channel name `resync` reserved (ADR-140); a publish stays in the current tenant unless `to.tenantId` or `to.allTenants` (ADR-148) |
 | Flags | `defineFlag`, `flags` (`enabled`, `value`), `envFlags` (the default provider, for plugins); `memoryFlags` from `temenos/testing` |
-| Payments | `payments` (`checkout`, `get`, `refund`), the events `PaymentSucceeded`, `PaymentFailed`, `PaymentRefunded` |
+| Payments | `payments` (`checkout`, `get`, `refund`), the events `PaymentSucceeded`, `PaymentFailed`, `PaymentRefunded`; `definePlans`, `subscriptions` (`start`, `get`, `change`, `cancel`, `uncancel`, `manage`), the events `SubscriptionChanged`, `SubscriptionPaid`, `SubscriptionPaymentFailed`, and the `provider` option for an app with several (ADR-156) |
 | AI | `ai` (`generate`, `stream`), `AiError`; `fakeAi` from `temenos/testing` (ADR-119) |
 | Metrics | `metrics` (`counter`, `gauge`, `histogram`) on `/metrics`; `resetMetrics` from `temenos/testing` (ADR-120) |
 | Services | `mail`, `sms`, `storage`, `cache` (`memoryCache` for development and as a fallback, ADR-053), `search`, `logger` (`setLogLevel`, types `LogRecord`, `LogSink`, `LogLevel`, `LogFormat`, ADR-153), `http` (`http.create`, `circuitBreaker`, `HttpError`, `CircuitOpenError`, ADR-059) |
@@ -455,7 +455,7 @@ export const dailySchedule = cron('daily-schedule', '0 6 * * *', async () => { .
 | `Queue` | `add, process, cancel`; optional `schedule`, `inspect` (ADR-160) | pg-boss, BullMQ, SQS, RabbitMQ | jobs, cron, retries, outbox delivery |
 | `ErrorTracker` | `capture(error, context)` | Sentry | 500s reported with requestId/user/route |
 | `Search` | `ensureIndex`, `upsert`, `remove`, `query` (words, filter, sort, page, facets) | memory (default, dev and tests), Meilisearch, Typesense | `defineIndex`, `search`, `indexOn`/`removeOn` fed from events (so from the outbox), one portable filter language (ADR-081) |
-| `Payments` | `checkout` (hosted page), `get`, `refund` | Stripe (Checkout), Razorpay (Payment Links); none by default | `payments`; the plugin mounts a verified webhook route and emits `PaymentSucceeded`/`PaymentFailed`/`PaymentRefunded` (ADR-082) |
+| `Payments` | `checkout` (hosted page), `get`, `refund`; optional `subscriptions` (`start`, `get`, `change`, `cancel`, `uncancel`, `manage`) | Stripe (Checkout, Billing), Razorpay (Payment Links, Subscriptions), alone or together; none by default | `payments`, `definePlans`, `subscriptions`; the plugin mounts a verified webhook route and emits `PaymentSucceeded`/`PaymentFailed`/`PaymentRefunded` (ADR-082) and `SubscriptionChanged`/`SubscriptionPaid`/`SubscriptionPaymentFailed` (ADR-156) |
 | `Ai` | `generate(request)`; optional `stream` | Anthropic, OpenAI; none by default (`fakeAi` in tests) | `ai.generate` (schema-checked JSON answers, timeout, `AiError`), `ai.stream` (SSE with `yield*`), token metrics and spans (ADR-119) |
 | `Flags` | `evaluate(name, context, fallback)` returning a boolean, string, number or nothing | environment variables (default, no plugin), PostHog, LaunchDarkly (ADR-161), memory (tests) | `defineFlag`, `flags.enabled/value`; unknown or failing means the declared default (ADR-083) |
 | `Realtime` | `publish(message)`, `subscribe(channel, handler)`, optional `recent(channel)` | in-process (default; one instance), Redis (`@temenosjs/redis`, ADR-124) | `defineChannel`, `realtime.publish/stream`; SSE, `Last-Event-ID` replay of the last 100 messages per channel for 5 minutes, targeting by user or tenant (ADR-084, ADR-124) |
@@ -571,7 +571,8 @@ app.use(razorpay({ currency: 'INR' }))
 
 - Every field optional. A plugin is an Elysia plugin plus Temenos metadata.
 - A provider lists the contract in `provides` and registers its implementation with
-  `ctx.provide(Contract, implementation)` in `setup` (ADR-018). One provider per contract.
+  `ctx.provide(Contract, implementation)` in `setup` (ADR-018). One provider per contract, except
+  `Auth` (ADR-131) and `Payments` (ADR-156).
 - `ctx.onLog(sink)` in `setup` receives every log record the app writes (after levels and
   redaction), for plugins that ship logs (ADR-153).
 - Start order is `.use()` order (`setup`, then `onStart`, per plugin); `onStop` runs in reverse. Start

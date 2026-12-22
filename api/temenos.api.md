@@ -18,9 +18,12 @@ import { Server } from 'elysia/universal/server';
 import { Static } from '@sinclair/typebox';
 import { StatusMap } from 'elysia';
 import { t as t_2 } from 'elysia';
+import { TBoolean } from '@sinclair/typebox';
 import { TInteger } from '@sinclair/typebox';
 import { TLiteral } from '@sinclair/typebox';
+import { TNull } from '@sinclair/typebox';
 import { TObject } from '@sinclair/typebox';
+import { TOptional } from '@sinclair/typebox';
 import type { TSchema } from '@sinclair/typebox';
 import { TSchema as TSchema_2 } from 'elysia';
 import { TString } from '@sinclair/typebox';
@@ -348,6 +351,23 @@ export class BadGatewayException extends HttpException {
 // @public
 export class BadRequestException extends HttpException {
     constructor(message?: string, options?: HttpExceptionOptions);
+}
+
+// @public
+export type BillingPeriod = 'week' | 'month' | 'quarter' | 'year';
+
+// @public
+export interface BillingPlan {
+    // (undocumented)
+    amount: number;
+    // (undocumented)
+    currency: string;
+    // (undocumented)
+    every: BillingPeriod;
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    name: string;
 }
 
 // @public
@@ -796,6 +816,11 @@ export function defineFlag<const T extends FlagValue>(name: string, options: {
 
 // @public
 export function defineIndex<const Fields extends Record<string, IndexFieldType>>(name: string, fields: Fields, options?: IndexOptions): IndexDefinition;
+
+// @public
+export function definePlans<const T extends Readonly<Record<string, PlanDefinition>>>(definitions: T): {
+    readonly [K in keyof T & string]: Plan<K>;
+};
 
 // Warning: (ae-forgotten-export) The symbol "TObjectSchema" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "TProperties_2" needs to be exported by the entry point index.d.ts
@@ -1734,6 +1759,7 @@ reference: TString;
 amount: TInteger;
 currency: TString;
 reason: TUnion<[TLiteral<"failed">, TLiteral<"expired">, TLiteral<"cancelled">]>;
+provider: TOptional<TString>;
 }>>;
 
 // @public
@@ -1742,6 +1768,7 @@ paymentId: TString;
 reference: TString;
 amount: TInteger;
 currency: TString;
+provider: TOptional<TString>;
 }>>;
 
 // @public (undocumented)
@@ -1749,11 +1776,11 @@ export const Payments: Contract<"Payments", PaymentsProvider>;
 
 // @public
 export const payments: {
-    checkout(request: CheckoutRequest): Promise<Checkout>;
-    get(id: string): Promise<Payment | null>;
+    checkout(request: CheckoutRequest & ProviderChoice): Promise<Checkout>;
+    get(id: string, options?: ProviderChoice): Promise<Payment | null>;
     refund(id: string, options?: {
         amount?: number;
-    }): Promise<Refund>;
+    } & ProviderChoice): Promise<Refund>;
 };
 
 // @public (undocumented)
@@ -1764,6 +1791,8 @@ export interface PaymentsProvider {
     refund(id: string, options: {
         amount?: number;
     }): Promise<Refund>;
+    subscriptions?: SubscriptionsProvider;
+    webhookPath?: string;
 }
 
 // @public
@@ -1775,6 +1804,7 @@ paymentId: TString;
 reference: TString;
 amount: TInteger;
 currency: TString;
+provider: TOptional<TString>;
 }>>;
 
 // @public
@@ -1783,6 +1813,21 @@ export type PlainMail = MailAddressing & {
     html?: string;
     text?: string;
 };
+
+// @public
+export interface Plan<Id extends string = string> extends Readonly<PlanDefinition> {
+    // (undocumented)
+    readonly id: Id;
+}
+
+// @public
+export interface PlanDefinition {
+    // (undocumented)
+    every: BillingPeriod;
+    name: string;
+    price: Readonly<Record<string, number>>;
+    trialDays?: number;
+}
 
 // @public
 export interface PluginContext<Options, EnvValues> {
@@ -1843,6 +1888,11 @@ export class PreconditionFailedException extends HttpException {
 
 // @public
 export function provider<const C extends Contract>(contract: C): ImplementationOf<C>;
+
+// @public
+export interface ProviderChoice {
+    provider?: string;
+}
 
 // @public
 export interface PublishOptions {
@@ -2769,6 +2819,19 @@ export interface SpanOptions {
     kind?: SpanKind;
 }
 
+// @public
+export interface StartSubscription extends ProviderChoice {
+    cancelUrl: string;
+    currency?: string;
+    customerEmail?: string;
+    customerId?: string;
+    plan: Plan;
+    quantity?: number;
+    reference: string;
+    successUrl: string;
+    trialDays?: number;
+}
+
 export { Static }
 
 // @public
@@ -2861,6 +2924,136 @@ export interface StreamOptions {
     heartbeat?: Duration;
     room?: string | number;
 }
+
+// @public
+export interface Subscription {
+    access: boolean;
+    amount: number;
+    cancelsAt: string | null;
+    checkedAt: string;
+    // (undocumented)
+    currency: string;
+    customerId: string | null;
+    // (undocumented)
+    id: string;
+    periodEnd: string | null;
+    plan: string;
+    provider: string;
+    // (undocumented)
+    quantity: number;
+    reference: string;
+    // (undocumented)
+    state: SubscriptionState;
+    // (undocumented)
+    trialEnd: string | null;
+}
+
+// @public
+export const SubscriptionChanged: EventDefinition<TObject<    {
+id: TString;
+provider: TString;
+reference: TString;
+plan: TString;
+quantity: TInteger;
+state: TUnion<[TLiteral<"pending">, TLiteral<"trialing">, TLiteral<"active">, TLiteral<"past_due">, TLiteral<"unpaid">, TLiteral<"paused">, TLiteral<"ended">]>;
+access: TBoolean;
+amount: TInteger;
+currency: TString;
+periodEnd: TUnion<[TString, TNull]>;
+trialEnd: TUnion<[TString, TNull]>;
+cancelsAt: TUnion<[TString, TNull]>;
+customerId: TUnion<[TString, TNull]>;
+checkedAt: TString;
+}>>;
+
+// @public
+export const SubscriptionPaid: EventDefinition<TObject<    {
+subscriptionId: TString;
+provider: TString;
+reference: TString;
+plan: TString;
+paymentId: TString;
+amount: TInteger;
+currency: TString;
+periodEnd: TUnion<[TString, TNull]>;
+}>>;
+
+// @public
+export const SubscriptionPaymentFailed: EventDefinition<TObject<    {
+subscriptionId: TString;
+provider: TString;
+reference: TString;
+plan: TString;
+amount: TInteger;
+currency: TString;
+retryAt: TUnion<[TString, TNull]>;
+}>>;
+
+// @public
+export interface SubscriptionRequest {
+    // (undocumented)
+    cancelUrl: string;
+    // (undocumented)
+    customerEmail?: string;
+    // (undocumented)
+    customerId?: string;
+    // (undocumented)
+    plan: BillingPlan;
+    // (undocumented)
+    quantity: number;
+    // (undocumented)
+    reference: string;
+    // (undocumented)
+    successUrl: string;
+    trialDays: number;
+}
+
+// @public
+export const subscriptions: {
+    start(request: StartSubscription): Promise<{
+        url: string;
+    }>;
+    get(id: string, options?: ProviderChoice): Promise<Subscription | null>;
+    change(id: string, change: {
+        plan?: Plan;
+        quantity?: number;
+    } & ProviderChoice): Promise<Subscription>;
+    cancel(id: string, options?: {
+        now?: boolean;
+    } & ProviderChoice): Promise<Subscription>;
+    uncancel(id: string, options?: ProviderChoice): Promise<Subscription>;
+    manage(id: string, options: {
+        returnUrl: string;
+    } & ProviderChoice): Promise<{
+        url: string;
+    }>;
+};
+
+// @public
+export interface SubscriptionsProvider {
+    // (undocumented)
+    cancel(id: string, options: {
+        now: boolean;
+    }): Promise<Subscription>;
+    change(id: string, change: {
+        plan?: BillingPlan;
+        quantity?: number;
+    }): Promise<Subscription>;
+    get(id: string): Promise<Subscription | null>;
+    manage(id: string, options: {
+        returnUrl: string;
+    }): Promise<{
+        url: string;
+    }>;
+    // (undocumented)
+    start(request: SubscriptionRequest): Promise<{
+        url: string;
+    }>;
+    uncancel(id: string): Promise<Subscription>;
+}
+
+// @public
+export type SubscriptionState = 'pending' | 'trialing' | 'active' | 'past_due' | 'unpaid' | 'paused' | 'ended';
 
 // @public
 export const t: typeof t_2 & {

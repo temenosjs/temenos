@@ -420,7 +420,7 @@ describe('an app grown with tmn add compiles', () => {
   )
 
   it.each(['stripe', 'razorpay'])(
-    '%s: wired in, one Payments provider only',
+    '%s: wired in; the other Payments provider joins it at its own webhook address',
     async (name) => {
       const dir = await bare()
       expect(code(await add(dir, name))).toBeUndefined()
@@ -429,7 +429,18 @@ describe('an app grown with tmn add compiles', () => {
         name === 'stripe' ? 'STRIPE_WEBHOOK_SECRET' : 'RAZORPAY_KEY_SECRET',
       )
       expect((await typecheck(dir)).text.trim()).toBe('')
-      expect(code(await add(dir, name === 'stripe' ? 'razorpay' : 'stripe'))).toBeTruthy()
+      const other = name === 'stripe' ? 'razorpay' : 'stripe'
+      const result = await add(dir, other)
+      expect(code(result)).toBeUndefined()
+      expect(JSON.stringify(result)).toContain(`provider: '${other}'`)
+      const app = await read(dir, 'src/app.ts')
+      expect(app).toContain(`.use(${name}())`)
+      expect(app).toContain(`.use(${other}({ prefix: '/payments/${other}' }))`)
+      expect(await read(dir, '.env.example')).toContain(`POST /payments/${other}/webhook`)
+      expect((await typecheck(dir)).text.trim()).toBe('')
+      expect(code(await run(dir, 'remove', other, '--yes', '--no-install'))).toBeUndefined()
+      expect(await read(dir, 'src/app.ts')).not.toContain(other)
+      expect(await read(dir, '.env.example')).not.toContain(`/payments/${other}/webhook`)
     },
     60_000,
   )

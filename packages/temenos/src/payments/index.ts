@@ -1,18 +1,23 @@
 import { TemenosConfigError } from '../errors/config-error'
 import { event } from '../events'
-import {
-  type Checkout,
-  type CheckoutRequest,
-  type Payment,
-  Payments,
-  type PaymentsProvider,
-  type Refund,
-} from '../plugins/contracts'
-import { currentRegistry, getProvider } from '../plugins/registry'
+import type { Checkout, CheckoutRequest, Payment, Refund } from '../plugins/contracts'
 import { t } from '../schemas/t'
+import { checkUrl, isAmount, type ProviderChoice, paymentsProvider, REFERENCE } from './provider'
 
-const REFERENCE = /^[A-Za-z0-9_.:-]{1,40}$/
+export { definePlans } from './plans'
+export type { ProviderChoice } from './provider'
+export type { StartSubscription } from './subscriptions'
+export {
+  SubscriptionChanged,
+  SubscriptionPaid,
+  SubscriptionPaymentFailed,
+  subscriptions,
+} from './subscriptions'
+
 const CURRENCY = /^[A-Z]{3}$/
+
+/** Which plugin the event came from. Optional: older events in an outbox have none. */
+const provider = t.Optional(t.String())
 
 /**
  * Emitted when a customer has paid. `paymentId` is the checkout id `payments.checkout()` returned,
@@ -25,6 +30,7 @@ export const PaymentSucceeded = event(
     reference: t.String(),
     amount: t.Integer(),
     currency: t.String(),
+    provider,
   }),
 )
 
@@ -40,6 +46,7 @@ export const PaymentFailed = event(
     amount: t.Integer(),
     currency: t.String(),
     reason: t.Union([t.Literal('failed'), t.Literal('expired'), t.Literal('cancelled')]),
+    provider,
   }),
 )
 
@@ -51,30 +58,15 @@ export const PaymentRefunded = event(
     reference: t.String(),
     amount: t.Integer(),
     currency: t.String(),
+    provider,
   }),
 )
-
-function providerOf(method: string): PaymentsProvider {
-  const registry = currentRegistry()
-  if (!registry) {
-    throw new TemenosConfigError(
-      `payments.${method}() was called outside a request or job, so there is no app to find the Payments provider in. Call it from a route handler, a service called by one, or a job.`,
-    )
-  }
-  const provider = getProvider(registry, Payments)
-  if (!provider) {
-    throw new TemenosConfigError(
-      `payments.${method}() needs a Payments provider. Run 'tmn add stripe' or 'tmn add razorpay', or install one with .use().`,
-    )
-  }
-  return provider
-}
 
 function checkRequest(request: CheckoutRequest): void {
   const bad = (what: string): never => {
     throw new TemenosConfigError(`payments.checkout(): ${what}.`)
   }
-  if (!Number.isSafeInteger(request.amount) || request.amount < 1) {
+  if (!isAmount(request.amount)) {
     bad(
       `amount must be a whole number of minor units (paise, cents), 1 or more; got ${request.amount}`,
     )
@@ -88,13 +80,7 @@ function checkRequest(request: CheckoutRequest): void {
     )
   }
   for (const key of ['successUrl', 'cancelUrl'] as const) {
-    let url: URL | undefined
-    try {
-      url = new URL(request[key])
-    } catch {}
-    if (!url || (url.protocol !== 'https:' && url.protocol !== 'http:')) {
-      bad(`${key} must be a full http(s) address; got '${request[key]}'`)
-    }
+    checkUrl('payments.checkout', key, request[key])
   }
 }
 
@@ -103,6 +89,9 @@ function checkRequest(request: CheckoutRequest): void {
  * details never touch your server. Send the customer to `checkout().url`; when they pay, the
  * provider calls the plugin's webhook route and the app emits `PaymentSucceeded`. The provider is
  * the record of payments: nothing is stored in your database, so keep your own row keyed by `reference`.
+ *
+ * An app with several providers (Stripe and Razorpay) names one in each call: `{ provider: 'razorpay' }`.
+ * With one provider, leave it out. For plans that renew, see `subscriptions`.
  *
  * @example
  * import { payments } from 'temenos'
@@ -118,24 +107,23 @@ function checkRequest(request: CheckoutRequest): void {
  */
 export const payments = {
   /** Starts a checkout. */
-  async checkout(request: CheckoutRequest): Promise<Checkout> {
+  async checkout(request: CheckoutRequest & ProviderChoice): Promise<Checkout> {
     checkRequest(request)
-    return providerOf('checkout').checkout(request)
+    const { provider, ...rest } = request
+    return paymentsProvider('payments.checkout', provider).checkout(rest)
   },
   /** Where a checkout stands, asked of the provider; `null` for an id it does not know. */
-  async get(id: string): Promise<Payment | null> {
-    return providerOf('get').get(id)
+  async get(id: string, options: ProviderChoice = {}): Promise<Payment | null> {
+    return paymentsProvider('payments.get', options.provider).get(id)
   },
   /** Refunds a paid checkout: all of it, or `amount` minor units. */
-  async refund(id: string, options: { amount?: number } = {}): Promise<Refund> {
-    if (
-      options.amount !== undefined &&
-      (!Number.isSafeInteger(options.amount) || options.amount < 1)
-    ) {
+  async refund(id: string, options: { amount?: number } & ProviderChoice = {}): Promise<Refund> {
+    const { provider, ...rest } = options
+    if (rest.amount !== undefined && !isAmount(rest.amount)) {
       throw new TemenosConfigError(
-        `payments.refund(): amount must be a whole number of minor units, 1 or more; got ${options.amount}.`,
+        `payments.refund(): amount must be a whole number of minor units, 1 or more; got ${rest.amount}.`,
       )
     }
-    return providerOf('refund').refund(id, options)
+    return paymentsProvider('payments.refund', provider).refund(id, rest)
   },
 }

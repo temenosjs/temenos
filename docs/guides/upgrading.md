@@ -70,6 +70,14 @@ It shows the diff of `AGENTS.md` and the skills before it changes a file. Only t
 
 The [Changelog](/reference/changelog) lists every release: what was added, what changed and what needs your attention. Breaking changes are called out at the top of a release.
 
+## From 1.12 to 1.13
+
+| You have | What changed | What to do |
+|---|---|---|
+| `@temenosjs/stripe`, and Stripe subscriptions you built yourself on the plugin's webhook | A Checkout session with `mode=subscription` no longer emits `PaymentSucceeded` or `PaymentFailed` | Move to [`subscriptions`](/guides/subscriptions), or listen to Stripe's events on [a webhook route](/guides/webhooks) of your own |
+| Tests that compare the whole data of a payment event | `PaymentSucceeded`, `PaymentFailed` and `PaymentRefunded` also carry `provider` | Add it, or compare with `toMatchObject` |
+| `@temenosjs/stripe` or `@temenosjs/razorpay` | They need `temenos` 1.13 | Update them together |
+
 ## From 1.8 to 1.9
 
 1.9 changes one behaviour on purpose: **a status the handler chose always wins**. Before, a POST

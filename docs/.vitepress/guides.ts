@@ -76,7 +76,17 @@ export const GROUPS: { text: string; pages: string[] }[] = [
   },
   {
     text: 'Services',
-    pages: ['mail', 'sms', 'storage', 'cache', 'search', 'payments', 'ai', 'flags'],
+    pages: [
+      'mail',
+      'sms',
+      'storage',
+      'cache',
+      'search',
+      'payments',
+      'subscriptions',
+      'ai',
+      'flags',
+    ],
   },
   { text: 'Testing', pages: ['testing'] },
   {
