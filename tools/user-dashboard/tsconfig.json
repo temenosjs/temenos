@@ -7,5 +7,5 @@
     // the components pass props on as Radix declares them
     "exactOptionalPropertyTypes": false
   },
-  "include": ["build.ts", "src/**/*.ts", "src/**/*.tsx"]
+  "include": ["build.ts", "build-page.ts", "src/**/*.ts", "src/**/*.tsx"]
 }
