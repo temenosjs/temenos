@@ -132,6 +132,44 @@ export function outboxStore(db: Executor, table: OutboxTable): OutboxStore {
       )
       return rowsOf(rows).length
     },
+    deadLetters: {
+      async list({ limit }) {
+        const tenant = (await tenants()) ? sql`, tenant_id` : sql``
+        const result = await db.all(
+          sql`select id, name, payload, request_id, user_id, attempts, done, last_error, failed_at${tenant}
+              from ${t} where failed_at is not null order by failed_at desc, id limit ${limit}`,
+        )
+        return rowsOf(result).map((r) => ({
+          id: String(r.id),
+          name: String(r.name),
+          payload: parse(r.payload),
+          requestId: (r.request_id as string | null) ?? null,
+          userId: (r.user_id as string | null) ?? null,
+          tenantId: (r.tenant_id as string | null | undefined) ?? null,
+          attempts: Number(r.attempts),
+          done: parse(r.done) as string[],
+          error: String(r.last_error ?? ''),
+          failedAt: new Date(Number(r.failed_at)),
+        }))
+      },
+      async count() {
+        const result = await db.all(sql`select count(*) as n from ${t} where failed_at is not null`)
+        return Number(rowsOf(result)[0]?.n ?? 0)
+      },
+      async retry(id) {
+        const result = await db.all(
+          sql`update ${t} set failed_at = null, attempts = 0, locked_until = null, next_attempt_at = ${clock}
+              where id = ${id} and failed_at is not null returning id`,
+        )
+        return rowsOf(result).length > 0
+      },
+      async discard(id) {
+        const result = await db.all(
+          sql`delete from ${t} where id = ${id} and failed_at is not null returning id`,
+        )
+        return rowsOf(result).length > 0
+      },
+    },
     async backlog() {
       const rows = rowsOf(
         await db.all(

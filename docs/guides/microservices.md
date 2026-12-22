@@ -277,7 +277,8 @@ What happens underneath:
   own writes, so a message delivered twice is handled once. Records are kept for 7 days.
 - **Retries and dead letters.** A listener that throws is retried with a growing delay (1 s, 2 s,
   4 s, 8 s). After 5 deliveries, or at once when the data does not match the event's schema, the
-  message goes to the broker's dead-letter queue, from where it can be retried or discarded.
+  message goes to the broker's dead-letter queue, from where it can be retried or discarded:
+  with [`tmn dlq`](./cli.md#tmn-dlq), or in the browser with the [job dashboard](./jobs-dashboard.md).
 - **Context.** The listener runs as the user the work was done for, with the request id of the
   request that emitted it, and continues its trace when a tracing plugin is installed.
 

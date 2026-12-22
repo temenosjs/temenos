@@ -19,7 +19,7 @@ import { jobsOf } from './engine'
 /** Seconds, from 10 ms to 10 minutes: jobs run longer than requests. */
 const DURATION_BUCKETS = [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 120, 300, 600]
 /** How long `/metrics` waits for one queue's figures, as for the broker's (ADR-130). */
-const DEPTH_TIMEOUT_MS = 2_000
+export const DEPTH_TIMEOUT_MS = 2_000
 
 interface JobFigures {
   readonly handled: Map<string, number>
@@ -62,25 +62,26 @@ export function jobFinished(
 }
 
 /** What memory holds when no queue plugin is installed: this instance is the whole queue. */
-function memoryDepth(registry: Registry, job: string): JobDepth {
+export function memoryDepth(registry: Registry, job: string): JobDepth {
   const state = jobsOf(registry)
   const now = Date.now()
   let waiting = 0
   let delayed = 0
   let oldest: number | null = null
-  for (const timer of state.timers) {
-    if (timer.job !== job) continue
-    if (timer.due > now) {
+  for (const { item } of state.timers) {
+    if (item.job !== job) continue
+    if (item.due > now) {
       delayed++
       continue
     }
     waiting++
-    oldest = oldest === null ? timer.due : Math.min(oldest, timer.due)
+    oldest = oldest === null ? item.due : Math.min(oldest, item.due)
   }
   return {
     waiting,
     delayed,
-    active: state.running.get(job) ?? 0,
+    active: [...state.running].filter((item) => item.job === job).length,
+    failed: state.failed.filter(({ item }) => item.job === job).length,
     oldestAt: oldest === null ? null : new Date(oldest),
   }
 }
