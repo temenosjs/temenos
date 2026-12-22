@@ -61,6 +61,7 @@ export const GROUPS: { text: string; pages: string[] }[] = [
     text: 'Login and security',
     pages: [
       'auth',
+      'user-dashboard',
       'authorization',
       'security',
       'rate-limiting',

@@ -10,7 +10,7 @@ export const user = sqliteTable('user', {
   email: text('email').notNull().unique(),
   emailVerified: integer('email_verified', { mode: 'boolean' }).notNull().default(false),
   image: text('image'),
-  // 'member' for everyone who signs up; promote an admin in the database
+  // 'member' for everyone who signs up; make an admin with: tmn better-auth admin <email>
   role: text('role').notNull().default('member'),
   createdAt: time('created_at').notNull().$defaultFn(now),
   updatedAt: time('updated_at').notNull().$defaultFn(now).$onUpdate(now),

@@ -399,7 +399,7 @@ carries this provider's own credential). A session's `tenant` is the tenant the 
 the request works for it, and a request for another tenant is `403 TENANT_MISMATCH` (ADR-131). A provider serves its own routes
 (a login handler, `/api/auth/*`) through its plugin's `routes` field (§19), which runs at `.use()`
 time — a contract method could not, because a provider registers on the first request (ADR-036).
-Providers: **Better Auth** (`@temenosjs/better-auth`, mounts its handler at `/api/auth/*`),
+Providers: **Better Auth** (`@temenosjs/better-auth`, mounts its handler at `/api/auth/*`; `dashboard: true` serves a page for managing users, ADR-162),
 **JWT** (`@temenosjs/jwt`), **OAuth sign-in** (`@temenosjs/oauth`: Google and GitHub, signed-cookie session, the app's `onLogin` makes the user), **API keys** (`@temenosjs/api-keys`: hashed keys looked up through the app's own `find`; `tmn add api-keys` writes the table; several prefixes, and a key's tenant, scopes and data reach the request through `currentApiKey()`). `Auth` is the one contract that takes several providers (ADR-131): the first that `claims` a request answers alone, the others are asked in the order they were added until one finds a session, so Better Auth for browsers and API keys for scripts live in one app. [VERIFY Better Auth's current Elysia integration.]
 
 - `user` is available and typed in every non-public handler (in public handlers it is `undefined` at run time, typed `undefined` in a public module and `never` on a route-level `public` (ADR-045);

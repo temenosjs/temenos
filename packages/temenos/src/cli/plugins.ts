@@ -234,6 +234,9 @@ export const PLUGINS: readonly PluginSpec[] = [
       routes: ['/api/auth/* (Better Auth: sign-up, sign-in, sessions)'],
       tables: ['user', 'session', 'account', 'verification'],
     },
+    notes: [
+      'to manage users in the browser, write betterAuth(auth, { dashboard: true }) in src/app.ts, make yourself an administrator with "tmn better-auth admin <email> --create" and open /admin/users.',
+    ],
   },
   {
     name: 'api-keys',

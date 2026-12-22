@@ -1,0 +1,178 @@
+# User dashboard
+
+An app that signs people in with Better Auth can serve a page for managing them: search users, edit
+their data, change roles, ban, sign them out, and see what your app knows about them. It is part of
+`@temenosjs/better-auth` and runs inside your app, on your server and your database. Nothing is sent
+to another service, and there is nothing else to deploy.
+
+![A table of users with their email, role, status, joined date and two-factor state, filters above it and buttons to edit and delete](/guides/user-dashboard/users-light.png){.light-only .screenshot}
+![A table of users with their email, role, status, joined date and two-factor state, filters above it and buttons to edit and delete](/guides/user-dashboard/users-dark.png){.dark-only .screenshot}
+
+## Start it
+
+You need an app with Better Auth: `tmn new --auth better-auth`, or `tmn add better-auth` in an
+existing one, with its migrations applied.
+
+**1. Switch it on** in `src/app.ts`. It is off unless you do.
+
+```ts include=snippets/user-dashboard/app.ts#start
+```
+
+**2. Make yourself an administrator.**
+
+```bash
+bunx tmn better-auth admin you@example.com            # someone who already signed up
+bunx tmn better-auth admin you@example.com --create   # a new account; prints its password once
+```
+
+The command writes to the database in `DATABASE_URL`, so run it once for each environment.
+`--create` needs Better Auth's `emailAndPassword`; without it, sign up in the app first.
+
+**3. Open it.**
+
+```bash
+bunx tmn dev
+```
+
+Go to `http://localhost:3000/admin/users` and sign in. The dashboard has its own sign-in page with
+the methods your config has: password, username, two-factor codes and social providers. If you are
+already signed in to the app in that browser, you are in.
+
+![The sign-in page of the dashboard, with a password form and buttons for Google and GitHub](/guides/user-dashboard/sign-in-light.png){.light-only .screenshot}
+![The sign-in page of the dashboard, with a password form and buttons for Google and GitHub](/guides/user-dashboard/sign-in-dark.png){.dark-only .screenshot}
+
+## Work with the list
+
+- **Table, Board or List.** The board has a column for each role: drag someone to another one to
+  change their role.
+- **Filters.** Role and two-factor are ready; "Add filter" offers every yes/no and choice field.
+- **Columns.** "Hide" chooses them. Drag a heading to move it, or its edge to change the width. With
+  the keyboard, Alt and an arrow move a column, and Shift as well makes it wider or narrower.
+  "Customize" has the row height, the date style and a reset. Your browser remembers all of it.
+- **Export** downloads everyone who matches the filters as a CSV file, with the fields the page may
+  show. The download is written to your app's log.
+- **Several at once.** Tick users to sign them out, ban or delete them together.
+- **Undo.** After a change of details or role, the message offers a way back.
+- **Quick actions.** Ctrl K (⌘K on a Mac) finds a person, a page or an action.
+
+![The overview: 212 users, sign-ups per day for the last 30 days, the newest users and how people sign in](/guides/user-dashboard/overview-light.png){.light-only .screenshot}
+![The overview: 212 users, sign-ups per day for the last 30 days, the newest users and how people sign in](/guides/user-dashboard/overview-dark.png){.dark-only .screenshot}
+
+## It follows your `auth.ts`
+
+There is no second configuration. The dashboard reads the Better Auth instance you pass, so a change
+in `src/auth/auth.ts` shows up on the page:
+
+| In `auth.ts` | On the page |
+|---|---|
+| `user.additionalFields` | An input of the right kind for each field, a column and, for choices and yes/no, a filter |
+| `emailAndPassword`, `socialProviders`, `username()`, `twoFactor()` | The sign-in methods, on the sign-in page and on each user |
+| `emailAndPassword.sendResetPassword`, `emailVerification` | "Send password reset mail" and "Send verification mail" |
+| `admin()` | Add user, ban, set a password, sign in as a user, and its own access control |
+| `organization()` | An Organizations page, and each user's memberships and invitations |
+| Tables of other Better Auth plugins that belong to a user | A tab on the user |
+| All of it | The pages Authentication, Permissions and User fields, which show what is on |
+
+A field with `returned: false`, password hashes, tokens and other secrets never reach the browser.
+
+![A user: name, email and the app's own fields such as card number and fines owed, with tabs for sessions, sign-in methods, organizations and loans](/guides/user-dashboard/user-light.png){.light-only .screenshot}
+![A user: name, email and the app's own fields such as card number and fines owed, with tabs for sessions, sign-in methods, organizations and loans](/guides/user-dashboard/user-dark.png){.dark-only .screenshot}
+
+## Ban, add and sign in as a user
+
+Searching, editing, roles, sessions, data download and deleting work with a plain `role` field, which
+is what `tmn new` writes. The rest needs Better Auth's `admin()` plugin and its columns. With Drizzle:
+
+```ts
+// src/auth/auth.ts
+import { admin } from 'better-auth/plugins'
+
+plugins: [admin({ defaultRole: 'member' }) /* , ... */],
+```
+
+```ts
+// src/auth/schema.ts (Postgres)
+export const user = pgTable('user', {
+  // ...
+  banned: boolean('banned').default(false),
+  banReason: text('ban_reason'),
+  banExpires: timestamp('ban_expires'),
+})
+
+export const session = pgTable('session', {
+  // ...
+  impersonatedBy: text('impersonated_by'),
+})
+```
+
+```bash
+bunx tmn db generate --name admin-plugin
+bunx tmn db migrate
+```
+
+"Sign in as this user" opens your app as that person, to see what they see. The dashboard itself is
+closed during that time, and "Back to my account" ends it.
+
+## Options
+
+```ts include=snippets/user-dashboard/app.ts#options
+```
+
+| Option | Default | Does |
+|---|---|---|
+| `prefix` | `/admin/users` | Where the page is. Change it if your app has routes there |
+| `allow` | users with the role `admin` | Who may open it (`action: 'view'`) and who may change something (`action: 'change'`). Only `true` lets a person in |
+| `title` | Better Auth's `appName` | The name at the top |
+| `appUrl` | `/` | Where "Open the app" leads after signing in as a user |
+| `userData` | none | Your app's own data: a tab title and a function that returns rows |
+
+With the `admin()` plugin, its `adminRoles` and `adminUserIds` are the default for `allow`, and its
+access control still decides what each person can do inside: a role without `user: ['ban']` does not
+see the ban button, and the server refuses the call. So a role you let in with `allow`, such as
+`support` above, also has to exist in the plugin, with at least `user: ['list']`:
+
+```ts include=snippets/user-dashboard/app.ts#roles
+```
+
+Pass them with `admin({ ac, roles, defaultRole: 'member' })`.
+
+An app whose users have no `role` field stops at startup with a message, unless you write `allow`.
+It also stops when `role` lacks `input: false`, because anyone could then sign up as an admin.
+
+## In production
+
+It runs in production like any other route of the app. The page comes ready-made in the package, so
+your app needs no frontend build, and `tmn build --binary` includes it.
+
+- **Set `BETTER_AUTH_URL`** to the address people use, such as `https://library.example.com`. Better
+  Auth refuses sign-ins from other addresses (or list them in its `trustedOrigins`).
+- **Set `TRUST_PROXY`** behind a load balancer, so sessions show the real client address and the
+  [sign-in limits](/guides/auth#sign-in-limits-and-client-addresses) count per person.
+- **Turn on two-factor sign-in** for administrators with Better Auth's `twoFactor()`.
+- **Keep it off the public internet if you can.** Block `/admin/users` in your proxy and reach it
+  over your private network, or switch it on only where you want it:
+  `dashboard: env.USER_DASHBOARD`, with `USER_DASHBOARD: t.Boolean({ default: false })` in `env.ts`.
+
+What protects it:
+
+- The page itself holds no data. Every request for data checks the Better Auth session in the
+  database, not a cached cookie, so an admin who loses the role is out at once.
+- Changes are only accepted from the page's own address.
+- The page loads nothing from other sites, cannot be put in a frame and is never cached.
+- Each change and each export writes a log line, `user dashboard action`, with the action, the admin and, for a change, the user.
+
+## When something is wrong
+
+| You see | Do |
+|---|---|
+| `404` on `/admin/users` | `dashboard: true` is missing in `src/app.ts`, or `prefix` moved the page |
+| "This account has no access" after signing in | Your account has another role: `bunx tmn better-auth admin <email>` |
+| `NO_ROLES` from the command | Users have no `role` field. Add `admin()` and its columns, as above |
+| "Invalid origin" when signing in | `BETTER_AUTH_URL` is not the address in the browser |
+| No "Ban" or "Add user" | The `admin()` plugin is not in `auth.ts`, or your role lacks the permission |
+
+## Related
+
+- [Login](/guides/auth): Better Auth and the other ways to sign in
+- [Roles and permissions](/guides/authorization)
+- [Security](/guides/security)

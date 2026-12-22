@@ -31,4 +31,23 @@ Both packages export `betterAuth`, so alias one of them on import.
   export const auth = createAuth({ /* ... */ plugins: [openAPI({ disableDefaultReference: true })] })
   ```
 
+## User dashboard
+
+A page for managing users, served by your own app and built from your Better Auth config:
+
+```ts
+export const app = createApp().use(betterAuth(auth, { dashboard: true }))
+```
+
+```bash
+bunx tmn better-auth admin you@example.com --create   # your admin account; prints its password once
+bunx tmn dev                                          # then open http://localhost:3000/admin/users
+```
+
+![The user dashboard](https://temenosjs.github.io/temenos/guides/user-dashboard/users-light.png)
+
+It is off unless you switch it on, and only administrators get in. The
+[user dashboard guide](https://temenosjs.github.io/temenos/guides/user-dashboard) has the options, the
+access rules and what to set in production.
+
 See the [authentication guide](https://temenosjs.github.io/temenos/guides/auth).
