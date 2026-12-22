@@ -75,11 +75,17 @@ The [Changelog](/reference/changelog) lists every release: what was added, what 
 | You have | What changed | What to do |
 |---|---|---|
 | The [user dashboard](/guides/user-dashboard) and an [audit log](/guides/audit-log) table | What administrators do on the dashboard is written to the audit log, in one transaction with the change | Nothing. If the audit table has not been migrated yet, do that first: a change whose entry cannot be written is undone |
-| `@temenosjs/better-auth` | It needs `temenos` 1.14 | Update them together |
+| `@temenosjs/better-auth` or `@temenosjs/jobs-dashboard` | They need `temenos` 1.14 | Update them together |
+| `@temenosjs/bullmq` | Workers keep two small counts a minute for each job name in Redis, for a day | Nothing |
+| The [job dashboard](/guides/jobs-dashboard) on BullMQ or pg-boss | The chart of the last day needs the new version of `@temenosjs/bullmq` or `@temenosjs/pg-boss`. On BullMQ it starts empty and fills from the upgrade on | Update the queue plugin too |
 | `@temenosjs/prisma`, `@temenosjs/kysely`, `@temenosjs/mongodb` | They need `temenos` 1.13 | Update them together |
 | Something that reads your log lines | A value that writes itself as JSON (`Decimal`, `ObjectId`, `URL`) is logged as its text, not as its inner fields | Nothing, or adjust a query on those fields |
 
-New, opt-in: the audit log with [Prisma, Kysely and MongoDB](/guides/audit-log#prisma-kysely-and-mongodb).
+New in 1.14:
+
+- The audit log with [Prisma, Kysely and MongoDB](/guides/audit-log#prisma-kysely-and-mongodb), when you turn it on.
+- `background.history()`: how many jobs finished and failed over the last hours, for [a page of your own](/guides/jobs-dashboard).
+- The user dashboard has new [sign-in pages](/guides/user-dashboard), with every sign-in method your Better Auth config has and "Forgot password?". The link in "Send password reset mail" now opens a page to choose a new password; before, it ended on an error page unless your app built its own address.
 
 ## From 1.12 to 1.13
 

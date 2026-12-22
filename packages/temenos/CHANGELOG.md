@@ -1,5 +1,22 @@
 # temenos
 
+## 1.14.0
+
+### Minor Changes
+
+- 54e1b05: The audit log works with Prisma, Kysely and MongoDB (ADR-166): `prisma(db, { audit: 'audit_log' })`, and the same option on `kysely()` and `mongodb()`. `audit.record()` takes `actorId` for something the logged-in user did not do.
+  
+  The user dashboard of `@temenosjs/better-auth` records what administrators do in the audit log, if the app has one (ADR-167): changes to users with the old and new role or ban, sessions ended, downloads, and signing in as a user. Names, emails and other personal data are left out.
+  
+  Fixed: a value that writes itself as JSON, such as a Prisma `Decimal` or a MongoDB `ObjectId`, shows as its text in log lines and audit entries, not as its inner fields.
+- b24128c: The job dashboard shows whether failures are getting worse: how many jobs finished and failed in each half hour of the last day (ADR-164).
+  
+  - New in `temenos`: `background.history({ job, hours })`, for a page of your own. Queue plugins offer it with the optional `JobInspector.history`; pg-boss, BullMQ and jobs run from memory have it, SQS and RabbitMQ do not.
+  - `@temenosjs/bullmq`: workers now keep two small counts a minute for each job name in Redis, for a day.
+  - A new overview: the last day as a chart, failures grouped by what went wrong with one button to run a whole group again, and a line for every job with its day, how much went well and what it has in the queue.
+  - The board fits a laptop screen and shows more of each error; the buttons of a list stay in sight when the table is wider than the screen; crons and the page of a job show their last day.
+  - In both dashboards, messages appear at the bottom right, where they cover no button.
+
 ## 1.13.0
 
 ### Minor Changes
