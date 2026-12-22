@@ -58,7 +58,8 @@ import { Dialog, DialogContent, DialogTitle } from './ui/dialog'
 import { Input } from './ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select'
 
-const ICONS = {
+/** By name; a page may add its own. */
+export const ICONS = {
   actions: CircleDotIcon,
   alert: CircleAlertIcon,
   ban: BanIcon,
@@ -386,6 +387,7 @@ export function FormDialog({
   children,
   ready = true,
   wide,
+  dismiss = 'Cancel',
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
@@ -416,7 +418,7 @@ export function FormDialog({
             </p>
           )}
           <footer className="justify-end">
-            <Button onClick={onClose}>Cancel</Button>
+            <Button onClick={onClose}>{dismiss}</Button>
             <Button
               type="submit"
               variant={danger ? 'destructive' : 'default'}

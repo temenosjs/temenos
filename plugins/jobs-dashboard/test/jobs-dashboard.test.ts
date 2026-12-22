@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test'
+import { join } from 'node:path'
 import {
   Auth,
   background,
@@ -30,7 +31,7 @@ const own = { 'x-jobs-dashboard': '1', 'sec-fetch-site': 'same-origin' }
 
 type App = { handle: (request: Request) => Promise<Response> }
 const json = async (res: Promise<Response>) =>
-  (await (await res).json()) as { jobs: { id: string }[] }
+  (await (await res).json()) as { jobs: { id: string }[]; more: boolean }
 const get = (app: App, path = '', headers: Record<string, string> = basic(PASSWORD)) =>
   app.handle(new Request(`http://localhost/admin/jobs${path}`, { headers }))
 const post = (
@@ -153,7 +154,13 @@ describe('jobsDashboard() options', () => {
 })
 
 describe('who gets in', () => {
-  const READS = ['/api/overview', '/api/jobs?state=failed', '/api/messages', '/api/job?job=a&id=1']
+  const READS = [
+    '/assets/app.js',
+    '/api/overview',
+    '/api/jobs?state=failed',
+    '/api/messages',
+    '/api/job?job=a&id=1',
+  ]
   const CHANGES: [string, unknown][] = [
     ['/api/jobs', { action: 'retry', items: [{ job: 'send-reminder', id: '1' }] }],
     ['/api/messages', { action: 'discard', items: [{ source: 'outbox', id: 'a' }] }],
@@ -256,7 +263,7 @@ describe('who gets in', () => {
 })
 
 describe('the page', () => {
-  it('is never cached or framed, and runs only its own script', async () => {
+  it('is never cached or framed, and runs only its own scripts', async () => {
     const { app } = library()
     const res = await get(app)
     expect(res.headers.get('content-type')).toBe('text/html; charset=utf-8')
@@ -264,20 +271,50 @@ describe('the page', () => {
     const policy = res.headers.get('content-security-policy') ?? ''
     expect(policy).toContain("default-src 'none'")
     expect(policy).toContain("frame-ancestors 'none'")
-    const nonce = /script-src 'nonce-([^']+)'/.exec(policy)?.[1] as string
+    expect(policy).not.toContain('unsafe')
+    const nonce = /script-src 'self' 'nonce-([^']+)'/.exec(policy)?.[1] as string
     const html = await res.text()
     expect(html).toContain(`<script nonce="${nonce}">`)
-    expect(html.match(/<script/g)).toHaveLength(1)
-    expect(html).not.toContain('innerHTML')
+    expect(html.match(/<script/g)).toHaveLength(2)
+    expect(html.match(new RegExp(`nonce="${nonce}"`, 'g'))).toHaveLength(2)
     expect((await (await get(app)).text()).includes(nonce)).toBe(false)
     expect((await get(app, '/api/overview')).headers.get('cache-control')).toBe('no-store')
+  })
+
+  it('brings its script and styles from the app itself, compressed and under a new address per version', async () => {
+    const { app } = library()
+    const html = await (await get(app)).text()
+    for (const [name, type] of [
+      ['app.js', 'text/javascript'],
+      ['style.css', 'text/css'],
+    ]) {
+      const url = new RegExp(`"/admin/jobs(/assets/${name}\\?v=\\w+)"`).exec(html)?.[1] as string
+      const plain = await get(app, url)
+      expect(plain.headers.get('content-type')).toBe(`${type}; charset=utf-8`)
+      expect(plain.headers.get('cache-control')).toBe('private, max-age=31536000, immutable')
+      const zipped = await get(app, url, { ...basic(PASSWORD), 'accept-encoding': 'gzip' })
+      expect(zipped.headers.get('content-encoding')).toBe('gzip')
+      const body = new TextDecoder().decode(Bun.gunzipSync(await zipped.arrayBuffer()))
+      expect(body === (await plain.text())).toBe(true)
+    }
+    for (const name of ['index.ts', 'constructor', '..%2Findex.ts'])
+      expect((await get(app, `/assets/${name}`)).status).toBe(404)
+  })
+
+  it('is built from the source in tools/jobs-dashboard', () => {
+    const build = join(import.meta.dir, '../../../tools/jobs-dashboard/build.ts')
+    const { exitCode, stderr } = Bun.spawnSync(['bun', build, '--check'], { stderr: 'pipe' })
+    expect(stderr.toString()).toBe('')
+    expect(exitCode).toBe(0)
   })
 
   it('opens under another prefix', async () => {
     const { app } = library({ password: PASSWORD, prefix: '/ops/work' })
     const at = (path: string) =>
       app.handle(new Request(`http://localhost${path}`, { headers: basic(PASSWORD) }))
-    expect((await at('/ops/work')).status).toBe(200)
+    const html = await (await at('/ops/work')).text()
+    expect(html).toContain('data-prefix="/ops/work"')
+    expect(html).toContain('src="/ops/work/assets/app.js?v=')
     expect((await at('/ops/work/api/overview')).status).toBe(200)
     expect((await at('/admin/jobs')).status).toBe(404)
   })
@@ -313,6 +350,26 @@ describe('what it does', () => {
     expect((await get(app, detail)).status).toBe(404)
   })
 
+  it('lists in pages, and searches what the page would show', async () => {
+    const { app, fail } = library()
+    for (let n = 0; n < 3; n++) await fail()
+    while ((await json(get(app, '/api/jobs?state=failed'))).jobs.length < 3) await Bun.sleep(2)
+    const list = async (query: string) => {
+      const found = await json(get(app, `/api/jobs?state=failed&${query}`))
+      return { ...found, jobs: found.jobs.length }
+    }
+    expect(await list('limit=2')).toEqual({ jobs: 2, more: true })
+    expect(await list('limit=2&offset=2')).toEqual({ jobs: 1, more: false })
+    // the error, the name and the payload, in any case
+    for (const text of ['ANSWERED 451', 'send-rem', '"l-1"'])
+      expect(await list(`search=${encodeURIComponent(text)}`)).toEqual({ jobs: 3, more: false })
+    expect(await list('search=451&limit=2')).toEqual({ jobs: 2, more: true })
+    expect(await list('search=451&limit=2&offset=2')).toEqual({ jobs: 1, more: false })
+    // a redacted value cannot be guessed at
+    expect(await list('search=hunter2')).toEqual({ jobs: 0, more: false })
+    expect((await get(app, '/api/jobs?state=failed&limit=101')).status).toBe(400)
+  })
+
   it('runs a cron', async () => {
     const { app, fined } = library()
     expect((await post(app, '/api/cron', { name: 'daily-fines' })).status).toBe(201)
@@ -345,6 +402,7 @@ describe('what it does', () => {
       expect(text).toContain('"hidden":true')
       expect(text).not.toContain('loanId')
     }
+    expect((await json(get(app, '/api/jobs?state=failed&search=loanId'))).jobs).toEqual([])
   })
 
   it('refuses a state or action it does not know', async () => {

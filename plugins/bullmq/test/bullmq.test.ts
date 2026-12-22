@@ -161,6 +161,11 @@ describe.skipIf(!reachable)('@temenosjs/bullmq on Redis', () => {
         (await background.jobs()).find((found) => found.name === 'daily-fines')
       await arrive(async () => (await summary())?.cron?.lastRun?.outcome === 'ok')
       expect(await delayed()).toHaveLength(1)
+
+      // a run started by hand is kept as well, or the dashboard would not know its outcome
+      expect(await background.runCron('daily-fines')).toBe(true)
+      const done = () => background.list({ state: 'done', job: 'daily-fines' })
+      await arrive(async () => runs === 3 && (await done()).length === 2)
     })
   }, 30_000)
 })

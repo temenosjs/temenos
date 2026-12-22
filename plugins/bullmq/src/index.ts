@@ -206,6 +206,7 @@ export const bullmq = definePlugin({
 
     /** How each job is retried, for the runs its cron schedule adds. */
     const retries = new Map<string, JobRetry>()
+    const crons = new Set<string>()
 
     provide(Queue, {
       async add(job, payload, { at, key, delay, retry } = {}) {
@@ -216,8 +217,9 @@ export const bullmq = definePlugin({
             ...backoffOf(retry),
             ...(wait > 0 && { delay: wait }),
             ...(key !== undefined && { jobId: idOf(key) }),
-            // finished jobs are not kept, so a key can be used again; failures are kept for a look
-            removeOnComplete: true,
+            // finished jobs are not kept, so a key can be used again; failures are kept for a look,
+            // and so is a cron run by hand, like those of its schedule
+            removeOnComplete: crons.has(job) ? { count: KEEP_CRON_RUNS } : true,
             removeOnFail: { count: 1000 },
           }),
         )
@@ -250,6 +252,7 @@ export const bullmq = definePlugin({
       },
       async schedule(job, cron, { timezone } = {}) {
         const queue = queueFor(job)
+        crons.add(job)
         await whenOnline(() =>
           queue.upsertJobScheduler(
             `cron:${job}`,

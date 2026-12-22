@@ -443,6 +443,33 @@ expected?: string;
 };
 } & {
 [x: string]: {
+assets: {
+":name": {
+get: {
+body: {};
+params: {
+name: string;
+};
+query: {};
+headers: {};
+response: {
+200: Response;
+422: {
+type: 'validation';
+on: string;
+summary?: string;
+message?: string;
+found?: unknown;
+property?: string;
+expected?: string;
+};
+};
+};
+};
+};
+};
+} & {
+[x: string]: {
 api: {
 overview: {
 get: {
@@ -481,12 +508,15 @@ query: {
 state: "active" | "delayed" | "done" | "failed" | "waiting";
 job?: string;
 offset: number;
+limit: number;
+search?: string;
 };
 headers: {};
 response: {
 200: {
 jobs: Omit<BackgroundJob, "payload">[];
 more: boolean;
+searched?: number;
 };
 422: {
 type: 'validation';
