@@ -5,8 +5,8 @@ wait, run or failed, the crons with their next and last run, and the messages th
 From the page you can run a failed job again, cancel one that waits, run a cron now, and send a
 failed message again.
 
-![The overview: each job with its failed, waiting, delayed and running counts, and each cron with its schedule, next run and last run](/guides/jobs-dashboard/overview-light.png){.light-only .screenshot}
-![The overview: each job with its failed, waiting, delayed and running counts, and each cron with its schedule, next run and last run](/guides/jobs-dashboard/overview-dark.png){.dark-only .screenshot}
+![The overview: how many jobs failed, wait, are delayed or run, a row for each job, the latest failures and the next crons](/guides/jobs-dashboard/overview-light.png){.light-only .screenshot}
+![The overview: how many jobs failed, wait, are delayed or run, a row for each job, the latest failures and the next crons](/guides/jobs-dashboard/overview-dark.png){.dark-only .screenshot}
 
 ## Add it
 
@@ -65,18 +65,33 @@ the browser sends the password with each request.
 
 | Page | What it shows | What you can do |
 |---|---|---|
-| Overview | Every job with its counts, every cron with its schedule, next run and last run | Run a cron now |
-| Failed | Jobs that used up their tries, with the error | Retry one, or all on the page; delete one |
+| Overview | Whether something needs a look, every job with its counts, the latest failures, the next crons | Open any of them |
+| Crons | The schedule in words, the next run, and how the last run went | Run one now |
+| Failed messages | Events whose listener gave up, from the [outbox](./events.md#delivery) and from the [broker](./microservices.md#events-between-services) | Send again, delete |
+| Failed | Jobs that used up their tries, with the error | Retry, delete |
 | Waiting | Jobs that are due and no worker has taken yet | Cancel |
 | Delayed | Jobs for a later time, and failed ones waiting for their next try | Run now, cancel |
 | Running | Jobs a worker is running | Look: a running job is never stopped |
 | Finished | What the queue still keeps | Look |
-| Failed messages | Events whose listener gave up, from the [outbox](./events.md#delivery) and from the [broker](./microservices.md#events-between-services) | Send again, delete |
+| Board | Every state side by side | Retry, run now |
 
-Choose a job's name to see its tries, times, error and payload. The page refreshes itself, and a
-button that deletes or cancels asks for a second click.
+![The failed jobs with their key, error, time and tries; two are selected and a bar offers to retry or delete them](/guides/jobs-dashboard/failed-jobs.png){.screenshot}
 
-![A failed job: its state, tries, times, error, and the payload with the API key redacted](/guides/jobs-dashboard/failed-job.png){.screenshot}
+- **Several at once:** tick the boxes and choose from the bar at the bottom.
+- **Search** looks in the name, ID, key, tenant, error and payload of the jobs in a list. The queue
+  has no index for this, so the page reads the first 1,000 jobs and says so when there are more.
+  Choose a job under **Job** to narrow the list down.
+- **Ctrl K** (or ⌘K) opens quick actions: any page, any job, a cron to run. `/` goes to the search.
+- **Hide** and **Customize** choose the columns. Drag a heading to move it, or its edge to change the
+  width. Your browser remembers this, and the light or dark theme.
+- The page refreshes every 10 seconds, but not while you select, read a dialog or point at a button.
+  The pause button at the bottom of the sidebar stops it.
+- Deleting and cancelling ask first.
+
+Choose a job to see what happened to it: when it was added, started and failed, its tries, the error
+and the payload. The address of that page can be sent to a colleague.
+
+![A failed job: when it was added, started and failed, its error, and the payload with the API key redacted](/guides/jobs-dashboard/failed-job.png){.screenshot}
 
 ### A job failed. What now?
 
@@ -154,7 +169,7 @@ queue with one that only records, so there `list` is empty, and `retry` and `rem
 | `403` on the page | `allow` did not answer `true` for this user | Check the role on `user` |
 | `403 CSRF_REJECTED` on a button | A proxy changes the host, or removes the `x-jobs-dashboard` header | Pass both on unchanged |
 | A job is not listed | Its `.use()` is missing in this app, or the worker uses another `prefix` or `schema` | Add the job to the app that shows the page |
-| Last run is `not known` | The cron has not finished a run the queue still keeps | It fills in after the next run |
+| Last run is **Not known** | The cron has not finished a run the queue still keeps | It fills in after the next run |
 
 ## Related
 

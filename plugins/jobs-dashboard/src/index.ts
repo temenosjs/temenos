@@ -1,5 +1,6 @@
 import {
   type BackgroundJob,
+  type BackgroundList,
   background,
   currentUser,
   definePlugin,
@@ -18,7 +19,7 @@ import {
   MIN_PASSWORD,
   samePassword,
 } from './access'
-import { page } from './page'
+import { asset, page } from './page'
 
 export type { JobsDashboardAllow, JobsDashboardRequest } from './access'
 
@@ -51,7 +52,10 @@ export type JobsDashboardOptions = {
     }
 )
 
+/** Jobs on one page of a list, unless the page asks for another number. */
 const PAGE = 50
+/** Jobs a search looks through at most: the queue has no index of what is in them. */
+const SEARCHED = 1000
 /** Jobs or messages one request may change. */
 const MOST = 200
 
@@ -76,6 +80,21 @@ function check(options: JobsDashboardOptions): void {
       'jobsDashboard({ password }): this is the example password from .env.example. Set JOBS_DASHBOARD_PASSWORD to one of your own in production.',
     )
   }
+}
+
+/** The first `enough` jobs that match; `partial` when it stopped before the end of the list. */
+async function find(
+  list: BackgroundList,
+  enough: number,
+  matches: (job: BackgroundJob) => boolean,
+): Promise<{ found: BackgroundJob[]; partial: boolean }> {
+  const found: BackgroundJob[] = []
+  for (let offset = 0; offset < SEARCHED; offset += MOST) {
+    const jobs = await background.list({ ...list, offset, limit: MOST })
+    found.push(...jobs.filter(matches))
+    if (jobs.length < MOST || found.length >= enough) return { found, partial: false }
+  }
+  return { found, partial: true }
 }
 
 const NO_STORE = { 'cache-control': 'no-store' }
@@ -162,6 +181,19 @@ export function jobsDashboard(options: JobsDashboardOptions) {
     payload: _payload,
     ...rest
   }: Item) => rest
+  /** What a search looks at: only what the page would show, so a redacted value is never found. */
+  const textOf = (job: BackgroundJob) =>
+    [
+      job.job,
+      job.id,
+      job.key,
+      job.tenantId,
+      job.error,
+      options.payloads === false ? undefined : JSON.stringify(job.payload),
+    ]
+      .filter(Boolean)
+      .join('\n')
+      .toLowerCase()
   const detailOf = (job: BackgroundJob) =>
     options.payloads === false ? { ...withoutPayload(job), hidden: true } : job
 
@@ -189,16 +221,17 @@ export function jobsDashboard(options: JobsDashboardOptions) {
               })
             }
             await gate(context, 'view')
-            const nonce = crypto.randomUUID()
-            return new Response(page(nonce), {
-              headers: {
-                ...NO_STORE,
-                'content-type': 'text/html; charset=utf-8',
-                'content-security-policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
-              },
-            })
+            return page(prefix)
           },
           hide,
+        )
+        .get(
+          '/assets/:name',
+          async (context) => {
+            await gate(context, 'view')
+            return asset(context.params.name, context.request.headers.get('accept-encoding'))
+          },
+          { ...hide, params: t.Object({ name: t.String({ maxLength: 40 }) }) },
         )
         .get(
           '/api/overview',
@@ -217,14 +250,21 @@ export function jobsDashboard(options: JobsDashboardOptions) {
           '/api/jobs',
           async (context) => {
             await gate(context, 'view')
-            const { state, job, offset } = context.query
-            const found = await background.list({
-              state,
-              offset,
-              limit: PAGE + 1,
-              ...(job && { job }),
-            })
-            return { jobs: found.slice(0, PAGE).map(withoutPayload), more: found.length > PAGE }
+            const { state, job, offset, limit, search } = context.query
+            const list = { state, ...(job && { job }) }
+            const text = search?.trim().toLowerCase()
+            const { found, partial } = text
+              ? await find(list, offset + limit + 1, (one) => textOf(one).includes(text))
+              : {
+                  found: await background.list({ ...list, offset, limit: limit + 1 }),
+                  partial: false,
+                }
+            const rest = text ? found.slice(offset) : found
+            return {
+              jobs: rest.slice(0, limit).map(withoutPayload),
+              more: rest.length > limit,
+              ...(partial && { searched: SEARCHED }),
+            }
           },
           {
             ...hide,
@@ -238,6 +278,8 @@ export function jobsDashboard(options: JobsDashboardOptions) {
               ]),
               job: t.Optional(t.String({ maxLength: 200 })),
               offset: t.Integer({ default: 0, minimum: 0, maximum: 10_000 }),
+              limit: t.Integer({ default: PAGE, minimum: 1, maximum: 100 }),
+              search: t.Optional(t.String({ maxLength: 200 })),
             }),
           },
         )

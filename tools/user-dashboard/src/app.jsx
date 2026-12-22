@@ -22,6 +22,7 @@ import {
 import { api, at, call, useApi } from './lib/api'
 import { go, useRoute } from './lib/route'
 import { useStored } from './lib/stored'
+import { useTheme } from './lib/theme'
 import { Access, Authentication, Fields } from './pages/configuration'
 import { CreateUser } from './pages/edit'
 import { Gate } from './pages/gate'
@@ -31,22 +32,6 @@ import { UserPage } from './pages/user'
 import { Users } from './pages/users'
 
 const GUIDE = 'https://temenosjs.github.io/temenos/guides/user-dashboard'
-
-function useTheme() {
-  const root = document.documentElement
-  const [theme, setTheme] = useState(root.dataset.theme)
-  const next = theme === 'dark' ? 'light' : 'dark'
-  return [
-    next,
-    () => {
-      root.dataset.theme = next
-      setTheme(next)
-      try {
-        localStorage.setItem('temenos-theme', next)
-      } catch {}
-    },
-  ]
-}
 
 /** Quick actions: pages, things to do and people, all from the keyboard. */
 function Palette({ session, actions, onClose }) {
