@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "declaration": false,
+    "paths": {
+      "temenos": ["../../packages/temenos/src/index.ts"],
+      "temenos/crypto": ["../../packages/temenos/src/crypto/index.ts"],
+      "temenos/schemas": ["../../packages/temenos/src/schemas/index.ts"],
+      "temenos/testing": ["../../packages/temenos/src/testing/index.ts"],
+      "temenos/testing/contracts": ["../../packages/temenos/src/testing/contracts/index.ts"],
+      "@temenosjs/drizzle": ["../drizzle/src/index.ts"]
+    }
+  },
+  "include": ["src", "test"]
+}

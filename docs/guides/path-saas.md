@@ -20,7 +20,8 @@ bunx tmn add stripe --yes       # or: bunx tmn add razorpay --yes
 6. [Webhooks](/guides/webhooks): hear that a payment succeeded, with the signature checked.
 7. [Mail](/guides/mail) and [Background jobs](/guides/jobs): welcome mails, receipts and reminders, sent in the background and retried.
 8. [Idempotency keys](/guides/idempotency): a retried request does not create a second invoice.
-9. [Feature flags](/guides/flags): turn a feature on for one tenant before everyone.
+9. [Outgoing webhooks](/guides/outgoing-webhooks): let your customers' own systems receive your events, signed and retried.
+10. [Feature flags](/guides/flags): turn a feature on for one tenant before everyone, from PostHog or LaunchDarkly if you like.
 
 ## 3. Copy a finished example
 

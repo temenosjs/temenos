@@ -1,5 +1,8 @@
 # Webhooks
 
+This page is about **receiving** webhooks. To send your own events to your customers, see
+[Send webhooks to your customers](./outgoing-webhooks.md).
+
 A provider (a payment gateway, a mail service) calls your API when something happens. Nobody is
 logged in, so the proof that the call is real is a **signature** the provider computes with a secret
 you share. `verifyWebhook` checks it.

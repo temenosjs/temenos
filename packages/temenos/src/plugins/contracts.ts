@@ -776,17 +776,17 @@ export interface FlagContext {
   attributes?: Record<string, string | number | boolean>
 }
 
-/**
- * Evaluates flags for `flags.*`.
- *
- * @experimental The provider contract may change in a 1.x minor until a provider package ships
- * (API-REVIEW §8). `flags.*` and `realtime.*` in app code are stable.
- */
+/** Evaluates flags for `flags.*` (`@temenosjs/posthog`, `@temenosjs/launchdarkly`, `envFlags`). */
 export interface FlagsProvider {
-  /** The flag's value for this context, or `undefined` when the provider does not know the flag (the declared default is used). */
+  /**
+   * The flag's value for this context, or `undefined` when the provider does not know the flag (the
+   * declared default is used). `fallback` is that declared default: its type is the type of the
+   * flag, for a service that stores values as text or wants to be told the default.
+   */
   evaluate(
     name: string,
     context: FlagContext,
+    fallback: FlagValue,
   ): Promise<FlagValue | undefined> | FlagValue | undefined
 }
 
@@ -1058,7 +1058,7 @@ export const Search = contract<SearchProvider, 'Search'>('Search')
 export const Payments = contract<PaymentsProvider, 'Payments'>('Payments')
 /** @experimental See `AiProvider`. */
 export const Ai = contract<AiProvider, 'Ai'>('Ai')
-/** @experimental See `FlagsProvider`. */
+/** The feature flag provider: see `FlagsProvider`. */
 export const Flags = contract<FlagsProvider, 'Flags'>('Flags')
 /** @experimental See `RealtimeProvider`. */
 export const Realtime = contract<RealtimeProvider, 'Realtime'>('Realtime')

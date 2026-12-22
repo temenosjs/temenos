@@ -295,6 +295,8 @@ async function planAdd(ctx: CommandContext, spec: PluginSpec): Promise<PluginPla
       )
   }
 
+  plan.notes.push(...(spec.notes ?? []))
+
   // files from the app templates, only where nothing exists yet
   if (spec.templates?.length) {
     const values = {

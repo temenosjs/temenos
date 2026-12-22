@@ -36,9 +36,11 @@ export interface PluginSpec {
     | 'Search'
     | 'Payments'
     | 'Ai'
+    | 'Flags'
     | 'Broker'
     | 'Gateway'
     | 'ServerTiming'
+    | 'Webhooks'
   /** Other plugins that must be added first. */
   needs?: readonly string[]
   /** The function the plugin exports, and the expression `.use()`d in `src/app.ts`. */
@@ -59,6 +61,8 @@ export interface PluginSpec {
   schemaExport?: string
   /** Lines added to `.gitignore` when they are not there yet (generated code). */
   gitignore?: readonly string[]
+  /** What is left to do after adding it, shown with the changes. */
+  notes?: readonly string[]
   /** What it adds to the app, for the preview. */
   adds: { routes?: readonly string[]; tables?: readonly string[]; events?: readonly string[] }
 }
@@ -506,6 +510,48 @@ export const PLUGINS: readonly PluginSpec[] = [
     adds: {},
   },
   {
+    name: 'posthog',
+    package: '@temenosjs/posthog',
+    summary: 'Feature flags from PostHog (flags.enabled, flags.value), with experiment events',
+    provides: 'Flags',
+    call: 'posthog',
+    use: 'posthog()',
+    position: 'before-modules',
+    dependencies: { '@temenosjs/posthog': PACKAGE_RANGE },
+    env: [
+      {
+        name: 'POSTHOG_PROJECT_TOKEN',
+        example: '',
+        comment: 'phc_...; empty: flags are read from FLAG_<NAME> variables',
+      },
+      {
+        name: 'POSTHOG_SECRET_KEY',
+        example: '',
+        comment: 'optional, phs_...: works flags out in the process, with no request per person',
+      },
+      { name: 'POSTHOG_HOST', example: 'https://us.i.posthog.com' },
+    ],
+    adds: {},
+  },
+  {
+    name: 'launchdarkly',
+    package: '@temenosjs/launchdarkly',
+    summary: 'Feature flags from LaunchDarkly (flags.enabled, flags.value), streamed to the app',
+    provides: 'Flags',
+    call: 'launchdarkly',
+    use: 'launchdarkly()',
+    position: 'before-modules',
+    dependencies: { '@temenosjs/launchdarkly': PACKAGE_RANGE },
+    env: [
+      {
+        name: 'LAUNCHDARKLY_SDK_KEY',
+        example: '',
+        comment: 'sdk-...; empty: flags are read from FLAG_<NAME> variables',
+      },
+    ],
+    adds: {},
+  },
+  {
     name: 'opentelemetry',
     package: '@temenosjs/opentelemetry',
     summary: 'Traces requests, outgoing calls, transactions and jobs; sends them over OTLP',
@@ -531,6 +577,38 @@ export const PLUGINS: readonly PluginSpec[] = [
     position: 'before-modules',
     dependencies: { '@temenosjs/server-timing': PACKAGE_RANGE },
     adds: {},
+  },
+  {
+    name: 'webhooks',
+    package: '@temenosjs/webhooks',
+    summary:
+      "Outgoing webhooks: your events, signed and retried, to your customers' own addresses, with a delivery log",
+    provides: 'Webhooks',
+    needs: ['drizzle'],
+    call: 'webhooks',
+    use: 'webhooks(webhookOptions)',
+    position: 'before-modules',
+    imports: [{ from: 'webhooks/webhooks', local: true, names: ['webhookOptions'] }],
+    dependencies: { '@temenosjs/webhooks': PACKAGE_RANGE },
+    env: [
+      {
+        name: 'ENCRYPTION_KEY',
+        example: '',
+        comment: 'encrypts stored secrets; make one with: openssl rand -base64 32',
+      },
+    ],
+    templates: ['webhooks'],
+    schemaExport: 'webhooks/webhooks.schema',
+    notes: [
+      'Set ENCRYPTION_KEY: the app does not start without it (openssl rand -base64 32).',
+      'List the events customers can receive in src/webhooks/webhooks.ts.',
+      'Create the tables: tmn db generate, then tmn db migrate.',
+      'Give drizzle() an outboxTable() if it has none, so an event is not lost when the app stops before it is queued.',
+    ],
+    adds: {
+      tables: ['webhook_endpoints', 'webhook_deliveries'],
+      events: ['webhooks.endpoint-disabled'],
+    },
   },
   {
     name: 'rabbitmq',

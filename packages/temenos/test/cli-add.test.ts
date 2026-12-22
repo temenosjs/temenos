@@ -354,6 +354,46 @@ describe('an app grown with tmn add compiles', () => {
     expect((await typecheck(dir)).text.trim()).toBe('')
   }, 60_000)
 
+  it.each(['postgres', 'sqlite'])(
+    'webhooks on %s: tables, options file and what is left to do',
+    async (dialect) => {
+      const dir = await bare()
+      await add(dir, 'drizzle', ...(dialect === 'postgres' ? [] : ['--database', dialect]))
+      const added = await add(dir, 'webhooks')
+      expect(code(added)).toBeUndefined()
+      expect(JSON.stringify(added)).toContain('Set ENCRYPTION_KEY')
+      expect(await read(dir, 'src/app.ts')).toContain('.use(webhooks(webhookOptions))')
+      expect(await read(dir, 'src/webhooks/webhooks.schema.ts')).toContain(
+        dialect === 'postgres'
+          ? "'@temenosjs/webhooks/drizzle'"
+          : "'@temenosjs/webhooks/drizzle/sqlite'",
+      )
+      expect(await read(dir, 'src/database/schema.ts')).toContain(
+        "export * from '../webhooks/webhooks.schema'",
+      )
+      expect(await read(dir, '.env.example')).toContain('ENCRYPTION_KEY=')
+      expect((await typecheck(dir)).text.trim()).toBe('')
+    },
+    90_000,
+  )
+
+  it.each([
+    ['posthog', 'POSTHOG_PROJECT_TOKEN='],
+    ['launchdarkly', 'LAUNCHDARKLY_SDK_KEY='],
+  ])(
+    '%s: wired in, one Flags provider only',
+    async (name, line) => {
+      const dir = await bare()
+      expect(code(await add(dir, name))).toBeUndefined()
+      expect(await read(dir, 'src/app.ts')).toContain(`.use(${name}())`)
+      // no key yet: flags still come from FLAG_<NAME>
+      expect((await read(dir, '.env.example')).split('\n')).toContain(line)
+      expect((await typecheck(dir)).text.trim()).toBe('')
+      expect(code(await add(dir, name === 'posthog' ? 'launchdarkly' : 'posthog'))).toBeTruthy()
+    },
+    60_000,
+  )
+
   it.each(['meilisearch', 'typesense'])(
     '%s: wired in, one Search provider only',
     async (name) => {

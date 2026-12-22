@@ -213,7 +213,8 @@ spec:
             - { name: POSTGRES_USER, value: shelf }
             - { name: POSTGRES_PASSWORD, value: shelf }
           readinessProbe:
-            exec: { command: ["pg_isready", "-U", "shelf"] }
+            # over TCP: while it sets up, the image runs a temporary server on the socket only
+            exec: { command: ["pg_isready", "-h", "127.0.0.1", "-U", "shelf"] }
             periodSeconds: 2
 ---
 apiVersion: v1

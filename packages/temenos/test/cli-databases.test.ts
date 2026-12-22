@@ -361,6 +361,67 @@ it('a key made by createApiKey logs a caller in until it is revoked', async () =
   }, 120_000)
 })
 
+describe('an app with outgoing webhooks on sqlite runs', () => {
+  it('add webhooks → db generate → db migrate → an emitted event reaches a customer', async () => {
+    const dir = await scaffold('hooks-live', ['--database', 'sqlite', '--auth', 'none', '--yes'])
+    const dbFile = join(dir, 'hooks.db')
+    const before = process.env.DATABASE_URL
+    process.env.DATABASE_URL = `file:${dbFile}`
+    onTestFinished(() => {
+      if (before === undefined) delete process.env.DATABASE_URL
+      else process.env.DATABASE_URL = before
+    })
+    const step = async (...args: string[]) => {
+      const r = await tmn([...args, '--json'], { cwd: dir })
+      expect(JSON.parse(r.out), `tmn ${args.join(' ')}: ${r.out}${r.err}`).toMatchObject({
+        ok: true,
+      })
+    }
+    await step('add', 'webhooks', '--yes', '--no-install')
+    await step('db', 'generate', '--name', 'init')
+    await step('db', 'migrate')
+    const file = join(dir, 'src/webhooks/webhooks.ts')
+    await writeFile(
+      file,
+      `import { event, t } from 'temenos'
+import { webhookEvent } from '@temenosjs/webhooks'
+export const LoanCreated = event('loan.created', t.Object({ memberId: t.String() }))
+${(await read(dir, 'src/webhooks/webhooks.ts')).replace('events: []', 'events: [webhookEvent(LoanCreated, { owner: (loan) => loan.memberId })]')}`,
+    )
+    await writeFile(
+      join(dir, 'test/hooks.test.ts'),
+      `import { expect, it } from 'bun:test'
+import { deliverWebhooks, webhookEndpoints } from '@temenosjs/webhooks'
+import { emit, runWithContext } from 'temenos'
+import { testApp } from 'temenos/testing'
+
+process.env.DATABASE_URL = 'file:${dbFile}'
+process.env.ENCRYPTION_KEY = Buffer.alloc(32, 1).toString('base64')
+const { app } = await import('../src/app')
+const { LoanCreated } = await import('../src/webhooks/webhooks')
+
+it('delivers', async () => {
+  const got: unknown[] = []
+  const customer = Bun.serve({ port: 0, fetch: async (r) => (got.push(await r.json()), new Response('ok')) })
+  const t = testApp(app)
+  await runWithContext(t, async () => {
+    await webhookEndpoints.create({ owner: 'm-1', url: \`http://localhost:\${customer.port}/\` })
+    emit(LoanCreated, { memberId: 'm-1' })
+  })
+  await t.events.flush()
+  expect(await runWithContext(t, deliverWebhooks)).toBe(1)
+  expect(got).toMatchObject([{ type: 'loan.created', data: { memberId: 'm-1' } }])
+  await t.stop()
+  customer.stop(true)
+})
+`,
+    )
+    expect((await typecheck(dir)).text.trim()).toBe('')
+    const tests = await exec(['bun', 'test', 'test/hooks.test.ts'], dir)
+    expect(tests.code, tests.text).toBe(0)
+  }, 120_000)
+})
+
 describe('a Prisma app', () => {
   it('tmn add prisma writes the client, the schema and the config, and keeps one database provider', async () => {
     const dir = await scaffold('pr-app', [
