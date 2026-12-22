@@ -266,7 +266,7 @@
     },
     "plugins/jobs-dashboard": {
       "name": "@temenosjs/jobs-dashboard",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "devDependencies": {
         "elysia": "^1.4.32",
         "temenos": "workspace:*",
@@ -681,7 +681,7 @@
       "peerDependencies": {
         "drizzle-orm": "^0.45",
         "elysia": "^1.4",
-        "temenos": "^1.12.0",
+        "temenos": "^1.13.0",
       },
       "optionalPeers": [
         "drizzle-orm",
