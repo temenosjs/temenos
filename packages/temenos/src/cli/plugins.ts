@@ -39,6 +39,7 @@ export interface PluginSpec {
     | 'Broker'
     | 'Gateway'
     | 'ServerTiming'
+    | 'Webhooks'
   /** Other plugins that must be added first. */
   needs?: readonly string[]
   /** The function the plugin exports, and the expression `.use()`d in `src/app.ts`. */
@@ -59,6 +60,8 @@ export interface PluginSpec {
   schemaExport?: string
   /** Lines added to `.gitignore` when they are not there yet (generated code). */
   gitignore?: readonly string[]
+  /** What is left to do after adding it, shown with the changes. */
+  notes?: readonly string[]
   /** What it adds to the app, for the preview. */
   adds: { routes?: readonly string[]; tables?: readonly string[]; events?: readonly string[] }
 }
@@ -530,6 +533,38 @@ export const PLUGINS: readonly PluginSpec[] = [
     position: 'before-modules',
     dependencies: { '@temenosjs/server-timing': PACKAGE_RANGE },
     adds: {},
+  },
+  {
+    name: 'webhooks',
+    package: '@temenosjs/webhooks',
+    summary:
+      "Outgoing webhooks: your events, signed and retried, to your customers' own addresses, with a delivery log",
+    provides: 'Webhooks',
+    needs: ['drizzle'],
+    call: 'webhooks',
+    use: 'webhooks(webhookOptions)',
+    position: 'before-modules',
+    imports: [{ from: 'webhooks/webhooks', local: true, names: ['webhookOptions'] }],
+    dependencies: { '@temenosjs/webhooks': PACKAGE_RANGE },
+    env: [
+      {
+        name: 'ENCRYPTION_KEY',
+        example: '',
+        comment: 'encrypts stored secrets; make one with: openssl rand -base64 32',
+      },
+    ],
+    templates: ['webhooks'],
+    schemaExport: 'webhooks/webhooks.schema',
+    notes: [
+      'Set ENCRYPTION_KEY: the app does not start without it (openssl rand -base64 32).',
+      'List the events customers can receive in src/webhooks/webhooks.ts.',
+      'Create the tables: tmn db generate, then tmn db migrate.',
+      'Give drizzle() an outboxTable() if it has none, so an event is not lost when the app stops before it is queued.',
+    ],
+    adds: {
+      tables: ['webhook_endpoints', 'webhook_deliveries'],
+      events: ['webhooks.endpoint-disabled'],
+    },
   },
   {
     name: 'rabbitmq',

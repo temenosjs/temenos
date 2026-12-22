@@ -1,8 +1,10 @@
 export {
   type AuthUser,
   type ContextInit,
+  type CurrentEvent,
   type CurrentRequest,
   cancelRequest,
+  currentEvent,
   currentRequest,
   currentTenant,
   currentUser,
@@ -12,6 +14,7 @@ export {
   isCancelled,
   markWrite,
   noteClientAddress,
+  noteEvent,
   onCommit,
   type PendingEvent,
   type RequestContext,

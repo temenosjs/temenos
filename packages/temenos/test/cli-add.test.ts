@@ -354,6 +354,29 @@ describe('an app grown with tmn add compiles', () => {
     expect((await typecheck(dir)).text.trim()).toBe('')
   }, 60_000)
 
+  it.each(['postgres', 'sqlite'])(
+    'webhooks on %s: tables, options file and what is left to do',
+    async (dialect) => {
+      const dir = await bare()
+      await add(dir, 'drizzle', ...(dialect === 'postgres' ? [] : ['--database', dialect]))
+      const added = await add(dir, 'webhooks')
+      expect(code(added)).toBeUndefined()
+      expect(JSON.stringify(added)).toContain('Set ENCRYPTION_KEY')
+      expect(await read(dir, 'src/app.ts')).toContain('.use(webhooks(webhookOptions))')
+      expect(await read(dir, 'src/webhooks/webhooks.schema.ts')).toContain(
+        dialect === 'postgres'
+          ? "'@temenosjs/webhooks/drizzle'"
+          : "'@temenosjs/webhooks/drizzle/sqlite'",
+      )
+      expect(await read(dir, 'src/database/schema.ts')).toContain(
+        "export * from '../webhooks/webhooks.schema'",
+      )
+      expect(await read(dir, '.env.example')).toContain('ENCRYPTION_KEY=')
+      expect((await typecheck(dir)).text.trim()).toBe('')
+    },
+    90_000,
+  )
+
   it.each(['meilisearch', 'typesense'])(
     '%s: wired in, one Search provider only',
     async (name) => {
