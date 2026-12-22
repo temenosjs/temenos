@@ -121,11 +121,11 @@ describe('ai.generate', () => {
   })
 
   it('answers 503 AI_UNAVAILABLE without the model text when the answer does not match', async () => {
-    const model = fakeAi({ picks: [{ bookId: 'b1', reason: '' }] })
+    const model = fakeAi({ picks: [{ bookId: 'the-model-text', reason: '' }] })
     const { status, body } = await post(build(model), '/picks')
     expect(status).toBe(503)
     expect(body.code).toBe('AI_UNAVAILABLE')
-    expect(JSON.stringify(body)).not.toContain('b1')
+    expect(JSON.stringify(body)).not.toContain('the-model-text')
   })
 
   it('says why in AiError.reason: refused, truncated, invalid_output, failed', async () => {
