@@ -514,8 +514,8 @@ export interface CheckoutRequest {
     amount: number;
     cancelUrl: string;
     currency: string;
-    // (undocumented)
     customerEmail?: string;
+    customerPhone?: string;
     description?: string;
     reference: string;
     successUrl: string;
@@ -4012,7 +4012,7 @@ export interface WebhookOptions {
 }
 
 // @public
-export type WebhookProvider = 'stripe' | 'github' | 'razorpay' | 'standard';
+export type WebhookProvider = 'stripe' | 'github' | 'razorpay' | 'standard' | 'paddle' | 'paypal' | 'paystack' | 'cashfree';
 
 // @public
 export function withTenant<T>(tenantId: string, fn: () => T): T;

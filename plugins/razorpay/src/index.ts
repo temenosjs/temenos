@@ -201,7 +201,12 @@ export function razorpay(options: RazorpayOptions = {}) {
             currency: request.currency,
             reference_id: request.reference,
             ...(request.description && { description: request.description }),
-            ...(request.customerEmail && { customer: { email: request.customerEmail } }),
+            ...((request.customerEmail || request.customerPhone) && {
+              customer: {
+                ...(request.customerEmail && { email: request.customerEmail }),
+                ...(request.customerPhone && { contact: request.customerPhone }),
+              },
+            }),
             callback_url: request.successUrl,
             callback_method: 'get',
           })

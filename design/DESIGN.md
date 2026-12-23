@@ -458,7 +458,7 @@ export const dailySchedule = cron('daily-schedule', '0 6 * * *', async () => { .
 | `Queue` | `add, process, cancel`; optional `schedule`, `inspect` (ADR-160) | pg-boss, BullMQ, SQS, RabbitMQ | jobs, cron, retries, outbox delivery |
 | `ErrorTracker` | `capture(error, context)` | Sentry | 500s reported with requestId/user/route |
 | `Search` | `ensureIndex`, `upsert`, `remove`, `query` (words, filter, sort, page, facets) | memory (default, dev and tests), Meilisearch, Typesense | `defineIndex`, `search`, `indexOn`/`removeOn` fed from events (so from the outbox), one portable filter language (ADR-081) |
-| `Payments` | `checkout` (hosted page), `get`, `refund`; optional `subscriptions` (`start`, `get`, `change`, `cancel`, `uncancel`, `manage`) | Stripe (Checkout, Billing), Razorpay (Payment Links, Subscriptions), alone or together; none by default | `payments`, `definePlans`, `subscriptions`; the plugin mounts a verified webhook route and emits `PaymentSucceeded`/`PaymentFailed`/`PaymentRefunded` (ADR-082) and `SubscriptionChanged`/`SubscriptionPaid`/`SubscriptionPaymentFailed` (ADR-156) |
+| `Payments` | `checkout` (hosted page), `get`, `refund`; optional `subscriptions` (`start`, `get`, `change`, `cancel`, `uncancel`, `manage`) | Stripe (Checkout, Billing), Razorpay (Payment Links, Subscriptions), Paddle (Billing), and without subscriptions PayPal, Mollie, Cashfree and Paystack (ADR-170), alone or together; none by default | `payments`, `definePlans`, `subscriptions`; the plugin mounts a verified webhook route and emits `PaymentSucceeded`/`PaymentFailed`/`PaymentRefunded` (ADR-082) and `SubscriptionChanged`/`SubscriptionPaid`/`SubscriptionPaymentFailed` (ADR-156) |
 | `Ai` | `generate(request)`; optional `stream` | Anthropic, OpenAI; none by default (`fakeAi` in tests) | `ai.generate` (schema-checked JSON answers, timeout, `AiError`), `ai.stream` (SSE with `yield*`), token metrics and spans (ADR-119) |
 | `Flags` | `evaluate(name, context, fallback)` returning a boolean, string, number or nothing | environment variables (default, no plugin), PostHog, LaunchDarkly (ADR-161), memory (tests) | `defineFlag`, `flags.enabled/value`; unknown or failing means the declared default (ADR-083) |
 | `Realtime` | `publish(message)`, `subscribe(channel, handler)`, optional `recent(channel)` | in-process (default; one instance), Redis (`@temenosjs/redis`, ADR-124) | `defineChannel`, `realtime.publish/stream`; SSE, `Last-Event-ID` replay of the last 100 messages per channel for 5 minutes, targeting by user or tenant (ADR-084, ADR-124) |
@@ -514,7 +514,8 @@ confirm route. `files` table records metadata; scheduled orphan cleanup. 413/415
   `ENCRYPTION_KEY` from env, old keys in `ENCRYPTION_KEYS_PREVIOUS`, stored values name their key).
 - Webhooks: `verifyWebhook(provider, secret | secret[], { tolerance? })` as a route's `webhook`
   option checks the signature on the raw body, then the timestamp window, then replay. Providers:
-  `stripe`, `github`, `razorpay`, `standard` (Standard Webhooks / Svix / Resend). `401` with
+  `stripe`, `github`, `razorpay`, `paypal` (certificate; the secret is the webhook id), `paddle`,
+  `paystack`, `cashfree`, `standard` (Standard Webhooks / Svix / Resend). `401` with
   `INVALID_SIGNATURE`, `WEBHOOK_EXPIRED` or `WEBHOOK_REPLAYED`; implies public and `csrf: false`.
 - Outgoing webhooks (`@temenosjs/webhooks`, ADR-157): `webhooks({ store, events })` sends every `emit` of a
   listed event to the endpoints of its tenant (or `webhookEvent({ owner })`), signed as Standard

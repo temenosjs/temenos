@@ -63,7 +63,7 @@ export const SubscriptionPaid = event(
 
 /**
  * Emitted each time a renewal is declined. The provider tries again at `retryAt`; `null` means it
- * will not. A good moment to send the customer to `subscriptions.manage()` to change the card.
+ * will not, or that the provider does not say when (Paddle). A good moment to send the customer to `subscriptions.manage()` to change the card.
  */
 export const SubscriptionPaymentFailed = event(
   'subscription.payment.failed',
@@ -90,9 +90,9 @@ export interface StartSubscription extends ProviderChoice {
   quantity?: number
   /** Instead of the plan's own trial: `0` for someone who had one already. */
   trialDays?: number
-  /** Filled in on Stripe's page. Razorpay asks the customer. */
+  /** Filled in on the page of Stripe and Paddle. Razorpay asks the customer. */
   customerEmail?: string
-  /** `customerId` of an earlier subscription, so Stripe reuses the customer. Razorpay ignores it. */
+  /** `customerId` of an earlier subscription, so Stripe and Paddle reuse the customer. Razorpay ignores it. */
   customerId?: string
   /** Where the customer lands after subscribing. Razorpay shows its own confirmation: ignored there. */
   successUrl: string
@@ -104,7 +104,7 @@ function providerOf(method: string, name?: string): SubscriptionsProvider {
   const { subscriptions } = paymentsProvider(`subscriptions.${method}`, name)
   if (!subscriptions) {
     throw new TemenosConfigError(
-      `subscriptions.${method}(): the Payments provider of this app has no subscriptions. @temenosjs/stripe and @temenosjs/razorpay have them from 1.1.0.`,
+      `subscriptions.${method}(): this Payments provider has no subscriptions. @temenosjs/stripe, @temenosjs/razorpay (both from 1.1.0) and @temenosjs/paddle have them.`,
     )
   }
   return subscriptions
@@ -119,7 +119,7 @@ function checkQuantity(method: string, quantity: number): void {
 }
 
 /**
- * Plans that renew by themselves, on Stripe or Razorpay. The customer enters a card once, on the
+ * Plans that renew by themselves, on Stripe, Razorpay or Paddle. The customer enters a card once, on the
  * provider's page; the provider saves it, charges it every period and retries a declined charge.
  * Your app hears about it as events. Nothing is stored for you: save `SubscriptionChanged` in your
  * own table and check `access` there.
@@ -207,7 +207,7 @@ export const subscriptions = {
     return providerOf('cancel', options.provider).cancel(id, { now: options.now === true })
   },
 
-  /** Takes back a cancellation that has not happened yet. Stripe only: Razorpay cannot. */
+  /** Takes back a cancellation that has not happened yet. Razorpay cannot. */
   async uncancel(id: string, options: ProviderChoice = {}): Promise<Subscription> {
     return providerOf('uncancel', options.provider).uncancel(id)
   },

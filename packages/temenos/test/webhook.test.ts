@@ -41,6 +41,26 @@ const sign = {
       headers: { 'x-razorpay-signature': hmac(secret, body, 'hex'), 'x-razorpay-event-id': id },
     }
   },
+  paddle(body: string, secret = SECRET, at = now()): Signed {
+    return {
+      body,
+      headers: { 'paddle-signature': `ts=${at};h1=${hmac(secret, `${at}:${body}`, 'hex')}` },
+    }
+  },
+  paystack(body: string, secret = SECRET, at = now()): Signed {
+    const made = createHmac('sha512', secret).update(`${at}.${body}`).digest('hex')
+    return { body, headers: { 'paystack-signature': `t=${at},v1=whk_1:${made}` } }
+  },
+  /** The time is in milliseconds, and nothing stands between it and the body. */
+  cashfree(body: string, secret = SECRET, at = Date.now()): Signed {
+    return {
+      body,
+      headers: {
+        'x-webhook-timestamp': String(at),
+        'x-webhook-signature': hmac(secret, `${at}${body}`, 'base64'),
+      },
+    }
+  },
   standard(body: string, secret = SVIX_SECRET, at = now(), id = uid(), prefix = 'webhook'): Signed {
     const key = Buffer.from(secret.replace(/^whsec_/, ''), 'base64')
     return {
@@ -96,6 +116,9 @@ describe.each([
   ['stripe', () => verifyWebhook('stripe', SECRET), (b: string) => sign.stripe(b)],
   ['github', () => verifyWebhook('github', SECRET), (b: string) => sign.github(b)],
   ['razorpay', () => verifyWebhook('razorpay', SECRET), (b: string) => sign.razorpay(b)],
+  ['paddle', () => verifyWebhook('paddle', SECRET), (b: string) => sign.paddle(b)],
+  ['paystack', () => verifyWebhook('paystack', SECRET), (b: string) => sign.paystack(b)],
+  ['cashfree', () => verifyWebhook('cashfree', SECRET), (b: string) => sign.cashfree(b)],
   ['standard', () => verifyWebhook('standard', SVIX_SECRET), (b: string) => sign.standard(b)],
 ] as const)('%s', (_name, guard, signer) => {
   it('lets a signed request through, with the body parsed and validated', async () => {
@@ -266,6 +289,23 @@ describe('time and replay windows', () => {
     expect(await code(res)).toBe('WEBHOOK_EXPIRED')
   })
 
+  it.each(['paddle', 'paystack'] as const)('%s: an old request is expired', async (name) => {
+    const res = await send(
+      build(verifyWebhook(name, SECRET)),
+      sign[name](BODY, SECRET, now() - 600),
+    )
+    expect(await code(res)).toBe('WEBHOOK_EXPIRED')
+  })
+
+  it('cashfree: a retry after half an hour is fine, one after two days is expired', async () => {
+    const app = build(verifyWebhook('cashfree', SECRET))
+    const minute = 60_000
+    const late = sign.cashfree(BODY, SECRET, Date.now() - 30 * minute)
+    expect((await send(app, late)).status).toBe(201)
+    const old = sign.cashfree(BODY, SECRET, Date.now() - 48 * 60 * minute)
+    expect(await code(await send(app, old))).toBe('WEBHOOK_EXPIRED')
+  })
+
   it('github: a delivery is remembered for a day, not five minutes', async () => {
     const app = build(verifyWebhook('github', SECRET, { tolerance: '50ms' }))
     const signed = sign.github(BODY)
@@ -300,6 +340,19 @@ describe('secret rotation and header variants', () => {
     expect(res.status).toBe(201)
   })
 
+  it('paddle and paystack: accept one valid signature among several', async () => {
+    const other = '0'.repeat(64)
+    const paddle = sign.paddle(BODY)
+    const given = paddle.headers['paddle-signature']?.replace(';h1', `;h1=${other};h1`)
+    const app = build(verifyWebhook('paddle', SECRET))
+    const headers = { 'paddle-signature': given ?? '' }
+    expect((await send(app, { body: BODY, headers })).status).toBe(201)
+    const paystack = sign.paystack(BODY).headers['paystack-signature']
+    const both = { 'paystack-signature': `${paystack},v1=whk_2:${other}` }
+    const second = build(verifyWebhook('paystack', SECRET))
+    expect((await send(second, { body: BODY, headers: both })).status).toBe(201)
+  })
+
   it('standard: accepts svix-* headers, which Resend sends', async () => {
     const res = await send(
       build(verifyWebhook('standard', SVIX_SECRET)),
@@ -327,7 +380,7 @@ describe('declaration errors', () => {
   })
 
   it('an unknown provider names the choices', () => {
-    expect(() => verifyWebhook('paypal' as never, SECRET)).toThrow(
+    expect(() => verifyWebhook('acme' as never, SECRET)).toThrow(
       /stripe, github, razorpay, standard/,
     )
   })

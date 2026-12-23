@@ -2,19 +2,45 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import { type Duration, toMilliseconds } from '../duration'
 import { TemenosConfigError } from '../errors/config-error'
 import { HttpException } from '../errors/http-exception'
+import { verifyPaypal } from './paypal'
 
 /** The providers whose signature scheme `verifyWebhook` knows. */
-export type WebhookProvider = 'stripe' | 'github' | 'razorpay' | 'standard'
+export type WebhookProvider =
+  | 'stripe'
+  | 'github'
+  | 'razorpay'
+  | 'standard'
+  | 'paddle'
+  | 'paypal'
+  | 'paystack'
+  | 'cashfree'
 
-const PROVIDERS: readonly WebhookProvider[] = ['stripe', 'github', 'razorpay', 'standard']
+const PROVIDERS: readonly WebhookProvider[] = [
+  'stripe',
+  'github',
+  'razorpay',
+  'standard',
+  'paddle',
+  'paypal',
+  'paystack',
+  'cashfree',
+]
+
+/** Providers whose signed timestamp says how old a delivery is; the others get a day for their retries. */
+const TIMESTAMPED: ReadonlySet<WebhookProvider> = new Set([
+  'stripe',
+  'standard',
+  'paddle',
+  'paystack',
+])
 
 /** Options of `verifyWebhook`. */
 export interface WebhookOptions {
   /**
    * How long a delivery counts as fresh, and how long it is remembered to refuse a repeat.
-   * Default `'5m'` for Stripe and Standard Webhooks (which sign a timestamp: older or newer than this
-   * is expired), `'24h'` for GitHub and Razorpay (which sign none: a repeated delivery id inside this
-   * time is a replay).
+   * Default `'5m'` for Stripe, Paddle, Paystack and Standard Webhooks (they sign a timestamp: older
+   * or newer than this is expired), `'24h'` for GitHub, Razorpay, PayPal and Cashfree (the same
+   * delivery again inside this time is a replay).
    */
   tolerance?: Duration
 }
@@ -51,8 +77,6 @@ export interface ReplayStore {
   delete(key: string): Promise<void>
 }
 
-const timestamped = (provider: WebhookProvider) => provider === 'stripe' || provider === 'standard'
-
 function fail(
   code: 'INVALID_SIGNATURE' | 'WEBHOOK_EXPIRED' | 'WEBHOOK_REPLAYED',
   message: string,
@@ -71,8 +95,9 @@ function mac(
   prefix: string,
   body: Uint8Array,
   encoding: 'hex' | 'base64',
+  hash: 'sha256' | 'sha512' = 'sha256',
 ): string {
-  return createHmac('sha256', key).update(prefix).update(body).digest(encoding)
+  return createHmac(hash, key).update(prefix).update(body).digest(encoding)
 }
 
 /** What a provider's request says: the signatures it carries, how to recompute one, and its id. */
@@ -87,6 +112,23 @@ interface Claim {
   id?: string
 }
 
+/** `a=1;a=2;b=3` as pairs, in order. */
+function pairs(header: string, separator: string): [name: string, value: string][] {
+  return header.split(separator).map((part) => {
+    const at = part.indexOf('=')
+    return [part.slice(0, at).trim(), part.slice(at + 1).trim()]
+  })
+}
+
+/** A header that carries one signed timestamp and one or more signatures. */
+function stamped(header: string, separator: string, time: string, name: string) {
+  const all = pairs(header, separator)
+  const stamp = all.find(([key]) => key === time)?.[1]
+  const signatures = all.filter(([key]) => key === name).map(([, value]) => value)
+  if (!stamp || !Number.isFinite(Number(stamp)) || signatures.length === 0) return undefined
+  return { stamp, timestamp: Number(stamp), signatures }
+}
+
 /** A secret as given, and as the HMAC key. */
 interface Secret {
   readonly text: string
@@ -94,8 +136,43 @@ interface Secret {
   readonly decoded: Buffer
 }
 
-function claimOf(provider: WebhookProvider, headers: Headers): Claim | undefined {
+function claimOf(
+  provider: Exclude<WebhookProvider, 'paypal'>,
+  headers: Headers,
+): Claim | undefined {
   switch (provider) {
+    case 'paddle': {
+      const found = stamped(headers.get('paddle-signature') ?? '', ';', 'ts', 'h1')
+      if (!found) return undefined
+      const { stamp, timestamp, signatures } = found
+      return {
+        signatures,
+        timestamp,
+        expected: (s, body) => mac(s.text, `${stamp}:`, body, 'hex'),
+      }
+    }
+    case 'paystack': {
+      const found = stamped(headers.get('paystack-signature') ?? '', ',', 't', 'v1')
+      if (!found) return undefined
+      const { stamp, timestamp, signatures } = found
+      return {
+        // each is `<key id>:<signature>`; two while a secret is being rotated
+        signatures: signatures.map((value) => value.slice(value.indexOf(':') + 1)),
+        timestamp,
+        expected: (s, body) => mac(s.text, `${stamp}.`, body, 'hex', 'sha512'),
+      }
+    }
+    case 'cashfree': {
+      const header = headers.get('x-webhook-signature')
+      const stamp = headers.get('x-webhook-timestamp')
+      const at = Number(stamp)
+      if (!header || !stamp || !Number.isFinite(at)) return undefined
+      return {
+        signatures: [header],
+        timestamp: at > 1e11 ? at / 1000 : at, // sent in milliseconds
+        expected: (s, body) => mac(s.text, stamp, body, 'base64'),
+      }
+    }
     case 'stripe': {
       const header = headers.get('stripe-signature')
       if (!header) return undefined
@@ -176,6 +253,10 @@ const toSecret = (text: string): Secret => ({
  * `secret` may be a list, to accept the old and new secret while one is being rotated. It may also
  * be a function, read on the first delivery, for a plugin that learns its secret when it starts.
  *
+ * What to pass as `secret`: the signing secret of the endpoint. For Cashfree that is the API's secret
+ * key, and for PayPal the webhook's id, since PayPal signs with a certificate, which is downloaded
+ * from PayPal and kept.
+ *
  * @example
  * import { env, routes, t, verifyWebhook } from 'temenos'
  *
@@ -213,7 +294,7 @@ export function verifyWebhook(
     loaded ??= load((secret as () => string | readonly string[])())
     return loaded
   }
-  const defaultWindow: Duration = timestamped(provider) ? '5m' : '24h'
+  const defaultWindow: Duration = TIMESTAMPED.has(provider) ? '5m' : '24h'
   const windowMs = toMilliseconds(
     options.tolerance ?? defaultWindow,
     `verifyWebhook('${provider}') tolerance`,
@@ -228,6 +309,35 @@ export function verifyWebhook(
   const seen = new Map<string, number>()
   let nextSweep = 0
 
+  /** Remembers a genuine delivery, and refuses it when it was here before. */
+  function accept(key: string, shared?: ReplayStore): string | Promise<string> {
+    const now = Date.now()
+    const remember = () => {
+      if (now >= nextSweep) {
+        nextSweep = now + 60_000
+        for (const [k, until] of seen) if (until <= now) seen.delete(k)
+      }
+      const until = seen.get(key)
+      if (until !== undefined && until > now)
+        fail('WEBHOOK_REPLAYED', 'This webhook was already received')
+      seen.set(key, now + windowMs)
+      return key
+    }
+    if (!shared) return remember()
+    // the shared count is the truth across instances; if it is down, this process's memory still
+    // catches replays that come back to the same instance
+    return shared
+      .increment(`temenos:webhook:${provider}:${key}`, { ttl: Math.ceil(windowMs / 1000) })
+      .then(
+        (count) => {
+          if (count > 1) fail('WEBHOOK_REPLAYED', 'This webhook was already received')
+          seen.set(key, now + windowMs)
+          return key
+        },
+        () => remember(),
+      )
+  }
+
   const verifier: Omit<WebhookVerifier, typeof guardBrand> = {
     provider,
     async release(key, shared) {
@@ -235,6 +345,15 @@ export function verifyWebhook(
       if (shared) await shared.delete(`temenos:webhook:${provider}:${key}`).catch(() => {})
     },
     check(headers, body, shared) {
+      if (provider === 'paypal') {
+        return verifyPaypal(
+          headers,
+          body,
+          secretsNow().map((s) => s.text),
+        ).then((id) =>
+          id ? accept(id, shared) : fail('INVALID_SIGNATURE', 'Invalid webhook signature'),
+        )
+      }
       const claim = claimOf(provider, headers)
       if (!claim) fail('INVALID_SIGNATURE', 'Missing or malformed webhook signature')
       let matched: string | undefined
@@ -245,38 +364,13 @@ export function verifyWebhook(
       }
       // signature first: an unsigned caller learns nothing about timing or replay rules
       if (!matched) fail('INVALID_SIGNATURE', 'Invalid webhook signature')
-      const now = Date.now()
       if (
         claim.timestamp !== undefined &&
-        Math.abs(now / 1000 - claim.timestamp) * 1000 > windowMs
+        Math.abs(Date.now() / 1000 - claim.timestamp) * 1000 > windowMs
       ) {
         fail('WEBHOOK_EXPIRED', 'Webhook timestamp is outside the allowed window')
       }
-      const key = claim.id ?? `sig:${matched}`
-      const remember = () => {
-        if (now >= nextSweep) {
-          nextSweep = now + 60_000
-          for (const [k, until] of seen) if (until <= now) seen.delete(k)
-        }
-        const until = seen.get(key)
-        if (until !== undefined && until > now)
-          fail('WEBHOOK_REPLAYED', 'This webhook was already received')
-        seen.set(key, now + windowMs)
-        return key
-      }
-      if (!shared) return remember()
-      // the shared count is the truth across instances; if it is down, this process's memory still
-      // catches replays that come back to the same instance
-      return shared
-        .increment(`temenos:webhook:${provider}:${key}`, { ttl: Math.ceil(windowMs / 1000) })
-        .then(
-          (count) => {
-            if (count > 1) fail('WEBHOOK_REPLAYED', 'This webhook was already received')
-            seen.set(key, now + windowMs)
-            return key
-          },
-          () => remember(),
-        )
+      return accept(claim.id ?? `sig:${matched}`, shared)
     },
   }
   return verifier as WebhookVerifier

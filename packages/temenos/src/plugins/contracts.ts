@@ -917,10 +917,13 @@ export interface CheckoutRequest {
   reference: string
   /** Shown to the customer on the payment page. */
   description?: string
+  /** Filled in on the payment page. Paystack needs it. */
   customerEmail?: string
+  /** With the country code: `'+919876543210'`. Cashfree needs it; Razorpay fills it in. */
+  customerPhone?: string
   /** Where the customer lands after paying. */
   successUrl: string
-  /** Where the customer lands when they leave without paying. Razorpay has no such page: ignored there. */
+  /** Where the customer lands when they leave without paying. Razorpay and Cashfree have no such page: ignored there. */
   cancelUrl: string
 }
 
@@ -1015,7 +1018,7 @@ export type SubscriptionState =
 /** A subscription as the provider has it now. Dates are ISO strings. */
 export interface Subscription {
   id: string
-  /** The plugin it lives in: `'stripe'`, `'razorpay'`. */
+  /** The plugin it lives in: `'stripe'`, `'razorpay'`, `'paddle'`. */
   provider: string
   /** Yours, from `subscriptions.start()`. Empty for a subscription made in the provider's dashboard. */
   reference: string
