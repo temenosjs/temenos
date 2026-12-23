@@ -1,5 +1,13 @@
 import { S3Client } from 'bun'
 import { definePlugin, Storage, t } from 'temenos'
+import { keyProblem } from './key'
+
+/** Returns `key`, or throws when it could not stay one object inside the bucket. */
+function checked(key: string): string {
+  const problem = keyProblem(key)
+  if (problem) throw new Error(`@temenosjs/s3: not a valid object key: ${problem}`)
+  return key
+}
 
 /**
  * Stores files in an S3-compatible bucket (AWS S3, Cloudflare R2, MinIO, DigitalOcean Spaces…)
@@ -46,7 +54,7 @@ export const s3 = definePlugin({
     })
     provide(Storage, {
       async put(file, { key, folder, private: isPrivate = true, contentType } = {}) {
-        const name = key ?? `${folder ? `${folder}/` : ''}${crypto.randomUUID()}`
+        const name = checked(key ?? `${folder ? `${folder}/` : ''}${crypto.randomUUID()}`)
         const type = contentType || (file instanceof Blob ? file.type : '') || undefined
         await client.write(name, file, {
           ...(type && { type }),
@@ -55,7 +63,7 @@ export const s3 = definePlugin({
         return { key: name }
       },
       async get(key) {
-        const file = client.file(key)
+        const file = client.file(checked(key))
         try {
           const stat = await file.stat()
           return new Blob([await file.arrayBuffer()], stat.type ? { type: stat.type } : {})
@@ -68,14 +76,14 @@ export const s3 = definePlugin({
         }
       },
       async delete(key) {
-        await client.delete(key)
+        await client.delete(checked(key))
       },
       async signedUrl(key, { expiresIn = 900 } = {}) {
-        return client.presign(key, { expiresIn, method: 'GET' })
+        return client.presign(checked(key), { expiresIn, method: 'GET' })
       },
       async presignUpload(key, { expiresIn = 900, contentType } = {}) {
         return {
-          url: client.presign(key, {
+          url: client.presign(checked(key), {
             expiresIn,
             method: 'PUT',
             ...(contentType && { type: contentType }),

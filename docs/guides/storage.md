@@ -144,6 +144,17 @@ The bytes skip your server. A presigned `PUT` cannot limit the size or check the
 route should `storage.get(key)`, check what it needs, and `storage.delete(key)` if it does not pass.
 The local provider has no direct upload.
 
+### Keys that come from a client
+
+A key is a relative path of plain parts. `storage.get`, `delete`, `signedUrl` and `keep` answer 400
+(`INVALID_STORAGE_KEY`) for a key that is empty, starts with `/`, has a `.` or `..` part, a backslash
+or a control character, or is longer than 1024 characters, with every provider. That keeps a key
+inside your bucket or container; it does not decide whose file it is. When a route takes a key from
+the client, validate its whole shape with a pattern closed at both ends, such as
+`t.String({ pattern: '^videos/[0-9a-f-]{36}\\.mp4$' })` (a pattern such as `^videos/` accepts
+anything after the prefix), and check that the file belongs to the caller: look the key up in your
+own table or in the `files` table's owner.
+
 ## In tests
 
 `testApp` stores files in memory: `t.storage.files` is a map from key to blob.
