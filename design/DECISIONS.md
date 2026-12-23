@@ -3919,3 +3919,14 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
   4. **The generated Compose file drops every Linux capability from the services and sets `no-new-privileges`,** as the Kubernetes output does.
   5. **Guides:** the cache adds no tenant to a key; `callerService()` is a name, not an identity, while a system shares one secret.
 - **Not done, with the recommendation:** `BETTER_AUTH_URL` keeps its localhost default in a new app (making it required breaks the generated tests and every guide that starts an app without it; a `tmn doctor` warning in production is the better step). `.npmrc` stays out of the generated `.dockerignore` (a private registry needs it at build time; a build secret is the answer, which is a Dockerfile change to try on a real build). One database role per service in the generated Compose file, and a password for its Redis (neither is published outside the Compose network). A `guard` option for `resource()` (an API change).
+
+## ADR-200: An installed `tmn` runs the app's own copy (2026-12-23)
+- Status: accepted. The owner answered "do and merge it" on 2026-12-23 to the question whether `tmn` should switch to each app's version by itself.
+- **Context:** the docs now start with `bun add -g temenos`. A global `tmn` ran its own version in every app, so it could write code for a newer or older `temenos` than the app uses, and `tmn doctor` judged the app by the wrong release.
+- **Decisions:**
+  1. **`tmn` looks for `node_modules/temenos` from the folder it runs in (or `--cwd`) upwards** and, when that is another copy than itself, runs that copy's command file. The version is not compared: the same copy that `bunx temenos` runs is always the right one.
+  2. **In the same process, by importing it.** Terminal, stdin (`tmn mcp`), signals and the exit code need no forwarding.
+  3. **`tmn new` is not handed over:** a new app should be of the newest version installed, also when the command is typed inside another project.
+  4. **Copies from before this release are handed to as well;** they need to know nothing about it. A global `tmn` of 1.15 or older keeps its own version until it is updated once.
+- **Trust:** this runs code from the project's `node_modules`, as `bunx temenos` and every command that loads the app already do.
+- **Rejected:** a warning when the versions differ (one more thing to fix by hand); a child process (signals and prompts to forward); a switch to turn it off (nobody needs it yet; the file can be run by its path).
