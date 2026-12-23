@@ -76,7 +76,7 @@
     },
     "packages/temenos": {
       "name": "temenos",
-      "version": "1.15.0",
+      "version": "1.15.1",
       "bin": {
         "tmn": "./dist/cli/bin.js",
         "temenos": "./dist/cli/bin.js",
@@ -904,7 +904,7 @@
     },
     "plugins/typesense": {
       "name": "@temenosjs/typesense",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "devDependencies": {
         "elysia": "^1.4.32",
         "temenos": "workspace:*",
