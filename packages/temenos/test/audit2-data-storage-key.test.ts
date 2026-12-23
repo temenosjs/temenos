@@ -32,6 +32,8 @@ const ACCEPTED = [
   "covers/Dune & (1965) it's #1.png",
   'covers/..hidden',
   'covers/a..b.png',
+  'v1.2/file',
+  'reports/2026 Q4 + notes 100%.txt',
   'covers/日本語.png',
 ]
 
