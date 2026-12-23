@@ -27,6 +27,8 @@
     "../../plugins/meilisearch/src/index.ts",
     "../../plugins/memcached/src/index.ts",
     "../../plugins/mongodb/src/index.ts",
+    "../../plugins/mongoose/src/index.ts",
+    "../../plugins/typeorm/src/index.ts",
     "../../plugins/msg91/src/index.ts",
     "../../plugins/nats/src/index.ts",
     "../../plugins/oauth/src/index.ts",

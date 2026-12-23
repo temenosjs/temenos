@@ -81,7 +81,9 @@ export async function readInfraService(
     example.has('DATABASE_URL') || (declared ?? []).some((v) => v.name === 'DATABASE_URL')
   const database: InfraService['database'] = !hasDatabaseVar
     ? 'none'
-    : deps.includes('@temenosjs/mongodb') || url.startsWith('mongodb')
+    : deps.includes('@temenosjs/mongodb') ||
+        deps.includes('@temenosjs/mongoose') ||
+        url.startsWith('mongodb')
       ? 'mongodb'
       : deps.includes('mysql2') || url.startsWith('mysql')
         ? 'mysql'

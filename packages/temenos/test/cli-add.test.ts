@@ -208,14 +208,16 @@ describe('tmn add', () => {
 })
 
 describe('tmn remove', () => {
-  // drizzle, prisma and kysely write the database client, which remove keeps (it may be edited) with what it imports
+  // the databases write the database client, which remove keeps (it may be edited) with what it imports
   const removable = PLUGINS.filter(
     (p) =>
       !p.needs &&
       p.name !== 'drizzle' &&
       p.name !== 'prisma' &&
       p.name !== 'kysely' &&
-      p.name !== 'mongodb',
+      p.name !== 'mongodb' &&
+      p.name !== 'mongoose' &&
+      p.name !== 'typeorm',
   ).map((p) => p.name)
 
   it.each(removable)(

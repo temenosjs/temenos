@@ -109,7 +109,7 @@ With `outbox`, events are saved with your data and sent after the commit, so non
 |---|---|---|
 | `outbox` | none | The collection for events |
 | `files` | none | The collection for the files your app [stored](https://temenosjs.github.io/temenos/guides/storage) |
-| `audit` | none | The collection for [who changed what](https://temenosjs.github.io/temenos/guides/audit-log#prisma-kysely-and-mongodb) |
+| `audit` | none | The collection for [who changed what](https://temenosjs.github.io/temenos/guides/audit-log#other-databases) |
 | `lockTimeoutMs` | `600000` | How long a cron may hold its lock, in ms, before another instance may take it |
 
 The plugin reads no environment variables. `MONGODB_URL` belongs to your `db.ts`.
