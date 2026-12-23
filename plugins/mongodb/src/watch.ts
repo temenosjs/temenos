@@ -6,9 +6,10 @@ const WATCHED = Symbol.for('temenos.mongodb.watched')
 type Loose = Record<PropertyKey, unknown>
 type Method = (...args: unknown[]) => unknown
 
-/** Operations that go to the server themselves; the others are built from these or from a cursor. */
+/** Operations reported under their own name; `findOne` and others are cursors. */
 const DIRECT = [
   'insertOne',
+  'insertMany',
   'bulkWrite',
   'updateOne',
   'updateMany',
@@ -19,8 +20,12 @@ const DIRECT = [
   'findOneAndReplace',
   'findOneAndDelete',
   'distinct',
+  'countDocuments',
   'estimatedDocumentCount',
 ]
+
+/** Their first argument is documents, not a filter. */
+const WRITES = new Set(['insertOne', 'insertMany', 'bulkWrite'])
 
 /** The names in a filter or pipeline without its values: `{ memberId: ?, year: { $gt: ? } }`. */
 function shape(value: unknown, depth = 0): string {
@@ -60,15 +65,26 @@ export function watchCollections(collection: object): void {
   proto[WATCHED] = true
   const nameOf = (target: unknown) => (target as { collectionName?: string }).collectionName
 
+  // `insertMany` calls `bulkWrite`, and `countDocuments` calls `aggregate`, in most driver versions
+  // and not in the oldest. They do so before their first `await`, so this tells such a call apart.
+  let inside = false
   for (const name of DIRECT) {
     const original = proto[name] as Method | undefined
     if (typeof original !== 'function') continue
     proto[name] = async function (this: unknown, ...args: unknown[]) {
+      if (inside) return original.apply(this, args)
       const at = name === 'distinct' ? 1 : 0
-      const filter = name === 'insertOne' || name === 'bulkWrite' ? '' : shape(args[at] ?? {})
+      const filter = WRITES.has(name) ? '' : shape(args[at] ?? {})
       const ended = queryStarted(`${nameOf(this)}.${name}(${filter})`)
       try {
-        return await original.apply(this, args)
+        let answer: unknown
+        inside = true
+        try {
+          answer = original.apply(this, args)
+        } finally {
+          inside = false
+        }
+        return await answer
       } finally {
         ended()
       }
@@ -79,6 +95,7 @@ export function watchCollections(collection: object): void {
     if (typeof original !== 'function') continue
     proto[name] = function (this: unknown, ...args: unknown[]) {
       const cursor = original.apply(this, args) as object
+      if (inside) return cursor
       asked.set(cursor, `${nameOf(this)}.${name}(${shape(args[0] ?? {})})`)
       watchCursor(Object.getPrototypeOf(cursor) as Loose)
       return cursor
