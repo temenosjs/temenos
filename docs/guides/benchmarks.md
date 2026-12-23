@@ -22,10 +22,18 @@ made to be fast. Those lines leave out what Temenos JS still does here: CSRF pro
 keys, trace ids, warnings about slow queries, hiding secrets in logs, a graceful shutdown, and a
 rate limit that keeps counting when Redis is down.
 
-### Requests per second
+One process on one processor core:
 
-One process on one processor core. Higher is better. The bold number is the median of the rounds,
-with the slowest and fastest round under it.
+<BenchmarkBars suite="production" metrics />
+
+To turn this into your own load, multiply the processor time. A thousand requests a second that each
+read a row need about 12% of one core with Temenos JS, and about 8% with plain Bun. The response times
+are with that core completely busy; an instance that runs at half its limit answers faster.
+
+::: details All numbers with production features
+
+**Requests per second.** Higher is better. The bold number is the median of the rounds, with the
+slowest and fastest round under it.
 
 <!-- results:production-throughput -->
 
@@ -39,9 +47,8 @@ with the slowest and fastest round under it.
 
 <!-- /results -->
 
-### Processor time per request
-
-Lower is better. The difference between two columns is what one costs over the other.
+**Processor time per request.** Lower is better. The difference between two columns is what one costs
+over the other.
 
 <!-- results:production-cpu -->
 
@@ -55,13 +62,7 @@ Lower is better. The difference between two columns is what one costs over the o
 
 <!-- /results -->
 
-To turn this into your own load, multiply. A thousand requests a second that each read a row need
-about 12% of one core with Temenos JS, and about 8% with plain Bun.
-
-### Response time
-
-Median / 99th percentile, with the core completely busy. Lower is better. An instance that runs at
-half its limit answers faster than this.
+**Response time,** median / 99th percentile. Lower is better.
 
 <!-- results:production-latency -->
 
@@ -75,7 +76,7 @@ half its limit answers faster than this.
 
 <!-- /results -->
 
-### Start and memory
+**Start and memory.**
 
 <!-- results:production-process -->
 
@@ -86,11 +87,19 @@ half its limit answers faster than this.
 
 <!-- /results -->
 
+:::
+
 ## With nothing else on
 
 The same kind of routes, without login, Redis or metrics. Plain Bun and plain Elysia do only routing
 and validation here. Temenos JS runs with its defaults, so this shows the price of the defaults, not of
 the same work done slower.
+
+<BenchmarkBars suite="basics" metrics />
+
+::: details All numbers with nothing else on
+
+**Requests per second.** The column without the request log shows what one log line per request costs.
 
 <!-- results:basics-throughput -->
 
@@ -104,7 +113,7 @@ the same work done slower.
 
 <!-- /results -->
 
-Processor time per request:
+**Processor time per request.**
 
 <!-- results:basics-cpu -->
 
@@ -118,11 +127,17 @@ Processor time per request:
 
 <!-- /results -->
 
+:::
+
 ## Why the numbers come out this way
 
 A plain server reads the request, runs your handler and writes the answer, in about 8 microseconds.
-Temenos JS does more around the handler, and each part takes a few microseconds. This table builds
+Temenos JS does more around the handler, and each part takes a few microseconds. This builds
 `createApp()` up one part at a time, on the route with the small answer:
+
+<BenchmarkParts />
+
+::: details The same as a table
 
 <!-- results:parts -->
 
@@ -138,6 +153,8 @@ Temenos JS does more around the handler, and each part takes a few microseconds.
 | Request log line | 3.2 µs | 30.9 µs |
 
 <!-- /results -->
+
+:::
 
 What the parts are for:
 
