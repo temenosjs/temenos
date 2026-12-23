@@ -80,6 +80,9 @@ Some plugins work on a package that your app installs itself, such as a database
 | `@temenosjs/mongodb` | `mongodb` | 6, 7, 8 |
 | `@temenosjs/mongoose` | `mongoose` | 9 |
 | `@temenosjs/typeorm` | `typeorm` | 1.1 and later 1.x |
+| `@temenosjs/mikro-orm` | `@mikro-orm/postgresql` | 7.2 and later 7.x |
+| `@temenosjs/sequelize` | `sequelize` | 6.37 and later 6.x |
+| `@temenosjs/dynamodb` | `@aws-sdk/client-dynamodb`, `@aws-sdk/lib-dynamodb` | 3.1180 and later 3.x |
 | `@temenosjs/better-auth` | `better-auth` | 1.7 and later 1.x |
 | `@temenosjs/rabbitmq` | `amqplib` | 2.2 and later 2.x |
 | `@temenosjs/smtp` | `nodemailer` | 7 to 10 |

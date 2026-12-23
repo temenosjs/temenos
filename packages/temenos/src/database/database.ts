@@ -1,4 +1,4 @@
-import { getContext, hasWritten, markWrite, withContextOverride } from '../context'
+import { getContext, hasWritten, markWrite, rootContext, withContextOverride } from '../context'
 
 /**
  * Transactions that are open in the current request or job, by the database they belong to.
@@ -50,6 +50,13 @@ export function withTransaction<T>(client: object, handle: unknown, fn: () => T)
  */
 const ACTIVE_TRANSACTION = Symbol.for('temenos.activeTransaction')
 
+/**
+ * Reading this one answers an object that stands for the current request or job (or `undefined`): the
+ * same one all through it, also inside transactions. It is for database plugins that keep something per
+ * request (MikroORM: the entities it has loaded), not part of the public API.
+ */
+const REQUEST_SCOPE = Symbol.for('temenos.requestScope')
+
 /** Options of `database()`. */
 export interface DatabaseOptions<Client extends object> {
   /**
@@ -99,6 +106,10 @@ export function database<const Client extends object>(
     get(target, property) {
       const open = activeTransaction(target)
       if (property === ACTIVE_TRANSACTION) return open
+      if (property === REQUEST_SCOPE) {
+        const context = getContext()
+        return context && rootContext(context)
+      }
       const isRead = READS.has(property)
       const source = (open ??
         (replica && isRead && getContext() && !hasWritten() ? replica : target)) as Record<

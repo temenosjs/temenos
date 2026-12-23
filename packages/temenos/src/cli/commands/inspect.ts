@@ -293,7 +293,7 @@ async function ownPackage(): Promise<{
 }
 
 const DB_IMPORT =
-  /^(drizzle-orm|drizzle-orm\/.*|@prisma\/.*|kysely|mongodb|mongoose|typeorm|@temenosjs\/drizzle\/(?!(?:(?:mysql|sqlite)(?:\/columns)?|columns)$).*)$/
+  /^(drizzle-orm|drizzle-orm\/.*|@prisma\/.*|kysely|mongodb|mongoose|typeorm|sequelize|@mikro-orm\/.*|@aws-sdk\/(client|lib)-dynamodb|@temenosjs\/drizzle\/(?!(?:(?:mysql|sqlite)(?:\/columns)?|columns)$).*)$/
 
 async function moduleChecks(srcDir: string): Promise<Check[]> {
   const checks: Check[] = []

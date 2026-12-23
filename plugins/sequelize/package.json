@@ -1,0 +1,63 @@
+{
+  "name": "@temenosjs/sequelize",
+  "version": "1.0.0",
+  "description": "Sequelize database plugin for Temenos: transactions that models join by themselves, constraint errors, outbox, audit log, cron lock",
+  "keywords": [
+    "temenos",
+    "temenos-plugin",
+    "bun",
+    "elysia",
+    "sequelize",
+    "postgres"
+  ],
+  "homepage": "https://temenosjs.github.io/temenos/reference/plugins/sequelize",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/temenosjs/temenos.git",
+    "directory": "plugins/sequelize"
+  },
+  "bugs": {
+    "url": "https://github.com/temenosjs/temenos/issues"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "bun": ">=1.2"
+  },
+  "peerDependencies": {
+    "temenos": "^1.15.0",
+    "elysia": "^1.4",
+    "sequelize": "^6.37"
+  },
+  "sideEffects": false,
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test:types": "tsc --noEmit -p .",
+    "build": "rm -rf dist && bun build ./src/index.ts --outdir dist --target bun --define process.env.NODE_ENV=process.env.NODE_ENV --packages external --tsconfig-override tsconfig.build.json && tsc -p tsconfig.build.json",
+    "pack:check": "npm pack --dry-run"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.15.0",
+    "elysia": "^1.4.32",
+    "pg": "^8.16.0",
+    "sequelize": "^6.37.0",
+    "temenos": "workspace:*",
+    "umzug": "^3.8.0"
+  }
+}

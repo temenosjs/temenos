@@ -87,6 +87,24 @@ const OTHERS: Readonly<Record<string, OtherDatabase>> = {
     migrations:
       "TypeORM has a migration tool of its own, so 'tmn db' has nothing to run here. Use 'bun --bun typeorm migration:generate src/database/migrations/<Name> -d src/database/db.ts' and 'bun --bun typeorm migration:run -d src/database/db.ts'.",
   },
+  '@temenosjs/mikro-orm': {
+    label: 'MikroORM',
+    migrations:
+      "MikroORM has a migration tool of its own, so 'tmn db' has nothing to run here. Use 'bun --bun mikro-orm migration:create' and 'bun --bun mikro-orm migration:up'.",
+  },
+  '@temenosjs/sequelize': {
+    label: 'Sequelize',
+    migrations:
+      "Sequelize's migrations are run by the app's own script, so 'tmn db' has nothing to run here. Use 'bun src/database/migrate.ts create --name <name>.ts' and 'bun src/database/migrate.ts up'.",
+  },
+  '@temenosjs/dynamodb': {
+    label: 'DynamoDB',
+    noMigrations: true,
+    migrations:
+      "DynamoDB has no migrations, so 'tmn db' has nothing to run here. 'bun src/database/tables.ts' makes the tables on DynamoDB Local; describe the same ones with your other AWS resources for production.",
+    doctor:
+      "DynamoDB: a transaction takes at most 100 writes and its reads do not see them, testApp({ database: 'rollback' }) does not work, and the queue is sqs, bullmq (Redis) or in memory",
+  },
 }
 
 /** The database plugin in the project's `package.json` that `tmn` has no commands for, if it uses one. */
