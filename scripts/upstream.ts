@@ -33,7 +33,9 @@ const RESULTS = join(root, '.test-results')
 
 /** Packages released together, tried together: the first is the name of the group. */
 const TOGETHER: [string, RegExp][] = [
-  ['@prisma/client', /^(@prisma\/|prisma$)/],
+  // two majors side by side: `prisma7` is `npm:prisma@^7` in our devDependencies
+  ['prisma', /^(prisma$|@prisma\/orm-)/],
+  ['@prisma/client', /^(prisma7$|@prisma\/(client|adapter-))/],
   ['@opentelemetry/api', /^@opentelemetry\//],
   ['@nats-io/transport-node', /^@nats-io\//],
   ['drizzle-orm', /^drizzle-(orm|kit|typebox)$/],
@@ -48,9 +50,9 @@ const TOGETHER: [string, RegExp][] = [
  * newest version of the major given here is tried instead, so the weekly run stays useful.
  */
 const HELD: Record<string, { major: number; reason: string }> = {
-  prisma: {
+  prisma7: {
     major: 7,
-    reason: 'Prisma 8 has no generated client, which @temenosjs/prisma is built on (ADR-190)',
+    reason: 'It is the command line tool of @prisma/client 7; Prisma 8 is tried as `prisma`',
   },
 }
 
@@ -89,8 +91,12 @@ export function list(): string[] {
   return [...new Set(names)].filter((name) => name !== 'elysia').sort()
 }
 
+/** The name on npm: `prisma` for a dependency written as `"prisma7": "npm:prisma@^7"`. */
+const ALIASES: Record<string, string> = { prisma7: 'prisma' }
+
 async function newest(name: string): Promise<string> {
-  const response = await fetch(`https://registry.npmjs.org/${name.replace('/', '%2F')}`)
+  const published = ALIASES[name] ?? name
+  const response = await fetch(`https://registry.npmjs.org/${published.replace('/', '%2F')}`)
   if (!response.ok) throw new Error(`${name}: the npm registry answered ${response.status}`)
   const { 'dist-tags': tags, versions } = (await response.json()) as {
     'dist-tags': { latest: string }
@@ -136,7 +142,8 @@ async function check(group: string, wanted?: string): Promise<Result> {
     for (const field of ['dependencies', 'devDependencies'] as const) {
       for (const name of Object.keys(manifest[field] ?? {})) {
         if (groupOf(name) !== group) continue
-        ;(manifest[field] as Record<string, string>)[name] = await versionOf(name)
+        const alias = ALIASES[name] ? `npm:${ALIASES[name]}@` : ''
+        ;(manifest[field] as Record<string, string>)[name] = `${alias}${await versionOf(name)}`
         changed = true
       }
     }

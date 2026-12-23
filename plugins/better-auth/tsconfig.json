@@ -4,6 +4,7 @@
     "declaration": false,
     "paths": {
       "@temenosjs/api-keys": ["../api-keys/src/index.ts"],
+      "@temenosjs/prisma": ["../prisma/src/index.ts"],
       "@temenosjs/drizzle": ["../drizzle/src/index.ts"],
       "@temenosjs/drizzle/sqlite": ["../drizzle/src/sqlite/index.ts"],
       "temenos": ["../../packages/temenos/src/index.ts"],

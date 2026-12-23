@@ -19,6 +19,52 @@ const asCause = (error: unknown): { code: string; cause: DriverCause } | undefin
   return { code, cause: (meta?.driverAdapterError?.cause ?? {}) as DriverCause }
 }
 
+/** What Prisma 8 throws for a failed statement (`SqlQueryError`): the database's own answer. */
+interface QueryError {
+  sqlState: string
+  constraint?: unknown
+  column?: unknown
+  detail?: unknown
+  message?: unknown
+}
+
+const asQueryError = (error: unknown): QueryError | undefined => {
+  if (typeof error !== 'object' || error === null) return undefined
+  const { kind, sqlState } = error as { kind?: unknown; sqlState?: unknown }
+  return kind === 'sql_query' && typeof sqlState === 'string' ? (error as QueryError) : undefined
+}
+
+const KINDS: Record<string, DatabaseViolation['kind']> = {
+  '23505': 'unique',
+  '23503': 'foreign-key',
+  '23502': 'not-null',
+  '23514': 'check',
+}
+
+/** `Key (member_id, "bookId")=(…) …` → `['member_id', 'bookId']`. The values are dropped. */
+const keyColumns = (detail: string): string[] =>
+  /^Key \((.+?)\)=/
+    .exec(detail)?.[1]
+    ?.split(/,\s*/)
+    .map((column) => column.replace(/^"(.*)"$/, '$1')) ?? []
+
+function violationOf(error: QueryError): DatabaseViolation | undefined {
+  const kind = KINDS[error.sqlState]
+  if (!kind) return undefined
+  const detail = String(error.detail ?? '')
+  const column =
+    typeof error.column === 'string'
+      ? error.column
+      : /^null value in column "([^"]+)"/.exec(String(error.message ?? ''))?.[1]
+  const fields = kind === 'not-null' ? (column ? [column] : []) : keyColumns(detail)
+  return {
+    kind,
+    ...(typeof error.constraint === 'string' ? { constraint: error.constraint } : {}),
+    ...(fields.length > 0 ? { fields } : {}),
+    ...(kind === 'foreign-key' && /is still referenced/.test(detail) ? { referenced: true } : {}),
+  }
+}
+
 const strings = (value: unknown): string[] | undefined =>
   Array.isArray(value) && value.every((v) => typeof v === 'string') && value.length > 0
     ? (value as string[])
@@ -26,12 +72,14 @@ const strings = (value: unknown): string[] | undefined =>
 
 /**
  * Maps a Prisma error to a constraint violation, or `undefined` when it is anything else. Works from
- * Prisma's error codes (`P2002` unique, `P2003` foreign key, `P2011` null) and, for raw queries
+ * the database's own code on Prisma 8. On Prisma 7 from Prisma's error codes (`P2002` unique, `P2003` foreign key, `P2011` null) and, for raw queries
  * (`P2010`) and check constraints, from the database's own code under it. Never reads the row's
  * values: only the constraint's name.
  */
 export function prismaClassifier(error: unknown): DatabaseViolation | undefined {
   try {
+    const failed = asQueryError(error)
+    if (failed) return violationOf(failed)
     const found = asCause(error)
     if (!found) return undefined
     const { cause } = found
@@ -85,12 +133,15 @@ export function prismaClassifier(error: unknown): DatabaseViolation | undefined 
 }
 
 /**
- * The `timeout` of the Database contract (ADR-132): `'connection'` for Prisma's P2024 (no
- * connection came free in time), `'statement'` when Postgres stopped a statement
+ * The `timeout` of the Database contract (ADR-132): `'connection'` for Prisma 7's P2024 and
+ * node-postgres' own message on Prisma 8 (no connection came free in time), `'statement'` when Postgres stopped a statement
  * (statement_timeout 57014, lock_timeout 55P03) or MySQL did (3024, 1969, 1205).
  */
 export function prismaTimeout(error: unknown): 'statement' | 'connection' | undefined {
   try {
+    const failed = asQueryError(error)
+    if (failed) return ['57014', '55P03'].includes(failed.sqlState) ? 'statement' : undefined
+    if (waitedForConnection(error)) return 'connection'
     const found = asCause(error)
     if (!found) return undefined
     if (found.code === 'P2024') return 'connection'
@@ -99,4 +150,14 @@ export function prismaTimeout(error: unknown): 'statement' | 'connection' | unde
   } catch {
     return undefined
   }
+}
+
+/** node-postgres gave up waiting for the pool; Prisma 8 passes the error on, or wraps it. */
+function waitedForConnection(error: unknown): boolean {
+  let current = error
+  for (let depth = 0; depth < 4 && current instanceof Error; depth++) {
+    if (/timeout exceeded when trying to connect/.test(current.message)) return true
+    current = current.cause
+  }
+  return false
 }

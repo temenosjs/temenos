@@ -104,27 +104,28 @@ MongoDB, Mongoose and DynamoDB. `resource()` and the
 **1. Add the table.** MongoDB and Mongoose need nothing: the collection and its indexes are created at start. DynamoDB keeps it in
 the plugin's own table.
 
-With Prisma, in `prisma/schema.prisma`, then `tmn db generate` and `tmn db migrate`:
+With Prisma, in `prisma/schema.prisma`, then `tmn db generate` and `tmn db migrate`
+(for Prisma 7 write the types [as described here](/guides/database#prisma-7)):
 
 ```prisma
 model AuditLog {
-  id         String   @id
+  id         String                @id
   action     String
-  actorId    String?  @map("actor_id")
-  apiKeyId   String?  @map("api_key_id")
-  targetType String?  @map("target_type")
-  targetId   String?  @map("target_id")
-  changes    Json?
-  meta       Json?
-  requestId  String?  @map("request_id")
+  actorId    String?               @map("actor_id")
+  apiKeyId   String?               @map("api_key_id")
+  targetType String?               @map("target_type")
+  targetId   String?               @map("target_id")
+  changes    Json(storage: jsonb)?
+  meta       Json(storage: jsonb)?
+  requestId  String?               @map("request_id")
   ip         String?
-  tenantId   String?  @map("tenant_id")
-  createdAt  DateTime @map("created_at") @db.Timestamptz()
+  tenantId   String?               @map("tenant_id")
+  createdAt  DateTime              @map("created_at")
 
-  @@index([targetType, targetId, id])
-  @@index([actorId, id])
-  @@index([tenantId, id])
-  @@index([createdAt])
+  @@index([targetType, targetId, id], map: "audit_log_target_idx")
+  @@index([actorId, id], map: "audit_log_actor_idx")
+  @@index([tenantId, id], map: "audit_log_tenant_idx")
+  @@index([createdAt], map: "audit_log_created_idx")
   @@map("audit_log")
 }
 ```
@@ -146,7 +147,7 @@ create index on audit_log (created_at);
 **2. Name it** in `src/app.ts`:
 
 ```ts
-createApp().use(prisma(db, { audit: 'audit_log' }))
+createApp().use(prisma(db, { pool, audit: 'audit_log' }))
 createApp().use(kysely(db, { audit: 'audit_log' }))
 createApp().use(typeorm(db, { audit: 'audit_log' }))
 createApp().use(mikroOrm(orm, { audit: 'audit_log' }))
@@ -160,17 +161,17 @@ createApp().use(dynamodb(db, { table: 'temenos' }))
 
 ```ts
 await transaction(async () => {
-  const before = await db.book.findUniqueOrThrow({ where: { id } })
-  const after = await db.book.update({ where: { id }, data: { title } })
+  const before = await db.orm.public.Book.where({ id }).forUpdate().firstOrThrow()
+  const after = await db.orm.public.Book.where({ id }).updateFirst({ title })
   await audit.record('book.renamed', { target: { type: 'book', id }, before, after })
 })
 ```
 
-If two people can edit the same row at once, lock it while you read `before`, or the old value may be one that
-somebody else has just replaced: `.forUpdate()` in Kysely, `lock: { mode: 'pessimistic_write' }` in TypeORM,
-`lockMode: LockMode.PESSIMISTIC_WRITE` in MikroORM, `lock: true` in Sequelize, and in Prisma `select … for update` with
-`db.$queryRaw`. In MongoDB, with or without Mongoose, the second transaction fails with a write conflict instead. In
-DynamoDB, put the old value in the write's condition.
+`forUpdate()` locks the row while you read `before`. Without it, when two people edit the same row at once, the
+old value may be one that somebody else has just replaced. Kysely has `.forUpdate()` too, TypeORM
+`lock: { mode: 'pessimistic_write' }`, MikroORM `lockMode: LockMode.PESSIMISTIC_WRITE`, Sequelize `lock: true`, and with
+Prisma 7 write `select … for update` with `db.$queryRaw`. In MongoDB, with or without Mongoose, the second transaction
+fails with a write conflict instead. In DynamoDB, put the old value in the write's condition.
 
 ## The user dashboard
 

@@ -75,7 +75,8 @@ Some plugins work on a package that your app installs itself, such as a database
 | `@temenosjs/drizzle` | `drizzle-orm` | 0.45 |
 | | `mysql2` | 3 |
 | | `@libsql/client` | 0.10 to 0.18 |
-| `@temenosjs/prisma` | `@prisma/client`, `prisma` | 7 |
+| `@temenosjs/prisma` | `@prisma/orm-postgres` with `prisma` | 8 |
+| | `@prisma/client` with `prisma` | 7 |
 | `@temenosjs/kysely` | `kysely` | 0.28, 0.29 |
 | `@temenosjs/mongodb` | `mongodb` | 6, 7, 8 |
 | `@temenosjs/mongoose` | `mongoose` | 9 |
@@ -91,7 +92,7 @@ Bun installs a major outside its plugin's range without a warning, so run `tmn d
 
 - **MongoDB with Better Auth:** Better Auth itself accepts the MongoDB driver up to 7, so stay on `mongodb@7` when you use both.
 - **libsql on a local file:** use `@libsql/client` 0.18. Before it, a transaction can fail to commit with `SQLITE_BUSY` while another query reads.
-- **Prisma 8** replaces the generated client with something else, so the plugin does not work with it. A plain `bun add -d prisma` installs 8; ask for `prisma@7`.
+- **Prisma 7 and 8** are different: 8 has no generated client, and queries are written another way. The plugin works with both. An app on 7 stays on it with `prisma@7`; a plain `bun add -d prisma` installs 8. See [Prisma 7](/guides/database#prisma-7).
 
 ## What each release changed
 

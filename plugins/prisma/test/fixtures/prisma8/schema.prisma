@@ -1,0 +1,109 @@
+// use prisma-8
+capabilities {
+  +postgres15
+  +postgresDriver
+}
+
+model Member {
+  id    Int    @id @default(autoincrement())
+  email String @unique
+  name  String
+  loans Loan[]
+
+  @@map("p8_members")
+}
+
+model Loan {
+  id       Int    @id @default(autoincrement())
+  memberId Int    @map("member_id")
+  bookId   Int    @map("book_id")
+  member   Member @relation(fields: [memberId], references: [id])
+
+  @@map("p8_loans")
+}
+
+// the README's example (test/readme.ts)
+// #region readme
+model Book {
+  id        Int     @id @default(autoincrement())
+  title     String
+  isbn      String  @unique
+  available Boolean @default(true)
+
+  @@map("books")
+}
+
+model BookLoan {
+  id       Int    @id @default(autoincrement())
+  memberId String @map("member_id")
+  bookId   Int    @map("book_id")
+
+  @@map("book_loans")
+}
+
+// #endregion readme
+
+// the tables of the docs, made by Prisma itself (test/tables8.test.ts)
+// #region outbox
+model OutboxEvent {
+  id            String                  @id
+  name          String
+  payload       Json(storage: jsonb)
+  requestId     String?                 @map("request_id")
+  userId        String?                 @map("user_id")
+  tenantId      String?                 @map("tenant_id")
+  createdAt     DateTime(precision: 6)  @default(now()) @map("created_at")
+  attempts      Int                     @default(0)
+  nextAttemptAt DateTime(precision: 6)  @default(now()) @map("next_attempt_at")
+  lockedUntil   DateTime(precision: 6)? @map("locked_until")
+  deliveredAt   DateTime(precision: 6)? @map("delivered_at")
+  failedAt      DateTime(precision: 6)? @map("failed_at")
+  lastError     String?                 @map("last_error")
+  done          Json(storage: jsonb)    @default(json`[]`)
+
+  @@index([nextAttemptAt], map: "outbox_events_due_idx")
+  @@map("outbox_events")
+}
+
+// #endregion outbox
+
+// #region files
+model StoredFile {
+  key         String                  @id
+  size        BigInt
+  contentType String                  @map("content_type")
+  private     Boolean                 @default(true)
+  pii         Boolean                 @default(false)
+  ownerType   String?                 @map("owner_type")
+  ownerId     String?                 @map("owner_id")
+  createdAt   DateTime(precision: 6)  @default(now()) @map("created_at")
+  confirmedAt DateTime(precision: 6)? @map("confirmed_at")
+
+  @@index([ownerType, ownerId], map: "files_owner_idx")
+  @@map("files")
+}
+
+// #endregion files
+
+// #region audit
+model AuditLog {
+  id         String                @id
+  action     String
+  actorId    String?               @map("actor_id")
+  apiKeyId   String?               @map("api_key_id")
+  targetType String?               @map("target_type")
+  targetId   String?               @map("target_id")
+  changes    Json(storage: jsonb)?
+  meta       Json(storage: jsonb)?
+  requestId  String?               @map("request_id")
+  ip         String?
+  tenantId   String?               @map("tenant_id")
+  createdAt  DateTime              @map("created_at")
+
+  @@index([targetType, targetId, id], map: "audit_log_target_idx")
+  @@index([actorId, id], map: "audit_log_actor_idx")
+  @@index([tenantId, id], map: "audit_log_tenant_idx")
+  @@index([createdAt], map: "audit_log_created_idx")
+  @@map("audit_log")
+}
+// #endregion audit

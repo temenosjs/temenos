@@ -1,18 +1,16 @@
 import { cron, Database, definePlugin, provider, storage } from 'temenos'
 import { prismaClassifier, prismaTimeout } from './classify'
-import { auditStore, filesStore, outboxStore, type RawExecutor } from './stores'
+import {
+  isPrisma8,
+  type Prisma8ClientLike,
+  type PrismaClientLike,
+  prisma8Raw,
+  type RawExecutor,
+  type RawSource,
+} from './client'
+import { auditStore, filesStore, outboxStore } from './stores'
 
-/**
- * What the plugin needs from a Prisma client (a `PrismaClient` made with a driver adapter): interactive
- * transactions and raw queries. Both a client and a transaction handle have the raw methods.
- */
-export interface PrismaClientLike extends RawExecutor {
-  $transaction<T>(
-    // biome-ignore lint/suspicious/noExplicitAny: Prisma's transaction handle type is generated per schema
-    fn: (tx: any) => Promise<T>,
-    options?: { maxWait?: number; timeout?: number },
-  ): Promise<T>
-}
+export type { Prisma8ClientLike, PrismaClientLike, RawExecutor }
 
 /** Options of `prisma()`. */
 export interface PrismaOptions {
@@ -33,12 +31,30 @@ export interface PrismaOptions {
    */
   audit?: string
   /**
-   * Prisma ends an interactive transaction after `timeout` ms (its default is 5000) and waits
-   * `maxWait` ms for a connection (default 2000). Set these for requests that do more.
+   * How long a transaction may run (`timeout`) and wait for a connection (`maxWait`), in ms. Prisma 7
+   * stops at 5000 and 2000 unless you set them. Prisma 8 has no limit of its own, and takes the wait
+   * from the connection pool, so `maxWait` does nothing there.
    */
   transaction?: { maxWait?: number; timeout?: number }
+  /**
+   * The node-postgres `Pool` your Prisma 8 client was made with (`postgres({ contract, pg: pool })`).
+   * With it `/metrics` shows the pool's open, idle and waiting connections.
+   */
+  pool?: PgPoolLike
   /** How long a cron job may hold its lock, in ms (default 10 minutes). */
   lockTimeoutMs?: number
+}
+
+/** The counters a node-postgres `Pool` keeps. */
+export interface PgPoolLike {
+  /** Connections open now, busy or idle. */
+  readonly totalCount: number
+  /** Open connections nobody uses now. */
+  readonly idleCount: number
+  /** Queries waiting for a connection to come free. */
+  readonly waitingCount: number
+  /** The options the pool was made with; `max` is its size. */
+  readonly options?: { readonly max?: number }
 }
 
 const ORPHAN_AFTER_MS = 24 * 60 * 60 * 1000
@@ -46,21 +62,24 @@ const ORPHAN_AFTER_MS = 24 * 60 * 60 * 1000
 /**
  * Connects your Prisma client to the app, so `transaction()` knows which database to use. Wrap the
  * client with `database()` so queries inside `transaction()` use it automatically. Add it in `app.ts`
- * before the modules that use it. Postgres only for now.
+ * before the modules that use it. Takes a client of Prisma 8 or 7. Postgres only for now.
  *
  * @example
  * // src/database/db.ts
- * export const db = database(new PrismaClient({ adapter: new PrismaPg({ connectionString: env.DATABASE_URL }) }))
+ * export const pool = new Pool({ connectionString: env.DATABASE_URL, statement_timeout: 30_000 })
+ * export const db = database(postgres({ contract, pg: pool }))
  *
  * // src/app.ts
  * import { prisma } from '@temenosjs/prisma'
- * export const app = createApp().use(prisma(db)).use(loanRoutes)
+ * export const app = createApp().use(prisma(db, { pool })).use(loanRoutes)
  */
-export function prisma(client: PrismaClientLike, options: PrismaOptions = {}) {
+export function prisma(client: PrismaClientLike | Prisma8ClientLike, options: PrismaOptions = {}) {
+  const { raw, begin } = versionOf(client, options.transaction)
+  const { pool } = options
   const ping = async () => {
-    await client.$queryRawUnsafe('select 1')
+    await raw().$queryRawUnsafe('select 1 as ok')
   }
-  const txOptions = options.transaction
+
   let savepoints = 0
 
   return definePlugin({
@@ -72,29 +91,29 @@ export function prisma(client: PrismaClientLike, options: PrismaOptions = {}) {
       provide(Database, {
         client,
         async transaction(fn, outer) {
-          if (outer === undefined) {
-            return client.$transaction((tx) => fn(tx), txOptions)
-          }
-          // Prisma has no nested transaction: a savepoint in the open one is the same thing
-          const handle = outer as RawExecutor
+          if (outer === undefined) return begin(fn)
+          // A savepoint made here, on the handle that is open. Prisma 7 has no nested transaction, and
+          // the one of Prisma 8 has a handle of its own, which refuses statements that are still on
+          // their way when it ends (events delivered in a rollback test).
+          const on = raw(outer)
           const name = `temenos_sp_${++savepoints}`
-          await handle.$executeRawUnsafe(`SAVEPOINT ${name}`)
+          await on.$executeRawUnsafe(`SAVEPOINT ${name}`)
           try {
-            const result = await fn(handle)
-            await handle.$executeRawUnsafe(`RELEASE SAVEPOINT ${name}`)
+            const result = await fn(outer)
+            await on.$executeRawUnsafe(`RELEASE SAVEPOINT ${name}`)
             return result
           } catch (error) {
-            await handle.$executeRawUnsafe(`ROLLBACK TO SAVEPOINT ${name}`).catch(() => {})
-            await handle.$executeRawUnsafe(`RELEASE SAVEPOINT ${name}`).catch(() => {})
+            await on.$executeRawUnsafe(`ROLLBACK TO SAVEPOINT ${name}`).catch(() => {})
+            await on.$executeRawUnsafe(`RELEASE SAVEPOINT ${name}`).catch(() => {})
             throw error
           }
         },
         ping,
         // a transaction-level advisory lock: held until `work` ends, released even if it throws
-        tryLock(key, work) {
-          return client.$transaction(
+        tryLock: (key, work) =>
+          begin(
             async (tx) => {
-              const rows = await (tx as RawExecutor).$queryRawUnsafe<{ locked: unknown }[]>(
+              const rows = await raw(tx).$queryRawUnsafe<{ locked: unknown }[]>(
                 'select pg_try_advisory_xact_lock(hashtextextended($1, 0)) as locked',
                 key,
               )
@@ -103,16 +122,45 @@ export function prisma(client: PrismaClientLike, options: PrismaOptions = {}) {
               return true
             },
             { timeout: options.lockTimeoutMs ?? 10 * 60 * 1000 },
-          )
-        },
-        ...(options.outbox ? { outbox: outboxStore(client, options.outbox) } : {}),
-        ...(options.files ? { files: filesStore(client, options.files) } : {}),
-        ...(options.audit ? { audit: auditStore(client, options.audit) } : {}),
+          ),
+        ...(options.outbox ? { outbox: outboxStore(raw, options.outbox) } : {}),
+        ...(options.files ? { files: filesStore(raw, options.files) } : {}),
+        ...(options.audit ? { audit: auditStore(raw, options.audit) } : {}),
         classify: prismaClassifier,
         timeout: prismaTimeout,
+        ...(pool && {
+          pool: () => ({
+            open: pool.totalCount,
+            idle: pool.idleCount,
+            waiting: pool.waitingCount,
+            ...(typeof pool.options?.max === 'number' && { max: pool.options.max }),
+          }),
+        }),
       }),
     health: ping,
   })()
+}
+
+/** Opens a transaction of the client itself. */
+type Begin = <T>(fn: (tx: unknown) => Promise<T>, limits?: { timeout?: number }) => Promise<T>
+
+/** The two things that differ between the versions: raw SQL, and how a transaction begins. */
+function versionOf(
+  client: PrismaClientLike | Prisma8ClientLike,
+  limits: PrismaOptions['transaction'],
+): { raw: RawSource; begin: Begin } {
+  if (!isPrisma8(client)) {
+    return {
+      raw: (tx) => (tx as RawExecutor | undefined) ?? client,
+      begin: (fn, own = limits) => client.$transaction(fn, own),
+    }
+  }
+  const { timeout } = limits ?? {}
+  return {
+    raw: prisma8Raw(client),
+    begin: (fn, own = timeout === undefined ? undefined : { timeout }) =>
+      client.transaction(fn, own),
+  }
 }
 
 const filesCleanup = cron('files-cleanup', '17 * * * *', async () => {

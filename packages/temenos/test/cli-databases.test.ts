@@ -435,13 +435,13 @@ describe('a Prisma app', () => {
     const added = await run(['add', 'prisma', '--yes', '--no-install', '--json'], dir)
     expect(added.code, added.out + added.err).toBe(0)
     expect(await read(dir, 'src/app.ts')).toContain("from '@temenosjs/prisma'")
-    expect(await read(dir, 'src/database/db.ts')).toContain('PrismaPg')
-    expect(await read(dir, 'prisma/schema.prisma')).toContain('prisma-client')
+    expect(await read(dir, 'src/app.ts')).toContain('prisma(db, { pool })')
+    expect(await read(dir, 'src/database/db.ts')).toContain('postgres({ contract')
+    expect(await read(dir, 'prisma/schema.prisma')).toStartWith('// use prisma-8')
     expect(await read(dir, 'prisma.config.ts')).toContain('DATABASE_URL')
-    expect(await read(dir, '.gitignore')).toContain('/src/database/generated')
     const pkg = JSON.parse(await read(dir, 'package.json'))
     expect(Object.keys(pkg.dependencies)).toEqual(
-      expect.arrayContaining(['@temenosjs/prisma', '@prisma/client', '@prisma/adapter-pg']),
+      expect.arrayContaining(['@temenosjs/prisma', '@prisma/orm-postgres', 'pg']),
     )
     expect(Object.keys(pkg.devDependencies)).toContain('prisma')
     // one provider per contract, and what only works with Drizzle says so
@@ -456,7 +456,7 @@ describe('a Prisma app', () => {
     const removed = await run(['remove', 'prisma', '--yes', '--no-install', '--json'], dir)
     expect(removed.code, removed.out + removed.err).toBe(0)
     expect(await read(dir, 'src/app.ts')).not.toContain('prisma')
-    expect(await read(dir, 'src/database/db.ts')).toContain('PrismaPg') // kept: it may have been edited
+    expect(await read(dir, 'src/database/db.ts')).toContain('postgres({') // kept: it may have been edited
   })
 })
 
@@ -467,65 +467,200 @@ const pgReachable = await new SQL(PG_SERVER).unsafe('select 1').then(
   () => false,
 )
 
-describe.skipIf(!pgReachable)('a Prisma app grown through the CLI runs', () => {
-  it('add prisma → db generate → db migrate → prisma generate → typecheck → test', async () => {
-    const dir = await scaffold('pr-live', [
-      '--database',
-      'none',
-      '--auth',
-      'none',
-      '--queue',
-      'none',
-    ])
-    const database = 'temenos_cli_prisma'
-    const url = PG_SERVER.replace(/\/[^/?]+(\?|$)/, `/${database}$1`)
+/** An empty database for a test, dropped after it, and named by DATABASE_URL while it runs. */
+async function throwaway(database: string): Promise<string> {
+  const url = PG_SERVER.replace(/\/[^/?]+(\?|$)/, `/${database}$1`)
+  const onServer = async (...statements: string[]) => {
     const admin = new SQL(PG_SERVER)
-    await admin.unsafe(`drop database if exists ${database} with (force)`)
-    await admin.unsafe(`create database ${database}`)
+    for (const statement of statements) await admin.unsafe(statement)
     await admin.close()
-    onTestFinished(async () => {
-      const cleanup = new SQL(PG_SERVER)
-      await cleanup.unsafe(`drop database if exists ${database} with (force)`)
-      await cleanup.close()
-    })
-    // the app is not installed (it is not published yet): borrow the packages the Prisma plugin already has
-    await symlink(join(REPO, 'plugins/prisma/node_modules'), join(dir, 'node_modules'))
-    const before = process.env.DATABASE_URL
-    process.env.DATABASE_URL = url
-    onTestFinished(() => {
-      if (before === undefined) delete process.env.DATABASE_URL
-      else process.env.DATABASE_URL = before
-    })
-    const step = async (...args: string[]) => {
-      const r = await tmn([...args, '--json'], { cwd: dir })
-      const body = JSON.parse(r.out) as Json
-      expect(body, `tmn ${args.join(' ')}: ${r.out}${r.err}`).toMatchObject({ ok: true })
-      return body.data as Json
-    }
-    await step('add', 'prisma', '--yes', '--no-install')
-    await writeFile(
-      join(dir, 'prisma/schema.prisma'),
-      `${await read(dir, 'prisma/schema.prisma')}
-model Book {
+  }
+  const drop = `drop database if exists ${database} with (force)`
+  await onServer(drop, `create database ${database}`)
+  const before = process.env.DATABASE_URL
+  process.env.DATABASE_URL = url
+  onTestFinished(async () => {
+    if (before === undefined) delete process.env.DATABASE_URL
+    else process.env.DATABASE_URL = before
+    await onServer(drop)
+  })
+  return url
+}
+
+const PRISMA_MODULES = join(REPO, 'plugins/prisma/node_modules')
+
+/** Runs `tmn <args> --json` in `dir` and gives its data; it must succeed. */
+const stepIn =
+  (dir: string) =>
+  async (...args: string[]) => {
+    const r = await tmn([...args, '--json'], { cwd: dir })
+    const body = JSON.parse(r.out) as Json
+    expect(body, `tmn ${args.join(' ')}: ${r.out}${r.err}`).toMatchObject({ ok: true })
+    return body.data as Json
+  }
+
+const addModel = async (dir: string, model: string) =>
+  writeFile(
+    join(dir, 'prisma/schema.prisma'),
+    `${await read(dir, 'prisma/schema.prisma')}\n${model}\n`,
+  )
+
+const BOOK = `model Book {
   id    Int    @id @default(autoincrement())
   title String
   isbn  String @unique
 
   @@map("books")
+}`
+
+/** The app is not installed (it is not published yet): it borrows what the Prisma plugin has. */
+const borrowPrisma = (dir: string) => symlink(PRISMA_MODULES, join(dir, 'node_modules'))
+
+/** The packages of the Prisma plugin for an app on Prisma 7: there `prisma` is 8 and `prisma7` is 7. */
+async function borrowPrisma7(dir: string) {
+  await mkdir(join(dir, 'node_modules'))
+  for (const name of await readdir(PRISMA_MODULES))
+    if (!name.startsWith('.') && name !== 'prisma')
+      await symlink(
+        join(PRISMA_MODULES, name),
+        join(dir, 'node_modules', name === 'prisma7' ? 'prisma' : name),
+      )
+}
+
+/** Turns an app of today into one that `tmn add prisma` made when it wrote Prisma 7. */
+async function onPrisma7(dir: string) {
+  await rm(join(dir, 'src/database'), { recursive: true })
+  const files = {
+    'prisma.config.ts': `import { defineConfig } from 'prisma/config'
+
+export default defineConfig({
+  schema: './prisma/schema.prisma',
+  migrations: { path: './prisma/migrations' },
+  datasource: { url: process.env.DATABASE_URL ?? '' },
+})
+`,
+    'prisma/schema.prisma': `generator client {
+  provider = "prisma-client"
+  output   = "../src/database/generated"
+}
+
+datasource db {
+  provider = "postgresql"
 }
 `,
+    'src/database/db.ts': `import { PrismaPg } from '@prisma/adapter-pg'
+import { database } from 'temenos'
+import { env } from '../config/env'
+import { PrismaClient } from './generated/client'
+
+const adapter = new PrismaPg({ connectionString: env.DATABASE_URL, max: 10 })
+export const db = database(new PrismaClient({ adapter }))
+`,
+    'src/app.ts': (await read(dir, 'src/app.ts'))
+      .replace('prisma(db, { pool })', 'prisma(db)')
+      .replace('{ db, pool }', '{ db }'),
+  }
+  await mkdir(join(dir, 'src/database'))
+  for (const [path, text] of Object.entries(files)) await writeFile(join(dir, path), text)
+}
+
+const prisma7 = async (dir: string, ...args: string[]) => {
+  const bin = join(dir, 'node_modules/prisma/build/index.js')
+  const done = await exec(['bun', '--bun', bin, ...args], dir)
+  expect(done.code, done.text).toBe(0)
+}
+
+describe.skipIf(!pgReachable)('a Prisma app grown through the CLI runs', () => {
+  const plain = ['--database', 'none', '--auth', 'none', '--queue', 'none']
+
+  it('add prisma → db generate → db migrate → typecheck → test', async () => {
+    const dir = await scaffold('pr-live', plain)
+    await throwaway('temenos_cli_prisma')
+    await borrowPrisma(dir)
+    const step = stepIn(dir)
+    await step('add', 'prisma', '--yes', '--no-install')
+    // the contract that comes with the app is the one of its schema
+    const contract = await read(dir, 'src/database/contract.json')
+    const types = await read(dir, 'src/database/contract.d.ts')
+    await exec(
+      ['bun', '--bun', join(PRISMA_MODULES, 'prisma/dist/prisma.js'), 'contract', 'emit'],
+      dir,
     )
+    expect(await read(dir, 'src/database/contract.json')).toBe(contract)
+    expect(await read(dir, 'src/database/contract.d.ts')).toBe(types)
+    expect((await typecheck(dir)).text.trim()).toBe('')
+
+    await addModel(dir, BOOK)
+    const made = await step('db', 'generate', '--name', 'books')
+    expect(made.created).toEqual([
+      expect.stringMatching(/^prisma\/migrations\/app\/.*_books\/migration\.ts$/),
+    ])
+    expect(await read(dir, made.created[0])).toContain("table: 'books'")
+    expect((await step('db', 'generate')).created).toEqual([])
+    // a second one before the first has run
+    const schema = await read(dir, 'prisma/schema.prisma')
+    await writeFile(
+      join(dir, 'prisma/schema.prisma'),
+      schema.replace('  title String\n  isbn', '  title String\n  shelf String?\n  isbn'),
+    )
+    expect((await step('db', 'generate', '--name', 'shelf')).created).toHaveLength(1)
+    expect(await step('db', 'migrate')).toEqual({ total: 2, applied: 2 })
+    expect(await step('db', 'migrate')).toEqual({ total: 2, applied: 0 })
+
+    await writeFile(
+      join(dir, 'test/books.test.ts'),
+      `import { expect, it } from 'bun:test'
+import { db } from '../src/database/db'
+
+it('stores a book through the migrated table', async () => {
+  await db.orm.public.Book.create({ title: 'Dune', isbn: '1', shelf: 'A3' })
+  expect((await db.orm.public.Book.all()).map((b) => b.title)).toEqual(['Dune'])
+})
+`,
+    )
+    expect((await typecheck(dir)).text.trim()).toBe('')
+    const tests = await exec(['bun', 'test', 'test/books.test.ts'], dir)
+    expect(tests.code, tests.text).toBe(0)
+
+    // a field that goes away takes its data with it: nobody is here to say so
+    await writeFile(join(dir, 'prisma/schema.prisma'), schema)
+    const asked = await tmn(['db', 'generate', '--name', 'no-shelf', '--json'], { cwd: dir })
+    const { error } = JSON.parse(asked.out) as Json
+    expect(error.code).toBe('NEEDS_ANSWER')
+    const command = /bunx prisma (migration plan .* --delete Book\.shelf)/.exec(error.message)?.[1]
+    const planned = await exec(
+      ['bun', '--bun', join(PRISMA_MODULES, 'prisma/dist/prisma.js'), ...`${command}`.split(' ')],
+      dir,
+    )
+    expect(planned.code, planned.text).toBe(0)
+    // back at the first contract: the next one still starts at the newest migration
+    expect(await step('db', 'migrate')).toEqual({ total: 3, applied: 1 })
+    expect((await step('db', 'generate')).created).toEqual([])
+
+    // written by hand
+    const [custom] = (await step('db', 'generate', '--custom', '--name', 'by-hand')).created
+    const ran = await exec(['bun', custom], dir)
+    expect(ran.code, ran.text).toBe(0)
+
+    await writeFile(join(dir, 'prisma/schema.prisma'), `${schema}\nmodel Broken {`)
+    const broken = await tmn(['db', 'generate', '--json'], { cwd: dir })
+    expect(JSON.parse(broken.out).error.message).toContain('prisma contract emit failed')
+  }, 120_000)
+
+  it('an app on Prisma 7: db generate → db migrate → prisma generate → typecheck → test', async () => {
+    const dir = await scaffold('pr-live-7', plain)
+    await borrowPrisma7(dir)
+    await throwaway('temenos_cli_prisma7')
+    const step = stepIn(dir)
+    await step('add', 'prisma', '--yes', '--no-install')
+    await onPrisma7(dir)
+    await addModel(dir, BOOK)
     const made = await step('db', 'generate', '--name', 'books')
     expect(made.created).toHaveLength(1)
     expect(await read(dir, made.created[0])).toContain('CREATE TABLE "books"')
     expect((await step('db', 'generate')).created).toEqual([])
     await step('db', 'migrate')
-    const generated = await exec(
-      ['bun', '--bun', join(dir, 'node_modules/prisma/build/index.js'), 'generate'],
-      dir,
-    )
-    expect(generated.code, generated.text).toBe(0)
-
+    await prisma7(dir, 'generate')
     await writeFile(
       join(dir, 'test/books.test.ts'),
       `import { expect, it } from 'bun:test'
@@ -537,9 +672,8 @@ it('stores a book through the migrated table', async () => {
 })
 `,
     )
-    const checked = await typecheck(dir)
-    expect(checked.text.trim()).toBe('')
-    const tests = await exec(['bun', 'test', 'test/books.test.ts'], dir, { DATABASE_URL: url })
+    expect((await typecheck(dir)).text.trim()).toBe('')
+    const tests = await exec(['bun', 'test', 'test/books.test.ts'], dir)
     expect(tests.code, tests.text).toBe(0)
   }, 120_000)
 })
@@ -563,8 +697,13 @@ const mongoReachable = await Bun.connect({
 )
 
 describe('tmn add better-auth on Prisma and MongoDB', () => {
-  const grown = async (name: string, database: string) => {
+  const grown = async (
+    name: string,
+    database: string,
+    install: (dir: string) => Promise<void> = async () => {},
+  ) => {
     const dir = await scaffold(name, ['--database', 'none', '--auth', 'none', '--queue', 'none'])
+    await install(dir) // before the first command: Bun remembers a package that was not there
     const added = await run(['add', database, '--yes', '--no-install', '--json'], dir)
     expect(added.code, added.out + added.err).toBe(0)
     return dir
@@ -576,10 +715,11 @@ describe('tmn add better-auth on Prisma and MongoDB', () => {
     const dir = await grown('pr-auth', 'prisma')
     const added = await addAuth(dir)
     expect(added.code, added.out + added.err).toBe(0)
-    expect(data(added).notes.join(' ')).toContain('bunx prisma generate')
+    expect(data(added).notes.join(' ')).toContain('tmn db generate --name auth')
+    expect(data(added).notes.join(' ')).not.toContain('prisma generate')
     const app = await read(dir, 'src/app.ts')
-    expect(app.indexOf('betterAuth(auth)')).toBeGreaterThan(app.indexOf('prisma(db)'))
-    expect(await read(dir, 'src/auth/auth.ts')).toContain('prismaAdapter(db')
+    expect(app.indexOf('betterAuth(auth)')).toBeGreaterThan(app.indexOf('prisma(db, { pool })'))
+    expect(await read(dir, 'src/auth/auth.ts')).toContain("from '@temenosjs/better-auth/prisma'")
     expect(await read(dir, 'src/config/env.ts')).toContain('BETTER_AUTH_SECRET')
     expect(await Bun.file(join(dir, 'src/auth/schema.ts')).exists()).toBe(false)
     const schema = await read(dir, 'prisma/schema.prisma')
@@ -592,7 +732,13 @@ describe('tmn add better-auth on Prisma and MongoDB', () => {
     // the database stays while Better Auth uses it
     const kept = await run(['remove', 'prisma', '--yes', '--no-install', '--json'], dir)
     expect(kept.out + kept.err).toContain('better-auth needs prisma')
-    const removed = await run(['remove', 'better-auth', '--yes', '--no-install', '--json'], dir)
+    // auth.ts takes its adapter from the package
+    const used = await run(['remove', 'better-auth', '--yes', '--no-install', '--json'], dir)
+    expect(used.out + used.err).toContain('auth.ts still imports @temenosjs/better-auth')
+    const removed = await run(
+      ['remove', 'better-auth', '--force', '--yes', '--no-install', '--json'],
+      dir,
+    )
     expect(removed.code, removed.out + removed.err).toBe(0)
     expect(data(removed).notes.join(' ')).toContain('Kept its models in prisma/schema.prisma')
     expect(await read(dir, 'src/app.ts')).not.toContain('betterAuth')
@@ -604,13 +750,12 @@ describe('tmn add better-auth on Prisma and MongoDB', () => {
     expect(await read(dir, 'prisma/schema.prisma')).toBe(schema)
   })
 
-  it('prisma: the models are the ones in the guide', async () => {
-    const guide = await Bun.file(
-      join(REPO, 'docs/snippets/better-auth-prisma/schema.prisma'),
-    ).text()
-    const models = await Bun.file(
-      join(REPO, 'packages/temenos/templates/prisma/better-auth.prisma'),
-    ).text()
+  it.each([
+    ['better-auth-prisma', 'better-auth.prisma'],
+    ['better-auth-prisma7', 'better-auth-prisma7.prisma'],
+  ])('the models are the ones in the guide: %s', async (snippet, template) => {
+    const guide = await Bun.file(join(REPO, 'docs/snippets', snippet, 'schema.prisma')).text()
+    const models = await Bun.file(join(REPO, 'packages/temenos/templates/prisma', template)).text()
     const region = guide.split('// #region models\n')[1]?.split('// #endregion')[0] as string
     expect(models).toEndWith(region)
   })
@@ -654,28 +799,37 @@ it('signs up', async () => {
   it.skipIf(!pgReachable)(
     'a Prisma app signs people up',
     async () => {
-      const dir = await grown('pr-auth-live', 'prisma')
-      const database = 'temenos_cli_prisma_auth'
-      const url = PG_SERVER.replace(/\/[^/?]+(\?|$)/, `/${database}$1`)
-      const onServer = async (...statements: string[]) => {
-        const admin = new SQL(PG_SERVER)
-        for (const statement of statements) await admin.unsafe(statement)
-        await admin.close()
-      }
-      const drop = `drop database if exists ${database} with (force)`
-      await onServer(drop, `create database ${database}`)
-      onTestFinished(() => onServer(drop))
-      await symlink(join(REPO, 'plugins/prisma/node_modules'), join(dir, 'node_modules'))
+      const dir = await grown('pr-auth-live', 'prisma', borrowPrisma)
+      const url = await throwaway('temenos_cli_prisma_auth')
       const added = await addAuth(dir)
       expect(added.code, added.out + added.err).toBe(0)
+      const step = stepIn(dir)
+      await step('db', 'generate', '--name', 'auth')
+      await step('db', 'migrate')
+      const count = 'db.orm.public.User.aggregate((a) => ({ n: a.count() }))'
+      const test = signUp(count).replace('.toBe(1)', '.toEqual({ n: 1 })')
+      await writeFile(join(dir, 'test/auth.test.ts'), test)
+      expect((await typecheck(dir)).text.trim()).toBe('')
       const env = { DATABASE_URL: url, BETTER_AUTH_SECRET: 'x'.repeat(40) }
-      const prisma = async (...args: string[]) => {
-        const bin = join(dir, 'node_modules/prisma/build/index.js')
-        const done = await exec(['bun', '--bun', bin, ...args], dir, env)
-        expect(done.code, done.text).toBe(0)
-      }
-      await prisma('generate')
-      await prisma('db', 'push')
+      const tests = await exec(['bun', 'test', 'test/auth.test.ts'], dir, env)
+      expect(tests.code, tests.text).toBe(0)
+    },
+    120_000,
+  )
+
+  it.skipIf(!pgReachable)(
+    'an app on Prisma 7 signs people up',
+    async () => {
+      const dir = await grown('pr-auth-live-7', 'prisma', borrowPrisma7)
+      const url = await throwaway('temenos_cli_prisma7_auth')
+      await onPrisma7(dir)
+      const added = await addAuth(dir)
+      expect(added.code, added.out + added.err).toBe(0)
+      expect(data(added).notes.join(' ')).toContain('bunx prisma generate')
+      expect(await read(dir, 'src/auth/auth.ts')).toContain("from 'better-auth/adapters/prisma'")
+      const env = { DATABASE_URL: url, BETTER_AUTH_SECRET: 'x'.repeat(40) }
+      await prisma7(dir, 'generate')
+      await prisma7(dir, 'db', 'push')
       await writeFile(join(dir, 'test/auth.test.ts'), signUp('db.user.count()'))
       expect((await typecheck(dir)).text.trim()).toBe('')
       const tests = await exec(['bun', 'test', 'test/auth.test.ts'], dir, env)

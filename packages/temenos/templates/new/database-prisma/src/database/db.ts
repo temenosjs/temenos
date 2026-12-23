@@ -1,13 +1,16 @@
-import { PrismaPg } from '@prisma/adapter-pg'
+import postgres from '@prisma/orm-postgres/runtime'
+import { contractFromJson } from '@prisma/orm-postgres/static'
+import { Pool } from 'pg'
 import { database } from 'temenos'
 import { env } from '../config/env'
-import { PrismaClient } from './generated/client'
+import type { Contract } from './contract.d'
+import contractJson from './contract.json' with { type: 'json' }
 
 // Production limits: at most 10 connections per instance (instances × max must stay below the
 // database's max_connections), no statement runs past 30 s, a transaction left idle is ended after
 // 60 s, and a request waits at most 5 s for a free connection. Either timeout answers
-// 503 DATABASE_TIMEOUT.
-const adapter = new PrismaPg({
+// 503 DATABASE_TIMEOUT. prisma(db, { pool }) in app.ts shows the pool's figures on /metrics.
+export const pool = new Pool({
   connectionString: env.DATABASE_URL,
   max: 10,
   statement_timeout: 30_000,
@@ -15,5 +18,8 @@ const adapter = new PrismaPg({
   connectionTimeoutMillis: 5_000,
 })
 
-// `database()` makes every query join the open `transaction()` automatically.
-export const db = database(new PrismaClient({ adapter }))
+// `database()` makes every query join the open `transaction()` automatically. Write
+// `db.orm.public.Book` where you use it: a constant made from it once would stay outside.
+export const db = database(
+  postgres({ contract: contractFromJson<Contract>(contractJson), pg: pool }),
+)

@@ -24,6 +24,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./prisma": {
+      "types": "./dist/prisma.d.ts",
+      "import": "./dist/prisma.js",
+      "default": "./dist/prisma.js"
     }
   },
   "files": [
@@ -39,7 +44,8 @@
   "peerDependencies": {
     "temenos": "^1.14.0",
     "elysia": "^1.4",
-    "better-auth": "^1.7"
+    "better-auth": "^1.7",
+    "@prisma/orm-postgres": "^8"
   },
   "sideEffects": false,
   "license": "MIT",
@@ -49,15 +55,30 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
     "test:types": "tsc --noEmit -p .",
-    "build": "rm -rf dist && bun build ./src/index.ts --outdir dist --target bun --define process.env.NODE_ENV=process.env.NODE_ENV --packages external --tsconfig-override tsconfig.build.json && tsc -p tsconfig.build.json",
+    "build": "rm -rf dist && bun build ./src/index.ts ./src/prisma.ts --outdir dist --target bun --define process.env.NODE_ENV=process.env.NODE_ENV --packages external --tsconfig-override tsconfig.build.json && tsc -p tsconfig.build.json",
     "pack:check": "npm pack --dry-run"
   },
   "devDependencies": {
+    "@prisma/orm-family-sql": "^8.0.1",
+    "@prisma/orm-framework": "^8.0.1",
+    "@prisma/orm-postgres": "^8.0.1",
+    "@prisma/orm-target-postgres": "^8.0.1",
+    "@prisma/orm-toolchain": "^8.0.1",
     "@temenosjs/drizzle": "workspace:*",
+    "@temenosjs/prisma": "workspace:*",
+    "@types/pg": "^8.20.0",
     "better-auth": "^1.7.30",
     "drizzle-orm": "^0.45.4",
     "elysia": "^1.4.32",
+    "pg": "^8.22.0",
     "postgres": "^4.3.0",
-    "temenos": "workspace:*"
+    "prisma": "^8.0.1",
+    "temenos": "workspace:*",
+    "temporal-polyfill": "^1.0.8"
+  },
+  "peerDependenciesMeta": {
+    "@prisma/orm-postgres": {
+      "optional": true
+    }
   }
 }

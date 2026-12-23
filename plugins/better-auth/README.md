@@ -49,8 +49,10 @@ The command picks Better Auth's own adapter for the database plugin your app has
 | Database plugin | `database` in `auth.ts` | Where people are kept |
 |---|---|---|
 | `@temenosjs/drizzle` | `drizzleAdapter(db, { provider: 'pg', schema })` | tables in `src/auth/schema.ts` |
-| `@temenosjs/prisma` | `prismaAdapter(db, { provider: 'postgresql', transaction: true })` | models in `prisma/schema.prisma` |
+| `@temenosjs/prisma` | `prismaAdapter(db)` from `@temenosjs/better-auth/prisma` | models in `prisma/schema.prisma` |
 | `@temenosjs/mongodb` | `mongodbAdapter(db)`, without its `client` option | collections Better Auth makes itself |
+
+On Prisma 7 use Better Auth's own adapter: `prismaAdapter(db, { provider: 'postgresql', transaction: true })`.
 
 The [Prisma and MongoDB guide](https://temenosjs.github.io/temenos/guides/better-auth-databases) has every step and the models.
 

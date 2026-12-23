@@ -101,7 +101,7 @@ Other drivers take the same settings in their own words:
 | Driver | Pool size | Statement timeout | Wait for a connection |
 |---|---|---|---|
 | Bun's `SQL` | `max` | `connection: { statement_timeout }` | `connectionTimeout` (s) |
-| node-postgres `Pool` (Kysely, Prisma's `PrismaPg`) | `max` | `statement_timeout` | `connectionTimeoutMillis` |
+| node-postgres `Pool` (Kysely, Prisma) | `max` | `statement_timeout` | `connectionTimeoutMillis` |
 | postgres.js | `max` | `connection: { statement_timeout }` | `connect_timeout` (s) |
 | mysql2 `createPool` | `connectionLimit` | `max_execution_time` (MySQL) or `max_statement_time` (MariaDB) for the app's user | `connectTimeout` |
 | MongoDB | `maxPoolSize` | `maxTimeMS` per operation | `waitQueueTimeoutMS` |
@@ -196,8 +196,7 @@ export const db = database(primary, { replica })
   `transaction()`), its later reads use the primary. The next request starts on the replica again. Other
   requests can still see slightly old data: that is what a replica is.
 - A script or other code outside a request or job run is not tracked, so it uses the primary for everything.
-- This works for clients with these methods (Drizzle, Kysely). Prisma's model methods (`db.book.findMany`) are
-  not routed; use Prisma's own read-replica extension.
+- This works for clients with these methods (Drizzle, Kysely). Prisma's queries are not routed.
 - `/ready` checks the primary only.
 
 ## Hosted and serverless Postgres
@@ -233,55 +232,62 @@ export const db = database(drizzle({ client: new Pool({ connectionString: env.DA
 
 ## Prisma
 
-`@temenosjs/prisma` connects a Prisma client (Prisma 7 with a driver adapter) to the app. It covers the
+`@temenosjs/prisma` connects a Prisma client to the app: Prisma 8, or [Prisma 7](#prisma-7). It covers the
 database contract only: `transaction()` (nested ones are savepoints), `/ready`, constraint errors, the
 outbox, the files table, the audit log and the cron lock. You write queries with Prisma and routes with `routes()`;
 `resource()`, the column helpers and `paginate()` are Drizzle's and are not available. Postgres only for now.
 
 ```bash
 tmn add prisma --yes     # on an app created with --database none
-bunx prisma generate     # builds the client in src/database/generated (ignored by git)
 ```
 
-`tmn add prisma` writes `prisma.config.ts`, `prisma/schema.prisma` and `src/database/db.ts`:
+It writes `prisma.config.ts`, `prisma/schema.prisma` and `src/database/db.ts`:
 
 ```ts
 // src/database/db.ts
+export const pool = new Pool({ connectionString: env.DATABASE_URL, max: 10 })
 export const db = database(
-  new PrismaClient({ adapter: new PrismaPg({ connectionString: env.DATABASE_URL }) }),
+  postgres({ contract: contractFromJson<Contract>(contractJson), pg: pool }),
 )
 
 // src/app.ts
-createApp().use(prisma(db)).use(loanRoutes)
+createApp().use(prisma(db, { pool })).use(loanRoutes)
 ```
 
-After that `db.loan.create(...)` inside `transaction()` joins the open transaction, as with Drizzle.
-Await queries one by one inside a transaction, and keep it short: **Prisma ends an interactive transaction
-after 5 seconds** and waits 2 seconds for a connection. Change both with `prisma(db, { transaction: { timeout, maxWait } })`.
+Describe your tables in `prisma/schema.prisma`, then:
+
+```bash
+tmn db generate --name books   # writes the migration, and the contract your client reads
+tmn db migrate
+```
+
+Commit all of it: `prisma/migrations`, `src/database/contract.json` and `src/database/contract.d.ts`.
+
+After that `db.orm.public.Loan.create(...)` inside `transaction()` joins the open transaction, as with Drizzle.
+Await queries one by one inside a transaction. Write `db.orm.public.Loan` where you use it: a constant made from
+it at the top of a file keeps the plain connection, and its queries stay outside.
 
 Errors: a unique violation answers `409 DUPLICATE`, a foreign key `409 REFERENCE_ERROR`, a missing required
-value or a check constraint `400`, from Prisma's `P2002`, `P2003`, `P2011` and, for raw queries, the database's
-own code. The error names the constraint, never a value. Prisma does not say which fields were involved, so the
-answer has no `field`.
+value or a check constraint `400`. The error names the constraint, never a value.
 
 To keep events (and files) durable, add models for them to `schema.prisma` and name their tables:
 
 ```prisma
 model OutboxEvent {
-  id            String    @id
+  id            String                  @id
   name          String
-  payload       Json
-  requestId     String?   @map("request_id")
-  userId        String?   @map("user_id")
-  tenantId      String?   @map("tenant_id")
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz()
-  attempts      Int       @default(0)
-  nextAttemptAt DateTime  @default(now()) @map("next_attempt_at") @db.Timestamptz()
-  lockedUntil   DateTime? @map("locked_until") @db.Timestamptz()
-  deliveredAt   DateTime? @map("delivered_at") @db.Timestamptz()
-  failedAt      DateTime? @map("failed_at") @db.Timestamptz()
-  lastError     String?   @map("last_error")
-  done          Json      @default("[]")
+  payload       Json(storage: jsonb)
+  requestId     String?                 @map("request_id")
+  userId        String?                 @map("user_id")
+  tenantId      String?                 @map("tenant_id")
+  createdAt     DateTime(precision: 6)  @default(now()) @map("created_at")
+  attempts      Int                     @default(0)
+  nextAttemptAt DateTime(precision: 6)  @default(now()) @map("next_attempt_at")
+  lockedUntil   DateTime(precision: 6)? @map("locked_until")
+  deliveredAt   DateTime(precision: 6)? @map("delivered_at")
+  failedAt      DateTime(precision: 6)? @map("failed_at")
+  lastError     String?                 @map("last_error")
+  done          Json(storage: jsonb)    @default(json`[]`)
 
   @@index([nextAttemptAt], map: "outbox_events_due_idx")
   @@map("outbox_events")
@@ -289,18 +295,50 @@ model OutboxEvent {
 ```
 
 ```ts
-createApp().use(prisma(db, { outbox: 'outbox_events' }))
+createApp().use(prisma(db, { pool, outbox: 'outbox_events' }))
 ```
 
-The files table is the same idea (`prisma(db, { files: 'files' })`); its model is `StoredFile` in
-`plugins/prisma/test/fixtures/schema.prisma`. For a history of who changed what, add the
-[audit log](./audit-log.md#other-databases) table (`prisma(db, { audit: 'audit_log' })`).
+The files table is the same idea (`prisma(db, { pool, files: 'files' })`):
 
-`tmn db generate` runs `prisma migrate dev --create-only` (it writes `prisma/migrations/<time>_<name>/migration.sql`
-for you to read, and drops the empty one Prisma writes when nothing changed), `tmn db migrate` runs
-`prisma migrate deploy`, and `tmn db studio` opens Prisma Studio. `tmn db seed`, `tmn gen resource` and the
-migration warnings are Drizzle's and say so. Tests read the same `TEST_DATABASE_URL`; the plugin's tests create a
-throwaway `temenos_prisma_test` database next to it.
+```prisma
+model StoredFile {
+  key         String                  @id
+  size        BigInt
+  contentType String                  @map("content_type")
+  private     Boolean                 @default(true)
+  pii         Boolean                 @default(false)
+  ownerType   String?                 @map("owner_type")
+  ownerId     String?                 @map("owner_id")
+  createdAt   DateTime(precision: 6)  @default(now()) @map("created_at")
+  confirmedAt DateTime(precision: 6)? @map("confirmed_at")
+
+  @@index([ownerType, ownerId], map: "files_owner_idx")
+  @@map("files")
+}
+```
+
+For a history of who changed what, add the [audit log](./audit-log.md#other-databases) table
+(`prisma(db, { pool, audit: 'audit_log' })`).
+
+**Migrations.** `tmn db generate` runs `prisma contract emit` and `prisma migration plan`. It writes
+`prisma/migrations/app/<time>_<name>/migration.ts` for you to read and prints its SQL. When a change would lose
+data, such as a field that went away, Prisma asks whether you renamed or deleted it; without a terminal the
+command stops with `NEEDS_ANSWER` and prints what to run. `--custom` writes an empty one to fill in by hand.
+`tmn db migrate` runs `prisma db migrate`, and `tmn db studio` opens Prisma Studio. `tmn db seed` and
+`tmn gen resource` are Drizzle's and say so.
+
+### Prisma 7
+
+An app on Prisma 7 (a generated `PrismaClient` with `PrismaPg`) keeps working with the same plugin:
+`prisma(db)`. What differs:
+
+- `tmn db generate` runs `prisma migrate dev --create-only`, `tmn db migrate` runs `prisma migrate deploy`, and
+  you run `bunx prisma generate` after a change of the schema.
+- **Prisma 7 ends a transaction after 5 seconds** and waits 2 seconds for a connection. Change both with
+  `prisma(db, { transaction: { timeout, maxWait } })`.
+- In the models above write `Json` for `Json(storage: jsonb)`, `DateTime @db.Timestamptz()` for
+  `DateTime(precision: 6)`, and `@default("[]")` for `` @default(json`[]`) ``.
+- Install `prisma@7`: a plain `bun add -d prisma` gets 8, which has no `prisma generate`.
 
 To let people sign in, see [Better Auth with Prisma](/guides/better-auth-databases#prisma).
 

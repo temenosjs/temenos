@@ -2,17 +2,18 @@ import { afterAll, describe, expect, it } from 'bun:test'
 import { betterAuth } from '@temenosjs/better-auth'
 import { prisma } from '@temenosjs/prisma'
 import { audit, createApp, runWithContext, transaction } from 'temenos'
-import { db, reachable } from './src/database/db'
+import { db, pool, reachable } from './src/database/db'
 
 const ORIGIN = 'http://localhost:3000'
 const PASSWORD = 'password1234'
 
 if (!reachable) console.warn('Better Auth tests skipped: run `docker compose up -d postgres`')
 afterAll(async () => {
-  if (reachable) await db.$disconnect()
+  await db.close()
+  await pool.end()
 })
 
-describe.skipIf(!reachable)('Better Auth on Prisma', async () => {
+describe.skipIf(!reachable)('Better Auth on Prisma 8', async () => {
   if (!reachable) return
   const { auth } = await import('./src/auth/auth')
   const { app } = await import('./src/app')
@@ -55,8 +56,10 @@ describe.skipIf(!reachable)('Better Auth on Prisma', async () => {
     expect((await signIn('not-the-password')).status).toBe(401)
   })
 
+  const users = async () => (await db.orm.public.User.aggregate((a) => ({ n: a.count() }))).n
+
   it('joins transaction(): a sign-up inside one is undone with it', async () => {
-    const before = await db.user.count()
+    const before = await users()
     const signUpThenFail = () =>
       transaction(async () => {
         await auth.api.signUpEmail({
@@ -65,7 +68,7 @@ describe.skipIf(!reachable)('Better Auth on Prisma', async () => {
         throw new Error('the card printer is offline')
       })
     await expect(runWithContext(app, signUpThenFail)).rejects.toThrow('card printer')
-    expect(await db.user.count()).toBe(before)
+    expect(await users()).toBe(before)
   })
 
   it('serves the user dashboard, and its changes are in the audit log', async () => {
@@ -73,7 +76,7 @@ describe.skipIf(!reachable)('Better Auth on Prisma', async () => {
     const context = await auth.$context
     await context.internalAdapter.updateUser(lib.id, { role: 'admin' })
     const audited = createApp()
-      .use(prisma(db, { audit: 'audit_log' }))
+      .use(prisma(db, { pool, audit: 'audit_log' }))
       .use(betterAuth(auth, { dashboard: true }))
     const api = (path: string, method?: string, body?: unknown) =>
       send(`/admin/users/api/users${path}`, lib.cookie, method, body, audited)
