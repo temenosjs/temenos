@@ -110,10 +110,29 @@ function address(base: string | undefined, url: string, query: HttpOptions['quer
   const target = absolute
     ? new URL(url)
     : new URL(url.replace(/^\//, ''), `${base?.replace(/\/*$/, '')}/`)
+  if (base && !absolute) {
+    // A client made for one service sends that service's headers (a key, a token) with every call,
+    // so a path must stay with it: one that names another host (`//host`, a backslash form), or
+    // climbs out of the base path with `..`, is refused. Often part of a path comes from a request.
+    const home = new URL(`${base.replace(/\/*$/, '')}/`)
+    if (target.origin !== home.origin || !target.pathname.startsWith(home.pathname)) {
+      throw new TemenosConfigError(
+        `http: the path '${url}' leaves the client's baseUrl (${home.origin}${home.pathname}). Write a full 'https://...' address to call another one, and encode path parts that come from outside with encodeURIComponent().`,
+      )
+    }
+  }
   for (const [key, value] of Object.entries(query ?? {})) {
     if (value !== undefined) target.searchParams.set(key, String(value))
   }
   return target
+}
+
+const originOf = (url: string): string | undefined => {
+  try {
+    return new URL(url).origin
+  } catch {
+    return undefined
+  }
 }
 
 const merge = (a: HttpOptions, b: HttpOptions): HttpOptions => ({
@@ -345,7 +364,11 @@ export interface HttpClient {
 function client(defaults: HttpClientOptions): HttpClient {
   const { baseUrl, ...rest } = defaults
   const call = (method: Method | 'HEAD', url: string, options: HttpOptions = {}) => {
-    const merged = merge(rest, options)
+    // a full address of another origin is not the service this client was made for: the client's
+    // own headers (its key, its token) stay home, the call's own headers go
+    const away =
+      baseUrl !== undefined && /^https?:\/\//i.test(url) && originOf(url) !== originOf(baseUrl)
+    const merged = away ? merge({ ...rest, headers: {} }, options) : merge(rest, options)
     const run = () => send(method, url, merged, baseUrl)
     const breaker = merged.breaker
     return breaker ? breaker.guard(run) : run()

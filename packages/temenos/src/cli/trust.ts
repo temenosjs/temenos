@@ -33,9 +33,42 @@ export function untrustedReason(path: string): string | undefined {
   return undefined
 }
 
+/**
+ * Bun reads `.env` files of the folder a command starts in before the command runs. A folder must
+ * not be able to declare itself trusted that way, so `TMN_TRUST_DIR` written in one of them does not
+ * count: it is for the shell or the container's environment.
+ */
+let localFile: boolean | undefined
+function setByLocalFile(): boolean {
+  if (localFile !== undefined) return localFile
+  localFile = false
+  for (const name of [
+    '.env',
+    '.env.local',
+    '.env.development',
+    '.env.development.local',
+    '.env.production',
+    '.env.production.local',
+    '.env.test',
+    '.env.test.local',
+  ]) {
+    try {
+      if (
+        /^\s*(?:export\s+)?TMN_TRUST_DIR\s*=/m.test(readFileSync(join(process.cwd(), name), 'utf8'))
+      ) {
+        localFile = true
+        break
+      }
+    } catch {
+      // no such file
+    }
+  }
+  return localFile
+}
+
 function inTrustedDirs(real: string): boolean {
   const listed = process.env.TMN_TRUST_DIR
-  if (!listed) return false
+  if (!listed || setByLocalFile()) return false
   for (const entry of listed.split(delimiter)) {
     if (!entry || !isAbsolute(entry)) continue
     let dir: string

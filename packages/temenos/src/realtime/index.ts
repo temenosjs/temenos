@@ -947,7 +947,23 @@ export const realtime = {
     }
     const who = listenerNow()
     const allowed = allowedFor(who)
-    await hearDisconnects(registry, provider)
+    // tracked before the first wait, so a disconnect that arrives while the stream is still being
+    // opened ends it too
+    let end: () => void = () => {}
+    let endedEarly = false
+    const connection: Connection = {
+      who,
+      end: () => {
+        endedEarly = true
+        end()
+      },
+    }
+    track(registry, connection)
+    const notOpened = (error: unknown): never => {
+      untrack(registry, connection)
+      throw error
+    }
+    await hearDisconnects(registry, provider).catch(notOpened)
     const until = await loginEnd(registry, request, who)
     const requestId = getContext()?.requestId
     const streams = openStreams.get(registry) ?? new Set<Open>()
@@ -962,12 +978,14 @@ export const realtime = {
       options.room === undefined
         ? channel.name
         : `${channel.name}@${scopedRoom(options.room, currentTenant() ?? undefined, 'stream')}`
-    const unsubscribe = await provider.subscribe(key, (message) => {
-      if (!allowed(message)) return
-      if (replayed?.delete(message.id)) return
-      if (sink) sink(frame(message))
-      else pending.push(message)
-    })
+    const unsubscribe = await Promise.resolve(
+      provider.subscribe(key, (message) => {
+        if (!allowed(message)) return
+        if (replayed?.delete(message.id)) return
+        if (sink) sink(frame(message))
+        else pending.push(message)
+      }),
+    ).catch(notOpened)
 
     // a browser that reconnects says the last id it saw: send what it missed, if still kept
     // (or an `event: resync` first when more went by than is kept)
@@ -991,13 +1009,11 @@ export const realtime = {
       pending = [...missed, ...pending]
     }
 
-    let end: () => void = () => {}
     const body = new ReadableStream<Uint8Array>({
       start(controller) {
         let closed = false
         let timer: ReturnType<typeof setInterval> | undefined
         const handle: Open = { close: () => end() }
-        const connection: Connection = { who, end: () => end() }
         end = () => {
           if (closed) return
           closed = true
@@ -1032,7 +1048,7 @@ export const realtime = {
         sink = send
         timer = setInterval(() => send(': keep-alive\n\n'), heartbeat)
         track(registry, connection, until)
-        if (request.signal.aborted) end()
+        if (request.signal.aborted || endedEarly) end()
       },
       cancel() {
         end()

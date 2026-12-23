@@ -158,6 +158,10 @@ that may edit users but not set passwords cannot edit an administrator, end thei
 their two-factor sign-in or remove their sign-in methods (`403 NOT_PERMITTED`). Everyone can still
 change their own account.
 
+This rank rule is the dashboard's. Better Auth's own admin routes under `/api/auth/admin/` follow only the
+permissions in your `auth.ts`: a role given `user: ['ban']` or `['delete']` there can use those routes on
+any user, an administrator included. Give such rights only to roles you would trust with that.
+
 ```ts include=snippets/user-dashboard/app.ts#roles
 ```
 

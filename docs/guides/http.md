@@ -34,7 +34,9 @@ one, call it directly.
 
 `http.create({ baseUrl, headers, query, timeout, retry, breaker })` makes a client with defaults; a
 call's own options win, and `client.create(...)` builds on it. An address that starts with `http://`
-or `https://` ignores the base. A relative address with no base is an error.
+or `https://` ignores the base, and when it is of another origin the client's own `headers` are not
+sent with it. A path must stay below the base: one that names another host (`//host`) or climbs out
+with `..` is an error, so encode parts that come from a request with `encodeURIComponent()`. A relative address with no base is an error.
 
 The request id of the current request goes out as `x-request-id` (unless you set one). Nothing else
 is forwarded: pass an `authorization` header yourself.

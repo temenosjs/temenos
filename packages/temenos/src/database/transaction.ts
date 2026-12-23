@@ -70,14 +70,17 @@ export async function transaction<T>(fn: () => T | Promise<T>): Promise<Awaited<
     // /metrics: how long the outermost one waited for its connection, and how many are open (ADR-132)
     const started = outermost ? transactionRequested(registry) : undefined
     let ended: (() => void) | undefined
+    const asked = performance.now()
     try {
       return (await provider.transaction(async (tx) => {
         ended = started?.()
         // The connection may have come after a wait. Answered 408 meanwhile, or the client has
-        // hung up before the work began: nobody waits for it, so it does not start and the
-        // connection goes to a request that is still wanted.
+        // hung up while this request stood in the queue for a connection: nobody waits for it, so
+        // it does not start and the connection goes to a request that is still wanted. A request
+        // that got its connection at once runs whatever the client does: the handler may already
+        // have done work outside the database that this transaction records.
         if (isCancelled()) throw cancelled()
-        if (outermost && clientGone()) throw gone()
+        if (outermost && performance.now() - asked > QUEUED_MS && clientGone()) throw gone()
         const result = await withTransaction(
           client,
           tx,
@@ -128,6 +131,9 @@ function cancelled(): RequestTimeoutException {
     'The request already timed out, so its database changes were rolled back',
   )
 }
+
+/** Waiting longer than this for a connection means the pool was busy: the request stood in a queue. */
+const QUEUED_MS = 250
 
 function gone(): RequestTimeoutException {
   return new RequestTimeoutException(

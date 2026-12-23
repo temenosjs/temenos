@@ -118,9 +118,9 @@ export function createApp(options: CreateAppOptions = {}) {
     })
     // every service() client must know where its service is before the app takes requests
     .onStart(() => resume(registry))
-    .onStart(() => checkServices())
     // a service of a system must hold the system's secret before it reports ready
     .onStart(() => checkServiceSecret(config.service.name))
+    .onStart(() => checkServices())
     .onStart(() => installSignalHandlers(app, registry))
     .onStart(() => watchEventLoop(registry))
     .onStop(() => {

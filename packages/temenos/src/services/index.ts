@@ -483,6 +483,8 @@ export function socketForwarder(name: string, options: SocketForwarderOptions = 
       request.headers.forEach((value, key) => {
         if (SOCKET_OWN.has(key)) return
         if (!options.credentials && CREDENTIALS.has(key)) return
+        // a deadline is given by a service, never by the visitor whose socket this is
+        if (key === BUDGET_HEADER) return
         headers[key] = value
       })
       const requestId = getContext()?.requestId

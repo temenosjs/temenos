@@ -157,6 +157,8 @@ const VALUE_TEXT: [marker: string, RegExp, string][] = [
   ['invalid input value for ', /(invalid input value for [^:\n]+: ).*/g, `$1${REDACTED}`],
   [' out of range', /(value )".*"( is out of range)/g, `$1"${REDACTED}"$2`],
   [' out of range: ', /( out of range: ).*/g, `$1${REDACTED}`],
+  [' in tsquery: ', /( in tsquery: ).*/g, `$1${REDACTED}`],
+  ['does not contain key ', /(does not contain key ).*/g, `$1${REDACTED}`],
   ['Token "', /(Token )".*"( is invalid)/g, `$1"${REDACTED}"$2`],
   ['Duplicate entry ', /(Duplicate entry )'.*'( for key)/g, `$1'${REDACTED}'$2`],
   ['dup key: ', /(dup key: ).*/g, `$1${REDACTED}`],
@@ -168,6 +170,8 @@ const VALUE_TEXT: [marker: string, RegExp, string][] = [
 const ADDRESS_PASSWORD = /(:\/\/[^\s:/?#@]*):[^\s/?#]+@/g
 /** Shorter than this, a string cannot hold any of the above (the shortest is `://u:p@h`). */
 const SHORTEST = 8
+/** Longer than this, a text is cut before it is searched (and logged). */
+const LONGEST = 16_384
 
 export function scrubSecrets(text: string): string {
   let result = text
@@ -175,6 +179,11 @@ export function scrubSecrets(text: string): string {
     if (result.includes(secret)) result = result.split(secret).join(REDACTED)
   }
   if (result.length < SHORTEST) return result
+  // The patterns below look back over a line for each marker they meet, so a very long text made of
+  // markers would cost far more than its length. Text past the limit is not written at all.
+  if (result.length > LONGEST) {
+    return `${scrubSecrets(result.slice(0, LONGEST))}… [${result.length - LONGEST} more characters not shown]`
+  }
   // `includes` first: almost no string has a marker, and it is far cheaper than a regex replace
   if (result.includes('://') && result.includes('@'))
     result = result.replace(ADDRESS_PASSWORD, `$1:${REDACTED}@`)

@@ -33,6 +33,9 @@ const MIN_DIFFERENT_CHARACTERS = 8
  * app reports ready, instead of on the first call. Also refuses a secret that is too short or
  * plainly not random. Elsewhere nothing is checked: a service is often run alone while developing.
  */
+const EXAMPLE_SECRET =
+  /\$\{|one-long-random-secret|change[-_ ]?me|changeme|replace[-_ ]?(?:me|this)|your[-_ ]?secret|example|placeholder/i
+
 export function checkServiceSecret(name: string | undefined): void {
   if (process.env.NODE_ENV !== 'production' || !name) return
   const how =
@@ -44,7 +47,13 @@ export function checkServiceSecret(name: string | undefined): void {
       `SERVICE_SECRET is not set, and this app is the service '${name}' of a system: every call to or from another service would be refused. ${how}`,
     )
   for (const secret of secrets) {
-    if (new Set(secret.toString()).size < MIN_DIFFERENT_CHARACTERS)
+    const text = secret.toString()
+    // a value copied from an example, or a `${VARIABLE}` nothing filled in, is known to everyone
+    if (EXAMPLE_SECRET.test(text))
+      throw new TemenosConfigError(
+        `SERVICE_SECRET (or SERVICE_SECRET_PREVIOUS) looks like an example or an unfilled placeholder, not a secret of your own. ${how}`,
+      )
+    if (new Set(text).size < MIN_DIFFERENT_CHARACTERS)
       throw new TemenosConfigError(
         `SERVICE_SECRET (or SERVICE_SECRET_PREVIOUS) is not a random value: it has fewer than ${MIN_DIFFERENT_CHARACTERS} different characters, so it could be guessed. ${how}`,
       )
