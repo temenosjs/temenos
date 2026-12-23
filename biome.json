@@ -29,6 +29,11 @@
   "linter": { "enabled": true, "rules": { "preset": "recommended" } },
   "overrides": [
     {
+      "includes": ["tools/benchmarks/frameworks/**"],
+      "javascript": { "parser": { "unsafeParameterDecoratorsEnabled": true } },
+      "linter": { "rules": { "style": { "useImportType": "off" } } }
+    },
+    {
       "includes": [
         "tools/user-dashboard/src/**",
         "tools/jobs-dashboard/src/**",

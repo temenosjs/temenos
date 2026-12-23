@@ -3827,7 +3827,7 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
 - **Not covered:** a Kysely app that does not pass `{ pool }`, a Prisma client that sent queries before the plugin was made, change streams, cursors after their first batch.
 
 ## ADR-194: Public benchmarks against plain Bun and plain Elysia (2026-12-23)
-- Status: accepted. Asked by Akhil on 2026-12-23 ("can we add bench marks to temenos"); the owner chose "only plain Bun and Elysia" over adding other frameworks, so the rule in AGENTS.md stays.
+- Status: accepted. Asked by Akhil on 2026-12-23 ("can we add bench marks to temenos"); the owner chose "only plain Bun and Elysia" over adding other frameworks, so the rule in AGENTS.md stays. That choice was changed the same day by ADR-201.
 - **Context:** the numbers in `design/BENCHMARKS.md` are per layer, for the people who build Temenos. The FAQ quoted 5 µs per request from there, measured on 2026-12-10 with a silent logger and before the rate limit, the security headers and other defaults existed. Nobody outside could rerun it with one command.
 - **Decisions:**
   1. `tools/benchmarks`: the same routes on `Bun.serve`, Elysia and Temenos, with the same Drizzle queries, loaded with `wrk`. `bun run bench` is a quick look; `--write` does five rounds and rewrites `docs/guides/benchmarks.md` from `results/`. A test fails when page and results differ.
@@ -3943,3 +3943,18 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
   4. **Copies from before this release are handed to as well;** they need to know nothing about it. A global `tmn` of 1.15 or older keeps its own version until it is updated once.
 - **Trust:** this runs code from the project's `node_modules`, as `bunx temenos` and every command that loads the app already do.
 - **Rejected:** a warning when the versions differ (one more thing to fix by hand); a child process (signals and prompts to forward); a switch to turn it off (nobody needs it yet; the file can be run by its path).
+## ADR-201: The public benchmarks compare with other frameworks (2026-12-23)
+- Status: accepted. Asked by the owner on 2026-12-23 ("also compare with nest js express js and any other js frameowkrs"). Changes the scope of ADR-194 and the rule against naming other frameworks, for the benchmarks only.
+- **Context:** people who choose a framework ask how it does against the one they know. A comparison is only worth having if the authors of the others would call it fair.
+- **Decisions:**
+  1. **Express, Fastify, Hono, Koa and NestJS**, the widely used ones for an HTTP API, next to plain Bun and plain Elysia. NestJS runs on both of its adapters, Hono on both runtimes. AdonisJS is out: its ORM would change the queries.
+  2. **Each on the runtime most people use it with**, named beside every result, and the newest stable version of each. The page says that a difference is framework, runtime and packages together.
+  3. **The packages people use with it** for login, limits, headers, logs and metrics, not code of ours. Settings that make one faster without doing less are on (Postgres.js instead of `pg`, Redis commands and log lines sent together, no `ETag`, Fastify's token cache).
+  4. **Eight seconds of load before the first measurement** of a process. With two, Node was measured before it had compiled its code and came out at about half its speed.
+  5. **A route with a new login on every request**, because the variants that remember a verified token would otherwise win on that alone.
+  6. **Results sorted from best to worst, all in one grey but ours.** The text names what is faster than Temenos JS.
+  7. `tools/benchmarks/frameworks` is not a workspace: its packages stay out of the repository's lockfile, audit and version checks.
+  8. **A login key is given as a key, not as text,** in every variant. As text, `jsonwebtoken` first tries to read a public key from it on each request, which made Express, Koa and NestJS look up to 1.6 times slower than they are.
+- **Known limits of this run:** the machine stopped in round 4 of the `parts` suite, so that table is from three rounds. Its second table (the parts on a route with a query) was too noisy to show and is gone.
+- **The rule stays elsewhere:** guides, READMEs, TSDoc, the AI kit and code name no other framework. The test on `llms-full.txt` leaves out the Benchmarks page only.
+- **Not covered:** more than one core, a database across a network, other runtimes for Express and NestJS (both can run on Bun).

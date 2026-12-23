@@ -4,7 +4,7 @@ Short answers to what people ask first: speed, Node, Elysia, schemas, databases 
 
 ## Is it fast?
 
-For most apps, yes: a request usually waits milliseconds for a database or another service, and Temenos JS adds a small part of one. With a login, a Redis rate limit, metrics and logs on, one core of a 2.1 GHz cloud machine takes about 8,400 requests per second that read a row from Postgres. Plain Bun and plain Elysia are faster, because they do less: the same row takes plain Elysia with those features written by hand 88 microseconds of processor time, and Temenos JS 119. [Benchmarks](/guides/benchmarks) has all the numbers, why they come out that way, and how to run them yourself.
+For most apps, yes: a request usually waits milliseconds for a database or another service, and Temenos JS adds a small part of one. With a login, a Redis rate limit, metrics and logs on, one core of a 2.3 GHz cloud machine takes about 13,000 requests per second that read a row from Postgres. With nothing else on, a tiny request is faster on a bare server, because Temenos JS keeps its limits, headers and log on. [Benchmarks](/guides/benchmarks) has all the numbers, next to other frameworks, why they come out that way, and how to run them yourself.
 
 ## Does it run on Node?
 

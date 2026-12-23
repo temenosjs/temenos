@@ -1,8 +1,9 @@
 // Runs the benchmarks: every variant on one core, one at a time, loaded with wrk from the others.
-//   bun run.ts           a quick look (about three minutes), printed only
+//   bun run.ts           a quick look, printed only
 //   bun run.ts --write   the full run, saved to results/ and the docs page
 // Options: --suite=basics|parts|production --rounds=5 --seconds=3 --only=hello,book
-import { readFileSync } from 'node:fs'
+//          --variants=temenos,express --node=/path/to/node
+import { readdirSync, readFileSync } from 'node:fs'
 import { cpus, release, tmpdir, totalmem } from 'node:os'
 import { join } from 'node:path'
 import { sign } from '@temenosjs/jwt'
@@ -24,13 +25,16 @@ interface Named {
   name: string
   title: string
 }
+export interface Runtime {
+  runtime: 'Bun' | 'Node.js'
+}
 export interface Results {
   date: string
   machine: { cpu: string; cores: number; memoryGb: number; os: string }
   versions: Record<string, string>
   load: { connections: number; seconds: number; rounds: number }
   scenarios: Named[]
-  variants: Named[]
+  variants: (Named & Runtime)[]
   /** scenario → variant → one entry per round */
   rounds: Record<string, Record<string, Round[]>>
   startMs: Record<string, number[]>
@@ -41,14 +45,23 @@ interface Scenario extends Named {
   path: string
   status: number
   post?: object
+  /** A login of its own on every request, so nothing learned from an earlier token helps. */
+  manyLogins?: true
 }
 interface Variant extends Named {
   file: string
+  /** Default Bun. */
+  runtime?: Runtime['runtime']
   env?: Record<string, string>
   /** The scenarios it takes part in. Default all of the suite. */
   only?: string[]
 }
 interface Suite {
+  /**
+   * How long a new process is loaded before anything is measured. Node keeps getting faster for
+   * about eight seconds in the production apps, and Bun for about two.
+   */
+  warmupSeconds: number
   scenarios: Scenario[]
   variants: Variant[]
 }
@@ -66,16 +79,31 @@ const BASICS: Scenario[] = [
   { name: 'book', title: 'One row from Postgres', path: '/books/4242', status: 200 },
   { name: 'books', title: '20 rows from Postgres', path: '/books?page=3', status: 200 },
 ]
+/** The other frameworks: the same files on every suite, from `frameworks/`, compiled for Node. */
+const frameworks = (suite: 'basics' | 'production'): Variant[] => {
+  const onNode = (name: string, title: string, file: string, env: Record<string, string> = {}) =>
+    ({ name, title, file: `frameworks/dist/${suite}/${file}.js`, env, runtime: 'Node.js' }) as const
+  return [
+    { name: 'hono-bun', title: 'Hono', file: `frameworks/src/${suite}/hono.ts` },
+    onNode('hono', 'Hono', 'hono'),
+    onNode('fastify', 'Fastify', 'fastify'),
+    onNode('koa', 'Koa', 'koa'),
+    onNode('express', 'Express', 'express'),
+    onNode('nest-fastify', 'NestJS with Fastify', 'nest', { ADAPTER: 'fastify' }),
+    onNode('nest', 'NestJS', 'nest'),
+  ]
+}
 const VARIANTS: Variant[] = [
-  { name: 'bun', title: 'Plain Bun', file: 'bun.ts' },
-  { name: 'elysia', title: 'Plain Elysia', file: 'elysia.ts' },
+  { name: 'bun', title: 'Plain Bun', file: 'apps/bun.ts' },
+  { name: 'elysia', title: 'Plain Elysia', file: 'apps/elysia.ts' },
   {
     name: 'temenos-quiet',
     title: 'Temenos JS, no request log',
-    file: 'temenos.ts',
+    file: 'apps/temenos.ts',
     env: { REQUEST_LOG: 'off' },
   },
-  { name: 'temenos', title: 'Temenos JS, defaults', file: 'temenos.ts' },
+  { name: 'temenos', title: 'Temenos JS, defaults', file: 'apps/temenos.ts' },
+  ...frameworks('basics'),
 ]
 
 const BOOK = BASICS[3] as Scenario
@@ -84,22 +112,15 @@ const BOOKS = BASICS[4] as Scenario
 const part = (name: string, title: string): Variant => ({
   name,
   title,
-  file: 'parts.ts',
+  file: 'apps/parts.ts',
   env: { PART: name },
-  only: ['hello'],
 })
-/** The same app as `part(name)`, loaded on the route with one query. */
-const withQuery = (name: string, title: string): Variant => ({
-  ...part(name, title),
-  name: `${name}-query`,
-  only: ['book'],
-})
-
 const SUITES: Record<string, Suite> = {
-  basics: { scenarios: BASICS, variants: VARIANTS },
+  basics: { warmupSeconds: 8, scenarios: BASICS, variants: VARIANTS },
   // createApp() one part at a time; each title says what its step adds to the one before
   parts: {
-    scenarios: [BASICS[0] as Scenario, BOOK],
+    warmupSeconds: 2,
+    scenarios: [BASICS[0] as Scenario],
     variants: [
       part('plain', 'Plain Elysia'),
       part('context', 'Request context'),
@@ -109,15 +130,19 @@ const SUITES: Record<string, Suite> = {
       part('services', 'Idempotency keys, tracing, plugins, health routes'),
       part('ratelimit', 'Rate limit'),
       part('log', 'Request log line'),
-      withQuery('plain', 'Plain Elysia'),
-      withQuery('context', 'Request context'),
-      withQuery('ratelimit', 'Every other default, except the log line'),
-      withQuery('query', '`database()`: joining transactions, watching for slow queries'),
     ],
   },
   production: {
+    warmupSeconds: 8,
     scenarios: [
       { name: 'me', title: 'Small JSON answer', path: '/me', status: 200 },
+      {
+        name: 'logins',
+        title: 'Small answer, a new login each time',
+        path: '/me',
+        status: 200,
+        manyLogins: true,
+      },
       {
         name: 'cached',
         title: 'One row, cached in Redis',
@@ -135,14 +160,22 @@ const SUITES: Record<string, Suite> = {
       },
     ],
     variants: [
-      { name: 'bun', title: 'Plain Bun, features by hand', file: 'production/bun.ts' },
-      { name: 'elysia', title: 'Plain Elysia, features by hand', file: 'production/elysia.ts' },
-      { name: 'temenos', title: 'Temenos JS', file: 'production/temenos.ts' },
+      { name: 'bun', title: 'Plain Bun, by hand', file: 'apps/production/bun.ts' },
+      {
+        name: 'elysia',
+        title: 'Plain Elysia, by hand',
+        file: 'apps/production/elysia.ts',
+      },
+      { name: 'temenos', title: 'Temenos JS', file: 'apps/production/temenos.ts' },
+      ...frameworks('production'),
     ],
   },
 }
 
 const CONNECTIONS = 64
+/** Before every measurement, so the code of its route is compiled. */
+const WARMUP_SECONDS = 2
+const NODE = option('node') ?? 'node'
 const PORT = Number(process.env.PORT ?? 3300)
 const BASE = `http://127.0.0.1:${PORT}`
 const here = (path: string) => join(import.meta.dir, path)
@@ -151,8 +184,8 @@ function option(name: string): string | undefined {
   return process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3)
 }
 
-async function output(command: string[]): Promise<string> {
-  const child = Bun.spawn(command, { stdout: 'pipe', stderr: 'pipe' })
+async function output(command: string[], cwd = process.cwd()): Promise<string> {
+  const child = Bun.spawn(command, { cwd, stdout: 'pipe', stderr: 'pipe' })
   const [out, err, code] = await Promise.all([
     new Response(child.stdout).text(),
     new Response(child.stderr).text(),
@@ -171,11 +204,15 @@ function cpuSeconds(pid: number): number {
 }
 
 // sent on every request; only the production variants look at it
-const TOKEN = await sign(
-  { sub: 'member-1', role: 'member' },
-  { secret: JWT_SECRET, expiresIn: '6h' },
-)
-const AUTHORIZATION = `Bearer ${TOKEN}`
+const login = async (member: number) =>
+  `Bearer ${await sign(
+    { sub: `member-${member}`, role: 'member' },
+    { secret: JWT_SECRET, expiresIn: '6h' },
+  )}`
+const AUTHORIZATION = await login(1)
+/** Twice as many as any variant remembers, sent in turn: each is forgotten before it comes again. */
+const LOGINS = 20_000
+const LOGINS_FILE = join(tmpdir(), `temenos-benchmark-${process.pid}.txt`)
 
 const request = (s: Scenario) =>
   fetch(`${BASE}${s.path}`, {
@@ -189,13 +226,31 @@ const request = (s: Scenario) =>
 
 const UNITS: Record<string, number> = { us: 0.001, ms: 1, s: 1000 }
 async function load(s: Scenario, pid: number, seconds: number): Promise<Round> {
-  const script: string[] = []
-  if (s.post) {
-    const file = join(tmpdir(), `temenos-benchmark-${process.pid}.lua`)
-    await Bun.write(
-      file,
-      `wrk.method = "POST"\nwrk.body = '${JSON.stringify(s.post)}'\nwrk.headers["Content-Type"] = "application/json"\n`,
+  const lua: string[] = []
+  if (s.post)
+    lua.push(
+      'wrk.method = "POST"',
+      `wrk.body = '${JSON.stringify(s.post)}'`,
+      'wrk.headers["Content-Type"] = "application/json"',
     )
+  if (s.manyLogins)
+    lua.push(
+      'local requests, next = {}, 0',
+      'function init()',
+      `  for line in io.lines("${LOGINS_FILE}") do`,
+      '    requests[#requests + 1] = wrk.format(nil, nil, { Host = wrk.host, Authorization = line })',
+      '  end',
+      '  next = math.floor(tonumber(tostring({}):sub(8)) / 64) % #requests',
+      'end',
+      'function request()',
+      '  next = next % #requests + 1',
+      '  return requests[next]',
+      'end',
+    )
+  const script: string[] = []
+  if (lua.length) {
+    const file = join(tmpdir(), `temenos-benchmark-${process.pid}.lua`)
+    await Bun.write(file, `${lua.join('\n')}\n`)
     script.push('-s', file)
   }
   const cpuBefore = cpuSeconds(pid)
@@ -226,9 +281,17 @@ async function load(s: Scenario, pid: number, seconds: number): Promise<Round> {
 
 async function start(variant: Variant) {
   const started = performance.now()
-  const child = Bun.spawn(['taskset', '-c', '0', process.execPath, here(`apps/${variant.file}`)], {
+  const runtime = variant.runtime === 'Node.js' ? NODE : process.execPath
+  const child = Bun.spawn(['taskset', '-c', '0', runtime, here(variant.file)], {
     cwd: import.meta.dir,
-    env: { ...process.env, NODE_ENV: 'production', PORT: String(PORT), ...variant.env },
+    env: {
+      ...process.env,
+      NODE_ENV: 'production',
+      PORT: String(PORT),
+      REDIS_URL,
+      JWT_SECRET,
+      ...variant.env,
+    },
     // read and thrown away: writing the log to a pipe is part of what a request costs
     stdout: 'pipe',
     stderr: 'inherit',
@@ -247,13 +310,34 @@ async function start(variant: Variant) {
   return { child, startMs: Math.round(performance.now() - started) }
 }
 
+const FRAMEWORKS = {
+  Hono: 'hono',
+  Fastify: 'fastify',
+  Koa: 'koa',
+  Express: 'express',
+  NestJS: '@nestjs/core',
+}
 async function versions(redis?: string): Promise<Record<string, string>> {
   const version = async (path: string) => (await Bun.file(path).json()).version as string
   const [{ server_version }] = await client`show server_version`
+  const source = [here('../../packages/temenos/src'), here('../../plugins')]
+  const commit = await output(['git', 'log', '-1', '--format=%h', '--', ...source])
+  const unreleased = readdirSync(here('../../.changeset')).some(
+    (file) => file.endsWith('.md') && file !== 'README.md',
+  )
   return {
-    'Temenos JS': `${await version(here('../../packages/temenos/package.json'))} (${(await output(['git', 'log', '-1', '--format=%h', '--', here('../../packages/temenos/src'), here('../../plugins')])).trim()})`,
+    'Temenos JS': `${await version(here('../../packages/temenos/package.json'))}${unreleased ? ' + unreleased changes' : ''} (${commit.trim()})`,
     Bun: Bun.version,
+    'Node.js': (await output([NODE, '--version'])).trim().slice(1),
     Elysia: await version(Bun.resolveSync('elysia/package.json', import.meta.dir)),
+    ...Object.fromEntries(
+      await Promise.all(
+        Object.entries(FRAMEWORKS).map(async ([title, name]) => [
+          title,
+          await version(here(`frameworks/node_modules/${name}/package.json`)),
+        ]),
+      ),
+    ),
     'Drizzle ORM': await version(Bun.resolveSync('drizzle-orm/package.json', import.meta.dir)),
     PostgreSQL: String(server_version).split(' ')[0] as string,
     ...(redis && { Redis: redis }),
@@ -273,7 +357,7 @@ async function runSuite(name: string, suite: Suite, rounds: number, seconds: num
     versions: await versions(name === 'production' ? await redisVersion() : undefined),
     load: { connections: CONNECTIONS, seconds, rounds },
     scenarios: scenarios.map(({ name, title }) => ({ name, title })),
-    variants: variants.map(({ name, title }) => ({ name, title })),
+    variants: variants.map(({ name, title, runtime = 'Bun' }) => ({ name, title, runtime })),
     rounds: {},
     startMs: {},
     memoryMb: {},
@@ -286,8 +370,9 @@ async function runSuite(name: string, suite: Suite, rounds: number, seconds: num
     for (const variant of order) {
       const { child, startMs } = await start(variant)
       try {
-        for (const s of scenarios) {
-          if (variant.only && !variant.only.includes(s.name)) continue
+        const taking = scenarios.filter((s) => !variant.only || variant.only.includes(s.name))
+        await load(taking[0] as Scenario, child.pid, suite.warmupSeconds)
+        for (const s of taking) {
           // every variant must give the same answer, or the comparison means nothing
           const response = await request(s)
           const answer = `${response.status} ${await response.text()}`
@@ -295,8 +380,7 @@ async function runSuite(name: string, suite: Suite, rounds: number, seconds: num
           answers.set(s.name, expected)
           if (response.status !== s.status || answer !== expected)
             throw new Error(`${variant.name} answers ${s.name} with ${answer}, not ${expected}`)
-          // a process that serves one route only has had no earlier load to compile its code
-          await load(s, child.pid, variant.only ? 2 : 1)
+          await load(s, child.pid, WARMUP_SECONDS)
           const measured = await load(s, child.pid, seconds)
           results.rounds[s.name] ??= {}
           const byVariant = results.rounds[s.name] as Record<string, Round[]>
@@ -329,7 +413,7 @@ function print(name: string, results: Results) {
   console.log(`\n${name}: requests per second (median)`)
   console.table(
     results.variants.map((v) => ({
-      variant: v.title,
+      variant: `${v.title} (${v.runtime})`,
       ...Object.fromEntries(results.scenarios.map((s) => [s.title, value(s.name, v.name) ?? ''])),
     })),
   )
@@ -345,7 +429,9 @@ async function main() {
     throw new Error('The benchmarks need Linux, at least 3 cores, and wrk and taskset installed.')
   const write = process.argv.includes('--write')
   const only = option('only')?.split(',')
-  if (write && only) throw new Error('--write needs every scenario: leave --only out')
+  const onlyVariants = option('variants')?.split(',')
+  if (write && (only || onlyVariants))
+    throw new Error('--write needs everything: leave --only and --variants out')
   const names = option('suite')?.split(',') ?? Object.keys(SUITES)
   const rounds = Number(option('rounds') ?? (write ? 5 : 1))
   const seconds = Number(option('seconds') ?? (write ? 3 : 2))
@@ -353,13 +439,19 @@ async function main() {
   // keep this process off the server's core
   await output(['taskset', '-cp', `1-${cpus().length - 1}`, String(process.pid)])
   if (names.includes('production')) await redisVersion()
+  await prepareFrameworks()
+  await Bun.write(
+    LOGINS_FILE,
+    (await Promise.all(Array.from({ length: LOGINS }, (_, i) => login(i)))).join('\n'),
+  )
   await seed()
   for (const name of names) {
     const suite = SUITES[name]
     if (!suite) throw new Error(`--suite: one of ${Object.keys(SUITES).join(', ')}`)
     const scenarios = suite.scenarios.filter((s) => !only || only.includes(s.name))
     if (scenarios.length === 0) continue
-    const results = await runSuite(name, { ...suite, scenarios }, rounds, seconds)
+    const variants = suite.variants.filter((v) => !onlyVariants || onlyVariants.includes(v.name))
+    const results = await runSuite(name, { ...suite, scenarios, variants }, rounds, seconds)
     print(name, results)
     if (write)
       await Bun.write(here(`results/${name}.json`), `${JSON.stringify(results, null, 2)}\n`)
@@ -369,6 +461,13 @@ async function main() {
     await writeReport()
     console.log('Wrote results/ and docs/guides/benchmarks.md')
   }
+}
+
+/** Installs the other frameworks (their own lockfile, not the workspace's) and compiles them. */
+async function prepareFrameworks(): Promise<void> {
+  const cwd = here('frameworks')
+  await output([process.execPath, 'install', '--frozen-lockfile'], cwd)
+  await output([process.execPath, 'run', 'build'], cwd)
 }
 
 /** Fails now, with the address, rather than after the other suites ran. */

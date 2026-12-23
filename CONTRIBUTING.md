@@ -59,7 +59,8 @@ bun run changeset
 - No DI containers, decorators or inject lists.
 - Keep `packages/temenos/ai/` (the AI kit shipped to users) in sync with any API change.
 - Examples, fixtures and docs use a library domain: books, members, loans, fines.
-- Docs and code never mention or compare with other frameworks.
+- Docs and code never mention or compare with other frameworks, except in the public benchmarks
+  (`docs/guides/benchmarks.md`, `tools/benchmarks`).
 - Behaviour is proven with tests; new features come with test fixtures, not example apps.
 
 `AGENTS.md` repeats these rules for coding agents.
