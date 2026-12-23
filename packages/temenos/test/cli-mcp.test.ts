@@ -202,6 +202,21 @@ describe('the tools against the command line', () => {
     }
   })
 
+  it('a value is never read as a flag: it cannot name another folder or apply a preview (ADR-197)', () => {
+    const run = (name: string, args: Record<string, unknown>) =>
+      (TOOLS.find((t) => t.name === name) as (typeof TOOLS)[number]).argv(args)
+    expect(() => run('run_tests', { files: ['--cwd', '/tmp/elsewhere'] })).toThrow(/dash/)
+    expect(() => run('gen_module', { name: '--cwd=/tmp/elsewhere' })).toThrow(/dash/)
+    expect(() => run('remove_plugin', { plugin: '--yes' })).toThrow(/dash/)
+    expect(() => run('gen_error', { code: 'LIMIT', module: 'loans', message: ' -x' })).toThrow(
+      /dash/,
+    )
+    expect(run('run_tests', { files: ['test/loans.test.ts'] })).toEqual([
+      'test',
+      'test/loans.test.ts',
+    ])
+  })
+
   it('previews by default: a tool that changes the project says --yes only when asked to apply', () => {
     const add = TOOLS.find((t) => t.name === 'add_plugin') as (typeof TOOLS)[number]
     expect(add.argv({ plugin: 'redis' })).not.toContain('--yes')
