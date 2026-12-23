@@ -178,7 +178,8 @@ tmn client --out api.gen.ts
 ## What does not go through `/api`
 
 - **WebSockets.** A page route answers requests, it cannot hold a socket. Give [`connectSocket()`](/guides/websockets#the-browser) the API's own address, and list the site in the API's CORS origins.
-- **`/health`, `/ready` and `/metrics`** answer `404` there: they are for your platform, not for visitors.
+- **`/health`, `/ready`, `/metrics` and `/heap`** answer `404` there: they are for your platform, not for visitors. So do `/docs` (open the API reference on the API's own address) and `/internal/*` (routes your services call each other on).
+- **Private answers are not cached.** An answer to a request that carried a cookie or `Authorization` gets `Cache-Control: no-store` unless the API set a `Cache-Control` of its own, so a CDN rule on `/api/*` cannot hand one member's data to the next visitor.
 
 Server-Sent Events, uploads, downloads and redirects do work.
 

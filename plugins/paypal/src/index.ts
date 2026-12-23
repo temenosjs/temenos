@@ -232,7 +232,8 @@ export function paypal(options: PayPalOptions = {}) {
       }
       case 'PAYMENT.CAPTURE.COMPLETED': {
         const paid = await orderOf(resource as unknown as Capture)
-        if (paid) emit(PaymentSucceeded, summary(paid))
+        // the order as PayPal has it now decides, not the event: its money must be collected
+        if (paid && stateOf(paid) === 'paid') emit(PaymentSucceeded, summary(paid))
         return
       }
       // PayPal's list of events says DECLINED, its older pages DENIED
