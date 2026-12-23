@@ -17,7 +17,7 @@ API keys are for callers that are programs, not people. Only a hash of each key 
 2. [Background jobs](/guides/jobs): answer the webhook at once and do the work in a job, so a slow step never makes the provider retry.
 3. [Idempotency keys](/guides/idempotency): a client that sends the same request twice gets the first answer, and the work is done once.
 4. [Calling other services](/guides/http): `http` with a timeout, retries and your request id, and `circuitBreaker` for a service that is down.
-5. [Authentication: API keys](/guides/auth#api-keys): issue a key, show it once, and revoke it with `revokeApiKey`.
+5. [API keys](/guides/api-keys): issue a key, show it once, and revoke it with `revokeApiKey`.
 6. [Hashing and encryption](/guides/crypto): keep the tokens other services gave you encrypted in your database.
 7. [Rate limiting](/guides/rate-limiting): a budget per key, so one caller cannot use up the server.
 8. [Outgoing webhooks](/guides/outgoing-webhooks): send your own events to other systems, signed, retried and logged.
