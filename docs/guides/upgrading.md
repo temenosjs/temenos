@@ -98,6 +98,17 @@ Bun installs a major outside its plugin's range without a warning, so run `tmn d
 
 The [Changelog](/reference/changelog) lists every release: what was added, what changed and what needs your attention. Breaking changes are called out at the top of a release.
 
+## 1.15.1
+
+A security release. Update if your app uses [sagas](/guides/microservices#sagas): from 1.2.0 to 1.15.0 a request from outside could, in some apps, have an event taken as the answer a saga step waits for.
+
+| You have | What changed | What to do |
+|---|---|---|
+| Sagas | An `x-request-id` that names a saga step is kept only on a call from another service of the system | Update. Nothing to change in code |
+| `verifyWebhook('paypal')` or `@temenosjs/paypal` | A delivery signed more than four days ago is refused | Nothing. To accept a delivery you send again by hand later than that, raise `tolerance` |
+| A site connected with `tmn client`, reached with no proxy in front | New route files give the API the visitor's address | In a route file written by 1.15.0, add [the one line](/guides/frontend) |
+| `search.query()` with filter values from a request | A value that is not text, a number, a boolean, a list of those or a range is refused | Pass values of those shapes |
+
 ## From 1.14 to 1.15
 
 The framework is now called **Temenos JS**. Only the name in the docs and messages changed: the packages (`temenos`, `@temenosjs/*`), the `tmn` command and every import stay the same.
