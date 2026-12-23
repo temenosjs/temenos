@@ -138,7 +138,7 @@ import and the `.use(...)`, placed before your modules; `sentry` and `openteleme
 
 | Code | Meaning |
 |---|---|
-| `NEEDS_PLUGIN` | It needs another plugin first (`pg-boss` and `better-auth` need `drizzle`) |
+| `NEEDS_PLUGIN` | It needs another plugin first (`pg-boss` needs `drizzle`; `better-auth` needs `drizzle`, `prisma` or `mongodb`) |
 | `CONFLICT` | Another plugin already provides that contract (one queue, one cache, ...): remove it first |
 | `ALREADY_ADDED` / `NOT_ADDED` | Nothing to do |
 | `IN_USE` | (`remove`) another plugin needs it, or code in `src/` still imports its package; `--force` skips the second check |
