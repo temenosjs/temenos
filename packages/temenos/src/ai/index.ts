@@ -77,7 +77,7 @@ export type AiStreamOptions = Omit<AiGenerateOptions, 'schema'>
 
 /**
  * A streaming answer: iterate it for pieces of text as they arrive (`for await`, or `yield*` in a
- * route to send them as server-sent events). `response` resolves with the whole answer and its
+ * route to send them to the client as they come). `response` resolves with the whole answer and its
  * usage once the stream ends, and rejects with the `AiError` that ended it.
  */
 export interface AiStream extends AsyncIterable<string> {
@@ -397,7 +397,7 @@ function stream(options: AiStreamOptions): AiStream {
  * })
  *
  * @example
- * // a route that streams the answer as server-sent events
+ * // a route that sends the answer as the model writes it (plain text, in chunks)
  * .post('/summaries', async function* ({ body }) {
  *   yield* ai.stream({ prompt: `Summarise: ${body.text}` })
  * })

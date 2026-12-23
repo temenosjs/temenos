@@ -1,24 +1,82 @@
 # @temenosjs/server-timing
 
-Adds a `Server-Timing` header to every response, so the browser's network panel shows how long each phase of a request took on the server.
+Shows in the browser how long your server took for each part of a request. It adds the standard `Server-Timing` header to every answer, and the browser's developer tools draw it. It answers one question fast: is it slow on the server, and where?
+
+## Install
 
 ```bash
-tmn add server-timing     # or: bun add @temenosjs/server-timing
+bunx tmn add server-timing
 ```
+
+This adds the package and writes `.use(serverTiming())` in `src/app.ts`. There is nothing to set up.
+
+## Usage
+
+Add it before your modules:
 
 ```ts
-import { serverTiming } from '@temenosjs/server-timing'
-
-export const app = createApp().use(serverTiming()).use(loanModule) // before your modules
+// src/app.ts
+export const app = createApp()
+  .use(serverTiming()) // before your modules: routes added earlier are not timed
+  .use(loanRoutes)
 ```
 
-```
-server-timing: request;dur=0.105, transform;dur=0.145, beforeHandle;dur=0.047, handle;dur=12.8, afterHandle;dur=0.008, mapResponse;dur=0.012, total;dur=13.2
+Call a route:
+
+```bash
+curl -i http://localhost:3000/loans
 ```
 
-- One entry per phase (`request`, `parse`, `transform`, `beforeHandle`, `handle`, `afterHandle`, `error`, `mapResponse`) and the `total`, in milliseconds. A phase with no hooks is left out.
-- Off when `NODE_ENV` is `production`, unless `enabled: true`. The header tells anyone how long your code takes, so in production limit it with `allow`: `serverTiming({ enabled: true, allow: ({ user }) => user?.role === 'admin' })`. `allow` gets `{ request, path, user }` and must answer `true` synchronously.
-- `trace: { parse: false, total: false }` leaves entries out; `hooks: true` also lists each hook inside a phase (`beforeHandle.2.resolve`).
-- Built on Elysia's trace API with the option names of Elysia's own server-timing plugin. When it is off, nothing is registered and requests cost nothing extra.
+```text
+server-timing: request;dur=0.105, beforeHandle;dur=0.047, handle;dur=12.8, total;dur=13.2
+```
 
-See the [tracing guide](https://temenosjs.github.io/temenos/guides/tracing#server-timing).
+In Chrome or Edge, open the developer tools, then Network, click the request and open **Timing**. The numbers are milliseconds.
+
+| Entry | What happened in it |
+|---|---|
+| `request` | Before the route was found |
+| `parse` | The body was read |
+| `transform`, `beforeHandle` | Validation, login and rate limits |
+| `handle` | Your code |
+| `afterHandle`, `mapResponse` | The answer was made ready |
+| `error` | An error was turned into an answer |
+| `total` | All of it |
+
+A part that had nothing to do is left out.
+
+### In production
+
+It is off when `NODE_ENV` is `production`, because the header tells everyone how long your code takes. Turn it on for the people who need it:
+
+```ts
+serverTiming({
+  enabled: true, // it is off in production unless you say so
+  allow: ({ user }) => user?.role === 'admin', // only admins get the header
+})
+```
+
+## Options
+
+| Option | Default | What it does |
+|---|---|---|
+| `enabled` | on, except in production | Turns the header on or off |
+| `allow` | everyone | Decides for each request who gets it: `({ request, path, user }) => boolean`. It must answer at once, not with a promise |
+| `trace` | all parts | Leaves parts out: `{ parse: false, total: false }` |
+| `hooks` | `false` | Also lists each step inside a part, such as `beforeHandle.2.resolve` |
+
+It reads no environment variables. When it is off, requests cost nothing extra.
+
+## When it fails
+
+| What you see | Why | Fix |
+|---|---|---|
+| No header at all | `NODE_ENV` is `production`, or `allow` said no | Set `enabled: true`, and check `allow` |
+| No header on some routes | They were added before the plugin | Move `.use(serverTiming())` up |
+| The browser shows nothing for another site | It hides the header across origins | Send `Timing-Allow-Origin` from the server |
+
+## Testing
+
+The header is on in tests. Look for it with `response.headers.get('server-timing')`.
+
+See the [tracing guide](https://temenosjs.github.io/temenos/guides/tracing#server-timing). To follow a request through several services, add [`@temenosjs/opentelemetry`](https://temenosjs.github.io/temenos/reference/plugins/opentelemetry).
