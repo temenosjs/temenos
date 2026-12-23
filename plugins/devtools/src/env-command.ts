@@ -18,7 +18,7 @@ const MASK = '••••••'
  */
 export function maskUrlPassword(value: string): string {
   return value
-    .replace(/^([a-z][a-z0-9+.-]*:\/\/[^/?#@:]*):[^@/?#]+@/i, `$1:${MASK}@`)
+    .replace(/\b([a-z][a-z0-9+.-]*:\/\/[^/?#@:\s,]*):[^/?#\s,]*@/gi, `$1:${MASK}@`)
     .replace(/([?&](?:password|pass|pwd|secret|token|api_?key)=)[^&#]+/gi, `$1${MASK}`)
 }
 

@@ -115,6 +115,14 @@ describe('passwords inside URL values', () => {
       'https://mail.example/send?token=••••••&x=1',
     )
     expect(maskUrlPassword('http://localhost:3000')).toBe('http://localhost:3000')
+    // a password with an @ in it, and a list of addresses
+    expect(maskUrlPassword('amqp://desk:p@ss@broker:5672')).toBe('amqp://desk:••••••@broker:5672')
+    expect(maskUrlPassword('redis://:one@a:6379,redis://:two@b:6379')).toBe(
+      'redis://:••••••@a:6379,redis://:••••••@b:6379',
+    )
+    expect(maskUrlPassword('http://localhost:3000/members/a@b')).toBe(
+      'http://localhost:3000/members/a@b',
+    )
     expect(maskUrlPassword('info')).toBe('info')
     const variable = {
       name: 'DATABASE_URL',
