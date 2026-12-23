@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { enterContext, generateRequestId, type RequestContext } from '../context'
-import { rawClient } from '../database/database'
+import { rawClient, TURN } from '../database/database'
 import { queued } from '../database/transaction'
 import { Database, type DatabaseProvider } from '../plugins/contracts'
 import { getProvider, type Registry } from '../plugins/registry'
@@ -112,6 +112,7 @@ export function openRollback(registry: Registry): NonNullable<Registry['testTran
       const start = () =>
         provider.transaction(async (savepoint) => {
           joined.set(client, savepoint)
+          joined.set(TURN, {})
           context.tx = joined
           resolve()
           await finished
@@ -122,6 +123,7 @@ export function openRollback(registry: Registry): NonNullable<Registry['testTran
       running.catch(reject)
       scope.end = async () => {
         joined.set(client, tx)
+        joined.delete(TURN)
         release()
         await running.catch(() => {})
       }

@@ -20,11 +20,26 @@ export function activeTransaction(client: object): unknown {
   return open?.get(client)
 }
 
+/**
+ * Where a map of open transactions keeps the object its nested transactions queue on. Each open
+ * transaction gets one of its own, because the handle cannot tell the levels apart: a provider with no
+ * nested transactions of its own (Prisma, Kysely, MongoDB) hands the outer one's handle to the inner,
+ * and a transaction that waited for its own turn to end would wait forever.
+ */
+export const TURN: object = {}
+
+/** What the transactions opened inside the current one queue on. `outer` is its handle. */
+export function turnOf(outer: object): object {
+  const open = getContext()?.tx as OpenTransactions | null | undefined
+  return (open?.get(TURN) as object | undefined) ?? outer
+}
+
 /** Runs `fn` with `handle` as the transaction of `client` (requires a request or job context). */
 export function withTransaction<T>(client: object, handle: unknown, fn: () => T): T {
   const outer = getContext()?.tx as OpenTransactions | null | undefined
   const next = new Map(outer ?? [])
   next.set(client, handle)
+  next.set(TURN, {})
   return withContextOverride({ tx: next }, fn)
 }
 

@@ -19,6 +19,7 @@ interface Delegate<Row, Data> {
   findUniqueOrThrow(args: { where: { id: number } }): Promise<Row>
   update(args: { where: { id: number }; data: Partial<Data> }): Promise<Row>
   findMany(args?: unknown): Promise<Row[]>
+  updateMany(args: { where: Partial<Row>; data: Partial<Data> }): Promise<{ count: number }>
   count(): Promise<number>
 }
 export interface Member {
@@ -31,9 +32,22 @@ export interface Loan {
   memberId: number
   bookId: number
 }
+export interface Book {
+  id: number
+  title: string
+  isbn: string
+  available: boolean
+}
+export interface BookLoan {
+  id: number
+  memberId: string
+  bookId: number
+}
 export interface TestClient {
   member: Delegate<Member, { email: string; name: string }>
   loan: Delegate<Loan, { memberId: number; bookId: number }>
+  book: Delegate<Book, { title: string; isbn: string; available?: boolean }>
+  bookLoan: Delegate<BookLoan, { memberId: string; bookId: number }>
   $transaction<T>(
     fn: (tx: never) => Promise<T>,
     options?: { maxWait?: number; timeout?: number },
@@ -123,7 +137,7 @@ export const loanRoutes = routes('/loans')
 
 export const resetTables = async () => {
   await client.$executeRawUnsafe(
-    'truncate loans, members, outbox_events, files, audit_log restart identity cascade',
+    'truncate loans, members, books, book_loans, outbox_events, files, audit_log restart identity cascade',
   )
 }
 

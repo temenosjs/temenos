@@ -94,4 +94,4 @@ Changelog                    generated from Changesets
 - [ ] All snippets typecheck and pass; no dead links
 - [ ] `llms.txt` / `llms-full.txt` regenerated and shipped in the package
 - [ ] AI kit skills (`packages/temenos/ai/`) consistent with the docs
-- [ ] Package READMEs: one-paragraph intro, install, minimal example, link to the site
+- [ ] Package READMEs (also the page of the plugin on the site): Install, Set it up, Usage, Options, Environment variables, When it fails, Testing, as in `plugins/twilio/README.md`. Code is copied from a tested `#region`; add the plugin to the list in `docs/snippets/plugin-pages/readme.test.ts`, which checks it

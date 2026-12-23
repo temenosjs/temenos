@@ -25,6 +25,24 @@ model Loan {
   @@map("loans")
 }
 
+// the README's example (test/readme.ts)
+model Book {
+  id        Int     @id @default(autoincrement())
+  title     String
+  isbn      String  @unique
+  available Boolean @default(true)
+
+  @@map("books")
+}
+
+model BookLoan {
+  id       Int    @id @default(autoincrement())
+  memberId String @map("member_id")
+  bookId   Int    @map("book_id")
+
+  @@map("book_loans")
+}
+
 model OutboxEvent {
   id            String    @id
   name          String
