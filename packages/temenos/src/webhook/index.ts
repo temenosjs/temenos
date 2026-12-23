@@ -108,7 +108,7 @@ interface Claim {
   expected: (secret: Secret, body: Uint8Array) => string
   /** Signed timestamp in seconds, for providers that sign one. */
   timestamp?: number
-  /** The delivery id, when the provider sends one. */
+  /** The delivery id, when the provider signs one. An id outside the signature is anyone's to change. */
   id?: string
 }
 
@@ -193,20 +193,19 @@ function claimOf(
     case 'github': {
       const header = headers.get('x-hub-signature-256')
       if (!header?.startsWith('sha256=')) return undefined
-      const id = headers.get('x-github-delivery') ?? undefined
+      // `x-github-delivery` is not signed: a copy sent again with another id must still be a repeat,
+      // so the delivery is remembered by its signature
       return {
         signatures: [header.slice(7)],
-        ...(id && { id }),
         expected: (s, body) => mac(s.text, '', body, 'hex'),
       }
     }
     case 'razorpay': {
       const header = headers.get('x-razorpay-signature')
       if (!header) return undefined
-      const id = headers.get('x-razorpay-event-id') ?? undefined
+      // `x-razorpay-event-id` is not signed, so the signature is what a delivery is remembered by
       return {
         signatures: [header],
-        ...(id && { id }),
         expected: (s, body) => mac(s.text, '', body, 'hex'),
       }
     }

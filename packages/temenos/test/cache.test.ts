@@ -342,7 +342,8 @@ describe('rate limits with a shared Cache provider', () => {
 
 describe('webhook replay protection with a shared Cache provider', () => {
   const SECRET = 'whsec_cache_test'
-  const sign = (id: string, body = '{"type":"loan.returned"}') => ({
+  // a delivery is remembered by its signature (the id header is not signed): one body per delivery
+  const sign = (id: string, body = JSON.stringify({ type: `loan.returned.${id}` })) => ({
     body,
     headers: {
       'x-hub-signature-256': `sha256=${createHmac('sha256', SECRET).update(body).digest('hex')}`,

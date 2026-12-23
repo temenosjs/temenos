@@ -90,7 +90,7 @@ describe('apiProxy()', () => {
   })
 
   it('tells the API which site was asked, and passes on the visitor but not the connection', async () => {
-    const res = await apiProxy({ url })(
+    const res = await apiProxy({ url, trustProxy: 1 })(
       site('/api/loans', {
         headers: {
           cookie: 'session=1',
@@ -109,6 +109,68 @@ describe('apiProxy()', () => {
     })
     expect(headers['x-internal']).toBeUndefined()
     expect(headers.host).toBe(new URL(url).host)
+  })
+
+  describe('the visitor address', () => {
+    const seen = async (
+      proxy: ReturnType<typeof apiProxy>,
+      sent: Record<string, string>,
+      from?: { address?: string | null },
+    ) => {
+      const res = await proxy(site('/api/loans', { headers: sent }), from)
+      return ((await res.json()) as { headers: Record<string, string> }).headers
+    }
+    const written = {
+      'x-forwarded-for': '198.51.100.9',
+      'x-real-ip': '198.51.100.9',
+      forwarded: 'for=198.51.100.9',
+    }
+
+    it('is not what the visitor wrote: with no trusted proxy the headers are dropped', async () => {
+      const headers = await seen(apiProxy({ url }), written)
+      expect(headers['x-forwarded-for']).toBeUndefined()
+      expect(headers['x-real-ip']).toBeUndefined()
+      expect(headers.forwarded).toBeUndefined()
+    })
+
+    it('is the entry the trusted proxies wrote, and only that one', async () => {
+      const sent = { 'x-forwarded-for': '198.51.100.9, 203.0.113.7, 10.0.0.2' }
+      expect((await seen(apiProxy({ url, trustProxy: true }), sent))['x-forwarded-for']).toBe(
+        '10.0.0.2',
+      )
+      expect((await seen(apiProxy({ url, trustProxy: 2 }), sent))['x-forwarded-for']).toBe(
+        '203.0.113.7',
+      )
+      // fewer entries than proxies: nothing can be believed
+      expect(
+        (await seen(apiProxy({ url, trustProxy: 5 }), sent))['x-forwarded-for'],
+      ).toBeUndefined()
+    })
+
+    it('reads TRUST_PROXY of the site, and refuses a value that is not a count', async () => {
+      process.env.TRUST_PROXY = '1'
+      try {
+        expect((await seen(apiProxy({ url }), written))['x-forwarded-for']).toBe('198.51.100.9')
+        expect(
+          (await seen(apiProxy({ url, trustProxy: false }), written))['x-forwarded-for'],
+        ).toBeUndefined()
+        process.env.TRUST_PROXY = 'yes'
+        await expect(seen(apiProxy({ url }), written)).rejects.toThrow('TRUST_PROXY')
+      } finally {
+        delete process.env.TRUST_PROXY
+      }
+    })
+
+    it('is the address the kit gives, when it gives one', async () => {
+      const proxy = apiProxy({ url })
+      expect((await seen(proxy, written, { address: '2001:db8::7' }))['x-forwarded-for']).toBe(
+        '2001:db8::7',
+      )
+      // not an address: never put in a header
+      expect(
+        (await seen(proxy, written, { address: '1.2.3.4, 5.6.7.8' }))['x-forwarded-for'],
+      ).toBeUndefined()
+    })
   })
 
   it('sends bodies, and brings back redirects, every cookie and an empty answer', async () => {
@@ -209,6 +271,14 @@ describe('apiClient() on the server', () => {
       expect(headers['x-secret']).toBeUndefined()
       expect(headers.origin).toBeUndefined()
     }
+  })
+
+  it("sends the visitor's address only as a trusted proxy wrote it", async () => {
+    const request = { 'x-forwarded-for': '198.51.100.9, 203.0.113.7' }
+    const plain = await unwrap(apiClient<Api>({ url, request }).loans.get())
+    expect(plain.headers['x-forwarded-for']).toBeUndefined()
+    const trusted = await unwrap(apiClient<Api>({ url, request, trustProxy: 1 }).loans.get())
+    expect(trusted.headers['x-forwarded-for']).toBe('203.0.113.7')
   })
 
   it('sends its own headers over those of the page', async () => {

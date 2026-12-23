@@ -33,6 +33,7 @@ export interface ApiClientOptions {
     fetch?: typeof fetch;
     headers?: ExtraHeaders | (() => ExtraHeaders | undefined | Promise<ExtraHeaders | undefined>);
     request?: RequestLike | (() => RequestLike | Promise<RequestLike>);
+    trustProxy?: boolean | number;
     url?: string;
 }
 
@@ -58,14 +59,20 @@ export class ApiError extends Error {
 }
 
 // @public
-export function apiProxy(options?: ApiProxyOptions): (request: Request) => Promise<Response>;
+export function apiProxy(options?: ApiProxyOptions): (request: Request, from?: ApiProxyRequest) => Promise<Response>;
 
 // @public
 export interface ApiProxyOptions {
     base?: string;
     devUrl?: string;
     keep?: readonly string[];
+    trustProxy?: boolean | number;
     url?: string;
+}
+
+// @public
+export interface ApiProxyRequest {
+    address?: string | null | undefined;
 }
 
 // @public

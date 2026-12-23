@@ -144,7 +144,7 @@ on every request, a list kept at the top of a module. Turn on the heap routes:
 ```ts include=snippets/operations/operations.ts#heap
 ```
 
-They are off by default and always need a token, given here or in `HEAP_TOKEN`.
+They are off by default and always need a token of at least 32 characters (`openssl rand -hex 32`), given here or in `HEAP_TOKEN`: these routes are outside the rate limit, so the token is all that guards them.
 
 1. **Which type grows?** `GET /heap` counts the live objects by type, after a garbage collection. It
    takes a fraction of a second, so ask now and again an hour later:

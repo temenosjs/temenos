@@ -144,9 +144,20 @@ Sign-in goes through the same `/api` route, so the session cookie belongs to the
 | Where | Set | Why |
 |---|---|---|
 | The site | `API_URL=http://api:3000` | The API's address as the site's server reaches it. It can be a private one |
+| The site | `TRUST_PROXY=1` when a CDN, a load balancer or the host's own edge stands in front of it | The site then reads the visitor's address from the `X-Forwarded-For` that proxy wrote, and tells the API. Count the proxies: two in a row is `TRUST_PROXY=2` |
 | The API | `TRUST_PROXY=1` | Rate limits and logs then see each visitor. Without it all visitors share the address of the site's server, and one busy minute locks everyone out of the login |
 
-`TRUST_PROXY` believes the `X-Forwarded-For` header, so use it when only your site or a proxy can reach the API. If a load balancer also stands between the site and the API, count it: `TRUST_PROXY=2`. See [Rate limiting](/guides/rate-limiting#trustproxy).
+The site never passes on an `X-Forwarded-For` the visitor wrote: anyone can type that header, and would use it to get a fresh rate limit on every request. So the API is told an address only when the site knows it. Without `TRUST_PROXY` on the site, the API sees every visitor at the address of the site's server.
+
+A site that visitors reach directly (a Node or Bun server with nothing in front) has no such header to read. Give the address the kit knows as the second argument of the route:
+
+```ts
+// SvelteKit: src/routes/api/[...path]/+server.ts
+export const fallback: RequestHandler = ({ request, getClientAddress }) =>
+  proxy(request, { address: getClientAddress() })
+```
+
+`TRUST_PROXY` on the API believes the `X-Forwarded-For` header, so use it when only your site or a proxy can reach the API. If a load balancer also stands between the site and the API, count it: `TRUST_PROXY=2`. See [Rate limiting](/guides/rate-limiting#trustproxy).
 
 In CI, fail the build when a route changed and the site's types did not:
 
@@ -177,7 +188,7 @@ Server-Sent Events, uploads, downloads and redirects do work.
 | `the address of the API is not known` | `API_URL` is not set in production | Set it on the server that runs the site |
 | `Invalid origin` from Better Auth | `BETTER_AUTH_URL` is the API's address | Set it to the site's |
 | `403 CSRF_REJECTED` | A proxy between the site and the API replaces `X-Forwarded-Host` | Add the site to `cors.origins` or `csrf.origins` |
-| `429` for everyone at once | `TRUST_PROXY` is not set on the API | See [Go to production](#go-to-production) |
+| `429` for everyone at once | `TRUST_PROXY` is not set on the API, or the site does not know the visitor's address | See [Go to production](#go-to-production) |
 | Logged in, but the server renders as a guest | The page uses a client without the request | Use `apiFor(request)`, or `api` with `request` set |
 | A new route is missing in the editor | `tmn dev` is not running | `bunx tmn client` |
 

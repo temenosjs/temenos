@@ -1,4 +1,13 @@
-import { apiAddress, basePath, isUnder, unreachable } from './server'
+import {
+  ADDRESS_HEADERS,
+  apiAddress,
+  basePath,
+  cleanAddress,
+  isUnder,
+  trustedProxies,
+  unreachable,
+  visitorAddress,
+} from './server'
 
 /** Options of `apiProxy()`. None is needed when `API_URL` is set and the route is `/api/*`. */
 export interface ApiProxyOptions {
@@ -13,6 +22,23 @@ export interface ApiProxyOptions {
    * do: `['/api/auth']`.
    */
   keep?: readonly string[]
+  /**
+   * How many proxies stand in front of the site and write `X-Forwarded-For` (a CDN, a load balancer,
+   * the host's own edge): `true` or `1` for one. The visitor's address is then read from that header
+   * and sent to the API. Default: the `TRUST_PROXY` environment variable of the site's server, else
+   * `false`: the header is the visitor's own word and is dropped, so nobody can choose the address
+   * the API counts and logs them by.
+   */
+  trustProxy?: boolean | number
+}
+
+/** What a kit knows about one request, given as the second argument of the route. */
+export interface ApiProxyRequest {
+  /**
+   * The visitor's address as the site's server saw the connection, in a kit that tells
+   * (`getClientAddress()` in SvelteKit, `clientAddress` in Astro). It wins over `X-Forwarded-For`.
+   */
+  address?: string | null | undefined
 }
 
 /** Headers of one connection, never passed on. */
@@ -64,6 +90,10 @@ function siteHost(request: Request, url: URL): string {
  * reached answers `502 API_UNREACHABLE` in the standard error body. `/health`, `/ready`, `/metrics`
  * and `/heap` are not passed on. WebSockets cannot go through it: connect them to the API itself.
  *
+ * The API is told the visitor's address in `X-Forwarded-For` only when the site knows it: from the
+ * proxies in front of the site (`trustProxy`, or `TRUST_PROXY` on the site's server) or from the kit
+ * (the second argument). What the visitor wrote in that header is never passed on.
+ *
  * @example
  * // Next.js: src/app/api/[...path]/route.ts
  * import { apiProxy } from 'temenos/frontend'
@@ -71,11 +101,13 @@ function siteHost(request: Request, url: URL): string {
  * const proxy = apiProxy()
  * export { proxy as DELETE, proxy as GET, proxy as PATCH, proxy as POST, proxy as PUT }
  */
-export function apiProxy(options: ApiProxyOptions = {}): (request: Request) => Promise<Response> {
+export function apiProxy(
+  options: ApiProxyOptions = {},
+): (request: Request, from?: ApiProxyRequest) => Promise<Response> {
   const base = basePath(options.base ?? '/api', 'apiProxy()')
   const keep = (options.keep ?? []).map((path) => basePath(path, 'apiProxy({ keep })'))
 
-  return async (request) => {
+  return async (request, from) => {
     const url = new URL(request.url)
     const requestId = request.headers.get('x-request-id')
     const kept = keep.some((prefix) => isUnder(url.pathname, prefix))
@@ -100,6 +132,15 @@ export function apiProxy(options: ApiProxyOptions = {}): (request: Request) => P
     }
     for (const name of HOP_BY_HOP) headers.delete(name)
     headers.delete('host')
+    // where the request came from is this server's to say, not the visitor's
+    const address =
+      cleanAddress(from?.address) ??
+      visitorAddress(
+        request.headers.get('x-forwarded-for'),
+        trustedProxies(options.trustProxy, 'apiProxy()'),
+      )
+    for (const name of ADDRESS_HEADERS) headers.delete(name)
+    if (address) headers.set('x-forwarded-for', address)
     headers.delete('content-length')
     // the runtime would unpack the answer, and the site's own server packs it for the browser
     headers.set('accept-encoding', 'identity')
@@ -108,7 +149,7 @@ export function apiProxy(options: ApiProxyOptions = {}): (request: Request) => P
       headers.set('x-forwarded-proto', url.protocol.replace(':', ''))
     }
 
-    const address = apiAddress(options, 'apiProxy()')
+    const api = apiAddress(options, 'apiProxy()')
     const init: RequestInit & { duplex?: 'half' } = {
       method: request.method,
       headers,
@@ -124,10 +165,10 @@ export function apiProxy(options: ApiProxyOptions = {}): (request: Request) => P
     let answer: Response
     try {
       // joined as text: `new URL(path, address)` would let `//elsewhere.example` choose the host
-      answer = await fetch(`${address}${path}${url.search}`, init)
+      answer = await fetch(`${api}${path}${url.search}`, init)
     } catch (error) {
       if (request.signal.aborted) return new Response(null, { status: 499 })
-      console.error(`[temenos] apiProxy(): no answer from ${address} (is API_URL right?)`, error)
+      console.error(`[temenos] apiProxy(): no answer from ${api} (is API_URL right?)`, error)
       return failure(502, unreachable(requestId))
     }
     const out = new Headers(answer.headers)
