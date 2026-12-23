@@ -53,7 +53,7 @@ the code stays plain TypeScript and Elysia stays visible underneath.
 | SMS | `sms` (`send`, `queue`) |
 | Notifications | `defineNotification`, `notifications` (the plugin and its routes), `notify` (in-app, email, SMS, push; each person's settings); the types `NotificationUser` (apps add fields), `NotificationDefinition`, `NotificationOptions`, `NotificationChannels`, `NotificationsOptions`, `NotifyOptions`, `EmailContent`, `PushContent`; `notificationTables` (from `@temenosjs/drizzle`) (ADR-159) |
 | Files | `storage` (`put`, `keep`, `get`, `delete`, `signedUrl`, `presignUpload`); `filesTable` (from `@temenosjs/drizzle`) |
-| Data | `database`, `transaction`; `listQuery` (from `temenos/schemas`); `fromTable`, `paginate`, `resource` (from `@temenosjs/drizzle`) |
+| Data | `database`, `transaction`, `queryStarted` (for database plugins and clients of your own, ADR-191); `listQuery` (from `temenos/schemas`); `fromTable`, `paginate`, `resource` (from `@temenosjs/drizzle`) |
 | Audit log | `audit` (`record`, `list`, `deleteBefore`); `auditTable`, `insertAudited`, `updateAudited`, `deleteAudited`, `resource({ audit })` (from `@temenosjs/drizzle`) (ADR-158); `audit` option of the other database plugins (ADR-166) |
 | Background | `event`, `emit`, `on`, `job`, `cron`, `queue` |
 | Search | `defineIndex`, `search` (`query`, `upsert`, `remove`), `indexOn`, `removeOn` |
@@ -529,8 +529,9 @@ confirm route. `files` table records metadata; scheduled orphan cleanup. 413/415
 
 - `/health` (process up), `/ready` (DB + plugins' health checks), `/metrics` (Prometheus format:
   rate, latency histogram for p95/p99, errors per route, in-flight, process figures, the app's own
-  `metrics.counter/gauge/histogram` (ADR-120) and AI token counts; DB pool, connection waits and timeouts, and job queue depth, ADR-132). Protected/disabled via `createApp({ ops })` (ADR-056).
+  `metrics.counter/gauge/histogram` (ADR-120) and AI token counts; DB pool, connection waits and timeouts, and job queue depth, ADR-132; query time, slow and repeated queries, event loop delay, ADR-191). `/heap` and `/heap/snapshot` (off; always need a token, ADR-191). Protected/disabled via `createApp({ ops })` (ADR-056).
 - JSON logs with `requestId`, method, path, status, duration, user id; PII + secrets redacted. Readable lines in a terminal outside production (`format`, `LOG_FORMAT`), `LOG_LEVEL`, `levels` per module/plugin/job, `setLogLevel(app, level, part?)` at runtime, request lines `requests: false | { sampleRate, slowMs }`, plugins read lines with `onLog`, `opentelemetry({ logs: true })` exports them (ADR-153).
+- Warnings on by default (ADR-191): `slow query` and N+1 (`logger.queries: false | { slowMs, repeated }`; database plugins report through `queryStarted(statement)`), and a blocked event loop with the requests or jobs behind it (`logger.blockedMs`).
 - Graceful shutdown: stop accepting, finish in-flight, stop jobs, close plugins in reverse order.
 - `http` client: timeouts, retries with backoff, requestId forwarding; `circuitBreaker(fn, opts)` (ADR-059).
 - Error tracking (Sentry plugin), tracing (`Tracing` contract; OpenTelemetry plugin, ADR-080),

@@ -142,6 +142,7 @@ describe('apiProxy()', () => {
       '/health',
       '/ready',
       '/metrics',
+      '/heap/snapshot',
       '/%6detrics',
       '//metrics',
       '/a/../metrics',

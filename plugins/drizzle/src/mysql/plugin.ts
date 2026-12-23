@@ -1,9 +1,11 @@
 import { createHash } from 'node:crypto'
 import { type SQL, sql } from 'drizzle-orm'
+import { MySqlPreparedQuery } from 'drizzle-orm/mysql-core'
 import { Database, definePlugin } from 'temenos'
 import { auditStore } from '../audit-store'
 import { filesCleanup } from '../plugin'
 import { driverClient, readPool } from '../pool'
+import { watchPrepared } from '../watch'
 import type { AuditTable } from './audit'
 import { mysqlClassifier, mysqlTimeout } from './classify'
 import { type FilesTable, filesStore } from './files'
@@ -62,6 +64,7 @@ const lockName = (key: string) =>
  * export const app = createApp().use(drizzle(db)).use(loanRoutes)
  */
 export function drizzle(db: DrizzleClient, options: DrizzleOptions = {}) {
+  watchPrepared(MySqlPreparedQuery)
   const ping = async () => {
     await db.execute(sql`select 1`)
   }

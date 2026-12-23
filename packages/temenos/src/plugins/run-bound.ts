@@ -1,3 +1,4 @@
+import { workEnded, workStarted } from '../app/event-loop'
 import { type AuthUser, type CurrentEvent, getContext, noteEvent, runWithContext } from '../context'
 import { generateRequestId } from '../context/request-id'
 import { bindLogger } from '../logger'
@@ -18,6 +19,8 @@ export function runBound<T>(
     tenantId?: string | null | undefined
     /** The event a listener runs for: `currentEvent()` answers it. */
     event?: CurrentEvent | undefined
+    /** What it is (`job send-reminder`), named when the event loop is blocked meanwhile. */
+    work?: string
   },
   fn: () => Promise<T>,
 ): Promise<T> {
@@ -37,7 +40,12 @@ export function runBound<T>(
         // it sees the rows the test wrote, and what it writes is rolled back with them
         await registry.testTransaction?.attach(context)
       }
-      return fn()
+      const work = who.work === undefined ? undefined : workStarted(registry, who.work)
+      try {
+        return await fn()
+      } finally {
+        workEnded(registry, work)
+      }
     },
   )
 }

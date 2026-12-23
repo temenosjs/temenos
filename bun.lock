@@ -262,7 +262,7 @@
         "drizzle-orm": "^0.45",
         "elysia": "^1.4",
         "mysql2": ">=3",
-        "temenos": "^1.13.0",
+        "temenos": "^1.15.0",
       },
       "optionalPeers": [
         "@libsql/client",
@@ -347,7 +347,7 @@
       "peerDependencies": {
         "elysia": "^1.4",
         "kysely": ">=0.28",
-        "temenos": "^1.13.0",
+        "temenos": "^1.15.0",
       },
     },
     "plugins/launchdarkly": {
@@ -427,7 +427,7 @@
       "peerDependencies": {
         "elysia": "^1.4",
         "mongodb": ">=6",
-        "temenos": "^1.13.0",
+        "temenos": "^1.15.0",
       },
     },
     "plugins/mongoose": {
@@ -441,7 +441,7 @@
       "peerDependencies": {
         "elysia": "^1.4",
         "mongoose": "^9",
-        "temenos": "^1.13.0",
+        "temenos": "^1.15.0",
       },
     },
     "plugins/msg91": {
@@ -611,7 +611,7 @@
       "peerDependencies": {
         "@prisma/client": ">=7",
         "elysia": "^1.4",
-        "temenos": "^1.13.0",
+        "temenos": "^1.15.0",
       },
     },
     "plugins/rabbitmq": {
@@ -807,7 +807,7 @@
       },
       "peerDependencies": {
         "elysia": "^1.4",
-        "temenos": "^1.13.0",
+        "temenos": "^1.15.0",
         "typeorm": "^1.1",
       },
     },

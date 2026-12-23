@@ -384,6 +384,35 @@ panels.push(
   ),
 )
 next(8)
+panels.push(
+  graph(
+    'Query time',
+    'p50, p95 and p99 of single queries, in and out of transactions.',
+    [0.5, 0.95, 0.99].map((q) => ({
+      expr: `histogram_quantile(${q}, sum by (le) (rate(temenos_db_query_duration_seconds_bucket{${sel}}[$__rate_interval])))`,
+      legend: `p${q * 100}`,
+    })),
+    's',
+    { w: 12, x: 0 },
+  ),
+  graph(
+    'Slow and repeated queries',
+    "Queries slower than logger.queries.slowMs, and requests that ran one query many times (N+1). The logs name them: 'slow query' and 'N+1'.",
+    [
+      {
+        expr: `sum(rate(temenos_db_slow_queries_total{${sel}}[$__rate_interval]))`,
+        legend: 'slow queries/s',
+      },
+      {
+        expr: `sum(rate(temenos_db_repeated_queries_total{${sel}}[$__rate_interval]))`,
+        legend: 'N+1 requests/s',
+      },
+    ],
+    'short',
+    { w: 12, x: 12 },
+  ),
+)
+next(8)
 
 panels.push(row('Jobs'))
 panels.push(
@@ -458,6 +487,33 @@ panels.push(
     [{ expr: `max by (instance) (process_uptime_seconds{${sel}})`, legend: '{{instance}}' }],
     's',
     { w: 8, x: 16 },
+  ),
+)
+next(8)
+panels.push(
+  graph(
+    'Event loop delay (p99)',
+    "How long nothing else could run, by instance. The log line 'the event loop was blocked' names the request or job.",
+    [
+      {
+        expr: `histogram_quantile(0.99, sum by (instance, le) (rate(temenos_event_loop_delay_seconds_bucket{${sel}}[$__rate_interval])))`,
+        legend: '{{instance}}',
+      },
+    ],
+    's',
+    { w: 12, x: 0 },
+  ),
+  graph(
+    'Event loop blocked',
+    'Times a minute the loop was blocked for logger.blockedMs or longer, by instance.',
+    [
+      {
+        expr: `sum by (instance) (rate(temenos_event_loop_blocked_total{${sel}}[$__rate_interval])) * 60`,
+        legend: '{{instance}}',
+      },
+    ],
+    'short',
+    { w: 12, x: 12 },
   ),
 )
 next(8)

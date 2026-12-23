@@ -67,7 +67,7 @@ Each prefix goes to one service, with the prefix taken off:
 | `POST /lending/loans` | loans: `POST /loans` |
 
 - **Sign-in.** The gateway's own login plugin (`jwt()` above) checks the user. The service sees them with `user` and `currentUser()`, and never sees the token or the cookie.
-- **Closed routes.** `/internal`, `/health`, `/ready`, `/metrics` and `/docs` of a service answer `404` through the gateway.
+- **Closed routes.** `/internal`, `/health`, `/ready`, `/metrics`, `/heap` and `/docs` of a service answer `404` through the gateway.
 - **One reference.** The gateway's `/docs` shows the routes of all services.
 - **Streams and WebSockets** pass through as they are.
 

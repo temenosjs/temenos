@@ -834,6 +834,7 @@ async function decide(
           tenantId,
           ...actingUser(message),
           event: { id: message.id },
+          work: `message ${message.topic}`,
         },
         () =>
           traced(

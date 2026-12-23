@@ -29,7 +29,7 @@ const HOP_BY_HOP = [
 ]
 
 /** The API's own operational routes: for probes and scrapers inside the network, not for visitors. */
-const CLOSED = ['/health', '/ready', '/metrics']
+const CLOSED = ['/health', '/ready', '/metrics', '/heap']
 
 /** A path as the API's router reads it, so that `/%6detrics` counts as `/metrics`. */
 function decoded(path: string): string {
@@ -61,8 +61,8 @@ function siteHost(request: Request, url: URL): string {
  *
  * Bodies and answers are streamed (uploads, downloads, Server-Sent Events), redirects and every
  * `Set-Cookie` reach the browser, and a call ends when the browser leaves. An API that cannot be
- * reached answers `502 API_UNREACHABLE` in the standard error body. `/health`, `/ready` and
- * `/metrics` are not passed on. WebSockets cannot go through it: connect them to the API itself.
+ * reached answers `502 API_UNREACHABLE` in the standard error body. `/health`, `/ready`, `/metrics`
+ * and `/heap` are not passed on. WebSockets cannot go through it: connect them to the API itself.
  *
  * @example
  * // Next.js: src/app/api/[...path]/route.ts

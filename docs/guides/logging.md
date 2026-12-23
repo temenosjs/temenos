@@ -38,6 +38,51 @@ the logs even though clients only see a generic 500.
 | `requests: { sampleRate: 0.1 }` | Keeps one successful request line in ten. Failed (400 and up) and slow requests are always written |
 | `requests: false` | No request lines at all (your own lines are still written) |
 
+## Slow queries and N+1
+
+With a database plugin, two things that make an app slow are logged at `warn`, from the first run:
+
+```json
+{"level":"warn","msg":"slow query","requestId":"4f1c9a2","durationMs":812.4,"query":"select * from \"loans\" where \"member_id\" = ?"}
+{"level":"warn","msg":"one request ran the same query many times (N+1)","route":"/loans","times":40,"durationMs":96.1,"query":"select * from \"members\" where \"id\" = ?"}
+```
+
+The first is one query over 500 ms. The second is a list that loads something for each of its rows:
+fetch them together instead, with a join, your ORM's relations, or one `where id in (...)`. It is
+logged once a minute for each route and query, and only for requests, since a job may well work in a
+loop. Values never appear: strings and numbers in a statement become `?`.
+
+| Option | Does |
+|---|---|
+| `queries: { slowMs: 200 }` | Another limit for a slow query. `false`: do not log them |
+| `queries: { repeated: 25 }` | How often one request may run the same query (default 10). `false`: do not check |
+| `queries: false` | Neither |
+
+A request over `requests.slowMs` also gets `queries` and `queriesMs` on its line: how many queries it
+ran and how long they took together, so you see at once whether the time went to the database.
+
+Every database plugin reports its queries: Drizzle, Prisma (with a driver adapter), Kysely (given
+`{ pool }`), TypeORM, MongoDB and Mongoose. For a client none of them knows, call
+`queryStarted(statement)` before the query and the function it returns after it.
+
+## A blocked event loop
+
+JavaScript runs one thing at a time: while a handler computes for a second, every other request
+waits, `/health` included. When the app was blocked for 200 ms or longer, the log says so and names
+what ran, the most likely first:
+
+```json
+{"level":"warn","msg":"the event loop was blocked: no other request could be answered meanwhile. Move the heavy work to a job that runs in another process","blockedMs":1240,"cpuMs":1238,"running":["GET /reports/:id"]}
+```
+
+Move work like a large export, a PDF or an image into a [job](jobs.md) that runs in a separate worker
+(`bullmq({ process: false })` in the API); a job in the same process blocks it just the same. When
+`cpuMs` is far below `blockedMs` the line says `the process stood still` instead: a CPU limit that is
+too low, a machine that is too busy, or a synchronous call such as `readFileSync`.
+
+The same names are logged once a minute at most. Set another limit with `logger: { blockedMs: 500 }`,
+or `false` for none.
+
 ## Readable lines in a terminal
 
 In a terminal, outside production, lines are written for people instead of machines:

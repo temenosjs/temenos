@@ -116,7 +116,7 @@ async function runListeners(
     listeners
       .filter((listener) => !alreadyDone.includes(listener.key))
       .map((listener) =>
-        runBound(registry, { ...entry, event: entry }, async () => {
+        runBound(registry, { ...entry, event: entry, work: `event ${entry.name}` }, async () => {
           try {
             await (listener.handler as (payload: unknown) => unknown)(entry.payload)
             done.push(listener.key)

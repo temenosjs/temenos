@@ -99,6 +99,7 @@ export const GROUPS: { text: string; pages: string[] }[] = [
   {
     text: 'Running in production',
     pages: [
+      'production-checklist',
       'environment-variables',
       'logging',
       'tracing',

@@ -30,7 +30,7 @@ export interface GatewayOptions {
 }
 
 /** First path segments a service serves that are never reachable from outside. */
-const CLOSED = new Set(['health', 'ready', 'metrics', 'docs', 'internal'])
+const CLOSED = new Set(['health', 'ready', 'metrics', 'heap', 'docs', 'internal'])
 
 const notFound = (path: string) =>
   Response.json(

@@ -180,7 +180,7 @@ export async function runJob(
   }
   const started = performance.now()
   try {
-    await runBound(registry, { tenantId }, () =>
+    await runBound(registry, { tenantId, work: `job ${entry.name}` }, () =>
       traced(
         `job ${entry.name}`,
         { kind: 'consumer', attributes: { 'job.name': entry.name } },
@@ -219,7 +219,7 @@ async function failedForGood(
   const log = registry.logger.child({ job: entry.name })
   log.warn('job failed for good', { attempts, err: error })
   try {
-    await runBound(registry, { tenantId }, async () => {
+    await runBound(registry, { tenantId, work: `job ${entry.name}` }, async () => {
       await (entry.onFailure as (payload: unknown, error: Error) => unknown)(payload, error)
     })
   } catch (hookError) {

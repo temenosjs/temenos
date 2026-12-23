@@ -140,3 +140,28 @@ tests:
             exp_annotations:
               summary: "loans: 15 realtime clients a minute cut off for not reading"
               description: "Sockets and streams are closed because their clients stop reading ('realtime client is not reading' in the logs says which). A few are phones losing signal; this many points at a proxy that buffers, or messages too large or too frequent for the clients."
+  - interval: 1m
+    input_series:
+      - series: 'temenos_db_slow_queries_total{job="loans",instance="a:3000"}'
+        values: "0+20x30"
+      - series: 'temenos_db_slow_queries_total{job="members",instance="a:3000"}'
+        values: "0+1x30"
+      - series: 'temenos_event_loop_blocked_total{job="loans",instance="a:3000"}'
+        values: "0+3x30"
+      - series: 'temenos_event_loop_blocked_total{job="members",instance="a:3000"}'
+        values: "0 1x30"
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: TemenosSlowQueries
+        exp_alerts:
+          - exp_labels: { job: loans, severity: ticket }
+            exp_annotations:
+              summary: "loans: 20 slow database queries a minute"
+              description: "The log line 'slow query' shows each statement and how long it took. Usual causes: a missing index, a table that grew, a lock, or a busy database."
+      - eval_time: 25m
+        alertname: TemenosEventLoopBlocked
+        exp_alerts:
+          - exp_labels: { job: loans, instance: "a:3000", severity: ticket }
+            exp_annotations:
+              summary: "loans on a:3000: the event loop was blocked 30 times in 10 minutes"
+              description: "While it is blocked the instance answers nobody. The log line 'the event loop was blocked' names the request or job: move its heavy work to a job in another process. 'the process stood still' points at a CPU limit instead."

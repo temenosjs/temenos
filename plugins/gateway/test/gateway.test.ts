@@ -156,6 +156,7 @@ describe('auth at the edge', () => {
       '/catalog/health',
       '/catalog/ready',
       '/catalog/metrics',
+      '/catalog/heap/snapshot',
       '/catalog/docs/json',
     ]) {
       const res = await s.gateway.request(path, {
