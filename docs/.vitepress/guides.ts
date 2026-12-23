@@ -124,6 +124,7 @@ export const GROUPS: { text: string; pages: string[] }[] = [
       'concepts-plugins',
       'concepts-context',
       'elysia-underneath',
+      'benchmarks',
     ],
   },
 ]

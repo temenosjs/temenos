@@ -1102,6 +1102,19 @@
         "@microsoft/api-extractor": "7.61.0",
       },
     },
+    "tools/benchmarks": {
+      "name": "temenos-benchmarks",
+      "version": "0.0.0",
+      "dependencies": {
+        "@temenosjs/drizzle": "workspace:*",
+        "@temenosjs/jwt": "workspace:*",
+        "@temenosjs/redis": "workspace:*",
+        "drizzle-orm": "^0.45.4",
+        "elysia": "^1.4",
+        "jose": "^6.2.19",
+        "temenos": "workspace:*",
+      },
+    },
     "tools/env-editor": {
       "name": "temenos-env-editor",
       "version": "0.0.0",
@@ -3348,6 +3361,8 @@
     "temenos": ["temenos@workspace:packages/temenos"],
 
     "temenos-api-report": ["temenos-api-report@workspace:tools/api-report"],
+
+    "temenos-benchmarks": ["temenos-benchmarks@workspace:tools/benchmarks"],
 
     "temenos-docs": ["temenos-docs@workspace:docs"],
 
