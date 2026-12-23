@@ -27,7 +27,10 @@ function pathOf(url: string): string {
  * Positions of the hidden parameters of a route (`/reset/:token` → `[2]`), or `null` when it has none.
  * Worked out once per route: most routes have none and log the path as it is.
  */
-export function hiddenPositions(route: string, isHidden: (name: string) => boolean): number[] | null {
+export function hiddenPositions(
+  route: string,
+  isHidden: (name: string) => boolean,
+): number[] | null {
   if (!route.includes(':')) return null
   const positions: number[] = []
   route.split('/').forEach((part, i) => {
