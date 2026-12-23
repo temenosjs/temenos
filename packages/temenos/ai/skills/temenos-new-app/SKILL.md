@@ -42,7 +42,7 @@ cp .env.example .env
 ```
 
 Flags: `--database postgres|none`, `--auth better-auth|jwt|none`, `--queue pg-boss|bullmq|none`,
-`--cache redis|none`, `--mail resend|none`, `--validation typebox|zod`, `--no-docs`, `--no-git`.
+`--cache redis|none`, `--mail resend|sendgrid|ses|postmark|mailgun|brevo|smtp|none`, `--validation typebox|zod`, `--no-docs`, `--no-git`.
 Better Auth and pg-boss need the database. `--json` returns `{ name, dir, answers, files, nextSteps }`.
 A flag you leave out takes its default; say which defaults you used.
 

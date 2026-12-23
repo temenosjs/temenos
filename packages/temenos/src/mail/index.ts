@@ -190,7 +190,7 @@ const QUEUED_RETRY = { attempts: 5, backoff: 'exponential', delay: 30 } as const
 export const MAIL_JOB = 'mail-send'
 
 /**
- * Sends email through the installed `Mail` provider (Resend, SES, SMTP). With no provider, outside
+ * Sends email through the installed `Mail` provider (Resend, SendGrid, Amazon SES, SMTP and others). With no provider, outside
  * production, the mail is printed to the log instead, so development needs no setup.
  *
  * @example

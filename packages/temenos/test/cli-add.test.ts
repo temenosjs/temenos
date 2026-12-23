@@ -404,6 +404,25 @@ describe('an app grown with tmn add compiles', () => {
   )
 
   it.each([
+    ['sendgrid', 'SENDGRID_API_KEY='],
+    ['ses', 'AWS_REGION=ap-south-1'],
+    ['postmark', 'POSTMARK_SERVER_TOKEN='],
+    ['mailgun', 'MAILGUN_DOMAIN=mg.example.com'],
+    ['brevo', 'BREVO_API_KEY='],
+  ])(
+    '%s: wired in, one Mail provider only',
+    async (name, line) => {
+      const dir = await bare()
+      expect(code(await add(dir, name))).toBeUndefined()
+      expect(await read(dir, 'src/app.ts')).toContain(`.use(${name}({ from: env.MAIL_FROM }))`)
+      expect(await read(dir, '.env.example')).toContain(line)
+      expect((await typecheck(dir)).text.trim()).toBe('')
+      expect(code(await add(dir, 'resend'))).toBe('CONFLICT')
+    },
+    60_000,
+  )
+
+  it.each([
     ['posthog', 'POSTHOG_PROJECT_TOKEN='],
     ['launchdarkly', 'LAUNCHDARKLY_SDK_KEY='],
   ])(

@@ -4,7 +4,7 @@ Your code talks to four ready-made service objects, never to a vendor:
 
 | Object | Does | Provider plugins (examples) |
 |---|---|---|
-| `mail` | `send({ to, subject, html or text or template, props })` | Resend, SES, SMTP |
+| `mail` | `send({ to, subject, html or text or template, props })` | Resend, SendGrid, Amazon SES, Postmark, Mailgun, Brevo, SMTP |
 | `sms` | `send({ to, template, variables })` | MSG91, Twilio |
 | `storage` | `put`, `get`, `delete`, `signedUrl`, `presignUpload` | local disk, S3-compatible |
 | `cache` | `get`, `set(key, value, { ttl })`, `delete`, `increment`, `wrap` | memory (default), Redis |

@@ -3703,6 +3703,19 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
   5. **The safeguards stay**: token, `Host` and `Origin` checks, secrets never sent. The page's files are behind the token too, and scripts still run only with the nonce.
 - **Rejected:** restyling the hand-written page (a second set of components to keep alike); a "reveal" button for stored secrets (they never leave the server).
 
+## ADR-169: More email providers: SendGrid, Amazon SES, Postmark, Mailgun and Brevo (2026-12-23)
+- Status: accepted. Asked by Akhil on 2026-12-23 ("add few more mail plugins like twilio sendGrid"); the other four were chosen here, with the standing approval of 2026-12-14. Additive: five packages on the `Mail` contract, which did not change.
+- **Context:** only Resend had a plugin. Everything else went through SMTP, which gives poorer errors, needs an open port 587 (blocked on several hosts) and, on AWS, a password in place of the role the app already runs as. The contract table in DESIGN.md has named SES since the start.
+- **Decisions:**
+  1. **HTTP with `fetch`, no SDK,** for SendGrid, Postmark, Mailgun and Brevo: one request each, as in `@temenosjs/resend`. **SES uses the AWS SDK** (`@aws-sdk/client-sesv2`, a peer like SQS's client), because finding credentials (roles, SSO, web identity) is the hard part and must not be rewritten.
+  2. **The options are what sending needs:** `from`, `replyTo`, and what a provider cannot work without (`region`, `messageStream`, `configurationSet`). Tracking, templates and tags stay in the provider's dashboard or wait for a request.
+  3. **One error shape:** `status`, `retryable`, and `code` where the provider has one. A lost connection or 30 s without an answer is an error with `retryable: true`, not a job that hangs.
+  4. **Idempotency is stated, not hidden.** Only Brevo takes a key (a UUID in the mail's `headers`, remembered 15 or 30 minutes; its documents give both). Its answer `duplicate_parameter` to a mail with a key means that an earlier try was taken, so it counts as sent. For the others the guide says that a retry after a lost answer can deliver twice.
+  5. **SES: a sender name outside ASCII is written as RFC 2047 words** by the plugin, since SES refuses it otherwise.
+  6. **`tmn new --mail` accepts all of them,** through the same code as `tmn add`.
+- **Verified:** `mailContract` for each; requests compared with the providers' current API documents; SES through the real AWS SDK against a server on a real port; generated apps type-check and pass their own test. **Not verified:** a real account at any of the five.
+- **Rejected:** one package with a `provider` option (every app would get all options and the AWS SDK); a shared helper package for the few repeated lines (one more package to version); incoming webhooks for bounces and complaints (a feature of its own across all providers).
+
 ## ADR-180: `tmn add better-auth` works on Prisma and MongoDB too (2026-12-23)
 - Status: accepted. Asked by Akhil on 2026-12-23 ("yes", to "Shall I make the command support both?"). No change to the public API. The number leaves room for work in progress.
 - **Context:** Better Auth worked on Prisma and MongoDB, but the command wrote Drizzle files only and refused other apps, so people followed a guide by hand.
