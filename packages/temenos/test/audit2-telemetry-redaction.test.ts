@@ -171,6 +171,25 @@ describe.skipIf(!reachable)('errors of a real Postgres server', () => {
     }
   })
 
+  it('text a function raises is left out whatever SQLSTATE the function gives it', async () => {
+    await sql.unsafe(`create or replace function a2t_raise(who text, state text) returns void language plpgsql as $$
+      begin raise exception 'member % owes a fine', who using errcode = state; end $$`)
+    try {
+      for (const state of ['22023', '23505', '42501', '40001', 'P0001']) {
+        const thrown = await sql`select a2t_raise(${PRIVATE}, ${state})`.then(
+          () => undefined,
+          (error: unknown) => error,
+        )
+        expect(thrown).toBeInstanceOf(Error)
+        const sent = everythingSent(thrown)
+        expect(sent).not.toContain(PRIVATE)
+        expect(sent).toContain(state)
+      }
+    } finally {
+      await sql.unsafe('drop function if exists a2t_raise(text, text)')
+    }
+  })
+
   it('messages that only name things are kept as they are', async () => {
     const missing = await sql`select * from a2t_no_such_table`.then(
       () => undefined,
@@ -588,6 +607,21 @@ describe('the password inside an address', () => {
     )
   })
 
+  it('a password that holds an @ is removed whole', () => {
+    expect(scrubSecrets('postgres://app:hun@ter2@db.internal/library')).toBe(
+      'postgres://app:[REDACTED]@db.internal/library',
+    )
+    expect(scrubSecrets('see http://localhost:3000/members and write to ann@example.com')).toBe(
+      'see http://localhost:3000/members and write to ann@example.com',
+    )
+  })
+
+  it('a very long field name that ends as a credential is still hidden', () => {
+    const name = `${'x'.repeat(300)}_password`
+    expect(redact({ [name]: 'hunter2' }, rules)).toEqual({ [name]: '[REDACTED]' })
+    expect(redact({ ['x'.repeat(300)]: 'Dune' }, rules)).toEqual({ ['x'.repeat(300)]: 'Dune' })
+  })
+
   it('a credential written as a header value is removed from text', () => {
     expect(scrubSecrets('sent Authorization: Bearer abcdefghijklmnopqrstuvwxyz.012345')).toBe(
       'sent Authorization: Bearer [REDACTED]',
@@ -598,6 +632,7 @@ describe('the password inside an address', () => {
   it('stays fast on a long text without an address', () => {
     const started = performance.now()
     scrubSecrets(`${'a://:'.repeat(200_000)}`)
+    scrubSecrets(`@${'a://:x'.repeat(200_000)}`)
     scrubSecrets(`://${'a'.repeat(1_000_000)}`)
     scrubSecrets(`${'Bearer '.repeat(100_000)}`)
     expect(performance.now() - started).toBeLessThan(500)

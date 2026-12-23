@@ -105,10 +105,11 @@ const WORD = /[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+/g
  * and `maxTokens` are not.
  */
 function builtinHidden(key: string): boolean {
-  if (key.length > 128) return false
-  const joined = normalise(key)
+  // a very long name is judged by its ending alone: splitting it into words is not worth the time
+  const joined = normalise(key.length > 128 ? key.slice(-128) : key)
   if (ALWAYS.has(joined)) return true
   for (const ending of ENDINGS) if (joined.endsWith(ending)) return true
+  if (key.length > 128) return false
   const words = key.match(WORD)
   if (!words) return false
   // a trailing number is not a word of its own: `password2`, `token_1`
@@ -163,8 +164,8 @@ const VALUE_TEXT: [marker: string, RegExp, string][] = [
   ['Bearer ', /\b(Bearer )[A-Za-z0-9._~+/=-]{16,}/g, `$1${REDACTED}`],
   ['Basic ', /\b(Basic )[A-Za-z0-9+/=]{16,}/g, `$1${REDACTED}`],
 ]
-/** The password of an address: `postgres://app:...@db/library`. */
-const ADDRESS_PASSWORD = /(:\/\/[^\s:/?#@]*):[^\s/?#@]+@/g
+/** The password of an address: `postgres://app:...@db/library`. It runs to the last `@` before the path. */
+const ADDRESS_PASSWORD = /(:\/\/[^\s:/?#@]*):[^\s/?#]+@/g
 /** Shorter than this, a string cannot hold any of the above (the shortest is `://u:p@h`). */
 const SHORTEST = 8
 
@@ -292,6 +293,13 @@ const NAMES_ONLY = new Set([
   '57',
   '58',
 ])
+/**
+ * Where Postgres says an error was raised: these are the statements of a function written in a
+ * procedural language (`RAISE`, `ASSERT`), which can carry any SQLSTATE the function chooses.
+ */
+const RAISED_ROUTINE = /^(?:exec_stmt_(?:raise|assert)|PLy_|plperl_|plv8_|pltcl_)/
+const RAISED_FILE = /^pl[a-z0-9_]*\.(?:c|cc|cpp)$/
+
 /** Classes whose messages are the database's own wording with the value in quotes. */
 const QUOTES_VALUES = new Set(['21', '22', '23', '44', 'HY', 'XX'])
 /** A quoted run right after one of these words is the name of a thing, not a value. */
@@ -374,8 +382,16 @@ function safeErrorMessage(error: Error): string {
   }
   const state = database.state
   const family = state?.slice(0, 2)
-  if (database.kind === 'postgres' && family && NAMES_ONLY.has(family)) return scrubSecrets(message)
-  if (database.kind === 'mysql' ? state === '45000' : !family || !QUOTES_VALUES.has(family)) {
+  const raised =
+    database.kind === 'postgres' &&
+    ((typeof fields.routine === 'string' && RAISED_ROUTINE.test(fields.routine)) ||
+      (typeof fields.file === 'string' && RAISED_FILE.test(fields.file)))
+  if (!raised && database.kind === 'postgres' && family && NAMES_ONLY.has(family))
+    return scrubSecrets(message)
+  if (
+    raised ||
+    (database.kind === 'mysql' ? state === '45000' : !family || !QUOTES_VALUES.has(family))
+  ) {
     // raised by the application's own SQL (`RAISE`, `SIGNAL`), or a class not known here
     return `Database error ${state ?? ''}: the text raised in the database is not logged, because it can hold row values${namesOf(fields)}`
   }
