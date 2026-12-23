@@ -70,7 +70,7 @@ export type SystemClient<Services extends Record<string, AnyElysia>> = Treaty.Cr
 
 // Warnings were encountered during analysis:
 //
-// dist/elysia/system-client.d.ts:27:5 - (ae-forgotten-export) The symbol "PublicRoutes" needs to be exported by the entry point index.d.ts
+// dist/elysia/system-client.d.ts:32:5 - (ae-forgotten-export) The symbol "PublicRoutes" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

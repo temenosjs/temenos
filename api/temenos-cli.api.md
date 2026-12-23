@@ -111,6 +111,7 @@ export interface FlagSpec {
 // @public
 export interface ProjectConfig {
     app?: string;
+    clients?: readonly string[];
     database?: string;
     entry?: string;
     srcDir?: string;
@@ -130,6 +131,7 @@ export interface Prompter {
 export interface ResolvedProjectConfig {
     // (undocumented)
     readonly app: string;
+    readonly clients: readonly string[];
     readonly database: string;
     // (undocumented)
     readonly entry: string;
