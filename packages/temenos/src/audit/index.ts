@@ -151,9 +151,19 @@ function assertDate(date: Date, where: string): Date {
   return date
 }
 
-/** The tenant part of a filter: one tenant, no tenant (`null`), or every tenant (left out). */
-const tenantFilter = (allTenants: boolean | undefined) =>
-  allTenants ? {} : { tenantId: currentTenant() }
+/**
+ * The tenant part of a filter: one tenant, no tenant (`null`), or every tenant (left out). Only the
+ * boolean `true` asks for every tenant: a string from a query (`'false'`, `'1'`) never does.
+ */
+function tenantFilter(allTenants: unknown, where: string): { tenantId?: string | null } {
+  if (allTenants === true) return {}
+  if (allTenants !== undefined && allTenants !== false) {
+    throw new TemenosConfigError(
+      `${where}: \`allTenants\` must be the boolean true or false, got ${typeof allTenants}. It switches the tenant filter off, so set it in your own code and never pass a client's value on.`,
+    )
+  }
+  return { tenantId: currentTenant() }
+}
 
 /**
  * The audit log: who did what, to what, when and from where. Needs a table for it:
@@ -246,7 +256,7 @@ export const audit = {
       }
     }
     const filter: AuditFilter = {
-      ...tenantFilter(query.allTenants),
+      ...tenantFilter(query.allTenants, 'audit.list()'),
       ...(query.target
         ? {
             targetType: query.target.type,
@@ -279,6 +289,6 @@ export const audit = {
     const before = assertDate(date, 'The date given to audit.deleteBefore()')
     const { store, tx } = storeFor('deleteBefore')
     markWrite()
-    return store.deleteBefore(tx, before, tenantFilter(options.allTenants))
+    return store.deleteBefore(tx, before, tenantFilter(options.allTenants, 'audit.deleteBefore()'))
   },
 }

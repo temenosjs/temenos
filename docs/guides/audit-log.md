@@ -223,7 +223,7 @@ A value your own custom column type encrypts is not recognised: name it in `hide
 
 With [`createApp({ tenant })`](./multi-tenancy.md) each entry carries its tenant, and `audit.list()` returns only the
 current tenant's entries, so a customer's admin page can use it as it is. With no tenant in the request it
-returns entries that have none. An operator's screen across customers passes `allTenants: true`.
+returns entries that have none. An operator's screen across customers passes `allTenants: true`. Only the boolean `true` does that: any other value that is not `false` (the string `'false'` of a query string handed on whole, for example) is refused, so set it in your own code and never from a client's input.
 
 Your own queries on the table are not filtered: add the tenant yourself.
 
