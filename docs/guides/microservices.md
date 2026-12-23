@@ -130,7 +130,9 @@ The service that gets the call checks the signature, the time (a token lives 60 
 the token is for it. A call with a token that fails any check is refused with
 `401 INVALID_SERVICE_TOKEN`. A valid token's user becomes the request's `user`, on every route,
 as if they had logged in to this service. `callerService()` from `temenos/services` names the
-calling service.
+calling service. Every service of a system signs with the same `SERVICE_SECRET`, so that name is
+what the caller says it is: good for logs and for routing, not a wall between services you do not
+trust equally. Put those in separate systems with separate secrets.
 
 ## Security across services
 

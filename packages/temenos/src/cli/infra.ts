@@ -189,6 +189,9 @@ export function composeFiles(workspace: Workspace, services: readonly InfraServi
     'x-service: &service',
     '  restart: unless-stopped',
     '  stop_grace_period: 30s',
+    // what the Kubernetes output does too: a service needs no Linux capability and never gains one
+    '  cap_drop: [ALL]',
+    '  security_opt: ["no-new-privileges:true"]',
     '',
     'services:',
   ]
