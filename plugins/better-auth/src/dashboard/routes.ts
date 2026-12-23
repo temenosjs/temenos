@@ -295,7 +295,8 @@ export function dashboardRoutes({ auth, authPrefix, options, logger }: Dashboard
         await recordChange(
           context,
           {
-            action: (Object.hasOwn(REMOVED, kind) ? REMOVED[kind] : undefined) ?? 'user.data_removed',
+            action:
+              (Object.hasOwn(REMOVED, kind) ? REMOVED[kind] : undefined) ?? 'user.data_removed',
             operatorId: operator.id,
             userId,
             meta,

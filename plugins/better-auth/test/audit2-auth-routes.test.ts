@@ -56,7 +56,8 @@ async function installedRoutes(): Promise<Map<string, Set<string>>> {
   const found = new Map<string, Set<string>>()
   for await (const file of new Glob('**/*.mjs').scan(root)) {
     const source = await Bun.file(join(root, file)).text()
-    const endpoint = /createAuthEndpoint\(\s*"([^"]+)",\s*\{[\s\S]{0,400}?method:\s*(\[[^\]]*\]|"[A-Z]+")/g
+    const endpoint =
+      /createAuthEndpoint\(\s*"([^"]+)",\s*\{[\s\S]{0,400}?method:\s*(\[[^\]]*\]|"[A-Z]+")/g
     for (const [, path, methods] of source.matchAll(endpoint)) {
       const list = found.get(path as string) ?? new Set<string>()
       for (const [method] of (methods as string).matchAll(/[A-Z]+/g)) list.add(method)

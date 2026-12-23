@@ -19,7 +19,10 @@ const library = () =>
       routes('/me')
         .get('/', ({ user }) => user)
         .post('/change', ({ user }) => {
-          const mine = user as unknown as { roles: string[]; club: { plan: string; tags: string[] } }
+          const mine = user as unknown as {
+            roles: string[]
+            club: { plan: string; tags: string[] }
+          }
           mine.roles.push('admin')
           mine.club.plan = 'gold'
           mine.club.tags.push('x')
@@ -29,7 +32,10 @@ const library = () =>
 
 const call = (app: ReturnType<typeof library>, token: string, method = 'GET') =>
   app.handle(
-    new Request(`http://localhost/me/${method === 'POST' ? 'change' : ''}`, { method, headers: { authorization: `Bearer ${token}` } }),
+    new Request(`http://localhost/me/${method === 'POST' ? 'change' : ''}`, {
+      method,
+      headers: { authorization: `Bearer ${token}` },
+    }),
   )
 
 describe('a token must expire', () => {
@@ -39,10 +45,10 @@ describe('a token must expire', () => {
     expect((await call(app, rawToken(`{"sub":"member-1","exp":${later}}`))).status).toBe(200)
     for (const exp of ['1e400', '-1e400', '"tomorrow"', 'null', '[1]', 'true'])
       for (let i = 0; i < 2; i++)
-        expect([exp, (await call(app, rawToken(`{"sub":"member-1","exp":${exp}}`))).status]).toEqual([
+        expect([
           exp,
-          401,
-        ])
+          (await call(app, rawToken(`{"sub":"member-1","exp":${exp}}`))).status,
+        ]).toEqual([exp, 401])
   })
 })
 
@@ -65,7 +71,10 @@ describe('the claims a request gets are its own, all the way down', () => {
 
   it('the first request of a token cannot change what is remembered either', async () => {
     const app = library()
-    const token = await sign({ sub: 'member-2', roles: ['reader'], club: { plan: 'free', tags: [] } }, { secret: SECRET })
+    const token = await sign(
+      { sub: 'member-2', roles: ['reader'], club: { plan: 'free', tags: [] } },
+      { secret: SECRET },
+    )
     await call(app, token, 'POST')
     const after = (await (await call(app, token)).json()) as Record<string, unknown>
     expect(after).toMatchObject({ roles: ['reader'], club: { plan: 'free', tags: [] } })
@@ -79,7 +88,9 @@ describe('jwt({ jwks }) without an audience', () => {
       name: 'capture',
       setup: ({ onLog }) => onLog((line) => lines.push(line)),
     })
-    const app = createApp({ logger: { level: 'silent' } }).use(capture()).use(jwt(options))
+    const app = createApp({ logger: { level: 'silent' } })
+      .use(capture())
+      .use(jwt(options))
     setLogLevel(app, 'warn')
     // the first request waits for the plugins to start
     await app.handle(new Request('http://localhost/'))

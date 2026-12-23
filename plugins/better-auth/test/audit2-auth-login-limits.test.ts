@@ -43,7 +43,10 @@ const post = (
   app.handle(
     new Request(`http://localhost/api/auth${path}`, {
       method: 'POST',
-      headers: { 'content-type': type, 'x-forwarded-for': `10.1.${++address >> 8}.${address & 255}` },
+      headers: {
+        'content-type': type,
+        'x-forwarded-for': `10.1.${++address >> 8}.${address & 255}`,
+      },
       body,
     }),
   )
@@ -62,7 +65,8 @@ describe('the account budget of betterAuth()', () => {
     const form = 'email=ann%40example.com&password=wrong-password'
     const type = 'application/x-www-form-urlencoded'
     const codes = []
-    for (let i = 0; i < 3; i++) codes.push((await post(made.app, '/sign-in/email', form, type)).status)
+    for (let i = 0; i < 3; i++)
+      codes.push((await post(made.app, '/sign-in/email', form, type)).status)
     expect(codes.slice(0, 2)).not.toContain(429)
     expect(codes[2]).toBe(429)
   })
@@ -70,7 +74,11 @@ describe('the account budget of betterAuth()', () => {
   it('counts a form and a JSON sign-in for one account together', async () => {
     const type = 'application/x-www-form-urlencoded'
     await post(made.app, '/sign-in/email', 'email=kim%40example.com&password=wrong-password', type)
-    await post(made.app, '/sign-in/email', JSON.stringify({ email: 'kim@example.com', password: 'x' }))
+    await post(
+      made.app,
+      '/sign-in/email',
+      JSON.stringify({ email: 'kim@example.com', password: 'x' }),
+    )
     const third = await post(
       made.app,
       '/sign-in/email',
@@ -88,7 +96,11 @@ describe('the account budget of betterAuth()', () => {
           await post(
             made.app,
             '/sign-in/username',
-            JSON.stringify({ username: 'raj', password: 'wrong-password', email: `other${i}@x.io` }),
+            JSON.stringify({
+              username: 'raj',
+              password: 'wrong-password',
+              email: `other${i}@x.io`,
+            }),
           )
         ).status,
       )

@@ -106,8 +106,9 @@ export interface AuthRateLimit {
   /** Requests from one address. Default `{ max: 10, per: '1m' }`. */
   perAddress?: AuthBudget
   /**
-   * Requests for one account (the `email`, `username` or `phoneNumber` in the body), from any
-   * address. Default `{ max: 5, per: '10m' }`.
+   * Requests for one account, from any address: the `email`, `username` or `phoneNumber` Better
+   * Auth reads on that route, from a JSON or a form body. Requests to such a route whose account
+   * cannot be read share one budget per route. Default `{ max: 5, per: '10m' }`.
    */
   perAccount?: AuthBudget
 }
@@ -262,6 +263,29 @@ export const accountOf =
     return null
   }
 
+const LOCAL_ADDRESS = /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?=[:/]|$)/i
+
+/**
+ * Says at start, in production, when Better Auth was given a development address. The app still
+ * starts: an API used only by scripts works with it, and nothing else would show the mistake.
+ */
+function checkBaseUrl(auth: BetterAuthInstance, logger: Logger): void {
+  if (process.env.NODE_ENV !== 'production') return
+  const configured = (auth.options as { baseURL?: unknown } | undefined)?.baseURL
+  const url = typeof configured === 'string' ? configured : process.env.BETTER_AUTH_URL
+  if (typeof url !== 'string' || !/^http:/i.test(url)) return
+  const fix =
+    'Set BETTER_AUTH_URL (the baseURL of the Better Auth instance) to the public https address of the app, such as https://library.example.com.'
+  if (LOCAL_ADDRESS.test(url))
+    logger.error(
+      `Better Auth's address is '${url}' in production. Session cookies are sent without Secure, the links in reset and verification mails point at that address, and browsers on the real site are refused with INVALID_ORIGIN. ${fix}`,
+    )
+  else
+    logger.warn(
+      `Better Auth's address '${url}' is plain http in production, so session cookies are sent without Secure. ${fix}`,
+    )
+}
+
 /**
  * Serves Better Auth and makes its session the app's logged-in `user`.
  *
@@ -376,6 +400,7 @@ export function betterAuth(
     openapi: (resolved) => authReference(auth, resolved.prefix),
     setup: ({ provide, logger: pluginLogger }) => {
       logger = pluginLogger
+      checkBaseUrl(auth, pluginLogger)
       provide(Auth, {
         async getSession(request) {
           const found = await auth.api.getSession({ headers: request.headers })

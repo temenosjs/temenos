@@ -47,11 +47,19 @@ describe('a key that cannot be told to be valid', () => {
 
   it('still takes a date, a number of milliseconds and a readable date string', async () => {
     const later = Date.now() + 60_000
-    for (const expiresAt of [later, new Date(later), new Date(later).toISOString(), null, undefined])
-      expect(await who({ 'x-api-key': issue({ user: { id: 'robot' }, expiresAt: expiresAt as never }) })).toBe(
-        'robot',
-      )
-    expect(await who({ 'x-api-key': issue({ user: { id: 'robot' }, expiresAt: Date.now() - 1 }) })).toBe(401)
+    for (const expiresAt of [
+      later,
+      new Date(later),
+      new Date(later).toISOString(),
+      null,
+      undefined,
+    ])
+      expect(
+        await who({ 'x-api-key': issue({ user: { id: 'robot' }, expiresAt: expiresAt as never }) }),
+      ).toBe('robot')
+    expect(
+      await who({ 'x-api-key': issue({ user: { id: 'robot' }, expiresAt: Date.now() - 1 }) }),
+    ).toBe(401)
   })
 })
 
@@ -63,7 +71,9 @@ describe('X-API-Key beside another credential', () => {
   it('answers any X-API-Key alone, also beside a bearer token of another provider', async () => {
     const key = issue({ user: { id: 'robot' } })
     expect(await who({ authorization: 'Bearer member-token', 'x-api-key': key })).toBe('robot')
-    expect(await who({ authorization: 'Bearer member-token', 'x-api-key': 'tmn_unknown' })).toBe(401)
+    expect(await who({ authorization: 'Bearer member-token', 'x-api-key': 'tmn_unknown' })).toBe(
+      401,
+    )
     expect(await who({ authorization: 'Bearer member-token', 'x-api-key': 'anything' })).toBe(401)
   })
 

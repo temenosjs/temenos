@@ -573,6 +573,62 @@ async function proxyCheck(root: string, srcDir: string, trustProxy?: number): Pr
   }
 }
 
+const LOCAL_ADDRESS = /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?=[:/]|$)/i
+
+/**
+ * Better Auth builds its cookies and the links in its mails from `BETTER_AUTH_URL`. Left at the
+ * development default in production, the session cookie is sent without `Secure` and reset links
+ * point at localhost, with nothing failing at start. Only for an app that has `@temenosjs/better-auth`
+ * and reads the variable; the deployment files are searched for the value they give it.
+ */
+export async function authUrlCheck(root: string, srcDir: string): Promise<Check | undefined> {
+  if (!(await installedPlugins(root))['@temenosjs/better-auth']) return undefined
+  const sources = await readSources(srcDir)
+  const code = await Promise.all(sources.map((s) => readFile(s.file, 'utf8').catch(() => '')))
+  if (!code.some((text) => /BETTER_AUTH_URL/.test(text))) return undefined
+  const id = 'auth-url'
+  const breaks =
+    'session cookies are sent without Secure and the links in reset and verification mails point at that address. Set BETTER_AUTH_URL to the public https address of the app, such as https://library.example.com'
+  const weak = (url: string) => LOCAL_ADDRESS.test(url) || /^http:/i.test(url)
+  const own = process.env.BETTER_AUTH_URL
+  if (process.env.NODE_ENV === 'production' && (!own || weak(own)))
+    return {
+      id,
+      status: 'warn',
+      message: `NODE_ENV is production and BETTER_AUTH_URL is ${own ? `'${own}'` : 'not set (so http://localhost:3000)'}: ${breaks}`,
+    }
+  const deploy = DEPLOY_FILES.filter((f) => existsSync(join(root, f)))
+  if (deploy.length === 0)
+    return {
+      id,
+      status: 'ok',
+      message:
+        'BETTER_AUTH_URL is the address people use; set it to the public https address when you deploy',
+    }
+  const texts = (await Promise.all(deploy.map((f) => textsUnder(join(root, f))))).flat()
+  const given = texts.flatMap((text) =>
+    [
+      ...text.matchAll(
+        /BETTER_AUTH_URL["']?(?:\s*[:=]\s*|\s*\n\s*value:\s*)["']?(https?:\/\/[^\s"']+)/g,
+      ),
+    ].map((match) => match[1] as string),
+  )
+  const local = given.find(weak)
+  if (local)
+    return {
+      id,
+      status: 'warn',
+      message: `the deployment (${deploy.join(', ')}) sets BETTER_AUTH_URL to '${local}': in production ${breaks}`,
+    }
+  if (!texts.some((text) => /BETTER_AUTH_URL/.test(text)))
+    return {
+      id,
+      status: 'warn',
+      message: `the deployment (${deploy.join(', ')}) does not set BETTER_AUTH_URL, so it stays http://localhost:3000: in production ${breaks}`,
+    }
+  return { id, status: 'ok', message: 'the deployment sets BETTER_AUTH_URL' }
+}
+
 /**
  * Rate limits, idempotency keys and the cache live in the process's memory unless a shared cache
  * (Redis) is installed, so each instance of a scaled-out app would keep its own. With the app
@@ -926,6 +982,8 @@ export const doctorCommand: Command = {
     checks.push(await databaseCheck(project.root, project.srcDir, project.database, providers))
     checks.push(await sharedStateCheck(project.root, providers))
     checks.push(await proxyCheck(project.root, project.srcDir, trustProxy))
+    const authUrl = await authUrlCheck(project.root, project.srcDir)
+    if (authUrl) checks.push(authUrl)
     checks.push(await providersCheck(project.root, project.srcDir, providers))
     checks.push(
       await migrationCheck(

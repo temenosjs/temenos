@@ -128,10 +128,12 @@ describe('the rank rule of the user dashboard', () => {
       (await api(sam.cookie, `/users/${raj.id}/actions/reset-two-factor`, 'POST', {})).status,
     ).toBe(200)
     const [account] = await accountsOf(raj.id)
-    expect((await api(sam.cookie, `/users/${raj.id}/accounts/${account?.id}`, 'DELETE')).status).toBe(
+    expect(
+      (await api(sam.cookie, `/users/${raj.id}/accounts/${account?.id}`, 'DELETE')).status,
+    ).toBe(200)
+    expect((await api(sam.cookie, `/users/${kim.id}/actions/sign-out`, 'POST', {})).status).toBe(
       200,
     )
-    expect((await api(sam.cookie, `/users/${kim.id}/actions/sign-out`, 'POST', {})).status).toBe(200)
     expect((await api(sam.cookie, `/users/${sam.id}`, 'PATCH', { name: 'Sam B' })).status).toBe(200)
   })
 

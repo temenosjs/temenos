@@ -36,7 +36,11 @@ const build = (options: { baseUrl?: string; redirectTo?: string } = {}) =>
           google({
             clientId: 'gid',
             clientSecret: 'gsecret',
-            endpoints: { authorize: at('/authorize'), token: at('/token'), userinfo: at('/userinfo') },
+            endpoints: {
+              authorize: at('/authorize'),
+              token: at('/token'),
+              userinfo: at('/userinfo'),
+            },
           }),
         ],
         onLogin: (profile) => ({ id: `m-${profile.id}` }),
@@ -81,7 +85,9 @@ describe('where a sign-in lands', () => {
         302,
         landed,
       ])
-      expect(callback.headers.getSetCookie().some((c) => c.startsWith('temenos_session='))).toBe(true)
+      expect(callback.headers.getSetCookie().some((c) => c.startsWith('temenos_session='))).toBe(
+        true,
+      )
     }
   })
 
@@ -120,7 +126,11 @@ describe("the app's own address in production", () => {
     )
     expect(login.headers.getSetCookie()[0]).toContain('; Secure')
     delete process.env.APP_URL
-    const viaOption = await signIn(build({ baseUrl: 'https://books.example' }), '/', 'other.example')
+    const viaOption = await signIn(
+      build({ baseUrl: 'https://books.example' }),
+      '/',
+      'other.example',
+    )
     expect(viaOption.target.searchParams.get('redirect_uri')).toBe(
       'https://books.example/auth/google/callback',
     )

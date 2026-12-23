@@ -15,7 +15,9 @@ monitor, and you when memory grows. They need no login, are not rate limited, an
 
 Each is `false` (turn it off), or `{ path, token }`. A token means callers must send
 `Authorization: Bearer <token>`; `/metrics` takes it from `METRICS_TOKEN` when you do not pass one.
-The token must be at least 8 characters. In production, `/metrics` with no token logs a warning.
+The token must be at least 8 characters, also when it comes from `METRICS_TOKEN`: the app does not
+start with a shorter one. Use a long random value (`openssl rand -hex 32`). In production, `/metrics`
+with no token logs a warning.
 
 ## `/health` and `/ready`
 

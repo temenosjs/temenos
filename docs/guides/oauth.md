@@ -114,8 +114,9 @@ domains have nothing in common, serve the API through the frontend's domain (a p
 ## In production
 
 - **Set `APP_URL`** (or `baseUrl`) to the public address, `https://library.example`. The callback
-  address is made from it, and an `https` address is what marks the cookie `Secure`. Without it the
-  app uses the address of the request, which behind a proxy is often `http` and an internal name.
+  address is made from it, and an `https` address is what marks the cookie `Secure`. In production
+  one of them is required: the app does not start without it. While developing, the address of the
+  request is used when neither is set.
 - **Register the production callback** with both providers:
   `https://library.example/auth/google/callback` and `…/auth/github/callback`. Google and GitHub both
   accept several, but a separate client for each environment keeps the secrets apart.
@@ -180,7 +181,7 @@ To run the whole trip against a stand-in server, point `endpoints` of `google()`
 |---|---|---|
 | `providers` | `google()`, `github()` or your own | required |
 | `onLogin(profile)` | Returns your user, or `null` to refuse | required |
-| `baseUrl` | The app's public address | `APP_URL`, else the request's |
+| `baseUrl` | The app's public address | `APP_URL`; outside production, else the request's |
 | `prefix` | Where the routes are | `'/auth'` |
 | `redirectTo` | Where people land after signing in | `'/'` |
 | `sessionTtl` | How long a sign-in lasts, in seconds | 7 days |
