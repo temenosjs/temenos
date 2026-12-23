@@ -86,17 +86,74 @@ const messageOf = (schema: TSchema, value: unknown): string =>
     .map((e) => `${e.path.replace(/^\//, '').replaceAll('/', '.') || 'props'}: ${e.message}`)
     .join('; ')
 
+const hasControl = (text: string): boolean => {
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i)
+    if (code < 32 || code === 127) return true
+  }
+  return false
+}
+
+/** `local@domain` with none of the characters that start another address or a comment. */
+const ADDRESS = /^[^\s@<>,;:"()[\]\\]+@[^\s@<>,;:"()[\]\\]+$/
+/** A display name as written (`Asha Rao`), or in quotes when it has a comma (`"Rao, Asha"`). */
+const NAME_PLAIN = /^[^<>,;:"@()[\]\\]*$/
+const NAME_QUOTED = /^"[^"\\@<>]*"$/
+
+/**
+ * Checks that `value` is exactly one email address, with or without a display name
+ * (`asha@example.com`, `Asha <asha@example.com>`): never a list, and nothing a mail server could
+ * read as a second recipient or another header.
+ */
+function oneAddress(value: unknown, field: 'to' | 'from' | 'replyTo'): string {
+  const refuse = () =>
+    new TemenosConfigError(
+      `mail: \`${field}\` must be one email address${field === 'to' ? ' per entry' : ''}, such as 'asha@example.com' or 'Asha <asha@example.com>'${field === 'to' ? '. To send to several people, pass an array of addresses' : ''}. Check the value before sending when it comes from a form.`,
+    )
+  if (typeof value !== 'string' || value.length > 998 || hasControl(value)) throw refuse()
+  const text = value.trim()
+  const named = /^(.*)<([^<>]*)>$/.exec(text)
+  if (!named) {
+    if (!ADDRESS.test(text)) throw refuse()
+    return value
+  }
+  const name = (named[1] as string).trim()
+  if (!ADDRESS.test(named[2] as string)) throw refuse()
+  if (!NAME_PLAIN.test(name) && !NAME_QUOTED.test(name)) throw refuse()
+  return value
+}
+
+/** The recipients as given, each checked to be one address. */
+function recipients(to: unknown): string | readonly string[] {
+  if (typeof to === 'string') return oneAddress(to, 'to')
+  if (!Array.isArray(to) || to.length === 0) {
+    throw new TemenosConfigError(
+      'mail: `to` needs at least one email address: a string, or an array of them.',
+    )
+  }
+  return to.map((entry) => oneAddress(entry, 'to'))
+}
+
+function oneLine(subject: unknown): string {
+  if (typeof subject !== 'string' || hasControl(subject)) {
+    throw new TemenosConfigError(
+      'mail: the subject must be one line of text, with no line breaks or control characters. Remove them from values you put in it (a name typed in a form).',
+    )
+  }
+  return subject
+}
+
 /** Turns a message into what a provider receives: templates rendered, subject known. */
 export async function prepare(message: PlainMail | TemplateMail): Promise<ProviderMessage> {
   const address = {
-    to: message.to,
-    ...(message.from && { from: message.from }),
-    ...(message.replyTo && { replyTo: message.replyTo }),
+    to: recipients(message.to),
+    ...(message.from && { from: oneAddress(message.from, 'from') }),
+    ...(message.replyTo && { replyTo: oneAddress(message.replyTo, 'replyTo') }),
   }
   if (!('template' in message)) {
     return {
       ...address,
-      subject: message.subject,
+      subject: oneLine(message.subject),
       ...(message.html && { html: message.html }),
       ...(message.text && { text: message.text }),
     }
@@ -104,7 +161,7 @@ export async function prepare(message: PlainMail | TemplateMail): Promise<Provid
   const rendered = await renderMail(message.template, message.props as Record<string, unknown>)
   return {
     ...address,
-    subject: message.subject ?? rendered.subject,
+    subject: oneLine(message.subject ?? rendered.subject),
     html: rendered.html,
     ...(rendered.text && { text: rendered.text }),
     template: message.template.name,

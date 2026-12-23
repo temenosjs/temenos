@@ -69,6 +69,13 @@ version, which is otherwise made from the component. The provider only ever rece
 
 Without a template give `subject` and `html` or `text`. Both accept `from` and `replyTo`.
 
+`to` is one address, or an array of addresses for several people. Each entry (and `from` and
+`replyTo`) is exactly one address, with or without a name: `asha@example.com` or
+`Asha <asha@example.com>`. A string that holds a list (`a@x.com, b@y.com`), a line break or
+anything else a mail server could read as a second recipient is refused with an error before
+anything is sent, and so is a subject with a line break. So an address typed into a form cannot
+turn one mail into several; still validate it (`t.String({ format: 'email' })`).
+
 ## Providers
 
 One command adds the plugin, its `.use()` and its env variables: `tmn add sendgrid`, or
