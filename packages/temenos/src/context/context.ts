@@ -153,6 +153,11 @@ export function runWithContext<T>(init: ContextInit, fn: () => T): T {
   return storage.run(new OwnContext(init), fn)
 }
 
+/** Runs `fn` in a context that exists already: code that answers for a request from outside its chain. */
+export function inContext<T>(ctx: RequestContext, fn: () => T): T {
+  return storage.run(ctx, fn)
+}
+
 /**
  * Starts a context for the rest of the current async execution. Used by the request hook so the
  * handler chain does not have to be wrapped.

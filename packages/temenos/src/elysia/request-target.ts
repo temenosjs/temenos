@@ -9,6 +9,8 @@ type Internals = {
     serve?: { tls?: unknown }
   }
   listen: (options: unknown, callback?: unknown) => unknown
+  handle: (request: Request) => Promise<Response>
+  server?: unknown
 }
 
 /** Elysia 1.4 looks for the path from this position of `request.url`: its two settings. */
@@ -50,7 +52,8 @@ export function pathStart(url: string, offset: number): number {
  *
  * - The setting follows the listener. Plain HTTP uses 7, the first character of the host, which is
  *   right for every host. A listener with TLS uses 11, which is right for a host of three
- *   characters or more (`https://` is one character longer, and 7 would be inside it).
+ *   characters or more (`https://` is one character longer, and 7 would be inside it). Without a
+ *   listener, `app.handle()` follows the scheme of each request the same way.
  * - The first hook of every request compares the router's start of path with the true one, and
  *   answers 400 before any routing when they differ or when the address has no scheme and host
  *   (no `Host` header, an empty one, or one the server does not accept).
@@ -74,14 +77,28 @@ export function consistentTarget<const App extends AnyElysia>(app: App, config: 
   app.onRequest(onRequest as never)
   markSync(app, 'request', onRequest)
 
+  const expectTls = (tls: boolean): boolean => {
+    if ((elysia.config.handler?.standardHostname ?? true) === tls) return false
+    elysia.config.handler = { ...elysia.config.handler, standardHostname: tls }
+    return true
+  }
+
   // Elysia builds its request function when the app starts to listen, reading the setting then
   const listen = elysia.listen
   elysia.listen = function (this: unknown, options, callback) {
-    elysia.config.handler = {
-      ...elysia.config.handler,
-      standardHostname: hasTls(options) || Boolean(elysia.config.serve?.tls),
-    }
+    expectTls(hasTls(options) || Boolean(elysia.config.serve?.tls))
     return listen.call(this, options, callback)
+  }
+
+  // `app.handle(request)` without a listener (tests): the setting follows the address of the
+  // request. Elysia builds its request function on first use and keeps it as the app's own `fetch`;
+  // when the scheme changes it is dropped, so the next use builds it for the new setting.
+  const handle = elysia.handle
+  elysia.handle = function (this: unknown, request) {
+    if (!elysia.server && expectTls(request.url.startsWith(HTTPS))) {
+      delete (elysia as { fetch?: unknown }).fetch
+    }
+    return handle.call(this, request)
   }
   return app
 }

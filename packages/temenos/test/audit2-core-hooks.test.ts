@@ -23,7 +23,7 @@ function library() {
     })
     .get('/resolve', () => 'MEMBERS', {
       resolve: ({ query }: Query) => (query.key === 'k' ? {} : check(false).then(() => ({}))),
-    })
+    } as never)
     .get('/before', () => 'MEMBERS', {
       beforeHandle: ({ query }: Query) => (query.key === 'k' ? undefined : check(false)),
     })
@@ -122,7 +122,7 @@ describe('a hook that returns a promise without being async', () => {
           Object.assign(set.headers, { 'x-shelf': '1' })
         },
         transform: () => ({ shelf: 1 }),
-      }),
+      } as never),
     )
     const route = (
       plain as unknown as {

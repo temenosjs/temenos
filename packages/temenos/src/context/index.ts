@@ -12,6 +12,7 @@ export {
   enterContext,
   getContext,
   hasWritten,
+  inContext,
   isCancelled,
   markWrite,
   noteClientAddress,

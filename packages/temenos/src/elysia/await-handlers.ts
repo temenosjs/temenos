@@ -199,27 +199,34 @@ export function lastResort<const App extends AnyElysia>(app: App, config: AppCon
   const elysia = app as unknown as { config: { serve?: Record<string, unknown> } }
   elysia.config.serve ??= {}
   if (elysia.config.serve.error !== undefined) return app
-  elysia.config.serve.error = (error: unknown) => {
-    const known = error instanceof HttpException && error.status < 500 ? error : undefined
-    const status = known?.status ?? 500
-    if (!known) reportError(error, 500)
-    const requestId = getContext()?.requestId
-    return Response.json(
-      {
-        statusCode: status,
-        error: REASON_PHRASES[status] ?? 'Error',
-        message: known?.message ?? 'Internal server error',
-        code: known?.code ?? 'INTERNAL_SERVER_ERROR',
-        ...(requestId !== undefined && { requestId }),
-      },
-      {
-        status,
-        headers: {
-          ...config.security.headers,
-          ...(requestId !== undefined && { 'x-request-id': requestId }),
-        },
-      },
-    )
-  }
+  elysia.config.serve.error = (error: unknown) =>
+    lastResortResponse(error, config.security.headers, getContext()?.requestId)
   return app
+}
+
+/**
+ * The answer of the last resort: the standard error body for `error`, with `headers` (the security
+ * and CORS headers of the request when they are known) and the request id.
+ */
+export function lastResortResponse(
+  error: unknown,
+  headers: Record<string, string>,
+  requestId: string | undefined,
+): Response {
+  const known = error instanceof HttpException && error.status < 500 ? error : undefined
+  const status = known?.status ?? 500
+  if (!known) reportError(error, 500)
+  return Response.json(
+    {
+      statusCode: status,
+      error: REASON_PHRASES[status] ?? 'Error',
+      message: known?.message ?? 'Internal server error',
+      code: known?.code ?? 'INTERNAL_SERVER_ERROR',
+      ...(requestId !== undefined && { requestId }),
+    },
+    {
+      status,
+      headers: { ...headers, ...(requestId !== undefined && { 'x-request-id': requestId }) },
+    },
+  )
 }

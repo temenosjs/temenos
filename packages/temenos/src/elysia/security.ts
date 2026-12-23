@@ -21,6 +21,53 @@ function originOfReferer(referer: string | null): string | undefined {
   }
 }
 
+/** The last name in a forwarding header: the one the nearest proxy wrote. */
+const lastOf = (value: string | null): string | undefined => value?.split(',').pop()?.trim()
+
+/**
+ * True when `origin` (of the page that sent the request) is this site's own.
+ *
+ * The host must be the one asked for: `Host`, or `X-Forwarded-Host` when a proxy or a site's
+ * `apiProxy()` answers for the app (ADR-181). A page of another site cannot add that header without
+ * a preflight, which `cors` decides, and the header is never believed on a request the browser
+ * itself marks as coming from another origin (`Sec-Fetch-Site`, which a page cannot write): such a
+ * page is judged by the list of origins alone.
+ *
+ * The scheme must be `http` or `https`, and not `http` when the site is known to be served over
+ * TLS: by this server, or by the proxy in front that `trustProxy` believes (`X-Forwarded-Proto`).
+ * An app behind a proxy it was not told about sees `http` for every request, so there `https` and
+ * `http` pages of the host both pass.
+ */
+function sameSite(request: Request, origin: string, trustProxy: number): boolean {
+  let from: URL
+  try {
+    from = new URL(origin)
+  } catch {
+    return false
+  }
+  if (from.protocol !== 'https:' && from.protocol !== 'http:') return false
+  if (from.protocol === 'http:') {
+    const secure =
+      request.url.startsWith('https://') ||
+      (trustProxy > 0 && lastOf(request.headers.get('x-forwarded-proto')) === 'https')
+    if (secure) return false
+  }
+  let own: string | null | undefined = request.headers.get('host')
+  if (own === null) {
+    try {
+      own = new URL(request.url).host
+    } catch {}
+  }
+  if (from.host === own) return true
+  const forwarded = request.headers.get('x-forwarded-host')
+  if (forwarded === null) return false
+  // a page of the site itself is `same-origin` to the browser; a browser that says otherwise is
+  // on another origin, whatever the header names
+  const site = request.headers.get('sec-fetch-site')
+  if (site !== null && site !== 'same-origin') return false
+  return from.host === forwarded.split(',')[0]?.trim()
+}
+
 /**
  * Security defaults of `createApp()`: response headers, CORS (with preflight) and the CSRF origin
  * check for cookie sessions (DESIGN §16, ADR-040).
@@ -30,7 +77,7 @@ function originOfReferer(referer: string | null): string | undefined {
  * there too, before routing, so it needs no login and no route.
  */
 export function securityDefaults<const App extends AnyElysia>(app: App, config: AppConfig): App {
-  const { cors, csrf, headers } = config.security
+  const { cors, csrf, headers, trustProxy } = config.security
   const docsPath = config.docs.path
   const headerEntries = Object.entries(headers)
   const allowed = cors ? new Set(cors.origins) : undefined
@@ -111,16 +158,7 @@ export function securityDefaults<const App extends AnyElysia>(app: App, config: 
 
     const origin = request.headers.get('origin') ?? originOfReferer(request.headers.get('referer'))
     if (origin) {
-      let sameHost = false
-      try {
-        const from = new URL(origin).host
-        sameHost =
-          from === (request.headers.get('host') ?? new URL(request.url).host) ||
-          // the site a proxy answers for (`apiProxy()`, a reverse proxy): a page of another site
-          // cannot send this header without a preflight, which `cors` decides (ADR-181)
-          from === request.headers.get('x-forwarded-host')?.split(',')[0]?.trim()
-      } catch {}
-      if (sameHost || allowedOrigins.has(origin)) return
+      if (sameSite(request, origin, trustProxy) || allowedOrigins.has(origin)) return
     } else {
       // no Origin or Referer: old or non-browser clients. A browser says when it is cross-site.
       const site = request.headers.get('sec-fetch-site')

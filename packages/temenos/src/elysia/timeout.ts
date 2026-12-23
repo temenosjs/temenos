@@ -1,7 +1,8 @@
 import { Elysia } from 'elysia'
-import { cancelRequest, type RequestContext, rootContext } from '../context'
+import { cancelRequest, inContext, type RequestContext, rootContext } from '../context'
 import { TemenosConfigError } from '../errors/config-error'
 import { REASON_PHRASES } from '../errors/http-status'
+import { lastResortResponse } from './await-handlers'
 import { sharedDeadlines, type Waiting } from './shared-deadlines'
 
 export const DEFAULT_TIMEOUT_MS = 30_000
@@ -19,6 +20,8 @@ interface State extends Waiting {
   timer: ReturnType<typeof setTimeout> | undefined
   requestId?: string
   context?: RequestContext
+  /** The response headers every answer of this request carries (Elysia's `set.headers`). */
+  headers?: Record<string, unknown>
   timedOut?: boolean
   onTimeout?: () => void
 }
@@ -59,12 +62,42 @@ export function noteRequestId(request: Request, requestId: string): void {
   if (state) state.requestId = requestId
 }
 
-/** Remembers the request's context so the timeout can mark it cancelled (its transactions then roll back). */
-export function noteRequestContext(request: Request, context: RequestContext): void {
+/**
+ * Remembers the request's context so the timeout can mark it cancelled (its transactions then roll
+ * back), and its response headers, so an answer made outside the request's own chain (the 408, the
+ * last resort) carries the security headers, CORS headers and request id like every other answer.
+ */
+export function noteRequestContext(
+  request: Request,
+  context: RequestContext,
+  headers?: Record<string, unknown>,
+): void {
   const state = states.get(request)
   if (!state) return
   state.context = context
+  state.headers = headers
   ;(rootContext(context) as Bound)[STATE] = state
+}
+
+/** Headers of the handler's own answer: they say nothing about an answer made in its place. */
+const NOT_KEPT = new Set([
+  'set-cookie',
+  'content-type',
+  'content-length',
+  'content-encoding',
+  'content-language',
+  'etag',
+  'last-modified',
+  'cache-control',
+])
+
+/** The headers set for every answer of the request: security, CORS, request id, rate limit. */
+function sharedHeaders(state: State): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const [name, value] of Object.entries(state.headers ?? {})) {
+    if (typeof value === 'string' && !NOT_KEPT.has(name.toLowerCase())) out[name] = value
+  }
+  return out
 }
 
 /** Calls `fn` if the request is cut short by the timeout (used to log the 408). */
@@ -113,9 +146,19 @@ export function acceptBudget(request: Request): void {
   arm(state)
 }
 
-function timeoutResponse(requestId: string | undefined, context?: RequestContext): Response {
+function timeoutResponse(state: State): Response {
+  const { requestId, context } = state
   const written = 'The request took too long'
   const translated = context?.i18n?.translate('REQUEST_TIMEOUT', written, undefined)
+  const headers = sharedHeaders(state)
+  headers['content-type'] = 'application/json'
+  headers['x-request-id'] = requestId ?? ''
+  if (translated) {
+    headers['content-language'] = translated.locale
+    const varyName = Object.keys(headers).find((name) => name.toLowerCase() === 'vary') ?? 'vary'
+    const vary = headers[varyName]
+    headers[varyName] = vary ? `${vary}, Accept-Language` : 'Accept-Language'
+  }
   return new Response(
     JSON.stringify({
       statusCode: 408,
@@ -124,15 +167,17 @@ function timeoutResponse(requestId: string | undefined, context?: RequestContext
       code: 'REQUEST_TIMEOUT',
       requestId,
     }),
-    {
-      status: 408,
-      headers: {
-        'content-type': 'application/json',
-        'x-request-id': requestId ?? '',
-        ...(translated && { 'content-language': translated.locale, vary: 'Accept-Language' }),
-      },
-    },
+    { status: 408, headers },
   )
+}
+
+/**
+ * An error got past every handler of the request (a hook returned a stored promise that rejects,
+ * say). Answered here, where the request is still known, so the answer has its headers and id.
+ */
+function failed(state: State, error: unknown): Response {
+  const answer = () => lastResortResponse(error, sharedHeaders(state), state.requestId)
+  return state.context ? inContext(state.context, answer) : answer()
 }
 
 /**
@@ -169,7 +214,7 @@ requestTimeout.wrap((handle, request) => {
         state.timedOut = true
         if (state.context) cancelRequest(state.context)
         state.onTimeout?.()
-        resolve(timeoutResponse(state.requestId, state.context))
+        resolve(timeoutResponse(state))
       }
       arm(state)
       result.then(
@@ -179,7 +224,9 @@ requestTimeout.wrap((handle, request) => {
         },
         (error) => {
           disarm(state)
-          reject(error)
+          // before the request had a context nothing is known about it: the server's own last resort
+          if (state.context) resolve(failed(state, error))
+          else reject(error)
         },
       )
     })

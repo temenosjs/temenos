@@ -19,7 +19,7 @@ export const requestContext = new Elysia({ name: 'temenos:request-context' }).on
     })
     set.headers['x-request-id'] = context.requestId
     noteRequestId(request, context.requestId)
-    noteRequestContext(request, context)
+    noteRequestContext(request, context, set.headers)
     noteRequest(context, request)
   },
 )

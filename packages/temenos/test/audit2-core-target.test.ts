@@ -46,7 +46,7 @@ function library() {
     .use(
       routes('/admin', {
         public: true,
-        guard: ({ request }) => {
+        guard: ({ request }: { request: Request }) => {
           seen.push(request.url)
         },
       })
@@ -294,6 +294,28 @@ describe('the start of the path', () => {
     expect(pathStart('http://a\\b/x', 7)).toBe(-1)
     expect(pathStart('ftp://library.example/x', 7)).toBe(-1)
     expect(pathStart('http://library.example', 7)).toBe(-1)
+  })
+
+  it('handle() reads an https address and an http one, in any order', async () => {
+    const app = createApp(quiet).use(
+      routes('/admin', { public: true })
+        .get('/secret', ({ request }) => new URL(request.url).pathname)
+        .all('/any/*', ({ request }) => new URL(request.url).pathname),
+    )
+    const ask = async (url: string) => {
+      const answer = await app.handle(new Request(url))
+      return `${answer.status} ${answer.status === 200 ? await answer.text() : ''}`.trim()
+    }
+    for (let round = 0; round < 2; round++) {
+      expect(await ask('https://library.example/admin/secret')).toBe('200 /admin/secret')
+      expect(await ask('https://library.example/admin/any/x')).toBe('200 /admin/any/x')
+      expect(await ask('https://library.example/secret')).toBe('404')
+      expect(await ask('http://x/admin/secret')).toBe('200 /admin/secret')
+      expect(await ask('http://admin/secret')).toBe('404')
+      expect(await ask('http://x/admin/any/x')).toBe('200 /admin/any/x')
+      expect(await ask('https://ab/admin/secret')).toStartWith('400')
+      expect(await ask('https://admin/secret')).toBe('404')
+    }
   })
 
   it('a made-up address without a host is refused by handle() too', async () => {
