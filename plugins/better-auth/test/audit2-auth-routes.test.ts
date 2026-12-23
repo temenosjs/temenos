@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { dirname, join } from 'node:path'
 import { Glob } from 'bun'
-import { isGuarded } from '../src/plugin'
+import { ACCOUNT_FIELD, isGuarded } from '../src/plugin'
 
 /**
  * Routes of the installed Better Auth (and the plugins it ships) that were reviewed and need no
@@ -81,6 +81,19 @@ describe('the guarded routes of betterAuth()', () => {
     // code or a token someone could guess, or send a mail or a text message? Then add it to GUARDED
     // (and to ACCOUNT_FIELD) in src/plugin.ts. Otherwise add it to REVIEWED above with the reason.
     expect(unknown).toEqual([])
+  })
+
+  it('knows which field names the account on every guarded route', async () => {
+    const routes = await installedRoutes()
+    const unmapped = [...routes]
+      .filter(([path, methods]) => methods.has('POST') && isGuarded(path))
+      .map(([path]) => path)
+      .filter((path) => !Object.hasOwn(ACCOUNT_FIELD, path))
+      .sort()
+    // A route listed here is guarded but new: read its body schema in the installed Better Auth and
+    // add it to ACCOUNT_FIELD in src/plugin.ts with the field it reads the account from (`null`
+    // when it works on the session, a token or a provider).
+    expect(unmapped).toEqual([])
   })
 
   it('guards the routes that send a message or check a secret', () => {

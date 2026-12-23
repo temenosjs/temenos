@@ -145,7 +145,7 @@ type AccountField = 'email' | 'username' | 'phoneNumber'
  * `null`: the route names no account in its body (it works on the session, a token or a provider),
  * so only the address budget counts it.
  */
-const ACCOUNT_FIELD: Record<string, AccountField | null> = {
+export const ACCOUNT_FIELD: Record<string, AccountField | null> = {
   '/sign-in/email': 'email',
   '/sign-in/email-otp': 'email',
   '/sign-in/magic-link': 'email',
