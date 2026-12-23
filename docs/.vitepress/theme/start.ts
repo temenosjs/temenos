@@ -134,6 +134,11 @@ export const QUESTIONS: readonly SetupQuestion[] = [
     options: [
       { value: 'none', label: 'None yet', hint: 'Development prints each mail in the log.' },
       { value: 'resend', label: 'Resend', hint: 'An API key and a sender address.' },
+      { value: 'sendgrid', label: 'SendGrid', hint: "Twilio's email service: an API key." },
+      { value: 'ses', label: 'Amazon SES', hint: 'For apps on AWS: a region and a role.' },
+      { value: 'postmark', label: 'Postmark', hint: 'A server token.' },
+      { value: 'mailgun', label: 'Mailgun', hint: 'An API key and your sending domain.' },
+      { value: 'brevo', label: 'Brevo', hint: 'An API key.' },
       { value: 'smtp', label: 'SMTP', hint: 'Any mail server.' },
     ],
   },

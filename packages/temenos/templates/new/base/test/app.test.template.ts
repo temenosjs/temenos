@@ -30,6 +30,31 @@ process.env.BROKER_DATABASE_URL ??= 'postgres://postgres:postgres@localhost:5432
 process.env.MAIL_FROM ??= 'App <app@example.com>'
 process.env.RESEND_API_KEY ??= 're_test'
 // @end
+// @if mail=sendgrid
+process.env.MAIL_FROM ??= 'App <app@example.com>'
+process.env.SENDGRID_API_KEY ??= 'SG.test'
+// @end
+// @if mail=ses
+process.env.MAIL_FROM ??= 'App <app@example.com>'
+process.env.AWS_REGION ??= 'ap-south-1'
+// @end
+// @if mail=postmark
+process.env.MAIL_FROM ??= 'App <app@example.com>'
+process.env.POSTMARK_SERVER_TOKEN ??= 'POSTMARK_API_TEST'
+// @end
+// @if mail=mailgun
+process.env.MAIL_FROM ??= 'App <app@example.com>'
+process.env.MAILGUN_API_KEY ??= 'test'
+process.env.MAILGUN_DOMAIN ??= 'mg.example.com'
+// @end
+// @if mail=brevo
+process.env.MAIL_FROM ??= 'App <app@example.com>'
+process.env.BREVO_API_KEY ??= 'test'
+// @end
+// @if mail=smtp
+process.env.MAIL_FROM ??= 'App <app@example.com>'
+process.env.SMTP_URL ??= 'smtp://localhost:1025'
+// @end
 const { app } = await import('../src/app')
 
 it('answers /health', async () => {

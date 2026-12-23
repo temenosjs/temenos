@@ -64,7 +64,7 @@ A member types a phone number, gets a 6-digit code, and types it back. The code 
 ```ts include=snippets/recipes/sms-code.test.ts#test
 ```
 
-See [SMS](/guides/sms), [Cache](/guides/cache) and [Authentication](/guides/auth#jwt).
+See [SMS](/guides/sms), [Cache](/guides/cache) and [Authentication](/guides/jwt).
 
 ### Lock an account after five wrong passwords
 
