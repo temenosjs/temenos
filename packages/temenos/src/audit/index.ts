@@ -215,6 +215,20 @@ export const audit = {
   async list(query: AuditQuery = {}): Promise<AuditPage> {
     const { store, tx } = storeFor('list')
     const limit = Math.min(MAX_LIMIT, Math.max(1, Math.trunc(query.limit ?? 50) || 50))
+    // a database plugin compares these as they are: an object here would be a query of its own
+    for (const [name, value] of [
+      ['target.type', query.target?.type],
+      ['actorId', query.actorId],
+      ['action', query.action],
+      ['requestId', query.requestId],
+      ['cursor', query.cursor],
+    ] as const) {
+      if (value !== undefined && typeof value !== 'string') {
+        throw new TemenosConfigError(
+          `audit.list(): \`${name}\` must be a string, got ${typeof value}. Validate what a client sends before listing by it.`,
+        )
+      }
+    }
     const filter: AuditFilter = {
       ...tenantFilter(query.allTenants),
       ...(query.target

@@ -41,9 +41,12 @@ afterAll(() => {
 })
 
 let counter = 0
-function signed(change: Record<string, string> = {}, webhookId = WEBHOOK_ID) {
+function signed(
+  change: Record<string, string> = {},
+  webhookId = WEBHOOK_ID,
+  time = new Date().toISOString(),
+) {
   const id = `transmission-${++counter}`
-  const time = new Date().toISOString()
   const text = `${id}|${time}|${webhookId}|${Bun.hash.crc32(BODY)}`
   return {
     'content-type': 'application/json',
@@ -121,6 +124,17 @@ describe('paypal', () => {
     expect((await send(app, headers)).status).toBe(500)
     down = false
     expect((await send(app, headers)).status).toBe(201)
+  })
+
+  it('takes a retry of the last three days, and refuses a signed delivery older than the window', async () => {
+    const app = build()
+    const hour = 3_600_000
+    const ago = (hours: number) => new Date(Date.now() - hours * hour).toISOString()
+    expect((await send(app, signed({}, WEBHOOK_ID, ago(71)))).status).toBe(201)
+    expect(await send(app, signed({}, WEBHOOK_ID, ago(24 * 5)))).toEqual({
+      status: 401,
+      code: 'WEBHOOK_EXPIRED',
+    })
   })
 
   it('refuses the same delivery sent twice', async () => {

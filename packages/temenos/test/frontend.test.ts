@@ -115,7 +115,7 @@ describe('apiProxy()', () => {
     const seen = async (
       proxy: ReturnType<typeof apiProxy>,
       sent: Record<string, string>,
-      from?: { address?: string | null },
+      from?: Parameters<ReturnType<typeof apiProxy>>[1],
     ) => {
       const res = await proxy(site('/api/loans', { headers: sent }), from)
       return ((await res.json()) as { headers: Record<string, string> }).headers
@@ -161,15 +161,30 @@ describe('apiProxy()', () => {
       }
     })
 
-    it('is the address the kit gives, when it gives one', async () => {
+    it('is the address the kit gives, when no proxy wrote one', async () => {
       const proxy = apiProxy({ url })
       expect((await seen(proxy, written, { address: '2001:db8::7' }))['x-forwarded-for']).toBe(
         '2001:db8::7',
       )
-      // not an address: never put in a header
+      expect((await seen(proxy, {}, { address: () => '203.0.113.9' }))['x-forwarded-for']).toBe(
+        '203.0.113.9',
+      )
+      // not an address, or a kit that cannot tell: never put in a header
       expect(
         (await seen(proxy, written, { address: '1.2.3.4, 5.6.7.8' }))['x-forwarded-for'],
       ).toBeUndefined()
+      const unknown = () => {
+        throw new Error('not available while prerendering')
+      }
+      expect((await seen(proxy, written, { address: unknown }))['x-forwarded-for']).toBeUndefined()
+    })
+
+    it("is the trusted proxy's entry before the kit's: behind a proxy the connection is the proxy", async () => {
+      const proxy = apiProxy({ url, trustProxy: 1 })
+      const kit = { address: '10.0.0.2' }
+      expect((await seen(proxy, written, kit))['x-forwarded-for']).toBe('198.51.100.9')
+      // reached without the proxy: the connection is the visitor's own
+      expect((await seen(proxy, {}, kit))['x-forwarded-for']).toBe('10.0.0.2')
     })
   })
 
