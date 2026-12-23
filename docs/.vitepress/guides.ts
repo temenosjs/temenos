@@ -62,6 +62,9 @@ export const GROUPS: { text: string; pages: string[] }[] = [
     pages: [
       'auth',
       'better-auth-databases',
+      'jwt',
+      'oauth',
+      'api-keys',
       'user-dashboard',
       'authorization',
       'security',
@@ -139,6 +142,8 @@ export const SIDEBAR_LABELS: Record<string, string> = {
   'build-with-ai': 'Build with an AI agent',
   'write-a-plugin': 'Write a plugin',
   'request-context': 'The current user',
+  oauth: 'Google and GitHub login',
+  jwt: 'JWT tokens',
   'outgoing-webhooks': 'Outgoing webhooks',
   services: 'Services overview',
   http: 'Calling other services',

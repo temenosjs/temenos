@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { createHash } from 'node:crypto'
-import { createApp, currentUser, routes } from 'temenos'
+import { createApp, currentUser, definePlugin, type LogRecord, routes } from 'temenos'
 import { github, google, oauth } from '../src'
 
 /** A stand-in for the providers, written from their documentation (no real Google or GitHub). */
@@ -20,7 +20,11 @@ beforeAll(() => {
         tokenRequests.push(body)
         const code = body.get('code')
         if (code === 'bad-200') return Response.json({ error: 'bad_verification_code' })
-        if (code === 'bad-400') return Response.json({ error: 'invalid_grant' }, { status: 400 })
+        if (code === 'bad-400')
+          return Response.json(
+            { error: 'invalid_grant', error_description: 'Bad Request' },
+            { status: 400 },
+          )
         if (body.get('code_verifier') && challenge) {
           const hashed = createHash('sha256')
             .update(body.get('code_verifier') as string)
@@ -63,8 +67,16 @@ afterAll(() => provider.stop(true))
 const at = (path: string) => `http://localhost:${provider.port}${path}`
 const logins: string[] = []
 
-const build = (extra: { onLogin?: (p: never) => unknown; baseUrl?: string } = {}) =>
-  createApp({ logger: { level: 'silent' } })
+const build = (
+  extra: { onLogin?: (p: never) => unknown; baseUrl?: string; log?: LogRecord[] } = {},
+) =>
+  createApp({ logger: { level: extra.log ? 'warn' : 'silent' } })
+    .use(
+      definePlugin({
+        name: 'read-log',
+        setup: ({ onLog }) => onLog((record) => void extra.log?.push(record)),
+      })(),
+    )
     .use(
       oauth({
         providers: [
@@ -248,6 +260,42 @@ describe('@temenosjs/oauth against stand-ins for Google and GitHub', () => {
     )
     expect(res.status).toBe(401)
     expect(((await res.json()) as { code: string }).code).toBe('OAUTH_DENIED')
+  })
+
+  it('logs why a sign-in failed, for the operator only', async () => {
+    const log: LogRecord[] = []
+    const { callback } = await signIn(build({ log }), 'google', 'bad-400')
+    expect(await callback.text()).not.toContain('invalid_grant')
+    expect(log).toHaveLength(1)
+    expect(log[0]).toMatchObject({
+      level: 'warn',
+      msg: 'oauth: signing in with google failed',
+      provider: 'google',
+      reason: 'token exchange answered 400: invalid_grant: Bad Request',
+    })
+    expect(JSON.stringify(log)).not.toContain('gsecret')
+  })
+
+  it('logs a refusal that is a settings mistake, not a cancel or a made-up address', async () => {
+    const log: LogRecord[] = []
+    const app = build({ log })
+    const login = await app.handle(new Request('http://localhost/auth/google/login'))
+    const state = new URL(login.headers.get('location') as string).searchParams.get('state')
+    const back = (query: string) =>
+      app.handle(
+        new Request(`http://localhost/auth/google/callback?${query}`, {
+          headers: { cookie: jar(cookies(login)) },
+        }),
+      )
+    await back(`error=access_denied&state=${state}`)
+    await back('error=invalid_scope&state=made-up')
+    expect(log).toEqual([])
+    const refused = await back(`error=invalid_scope&error_description=Unknown+scope&state=${state}`)
+    expect(refused.status).toBe(401)
+    expect(log[0]).toMatchObject({
+      msg: 'oauth: google refused the sign-in',
+      reason: 'invalid_scope: Unknown scope',
+    })
   })
 
   it('onLogin returning null refuses the person with 403 and no session', async () => {
