@@ -1,6 +1,6 @@
 import type { AnyElysia } from 'elysia'
 import type { AppConfig } from '../app/config'
-import { getContext } from '../context'
+import { getContext, inContext, type RequestContext } from '../context'
 import { HttpException } from '../errors/http-exception'
 import { REASON_PHRASES } from '../errors/http-status'
 import { reportError } from '../errors/report'
@@ -37,6 +37,7 @@ function bodyOf(source: string): string {
  */
 function awaited(handler: unknown): unknown {
   if (typeof handler !== 'function') return handler
+  if (STREAMS.has(handler.constructor.name)) return reportingStream(handler as never)
   if (ASYNC.has(handler.constructor.name)) return handler
   const source = sourceOf(handler as never)
   if (AWAITED.test(source) && !NOT_AWAITED.test(source)) return handler
@@ -45,6 +46,87 @@ function awaited(handler: unknown): unknown {
 }
 
 const standIns = new WeakSet<object>()
+
+const STREAMS = new Set(['AsyncGeneratorFunction', 'GeneratorFunction'])
+
+/** An error of a stream that has begun: the answer is on its way, so it can only be recorded. */
+function streamFailed(context: RequestContext | undefined, error: unknown): void {
+  const report = () => reportError(error, 500)
+  try {
+    if (context) inContext(context, report)
+    else report()
+  } catch {}
+}
+
+/**
+ * A generator handler (a stream, Server-Sent Events) whose errors are recorded like any other
+ * error of a request: through the app's logger, which removes secrets, and to the error tracker.
+ * An error before the first value still goes to the error handler, which answers it. After that the
+ * answer has begun: the error is recorded and the stream ends there, instead of the error being
+ * printed as it is by the server.
+ */
+function reportingStream(handler: (...args: never[]) => unknown): unknown {
+  const original = handler as (this: unknown, ...args: unknown[]) => Iterator<unknown>
+  const source = sourceOf(handler)
+  const standIn =
+    handler.constructor.name === 'AsyncGeneratorFunction'
+      ? async function* (this: unknown, ...args: unknown[]) {
+          const context = getContext()
+          const values = original.apply(this, args) as unknown as AsyncIterator<unknown>
+          let begun = false
+          let over = false
+          try {
+            while (true) {
+              let step: IteratorResult<unknown>
+              try {
+                step = await values.next()
+              } catch (error) {
+                over = true
+                if (!begun) throw error
+                return streamFailed(context, error)
+              }
+              if (step.done) {
+                over = true
+                return step.value
+              }
+              begun = true
+              yield step.value
+            }
+          } finally {
+            // the client left: the handler's own `finally` blocks run
+            if (!over) await values.return?.()
+          }
+        }
+      : function* (this: unknown, ...args: unknown[]) {
+          const context = getContext()
+          const values = original.apply(this, args)
+          let begun = false
+          let over = false
+          try {
+            while (true) {
+              let step: IteratorResult<unknown>
+              try {
+                step = values.next()
+              } catch (error) {
+                over = true
+                if (!begun) throw error
+                return streamFailed(context, error)
+              }
+              if (step.done) {
+                over = true
+                return step.value
+              }
+              begun = true
+              yield step.value
+            }
+          } finally {
+            if (!over) values.return?.()
+          }
+        }
+  standIn.toString = () => source
+  standIns.add(standIn)
+  return standIn
+}
 
 /**
  * A function that calls `fn` and that Elysia awaits. Elysia reads the source of a handler or hook

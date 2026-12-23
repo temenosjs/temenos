@@ -21,9 +21,13 @@ function library() {
     .get('/transform', () => 'MEMBERS', {
       transform: ({ query }: Query) => (query.key === 'k' ? undefined : check(false)),
     })
-    .get('/resolve', () => 'MEMBERS', {
-      resolve: ({ query }: Query) => (query.key === 'k' ? {} : check(false).then(() => ({}))),
-    } as never)
+    .get(
+      '/resolve',
+      (() => 'MEMBERS') as never,
+      {
+        resolve: ({ query }: Query) => (query.key === 'k' ? {} : check(false).then(() => ({}))),
+      } as never,
+    )
     .get('/before', () => 'MEMBERS', {
       beforeHandle: ({ query }: Query) => (query.key === 'k' ? undefined : check(false)),
     })
@@ -34,7 +38,10 @@ function library() {
       },
     })
     .get('/several', () => 'MEMBERS', {
-      beforeHandle: [() => {}, ({ query }: Query) => (query.key === 'k' ? undefined : check(false))],
+      beforeHandle: [
+        () => {},
+        ({ query }: Query) => (query.key === 'k' ? undefined : check(false)),
+      ],
     })
     .get('/bound', () => 'MEMBERS', { transform: check.bind(null, false) as never })
     .get('/after', () => 'MEMBERS', {
@@ -117,12 +124,16 @@ describe('a hook that returns a promise without being async', () => {
 
   it('a hook that cannot return a promise keeps its synchronous path', () => {
     const plain = createApp(quiet).use(
-      routes('/books', { public: true }).get('/', () => 'BOOKS', {
-        beforeHandle: ({ set }: { set: { headers: Record<string, string> } }) => {
-          Object.assign(set.headers, { 'x-shelf': '1' })
-        },
-        transform: () => ({ shelf: 1 }),
-      } as never),
+      routes('/books', { public: true }).get(
+        '/',
+        (() => 'BOOKS') as never,
+        {
+          beforeHandle: ({ set }: { set: { headers: Record<string, string> } }) => {
+            Object.assign(set.headers, { 'x-shelf': '1' })
+          },
+          transform: () => ({ shelf: 1 }),
+        } as never,
+      ),
     )
     const route = (
       plain as unknown as {

@@ -50,7 +50,7 @@ describe('a forwarded address', () => {
     }).use(
       routes('/loans', { public: true })
         .post('/', () => 'LOAN', { rateLimit: { max: 3, per: '1m' } })
-        .get('/who', () => ({ ip: currentRequest().ip })),
+        .get('/who', () => ({ ip: currentRequest()?.ip })),
     )
     const post = (forwarded: string) =>
       Promise.resolve(

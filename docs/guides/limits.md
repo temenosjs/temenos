@@ -31,6 +31,9 @@ open another one (both throw `REQUEST_TIMEOUT`). Writes made outside `transactio
 covered. To also stop a slow query itself, set `statement_timeout` and
 `idle_in_transaction_session_timeout` on the database role (see [Database](database.md)).
 
+A request that is still waiting for a database connection when it is answered `408`, or when its
+client hangs up, does not start its transaction at all once the connection comes.
+
 ## Good to know
 
 - A body with **no declared length** (chunked transfer) cannot be counted before it is read, so the server

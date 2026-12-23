@@ -21,7 +21,7 @@ interface State extends Waiting {
   requestId?: string
   context?: RequestContext
   /** The response headers every answer of this request carries (Elysia's `set.headers`). */
-  headers?: Record<string, unknown>
+  headers?: Record<string, unknown> | undefined
   timedOut?: boolean
   onTimeout?: () => void
 }
