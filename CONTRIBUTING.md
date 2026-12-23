@@ -7,7 +7,10 @@ how to get a change from your fork into `main`.
 
 - Nobody pushes to `main` directly, maintainers included. Every change arrives as a pull request.
 - Fork the repository, create a branch, push it to your fork and open a pull request against `main`.
-- CI (`gates` and `docs`) must pass before a pull request can merge.
+- CI (`gates`, `docs`, `e2e` and `k8s`) must pass before a pull request can merge. On your first pull
+  request a maintainer may have to start CI for you.
+- A maintainer reviews every contribution, and only maintainers can merge. Resolve every review
+  conversation before the merge.
 - Pull requests are squash-merged, so `main` keeps one commit per pull request. The pull request
   title becomes the commit message: write it as a short summary of the change.
 - For a large change or anything that touches the public API, open an issue first so we can agree on
