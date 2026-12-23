@@ -150,7 +150,7 @@ export function imageFiles(): InfraFile[] {
     {
       path: 'infra/service.Dockerfile.dockerignore',
       content:
-        "# Written by 'tmn gen infra': what the service images never take from the workspace.\n**/node_modules\n**/dist\n**/.env\n**/.env.*\n!**/.env.example\n**/*.db\n**/infra/k8s/secrets/*.env\n.git\n",
+        "# Written by 'tmn gen infra': what the service images never take from the workspace.\n**/node_modules\n**/dist\n**/.env\n**/.env.*\n!**/.env.example\n**/*.db\n**/infra/*/secrets\n!**/infra/*/secrets/*.env.example\n.git\n",
     },
   ]
 }

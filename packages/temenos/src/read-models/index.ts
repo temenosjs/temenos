@@ -2,6 +2,7 @@ import type { Static, TSchema } from '@sinclair/typebox'
 import { Value } from '@sinclair/typebox/value'
 import { Elysia } from 'elysia'
 import { TemenosConfigError } from '../errors/config-error'
+import { actingUser, messageTenant } from '../events/broker'
 import { addListener, type EventDefinition, encryptedFields } from '../events/index'
 import { ENCRYPTED_HEADER, openFields } from '../events/secure'
 import { Broker, type BrokerMessage } from '../plugins/contracts'
@@ -198,7 +199,18 @@ export async function replayReadModel(
       })
       continue
     }
-    await runBound(registry, { requestId: message.requestId, userId: message.actor }, async () =>
+    // as a live delivery: for the message's tenant and user, and not at all when they are not signed
+    const tenantId = messageTenant(message)
+    const acting = actingUser(message)
+    if (tenantId === false || acting === false) {
+      skipped++
+      registry.logger.warn('replay skipped a message whose tenant or user is not signed', {
+        topic: message.topic,
+        id: message.id,
+      })
+      continue
+    }
+    await runBound(registry, { requestId: message.requestId, tenantId, ...acting }, async () =>
       handler(payload),
     )
     applied++
