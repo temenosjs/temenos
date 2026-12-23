@@ -24,8 +24,8 @@ export interface Result {
   package: string
   version: string
   passed: boolean
-  /** Published packages whose range refuses this version. */
-  outside: string[]
+  /** The ranges that refuse the version: whose, and of which package of the group. */
+  outside: { plugin: string; package: string; version: string }[]
 }
 
 const root = join(import.meta.dir, '..')
@@ -146,11 +146,13 @@ async function check(group: string, wanted?: string): Promise<Result> {
   save('.', main)
 
   const version = await versionOf(group)
-  const outside: string[] = []
+  const outside: Result['outside'] = []
   for (const { manifest } of users) {
     for (const [name, range] of builtOn(manifest)) {
       if (groupOf(name) !== group) continue
-      if (!Bun.semver.satisfies(await versionOf(name), range)) outside.push(manifest.name)
+      const version = await versionOf(name)
+      if (!Bun.semver.satisfies(version, range))
+        outside.push({ plugin: manifest.name, package: name, version })
     }
   }
   console.log(
@@ -171,7 +173,7 @@ async function check(group: string, wanted?: string): Promise<Result> {
     // a test that skips says nothing about the new version
     passed = run('.', 'bun', 'scripts/check-skips.ts', report) && passed
   }
-  return { package: group, version, passed, outside: [...new Set(outside)] }
+  return { package: group, version, passed, outside }
 }
 
 /**
@@ -181,15 +183,20 @@ async function check(group: string, wanted?: string): Promise<Result> {
 export function report(expected: string[], results: Result[], runUrl?: string): string {
   const failed: string[] = []
   const widen: string[] = []
-  const ours = new Set(published().map((w) => w.manifest.name))
+  const plain = (version: unknown) => /^\d+\.\d+\.\d+[\w.+-]*$/.test(String(version))
+  const uses = new Set(
+    published().flatMap((w) => builtOn(w.manifest).map(([name]) => `${w.manifest.name} ${name}`)),
+  )
   for (const name of expected) {
     const r = results.find((x) => x?.package === name)
-    if (!r || !/^\d+\.\d+\.\d+[\w.+-]*$/.test(r.version)) {
+    if (!r || !plain(r.version)) {
       failed.push(`- \`${name}\`: the check did not finish`)
       continue
     }
-    const outside = Array.isArray(r.outside) ? r.outside.filter((n) => ours.has(n)) : []
-    const who = outside.map((n) => `\`${n}\``).join(', ')
+    const who = (Array.isArray(r.outside) ? r.outside : [])
+      .filter((o) => uses.has(`${o?.plugin} ${o?.package}`) && plain(o.version))
+      .map((o) => `\`${o.plugin}\` (\`${o.package}\` ${o.version})`)
+      .join(', ')
     if (r.passed !== true)
       failed.push(
         `- \`${name}\` ${r.version}${who ? ` (not allowed yet by ${who}, so apps are safe)` : ' (**apps can install it now**)'}`,
@@ -214,7 +221,9 @@ if (import.meta.main) {
     const result = await check(first, second)
     mkdirSync(RESULTS, { recursive: true })
     writeFileSync(join(RESULTS, 'upstream.json'), JSON.stringify(result))
-    const range = result.outside.length ? `, outside the range of ${result.outside.join(', ')}` : ''
+    const range = result.outside.length
+      ? `, outside the range of ${result.outside.map((o) => `${o.plugin} (${o.package})`).join(', ')}`
+      : ''
     console.log(
       `\n${result.package} ${result.version}: ${result.passed ? 'passes' : 'FAILS'}${range}`,
     )

@@ -36,7 +36,7 @@ describe('scripts/upstream.ts', () => {
     expect(groupOf('ioredis')).toBe('bullmq')
   })
 
-  const passed = (name: string, outside: string[] = []): Result => ({
+  const passed = (name: string, outside: Result['outside'] = []): Result => ({
     package: name,
     version: '9.0.0',
     passed: true,
@@ -52,13 +52,20 @@ describe('scripts/upstream.ts', () => {
       ['kysely', 'mongodb', 'nodemailer', 'jose'],
       [
         { ...passed('kysely'), passed: false },
-        { ...passed('mongodb', ['@temenosjs/mongodb']), passed: false },
-        passed('nodemailer', ['@temenosjs/smtp']),
+        {
+          ...passed('mongodb', [
+            { plugin: '@temenosjs/mongodb', package: 'mongodb', version: '9.0.0' },
+          ]),
+          passed: false,
+        },
+        passed('nodemailer', [
+          { plugin: '@temenosjs/smtp', package: 'nodemailer', version: '9.0.0' },
+        ]),
       ],
     )
     expect(text).toContain('`kysely` 9.0.0 (**apps can install it now**)')
     expect(text).toContain('`mongodb` 9.0.0 (not allowed yet by `@temenosjs/mongodb`')
-    expect(text).toContain('`nodemailer` 9.0.0: allow it in `@temenosjs/smtp`')
+    expect(text).toContain('`nodemailer` 9.0.0: allow it in `@temenosjs/smtp` (`nodemailer` 9.0.0)')
     expect(text).toContain('`jose`: the check did not finish')
   })
 
@@ -67,7 +74,9 @@ describe('scripts/upstream.ts', () => {
       ['kysely', 'mongodb'],
       [
         { ...passed('kysely'), version: '1.0.0 @everyone' },
-        passed('mongodb', ['[click](https://example.com)']),
+        passed('mongodb', [
+          { plugin: '[click](https://example.com)', package: 'mongodb', version: '9.0.0' },
+        ]),
         { ...passed('unknown'), passed: false },
       ],
     )

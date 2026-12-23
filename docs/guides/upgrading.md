@@ -82,7 +82,7 @@ Some plugins work on a package that your app installs itself, such as a database
 | `@temenosjs/typeorm` | `typeorm` | 1.1 and later 1.x |
 | `@temenosjs/better-auth` | `better-auth` | 1.7 and later 1.x |
 | `@temenosjs/rabbitmq` | `amqplib` | 2.2 and later 2.x |
-| `@temenosjs/smtp` | `nodemailer` | 7 to 10 |
+| `@temenosjs/smtp` | `nodemailer` | 7 to 11 |
 
 Bun installs a major outside its plugin's range without a warning, so run `tmn doctor` after an update: `plugin-packages` names it. npm refuses to install it. Go back to the version in the table until a release of the plugin allows the new one. Temenos tries the newest version of every one of these packages each week.
 
