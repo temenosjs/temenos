@@ -5,6 +5,7 @@ export const GROUPS: { text: string; pages: string[] }[] = [
     text: 'Start',
     pages: [
       'installation',
+      'cli',
       'start',
       'setup',
       'tutorial',
@@ -113,8 +114,8 @@ export const GROUPS: { text: string; pages: string[] }[] = [
     ],
   },
   { text: 'Microservices', pages: ['microservices-start', 'microservices'] },
-  // Tools and understanding: the CLI, plugins, and why it works the way it does
-  { text: 'Tools', pages: ['cli', 'devtools', 'build-with-ai'] },
+  // Tools and understanding: tools, plugins, and why it works the way it does
+  { text: 'Tools', pages: ['devtools', 'build-with-ai'] },
   { text: 'Plugins', pages: ['plugins', 'write-a-plugin'] },
   {
     text: 'Concepts',
@@ -132,6 +133,7 @@ export const GROUPS: { text: string; pages: string[] }[] = [
 /** A shorter name for the sidebar, where a guide's title is too long to fit on one line. */
 export const SIDEBAR_LABELS: Record<string, string> = {
   installation: 'Installation',
+  cli: 'The tmn command line',
   start: 'What are you building?',
   setup: 'Choose your setup',
   tutorial: 'Your first API',

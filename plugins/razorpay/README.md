@@ -5,7 +5,7 @@ Takes payments and runs subscriptions with [Razorpay](https://razorpay.com), wit
 ## Install
 
 ```bash
-bunx tmn add razorpay
+bunx temenos add razorpay
 ```
 
 This adds the package, writes `.use(razorpay())` in `src/app.ts` and lists the variables in `.env.example`. The plugin also adds the route `POST /payments/webhook`, where Razorpay tells your app what was paid.

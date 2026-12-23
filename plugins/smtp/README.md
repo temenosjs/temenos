@@ -5,7 +5,7 @@ Sends your app's email through any SMTP server: your company's, Gmail, or a prov
 ## Install
 
 ```bash
-bunx tmn add smtp
+bunx temenos add smtp
 ```
 
 This adds the package and nodemailer, writes `.use(smtp({ from: env.MAIL_FROM }))` in `src/app.ts`, declares `MAIL_FROM` in `src/config/env.ts` and lists `SMTP_URL` in `.env.example`.

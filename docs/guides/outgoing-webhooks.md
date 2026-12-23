@@ -10,8 +10,8 @@ To **receive** webhooks from a payment gateway or another service, see [Webhooks
 ## 1. Add the plugin
 
 ```bash
-bunx tmn add webhooks
-bunx tmn db generate && bunx tmn db migrate
+tmn add webhooks
+tmn db generate && tmn db migrate
 ```
 
 This adds two tables (your customers' endpoints and the delivery log), writes

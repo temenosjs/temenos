@@ -5,7 +5,7 @@ Lets your app use [OpenAI](https://platform.openai.com)'s models, through the Re
 ## Install
 
 ```bash
-bunx tmn add openai
+bunx temenos add openai
 ```
 
 This adds the package, writes `.use(openai())` in `src/app.ts` and lists `OPENAI_API_KEY` in `.env.example`.

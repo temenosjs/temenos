@@ -5,9 +5,10 @@ You are building one app that serves many customers. Each customer (a tenant) se
 ## 1. Create the app
 
 ```bash
-bunx temenos new library-cloud --database postgres --auth better-auth --queue pg-boss --mail resend --yes
-cd library-cloud && bun install && cp .env.example .env
-bunx tmn add stripe --yes       # or razorpay, or paddle (it also handles sales tax)
+bun add -g temenos    # once: installs the tmn command
+tmn new library-cloud --database postgres --auth better-auth --queue pg-boss --mail resend --yes --install
+cd library-cloud && cp .env.example .env
+tmn add stripe --yes       # or razorpay, or paddle (it also handles sales tax)
 ```
 
 ## 2. Build it, in this order
@@ -32,8 +33,8 @@ bunx tmn add stripe --yes       # or razorpay, or paddle (it also handles sales 
 
 ## 4. Before you ship
 
-- Run `bunx tmn add redis` before the second instance, so rate limits, idempotency keys and the cache are shared. `tmn doctor` warns you until you do.
-- Send errors and traces somewhere: `bunx tmn add sentry` and [Tracing](/guides/tracing).
+- Run `tmn add redis` before the second instance, so rate limits, idempotency keys and the cache are shared. `tmn doctor` warns you until you do.
+- Send errors and traces somewhere: `tmn add sentry` and [Tracing](/guides/tracing).
 - [Deploy to production](/guides/deployment), with migrations before the new version starts.
 
 ## Related

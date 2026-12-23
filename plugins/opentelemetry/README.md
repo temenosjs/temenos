@@ -5,7 +5,7 @@ Shows where the time of a request goes, across your whole system, with [OpenTele
 ## Install
 
 ```bash
-bunx tmn add opentelemetry
+bunx temenos add opentelemetry
 ```
 
 This adds the package, writes `.use(opentelemetry())` in `src/app.ts` and lists the variables in `.env.example`.

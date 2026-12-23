@@ -5,7 +5,7 @@ Adds sign-up, sign-in and sessions to your app with [Better Auth](https://www.be
 ## Install
 
 ```bash
-bunx tmn add better-auth
+bunx temenos add better-auth
 ```
 
 This adds both packages, writes `src/auth/auth.ts`, connects the plugin in `src/app.ts` and declares two variables in `src/config/env.ts`. Your app needs a database plugin first: Drizzle, Prisma or MongoDB. With Drizzle, the tables are in `src/auth/schema.ts`. A new app can start with it: `bunx temenos new library --auth better-auth`.
@@ -13,7 +13,7 @@ This adds both packages, writes `src/auth/auth.ts`, connects the plugin in `src/
 Then create the tables (for Prisma and MongoDB, see [Databases](#databases)):
 
 ```bash
-bunx tmn db generate && bunx tmn db migrate
+bunx temenos db generate && bunx temenos db migrate
 ```
 
 ## Set it up
@@ -97,8 +97,8 @@ In a frontend, use Better Auth's own client (`better-auth/client`).
 ### Make someone an admin
 
 ```bash
-bunx tmn better-auth admin asha@example.com             # someone who signed up
-bunx tmn better-auth admin desk@example.com --create    # a new account; prints its password once
+bunx temenos better-auth admin asha@example.com             # someone who signed up
+bunx temenos better-auth admin desk@example.com --create    # a new account; prints its password once
 ```
 
 ### Manage users in the browser

@@ -55,8 +55,10 @@ describe('tmn new system', () => {
     const r = await json(GENERATED, 'new', 'system', 'setup-order', '--no-git')
     await rm(join(GENERATED, 'setup-order'), { recursive: true, force: true })
     const steps = r.data.nextSteps as string[]
-    expect(steps.indexOf('bun install')).toBeLessThan(steps.indexOf('bunx tmn gen service catalog'))
-    expect(steps.at(-1)).toBe('bunx tmn dev --all')
+    expect(steps.indexOf('bun install')).toBeLessThan(
+      steps.indexOf('bunx temenos gen service catalog'),
+    )
+    expect(steps.at(-1)).toBe('bunx temenos dev --all')
   })
 
   it('--db-port: compose publishes Postgres there, and new services take it from the .env', async () => {
@@ -109,7 +111,7 @@ describe('tmn gen service', () => {
     const r = await json(system, 'gen', 'service', 'loans', '--auth', 'none', '--yes')
     expect(r.ok).toBe(true)
     // the same command tmn new system gives: tmn comes with the system's packages
-    expect((r.data.nextSteps as string[]).at(-1)).toBe('bunx tmn dev --all')
+    expect((r.data.nextSteps as string[]).at(-1)).toBe('bunx temenos dev --all')
     const dir = join(system, 'services/loans')
     const app = await read(dir, 'src/app.ts')
     expect(app).toContain('brokerPostgres({ url: env.BROKER_DATABASE_URL })')

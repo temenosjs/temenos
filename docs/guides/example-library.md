@@ -14,8 +14,9 @@ If you have not built anything with Temenos JS yet, [Your first API](/guides/tut
 ## 1. Create the app
 
 ```bash
-bunx temenos new library --database postgres --auth jwt --queue none --yes
-cd library && bun install && cp .env.example .env
+bun add -g temenos    # once: installs the tmn command
+tmn new library --database postgres --auth jwt --queue none --yes --install
+cd library && cp .env.example .env
 ```
 
 In `.env`, set `DATABASE_URL` to your Postgres and `JWT_SECRET` to 32 characters or more (`openssl rand -base64 32`). The app reads both when it starts and stops with a clear message if one is missing:
@@ -33,7 +34,7 @@ Say once what a logged-in user looks like. A token's claims become `user`, typed
 The catalogue has no rules beyond who may change it, so `resource()` writes the five routes for you.
 
 ```bash
-bunx tmn gen resource books
+tmn gen resource books
 ```
 
 Replace the columns in the table it wrote:
@@ -53,7 +54,7 @@ Then say who may do what, and what a client may filter, sort and search by:
 Borrowing has rules, so it gets a module of its own with a service:
 
 ```bash
-bunx tmn gen module loans
+tmn gen module loans
 ```
 
 The table, and what the API sends back:
@@ -103,8 +104,8 @@ The routes are thin: they say who may call, what comes in and what goes out, and
 Create the tables from the schema files, then start the server:
 
 ```bash
-bunx tmn db generate --name books-and-loans
-bunx tmn db migrate
+tmn db generate --name books-and-loans
+tmn db migrate
 bun run dev
 ```
 

@@ -7,7 +7,7 @@ Use it when you clone a project and wonder what goes in `.env`, or when a plugin
 ## Install
 
 ```bash
-bunx tmn add devtools
+bunx temenos add devtools
 ```
 
 This adds the package to `devDependencies`, names it in `tools` of `temenos.config.ts`, and makes sure git ignores `.env.local`. Nothing is added to `src/`.
@@ -89,6 +89,6 @@ defineProjectConfig({
 | `.env.local is not ignored by git` | A secret could be committed | Add `.env.local` to `.gitignore` |
 | Your change has no effect | The variable is also set in the shell, which wins | Unset it there |
 
-To take it out again, run `bunx tmn remove devtools`.
+To take it out again, run `bunx temenos remove devtools`.
 
 See the [env editor guide](https://temenosjs.github.io/temenos/guides/devtools).

@@ -7,7 +7,7 @@ A page in your app that shows its background work: what waits, what runs, what f
 ## Install
 
 ```bash
-bunx tmn add jobs-dashboard
+bunx temenos add jobs-dashboard
 ```
 
 This adds the package, writes `.use(jobsDashboard({ password: env.JOBS_DASHBOARD_PASSWORD }))` in `src/app.ts` and declares `JOBS_DASHBOARD_PASSWORD` in `src/config/env.ts`.

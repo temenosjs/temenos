@@ -5,7 +5,7 @@ Sends text messages through [Twilio](https://www.twilio.com). Your code calls [`
 ## Install
 
 ```bash
-bunx tmn add twilio
+bunx temenos add twilio
 ```
 
 This adds the package, writes `.use(twilio({ from: env.TWILIO_FROM }))` in `src/app.ts`, declares `TWILIO_FROM` in `src/config/env.ts` and lists the account's variables in `.env.example`. You write the `templates` yourself, as below.

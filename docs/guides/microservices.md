@@ -28,9 +28,9 @@ source, so others can import its `App` type without a build step:
 has its own folder inside the workspace and its own port. `broker` (`'postgres'` by default, or
 `'nats'`) is read by the messaging support that comes later.
 
-Start one with the CLI: `bunx temenos new system library-system`, `docker compose up -d` for its
-development Postgres, `bun install`, then `bunx tmn gen service catalog` for each service, `bun install`
-again, and `bunx tmn dev --all` to create the databases and first migrations and run every service
+Start one with the CLI: `tmn new system library-system`, `docker compose up -d` for its
+development Postgres, `bun install`, then `tmn gen service catalog` for each service, `bun install`
+again, and `tmn dev --all` to create the databases and first migrations and run every service
 with one log. See
 [the CLI guide](./cli.md#a-system-of-services-tmn-new-system-tmn-gen-service-tmn-dev-all-tmn-doctor-system-tmn-build-all).
 

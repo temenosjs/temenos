@@ -146,7 +146,7 @@ list shows the current tenant's notifications and those sent outside any tenant.
 keys that you make once:
 
 ```bash
-bunx tmn add web-push --yes
+tmn add web-push --yes
 bunx @temenosjs/web-push      # prints VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY for .env
 ```
 
@@ -178,7 +178,7 @@ Then ask the person, and register their browser:
 For an iOS or Android app use Firebase Cloud Messaging:
 
 ```bash
-bunx tmn add fcm --yes
+tmn add fcm --yes
 ```
 
 ```ts include=snippets/notifications/push.ts#fcm

@@ -1,6 +1,6 @@
 # Choose your setup
 
-Pick a database, a login, a queue and the services you use. The page prints the commands that create the app and add the plugins. Copy them into a terminal.
+Pick a database, a login, a queue and the services you use. The page prints the commands that install `tmn`, create the app and add the plugins. Copy them into a terminal.
 
 <SetupBuilder />
 
@@ -31,6 +31,6 @@ You can change every choice later. `tmn add` and `tmn remove` change the app's f
 ## Related
 
 - [What are you building?](/guides/start)
-- [Install Temenos JS](/guides/installation)
+- [Install the `tmn` command](/guides/installation)
 - [The `tmn` command line](/guides/cli)
 - [Plugins](/guides/plugins)

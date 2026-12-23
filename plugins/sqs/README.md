@@ -5,7 +5,7 @@ Runs your app's [background jobs](https://temenosjs.github.io/temenos/guides/job
 ## Install
 
 ```bash
-bunx tmn add sqs
+bunx temenos add sqs
 ```
 
 This adds the package and AWS's SQS client, writes `.use(sqs())` in `src/app.ts` and lists `AWS_REGION` in `.env.example`.

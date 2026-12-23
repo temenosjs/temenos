@@ -14,11 +14,12 @@ You will split the [library API](/guides/example-library) into two services: **c
 ## 1. Create the system
 
 ```bash
-bunx temenos new system library
+bun add -g temenos    # once: installs the tmn command
+tmn new system library
 cd library
 bun install   # tmn comes with the system's packages
-bunx tmn gen service catalog --database postgres --auth jwt --queue none --yes
-bunx tmn gen service loans --database postgres --auth jwt --queue none --yes
+tmn gen service catalog --database postgres --auth jwt --queue none --yes
+tmn gen service loans --database postgres --auth jwt --queue none --yes
 bun install
 ```
 
@@ -90,9 +91,9 @@ The routes do not change at all:
 ## 5. Run and check the system
 
 ```bash
-bunx tmn dev --all                  # every service on its port, one log
-bunx tmn dev --all --grep k3j9x0a1  # only the lines of one request, across services
-bunx tmn doctor --system            # the boundaries between the services
+tmn dev --all                  # every service on its port, one log
+tmn dev --all --grep k3j9x0a1  # only the lines of one request, across services
+tmn doctor --system            # the boundaries between the services
 ```
 
 `tmn dev --all` gives each service its `PORT`, every other service's address as `<NAME>_URL` and the system's `SERVICE_SECRET`. `tmn doctor --system` fails when a service imports another service's tables or migrations, or calls a service the workspace does not have, and lists every `internal` module so you can review what other services may call.

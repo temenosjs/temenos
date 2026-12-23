@@ -9,7 +9,7 @@ DynamoDB works differently from a SQL database, and some of Temenos JS cannot wo
 In an app made without a database (`bunx temenos new library --database none`):
 
 ```bash
-bunx tmn add dynamodb
+bunx temenos add dynamodb
 ```
 
 This adds the package and the AWS SDK, writes `src/database/db.ts` and `src/database/tables.ts`, connects the plugin in `src/app.ts` and declares `AWS_REGION` and `DYNAMODB_ENDPOINT` in `src/config/env.ts`.

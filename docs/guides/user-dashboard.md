@@ -21,8 +21,8 @@ existing one, with its migrations applied.
 **2. Make yourself an administrator.**
 
 ```bash
-bunx tmn better-auth admin you@example.com            # someone who already signed up
-bunx tmn better-auth admin you@example.com --create   # a new account; prints its password once
+tmn better-auth admin you@example.com            # someone who already signed up
+tmn better-auth admin you@example.com --create   # a new account; prints its password once
 ```
 
 The command writes to the database in `DATABASE_URL`, so run it once for each environment.
@@ -31,7 +31,7 @@ The command writes to the database in `DATABASE_URL`, so run it once for each en
 **3. Open it.**
 
 ```bash
-bunx tmn dev
+tmn dev
 ```
 
 Go to `http://localhost:3000/admin/users` and sign in. If you are already signed in to the app in
@@ -125,8 +125,8 @@ export const session = pgTable('session', {
 ```
 
 ```bash
-bunx tmn db generate --name admin-plugin
-bunx tmn db migrate
+tmn db generate --name admin-plugin
+tmn db migrate
 ```
 
 With Prisma, add the same fields to `User` and `Session` as in
@@ -219,7 +219,7 @@ What protects it:
 | You see | Do |
 |---|---|
 | `404` on `/admin/users` | `dashboard: true` is missing in `src/app.ts`, or `prefix` moved the page |
-| "This account has no access" after signing in | Your account has another role: `bunx tmn better-auth admin <email>` |
+| "This account has no access" after signing in | Your account has another role: `tmn better-auth admin <email>` |
 | `NO_ROLES` from the command | Users have no `role` field. Add `admin()` and its columns, as above |
 | "Invalid origin" when signing in | `BETTER_AUTH_URL` is not the address in the browser |
 | No "Ban" or "Add user" | The `admin()` plugin is not in `auth.ts`, or your role lacks the permission |

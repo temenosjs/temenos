@@ -20,7 +20,7 @@ You need an app with Prisma: `tmn new library-api --database none --auth none`, 
 **1. Add Better Auth:**
 
 ```bash
-bunx tmn add better-auth
+tmn add better-auth
 ```
 
 It installs the packages, writes `src/auth/auth.ts`, adds the models to `prisma/schema.prisma` and the
@@ -37,8 +37,8 @@ echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" >> .env
 **3. Create the tables:**
 
 ```bash
-bunx tmn db generate --name auth   # writes the migration: read it
-bunx tmn db migrate
+tmn db generate --name auth   # writes the migration: read it
+tmn db migrate
 ```
 
 Now [try it](#try-it).
@@ -125,7 +125,7 @@ older schema language. Run `bunx prisma generate` after step 3.
 You need an app with MongoDB: `tmn new library-api --database none --auth none`, then `tmn add mongodb`.
 
 ```bash
-bunx tmn add better-auth
+tmn add better-auth
 echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" >> .env
 ```
 
@@ -169,7 +169,7 @@ const member = await db.collection('user').findOne({ _id: new ObjectId(user.id) 
 
 ## Try it
 
-Start the app with `bunx tmn dev`, then sign up and ask who you are. `/me` is the route in `src/app.ts` above:
+Start the app with `tmn dev`, then sign up and ask who you are. `/me` is the route in `src/app.ts` above:
 
 ```bash
 curl -c cookies.txt http://localhost:3000/api/auth/sign-up/email \
@@ -188,7 +188,7 @@ With MongoDB the id looks like `6b2b2e2b57a0a33c58e9aeb5`. Without the cookie th
 Make yourself an administrator and open `http://localhost:3000/admin/users`:
 
 ```bash
-bunx tmn better-auth admin you@example.com --create   # prints the password once
+tmn better-auth admin you@example.com --create   # prints the password once
 ```
 
 ## Sign up and save your own data together

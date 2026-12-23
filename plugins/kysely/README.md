@@ -9,7 +9,7 @@ Connects your app to Postgres with [Kysely](https://kysely.dev), the typed query
 In an app made without a database (`bunx temenos new library --database none`):
 
 ```bash
-bunx tmn add kysely
+bunx temenos add kysely
 ```
 
 This adds the package, Kysely and `pg`, writes `src/database/db.ts` and `src/database/types.ts`, connects the plugin in `src/app.ts` and declares `DATABASE_URL` in `src/config/env.ts`.

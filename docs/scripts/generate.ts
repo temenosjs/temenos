@@ -218,9 +218,8 @@ const CLI_TASKS: [task: string, line: string][] = [
   ['Connect an AI agent', 'mcp'],
 ]
 
-/** How a reader types a command line: `new` downloads the package, the rest run the project's own `tmn`. */
-const typed = (line: string) =>
-  line.startsWith('new ') ? `bunx temenos ${line}` : `bunx tmn ${line}`
+/** How a reader types a command line, with the CLI installed (`bun add -g temenos`). */
+const typed = (line: string) => `tmn ${line}`
 
 /** The heading id VitePress gives a heading (its default slugify). */
 const slug = (heading: string) =>
@@ -286,7 +285,7 @@ async function cliPage() {
       '# CLI reference',
       '',
       '`tmn` writes the code that is the same in every app, so you write only your rules: it creates the app, generates modules in the right places, wires plugins in, runs migrations and checks the project. Every example below is also printed by `tmn <command> --help`.',
-      'Run it inside your project as `bunx tmn <command>`; only `new` is run as `bunx temenos new`, because there is no project yet. Every command also takes `--json` (one JSON answer, no questions), `--yes` (no questions) and `--cwd <dir>`: see [the CLI guide](/guides/cli) for how commands behave.',
+      'Install it once with `bun add -g temenos` ([other ways to run it](/guides/installation#without-installing)). Every command also takes `--json` (one JSON answer, no questions), `--yes` (no questions) and `--cwd <dir>`: see [the CLI guide](/guides/cli) for how commands behave.',
       '## Common tasks',
       table(['I want to', 'Run'], tasks),
       '## Commands',
@@ -378,6 +377,8 @@ async function pluginDetailPages() {
       .replace(/\]\((?:\.\.\/)+docs\/guides\/([a-z-]+)\.md(#[^)]*)?\)/g, '](/guides/$1$2)')
       // the README links to the live site for npm; on the site itself those are internal links
       .replace(/\]\(https:\/\/temenosjs\.github\.io\/temenos\//g, '](/')
+      // npm readers may not have the CLI, so the README says `bunx`; the site installs it on page one
+      .replace(/\bbunx (?:temenos|tmn) /g, 'tmn ')
       .replace(/<(?![/a-zA-Z!])/g, '&lt;')
     // the facts `tmn add` knows sit under the lead, drawn by a component
     const [title, lead, ...rest] = body.trim().split('\n\n')

@@ -92,7 +92,11 @@
   gap: 12px;
   margin-bottom: 20px;
 }
-.hero-copy > div:has(> code) {
+.home-install {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  max-width: 100%;
   margin: 0 0 28px;
 }
 .home-button {
@@ -617,6 +621,9 @@
   .hero-copy {
     align-items: center;
     text-align: center;
+  }
+  .home-install {
+    justify-content: center;
   }
   .home-lead {
     margin-right: auto;

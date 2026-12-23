@@ -5,7 +5,7 @@ Shows in the browser how long your server took for each part of a request. It ad
 ## Install
 
 ```bash
-bunx tmn add server-timing
+bunx temenos add server-timing
 ```
 
 This adds the package and writes `.use(serverTiming())` in `src/app.ts`. There is nothing to set up.

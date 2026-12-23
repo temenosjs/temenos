@@ -5,7 +5,7 @@ Lets you switch features on and off from [LaunchDarkly](https://launchdarkly.com
 ## Install
 
 ```bash
-bunx tmn add launchdarkly
+bunx temenos add launchdarkly
 ```
 
 This adds the package, writes `.use(launchdarkly())` in `src/app.ts` and lists the variables in `.env.example`.

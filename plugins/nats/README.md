@@ -11,7 +11,7 @@ An app that is not split into services does not need a broker.
 In the folder of each service:
 
 ```bash
-bunx tmn add nats
+bunx temenos add nats
 ```
 
 This adds the package, writes `.use(nats())` in `src/app.ts` and lists `NATS_URL` in `.env.example`. A new system can start with it: `tmn new system library --broker nats`.

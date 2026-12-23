@@ -11,7 +11,7 @@ a long-lived key, use [API keys](/guides/api-keys).
 ## Quick start
 
 ```bash
-bunx tmn add jwt
+tmn add jwt
 echo "JWT_SECRET=$(openssl rand -base64 32)" >> .env
 ```
 
@@ -75,8 +75,8 @@ complete one: a short access token, and a refresh token to get the next one.
 ```ts include=snippets/jwt/login.ts#schema
 ```
 
-This is SQLite; on Postgres use `pgTable` and `timestamp`. Then run `bunx tmn db generate` and
-`bunx tmn db migrate`.
+This is SQLite; on Postgres use `pgTable` and `timestamp`. Then run `tmn db generate` and
+`tmn db migrate`.
 
 **3. The service** checks the password and signs. `hash` and `verify` come from
 [`temenos/crypto`](/guides/crypto):

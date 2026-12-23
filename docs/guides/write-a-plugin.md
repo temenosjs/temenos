@@ -5,7 +5,8 @@ Package an integration so any Temenos JS app can add it with `.use()`: a provide
 ## 1. Create the package
 
 ```bash
-bunx temenos new plugin fines
+bun add -g temenos    # once: installs the tmn command
+tmn new plugin fines
 cd temenos-plugin-fines
 bun install
 bun test
@@ -33,7 +34,7 @@ A plugin is tested like an app: start it, call it. For a provider, the shared co
 ## 4. Check it
 
 ```bash
-bunx tmn plugin check
+tmn plugin check
 ```
 
 One line per check: the package fields, the `definePlugin` export and the `temenos` range it declares, the package name and the four files. A failing check exits 1 and says what to change.

@@ -5,7 +5,7 @@ Sends your app's email through [Mailgun](https://www.mailgun.com). Your code cal
 ## Install
 
 ```bash
-bunx tmn add mailgun
+bunx temenos add mailgun
 ```
 
 This adds the package, writes `.use(mailgun({ from: env.MAIL_FROM }))` in `src/app.ts`, declares `MAIL_FROM` in `src/config/env.ts` and lists `MAILGUN_API_KEY` and `MAILGUN_DOMAIN` in `.env.example`. A new app can start with it: `bunx temenos new library --mail mailgun`.

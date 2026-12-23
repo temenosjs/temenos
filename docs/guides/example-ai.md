@@ -32,7 +32,7 @@ The SDK retries rate limits, server errors and dropped connections on its own, s
 ## 3. The module
 
 ```bash
-bunx tmn gen module suggestions
+tmn gen module suggestions
 ```
 
 What a member sends, what they get back, and the one error they can see:

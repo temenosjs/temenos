@@ -48,5 +48,5 @@ const DATABASES = [
 export function commands(chosen: readonly string[]): string[] {
   return [...chosen]
     .sort((a, b) => Number(DATABASES.includes(b)) - Number(DATABASES.includes(a)))
-    .map((name) => `bun run tmn add ${name}`)
+    .map((name) => `tmn add ${name}`)
 }

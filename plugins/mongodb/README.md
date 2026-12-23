@@ -7,7 +7,7 @@ Connects your app to [MongoDB](https://www.mongodb.com). You use MongoDB's own d
 In an app made without a database (`bunx temenos new library --database none`):
 
 ```bash
-bunx tmn add mongodb
+bunx temenos add mongodb
 ```
 
 This adds the package and the driver, writes `src/database/db.ts`, connects the plugin in `src/app.ts` and declares `MONGODB_URL` in `src/config/env.ts`.

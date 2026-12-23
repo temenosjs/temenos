@@ -2,6 +2,8 @@
 
 Pick what you are building and follow its path. Each path gives you the command that creates the app, the plugins to add, the guides to read in order, and a finished example you can copy. You do not need to read the rest of the docs first.
 
+Every path uses the `tmn` command. Install it once with `bun add -g temenos`.
+
 <PathChooser />
 
 | You are building | Your path |
@@ -21,6 +23,6 @@ Pick what you are building and follow its path. Each path gives you the command 
 
 ## Related
 
-- [Install Temenos JS](/guides/installation)
+- [Install the `tmn` command](/guides/installation)
 - [Choose your setup](/guides/setup)
 - [Examples](/guides/examples)
