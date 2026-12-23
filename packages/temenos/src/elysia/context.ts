@@ -1,5 +1,5 @@
 import { Elysia } from 'elysia'
-import { enterContext, resolveRequestId } from '../context'
+import { enterContext, noteRequest, resolveRequestId } from '../context'
 import { SERVICE_TOKEN_HEADER } from '../services/token'
 import { noteRequestContext, noteRequestId } from './timeout'
 
@@ -20,5 +20,6 @@ export const requestContext = new Elysia({ name: 'temenos:request-context' }).on
     set.headers['x-request-id'] = context.requestId
     noteRequestId(request, context.requestId)
     noteRequestContext(request, context)
+    noteRequest(context, request)
   },
 )

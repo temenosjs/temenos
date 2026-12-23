@@ -77,6 +77,8 @@ class OwnContext implements RequestContext {
   /** The timeout already answered it: its work must not commit. */
   cancelled = false
   address: ClientAddress | undefined = undefined
+  /** The HTTP request this is the context of: its signal tells when the client has hung up. */
+  request: { readonly signal: AbortSignal } | undefined = undefined
 
   constructor(init: ContextInit) {
     this.requestId = init.requestId
@@ -202,6 +204,19 @@ export function cancelRequest(ctx: RequestContext): void {
 /** `true` once the timeout answered this request (its handler may still be running). */
 export function isCancelled(ctx = storage.getStore()): boolean {
   return ctx ? own(ctx).cancelled === true : false
+}
+
+/** Notes the HTTP request a context belongs to, so `clientGone()` can ask its signal. */
+export function noteRequest(ctx: RequestContext, request: { readonly signal: AbortSignal }): void {
+  own(ctx).request = request
+}
+
+/**
+ * `true` when this is the context of an HTTP request whose client has closed the connection. Read
+ * from the request's signal when asked: nothing listens while the request runs.
+ */
+export function clientGone(ctx = storage.getStore()): boolean {
+  return ctx ? own(ctx).request?.signal.aborted === true : false
 }
 
 /** `true` once `markWrite()` ran in this request or job. */
