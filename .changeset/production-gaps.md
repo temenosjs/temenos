@@ -6,6 +6,9 @@
 '@temenosjs/typeorm': minor
 '@temenosjs/mongodb': minor
 '@temenosjs/mongoose': minor
+'@temenosjs/mikro-orm': minor
+'@temenosjs/sequelize': minor
+'@temenosjs/dynamodb': minor
 '@temenosjs/gateway': patch
 ---
 

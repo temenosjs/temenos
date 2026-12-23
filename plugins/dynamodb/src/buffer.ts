@@ -14,6 +14,7 @@ import {
 } from '@aws-sdk/lib-dynamodb'
 import { database } from 'temenos'
 import { noteCondition, onlyBusy } from './classify'
+import { watched } from './watch'
 
 export type WriteItem = NonNullable<TransactWriteCommandInput['TransactItems']>[number]
 
@@ -45,7 +46,7 @@ export function joinTransactions(db: DynamoDBDocumentClient): Send {
   const known = joined.get(db)
   if (known) return known
   const wrapper = database(db) as unknown as Record<symbol, unknown>
-  const original = db.send.bind(db) as unknown as Send
+  const original = watched(db.send.bind(db) as unknown as Send)
   Object.assign(db, {
     send(command: { input: Loose }, ...rest: unknown[]) {
       const open = wrapper[ACTIVE] as Writes | undefined

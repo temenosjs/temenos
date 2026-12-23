@@ -62,7 +62,7 @@ A request over `requests.slowMs` also gets `queries` and `queriesMs` on its line
 ran and how long they took together, so you see at once whether the time went to the database.
 
 Every database plugin reports its queries: Drizzle, Prisma (with a driver adapter), Kysely (given
-`{ pool }`), TypeORM, MongoDB and Mongoose. For a client none of them knows, call
+`{ pool }`), TypeORM, MikroORM, Sequelize, MongoDB, Mongoose and DynamoDB. For a client none of them knows, call
 `queryStarted(statement)` before the query and the function it returns after it.
 
 ## A blocked event loop
