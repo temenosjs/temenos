@@ -76,6 +76,9 @@ describe('tmn gen infra --target compose', () => {
     expect(byName.gateway).toMatchObject({ database: 'none', migrates: false })
 
     const compose = Bun.YAML.parse(await read(system, 'infra/compose.yml')) as Json
+    // a service runs with no Linux capability (ADR-198)
+    expect(compose.services.catalog.cap_drop).toEqual(['ALL'])
+    expect(compose.services.catalog.security_opt).toEqual(['no-new-privileges:true'])
     expect(Object.keys(compose.services).sort()).toEqual([
       'catalog',
       'catalog-migrate',

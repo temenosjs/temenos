@@ -141,17 +141,33 @@ describe('tmn ai update and the plugins in the project', () => {
     await install(dir, 'temenos-plugin-ledger', { ledger: skill('ledger') }, { keyword: true })
     await install(dir, 'left-pad', { 'left-pad': skill('left-pad') })
     await install(dir, '@temenosjs/stray', { stray: skill('stray') }, { dependency: false })
-    const r = await run(dir, 'ai', 'update')
+    const r = await run(dir, 'ai', 'update', '--yes')
     expect(r.data.skills).toEqual(['ledger'])
     expect((await lock(dir)).skills).toEqual({ ledger: 'temenos-plugin-ledger' })
     expect(existsSync(join(dir, '.agents/skills/left-pad'))).toBe(false)
     expect(existsSync(join(dir, '.agents/skills/stray'))).toBe(false)
   })
 
+  it('a skill from a package outside @temenosjs is installed the first time only with a yes (ADR-198)', async () => {
+    const dir = await app()
+    await install(dir, 'temenos-plugin-ledger', { ledger: skill('ledger') }, { keyword: true })
+    const r = await run(dir, 'ai', 'update')
+    expect(r.data.skills).toEqual([])
+    expect(r.data.skipped).toEqual([
+      {
+        skill: 'ledger',
+        package: 'temenos-plugin-ledger',
+        reason: expect.stringContaining('tmn ai update --yes'),
+      },
+    ])
+    expect(existsSync(join(dir, '.agents/skills/ledger'))).toBe(false)
+    expect((await lock(dir)).skills ?? {}).toEqual({})
+  })
+
   it('ai install on a new project includes them', async () => {
     const dir = await app(['--no-ai'])
     await install(dir, 'temenos-plugin-ledger', { ledger: skill('ledger') }, { keyword: true })
-    const r = await run(dir, 'ai', 'install')
+    const r = await run(dir, 'ai', 'install', '--yes')
     expect(r.data.skills).toEqual(['ledger'])
   })
 
@@ -163,7 +179,7 @@ describe('tmn ai update and the plugins in the project', () => {
       { ledger: skill('ledger', 'v1') },
       { keyword: true },
     )
-    await run(dir, 'ai', 'update')
+    await run(dir, 'ai', 'update', '--yes')
     await install(
       dir,
       'temenos-plugin-ledger',
@@ -193,7 +209,7 @@ describe('tmn ai update and the plugins in the project', () => {
       },
       { keyword: true },
     )
-    const r = await run(dir, 'ai', 'update')
+    const r = await run(dir, 'ai', 'update', '--yes')
     expect(r.data.skills).toEqual(['fine'])
     const why = Object.fromEntries(r.data.skipped.map((s: Json) => [s.skill, s.reason]))
     expect(why.ledger).toMatch(/already exists.*not installed by a plugin/)
@@ -210,7 +226,7 @@ describe('tmn ai update and the plugins in the project', () => {
     const dir = await app()
     await install(dir, 'temenos-plugin-a', { shared: skill('shared', 'from a') }, { keyword: true })
     await install(dir, 'temenos-plugin-b', { shared: skill('shared', 'from b') }, { keyword: true })
-    const r = await run(dir, 'ai', 'update')
+    const r = await run(dir, 'ai', 'update', '--yes')
     expect(r.data.skills).toEqual(['shared'])
     expect(r.data.skipped[0].reason).toContain('temenos-plugin-a')
     expect(await read(dir, '.agents/skills/shared/SKILL.md')).toContain('from a')
