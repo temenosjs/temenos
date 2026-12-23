@@ -143,7 +143,7 @@ export async function page() {
     const broken = join(dir, 'src/broken.ts')
     await writeFile(broken, 'export const app: { nope: true } = { nope: true }\n')
     try {
-      expect(clientTypes(dir, broken)).rejects.toThrow('could not be read')
+      await expect(clientTypes(dir, broken)).rejects.toThrow('could not be read')
     } finally {
       await rm(broken)
     }

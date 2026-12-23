@@ -176,9 +176,9 @@ describe('apiProxy()', () => {
     delete process.env.API_URL
     expect((await apiProxy({ devUrl: url })(site('/api/loans'))).status).toBe(200)
     process.env.NODE_ENV = 'production'
-    expect(apiProxy({ devUrl: url })(site('/api/loans'))).rejects.toThrow('Set API_URL')
+    await expect(apiProxy({ devUrl: url })(site('/api/loans'))).rejects.toThrow('Set API_URL')
     process.env.API_URL = 'api:3000'
-    expect(apiProxy()(site('/api/loans'))).rejects.toThrow('http://')
+    await expect(apiProxy()(site('/api/loans'))).rejects.toThrow('http://')
   })
 
   it('refuses a base that is not a path', () => {
