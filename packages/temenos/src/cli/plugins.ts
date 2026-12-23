@@ -487,6 +487,12 @@ export const PLUGINS: readonly PluginSpec[] = [
       { name: 'GOOGLE_CLIENT_SECRET', example: '' },
       { name: 'GITHUB_CLIENT_ID', example: '' },
       { name: 'GITHUB_CLIENT_SECRET', example: '' },
+      {
+        name: 'APP_URL',
+        example: '',
+        comment:
+          'the public https address of this app; needed in production, leave empty while developing',
+      },
     ],
     adds: {
       routes: ['/auth/{google|github}/login and /callback', 'POST /auth/logout'],

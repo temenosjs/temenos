@@ -142,4 +142,13 @@ describe("the app's own address in production", () => {
     const { target } = await signIn(build(), '/')
     expect(target.searchParams.get('redirect_uri')).toBe('http://localhost/auth/google/callback')
   })
+
+  it('reads an empty APP_URL as not set', async () => {
+    process.env.APP_URL = ''
+    process.env.NODE_ENV = 'development'
+    const { target } = await signIn(build(), '/')
+    expect(target.searchParams.get('redirect_uri')).toBe('http://localhost/auth/google/callback')
+    process.env.NODE_ENV = 'production'
+    await expect(start(build())).rejects.toThrow(/APP_URL/)
+  })
 })

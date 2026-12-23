@@ -103,7 +103,8 @@ export function oauth(options: OAuthOptions) {
   let credentials: Record<string, { clientId: string; clientSecret: string }> = {}
 
   const origin = (request: Request) =>
-    (options.baseUrl ?? process.env.APP_URL ?? new URL(request.url).origin).replace(/\/$/, '')
+    // `||`: an empty APP_URL (a line of .env left blank) is no address
+    (options.baseUrl || process.env.APP_URL || new URL(request.url).origin).replace(/\/$/, '')
   const secure = (request: Request) => origin(request).startsWith('https:')
   const callback = (request: Request, provider: string) =>
     `${origin(request)}${prefix}/${provider}/callback`
