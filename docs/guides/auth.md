@@ -7,6 +7,18 @@ Better Auth, JWT, OAuth sign-in, API keys, or something of your own. Everything 
 **Every route requires a logged-in user unless it says `public`.** That is the default, and it is
 why forgetting a guard cannot quietly expose a route.
 
+## Which plugin
+
+| You want | Use | The caller sends |
+|---|---|---|
+| People to sign up and sign in: passwords, passkeys, two-factor, social login | [Better Auth](#better-auth) | a cookie |
+| Only "Sign in with Google" or GitHub | [`oauth`](/guides/oauth) | a cookie |
+| A mobile app, an identity provider, or a login shared by several apps | [`jwt`](/guides/jwt) | a bearer token |
+| Programs to call your API | [`api-keys`](/guides/api-keys) | a key |
+
+You can install [more than one](#several-ways-to-sign-in), such as Better Auth for people and API keys
+for their scripts.
+
 ## Say what a user is
 
 ```ts include=snippets/auth/auth.ts#augment
@@ -162,77 +174,42 @@ betterAuth(auth, {
 
 ## JWT
 
-```bash
-bun add @temenosjs/jwt
-```
+A caller sends a signed token, and its claims become the user. For mobile apps, for identity
+providers such as Auth0, Clerk and Supabase, and for one app that signs people in for others.
 
 ```ts include=snippets/jwt/jwt.ts#app
 ```
 
-A bearer token is verified and its claims become the user: `sub` is the id, and every other claim
-rides along — so a `role` claim is the role Temenos checks, with no extra wiring. A token that is
-forged, expired or unreadable is simply **nobody**: the request is `401`, never a `500`. So is a
-token without a `sub` (a machine token of the same issuer), unless your own `user` option maps it.
-A `secret` shorter than 32 bytes logs a warning: anyone holding one token can guess a short one
-offline and then sign any user. Generate one with `openssl rand -base64 32`.
-
-Use `secret` for tokens the app signs itself, or `jwks` for an identity provider that signs with a
-key pair — then key rotation is handled for you. `issuer` and `audience` are checked when given.
-
-The plugin mounts nothing: a JWT provider has no routes of its own. An app that runs its own login
-writes the route and calls `sign()`:
+`sub` is the id and a `role` claim is the role. The plugin mounts no login route: an app that runs its
+own login writes one and calls `sign()`:
 
 ```ts include=snippets/jwt/jwt.ts#login
 ```
 
-Bearer tokens are not sent by a browser on its own, so this provider reports `cookieBased: false`
-and the CSRF checks stay off.
+**[JWT guide](/guides/jwt):** a complete login with refresh tokens, identity providers, key pairs,
+changing keys, tests and every option.
 
 ## Sign in with Google or GitHub
 
-```bash
-bun add @temenosjs/oauth      # or: tmn add oauth
+For apps that want social login and nothing else: no password, no Better Auth, no table in the plugin.
+The session is a signed cookie.
+
+```ts include=snippets/oauth/app.ts#app
 ```
 
-```ts
-import { github, google, oauth } from '@temenosjs/oauth'
+Link people to `/auth/google/login` or `/auth/github/login`. `onLogin` turns the account into your
+user, or refuses it with `null`.
 
-app.use(
-  oauth({
-    providers: [google(), github()],
-    // find or create your own member for this person; return null to refuse them (403)
-    onLogin: async (profile) => {
-      const member = await memberService.findOrCreate(profile.provider, profile.id, profile.email)
-      return { id: member.id, role: member.role }
-    },
-  }),
-)
-```
-
-For apps that want social login and nothing else: no password, no Better Auth, no user table in the
-plugin. It serves `GET /auth/google/login`, `GET /auth/github/login` (link people to these; add
-`?redirect=/loans` to send them back to a page of your site), the matching `/callback` routes, and
-`POST /auth/logout`. Register `<your base URL>/auth/<provider>/callback` with the provider.
-
-- **Your user, your table.** `onLogin` receives the provider's `profile` (`provider`, `id`, `email`,
-  `emailVerified`, `name`, `avatar`) and returns the user. Key your members on `provider` + `id`,
-  never on the email alone: only trust an email when `emailVerified` is `true`.
-- **The session is a signed cookie** (`SESSION_SECRET`, 32 characters or more): HMAC-signed,
-  `HttpOnly`, `SameSite=Lax`, `Secure` on an `https` base URL, 7 days by default (`sessionTtl`).
-  It holds the user you returned, so keep that small. It cannot be revoked before it expires; to
-  sign everyone out, change the secret. Because it is a cookie, the CSRF checks apply.
-- Credentials: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`
-  (or `google({ clientId, clientSecret })`). The base URL is `baseUrl`, else `APP_URL`, else the
-  address of the request: set it when the app runs behind a proxy.
-- Google uses OpenID Connect (`openid email profile`); GitHub uses PKCE and the primary verified
-  address from `/user/emails`. A login the person cancels is `401 OAUTH_DENIED`; a state that does not
-  match is `400 OAUTH_STATE_INVALID`; a failed code exchange is `401 OAUTH_EXCHANGE_FAILED`.
-- No access or refresh tokens are kept: the plugin signs people in, it does not call the provider for you.
+**[Google and GitHub guide](/guides/oauth):** getting the credentials, a members table, linking
+accounts, a frontend on another address, production, other providers and every option.
 
 ## API keys
 
+For scripts, partners and other programs. A caller sends `Authorization: Bearer tmn_…` or
+`X-API-Key: tmn_…`; only a hash of the key is stored.
+
 ```bash
-tmn add api-keys            # writes the table and three helpers into src/auth/
+bunx tmn add api-keys            # writes the table and three helpers into src/auth/
 ```
 
 ```ts
@@ -242,56 +219,8 @@ import { findApiKey } from './auth/api-keys'
 app.use(apiKeys({ find: findApiKey }))
 ```
 
-For scripts and other services. A caller sends `Authorization: Bearer tmn_…` or `X-API-Key: tmn_…`;
-the key is hashed and looked up, and the record's user is the logged-in user, so `role` routes work.
-`tmn add api-keys` adds an `api_keys` table (Postgres, MySQL or SQLite, to match your Drizzle setup)
-and `src/auth/api-keys.ts`, which you own:
-
-```ts
-const { id, key } = await createApiKey({ userId: 'svc-reports', name: 'nightly report', role: 'member' })
-// show `key` to the person once: only its SHA-256 hash is stored, so it cannot be read back
-await revokeApiKey(id) // refused from the next request
-```
-
-An unknown, revoked or expired key is `401`, and a key that does not start with the prefix (`tmn_`, or
-`apiKeys({ prefix })`) is refused without a database read. A lookup that fails logs nobody in. Keys
-are not cookies, so the CSRF checks stay off. There is one lookup per request: put a short cache in
-front of `findApiKey` if that matters for you.
-
-### Test and live keys, workspaces, scopes
-
-```ts
-app.use(
-  apiKeys({
-    prefix: ['sk_live', 'sk_test'],
-    // told which prefix matched, so test and live keys can be told apart
-    find: async (hash, { prefix }) => {
-      const row = await apiKeyService.findByHash(hash)
-      if (!row || row.environment !== (prefix === 'sk_live' ? 'live' : 'test')) return null
-      return {
-        user: { id: row.ownerId, role: row.role },
-        id: row.id,
-        tenant: row.workspaceId, // the request works for it; another workspace is 403
-        scopes: row.scopes, // ['loans:read', 'loans:write']
-        data: { environment: row.environment },
-      }
-    },
-  }),
-)
-```
-
-- **The key reaches the request.** `currentApiKey()` in a handler and `apiKeyOf(user)` in a guard give
-  `{ prefix, id, tenant, scopes, data }`, or `null` for a user who signed in another way. Type `data`
-  with `apiKeys<{ environment: 'test' | 'live' }>({ … })` and `currentApiKey<…>()`.
-- **Scopes.** `guard: requireScope('loans:write')` refuses a key without every listed scope with
-  `403 MISSING_SCOPE`. Scopes limit keys: a person signed in through the browser passes, and `role`
-  still applies to them. The key's limits travel with the user: through a gateway and on every
-  `service()` call, the next service's `requireScope()` sees the same key.
-- **Tenant.** A key with a `tenant` makes that the request's tenant (`currentTenant()`). With
-  `createApp({ tenant: tenantFromPath('/v1/workspaces') })`, a request for another workspace is
-  `403 TENANT_MISMATCH` before any guard or handler runs.
-- The longest prefix wins, so `sk_test_…` matches `sk_test`, not `sk`. Keys are made with
-  `generateApiKey('sk_live')`.
+**[API keys guide](/guides/api-keys):** letting people manage their own keys, scopes, test and live
+keys, tenants, a budget for each key, replacing keys and every option.
 
 ## Several ways to sign in
 
@@ -327,15 +256,14 @@ own to recognise.
 | `user` is `undefined` in a handler | The route is `public` | Use `currentUser()` |
 | Better Auth's routes 404 | Its `baseURL` path and the plugin's `prefix` differ | Make them match |
 | Every JWT request is `401` | The token is expired, forged, or signed with another secret | A rejected token is nobody by design; check `secret`/`jwks`, `issuer` and `audience` |
-| A valid-looking token is 401 | Tokens are checked strictly: `HS256` for your own secret (a key pair's algorithms for `jwks`; never `none`), and an `exp` claim is required | Issue tokens with an expiry (`sign()` always does) |
-| `oauth(): google needs GOOGLE_CLIENT_ID…` | A provider has no credentials | Set both variables, or pass `clientId` and `clientSecret` |
-| Google says `redirect_uri_mismatch` | The callback is not registered, or the base URL differs | Register `<base URL>/auth/google/callback`; set `baseUrl` or `APP_URL` behind a proxy |
-| `jwt() needs a secret or a jwks url` | Neither was given | `secret` for your own tokens, `jwks` for an identity provider |
 | `403 TENANT_MISMATCH` | The API key belongs to another workspace than the path's | Use a key of that workspace |
 | `401` with a valid cookie and an API key | The key decides alone when one is sent | Drop the key header, or send a valid key |
 
 ## Related
 
-- Request context (`currentUser()`)
-- Routes (`public`, `role`)
-- `resource()` (`access`)
+- [JWT bearer tokens](/guides/jwt)
+- [Sign in with Google or GitHub](/guides/oauth)
+- [API keys](/guides/api-keys)
+- [User dashboard](/guides/user-dashboard)
+- [Authorization](/guides/authorization)
+- [Request context](/guides/request-context) (`currentUser()`)
