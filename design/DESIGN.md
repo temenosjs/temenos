@@ -54,7 +54,7 @@ the code stays plain TypeScript and Elysia stays visible underneath.
 | Notifications | `defineNotification`, `notifications` (the plugin and its routes), `notify` (in-app, email, SMS, push; each person's settings); the types `NotificationUser` (apps add fields), `NotificationDefinition`, `NotificationOptions`, `NotificationChannels`, `NotificationsOptions`, `NotifyOptions`, `EmailContent`, `PushContent`; `notificationTables` (from `@temenosjs/drizzle`) (ADR-159) |
 | Files | `storage` (`put`, `keep`, `get`, `delete`, `signedUrl`, `presignUpload`); `filesTable` (from `@temenosjs/drizzle`) |
 | Data | `database`, `transaction`; `listQuery` (from `temenos/schemas`); `fromTable`, `paginate`, `resource` (from `@temenosjs/drizzle`) |
-| Audit log | `audit` (`record`, `list`, `deleteBefore`); `auditTable`, `insertAudited`, `updateAudited`, `deleteAudited`, `resource({ audit })` (from `@temenosjs/drizzle`) (ADR-158); `audit` option of `prisma()`, `kysely()`, `mongodb()` (ADR-166) |
+| Audit log | `audit` (`record`, `list`, `deleteBefore`); `auditTable`, `insertAudited`, `updateAudited`, `deleteAudited`, `resource({ audit })` (from `@temenosjs/drizzle`) (ADR-158); `audit` option of the other database plugins (ADR-166) |
 | Background | `event`, `emit`, `on`, `job`, `cron`, `queue` |
 | Search | `defineIndex`, `search` (`query`, `upsert`, `remove`), `indexOn`, `removeOn` |
 | Sites | `temenos/frontend`: `apiClient`, `apiProxy`, `unwrap`, `ApiError`, `isApiError`, types `ApiData`, `ApiClient`, `ApiTypes`; `clients` in `temenos.config.ts` (ADR-181) |
@@ -359,7 +359,7 @@ Thrown errors are **not** discovered by scanning code. Modules list them once.
 ## 11. Data
 
 Database plugin contract (`Database`): client, `transaction`, `ping`, error classifier, migrate.
-Providers: **Drizzle** (`@temenosjs/drizzle`; Postgres, with MySQL and SQLite/Turso via `/mysql`, `/sqlite`; any Drizzle Postgres client, so Neon, Supabase and PlanetScale's Postgres work), **Prisma** (`@temenosjs/prisma`), **Kysely** (`@temenosjs/kysely`) and **MongoDB** (`@temenosjs/mongodb`, contract only: no `resource()`, migrations or foreign-key errors) (ADR-078, ADR-079). Features that need Postgres degrade with a plain message in `tmn doctor`.
+Providers: **Drizzle** (`@temenosjs/drizzle`; Postgres, with MySQL and SQLite/Turso via `/mysql`, `/sqlite`; any Drizzle Postgres client, so Neon, Supabase and PlanetScale's Postgres work), **Prisma** (`@temenosjs/prisma`), **Kysely** (`@temenosjs/kysely`), **TypeORM** (`@temenosjs/typeorm`, Postgres), **MongoDB** (`@temenosjs/mongodb`, contract only: no `resource()`, migrations or foreign-key errors) and **Mongoose** (`@temenosjs/mongoose`, the same) (ADR-078, ADR-079, ADR-182). Features that need Postgres degrade with a plain message in `tmn doctor`.
 
 ```ts
 // src/database/db.ts

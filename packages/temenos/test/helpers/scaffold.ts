@@ -131,6 +131,8 @@ const PATHS = {
   '@temenosjs/drizzle/sqlite/columns': 'plugins/drizzle/src/sqlite/columns/index.ts',
   '@temenosjs/kysely': 'plugins/kysely/src/index.ts',
   '@temenosjs/mongodb': 'plugins/mongodb/src/index.ts',
+  '@temenosjs/mongoose': 'plugins/mongoose/src/index.ts',
+  '@temenosjs/typeorm': 'plugins/typeorm/src/index.ts',
   '@temenosjs/prisma': 'plugins/prisma/src/index.ts',
   '@temenosjs/api-keys': 'plugins/api-keys/src/index.ts',
   '@temenosjs/opentelemetry': 'plugins/opentelemetry/src/index.ts',

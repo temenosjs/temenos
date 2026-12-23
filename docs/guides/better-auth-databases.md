@@ -70,7 +70,7 @@ declare module 'temenos' {
 ```
 
 To record what administrators do on the dashboard, add the
-[audit log table](/guides/audit-log#prisma-kysely-and-mongodb) and write `prisma(db, { audit: 'audit_log' })`.
+[audit log table](/guides/audit-log#other-databases) and write `prisma(db, { audit: 'audit_log' })`.
 
 The models in `prisma/schema.prisma`:
 

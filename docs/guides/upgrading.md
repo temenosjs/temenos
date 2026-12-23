@@ -83,7 +83,7 @@ The [Changelog](/reference/changelog) lists every release: what was added, what 
 
 New in 1.14:
 
-- The audit log with [Prisma, Kysely and MongoDB](/guides/audit-log#prisma-kysely-and-mongodb), when you turn it on.
+- The audit log with [Prisma, Kysely and MongoDB](/guides/audit-log#other-databases), when you turn it on.
 - `background.history()`: how many jobs finished and failed over the last hours, for [a page of your own](/guides/jobs-dashboard).
 - The user dashboard has new [sign-in pages](/guides/user-dashboard), with every sign-in method your Better Auth config has and "Forgot password?". The link in "Send password reset mail" now opens a page to choose a new password; before, it ended on an error page unless your app built its own address.
 

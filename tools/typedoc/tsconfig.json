@@ -27,6 +27,8 @@
       "@temenosjs/meilisearch": ["../../plugins/meilisearch/src/index.ts"],
       "@temenosjs/memcached": ["../../plugins/memcached/src/index.ts"],
       "@temenosjs/mongodb": ["../../plugins/mongodb/src/index.ts"],
+      "@temenosjs/mongoose": ["../../plugins/mongoose/src/index.ts"],
+      "@temenosjs/typeorm": ["../../plugins/typeorm/src/index.ts"],
       "@temenosjs/msg91": ["../../plugins/msg91/src/index.ts"],
       "@temenosjs/nats": ["../../plugins/nats/src/index.ts"],
       "@temenosjs/gateway": ["../../plugins/gateway/src/index.ts"],

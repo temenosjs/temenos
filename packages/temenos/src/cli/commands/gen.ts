@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
-import { readDialect, usesKysely, usesMongo, usesPrisma } from '../dialect'
+import { otherDatabase, readDialect, usesPrisma } from '../dialect'
 import { CliError } from '../errors'
 import { addImport, addObjectEntry, addUse, declares } from '../gen/ast'
 import { camel, pascal, snake, title } from '../gen/names'
@@ -176,10 +176,11 @@ async function planModule(
   plan.changed.set(app, source)
 
   if (kind === 'resource') {
-    if (usesPrisma(config.root) || usesKysely(config.root) || usesMongo(config.root))
+    const other = usesPrisma(config.root) ? 'Prisma' : otherDatabase(config.root)?.label
+    if (other)
       throw new CliError(
         'NOT_SUPPORTED',
-        `'gen resource' writes Drizzle tables, and this app uses ${usesPrisma(config.root) ? 'Prisma' : usesMongo(config.root) ? 'MongoDB' : 'Kysely'}. Add the table yourself and use 'tmn gen module' for the routes.`,
+        `'gen resource' writes Drizzle tables, and this app uses ${other}. Add the table yourself and use 'tmn gen module' for the routes.`,
       )
     const schemaIndex = join(config.srcDir, 'database', 'schema.ts')
     if (!existsSync(schemaIndex))
@@ -202,12 +203,7 @@ async function planModule(
     // module's API shapes do not belong there). The module has no table yet; tmn db generate
     // refuses to run while a module's table is missing from it, so none is left out of a migration.
     const schemaIndex = join(config.srcDir, 'database', 'schema.ts')
-    if (
-      existsSync(schemaIndex) &&
-      !usesPrisma(config.root) &&
-      !usesKysely(config.root) &&
-      !usesMongo(config.root)
-    )
+    if (existsSync(schemaIndex) && !usesPrisma(config.root) && !otherDatabase(config.root))
       plan.notes.push(
         `A table you add to ${relative(ctx.cwd, paths.schema)} goes in ${relative(ctx.cwd, schemaIndex)} too: export { yourTable } from '${importPath(schemaIndex, paths.schema)}'. tmn db generate reminds you.`,
       )

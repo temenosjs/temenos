@@ -138,7 +138,7 @@ model OutboxEvent {
 |---|---|---|
 | `outbox` | none | The table for events |
 | `files` | none | The table for the files your app [stored](https://temenosjs.github.io/temenos/guides/storage) |
-| `audit` | none | The table for [who changed what](https://temenosjs.github.io/temenos/guides/audit-log#prisma-kysely-and-mongodb) |
+| `audit` | none | The table for [who changed what](https://temenosjs.github.io/temenos/guides/audit-log#other-databases) |
 | `transaction` | Prisma's: `{ maxWait: 2000, timeout: 5000 }` | How long a transaction may wait for a connection, and run, in ms |
 | `lockTimeoutMs` | `600000` | How long a cron may hold its lock, in ms |
 
