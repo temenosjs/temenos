@@ -52,7 +52,7 @@ const LOCKS = 'temenos_locks'
  * export const app = createApp().use(mongoose(db, { outbox: 'outbox_events' })).use(loanRoutes)
  */
 export function mongoose(db: Connection, options: MongooseOptions = {}) {
-  joinTransactions(db)
+  const active = joinTransactions(db)
   const raw = (): mongo.Db => {
     if (!db.db) throw new Error('the Mongoose connection is not open yet')
     return db.db
@@ -144,9 +144,9 @@ export function mongoose(db: Connection, options: MongooseOptions = {}) {
           }
           return true
         },
-        ...(options.outbox ? { outbox: outboxStore(raw, options.outbox) } : {}),
-        ...(options.files ? { files: filesStore(raw, options.files) } : {}),
-        ...(options.audit ? { audit: auditStore(raw, options.audit) } : {}),
+        ...(options.outbox ? { outbox: outboxStore(raw, options.outbox, active) } : {}),
+        ...(options.files ? { files: filesStore(raw, options.files, active) } : {}),
+        ...(options.audit ? { audit: auditStore(raw, options.audit, active) } : {}),
         classify: mongooseClassifier,
         timeout: mongooseTimeout,
       }),

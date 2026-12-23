@@ -16,12 +16,14 @@ type Loose = Record<PropertyKey, unknown>
  *
  * All of these ask one place which connection to use: `queryRunner` of the data source's own manager.
  * It is empty in plain TypeORM ("take one from the pool"), and here it answers the open transaction's.
+ *
+ * Returns what tells that connection, for the plugin's own queries.
  */
-export function joinTransactions(db: DataSource): void {
+export function joinTransactions(db: DataSource): () => QueryRunner | undefined {
   const source = db as unknown as Loose
-  if (source[JOINED]) return
   const wrapper = database(db) as unknown as Loose
   const active = () => wrapper[ACTIVE] as QueryRunner | undefined
+  if (source[JOINED]) return active
 
   const manager = db.manager as EntityManager & Loose
   let making = false
@@ -55,4 +57,5 @@ export function joinTransactions(db: DataSource): void {
     alias ? builder(entityOrRunner, alias, runner ?? active()) : builder(entityOrRunner ?? active())
 
   Object.defineProperty(db, JOINED, { value: true })
+  return active
 }

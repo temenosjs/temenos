@@ -15,8 +15,8 @@ import {
 } from 'temenos'
 
 /**
- * Runs one statement with `$1`-style parameters: in the transaction `tx` when given, else on a
- * connection of its own. `count` is how many rows it changed.
+ * Runs one statement with `$1`-style parameters: in the transaction `tx` when given, else in
+ * the one that is open now, else on a connection of its own. `count` is how many rows it changed.
  */
 export type Sql = (
   tx: unknown,

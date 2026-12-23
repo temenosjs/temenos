@@ -387,6 +387,27 @@ export function ormSuite(orm: OrmSuite) {
       await tapp.stop()
     })
 
+    it('a rollback test delivers events, stores files and leaves neither behind', async () => {
+      const heard: string[] = []
+      const application = app().use(on(LoanCreated, ({ loanId }) => void heard.push(loanId)))
+      const tapp = testApp(application, { database: 'rollback' })
+      const { id } = await add('r@example.com')
+      const res = await tapp.request('/loans', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ memberId: id, bookId: 1 }),
+      })
+      expect(res.status).toBe(201)
+      await tapp.events.flush()
+      expect(heard).toHaveLength(1)
+      const files = getProvider(registryOf(application), Database)?.files
+      const file = { key: 'k', size: 1, contentType: 'a/b', private: true, pii: false, owner: null }
+      await files?.record(file)
+      await tapp.stop()
+      expect(await rows()).toEqual([])
+      expect((await pool.query(`select 1 from ${table('files')}`)).rows).toEqual([])
+    })
+
     it('claims an event once while it is leased, by id and by name', async () => {
       const s = await store()
       await s.write(undefined, entry('a'))

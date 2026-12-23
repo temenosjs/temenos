@@ -54,7 +54,7 @@ export function typeorm(db: DataSource, options: TypeOrmOptions = {}) {
       `typeorm() works with Postgres for now, and this data source is for '${db.options.type}'. For MySQL or SQLite use @temenosjs/drizzle; for MongoDB use @temenosjs/mongoose or @temenosjs/mongodb.`,
     )
   }
-  joinTransactions(db)
+  const active = joinTransactions(db)
 
   /** Runs `work` on a connection of its own, returned to the pool afterwards. */
   const onOwn = async <T>(work: (runner: QueryRunner) => Promise<T>): Promise<T> => {
@@ -70,14 +70,15 @@ export function typeorm(db: DataSource, options: TypeOrmOptions = {}) {
       const result = await runner.query(text, values, true)
       return { rows: result.records ?? [], count: result.affected ?? 0 }
     }
-    return tx ? run(tx as QueryRunner) : onOwn(run)
+    const runner = (tx as QueryRunner | undefined) ?? active()
+    return runner ? run(runner) : onOwn(run)
   }
   /** `BEGIN`, or a savepoint when `runner` has a transaction open already. */
   const inTransaction = <T>(runner: QueryRunner, work: () => Promise<T>): Promise<T> =>
     runner.manager.transaction(work)
 
   const ping = async () => {
-    await sql(undefined, 'select 1', [])
+    await onOwn((runner) => runner.query('select 1'))
   }
 
   return definePlugin({

@@ -19,12 +19,14 @@ interface Store {
  * for one. This gives the connection such a store, which answers the session of the open
  * `transaction()`. It is on the connection and not on Mongoose itself, because one Mongoose can have
  * several connections and a session belongs to one of them.
+ *
+ * Returns what tells that session, for the plugin's own operations.
  */
-export function joinTransactions(connection: Connection): void {
+export function joinTransactions(connection: Connection): () => mongo.ClientSession | undefined {
   const db = connection as unknown as Record<PropertyKey, unknown>
-  if (db[JOINED]) return
   const wrapper = database(connection) as unknown as Record<symbol, unknown>
   const active = () => wrapper[ACTIVE] as mongo.ClientSession | undefined
+  if (db[JOINED]) return active
 
   class Sessions extends AsyncLocalStorage<Store> {
     override getStore(): Store | undefined {
@@ -39,4 +41,5 @@ export function joinTransactions(connection: Connection): void {
     transactionAsyncLocalStorage: { value: new Sessions() },
   })
   Object.defineProperty(connection, JOINED, { value: true })
+  return active
 }

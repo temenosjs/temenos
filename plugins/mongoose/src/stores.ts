@@ -13,6 +13,8 @@ type ClientSession = mongo.ClientSession
 type Document = mongo.Document
 /** The driver's own database. It is there once the connection is open, so it is asked for on each use. */
 export type DbOf = () => mongo.Db
+/** The session of the transaction that is open now: operations join it, so rollback tests undo them. */
+export type ActiveSession = () => ClientSession | undefined
 
 /** A collection name goes to the server as is; keep it to plain names. */
 export function checkCollection(name: string): string {
@@ -33,14 +35,24 @@ const entryOf = (doc: Document): OutboxEntry => ({
   done: (doc.done as string[]) ?? [],
 })
 
-const sessionOf = (tx: unknown) => (tx ? { session: tx as ClientSession } : {})
+const sessions =
+  (active: ActiveSession) =>
+  (tx?: unknown): { session?: ClientSession } => {
+    const session = (tx as ClientSession | undefined) ?? active()
+    return session ? { session } : {}
+  }
 
 /**
  * The store `emit()` uses: one document per event. A claim is one atomic `findOneAndUpdate`, so two
  * instances never take the same event.
  */
-export function outboxStore(db: DbOf, name: string): OutboxStore {
+export function outboxStore(
+  db: DbOf,
+  name: string,
+  active: ActiveSession = () => undefined,
+): OutboxStore {
   const collection = checkCollection(name)
+  const sessionOf = sessions(active)
   const events = () => db().collection<Document>(collection)
   return {
     async write(tx, entry) {
@@ -81,7 +93,7 @@ export function outboxStore(db: DbOf, name: string): OutboxStore {
             // an event claimed in this call is locked, so it never matches again
           },
           { $inc: { attempts: 1 }, $set: { lockedUntil: new Date(now.getTime() + leaseMs) } },
-          { sort: { nextAttemptAt: 1, createdAt: 1 }, returnDocument: 'after' },
+          { sort: { nextAttemptAt: 1, createdAt: 1 }, returnDocument: 'after', ...sessionOf() },
         )
         if (!doc) break
         claimed.push(entryOf(doc))
@@ -92,24 +104,27 @@ export function outboxStore(db: DbOf, name: string): OutboxStore {
       await events().updateOne(
         { _id: id as never },
         { $set: { deliveredAt: new Date(), lockedUntil: null, lastError: null } },
+        sessionOf(),
       )
     },
     async retry(id, { done, error, retryAt }) {
       await events().updateOne(
         { _id: id as never },
         { $set: { done, lastError: error, nextAttemptAt: retryAt, lockedUntil: null } },
+        sessionOf(),
       )
     },
     async fail(id, { done, error }) {
       await events().updateOne(
         { _id: id as never },
         { $set: { done, lastError: error, failedAt: new Date(), lockedUntil: null } },
+        sessionOf(),
       )
     },
     deadLetters: {
       async list({ limit }) {
         const docs = await events()
-          .find({ failedAt: { $type: 'date' } })
+          .find({ failedAt: { $type: 'date' } }, sessionOf())
           .sort({ failedAt: -1, _id: 1 })
           .limit(limit)
           .toArray()
@@ -119,28 +134,33 @@ export function outboxStore(db: DbOf, name: string): OutboxStore {
           failedAt: doc.failedAt as Date,
         }))
       },
-      count: () => events().countDocuments({ failedAt: { $type: 'date' } }),
+      count: () => events().countDocuments({ failedAt: { $type: 'date' } }, sessionOf()),
       async retry(id) {
         const { modifiedCount } = await events().updateOne(
           { _id: id as never, failedAt: { $type: 'date' } },
           { $set: { failedAt: null, attempts: 0, lockedUntil: null, nextAttemptAt: new Date() } },
+          sessionOf(),
         )
         return modifiedCount > 0
       },
       async discard(id) {
-        const { deletedCount } = await events().deleteOne({
-          _id: id as never,
-          failedAt: { $type: 'date' },
-        })
+        const { deletedCount } = await events().deleteOne(
+          {
+            _id: id as never,
+            failedAt: { $type: 'date' },
+          },
+          sessionOf(),
+        )
         return deletedCount > 0
       },
     },
     async prune({ olderThan, limit }) {
       const old = await events()
-        .find({ deliveredAt: { $lt: olderThan } }, { projection: { _id: 1 } })
+        .find({ deliveredAt: { $lt: olderThan } }, { projection: { _id: 1 }, ...sessionOf() })
         .limit(limit)
         .toArray()
-      if (old.length > 0) await events().deleteMany({ _id: { $in: old.map((e) => e._id) } })
+      if (old.length > 0)
+        await events().deleteMany({ _id: { $in: old.map((e) => e._id) } }, sessionOf())
       return old.length
     },
   }
@@ -153,8 +173,13 @@ const AUDIT_BATCH = 500
 const asJson = (value: unknown) => (value === null ? null : JSON.parse(JSON.stringify(value)))
 
 /** The store `audit` uses: one document per entry, keyed by the entry's id. */
-export function auditStore(db: DbOf, name: string): AuditStore {
+export function auditStore(
+  db: DbOf,
+  name: string,
+  active: ActiveSession = () => undefined,
+): AuditStore {
   const collection = checkCollection(name)
+  const sessionOf = sessions(active)
   const log = () => db().collection<Document>(collection)
   const matching = (filter: AuditFilter): Document => {
     const { from, to, beforeId, ...equal } = filter
@@ -179,7 +204,7 @@ export function auditStore(db: DbOf, name: string): AuditStore {
           meta: asJson(meta),
         }),
       )
-      if (tx || docs.length === 1) {
+      if (sessionOf(tx).session || docs.length === 1) {
         await log().insertMany(docs, sessionOf(tx))
         return
       }
@@ -231,8 +256,13 @@ export function auditStore(db: DbOf, name: string): AuditStore {
 }
 
 /** The store `storage` uses: one document per stored file, keyed by the file's key. */
-export function filesStore(db: DbOf, name: string): FilesStore {
+export function filesStore(
+  db: DbOf,
+  name: string,
+  active: ActiveSession = () => undefined,
+): FilesStore {
   const collection = checkCollection(name)
+  const sessionOf = sessions(active)
   const files = () => db().collection<Document>(collection)
   return {
     async record(file: FileRecord) {
@@ -250,7 +280,7 @@ export function filesStore(db: DbOf, name: string): FilesStore {
             confirmedAt: null,
           },
         },
-        { upsert: true },
+        { upsert: true, ...sessionOf() },
       )
     },
     async confirm(keys) {
@@ -258,14 +288,15 @@ export function filesStore(db: DbOf, name: string): FilesStore {
       await files().updateMany(
         { _id: { $in: [...keys] as never[] }, confirmedAt: null },
         { $set: { confirmedAt: new Date() } },
+        sessionOf(),
       )
     },
     async remove(key) {
-      await files().deleteOne({ _id: key as never })
+      await files().deleteOne({ _id: key as never }, sessionOf())
     },
     async pending({ olderThan, limit }) {
       const found = await files()
-        .find({ confirmedAt: null, createdAt: { $lt: olderThan } })
+        .find({ confirmedAt: null, createdAt: { $lt: olderThan } }, sessionOf())
         .sort({ createdAt: 1 })
         .limit(limit)
         .toArray()

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import mongooseLib, { createConnection, mongo, Schema } from 'mongoose'
-import { audit, createApp, Database, emit, runWithContext, transaction } from 'temenos'
+import { audit, createApp, Database, emit, on, runWithContext, transaction } from 'temenos'
 import { testApp } from 'temenos/testing'
 import { auditStoreContract } from 'temenos/testing/contracts'
 import { getProvider, registryOf } from '../../../packages/temenos/src/plugins/registry'
@@ -260,6 +260,21 @@ describe.skipIf(!reachable)('@temenosjs/mongoose: transactions', () => {
     expect(await seen()).toBe(0) // nobody else does
     await t1.stop()
     expect(await seen()).toBe(0)
+  })
+
+  it('a rollback test delivers events, stores files and leaves neither behind', async () => {
+    const heard: string[] = []
+    const application = app().use(on(LoanCreated, ({ loanId }) => void heard.push(loanId)))
+    const t1 = testApp(application, { database: 'rollback' })
+    expect((await t1.as('m-1').loans.post({ memberId: 'm-1', bookId: 'b' })).status).toBe(201)
+    await t1.events.flush()
+    expect(heard).toHaveLength(1)
+    const files = getProvider(registryOf(application), Database)?.files
+    const file = { key: 'k', size: 1, contentType: 'a/b', private: true, pii: false, owner: null }
+    await files?.record(file)
+    await t1.stop()
+    for (const name of ['loans', 'outbox', 'files'])
+      expect([name, await raw().collection(name).countDocuments()]).toEqual([name, 0])
   })
 
   it('ping works, and /ready reports the database', async () => {
