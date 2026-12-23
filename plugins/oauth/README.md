@@ -49,8 +49,8 @@ APP_URL=https://library.example     # in production
 ### Link to it
 
 ```html
-<a href="/auth/google/login?redirect=/loans">Sign in with Google</a>
-<a href="/auth/github/login?redirect=/loans">Sign in with GitHub</a>
+<a href="https://library.example/auth/google/login?redirect=/loans">Sign in with Google</a>
+<a href="https://library.example/auth/github/login?redirect=/loans">Sign in with GitHub</a>
 ```
 
 | Route | Does |
