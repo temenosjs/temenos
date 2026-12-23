@@ -93,6 +93,8 @@ aside: false
 </div>
 </section>
 
+<HomeBenchmarks />
+
 <section class="home-section home-cli">
 <div class="home-cli-copy">
 <p class="eyebrow">The tmn command line</p>

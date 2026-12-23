@@ -735,3 +735,20 @@ textarea,
 select {
   font-family: inherit;
 }
+
+/* `::: details`: folded extras, such as the tables under the benchmark charts */
+.vp-doc .custom-block.details {
+  padding: 0 16px;
+  border: 1px solid var(--t-border);
+  border-radius: 10px;
+  background: transparent;
+}
+.vp-doc .custom-block.details summary {
+  margin: 0;
+  padding: 12px 0;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.vp-doc .custom-block.details[open] {
+  padding-bottom: 12px;
+}
