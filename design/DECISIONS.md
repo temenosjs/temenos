@@ -3825,3 +3825,14 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
 - **Cost:** 0.2 µs a query and nothing measurable a request (15.7 µs with and without).
 - **Rejected:** `explain` of slow queries by the app (runs the query again, on a database already in trouble); serving a stale value while a new one is computed (another option to learn; can be added); a stack trace per query (costs more than all of the above, and drivers have lost the caller by then).
 - **Not covered:** a Kysely app that does not pass `{ pool }`, a Prisma client that sent queries before the plugin was made, change streams, cursors after their first batch.
+
+## ADR-193: Public benchmarks against plain Bun and plain Elysia (2026-12-23)
+- Status: accepted. Asked by Akhil on 2026-12-23 ("can we add bench marks to temenos"); the owner chose "only plain Bun and Elysia" over adding other frameworks, so the rule in AGENTS.md stays.
+- **Context:** the numbers in `design/BENCHMARKS.md` are per layer, for the people who build Temenos. The FAQ quoted 5 µs per request from there, measured on 2026-12-10 with a silent logger and before the rate limit, the security headers and other defaults existed. Nobody outside could rerun it with one command.
+- **Decisions:**
+  1. `tools/benchmarks`: the same five routes on `Bun.serve`, Elysia and Temenos, with the same Drizzle queries, loaded with `wrk`. `bun run bench` is a quick look; `--write` does five rounds and rewrites `docs/guides/benchmarks.md` from `results/latest.json`. A test fails when page and results differ.
+  2. Temenos runs with its defaults, log lines into a pipe and the rate limit counting. A second column without the request log shows the largest single cost an app can turn off.
+  3. The runner refuses results that would mislead: a variant that answers differently, or a failed request, stops it.
+  4. Server processor time per request is reported next to requests per second: it says what a layer costs as an amount, which a ratio of empty handlers does not.
+  5. Not in CI: shared runners are too noisy to compare numbers. CI typechecks the variants.
+- **Rejected:** a benchmark per release (the machine changes between runs, so a trend would be noise).

@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "declaration": false,
+    // run on the repository's source, so the app and its plugin share one copy of temenos
+    "paths": {
+      "temenos": ["../../packages/temenos/src/index.ts"],
+      "temenos/schemas": ["../../packages/temenos/src/schemas/index.ts"],
+      "temenos/crypto": ["../../packages/temenos/src/crypto/index.ts"],
+      "temenos/testing": ["../../packages/temenos/src/testing/index.ts"],
+      "temenos/services": ["../../packages/temenos/src/services/index.ts"],
+      "@temenosjs/drizzle": ["../../plugins/drizzle/src/index.ts"],
+      "@temenosjs/drizzle/columns": ["../../plugins/drizzle/src/columns/index.ts"]
+    }
+  },
+  "include": ["**/*.ts"]
+}

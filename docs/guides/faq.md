@@ -4,7 +4,7 @@ Short answers to what people ask first: speed, Node, Elysia, schemas, databases 
 
 ## Is it fast?
 
-Temenos adds about 5 microseconds to a request for an empty handler, over plain Elysia, measured over a real socket with `wrk` (about 215k requests per second for plain Elysia, about 107k with every default on). The cost is fixed, so it disappears in any handler that touches a database. It goes to the request context, validation defaults and request logging. The numbers and how they were measured are in `design/BENCHMARKS.md` in the repository.
+For most apps, yes: a request usually waits milliseconds for a database or another service, and Temenos adds a small part of one. It is slower than plain Bun and plain Elysia, because it does more on every request: with every default on it adds about 20 microseconds of processor time to a request without a database, and 40 to 50 to one with a query, on a 2.1 GHz cloud machine. [Benchmarks](/guides/benchmarks) has all the numbers, what they cover, and how to run them yourself.
 
 ## Does it run on Node?
 

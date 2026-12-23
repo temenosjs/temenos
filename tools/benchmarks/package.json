@@ -1,0 +1,16 @@
+{
+  "name": "temenos-benchmarks",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "The public benchmarks: the same API on plain Bun, plain Elysia and Temenos, loaded with wrk (see README.md).",
+  "dependencies": {
+    "@temenosjs/drizzle": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "elysia": "^1.4",
+    "temenos": "workspace:*"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  }
+}

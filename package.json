@@ -28,6 +28,7 @@
     "docker:smoke": "bash scripts/docker-smoke.sh",
     "e2e": "bash scripts/e2e.sh",
     "k8s:smoke": "bash scripts/k8s-smoke.sh",
+    "bench": "bun tools/benchmarks/run.ts",
     "eval": "bun scripts/eval.ts",
     "docs:dev": "bun run --filter temenos-docs dev",
     "docs:build": "bun run --filter temenos-docs build"
