@@ -63,7 +63,7 @@ describe('tmn gen infra --target compose', () => {
       'infra/compose.yml',
       'infra/service.Dockerfile',
       'infra/service.Dockerfile.dockerignore',
-      'infra/postgres/init.sql',
+      'infra/postgres/init.sh',
       'infra/.env.example',
     ])
     // the secrets of `--target k8s` and `--target helm` never go into a service image (ADR-197)
@@ -125,11 +125,18 @@ describe('tmn gen infra --target compose', () => {
     expect(compose.services.loans.environment.DATABASE_URL).toBe(
       'file:/app/services/loans/data/loans.db',
     )
-    expect(await read(system, 'infra/postgres/init.sql')).toContain('CREATE DATABASE catalog;')
-    expect(await read(system, 'infra/postgres/init.sql')).toContain('CREATE DATABASE broker;')
+    // a role and a database per service (and for the broker), each with its own password
+    const init = await read(system, 'infra/postgres/init.sh')
+    expect(init).toContain('own_database "catalog" "${CATALOG_DB_PASSWORD:-}"')
+    expect(init).toContain('own_database "broker" "${BROKER_DB_PASSWORD:-}"')
+    expect(catalog.environment.DATABASE_URL).toStartWith(
+      'postgres://catalog:${CATALOG_DB_PASSWORD:?',
+    )
     const env = await read(system, 'infra/.env.example')
     expect(env).toContain('SERVICE_SECRET=')
     expect(env).toContain('POSTGRES_PASSWORD=')
+    expect(env).toContain('CATALOG_DB_PASSWORD=')
+    expect(env).toContain('BROKER_DB_PASSWORD=')
   }, 60_000)
 
   it('writes its own files again, and never replaces one you wrote', async () => {
@@ -217,7 +224,9 @@ describe('tmn gen infra --target k8s', () => {
     expect(pod.securityContext).toMatchObject({ runAsNonRoot: true, runAsUser: 1000 })
     expect(pod.terminationGracePeriodSeconds).toBeGreaterThan(35)
     const container = pod.containers[0]
-    expect(container.image).toBe('infra-system/catalog')
+    // a name no registry serves, until a deploy sets the real one
+    expect(container.image).toBe('registry.invalid/infra-system/catalog')
+    expect(container.imagePullPolicy).toBe('IfNotPresent')
     expect(container.envFrom).toEqual([
       { configMapRef: { name: 'catalog' } },
       { secretRef: { name: 'catalog' } },
@@ -289,7 +298,7 @@ describe('tmn gen infra --target k8s', () => {
     expect(shared).toContain('BROKER_DATABASE_URL=')
     const deploy = await read(system, 'infra/k8s/deploy.sh')
     expect(deploy).toContain('migrations="catalog"')
-    expect(deploy).toContain('- name: infra-system/catalog')
+    expect(deploy).toContain('- name: registry.invalid/infra-system/catalog')
     const { statSync } = await import('node:fs')
     expect(statSync(join(system, 'infra/k8s/deploy.sh')).mode & 0o111).not.toBe(0)
   }, 60_000)
@@ -298,7 +307,10 @@ describe('tmn gen infra --target k8s', () => {
     const overlay = Bun.YAML.parse(
       await read(system, 'infra/k8s/production/kustomization.yaml'),
     ) as Json
-    expect(overlay.components).toEqual(['../components/network-policies'])
+    expect(overlay.components).toEqual([
+      '../components/network-policies',
+      '../components/network-isolation',
+    ])
     const policies = docs(
       await read(system, 'infra/k8s/components/network-policies/network-policies.yaml'),
     )
@@ -569,7 +581,7 @@ describe('tmn gen infra --target k8s in a single app', () => {
     expect(r.data.created).not.toContain('infra/service.Dockerfile')
     const all = docs(await read(app, 'infra/k8s/base/infra-app.yaml'))
     const container = find(all, 'Deployment', 'infra-app').spec.template.spec.containers[0]
-    expect(container.image).toBe('infra-app')
+    expect(container.image).toBe('registry.invalid/infra-app')
     expect(container.envFrom).toEqual([
       { configMapRef: { name: 'infra-app' } },
       { secretRef: { name: 'infra-app' } },

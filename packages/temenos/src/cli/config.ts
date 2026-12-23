@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { CliError } from './errors'
+import { isWorkspaceRoot, listsTemenos, untrustedReason, warnUntrusted } from './trust'
 
 /** `temenos.config.ts`: settings for the `tmn` command line. Every field is optional. */
 export interface ProjectConfig {
@@ -68,11 +69,24 @@ export function defineProjectConfig(config: ProjectConfig): ProjectConfig {
 export const CONFIG_FILE = 'temenos.config.ts'
 const KEYS = ['app', 'entry', 'srcDir', 'validation', 'database', 'tools', 'clients'] as const
 
+/**
+ * The nearest `temenos.config.ts` from `from` upwards. The search ends at the project root (a folder
+ * whose `package.json` lists `temenos`) or at the root of a workspace: a file above the project is
+ * not the project's. A file in a folder that fails the owner rule (`untrustedReason`) is not used.
+ */
 function findConfig(from: string): string | undefined {
+  // set by the command file when it refused the project's own copy: no project code runs at all
+  if (process.env.TMN_PROJECT_REFUSED === '1') return undefined
   let dir = resolve(from)
   for (;;) {
     const file = join(dir, CONFIG_FILE)
-    if (existsSync(file)) return file
+    if (existsSync(file)) {
+      const reason = untrustedReason(dir) ?? untrustedReason(file)
+      if (!reason) return file
+      warnUntrusted(CONFIG_FILE, dir, reason)
+      return undefined
+    }
+    if (listsTemenos(dir) || isWorkspaceRoot(dir)) return undefined
     const parent = dirname(dir)
     if (parent === dir) return undefined
     dir = parent
@@ -142,8 +156,8 @@ function validate(file: string, value: unknown): ProjectConfig {
 }
 
 /**
- * Looks for `temenos.config.ts` in `cwd` and the folders above it, loads and checks it.
- * With no file the defaults apply to `cwd` and `file` is `undefined`.
+ * Looks for `temenos.config.ts` in `cwd` and the folders above it up to the project root, loads and
+ * checks it. With no file the defaults apply to `cwd` and `file` is `undefined`.
  */
 export async function loadProjectConfig(cwd: string): Promise<ResolvedProjectConfig> {
   const file = findConfig(cwd)
@@ -165,7 +179,19 @@ export async function loadProjectConfig(cwd: string): Promise<ResolvedProjectCon
       )
     config = validate(file, module.default)
   }
-  const root = file ? dirname(file) : resolve(cwd)
+  return resolved(file ? dirname(file) : resolve(cwd), file, config)
+}
+
+/** The settings of a folder that is no project: the defaults, with no file read or run. */
+export function noProjectConfig(cwd: string): ResolvedProjectConfig {
+  return resolved(resolve(cwd), undefined, {})
+}
+
+function resolved(
+  root: string,
+  file: string | undefined,
+  config: ProjectConfig,
+): ResolvedProjectConfig {
   return {
     root,
     file,

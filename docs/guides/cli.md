@@ -335,9 +335,29 @@ variables its env schema asks for) and writes:
 | File | What it holds |
 |---|---|
 | `infra/compose.yml` | Each service, a `<service>-migrate` job that runs `tmn db migrate` before it starts, a health check on `/ready`, and Postgres, MySQL, MongoDB, Redis and NATS when a service uses them. Only the gateway gets a port on the host when there is one |
-| `infra/service.Dockerfile` | One image recipe for every service, built from the system's root (`SERVICE_PATH` picks the service) |
-| `infra/postgres/init.sql`, `infra/mysql/init.sql` | One database per service, and `broker` when the broker is Postgres |
-| `infra/.env.example` | Every secret the services need, such as `SERVICE_SECRET`; compose refuses to start while a required one is empty |
+| `infra/service.Dockerfile`, `infra/service.Dockerfile.dockerignore` | One image recipe for every service, built from the system's root (`SERVICE_PATH` picks the service). An image holds its own service and the shared packages, not the other services; the build never reads `infra/`, `.env` files, keys, certificates or `.npmrc` |
+| `infra/postgres/init.sh`, `infra/mysql/init.sh`, `infra/mongodb/init.js` | One role and one database per service (and `broker` when the broker is Postgres). A role reaches its own database only; no service gets the superuser |
+| `infra/.env.example` | Every secret the services need: `SERVICE_SECRET`, one database password per service, `REDIS_PASSWORD`, `NATS_PASSWORD`; compose refuses to start while a required one is empty |
+
+Redis and NATS ask every client for their password, and each service and migration job runs with
+no Linux capability, a read-only file system (only `/tmp` can be written), and a ceiling on memory
+(`SERVICE_MEMORY`, default `512m`) and processes. Base images are named by exact version.
+
+A variable of a service whose name ends in `_URL` is kept: as a secret when it can carry a password
+(`SMTP_URL`, `AMQP_URL`), as a setting when it is plainly a public address (`BETTER_AUTH_URL`, or an
+`http(s)://` value in `.env.example`). Only the addresses of the system's own services
+(`CATALOG_URL`) are left to the generated files.
+
+A stack made by an earlier version connected every service as the database superuser. After
+generating again, add the new passwords to `infra/.env`, then make the roles once in the running
+database (the script changes nothing that is right already):
+
+```bash
+docker compose -f infra/compose.yml --env-file infra/.env up -d postgres
+docker compose -f infra/compose.yml --env-file infra/.env exec postgres sh /docker-entrypoint-initdb.d/init.sh
+```
+
+Redis and NATS start asking for a password as soon as the new file is used.
 
 Run it again after adding a service: files it wrote are written again, and a file you changed
 by hand (it no longer has the `tmn gen infra` line at the top) is skipped unless you pass
@@ -346,7 +366,7 @@ by hand (it no longer has the `tmn gen infra` line at the top) is skipped unless
 With `--target k8s` it writes a kustomize base in `infra/k8s/base/` (per service a Deployment with
 probes on `/health` and `/ready`, a Service, an autoscaler, a disruption budget and a migration
 Job; an Ingress for the app or the `gateway`), the overlay `infra/k8s/production/` that is yours
-(written once, never again), components for NetworkPolicies (on) and the Prometheus operator
+(written once, never again), components for NetworkPolicies and the isolation of the namespace (both on in a new overlay) and the Prometheus operator
 (`ServiceMonitor` and the alerts), the keys of each Secret in `infra/k8s/secrets/`, and `build.sh`
 and `deploy.sh`. With `--target helm` it writes the same deploy as a chart in `infra/helm/<name>/`,
 with `infra/helm/values.production.yaml` as yours. See [Deploy to Kubernetes](./kubernetes.md).
@@ -575,7 +595,7 @@ Starts a Model Context Protocol server on stdin and stdout, for AI agents that s
 
 - Each tool returns the command's own `--json` answer, as structured content and as text: `{ ok, data }`, or
   `{ ok: false, error: { code, message } }` with the call marked as an error so the agent can read it and correct itself.
-- A tool takes no folder, so it cannot leave the project. There is no tool for `dev`, `start`, `eject` or `new`.
+- A tool takes no folder, so it cannot leave the project: a module is named by its name, a migration by a plain name, and `run_tests` takes test files below the project folder only. There is no tool for `dev`, `start`, `eject` or `new`.
 - Calls run one at a time. A wrong argument is answered with what is wrong with it, not a protocol error.
 - `db_migrate` changes the database named by `DATABASE_URL`: the agent is told to ask you first unless it is local, and the
   tool is marked destructive so your client can ask too.
@@ -590,6 +610,22 @@ Starts a Model Context Protocol server on stdin and stdout, for AI agents that s
 | `--cwd <dir>` | Runs as if started in `<dir>`. |
 | `-h`, `--help` | Lists the commands; after a command name, shows that command's usage and flags. |
 | `-v`, `--version` | Prints the version. |
+
+### Which code `tmn` runs
+
+`tmn` runs code of the project it is typed in, like `bun run` does: `temenos.config.ts`, the tools it lists, and for most
+commands the app itself. These rules say what counts as the project:
+
+| What | Rule |
+|---|---|
+| `tmn --version`, `tmn --help`, `tmn` alone, `tmn <built-in command> --help`, `tmn new` | Read and run nothing of the folder they are typed in. The command list shows the built-in commands; `tmn <name> --help` inside a project shows a command a tool or plugin adds |
+| The app's own `temenos` (a global `tmn` hands over to it) | Only `node_modules/temenos` of the project root, the folder whose `package.json` lists `temenos` (or of the workspace root above it). The package must be named `temenos` and its command file must be inside it. `TMN_NO_HANDOVER=1` keeps the copy you started |
+| `temenos.config.ts` | Looked for from the current folder up to the project root (or the root of a workspace), never above it |
+| Tools and plugin skills | Loaded from the project's own `node_modules` (or its workspace's), never from a folder above |
+| Owner and mode (Linux, macOS) | A project folder that every user of the machine may write to, or that belongs to another user, is not used: `tmn` prints one line that says so and carries on without that project. Folders owned by root pass, and `tmn` run as root accepts any owner (a container working on a folder mounted from the host). `TMN_TRUST_DIR=<folder>` (several separated by `:`) names folders to use anyway |
+
+`bun` itself reads `bunfig.toml` and `.env` of the current folder before any script starts, `tmn` included; that is
+outside what `tmn` decides.
 
 Prompts appear only when a person is at a terminal and has given neither `--json` nor `--yes`. A
 script or an AI agent therefore never waits for input: whatever a command would ask, it also takes

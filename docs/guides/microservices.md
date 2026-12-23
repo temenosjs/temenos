@@ -771,8 +771,11 @@ docker compose -f infra/compose.yml --env-file infra/.env up --build
 
 `tmn gen infra` reads the workspace and each service: its database, its migrations, Redis, and
 the variables its env schema asks for. Each service gets a `<service>-migrate` job that runs its
-migrations before it starts, and a health check on `/ready`. Each service on Postgres or MySQL
-gets its own database on one server, and the broker gets its own too. Only the gateway gets a
+migrations before it starts, and a health check on `/ready`. Each service on Postgres, MySQL or
+MongoDB gets its own database and its own role on one server, with a password of its own
+(`CATALOG_DB_PASSWORD`), and reaches no other service's database; the broker gets its own too.
+Redis and NATS ask for a password (`REDIS_PASSWORD`, `NATS_PASSWORD`). A service image holds that
+service and the shared packages only. Only the gateway gets a
 port on the host when the system has one; the other services reach each other by name.
 Secrets stay in `infra/.env`, which compose reads; compose refuses to start while a required
 one is empty. Run it again after adding a service. A file you changed by hand is kept unless you
@@ -781,5 +784,6 @@ pass `--force`. See [the CLI guide](./cli.md#tmn-gen-infra).
 For Kubernetes, `tmn gen infra --target k8s` writes the same system as manifests: each service
 with its probes, autoscaler, disruption budget and migration Job, its own Secret (its database)
 and the shared one (`SERVICE_SECRET`, the broker), and an Ingress to the gateway only, and NetworkPolicies so that only the
-gateway is reachable from outside the system. `deploy.sh` runs every migration before it rolls
+gateway is reachable from outside the system and each service reaches only DNS, the other services, its own stores and
+public addresses. `deploy.sh` runs every migration before it rolls
 out. `--target helm` writes the same as a Helm chart. See [Deploy to Kubernetes](./kubernetes.md).

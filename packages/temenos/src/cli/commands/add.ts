@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
-import { hasKit, installPluginSkills, removePluginSkills } from '../ai-kit'
+import { checkSkillsState, hasKit, installPluginSkills, removePluginSkills } from '../ai-kit'
 import { DIALECTS, type Dialect, prismaVersion, readDialect } from '../dialect'
 import { CliError } from '../errors'
 import {
@@ -768,6 +768,8 @@ async function execute(ctx: CommandContext, action: 'add' | 'remove') {
       'UNKNOWN_PLUGIN',
       `'${name}' is not a plugin tmn knows. Official plugins: ${known}.`,
     )
+  // before any file changes: an invalid lock file stops the command here, with nothing half done
+  await checkSkillsState(ctx.project().root)
   const plan = action === 'add' ? await planAdd(ctx, spec) : await planRemove(ctx, spec)
   const preview = describe(plan)
   for (const line of preview) ctx.print(line)

@@ -11,10 +11,14 @@ async function preview() {
   const dir = await app()
   server = await startPreview({ root: dir, watch: [join(dir, 'src')], port: 0, log: () => {} })
   const origin = `http://127.0.0.1:${server.port}`
+  // every path is below the token of this start
+  const base = server.url.replace(/\/$/, '')
   const get = (path: string, headers: Record<string, string> = {}) =>
-    fetch(`${origin}${path}`, { headers })
+    fetch(path.startsWith(`${new URL(base).pathname}/`) ? `${origin}${path}` : `${base}${path}`, {
+      headers,
+    })
   const render = (body: unknown, headers: Record<string, string> = { origin }) =>
-    fetch(`${origin}/api/render`, {
+    fetch(`${base}/api/render`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...headers },
       body: JSON.stringify(body),

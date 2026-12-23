@@ -4,4 +4,9 @@ dist
 .env.*
 !.env.example
 !.env.test
+infra/**/.env*
+!infra/**/.env.example
+infra/*/secrets/*
+!infra/*/secrets/*.env.example
+dump.rdb
 *.log

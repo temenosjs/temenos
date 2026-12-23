@@ -12,8 +12,22 @@ import { refusal, type Surroundings } from './guard'
 
 const MASK = '••••••'
 
-/** What `--json` and the dashboard show of a variable: never a secret's value. */
-export function publicView(v: EnvVariableInfo) {
+/**
+ * A value with the password of a URL hidden (`postgres://user:••••••@host/db`): `DATABASE_URL`,
+ * `REDIS_URL` and the like are not marked secret as a whole, but the password in them is one.
+ */
+export function maskUrlPassword(value: string): string {
+  return value
+    .replace(/\b([a-z][a-z0-9+.-]*:\/\/[^/?#@:\s,]*):[^/?#\s,]*@/gi, `$1:${MASK}@`)
+    .replace(/([?&](?:password|pass|pwd|secret|token|api_?key)=)[^&#]+/gi, `$1${MASK}`)
+}
+
+/**
+ * What `--json` and the dashboard show of a variable: never a secret's value. With `maskUrls` (the
+ * command line) the password inside a URL value is hidden too; the env editor page, which is for
+ * editing the values, shows them.
+ */
+export function publicView(v: EnvVariableInfo, options: { maskUrls?: boolean } = {}) {
   return {
     name: v.name,
     owner: v.owner,
@@ -23,7 +37,11 @@ export function publicView(v: EnvVariableInfo) {
     required: v.required,
     secret: v.secret,
     set: v.set,
-    ...(v.secret ? {} : { value: v.value }),
+    ...(v.secret
+      ? {}
+      : {
+          value: options.maskUrls && v.value !== undefined ? maskUrlPassword(v.value) : v.value,
+        }),
     source: v.source,
     valid: v.valid,
     problem: v.problem,
@@ -33,7 +51,10 @@ export function publicView(v: EnvVariableInfo) {
 
 function shown(v: EnvVariableInfo): string {
   if (v.secret) return v.set ? `${MASK} (set)` : '(unset)'
-  if (v.value !== undefined) return v.value.length > 40 ? `${v.value.slice(0, 39)}…` : v.value
+  if (v.value !== undefined) {
+    const value = maskUrlPassword(v.value)
+    return value.length > 40 ? `${value.slice(0, 39)}…` : value
+  }
   if (v.default !== undefined) return `(default ${JSON.stringify(v.default)})`
   return '(unset)'
 }
@@ -113,7 +134,7 @@ export function envCommand(surroundings?: Surroundings): Command {
           `\n${env.variables.length} variables, ${invalid} invalid. Files: ${env.files.map((f) => f.slice(root.length + 1)).join(', ') || '(none)'}.`,
         )
         return {
-          variables: env.variables.map(publicView),
+          variables: env.variables.map((v) => publicView(v, { maskUrls: true })),
           files: env.files,
           loaded: env.loaded,
           error: env.error,
