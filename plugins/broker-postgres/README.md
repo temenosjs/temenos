@@ -11,7 +11,7 @@ An app that is not split into services does not need a broker.
 In the folder of each service:
 
 ```bash
-bunx tmn add broker-postgres
+bunx temenos add broker-postgres
 ```
 
 This adds the package, writes `.use(brokerPostgres({ url: env.BROKER_DATABASE_URL }))` in `src/app.ts` and declares `BROKER_DATABASE_URL` in `src/config/env.ts`. A new system made with `tmn new system library` has it already.

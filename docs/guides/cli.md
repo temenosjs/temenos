@@ -13,7 +13,7 @@ tmn --version
 ```
 
 `tmn` now works in every folder. `bun add -g temenos@latest` updates it. Without a global install, run
-`bunx temenos new <folder>` to create an app and `bunx tmn <command>` inside it: that is the app's own
+`bunx temenos new <folder>` to create an app and `bunx temenos <command>` inside it: that is the app's own
 copy, the right one for CI and shared scripts. [Install the `tmn` command](/guides/installation) has the details.
 
 ## Why use it
@@ -557,7 +557,7 @@ Starts a Model Context Protocol server on stdin and stdout, for AI agents that s
 (or `--cwd <folder>`) and offers the commands above as tools, so an agent calls `gen_module` instead of typing a command line.
 
 ```json
-{ "mcpServers": { "temenos": { "command": "bunx", "args": ["tmn", "mcp"] } } }
+{ "mcpServers": { "temenos": { "command": "bunx", "args": ["temenos", "mcp"] } } }
 ```
 
 | Tool | Runs |

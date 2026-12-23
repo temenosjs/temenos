@@ -10,7 +10,7 @@ Home                         one-screen pitch: what Temenos JS is, 15-line code 
 Get started
   Installation               install the CLI (`bun add -g temenos`), `tmn new`, first feature; `bunx` second
   The tmn command line       (cli) second in the sidebar: the CLI is the way in. Commands in guides are
-                             `tmn ...`; keep `bunx tmn` for CI, MCP config and upgrades (the app's version)
+                             `tmn ...`; keep `bunx temenos` for CI, MCP config and upgrades (the app's version)
   What are you building?     (start) one card per path; links every path-* page
   Choose your setup          (setup) builder that prints `tmn new` + `tmn add` commands
   Your first API (tutorial)  build a small API in ~30 min: one resource, one module with a rule,

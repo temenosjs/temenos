@@ -7,7 +7,7 @@ Choose it when you already run Memcached. If you are free to choose, [`@temenosj
 ## Install
 
 ```bash
-bunx tmn add memcached
+bunx temenos add memcached
 ```
 
 This adds the package and `memjs`, writes `.use(memcached())` in `src/app.ts` and lists `MEMCACHED_SERVERS` in `.env.example`.

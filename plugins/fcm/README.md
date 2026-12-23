@@ -7,7 +7,7 @@ If you have a website and no phone app, [`@temenosjs/web-push`](https://temenosj
 ## Install
 
 ```bash
-bunx tmn add fcm
+bunx temenos add fcm
 ```
 
 This adds the package, writes `.use(fcm())` in `src/app.ts` and lists `FCM_CREDENTIALS` in `.env.example`.

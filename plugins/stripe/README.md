@@ -5,7 +5,7 @@ Takes payments and runs subscriptions with [Stripe](https://stripe.com). Custome
 ## Install
 
 ```bash
-bunx tmn add stripe
+bunx temenos add stripe
 ```
 
 This adds the package, writes `.use(stripe())` in `src/app.ts` and lists the variables in `.env.example`. The plugin also adds the route `POST /payments/webhook`, where Stripe tells your app what was paid.

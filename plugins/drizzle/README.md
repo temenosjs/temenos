@@ -7,7 +7,7 @@ Connects your app to a database with [Drizzle ORM](https://orm.drizzle.team): Po
 A new app has it already (`bunx temenos new library`). In an app without a database:
 
 ```bash
-bunx tmn add drizzle
+bunx temenos add drizzle
 ```
 
 This adds the package and Drizzle, writes `src/database/db.ts` and `src/database/schema.ts`, connects the plugin in `src/app.ts` and declares `DATABASE_URL` in `src/config/env.ts`.
@@ -54,8 +54,8 @@ export const outboxEvents = outboxTable() // events, saved with your data
 4. Write the migration from them, and run it:
 
    ```bash
-   bunx tmn db generate
-   bunx tmn db migrate
+   bunx temenos db generate
+   bunx temenos db migrate
    ```
 
 ## Usage

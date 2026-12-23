@@ -81,20 +81,20 @@ Open `http://localhost:3000/docs` again: the books routes are there. The databas
 bun add -g temenos@latest
 ```
 
-The app has its own copy of `temenos` in `package.json`, and `bun run dev` uses that one. Update both together, so that `tmn` writes code for the version your app runs. To run exactly the app's version, use `bunx tmn <command>` inside the project: do that in CI and in scripts you share.
+The app has its own copy of `temenos` in `package.json`, and `bun run dev` uses that one. Update both together, so that `tmn` writes code for the version your app runs. To run exactly the app's version, use `bunx temenos <command>` inside the project: do that in CI and in scripts you share.
 
 ## Without installing
 
-`bunx` runs the command without a global install. Outside a project it needs the package name, and inside one it finds the app's own `tmn`:
+`bunx` runs the command without a global install. Inside a project it uses the app's own copy:
 
 ```bash
 bunx temenos new library-api
 cd library-api
 bun install
-bunx tmn gen module books
+bunx temenos gen module books
 ```
 
-Every `tmn` command in these docs works this way: write `bunx tmn` in place of `tmn` inside the project. For a new app always use `bunx temenos new`: outside a project, `bunx tmn` would download a package that is not ours.
+Every `tmn` command in these docs works this way: write `bunx temenos` in place of `tmn`. `temenos` is the name of the package and a second name of the command, so the same line works inside a project and outside one.
 
 ## What next
 

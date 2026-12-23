@@ -27,7 +27,7 @@ A good agent run follows this order: `tmn gen module loans` (or `resource` for p
 `tmn mcp` is a Model Context Protocol server for your project. An agent that supports MCP calls `gen_module` or `doctor` as tools instead of typing command lines. Adding or removing a plugin is only a preview until the agent sets `apply` to `true`.
 
 ```json
-{ "mcpServers": { "temenos": { "command": "bunx", "args": ["tmn", "mcp"] } } }
+{ "mcpServers": { "temenos": { "command": "bunx", "args": ["temenos", "mcp"] } } }
 ```
 
 Every tool and its inputs are listed in [MCP tools](/reference/mcp-tools).

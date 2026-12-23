@@ -7,7 +7,7 @@ For an iOS or Android app use [`@temenosjs/fcm`](https://temenosjs.github.io/tem
 ## Install
 
 ```bash
-bunx tmn add web-push
+bunx temenos add web-push
 ```
 
 This adds the package, writes `.use(webPush({ subject: env.PUSH_SUBJECT }))` in `src/app.ts`, declares `PUSH_SUBJECT` in `src/config/env.ts` and lists the keys in `.env.example`.

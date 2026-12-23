@@ -5,7 +5,7 @@ Shows every mail your app sends in the browser while you write it, with [React E
 ## Install
 
 ```bash
-bunx tmn add react-email
+bunx temenos add react-email
 ```
 
 This adds `react-email`, `react` and `react-dom` to your app, because your templates use them, turns on JSX in `tsconfig.json`, and adds this package to `devDependencies` and to `tools` in `temenos.config.ts`.
@@ -105,7 +105,7 @@ defineProjectConfig({
 |---|---|---|
 | A template is not in the list | It is not exported, or the file's name does not end in `.mail.tsx` | Export it, rename the file, or set `files` |
 | The page shows a message about the values | They do not fit the template's `props` | Correct them beside the preview |
-| JSX is an error in your editor | `"jsx": "react-jsx"` is missing in `tsconfig.json` | Run `bunx tmn add react-email` again |
+| JSX is an error in your editor | `"jsx": "react-jsx"` is missing in `tsconfig.json` | Run `bunx temenos add react-email` again |
 
 The page listens on your own machine only and shows a mail in a frame that runs no script.
 

@@ -1,19 +1,33 @@
 import { expect, test } from 'bun:test'
 import { join, resolve } from 'node:path'
 
-// `bunx` downloads the package it is given. Ours is `temenos`; `tmn` is only the name of its
-// command, so `bunx tmn new` outside a project would run whatever is published as `tmn`.
+// `bunx <name>` takes the name of a package. Ours is `temenos`, which is also a name of its
+// command, so it is `bunx temenos <command>` everywhere, and `tmn` once that is installed.
 const root = resolve(import.meta.dirname, '../..')
+const OTHER_NAME =
+  /\b(bunx|npx|bun x)(\s+-\S+)*\s+tmn\b|"bunx",\s*"args":\s*\["tmn"|\bcreate[- ]temenos\b/
 
-test('nothing a reader can copy creates an app with `bunx tmn`', async () => {
-  const unsafe: string[] = []
-  for (const pattern of ['docs/*.md', 'docs/guides/*.md', 'packages/temenos/ai/**/*.md']) {
+test('`bunx` is always followed by the name of the package', async () => {
+  const wrong: string[] = []
+  for (const pattern of [
+    '*.md',
+    'docs/*.md',
+    'docs/guides/*.md',
+    'docs/scripts/generate.ts',
+    'docs/.vitepress/*.{ts,mts}',
+    'docs/.vitepress/theme/*.{ts,vue}',
+    'plugins/*/README.md',
+    'plugins/*/{src,skills}/**/*.{ts,js,md}',
+    'packages/temenos/README.md',
+    'packages/temenos/{ai,src,templates,scripts}/**/*',
+    'tools/*/src/**/*',
+  ]) {
     for await (const file of new Bun.Glob(pattern).scan({ cwd: root, dot: true })) {
-      if (/bunx\s+tmn(@\S+)?\s+new\b/.test(await Bun.file(join(root, file)).text()))
-        unsafe.push(file)
+      if (file.includes('node_modules')) continue
+      if (OTHER_NAME.test(await Bun.file(join(root, file)).text())) wrong.push(file)
     }
   }
-  expect(unsafe.sort()).toEqual([])
+  expect(wrong.sort()).toEqual([])
 })
 
 // the `@temenos` scope on npm is somebody else's: a reader who installs from it gets their packages

@@ -5,7 +5,7 @@ Full-text search in [Typesense](https://typesense.org): fast, forgiving of typin
 ## Install
 
 ```bash
-bunx tmn add typesense
+bunx temenos add typesense
 ```
 
 This adds the package, writes `.use(typesense())` in `src/app.ts` and lists the variables in `.env.example`.

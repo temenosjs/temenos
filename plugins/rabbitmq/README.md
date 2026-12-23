@@ -7,7 +7,7 @@ Choose it when you already run RabbitMQ. If you are free to choose, [`@temenosjs
 ## Install
 
 ```bash
-bunx tmn add rabbitmq
+bunx temenos add rabbitmq
 ```
 
 This adds the package and `amqplib`, writes `.use(rabbitmq())` in `src/app.ts` and lists `RABBITMQ_URL` in `.env.example`.

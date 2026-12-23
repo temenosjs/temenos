@@ -9,7 +9,7 @@ Connects your app to Postgres with [Prisma](https://www.prisma.io) (version 8; a
 In an app made without a database (`bunx temenos new library --database none`):
 
 ```bash
-bunx tmn add prisma
+bunx temenos add prisma
 ```
 
 This adds the package and Prisma, writes `prisma/schema.prisma`, `prisma.config.ts` and `src/database/db.ts`, connects the plugin in `src/app.ts` and declares `DATABASE_URL` in `src/config/env.ts`.
@@ -46,8 +46,8 @@ This adds the package and Prisma, writes `prisma/schema.prisma`, `prisma.config.
 3. Write the migration, read it, and run it. Do this again whenever the schema changes:
 
    ```bash
-   bunx tmn db generate --name books
-   bunx tmn db migrate
+   bunx temenos db generate --name books
+   bunx temenos db migrate
    ```
 
    `tmn db generate` also writes `src/database/contract.json` and `contract.d.ts`. Your client reads them, so commit them with the migration. There is no client to generate.

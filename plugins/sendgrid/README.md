@@ -5,7 +5,7 @@ Sends your app's email through [Twilio SendGrid](https://sendgrid.com). Your cod
 ## Install
 
 ```bash
-bunx tmn add sendgrid
+bunx temenos add sendgrid
 ```
 
 This adds the package, writes `.use(sendgrid({ from: env.MAIL_FROM }))` in `src/app.ts`, declares `MAIL_FROM` in `src/config/env.ts` and lists `SENDGRID_API_KEY` in `.env.example`. A new app can start with it: `bunx temenos new library --mail sendgrid`.

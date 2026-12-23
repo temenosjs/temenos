@@ -5,7 +5,7 @@ Sends your app's email through [Amazon SES](https://aws.amazon.com/ses/). Your c
 ## Install
 
 ```bash
-bunx tmn add ses
+bunx temenos add ses
 ```
 
 This adds the package and AWS's SES client, writes `.use(ses({ from: env.MAIL_FROM }))` in `src/app.ts`, declares `MAIL_FROM` in `src/config/env.ts` and lists `AWS_REGION` in `.env.example`. A new app can start with it: `bunx temenos new library --mail ses`.

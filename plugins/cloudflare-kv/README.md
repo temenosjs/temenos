@@ -13,7 +13,7 @@ That suits a small cache of things that rarely change. For anything busier use [
 ## Install
 
 ```bash
-bunx tmn add cloudflare-kv
+bunx temenos add cloudflare-kv
 ```
 
 This adds the package, writes the plugin with two ids for you to fill in to `src/app.ts`, and lists `CLOUDFLARE_API_TOKEN` in `.env.example`.

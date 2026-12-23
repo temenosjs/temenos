@@ -5,7 +5,7 @@ Keeps your app's files in an [Azure Blob Storage](https://azure.microsoft.com/pr
 ## Install
 
 ```bash
-bunx tmn add azure-blob
+bunx temenos add azure-blob
 ```
 
 This adds the package, writes `.use(azureBlob({ container: env.AZURE_CONTAINER }))` in `src/app.ts`, declares `AZURE_CONTAINER` in `src/config/env.ts` and lists the account's variables in `.env.example`.

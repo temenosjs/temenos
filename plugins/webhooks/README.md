@@ -9,8 +9,8 @@ This is for webhooks you **send**. To receive one, see [webhooks](https://temeno
 It keeps its tables in your database, so the app needs [`@temenosjs/drizzle`](https://temenosjs.github.io/temenos/reference/plugins/drizzle) first.
 
 ```bash
-bunx tmn add webhooks
-bunx tmn db generate && bunx tmn db migrate
+bunx temenos add webhooks
+bunx temenos db generate && bunx temenos db migrate
 ```
 
 This adds the package, two tables (your customers' endpoints and the log of deliveries) and `src/webhooks/webhooks.ts`, and connects the plugin in `src/app.ts`.

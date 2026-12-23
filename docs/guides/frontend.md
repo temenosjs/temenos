@@ -164,7 +164,7 @@ Next.js and React Router do not tell a route the address of the connection, so a
 In CI, fail the build when a route changed and the site's types did not:
 
 ```bash
-bunx tmn client --check
+bunx temenos client --check
 ```
 
 ## A site in another repository

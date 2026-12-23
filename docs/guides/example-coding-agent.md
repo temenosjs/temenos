@@ -28,13 +28,13 @@ For an app made without it, run `tmn ai install`. After upgrading Temenos JS, `t
 `tmn mcp` serves the CLI over the Model Context Protocol, so the agent calls `gen_module`, `doctor` or `routes` as tools and reads JSON back. In Claude Code:
 
 ```bash
-claude mcp add temenos -- bunx tmn mcp
+claude mcp add temenos -- bunx temenos mcp
 ```
 
 Other agents take the same command in their MCP settings:
 
 ```json
-{ "mcpServers": { "temenos": { "command": "bunx", "args": ["tmn", "mcp"] } } }
+{ "mcpServers": { "temenos": { "command": "bunx", "args": ["temenos", "mcp"] } } }
 ```
 
 An agent without MCP runs the same commands in a terminal. Nothing below depends on it.

@@ -70,7 +70,7 @@ export async function newPlugin(ctx: CommandContext, name: string | undefined) {
     `cd ${where}`,
     ...(installed ? [] : ['bun install']),
     'bun test',
-    'bunx tmn plugin check',
+    'bunx temenos plugin check',
   ]
   ctx.print(success(`Created the ${name} plugin in ${where} (${files.length} files).`))
   ctx.print(`\n${steps('Next:', nextSteps)}`)
