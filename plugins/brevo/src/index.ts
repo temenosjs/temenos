@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { definePlugin, Mail, t } from 'temenos'
+import { splitAddress } from './address'
 
 const ENDPOINT = 'https://api.brevo.com/v3/smtp/email'
 /** A call that takes longer than this is given up, so a job never hangs on it. */
@@ -23,10 +24,9 @@ export class BrevoError extends Error {
 
 /** `Library <library@example.com>` as the object Brevo wants. */
 function address(value: string): { email: string; name?: string } {
-  const match = /^\s*(?:"((?:[^"\\]|\\.)*)"|([^<]*?))\s*<([^<>]+)>\s*$/.exec(value)
-  if (!match) return { email: value.trim() }
-  const name = match[1]?.replace(/\\(.)/g, '$1') ?? match[2]
-  return { email: (match[3] as string).trim(), ...(name && { name }) }
+  const split = splitAddress(value)
+  if (!split) return { email: value.trim() }
+  return { email: split.address.trim(), ...(split.name && { name: split.name }) }
 }
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i

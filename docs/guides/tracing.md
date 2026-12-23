@@ -19,7 +19,7 @@ export const app = createApp()
 
 | Span | Kind | Name | Notes |
 |---|---|---|---|
-| A request | server | `GET /loans/:id` | Continues the caller's trace from the `traceparent` header, or starts one. Carries `http.route`, `url.path` and `http.response.status_code`. A `4xx` is not an error; an unexpected error that became a `5xx` is recorded on it. |
+| A request | server | `GET /loans/:id` | Continues the trace of a calling service of the system (a call with a service token), or starts one. Carries `http.route`, `url.path` (with hidden route parameters replaced, as in the log) and `http.response.status_code`. A `4xx` is not an error; an unexpected error that became a `5xx` is recorded on it. |
 | An outgoing `http` call | client | `HTTP GET` | One per try, so a retry is its own span. Sends `traceparent` on, so the next service joins the trace. The URL has no query string (it can hold tokens). |
 | A `transaction()` | internal | `db.transaction` | Nested ones (savepoints) appear inside the outer one. A throw is recorded. |
 | A job run | consumer | `job send-reminder` | A job starts a trace of its own: the trace is not carried through the queue. |
@@ -46,8 +46,14 @@ variables, or from the options:
 | `logs` | `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`, or `OTEL_EXPORTER_OTLP_ENDPOINT` + `/v1/logs` | off |
 
 - Spans are sent in batches and flushed when the app stops.
-- `sampleRate` (0 to 1) decides for requests that start a trace; a request that arrives with a
-  `traceparent` follows the caller's decision.
+- `sampleRate` (0 to 1) decides for requests that start a trace; a call from another service of
+  the system follows that service's decision.
+- A `traceparent` sent by anyone else is not followed: a visitor would choose the trace id, switch
+  sampling on or off for their requests, and have their `tracestate` passed on to your services.
+  Such a request starts a new trace. When everything that can reach the app is yours (a gateway or
+  a mesh that starts the traces), `trustIncomingTrace: true` continues every caller's trace.
+- An error recorded on a span is the cleaned copy the logger and the error tracker get: no secret
+  values, no database row values, no values a query ran with.
 - It does **not** register a global OpenTelemetry SDK, so it does not collide with one your app
   already runs. It also does not install the automatic instrumentation of other libraries.
 - `exporter` takes your own span exporter (to print spans, or to test); spans are then exported at once.
@@ -103,6 +109,10 @@ server-timing: request;dur=0.105, transform;dur=0.145, beforeHandle;dur=0.047, h
 A plugin provides the `Tracing` contract (`startRequest`, `span`, `inject`, `active`). With no
 provider installed core does no tracing work at all.
 
+`startRequest()` gets the request's `headers` only for a call from another service of the system.
+For any other caller `headers` is empty and the request's headers are in `unverifiedHeaders`: read
+those only when the app said its callers are trusted.
+
 `span()` may get `headers` in its options: the headers of a message being handled. The span then
 continues the trace in those headers (`traceparent`) instead of the current one, and runs in its
 own context, so one message's trace never leaks into the next.
@@ -112,6 +122,6 @@ own context, so one message's trace never leaks into the next.
 | Symptom | Cause | Fix |
 |---|---|---|
 | Nothing arrives at the collector | No endpoint set, so it sends to `localhost:4318` | Set `OTEL_EXPORTER_OTLP_ENDPOINT` |
-| Spans appear but are not joined to the caller's trace | The caller sends no `traceparent` | Make the caller (or its proxy) propagate W3C trace context |
+| Spans appear but are not joined to the caller's trace | The caller sends no `traceparent`, or it is not a service of the system (no service token) | Call through `service()`, or set `trustIncomingTrace: true` when everything in front of the app is yours |
 | The last spans before a crash are missing | They were still in the batch | A normal stop flushes; a kill does not |
 | No `Server-Timing` header | `NODE_ENV=production`, `allow` said no, or the routes were added before `serverTiming()` | `enabled: true`; check `allow`; `.use(serverTiming())` before the modules |

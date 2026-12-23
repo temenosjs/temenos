@@ -108,7 +108,7 @@ export function createApp(options: CreateAppOptions = {}) {
   rateLimiting(app, config)
   idempotency(app)
   registry.redaction = { hides, apply: (value) => redact(value, redactRules()) }
-  requestTracing(app, registry)
+  requestTracing(app, registry, hides)
   app
     .onRequest(() => {
       // a stopped app (testApp().stop()) starts again on its next request

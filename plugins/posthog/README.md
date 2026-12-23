@@ -69,7 +69,7 @@ const limit = await flags.value(maxLoans, {
 })
 ```
 
-Attributes leave your server. Send what a rule needs, and no names or email addresses.
+Attributes leave your server: everything you pass is sent to PostHog as it is (as the person's properties), with the user's id and the tenant's id, on each evaluation. Send what a rule needs, and no names, email addresses or client addresses. Neither the plugin nor the PostHog SDK it uses has a setting that keeps single attributes private, so what must not leave must not be passed.
 
 ### Numbers and texts
 

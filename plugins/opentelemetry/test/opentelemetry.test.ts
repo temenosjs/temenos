@@ -30,7 +30,14 @@ describe('@temenosjs/opentelemetry', () => {
   it('a request is a server span in the caller trace, named after the route, with status and resource', async () => {
     const exporter = new InMemorySpanExporter()
     const app = createApp(quiet)
-      .use(opentelemetry({ exporter, serviceName: 'library-api', serviceVersion: '1.2.3' }))
+      .use(
+        opentelemetry({
+          exporter,
+          serviceName: 'library-api',
+          serviceVersion: '1.2.3',
+          trustIncomingTrace: true,
+        }),
+      )
       .use(routes('/loans', { public: true }).get('/:id', ({ params }) => ({ id: params.id })))
     await get(app, '/loans/1')
     await Bun.sleep(10) // the warm-up request's span ends just after its response
@@ -94,7 +101,7 @@ describe('@temenosjs/opentelemetry', () => {
     try {
       const exporter = new InMemorySpanExporter()
       const app = createApp(quiet)
-        .use(opentelemetry({ exporter }))
+        .use(opentelemetry({ exporter, trustIncomingTrace: true }))
         .use(
           routes('/x', { public: true }).get('/call', async () => {
             await http.get(`http://localhost:${target.port}/books?token=secret`)
@@ -156,7 +163,7 @@ describe('@temenosjs/opentelemetry', () => {
     const exporter = new InMemorySpanExporter()
     const lines: string[] = []
     const app = createApp({ logger: { level: 'info' } })
-      .use(opentelemetry({ exporter }))
+      .use(opentelemetry({ exporter, trustIncomingTrace: true }))
       .use(routes('/x', { public: true }).get('/ok', () => 'ok'))
     await get(app, '/x/ok')
     await Bun.sleep(10) // the warm-up request's span ends just after its response
@@ -180,7 +187,7 @@ describe('@temenosjs/opentelemetry', () => {
   it('sampleRate 0 records nothing for a new trace, but follows a caller that sampled', async () => {
     const exporter = new InMemorySpanExporter()
     const app = createApp(quiet)
-      .use(opentelemetry({ exporter, sampleRate: 0 }))
+      .use(opentelemetry({ exporter, sampleRate: 0, trustIncomingTrace: true }))
       .use(routes('/x', { public: true }).get('/ok', () => 'ok'))
     await get(app, '/x/ok')
     await Bun.sleep(10) // the warm-up request's span ends just after its response
@@ -252,7 +259,7 @@ describe('logs: true', () => {
     const write = spyOn(process.stdout, 'write').mockImplementation(() => true)
     try {
       const app = createApp({ logger: { level: 'info', requests: false } })
-        .use(opentelemetry({ exporter: spans, logs: { exporter: logs } }))
+        .use(opentelemetry({ exporter: spans, logs: { exporter: logs }, trustIncomingTrace: true }))
         .use(
           routes('/loans', { public: true }).get('/:id', ({ params }) => {
             logger.debug('too low to send')

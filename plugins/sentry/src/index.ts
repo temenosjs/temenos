@@ -16,7 +16,10 @@ export interface SentryOptions {
 /**
  * Sends unexpected errors to Sentry: every 500, a failed job, and a failed event listener, with the
  * request id as a tag and the user id as the Sentry user. Temenos JS adds nothing else about the user
- * or the request. Tracing is not turned on (no `tracesSampleRate`).
+ * or the request, and keeps no breadcrumbs (console output and outgoing calls of other requests).
+ * Tracing is not turned on (no `tracesSampleRate`), and outgoing calls get no `sentry-trace` or
+ * `baggage` header. The SDK itself adds to each report: the stack with a few source lines around
+ * each frame, the host name, the runtime and operating system, and the list of installed packages.
  *
  * Add it first, so errors from plugins that start later are seen. If the process already called
  * `Sentry.init` itself, that setup is kept and the plugin only reports through it.
@@ -53,6 +56,13 @@ export const sentry = definePlugin({
         environment: options.environment ?? process.env.NODE_ENV ?? 'development',
         ...(release && { release }),
         sampleRate: options.sampleRate,
+        // The SDK's breadcrumbs (console output, outgoing calls) are kept per process, not per
+        // request: the report of one member's error would carry what other requests logged and
+        // called. None are kept.
+        maxBreadcrumbs: 0,
+        // No trace is sent, so no outgoing call carries `sentry-trace` or `baggage`: those would
+        // go to every host the app calls, other companies' included.
+        tracePropagationTargets: [],
       })
     }
     provide(ErrorTracker, {

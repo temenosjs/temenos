@@ -1,3 +1,6 @@
+/** How long a token request may take, like a send. */
+const TIMEOUT_MS = 10_000
+
 /** The parts of a service account key file (the JSON downloaded from Google Cloud) that are used. */
 export interface ServiceAccount {
   client_email: string
@@ -97,6 +100,7 @@ export function serviceAccountTokens(account: ServiceAccount): TokenSource {
     const assertion = `${input}.${base64url(await rsaSign(account, input))}`
     const response = await fetch(uri, {
       method: 'POST',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
         grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
@@ -120,7 +124,10 @@ export function serviceAccountTokens(account: ServiceAccount): TokenSource {
 /** A token from the metadata server of Google Cloud (Cloud Run, GKE, Compute Engine). */
 export function metadataTokens(url = METADATA_TOKEN): TokenSource {
   return cached(async () => {
-    const response = await fetch(url, { headers: { 'metadata-flavor': 'Google' } })
+    const response = await fetch(url, {
+      headers: { 'metadata-flavor': 'Google' },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    })
     const body = (await response.json().catch(() => ({}))) as {
       access_token?: string
       expires_in?: number

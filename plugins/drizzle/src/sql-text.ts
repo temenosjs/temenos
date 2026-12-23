@@ -117,7 +117,9 @@ function write(
     switch (kindOfClass(chunk)) {
       case 'text': {
         const { value } = chunk as { value: string[] }
-        out.sql += value.length === 1 ? value[0] : value.join('')
+        // `join` writes nothing for a `null` or `undefined` piece (`sql.raw(undefined)`), and so
+        // must the one-piece shortcut: string concatenation would write the word instead
+        out.sql += value.length === 1 ? (value[0] ?? '') : value.join('')
         return
       }
       case 'name':

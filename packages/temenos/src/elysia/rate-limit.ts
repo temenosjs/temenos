@@ -36,44 +36,115 @@ interface Hit {
   start: number
 }
 
-/** Windows in `Map`s. Expired entries are swept at most once a minute, from a request. */
-function memoryStore(): {
+/** The most windows the memory store keeps of each kind. */
+export const MEMORY_WINDOWS = 100_000
+
+/** Changes on each start, so nobody outside can tell which clients would share a counter. */
+const SHARE_SEED = Math.floor(Math.random() * 0x7fffffff)
+
+interface Windows {
+  // fixed: a window opens at the client's first request
+  fixed: Map<string, Hit & { end: number }>
+  // sliding: windows line up with the clock, so the previous one is known
+  sliding: Map<string, Hit & { end: number; windowMs: number }>
+}
+
+/**
+ * Windows in `Map`s. Expired entries are swept at most once a minute, from a request. Each table
+ * holds at most `cap` windows, so a limit counted by a name the client chooses (the email a login
+ * is for) cannot fill the memory.
+ *
+ * A window that still runs is never dropped to make room: whoever could fill the table could
+ * otherwise wipe a counter and start its budget again. While a table is full, a client that has
+ * no window yet is counted in one of a fixed number of shared counters (a tenth of the cap, per
+ * window length) until windows end. Sharing can only refuse sooner, never later. `onFull` is told
+ * the first time it happens.
+ */
+export function memoryStore(
+  cap = MEMORY_WINDOWS,
+  onFull?: () => void,
+): {
   hit(key: string, windowMs: number, sliding: boolean, cost: number): Hit
 } {
-  // fixed: a window opens at the client's first request
-  const fixed = new Map<string, Hit & { end: number }>()
-  // sliding: windows line up with the clock, so the previous one is known
-  const sliding = new Map<string, Hit & { end: number; windowMs: number }>()
+  const own: Windows = { fixed: new Map(), sliding: new Map() }
+  const shared: Windows = { fixed: new Map(), sliding: new Map() }
+  const sharedCounters = Math.max(1, Math.floor(cap / 10))
   let nextSweep = 0
+  /** When a full table is next searched for ended windows (not on every request). */
+  const nextRoom = { fixed: 0, sliding: 0 }
+  let told = false
+
+  const sweep = (tables: Windows, now: number) => {
+    for (const [k, w] of tables.fixed) if (w.end <= now) tables.fixed.delete(k)
+    // a sliding window still matters while it is the previous one
+    for (const [k, w] of tables.sliding) if (w.end + w.windowMs <= now) tables.sliding.delete(k)
+  }
+
+  /** Whether a new window fits; a full table is searched for ended ones at most once a second. */
+  const room = (kind: 'fixed' | 'sliding', now: number): boolean => {
+    if (own[kind].size < cap) return true
+    if (now >= nextRoom[kind]) {
+      nextRoom[kind] = now + 1_000
+      if (kind === 'fixed') {
+        for (const [k, w] of own.fixed) if (w.end <= now) own.fixed.delete(k)
+      } else {
+        for (const [k, w] of own.sliding) if (w.end + w.windowMs <= now) own.sliding.delete(k)
+      }
+      if (own[kind].size < cap) return true
+    }
+    if (!told) {
+      told = true
+      onFull?.()
+    }
+    return false
+  }
+
+  const sharedKey = (key: string, windowMs: number) =>
+    `${windowMs}:${Number(BigInt(Bun.hash(key, SHARE_SEED)) % BigInt(sharedCounters))}`
+
+  const count = (
+    tables: Windows,
+    key: string,
+    windowMs: number,
+    slide: boolean,
+    cost: number,
+    now: number,
+  ): Hit => {
+    if (!slide) {
+      const found = tables.fixed.get(key)
+      if (found && found.end > now) {
+        found.count += cost
+        return found
+      }
+      if (!found && tables === own && !room('fixed', now))
+        return count(shared, sharedKey(key, windowMs), windowMs, slide, cost, now)
+      const fresh = { count: cost, previous: 0, start: now, end: now + windowMs }
+      tables.fixed.set(key, fresh)
+      return fresh
+    }
+    const start = Math.floor(now / windowMs) * windowMs
+    const found = tables.sliding.get(key)
+    if (found && found.start === start) {
+      found.count += cost
+      return found
+    }
+    if (!found && tables === own && !room('sliding', now))
+      return count(shared, sharedKey(key, windowMs), windowMs, slide, cost, now)
+    const previous = found && found.start === start - windowMs ? found.count : 0
+    const fresh = { count: cost, previous, start, end: start + windowMs, windowMs }
+    tables.sliding.set(key, fresh)
+    return fresh
+  }
+
   return {
     hit(key, windowMs, slide, cost) {
       const now = Date.now()
       if (now >= nextSweep) {
         nextSweep = now + 60_000
-        for (const [k, w] of fixed) if (w.end <= now) fixed.delete(k)
-        // a sliding window still matters while it is the previous one
-        for (const [k, w] of sliding) if (w.end + w.windowMs <= now) sliding.delete(k)
+        sweep(own, now)
+        sweep(shared, now)
       }
-      if (!slide) {
-        const found = fixed.get(key)
-        if (found && found.end > now) {
-          found.count += cost
-          return found
-        }
-        const fresh = { count: cost, previous: 0, start: now, end: now + windowMs }
-        fixed.set(key, fresh)
-        return fresh
-      }
-      const start = Math.floor(now / windowMs) * windowMs
-      const found = sliding.get(key)
-      if (found && found.start === start) {
-        found.count += cost
-        return found
-      }
-      const previous = found && found.start === start - windowMs ? found.count : 0
-      const fresh = { count: cost, previous, start, end: start + windowMs, windowMs }
-      sliding.set(key, fresh)
-      return fresh
+      return count(own, key, windowMs, slide, cost, now)
     },
   }
 }
@@ -446,7 +517,11 @@ export function countNotFound(
  */
 export function rateLimiting<const App extends AnyElysia>(app: App, config: AppConfig): App {
   const { rateLimit: fallback, trustProxy, rateLimitFallback } = config.security
-  const memory = memoryStore()
+  const memory = memoryStore(MEMORY_WINDOWS, () => {
+    const registry = currentRegistry()
+    const message = `The rate limit holds ${MEMORY_WINDOWS} counters in memory, the most it keeps. No running counter is dropped; until some end, clients not counted yet share counters, so some of them are refused sooner than their own budget would. A limit counted by something the client chooses (\`by\` an email or a name) grows this way; add a second limit by address to the same route (\`rateLimit: [{ ... by: 'ip' }, { ... by }]\`), or a shared cache (@temenosjs/redis), where the counters expire by themselves.`
+    if (registry) warnOnce(registry, 'rate-limit-memory-full', message)
+  })
   const inFlight = new Map<string, number>()
   const appPlan: Plan | undefined = fallback?.map((limit, i) => ({
     limit,

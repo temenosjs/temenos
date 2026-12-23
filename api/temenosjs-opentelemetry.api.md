@@ -53,6 +53,7 @@ export interface OpenTelemetryOptions {
     sampleRate?: number;
     serviceName?: string;
     serviceVersion?: string;
+    trustIncomingTrace?: boolean;
 }
 
 // (No @packageDocumentation comment for this package)
