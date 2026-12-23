@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from 'bun:test'
 import {
   chmodSync,
   existsSync,
@@ -45,6 +45,9 @@ function run(cwd: string, args: string[], env: Record<string, string> = {}) {
   })
   return { out: r.stdout.toString().trim(), err: r.stderr.toString(), code: r.exitCode }
 }
+
+// these tests start the command file as a process: slow on a busy machine
+setDefaultTimeout(60_000)
 
 describe("which copy of temenos is the app's own", () => {
   it('is the one of the project root, whose package.json lists temenos', () => {

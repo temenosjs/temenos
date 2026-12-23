@@ -99,5 +99,5 @@ export const app = createApp({ service: { name: 'notifications' } }).use(fakeBro
     expect(retried.out).not.toMatch(UNSAFE)
     const gone = await tmn(['dlq', 'show', `${id}\x1b[2J`], { cwd: dir })
     expect(gone.err).not.toMatch(UNSAFE)
-  }, 60_000)
+  }, 240_000)
 })

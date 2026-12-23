@@ -785,8 +785,8 @@ export const metricsSecret = (target: KubernetesTarget, services: readonly Infra
 
 /**
  * The NetworkPolicy of one service: its server pods take traffic on `http` from the system's own
- * pods and from Prometheus' namespace; the edge from anywhere. Egress stays open (databases, the
- * broker and outside APIs are elsewhere).
+ * pods and from Prometheus' namespace; the edge from anywhere. What it may reach is set by
+ * `isolationPolicies`.
  */
 function networkPolicy(system: string, service: string, edge: boolean, monitoring: string): Yaml {
   const http = [{ port: 'http', protocol: 'TCP' }]
