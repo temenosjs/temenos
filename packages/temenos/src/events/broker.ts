@@ -1,6 +1,13 @@
 import { Value } from '@sinclair/typebox/value'
 import { getAppConfig } from '../app/config'
-import type { AuthUser, PendingEvent, RequestContext } from '../context'
+import {
+  type AuthUser,
+  getContext,
+  type PendingEvent,
+  type RequestContext,
+  rootContext,
+} from '../context'
+import { generateRequestId, namesSagaStep } from '../context/request-id'
 import { activeTransaction, rawClient } from '../database/database'
 import { transaction } from '../database/transaction'
 import { TemenosConfigError } from '../errors/config-error'
@@ -18,11 +25,14 @@ import {
 import { getProvider, type Registry, warnOnce, withinTime } from '../plugins/registry'
 import { runBound } from '../plugins/run-bound'
 import {
+  MESSAGE_SIGNATURE_HEADER,
   MESSAGE_TENANT_HEADER,
   MESSAGE_USER_HEADER,
   serviceSecrets,
+  signMessage,
   signMessageTenant,
   signMessageUser,
+  verifyMessage,
   verifyMessageTenant,
   verifyMessageUser,
 } from '../services/token'
@@ -348,6 +358,15 @@ export function brokerEntry(
     ;(message.headers as Record<string, string>)[MESSAGE_TENANT_HEADER] = tenantSecret
       ? signMessageTenant(message.id, context.tenantId, tenantSecret)
       : context.tenantId
+  }
+  // the message itself is signed as well, as it leaves: a saga takes a message as the answer of a
+  // step only when a service of the system published it
+  const messageSecret = serviceSecrets()[0]
+  if (messageSecret) {
+    ;(message.headers as Record<string, string>)[MESSAGE_SIGNATURE_HEADER] = signMessage(
+      message,
+      messageSecret,
+    )
   }
   checkMessageSize(registry, definition, message)
   return {
@@ -766,6 +785,65 @@ export function messageTenant(message: BrokerMessage): string | null | false {
   return verifyMessageTenant(message.id, header, secrets)
 }
 
+/**
+ * Whether a message carries a signature of this system over its id, topic, type, request id and
+ * payload: a service that holds `SERVICE_SECRET` published it as it is. Always `false` without a
+ * secret, where nothing can be signed.
+ */
+export function messageSigned(message: BrokerMessage): boolean {
+  const header = message.headers?.[MESSAGE_SIGNATURE_HEADER]
+  const secrets = serviceSecrets()
+  return typeof header === 'string' && secrets.length > 0 && verifyMessage(message, header, secrets)
+}
+
+/**
+ * For the deploy that first signs messages: a time (ISO 8601, at most 31 days ahead) until which a
+ * message without a signature (from a service still on an older version) may answer a saga step.
+ */
+export const UNSIGNED_REPLIES_UNTIL = 'SAGAS_UNSIGNED_REPLIES_UNTIL'
+const UNSIGNED_WINDOW_MS = 31 * 24 * 60 * 60 * 1000
+
+/** Whether unsigned messages may still answer saga steps (see `UNSIGNED_REPLIES_UNTIL`). */
+function unsignedRepliesAccepted(registry: Registry): boolean {
+  const raw = process.env[UNSIGNED_REPLIES_UNTIL]?.trim()
+  if (!raw) return false
+  const until = Date.parse(raw)
+  const now = Date.now()
+  if (Number.isNaN(until) || until - now > UNSIGNED_WINDOW_MS) {
+    warnOnce(
+      registry,
+      'sagas-unsigned-until',
+      `${UNSIGNED_REPLIES_UNTIL} is ignored: give an ISO 8601 time at most 31 days ahead, such as 2027-01-31T00:00:00Z. It is for services still on an older version during an upgrade, not a permanent setting.`,
+    )
+    return false
+  }
+  return now < until
+}
+
+/** The message each piece of work was started by, and whether it may answer a saga step (asked once, when needed). */
+const deliveries = new WeakMap<RequestContext, { topic: string; id: string; trusted(): boolean }>()
+
+/**
+ * The message the current work was started by when that message may not move a saga: the system
+ * has a secret and the message is not signed with it. `undefined` for a signed message, for work no
+ * message started (an event of this same process), and where there is no secret.
+ */
+export function untrustedMessageOf(
+  context: RequestContext | undefined,
+): { topic: string; id: string } | undefined {
+  const delivery = context && deliveries.get(rootContext(context))
+  return delivery && !delivery.trusted() ? { topic: delivery.topic, id: delivery.id } : undefined
+}
+
+/**
+ * Whether a message may answer a saga step. Without a system secret every message may (nothing can
+ * be signed); with one, only a signed message, or any message during the upgrade window.
+ */
+function mayAnswerSagas(registry: Registry, message: BrokerMessage): boolean {
+  if (serviceSecrets().length === 0) return true
+  return messageSigned(message) || unsignedRepliesAccepted(registry)
+}
+
 /** Handles one delivery and says what the broker should do with it. */
 async function decide(
   registry: Registry,
@@ -842,12 +920,23 @@ async function decide(
     })
   }, BROKER.stalledMs)
   watch.unref?.()
+  // A request id that names a saga step makes what the listeners emit an answer to that step, so
+  // it is kept only from a message a service of the system signed; so is the right to answer a
+  // step at all (read by the saga's own listener).
+  // (checked on the message as it was delivered, before any field was decrypted)
+  let verdict: boolean | undefined
+  const trusted = () => {
+    verdict ??= mayAnswerSagas(registry, delivery.message)
+    return verdict
+  }
+  const requestId =
+    namesSagaStep(message.requestId) && !trusted() ? generateRequestId() : message.requestId
   await Promise.all(
     listeners.map((listener) =>
       runBound(
         registry,
         {
-          requestId: message.requestId,
+          requestId,
           tenantId,
           ...acting,
           event: { id: message.id },
@@ -866,7 +955,17 @@ async function decide(
                 'messaging.attempt': attempt,
               },
             },
-            () => handleOnce(registry, listener, message),
+            () => {
+              const context = getContext()
+              if (context) {
+                deliveries.set(rootContext(context), {
+                  topic: message.topic,
+                  id: message.id,
+                  trusted,
+                })
+              }
+              return handleOnce(registry, listener, message)
+            },
             registry,
           ),
       ).catch((error: unknown) => {

@@ -261,13 +261,25 @@ export function verifyMessageTenant(
   return valid ? tenant : false
 }
 
-/** JSON with the keys of every object sorted, so the same data always gives the same text. */
-function canonicalJson(value: unknown): string {
+/**
+ * JSON with the keys of every object sorted, so the same data always gives the same text whatever
+ * order a store keeps the keys in. Values are written as `JSON.stringify` writes them.
+ */
+function canonicalJson(input: unknown): string {
+  let value = input
+  if (value !== null && typeof value === 'object') {
+    const toJSON = (value as { toJSON?: unknown }).toJSON
+    if (typeof toJSON === 'function') value = toJSON.call(value)
+  }
   if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null'
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`
   const node = value as Record<string, unknown>
+  const kept = (key: string) => {
+    const kind = typeof node[key]
+    return kind !== 'undefined' && kind !== 'function' && kind !== 'symbol'
+  }
   return `{${Object.keys(node)
-    .filter((key) => node[key] !== undefined)
+    .filter(kept)
     .sort()
     .map((key) => `${JSON.stringify(key)}:${canonicalJson(node[key])}`)
     .join(',')}}`
@@ -303,6 +315,50 @@ export function verifyJobTenant(
   if (version !== 'v1' || !mac || extra !== undefined) return false
   const given = Buffer.from(mac, 'base64url')
   const input = jobInput(job, tenant, payload)
+  return secrets.some((secret) => {
+    const expected = sign(input, secret)
+    return expected.length === given.length && timingSafeEqual(expected, given)
+  })
+}
+
+/** The header of a broker message that carries the signature of the message itself. */
+export const MESSAGE_SIGNATURE_HEADER = 'temenos-signature'
+
+/** The parts of a message its signature covers: what it is, the request it belongs to, its content. */
+export interface SignedMessageParts {
+  id: string
+  topic: string
+  type: string
+  requestId: string | null
+  payload: unknown
+}
+
+const messageInput = (message: SignedMessageParts) =>
+  `message:${JSON.stringify([message.id, message.topic, message.type, message.requestId])}:${createHash(
+    'sha256',
+  )
+    .update(canonicalJson(message.payload))
+    .digest('hex')}`
+
+/**
+ * Signs a message with the system secret: its id, topic, type, request id and payload. A service
+ * that holds the secret then knows another service of the system published the message as it is,
+ * which is what lets a message answer a saga step. It does not expire: a message can wait for days.
+ */
+export function signMessage(message: SignedMessageParts, secret: Buffer): string {
+  return `v1.${base64url(sign(messageInput(message), secret))}`
+}
+
+/** Whether an accepted secret made `header` for this message. */
+export function verifyMessage(
+  message: SignedMessageParts,
+  header: string,
+  secrets: readonly Buffer[],
+): boolean {
+  const [version, mac, extra] = header.split('.')
+  if (version !== 'v1' || !mac || extra !== undefined) return false
+  const given = Buffer.from(mac, 'base64url')
+  const input = messageInput(message)
   return secrets.some((secret) => {
     const expected = sign(input, secret)
     return expected.length === given.length && timingSafeEqual(expected, given)
