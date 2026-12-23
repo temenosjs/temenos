@@ -12,6 +12,7 @@ import { type OutboxTable, outboxStore } from './outbox'
 import { driverClient, readPool } from './pool'
 import { type SagaTable, sagaStore } from './sagas'
 import { writeSqlInOnePass } from './sql-text'
+import { schemaPerTenantClients } from './tenant-mode'
 import { watchPrepared } from './watch'
 
 /** What the plugin needs from a Drizzle client (any Postgres driver: `bun-sql`, `node-postgres`, …). */
@@ -338,6 +339,7 @@ export function drizzle(db: DrizzleClient, options: DrizzleOptions = {}) {
     }
     sharedPath(options.tenant) // refuses a name that is not a plain schema name
   }
+  if (options.tenant?.schema) schemaPerTenantClients.add(db)
   watchPrepared(PgPreparedQuery)
   writeSqlInOnePass()
   /** One round trip to the database; `/ready` reports what it throws. */

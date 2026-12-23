@@ -108,11 +108,39 @@ used together.
 not exist" for those tables, and one line in the log that names this option. Add `sharedSchemas: ['public']`
 to keep the old behaviour, or move the shared tables to a schema of their own.
 
-`resource()` runs each request of a tenant in a `transaction()`, so both options apply to it, and it never takes
-a `tenantId()` column from the client.
+## `resource()` and tenants
 
-Row-level security and schema per tenant are Postgres only; MySQL and SQLite apps keep `currentTenant()` and write
-their own `where`.
+`resource()` keeps tenants apart itself, on Postgres, MySQL and SQLite, with or without row-level security:
+
+- A table with a tenant column (a column named `tenant_id`: `tenantId()` on Postgres, a text column of that name
+  on MySQL and SQLite) is filtered by `currentTenant()`. A list, a view, an update and a delete reach only the
+  tenant's own rows (another tenant's row is a 404), and a created row gets the request's tenant. The column is
+  never taken from the client.
+- A request with no tenant finds nothing in such a table: an empty list, 404 for a row, and
+  `400 TENANT_REQUIRED` for a create.
+- A table **without** a tenant column is refused for a request that has a tenant (a 500, and the log says why),
+  because every tenant would read and change the same rows. When that is what you want (reference data such as
+  genres), say so: `resource(genres, { shared: true })`. With schema per tenant the schema keeps tenants apart,
+  so tables need no tenant column there.
+- Each request of a tenant runs in a `transaction()`, so row-level security and schema per tenant apply as well.
+
+This covers `resource()` only. Routes you write yourself are yours to scope.
+
+## What each database plugin does
+
+Row-level security and schema per tenant are Postgres only, and only `@temenosjs/drizzle` sets them up. On
+MySQL and SQLite with `@temenosjs/drizzle`, `resource()` filters by tenant as above; every other query is
+yours: add `where(eq(table.tenantId, requireTenant()))` to each read, update and delete, and set the column
+on each insert.
+
+The other database plugins (`@temenosjs/prisma`, `@temenosjs/kysely`, `@temenosjs/typeorm`,
+`@temenosjs/mikro-orm`, `@temenosjs/sequelize`, `@temenosjs/mongoose`, `@temenosjs/mongodb`,
+`@temenosjs/dynamodb`) have no tenant handling for your own tables: they do not set a tenant on the
+connection, add no filter and fill no column. With them the app must do all of it: put the tenant in every
+query's filter and in every row it writes (`requireTenant()` gives a 400 when a request has none), include it in
+unique keys, and, on Postgres, set the setting your policies read at the start of each transaction yourself if
+you want row-level security behind your code. The framework's own tables in those plugins (the outbox, the
+audit log) do record and filter by tenant.
 
 ## Organizations as tenants
 

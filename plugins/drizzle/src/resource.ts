@@ -22,8 +22,10 @@ import {
   currentUser,
   Database,
   ForbiddenException,
+  logger,
   NotFoundException,
   provider,
+  requireTenant,
   routes,
   t,
   transaction,
@@ -35,6 +37,7 @@ import { updateVersioned } from './columns/update-versioned'
 import { deleteWhere, insertReturning, updateReturning } from './dialect'
 import { fromTable, type TableSchema } from './from-table'
 import { type OwnerFilter, paginateOwned } from './paginate'
+import { schemaPerTenantClients } from './tenant-mode'
 
 /** The five routes `resource()` can generate. */
 export type Operation = 'list' | 'view' | 'create' | 'update' | 'delete'
@@ -79,6 +82,16 @@ export interface ResourceOptions {
    * stored. Needs `drizzle(db, { audit: auditTable() })`.
    */
   audit?: boolean
+  /**
+   * For an app with tenants (`createApp({ tenant })`): `true` says every tenant shares this table
+   * on purpose (reference data such as genres), so its rows are not kept apart by tenant.
+   *
+   * Without it, a table with a tenant column (`tenant_id`) is filtered by the request's tenant on
+   * every dialect: a list, a view, an update and a delete only reach the tenant's own rows, a
+   * created row gets the tenant, and a request with no tenant finds nothing. A table without the
+   * column is refused for a request that has a tenant (unless each tenant has a schema of its own).
+   */
+  shared?: boolean
 }
 
 /**
@@ -297,6 +310,36 @@ export function resource<const T extends Table, const Options extends ResourceOp
   const tenantColumns = Object.entries(columns as Record<string, { name?: string }>)
     .filter(([, column]) => column.name === 'tenant_id')
     .map(([key]) => key)
+  // The tenant's own rows only, on every dialect: row-level security does the same where it is on,
+  // and nothing else does on MySQL, SQLite or Postgres without it.
+  const tenantKey = tenantColumns[0]
+  const tenantColumn = tenantKey === undefined ? undefined : columns[tenantKey]
+  let warnedNoTenant = false
+  /**
+   * The tenant this request may reach rows of: `undefined` when the table is not kept apart by
+   * tenant (`shared`, or schema per tenant), `null` when it is and the request has no tenant.
+   */
+  const tenantOf = (): string | null | undefined => {
+    if (options.shared) return undefined
+    const tenant = currentTenant()
+    if (!tenantColumn) {
+      if (tenant !== null && !schemaPerTenantClients.has(provider(Database).client)) {
+        throw new Error(
+          `resource(): the table '${getTableName(table)}' has no tenant column (tenant_id) and this request has a tenant, so every tenant would read and change the same rows. Add the column (tenantId() on Postgres, a text column named 'tenant_id' elsewhere), or pass { shared: true } when every tenant shares this table on purpose.`,
+        )
+      }
+      return undefined
+    }
+    if (tenant === null && !warnedNoTenant) {
+      warnedNoTenant = true
+      logger.warn(
+        `resource(): the table '${getTableName(table)}' has a tenant column and a request came without a tenant, so it found no rows. Pass { shared: true } if these rows are not kept apart by tenant.`,
+      )
+    }
+    return tenant
+  }
+  const tenantFilter = (tenant: string | null | undefined): OwnerFilter | undefined =>
+    tenant == null || !tenantColumn ? undefined : { column: tenantColumn, value: tenant }
   const Item = fromTable(table, { omit: hide as readonly Hidden<Options>[] })
   const Create = (options.input?.create ??
     fromTable(table, {
@@ -340,7 +383,16 @@ export function resource<const T extends Table, const Options extends ResourceOp
     ...(options.range && { range: options.range }),
   } as unknown as Browsing<Options>
 
-  const live = (id: unknown): SQL | undefined => and(eq(pk, id), notDeleted(table))
+  /** One row that is not deleted and belongs to the request's tenant; a row of another tenant is not found. */
+  const live = (id: unknown): SQL | undefined => {
+    const tenant = tenantOf()
+    if (tenant === null) throw new NotFoundException()
+    return and(
+      eq(pk, id),
+      notDeleted(table),
+      tenant === undefined || !tenantColumn ? undefined : eq(tenantColumn, tenant),
+    )
+  }
   const load = async (id: unknown) => {
     const [row] = await db().select().from(table).where(live(id))
     if (!row) throw new NotFoundException()
@@ -375,7 +427,14 @@ export function resource<const T extends Table, const Options extends ResourceOp
   // the handlers take only what they read, so Elysia's full context stays assignable to them
   const listOwner = () => ownerFilter(access.list, columns)
   const listHandler = ({ query }: { query: unknown }) =>
-    scoped(async () => paginateOwned(table, query as never, browsing, listOwner())) as never
+    scoped(async () => {
+      const tenant = tenantOf()
+      if (tenant === null) {
+        const { page = 1, limit = 20 } = query as { page?: number; limit?: number }
+        return { data: [], meta: { page, limit, total: 0, totalPages: 1 } }
+      }
+      return paginateOwned(table, query as never, browsing, listOwner(), tenantFilter(tenant))
+    }) as never
   const listOptions = {
     query: listQuery(Item, browsing) as unknown as ResourceQuery,
     response: paginated(Item),
@@ -392,6 +451,9 @@ export function resource<const T extends Table, const Options extends ResourceOp
 
   const createHandler = async ({ body }: { body: unknown }) => {
     const values = { ...(body as Record<string, unknown>) }
+    // the tenant is the request's, whatever a body schema of the app's own let through
+    for (const column of tenantColumns) delete values[column]
+    if (tenantOf() !== undefined && tenantKey !== undefined) values[tenantKey] = requireTenant()
     for (const column of owners) values[column] = currentUser()?.id ?? null
     checkRow(access.create, values)
     return (await writing(async () => {
@@ -407,6 +469,7 @@ export function resource<const T extends Table, const Options extends ResourceOp
       const row = await loadToWrite(idOf(params as Record<string, unknown>))
       checkRow(access.update, row)
       const { version: sent, ...changes } = body as Record<string, unknown>
+      for (const column of tenantColumns) delete changes[column] // a row never moves to another tenant
       let next: Record<string, unknown> | undefined
       if (versioned) {
         // the client's version; a custom `input.update` without one falls back to the row just read
@@ -435,7 +498,7 @@ export function resource<const T extends Table, const Options extends ResourceOp
         if (after) await record('deleted', { before: row, after })
         return undefined
       }
-      await deleteWhere(db(), table, eq(pk, id))
+      await deleteWhere(db(), table, live(id))
       await record('deleted', { before: row })
       return undefined
     })
