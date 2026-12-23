@@ -91,7 +91,8 @@ the accent. Round caps and joins on a 48 grid. Files: `docs/public/logo.svg` (li
 - Home: max width 1320px, sections 80px apart. In order: a two-column hero on the plain page (pill linking to Philosophy, headline with its second line muted, lead, two buttons, install box, facts
   counted from the plugin catalog; on the right, one module's four files in a dark window); "Start
   here", four numbered steps (Installation, Your first API, Project structure, Build with AI); the
-  request explorer; feature cards with line icons (two wide, one narrow, alternating); providers
+  request explorer; feature cards with line icons (two wide, one narrow, alternating); what it costs (the benchmark
+  bars); the CLI; providers
   by contract; one bordered "Get started" panel in the page's panel colour. Below
   1100px the hero stacks and centres.
 - Plugins: every plugin wears a tile: its brand logo (`logos.ts`), or two letters in its contract's hue (`hue` in
@@ -135,6 +136,11 @@ the accent. Round caps and joins on a 48 grid. Files: `docs/public/logo.svg` (li
 - **Request explorer** on home: pick a request; five columns (rate limit, login, role, validation,
   your rule) show where it stops, over the real request and response. The answers are replayed by
   `docs/snippets/tutorial/home.test.ts`; never write one by hand.
+- **Benchmark charts** (`BenchmarkBars.vue` on home and in the guide, `BenchmarkParts.vue` in the
+  guide): every route of a suite, Temenos JS in the accent and the others in grey, each bar with its
+  name and number; the parts of `createApp()` as steps. All numbers, also those in the home text, come
+  from `tools/benchmarks/results`. The tables stay in the guide, folded under each chart. Home says
+  where Temenos JS is slower; keep that.
 
 ## Behavior
 
