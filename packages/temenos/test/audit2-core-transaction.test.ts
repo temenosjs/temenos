@@ -5,28 +5,14 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { connect } from 'node:net'
 import { SQL } from 'bun'
 import { createApp, Database, definePlugin, routes, transaction } from '../src'
+import { databaseReachable, TEST_DATABASE_URL } from './db-support'
 
 setDefaultTimeout(60_000)
 
-const url =
-  process.env.DATABASE_URL ??
-  process.env.TEST_DATABASE_URL ??
-  'postgres://temenos:temenos@localhost:15429/temenos_test'
-
-async function reachable(): Promise<boolean> {
-  const sql = new SQL(url)
-  try {
-    await sql`select 1`
-    return true
-  } catch {
-    return false
-  } finally {
-    await sql.close()
-  }
-}
+const url = TEST_DATABASE_URL
 
 const quiet = { logger: { level: 'silent' as const }, security: { rateLimit: false as const } }
-const up = await reachable()
+const up = await databaseReachable()
 const pools: SQL[] = []
 
 /** An app on Postgres with a small pool; `/loans/slow` holds a connection for `ms`. */
