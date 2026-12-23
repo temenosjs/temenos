@@ -211,10 +211,11 @@ export const fines = definePlugin({
     expect(JSON.parse(wrong.out).error.message).toContain('has no command')
   }, 60_000)
 
-  it('are listed in tmn --help, and an unknown command still says so', async () => {
+  it('have their own --help; tmn --help loads no project code and points to it', async () => {
     const dir = await app()
     const help = await tmn(['--help'], { cwd: dir })
-    expect(help.out).toMatch(/fines\s+Commands of the fines plugin: total, boom/)
+    expect(help.out).not.toContain('fines')
+    expect(help.out).toContain("'tmn <name> --help' inside the project")
     const one = await tmn(['fines', '--help'], { cwd: dir })
     expect(one.out).toContain('total')
     expect(one.out).toContain('usage: fines total <days> [--member <id>]')
