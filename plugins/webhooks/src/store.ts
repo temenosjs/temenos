@@ -96,13 +96,15 @@ export interface WebhookStore {
   listDeliveries(filter: DeliveryFilter): Promise<{ rows: StoredDelivery[]; total: number }>
   /**
    * Pending deliveries whose `nextAttemptAt` has come and that nobody has locked, longest due
-   * first, without those of `exceptEndpoints`.
+   * first, without those of `exceptEndpoints` and of the owners in `exceptOwners`. Answer each
+   * one's `owner` too: an owner then gets a fair share of the sender next to the others.
    */
   dueDeliveries(query: {
     now: Date
     limit: number
     exceptEndpoints: readonly string[]
-  }): Promise<{ id: string; endpointId: string }[]>
+    exceptOwners?: readonly string[]
+  }): Promise<{ id: string; endpointId: string; owner?: string }[]>
   /**
    * Locks those of `ids` that are still due and unlocked, and answers the ones this call got. Two
    * instances that ask for the same delivery must not both get it.
@@ -181,12 +183,17 @@ export function memoryWebhookStore(): WebhookStore {
         total: found.length,
       }
     },
-    async dueDeliveries({ now, limit, exceptEndpoints }) {
+    async dueDeliveries({ now, limit, exceptEndpoints, exceptOwners = [] }) {
       return [...deliveries.values()]
-        .filter((d) => due(d, now) && !exceptEndpoints.includes(d.endpointId))
+        .filter(
+          (d) =>
+            due(d, now) &&
+            !exceptEndpoints.includes(d.endpointId) &&
+            !exceptOwners.includes(d.owner),
+        )
         .sort((a, b) => Number(a.nextAttemptAt) - Number(b.nextAttemptAt))
         .slice(0, limit)
-        .map(({ id, endpointId }) => ({ id, endpointId }))
+        .map(({ id, endpointId, owner }) => ({ id, endpointId, owner }))
     },
     async claimDeliveries({ ids, lockedBy, now, until }) {
       const got: StoredDelivery[] = []

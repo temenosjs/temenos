@@ -1,11 +1,17 @@
 import { lookup } from 'node:dns/promises'
 import { BlockList, isIP } from 'node:net'
 
+/** What is said of a host name with no public address, whether it resolves or not. */
+export const NO_PUBLIC_ADDRESS = 'the host name does not resolve to a public internet address'
+
 /** Thrown for an address a delivery may not go to. The message never says what a name resolved to. */
 export class AddressNotAllowed extends Error {
-  constructor(message = 'the address is not a public internet address') {
+  /** The name's DNS answer decided it (not the URL as written): it may change. */
+  readonly byName: boolean
+  constructor(message = 'the address is not a public internet address', byName = false) {
     super(message)
     this.name = 'AddressNotAllowed'
+    this.byName = byName
   }
 }
 
@@ -94,6 +100,8 @@ export function checkUrl(text: string, allowInternal: boolean): URL {
   const host = hostOf(url)
   if (!host) throw new AddressNotAllowed('it has no host')
   if (!allowInternal && isIP(host) && !isPublicAddress(host)) throw new AddressNotAllowed()
+  // this machine by name: refused as written, without asking DNS
+  if (!allowInternal && /(^|\.)localhost\.?$/i.test(host)) throw new AddressNotAllowed()
   return url
 }
 
@@ -113,9 +121,11 @@ export async function resolveTarget(
 ): Promise<string> {
   const host = hostOf(url)
   const found = isIP(host) ? [{ address: host, family: isIP(host) }] : await resolve(host)
-  if (found.length === 0) throw new Error('the host name does not resolve')
+  // one answer for a name that does not resolve and a name that resolves inside the network, so
+  // the answer does not tell which names exist there
+  if (found.length === 0) throw new AddressNotAllowed(NO_PUBLIC_ADDRESS, true)
   if (!allowInternal && !found.every((a) => isPublicAddress(a.address)))
-    throw new AddressNotAllowed()
+    throw new AddressNotAllowed(isIP(host) ? undefined : NO_PUBLIC_ADDRESS, !isIP(host))
   // IPv4 first (a server without IPv6 connectivity is common), any of them so a dead one is not tried forever
   const v4 = found.filter((a) => a.family === 4)
   const choices = v4.length > 0 ? v4 : found

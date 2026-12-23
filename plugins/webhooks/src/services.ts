@@ -112,11 +112,12 @@ async function allowedUrl(text: string): Promise<string> {
     await resolveTarget(url, allowInternal)
     return url.href
   } catch (error) {
-    if (error instanceof AddressNotAllowed)
+    if (error instanceof AddressNotAllowed && !error.byName)
       throw WebhookError.WEBHOOK_URL_NOT_ALLOWED(
         `This URL cannot receive webhooks: ${error.message}`,
       )
-    // a name that does not resolve yet is let in: every delivery checks again
+    // a name with no public address (yet) is let in, whether it resolves or not: every delivery
+    // checks again and refuses it then, and the answer here does not tell which names exist inside
     return new URL(text).href
   }
 }

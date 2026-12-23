@@ -1,5 +1,12 @@
 import { isIP } from 'node:net'
-import { AddressNotAllowed, checkUrl, hostOf, type Resolve, resolveTarget } from './address'
+import {
+  AddressNotAllowed,
+  checkUrl,
+  hostOf,
+  NO_PUBLIC_ADDRESS,
+  type Resolve,
+  resolveTarget,
+} from './address'
 import { signatureOf } from './sign'
 import type { WebhookAttempt } from './store'
 
@@ -53,7 +60,7 @@ function reasonOf(error: unknown): string {
   const text = `${String(code ?? '')} ${message ?? ''}`
   if (name === 'TimeoutError' || name === 'AbortError') return 'no answer in time'
   if (/ENOTFOUND|EAI_AGAIN|ENODATA|does not resolve/i.test(text))
-    return 'the host name does not resolve'
+    return `the URL is not allowed: ${NO_PUBLIC_ADDRESS}`
   if (/CERT|SELF_SIGNED|ALTNAME|ISSUER|TLS|SSL|UNABLE_TO_VERIFY/i.test(text))
     return 'the TLS certificate was not accepted'
   if (/REFUSED|ConnectionRefused|Unable to connect|FailedToOpenSocket/i.test(text))
