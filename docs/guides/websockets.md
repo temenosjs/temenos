@@ -29,10 +29,21 @@ A **channel** is the shape of what sockets hear. Declare it in the module's `*.s
 ```ts include=snippets/websockets/chat.ts#schema
 ```
 
+**Who may be in a room** is your rule. The room comes from the URL, so write the check first, in
+one function, and make it answer `false` for anyone it does not know:
+
+```ts include=snippets/websockets/chat.ts#access
+```
+
 The **socket route** is `.ws()` on a module. Put it in its own file in the module (`*.socket.ts`):
 
 ```ts include=snippets/websockets/chat.ts#socket
 ```
+
+- Ask `canJoin` before `realtime.join`, before publishing a member's message and before answering
+  who is online. The catch-up after a reconnect and the room's presence come with the join, so
+  they pass the same check. `tmn gen socket` writes this function answering `false` for everyone:
+  nobody is in a room until you write the rule.
 
 - `open`, `message` and `close` run as the member who connected, like a request: `currentUser()`,
   the database, `emit`, jobs and `realtime.publish` all work. `ws.data.params` holds the URL's
@@ -109,7 +120,12 @@ socket stays open. Anything else thrown is a `500` that is reported and never sh
 - A message published inside a tenant (a socket handler, request, job or listener of it) reaches
   only that tenant's sockets. Add `to: { allTenants: true }` to send to every tenant on purpose.
 - A room name is any string (or number) up to 200 characters, such as an id from your database.
-  Check that the member may be in the room before `join`: throw a 403 error otherwise.
+  Check that the member may be in the room before `join` (the `canJoin` function above): a room
+  name taken from the URL or a message is whatever the client wrote.
+- A room with no tenant (a request that came without one) is never a tenant's room, whatever its
+  name.
+- A socket can be in 100 rooms at a time: one more join gets a `TOO_MANY_ROOMS` error until it
+  leaves one.
 - Join again in `open` after a reconnect: work out the member's rooms from the URL or the database,
   not from earlier messages.
 
@@ -159,6 +175,19 @@ them, and the app warns once in production.
   messages a second in the [load test](./load-testing.md#websockets).
 - **Connecting** goes through the route's login, `role`, tenant and rate limit, and the CSRF origin
   check when the login is a cookie, so a page on another site cannot open a socket as your member.
+- **A socket ends with its login.** The login is checked when the socket opens, not on every
+  message. When it has an end (a JWT's `exp`, a Better Auth session's expiry, an API key's
+  `expiresAt`), the socket is closed at that time with code 1008 and the reason `login expired`;
+  the client connects again and needs a login that is still good.
+- **Logging out, banning, changing a role:** call `await realtime.disconnect({ userId })`. It
+  closes that user's sockets and streams on every instance (code 1008, reason `logged out`); a
+  socket that connects again passes the route's login and role like any new one. Add `tenantId` to
+  close only the user's connections in that tenant. `@temenosjs/better-auth` calls it for you on
+  sign-out, revoked sessions, a ban, a role or password change and a removed user (its own routes
+  and the user dashboard). With JWTs, API keys or your own provider, call it where you revoke the
+  key or ban the member.
+- **One user, 100 sockets** on an instance: the next one gets a `TOO_MANY_CONNECTIONS` error and is
+  closed with code 1008.
 - **Shutdown** closes open sockets with code 1001 first; the client reconnects to another instance.
 - Keep socket routes in a module without `errors`: a module's `errors` describe its HTTP answers
   and would narrow the type of what `ws.send` accepts. Throwing those errors works anywhere.

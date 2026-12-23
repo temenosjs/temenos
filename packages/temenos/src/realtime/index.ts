@@ -4,9 +4,11 @@ import { Value } from '@sinclair/typebox/value'
 import { currentTenant, currentUser, getContext } from '../context'
 import { type Duration, toMilliseconds } from '../duration'
 import { TemenosConfigError } from '../errors/config-error'
+import { HttpException } from '../errors/http-exception'
 import { type Counter, frameworkMetrics } from '../metrics'
-import { Realtime, type RealtimeMessage, type RealtimeProvider } from '../plugins/contracts'
+import { Auth, Realtime, type RealtimeMessage, type RealtimeProvider } from '../plugins/contracts'
 import { currentRegistry, getProvider, type Registry, warnPerInstance } from '../plugins/registry'
+import { TENANT_ID } from '../tenant/validate'
 import { memoryRealtime } from './memory'
 
 export { memoryPresence, memoryRealtime } from './memory'
@@ -140,6 +142,122 @@ function allowedFor(who: Listener) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Open connections: closed when their login ends, or by `realtime.disconnect()`
+
+/** Why the server closed a connection: the close reason of a socket. */
+const LOGIN_EXPIRED = 'login expired'
+const LOGGED_OUT = 'logged out'
+
+/** The channel `realtime.disconnect()` reaches every instance on. No `defineChannel` name starts with `$`. */
+const CONTROL = '$control'
+/** Sockets one user may hold open on one instance: far above any real use, stops one login taking them all. */
+const MAX_SOCKETS_PER_USER = 100
+/** Rooms one socket may be in at a time. */
+const MAX_ROOMS_PER_SOCKET = 100
+
+/** One open socket or stream, as `realtime.disconnect()` and the login's expiry see it. */
+interface Connection {
+  who: Listener
+  /** Closes it: a socket with this close reason, a stream by ending it. */
+  end(reason: string): void
+  timer?: ReturnType<typeof setTimeout> | undefined
+}
+
+interface Connections {
+  open: Set<Connection>
+  /** Open sockets per user (and tenant). */
+  sockets: Map<string, number>
+  /** The subscription to `CONTROL`, once made. */
+  control?: Promise<unknown> | undefined
+}
+
+const connectionsOf = new WeakMap<Registry, Connections>()
+
+function connections(registry: Registry): Connections {
+  let found = connectionsOf.get(registry)
+  if (!found) {
+    found = { open: new Set(), sockets: new Map() }
+    connectionsOf.set(registry, found)
+  }
+  return found
+}
+
+const userKey = (who: Listener) => JSON.stringify([who.tenantId ?? null, who.userId])
+
+/** Makes this instance hear `realtime.disconnect()` calls of every instance. A failure is retried by the next connection. */
+async function hearDisconnects(registry: Registry, provider: RealtimeProvider): Promise<void> {
+  const all = connections(registry)
+  all.control ??= Promise.resolve()
+    .then(() =>
+      provider.subscribe(CONTROL, (message) => {
+        const target = (message.data as { disconnect?: { userId?: unknown; tenantId?: unknown } })
+          ?.disconnect
+        if (typeof target?.userId !== 'string') return
+        for (const connection of [...all.open]) {
+          if (connection.who.userId !== target.userId) continue
+          if (target.tenantId !== undefined && target.tenantId !== connection.who.tenantId) continue
+          connection.end(LOGGED_OUT)
+        }
+      }),
+    )
+    .catch((error: unknown) => {
+      all.control = undefined
+      registry.logger.warn('realtime: could not listen for realtime.disconnect() calls', {
+        err: error,
+      })
+    })
+  await all.control
+}
+
+/** The longest wait a timer takes (about 24 days). */
+const MAX_TIMER = 2 ** 31 - 1
+
+/**
+ * When the login behind `request` ends (milliseconds), if the Auth provider says: asked once as a
+ * socket or stream opens. Undefined when it does not say, or the user came another way (a service
+ * token).
+ */
+async function loginEnd(
+  registry: Registry,
+  request: Request,
+  who: Listener,
+): Promise<number | undefined> {
+  if (who.userId === undefined) return undefined
+  const auth = getProvider(registry, Auth)
+  if (!auth) return undefined
+  try {
+    const session = await auth.getSession(request)
+    if (!session?.user || String(session.user.id) !== who.userId) return undefined
+    const at = session.expiresAt
+    const time = at instanceof Date ? at.getTime() : at
+    return typeof time === 'number' && Number.isFinite(time) ? time : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** Tracks an open connection: `realtime.disconnect()` reaches it, and it ends with its login. */
+function track(registry: Registry, connection: Connection, until: number | undefined): void {
+  connections(registry).open.add(connection)
+  if (until === undefined) return
+  const wait = () => {
+    const left = until - Date.now()
+    if (left <= 0) connection.end(LOGIN_EXPIRED)
+    else {
+      connection.timer = setTimeout(wait, Math.min(left, MAX_TIMER))
+      connection.timer.unref?.()
+    }
+  }
+  wait()
+}
+
+function untrack(registry: Registry, connection: Connection): void {
+  clearTimeout(connection.timer)
+  connection.timer = undefined
+  connectionsOf.get(registry)?.open.delete(connection)
+}
+
+// ---------------------------------------------------------------------------------------------
 // Sockets and rooms (ADR-136)
 
 type Stop = () => void | Promise<void>
@@ -167,6 +285,10 @@ export interface RealtimeSocket {
   /** Called when the replay may have left messages out (they were no longer kept): the browser should reload. */
   onGap?(): void
   closed: boolean
+  /** The upgrade request: the Auth provider is asked when its login ends. */
+  request?: Request
+  /** Closes the socket with this reason (its login ended, or `realtime.disconnect()`). */
+  end?(reason: string): void
   /** Set when Bun's server can send to the socket by topic (ADR-138): messages then skip `send`. */
   native?: NativeSocket
   /** Filled by `openSocket()`. */
@@ -191,6 +313,8 @@ interface SocketState {
   stops: Stop[]
   /** Scoped room name -> what the socket joined. */
   rooms: Map<string, { room: string; stops: Stop[] }>
+  /** Set once the socket is counted and can be closed from the server. */
+  connection?: Connection | undefined
 }
 
 const socketScope = new AsyncLocalStorage<RealtimeSocket>()
@@ -204,7 +328,10 @@ const PRESENCE_TTL = 60
 const PRESENCE_REFRESH = 20_000
 const MAX_ROOM = 200
 
-/** Rooms of one tenant never meet another tenant's rooms of the same name. */
+/**
+ * Rooms of one tenant never meet another tenant's rooms of the same name, and a room outside any
+ * tenant never meets a tenant's: the key always holds the separator, and a tenant id cannot.
+ */
 function scopedRoom(room: unknown, tenantId: string | undefined, method: string): string {
   const name = typeof room === 'number' ? String(room) : room
   if (
@@ -217,7 +344,12 @@ function scopedRoom(room: unknown, tenantId: string | undefined, method: string)
       `realtime.${method}(): a room is a non-empty string (or number) of at most ${MAX_ROOM} characters, such as a club id.`,
     )
   }
-  return tenantId === undefined ? name : `${tenantId}/${name}`
+  if (tenantId !== undefined && !TENANT_ID.test(tenantId)) {
+    throw new TemenosConfigError(
+      `realtime.${method}(): the tenant id of a room may only contain letters, digits, _ and -, up to 64 characters.`,
+    )
+  }
+  return `${tenantId ?? ''}/${name}`
 }
 
 /** The replay window of the built-in providers (ADR-124): what tells whether a replay is whole. */
@@ -515,6 +647,9 @@ async function announce(
   await state.provider.publish({ id: messageId(), channel: `${PRESENCE}@${scoped}`, data })
 }
 
+/** The `code` of the error a socket gets when its user has too many open (the socket is then closed). */
+export const TOO_MANY_SOCKETS = 'TOO_MANY_CONNECTIONS'
+
 /**
  * Starts a socket's realtime side: it hears its `channels` (filtered by its user and tenant like a
  * stream). Called by WebSocket routes as the socket opens, in the upgrade's context.
@@ -527,7 +662,26 @@ export async function openSocket(socket: RealtimeSocket): Promise<void> {
     )
   }
   const state: SocketState = { provider, registry, who: listenerNow(), stops: [], rooms: new Map() }
+  if (state.who.userId !== undefined) {
+    const counts = connections(registry).sockets
+    const key = userKey(state.who)
+    const open = counts.get(key) ?? 0
+    if (open >= MAX_SOCKETS_PER_USER) {
+      throw new HttpException(
+        `This user has ${MAX_SOCKETS_PER_USER} connections open already: close one before opening another.`,
+        429,
+        { code: TOO_MANY_SOCKETS },
+      )
+    }
+    counts.set(key, open + 1)
+  }
   socket.state = state
+  const connection: Connection = { who: state.who, end: (reason) => socket.end?.(reason) }
+  state.connection = connection
+  await hearDisconnects(registry, provider)
+  const until = socket.request ? await loginEnd(registry, socket.request, state.who) : undefined
+  if (socket.closed) return
+  track(registry, connection, until)
   if (socket.native) nativeSockets.set(socket.id, socket.native.raw)
   for (const channel of socket.channels) {
     const stop = await deliverTo(socket, state, channel.name, channel.name)
@@ -542,6 +696,15 @@ export async function closeSocket(socket: RealtimeSocket): Promise<void> {
   nativeSockets.delete(socket.id)
   const state = socket.state
   if (!state) return
+  if (state.connection) {
+    untrack(state.registry, state.connection)
+    state.connection = undefined
+    const counts = connections(state.registry).sockets
+    const key = userKey(state.who)
+    const open = (counts.get(key) ?? 1) - 1
+    if (open > 0) counts.set(key, open)
+    else counts.delete(key)
+  }
   for (const scoped of [...state.rooms.keys()]) await leaveScoped(socket, state, scoped)
   for (const stop of state.stops.splice(0)) await Promise.resolve(stop()).catch(() => {})
   watchPresence(socket, false)
@@ -679,6 +842,13 @@ export const realtime = {
     const state = socket.state
     const scoped = scopedRoom(room, state.who.tenantId, 'join')
     if (state.rooms.has(scoped) || socket.closed) return
+    if (state.rooms.size >= MAX_ROOMS_PER_SOCKET) {
+      throw new HttpException(
+        `A connection can be in ${MAX_ROOMS_PER_SOCKET} rooms at a time: leave one with realtime.leave() before joining another.`,
+        429,
+        { code: 'TOO_MANY_ROOMS' },
+      )
+    }
     const joined = { room: String(room), stops: [] as Stop[] }
     state.rooms.set(scoped, joined)
     for (const channel of socket.channels) {
@@ -723,6 +893,36 @@ export const realtime = {
   },
 
   /**
+   * Closes a user's open WebSockets and streams, on every instance: call it when the user logs
+   * out, is banned or loses the access the connection was opened with, since an open connection
+   * is not asked for its login again. With `tenantId`, only the user's connections in that tenant.
+   * A socket is closed with code 1008 and the reason `logged out`; the client may connect again
+   * and then passes the route's login and access rules like any new connection.
+   *
+   * @example
+   * await realtime.disconnect({ userId: member.id })
+   */
+  async disconnect(who: { userId: string | number; tenantId?: string }): Promise<void> {
+    const { provider } = providerOf('disconnect')
+    const userId = who?.userId
+    if ((typeof userId !== 'string' && typeof userId !== 'number') || String(userId) === '') {
+      throw new TemenosConfigError(
+        'realtime.disconnect(): give the user whose connections to close, such as { userId: member.id }.',
+      )
+    }
+    await provider.publish({
+      id: messageId(),
+      channel: CONTROL,
+      data: {
+        disconnect: {
+          userId: String(userId),
+          ...(who.tenantId !== undefined && { tenantId: String(who.tenantId) }),
+        },
+      },
+    })
+  },
+
+  /**
    * Opens a Server-Sent Events response for the person making the request. Return it from a route
    * handler. The route's own access rules decide who may listen; a message sent with `to` reaches
    * only that user's or tenant's streams. Closes when the browser leaves or the app shuts down.
@@ -737,7 +937,10 @@ export const realtime = {
     if (!(heartbeat >= 1000)) {
       throw new TemenosConfigError('realtime.stream(): heartbeat is 1 second or more.')
     }
-    const allowed = allowedFor(listenerNow())
+    const who = listenerNow()
+    const allowed = allowedFor(who)
+    await hearDisconnects(registry, provider)
+    const until = await loginEnd(registry, request, who)
     const requestId = getContext()?.requestId
     const streams = openStreams.get(registry) ?? new Set<Open>()
     openStreams.set(registry, streams)
@@ -786,11 +989,13 @@ export const realtime = {
         let closed = false
         let timer: ReturnType<typeof setInterval> | undefined
         const handle: Open = { close: () => end() }
+        const connection: Connection = { who, end: () => end() }
         end = () => {
           if (closed) return
           closed = true
           clearInterval(timer)
           streams.delete(handle)
+          untrack(registry, connection)
           request.signal.removeEventListener('abort', end)
           Promise.resolve(unsubscribe()).catch(() => {})
           try {
@@ -818,6 +1023,7 @@ export const realtime = {
         for (const message of pending.splice(0)) send(frame(message))
         sink = send
         timer = setInterval(() => send(': keep-alive\n\n'), heartbeat)
+        track(registry, connection, until)
         if (request.signal.aborted) end()
       },
       cancel() {

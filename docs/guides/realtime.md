@@ -81,6 +81,13 @@ channel's schema (JSON only: dates as ISO strings).
   (`X-Accel-Buffering: no` is already sent).
 - **Slow readers** that stop reading are cut off after 256 unread messages, with a warning in the
   log and `temenos_realtime_slow_clients_total{transport="sse"}` on `/metrics`.
+- **A stream ends with its login.** The login is checked when the stream opens. When it has an end
+  (a session's expiry, a token's `exp`, an API key's `expiresAt`) the stream is ended at that time;
+  the browser reconnects and needs a login that is still good. When a member logs out, is banned
+  or loses a role, call `await realtime.disconnect({ userId })`: it ends that user's streams and
+  closes their WebSockets on every instance (`tenantId` narrows it to one tenant).
+  `@temenosjs/better-auth` calls it for you on sign-out, revoked sessions, a ban, a role or
+  password change and a removed user.
 - **Shutdown** ends every open stream first, so a deploy is not held up by connected browsers.
 
 ## More than one instance

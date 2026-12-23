@@ -12,6 +12,7 @@ import {
   routes,
   t,
 } from 'temenos'
+import { endingConnections } from './connections'
 import { recordSignInAs } from './dashboard/audit'
 import { adminCommand } from './dashboard/command'
 import type { UserDashboardOptions } from './dashboard/options'
@@ -209,7 +210,16 @@ export function betterAuth(
         { ip },
       )
     }
-    const answer = () => auth.handler(withClientAddress(request, addressHeaders, ip))
+    const handled = () => auth.handler(withClientAddress(request, addressHeaders, ip))
+    // a sign-out, a ban or a role change also closes that user's open sockets and streams
+    const answer = () =>
+      endingConnections(
+        request,
+        handled,
+        async () =>
+          ((await auth.api.getSession({ headers: request.headers }))?.user as { id?: unknown })?.id,
+        logger?.warn.bind(logger),
+      )
     // signing in as someone else is the one dashboard action that Better Auth serves itself
     if (dashboard && new URL(request.url).pathname.endsWith('/admin/impersonate-user'))
       return recordSignInAs(answer)
@@ -260,7 +270,13 @@ export function betterAuth(
         async getSession(request) {
           const found = await auth.api.getSession({ headers: request.headers })
           if (!found) return null
-          return { user: found.user as AuthUser, session: found.session }
+          // the sockets and streams opened with this session are closed when it ends
+          const expiresAt = (found.session as { expiresAt?: unknown } | null)?.expiresAt
+          return {
+            user: found.user as AuthUser,
+            session: found.session,
+            ...(expiresAt instanceof Date && { expiresAt }),
+          }
         },
         // Better Auth keeps the session in a cookie, which is what turns the CSRF checks on
         cookieBased: true,

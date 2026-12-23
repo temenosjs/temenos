@@ -773,6 +773,12 @@ export interface AuthSession {
    * is refused with `403 TENANT_MISMATCH` (ADR-131).
    */
   readonly tenant?: string | null
+  /**
+   * When this login ends, if the provider knows: a token's expiry, a session's or an API key's (a
+   * `Date` or milliseconds). A WebSocket or `realtime.stream()` opened with the login is closed at
+   * that time, so the client connects again with a fresh one.
+   */
+  readonly expiresAt?: Date | number | null
 }
 
 /**

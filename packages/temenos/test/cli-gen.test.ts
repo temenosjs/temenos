@@ -350,6 +350,12 @@ describe('tmn gen socket', () => {
     const socket = await read(dir, 'src/modules/book-club/book-club.socket.ts')
     expect(socket).toContain(".ws('/:room/live', {")
     expect(socket).toContain('presence: true')
+    // nobody is in a room until the developer writes who may be: join, send and the online list ask
+    expect(socket).toContain('return false')
+    expect(socket.match(/bookClubAccess\.canJoin\(/g)).toHaveLength(3)
+    expect(socket.indexOf('canJoin(currentUser(), room)')).toBeLessThan(
+      socket.indexOf('realtime.join(room)'),
+    )
     expect(socket).not.toContain('{{')
     expect(d.notes.join(' ')).toContain("connectSocket('/book-club/<room>/live')")
   })
@@ -397,7 +403,7 @@ describe('what the generators write compiles and passes', () => {
     const checked = await typecheck(app)
     expect(checked.text.trim()).toBe('')
     const tests = await exec(['bun', 'test'], app)
-    expect(tests.text).toMatch(/\b6 pass/)
+    expect(tests.text).toMatch(/\b7 pass/)
     expect(tests.code).toBe(0)
   }, 90_000)
 
@@ -417,7 +423,7 @@ describe('what the generators write compiles and passes', () => {
     expect(checked.text.trim()).toBe('')
     if (databaseReachable) {
       const tests = await exec(['bun', 'test'], app, { DATABASE_URL })
-      expect(tests.text).toMatch(/\b7 pass/)
+      expect(tests.text).toMatch(/\b8 pass/)
       expect(tests.code).toBe(0)
     }
   }, 90_000)
