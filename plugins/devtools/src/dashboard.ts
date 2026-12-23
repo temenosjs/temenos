@@ -1,9 +1,10 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto'
+import { basename } from 'node:path'
 import { describeEnv } from 'temenos/cli'
 import { editEnv } from './edit'
 import { publicView } from './env-command'
 import { DevtoolsError } from './env-file'
-import { page } from './page'
+import { asset, page, policy } from './page'
 
 export interface DashboardOptions {
   /** The project folder. */
@@ -47,10 +48,20 @@ function json(status: number, body: unknown): Response {
   })
 }
 
+/** `{ values: { NAME: 'text' } }` sets variables, `null` takes one out of `.env.local`. */
+function updatesOf(body: unknown): Record<string, string | undefined> | undefined {
+  const values = (body as { values?: unknown } | null)?.values
+  if (typeof values !== 'object' || values === null) return undefined
+  const entries = Object.entries(values)
+  if (entries.length === 0 || !entries.every(([, v]) => v === null || typeof v === 'string'))
+    return undefined
+  return Object.fromEntries(entries.map(([name, v]) => [name, v ?? undefined]))
+}
+
 const bare = (status: number) => new Response(null, { status, headers: SECURITY_HEADERS })
 
 /**
- * The env editor dashboard: one page and a small JSON API on 127.0.0.1, under a random token in the
+ * The env editor dashboard: one page, its files and a small JSON API on 127.0.0.1, under a random token in the
  * path. Requests with another `Host` are refused (DNS rebinding); changes need the dashboard's own
  * `Origin` and a JSON body (so a form on another site cannot send one). Secrets never leave the
  * server, and values are never logged.
@@ -70,18 +81,26 @@ export async function startDashboard(options: DashboardOptions): Promise<Dashboa
 
     if (path === '/' && request.method === 'GET') {
       const nonce = randomBytes(16).toString('base64')
-      return new Response(page(nonce), {
+      return new Response(page(`/${token}`, nonce), {
         headers: {
           ...SECURITY_HEADERS,
           'content-type': 'text/html; charset=utf-8',
-          'content-security-policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+          'content-security-policy': policy(nonce),
         },
+      })
+    }
+    if (path.startsWith('/assets/') && request.method === 'GET') {
+      const file = asset(path.slice('/assets/'.length))
+      if (!file) return bare(404)
+      return new Response(file.body, {
+        headers: { ...SECURITY_HEADERS, 'content-type': file.type },
       })
     }
     if (path === '/api/env' && request.method === 'GET') {
       const env = await describeEnv(options.root)
       return json(200, {
         variables: env.variables.map(publicView),
+        project: basename(options.root),
         loaded: env.loaded,
         error: env.error,
       })
@@ -98,32 +117,30 @@ export async function startDashboard(options: DashboardOptions): Promise<Dashboa
       }
       const text = await request.text()
       if (text.length > MAX_BODY) return json(413, { ok: false, message: 'too large.' })
-      let body: { name?: unknown; value?: unknown; unset?: unknown }
+      let body: unknown
       try {
-        body = JSON.parse(text) as typeof body
+        body = JSON.parse(text)
       } catch {
         return json(400, { ok: false, message: 'not JSON.' })
       }
-      if (typeof body.name !== 'string' || (body.unset !== true && typeof body.value !== 'string'))
-        return json(400, { ok: false, message: 'send { name, value } or { name, unset: true }.' })
+      const updates = updatesOf(body)
+      if (!updates)
+        return json(400, { ok: false, message: 'send { values: { NAME: "text" or null } }.' })
       try {
-        const result = await editEnv(options.root, {
-          [body.name]: body.unset === true ? undefined : (body.value as string),
-        })
-        const change = result.changed[0]
-        options.log(
-          `${body.name} ${change?.action === 'unset' ? 'removed from' : 'set in'} .env.local`,
-        )
+        const result = await editEnv(options.root, updates)
+        for (const { name, action } of result.changed)
+          options.log(`${name} ${action === 'unset' ? 'removed from' : 'set in'} .env.local`)
         logLine(200)
-        return json(200, {
-          ok: true,
-          message: `${body.name} ${change?.action === 'unset' ? 'removed from' : 'saved to'} .env.local. The app is restarting.`,
-          warnings: result.warnings,
-        })
+        return json(200, { ok: true, warnings: result.warnings })
       } catch (error) {
         if (error instanceof DevtoolsError) {
           logLine(422)
-          return json(422, { ok: false, code: error.code, message: error.message })
+          return json(422, {
+            ok: false,
+            code: error.code,
+            message: error.message,
+            problems: error.problems,
+          })
         }
         logLine(500)
         options.log(`change failed: ${error instanceof Error ? error.message : String(error)}`)
