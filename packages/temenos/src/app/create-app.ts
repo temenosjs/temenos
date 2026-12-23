@@ -11,6 +11,7 @@ import { requestLogging } from '../elysia/logging'
 import { apiReference } from '../elysia/openapi'
 import { operations } from '../elysia/operations'
 import { rateLimiting } from '../elysia/rate-limit'
+import { consistentTarget } from '../elysia/request-target'
 import { responseDefaults } from '../elysia/response'
 import { fastResponseEncode } from '../elysia/response-encode'
 import { dropFillerDefaults } from '../elysia/schema-defaults'
@@ -50,14 +51,12 @@ export function createApp(options: CreateAppOptions = {}) {
   dropFillerDefaults()
   fastResponseEncode()
   const config = resolveConfig(options)
+  // `standardHostname: false`: the router finds the path after the host wherever it ends, which is
+  // right for plain HTTP. `consistentTarget` changes it for a listener with TLS, and refuses any
+  // request whose path the router would read differently from everything else (ADR-197).
+  const first = new Elysia({ handler: { standardHostname: false } }).use(requestContext)
   const base = clientAddressOf(
-    // `standardHostname: false`: the router finds the path after the host wherever it ends. Its
-    // default skips 11 characters first, so with a host shorter than four (`Host: x`) it would start
-    // the path one segment late and `/a/admin` would be routed as `/admin` (ADR-197).
-    new Elysia({ handler: { standardHostname: false } })
-      .use(requestContext)
-      .use(requestTimeout)
-      .use(responseDefaults),
+    consistentTarget(first, config).use(requestTimeout).use(responseDefaults),
     config.security.trustProxy,
   )
   // A test transaction (testApp({ database: 'rollback' })) must be joined before the user is

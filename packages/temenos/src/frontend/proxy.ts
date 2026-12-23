@@ -168,6 +168,8 @@ export function apiProxy(
     )
     // only services of the system sign calls for each other: a visitor's token is never passed on
     headers.delete('x-service-token')
+    // a request deadline is for calls between services; a visitor does not set one
+    headers.delete('x-timeout-ms')
 
     const api = apiAddress(options, 'apiProxy()')
     const init: RequestInit & { duplex?: 'half' } = {

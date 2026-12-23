@@ -2,6 +2,7 @@ import type { AnyElysia } from 'elysia'
 import type { AppConfig } from '../app/config'
 import { PayloadTooLargeException } from '../errors'
 import { formatBytes } from '../size'
+import { routeFor } from './route-method'
 
 type RouteInfo = { method: string; path: string; hooks?: { detail?: Record<string, unknown> } }
 
@@ -30,9 +31,7 @@ export function bodyLimits<const App extends AnyElysia>(app: App, config: AppCon
     const key = `${method} ${route}`
     const known = perRoute.get(key)
     if (known !== undefined) return known
-    const found = (app as unknown as { routes: RouteInfo[] }).routes.find(
-      (r) => (r.method === method || r.method === 'ALL') && r.path === route,
-    )
+    const found = routeFor((app as unknown as { routes: RouteInfo[] }).routes, method, route)
     const limit = (found?.hooks?.detail?.['x-body-limit'] as number | undefined) ?? appLimit
     perRoute.set(key, limit)
     return limit

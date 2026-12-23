@@ -1,3 +1,4 @@
+import { isIP } from 'node:net'
 import type { AnyElysia } from 'elysia'
 import type {
   AppConfig,
@@ -16,7 +17,7 @@ import { header, labelsText } from '../metrics/text'
 import type { CacheProvider } from '../plugins/contracts'
 import { currentRegistry, type Registry, warnOnce, warnPerInstance } from '../plugins/registry'
 import { API_KEY_OF_USER } from '../services/token'
-import { routeMethod } from './route-method'
+import { routeFor, routeMethod } from './route-method'
 
 type RouteInfo = { method: string; path: string; hooks?: { detail?: Record<string, unknown> } }
 type Server = { requestIP?(request: Request): { address: string } | null } | null | undefined
@@ -168,9 +169,30 @@ function judge(
 const seconds = (at: number) => String(Math.max(1, Math.ceil((at - Date.now()) / 1000)))
 
 /**
+ * The address in one `X-Forwarded-For` entry, without what some proxies write around it: a port
+ * (`203.0.113.7:51234`), brackets (`[2001:db8::1]`) or both (`[2001:db8::1]:443`). One client is
+ * then one address whatever port its connection came from. `undefined` when the entry is not an
+ * address, so the caller falls back to the connection's.
+ */
+export function forwardedAddress(entry: string | undefined): string | undefined {
+  if (!entry) return undefined
+  let address = entry
+  if (address.startsWith('[')) {
+    const end = address.indexOf(']')
+    if (end === -1 || !/^(?::\d{1,5})?$/.test(address.slice(end + 1))) return undefined
+    address = address.slice(1, end)
+  } else if (address.includes('.') && address.indexOf(':') === address.lastIndexOf(':')) {
+    // one colon after a dotted address: its port
+    address = address.replace(/:\d{1,5}$/, '')
+  }
+  return isIP(address.split('%')[0] as string) === 0 ? undefined : address
+}
+
+/**
  * The address of the client. With no trusted proxy it is the connection's, because
  * `X-Forwarded-For` is typed by whoever calls. With `proxies` in front, the entry that many places
- * from the right is the one our own proxy wrote; anything left of it is the client's claim.
+ * from the right is the one our own proxy wrote; anything left of it is the client's claim. An
+ * entry that is not an address counts as missing.
  */
 export function clientAddress(
   request: Request,
@@ -181,7 +203,7 @@ export function clientAddress(
     const forwarded = request.headers.get('x-forwarded-for')
     if (forwarded) {
       const hops = forwarded.split(',').map((h) => h.trim())
-      const at = hops[hops.length - proxies]
+      const at = forwardedAddress(hops[hops.length - proxies])
       if (at) return at
     }
   }
@@ -438,9 +460,7 @@ export function rateLimiting<const App extends AnyElysia>(app: App, config: AppC
   const planOf = (method: string, route: string): Plan | undefined => {
     const key = `${method} ${route}`
     if (plans.has(key)) return plans.get(key)
-    const found = (app as unknown as { routes: RouteInfo[] }).routes.find(
-      (r) => (r.method === method || r.method === 'ALL') && r.path === route,
-    )
+    const found = routeFor((app as unknown as { routes: RouteInfo[] }).routes, method, route)
     const own = limitsOf(found?.hooks?.detail?.['x-rate-limit'])
     const plan: Plan | undefined =
       own === false

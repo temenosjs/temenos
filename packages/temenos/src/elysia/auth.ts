@@ -20,7 +20,8 @@ import {
   verifyServiceToken,
 } from '../services/token'
 import { assertTenantId } from '../tenant/validate'
-import { routeMethod } from './route-method'
+import { routeFor, routeMethod } from './route-method'
+import { acceptBudget } from './timeout'
 
 type RouteInfo = { method: string; path: string; hooks?: { detail?: { security?: unknown[] } } }
 
@@ -60,7 +61,7 @@ const refused = (reason: string) => {
  * service), notes the calling service and takes the acting user from the token. A token that does
  * not pass is refused with 401, never ignored.
  */
-function fromServiceToken(app: AnyElysia, token: string) {
+function fromServiceToken(app: AnyElysia, token: string, request: Request) {
   const name = getAppConfig(app).service.name
   if (!name)
     throw refused(
@@ -70,6 +71,8 @@ function fromServiceToken(app: AnyElysia, token: string) {
   if (secrets.length === 0) throw refused('SERVICE_SECRET is not set')
   const claims = verifyServiceToken(token, name, secrets)
   if (typeof claims === 'string') throw refused(claims)
+  // the caller is a service of the system: the time it has left is this request's deadline too
+  acceptBudget(request)
   const context = getContext()
   // a request from outside passed on by a gateway: the user is vouched for, but it is no service's
   // own call, so internal routes refuse it
@@ -112,7 +115,7 @@ export function resolveUser<const App extends AnyElysia>(app: App): App {
   // Not `async`: an app without an auth provider answers at once, without building a promise.
   return app.derive({ as: 'global' }, ({ request }) => {
     const token = request.headers.get(SERVICE_TOKEN_HEADER)
-    if (token !== null) return fromServiceToken(app, token)
+    if (token !== null) return fromServiceToken(app, token, request)
     const provider = getAuthProvider(app)
     if (!provider) return { user: null as unknown as AuthUser }
     return withSession(provider, request)
@@ -140,9 +143,7 @@ export function requireLogin<const App extends AnyElysia>(module: App): App {
     const key = `${method} ${route}`
     let open = isPublic.get(key)
     if (open === undefined) {
-      const found = (module as unknown as { routes: RouteInfo[] }).routes.find(
-        (r) => (r.method === method || r.method === 'ALL') && r.path === route,
-      )
+      const found = routeFor((module as unknown as { routes: RouteInfo[] }).routes, method, route)
       open = found?.hooks?.detail?.security?.length === 0
       isPublic.set(key, open)
     }

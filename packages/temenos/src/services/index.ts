@@ -378,6 +378,8 @@ export function forwarder(
     // the id this app gave the request, not what the caller wrote in the header
     const requestId = getContext()?.requestId
     if (requestId) headers.set('x-request-id', requestId)
+    // the time left is this app's to say (the call adds it), never what the caller wrote
+    headers.delete(BUDGET_HEADER)
     if (wantsStream(request)) return streamTo(name, options, url, request, path, headers)
     const method = request.method.toUpperCase()
     const body =

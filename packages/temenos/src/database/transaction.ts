@@ -1,4 +1,4 @@
-import { getContext, isCancelled, markWrite, type PendingEvent } from '../context'
+import { clientGone, getContext, isCancelled, markWrite, type PendingEvent } from '../context'
 import { TemenosConfigError } from '../errors/config-error'
 import { RequestTimeoutException } from '../errors/exceptions'
 import { afterCommit, persistEvents } from '../events/engine'
@@ -73,6 +73,11 @@ export async function transaction<T>(fn: () => T | Promise<T>): Promise<Awaited<
     try {
       return (await provider.transaction(async (tx) => {
         ended = started?.()
+        // The connection may have come after a wait. Answered 408 meanwhile, or the client has
+        // hung up before the work began: nobody waits for it, so it does not start and the
+        // connection goes to a request that is still wanted.
+        if (isCancelled()) throw cancelled()
+        if (outermost && clientGone()) throw gone()
         const result = await withTransaction(
           client,
           tx,
@@ -121,6 +126,12 @@ export async function transaction<T>(fn: () => T | Promise<T>): Promise<Awaited<
 function cancelled(): RequestTimeoutException {
   return new RequestTimeoutException(
     'The request already timed out, so its database changes were rolled back',
+  )
+}
+
+function gone(): RequestTimeoutException {
+  return new RequestTimeoutException(
+    'The client closed the connection before the transaction started, so it was not run',
   )
 }
 

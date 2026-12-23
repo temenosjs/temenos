@@ -60,7 +60,12 @@ The API's own origin is the one in `Host`, and the one in `X-Forwarded-Host` whe
 site's `/api` route ([Connect a site](/guides/frontend)) passes the request on. A page of another
 site cannot send that header without your CORS settings allowing it, and the site's `/api` route
 writes it itself: it takes a visitor's own `X-Forwarded-Host` only from a proxy it trusts
-(`TRUST_PROXY` on the site).
+(`TRUST_PROXY` on the site). The header is never believed on a request the browser marks as coming
+from another origin (`Sec-Fetch-Site` other than `same-origin`): that page must be in the list.
+
+The scheme counts too. An origin that is not `http` or `https` is never the API's own, and an
+`http` origin is refused when the API knows the site is served over TLS: it serves TLS itself, or
+the proxy it trusts (`TRUST_PROXY`) says `X-Forwarded-Proto: https`.
 
 - Judged on `Origin`, else `Referer`. With neither, the request passes unless the browser marks it
   `Sec-Fetch-Site: cross-site` or `same-site`.
