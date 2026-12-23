@@ -24,7 +24,8 @@ bunx tmn add s3 --yes
 5. [Authentication](/guides/auth#better-auth): sign-up, login and sessions with Better Auth.
 6. [Authorization](/guides/authorization): roles, and "only the member who owns this loan".
 7. [File storage](/guides/storage): uploads, and signed links to download them.
-8. [API reference](/guides/api-reference): `/docs` for your frontend team. `export type App` gives them a typed client with no code generation, as in step 8 of the tutorial.
+8. [Connect a site](/guides/frontend): `tmn client ../web` gives a Next.js, TanStack Start, Astro, SvelteKit, Nuxt, React Router, SolidStart or Vite site a typed client and working login cookies.
+9. [API reference](/guides/api-reference): `/docs` for everyone else who calls the API.
 
 ## 3. Copy a finished example
 

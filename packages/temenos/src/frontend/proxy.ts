@@ -1,0 +1,146 @@
+import { apiAddress, basePath, isUnder, unreachable } from './server'
+
+/** Options of `apiProxy()`. None is needed when `API_URL` is set and the route is `/api/*`. */
+export interface ApiProxyOptions {
+  /** The API's address as the site's server reaches it. Default: the `API_URL` environment variable. */
+  url?: string
+  /** The address used while `API_URL` is not set, except in production. Default `http://localhost:3000`. */
+  devUrl?: string
+  /** Where the route is on the site. It is taken off: `/api/books` calls `/books`. Default `'/api'`. */
+  base?: string
+  /**
+   * Paths sent on as they are, for API routes that have the base in their own path. Better Auth's
+   * do: `['/api/auth']`.
+   */
+  keep?: readonly string[]
+}
+
+/** Headers of one connection, never passed on. */
+const HOP_BY_HOP = [
+  'connection',
+  'keep-alive',
+  'proxy-authenticate',
+  'proxy-authorization',
+  'proxy-connection',
+  'te',
+  'trailer',
+  'transfer-encoding',
+  'upgrade',
+]
+
+/** The API's own operational routes: for probes and scrapers inside the network, not for visitors. */
+const CLOSED = ['/health', '/ready', '/metrics']
+
+/** A path as the API's router reads it, so that `/%6detrics` counts as `/metrics`. */
+function decoded(path: string): string {
+  try {
+    return decodeURIComponent(path)
+  } catch {
+    return path
+  }
+}
+
+const NO_BODY = new Set([101, 204, 205, 304])
+
+function failure(status: number, body: object): Response {
+  return new Response(JSON.stringify({ ...body }), {
+    status,
+    headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+  })
+}
+
+/** `X-Forwarded-Host` of the site, so the API can tell the site's own pages from another site's. */
+function siteHost(request: Request, url: URL): string {
+  return request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? url.host
+}
+
+/**
+ * Passes the requests of one route of your site (`/api/*`) on to the API, so the browser only ever
+ * talks to the site: login cookies are first-party, there is no CORS to set up, and the API's
+ * address stays private. Works in every kit whose routes take a `Request` and return a `Response`.
+ *
+ * Bodies and answers are streamed (uploads, downloads, Server-Sent Events), redirects and every
+ * `Set-Cookie` reach the browser, and a call ends when the browser leaves. An API that cannot be
+ * reached answers `502 API_UNREACHABLE` in the standard error body. `/health`, `/ready` and
+ * `/metrics` are not passed on. WebSockets cannot go through it: connect them to the API itself.
+ *
+ * @example
+ * // Next.js: src/app/api/[...path]/route.ts
+ * import { apiProxy } from 'temenos/frontend'
+ *
+ * const proxy = apiProxy()
+ * export { proxy as DELETE, proxy as GET, proxy as PATCH, proxy as POST, proxy as PUT }
+ */
+export function apiProxy(options: ApiProxyOptions = {}): (request: Request) => Promise<Response> {
+  const base = basePath(options.base ?? '/api', 'apiProxy()')
+  const keep = (options.keep ?? []).map((path) => basePath(path, 'apiProxy({ keep })'))
+
+  return async (request) => {
+    const url = new URL(request.url)
+    const requestId = request.headers.get('x-request-id')
+    const kept = keep.some((prefix) => isUnder(url.pathname, prefix))
+    const path = kept
+      ? url.pathname
+      : isUnder(url.pathname, base)
+        ? url.pathname.slice(base.length) || '/'
+        : url.pathname
+    if (CLOSED.some((closed) => isUnder(decoded(path).replace(/^\/+/, '/'), closed))) {
+      return failure(404, {
+        statusCode: 404,
+        error: 'Not Found',
+        message: 'Not found',
+        code: 'NOT_FOUND',
+        requestId: requestId ?? '',
+      })
+    }
+
+    const headers = new Headers(request.headers)
+    for (const name of (headers.get('connection') ?? '').split(',')) {
+      if (name.trim()) headers.delete(name.trim())
+    }
+    for (const name of HOP_BY_HOP) headers.delete(name)
+    headers.delete('host')
+    headers.delete('content-length')
+    // the runtime would unpack the answer, and the site's own server packs it for the browser
+    headers.set('accept-encoding', 'identity')
+    headers.set('x-forwarded-host', siteHost(request, url))
+    if (!headers.has('x-forwarded-proto')) {
+      headers.set('x-forwarded-proto', url.protocol.replace(':', ''))
+    }
+
+    const address = apiAddress(options, 'apiProxy()')
+    const init: RequestInit & { duplex?: 'half' } = {
+      method: request.method,
+      headers,
+      // a redirect is for the browser to follow (a login at Google), not for this server
+      redirect: 'manual',
+      signal: request.signal,
+    }
+    if (request.method !== 'GET' && request.method !== 'HEAD' && request.body) {
+      init.body = request.body
+      init.duplex = 'half'
+    }
+
+    let answer: Response
+    try {
+      // joined as text: `new URL(path, address)` would let `//elsewhere.example` choose the host
+      answer = await fetch(`${address}${path}${url.search}`, init)
+    } catch (error) {
+      if (request.signal.aborted) return new Response(null, { status: 499 })
+      console.error(`[temenos] apiProxy(): no answer from ${address} (is API_URL right?)`, error)
+      return failure(502, unreachable(requestId))
+    }
+    const out = new Headers(answer.headers)
+    for (const name of HOP_BY_HOP) out.delete(name)
+    if (out.has('content-encoding')) {
+      // fetch() unpacked it, so these no longer describe the body
+      out.delete('content-encoding')
+      out.delete('content-length')
+    }
+    return new Response(NO_BODY.has(answer.status) ? null : answer.body, {
+      status: answer.status,
+      statusText: answer.statusText,
+      headers: out,
+    })
+  }
+}

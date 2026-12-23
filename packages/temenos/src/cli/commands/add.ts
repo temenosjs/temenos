@@ -839,6 +839,7 @@ export async function addPluginToNewApp(
     validation,
     database: dir,
     tools: [],
+    clients: [],
   }
   const nothing = () => {}
   await execute(

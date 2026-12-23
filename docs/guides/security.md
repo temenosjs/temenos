@@ -36,6 +36,9 @@ the whole app when the frontend is on a sibling subdomain.
 
 ## CORS
 
+A site that calls the API through its own `/api` route ([Connect a site](/guides/frontend)) needs none
+of this.
+
 Without `cors`, no CORS headers are sent: browsers allow only the API's own origin. Pass the
 origins your frontends run on (normally `env.CORS_ORIGINS`):
 
@@ -52,6 +55,10 @@ When the auth provider keeps the session in a cookie (`cookieBased`, as Better A
 state-changing request (`POST`, `PUT`, `PATCH`, `DELETE`) that carries a cookie must come from an
 allowed origin, or it is refused `403 CSRF_REJECTED`. Allowed: the API's own origin and the
 `cors` origins; `csrf: { origins }` replaces that list.
+
+The API's own origin is the one in `Host`, and the one in `X-Forwarded-Host` when a proxy or a
+site's `/api` route ([Connect a site](/guides/frontend)) passes the request on. A page of another
+site cannot send that header without your CORS settings allowing it.
 
 - Judged on `Origin`, else `Referer`. With neither, the request passes unless the browser marks it
   `Sec-Fetch-Site: cross-site` or `same-site`.

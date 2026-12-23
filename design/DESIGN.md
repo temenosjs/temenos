@@ -57,6 +57,7 @@ the code stays plain TypeScript and Elysia stays visible underneath.
 | Audit log | `audit` (`record`, `list`, `deleteBefore`); `auditTable`, `insertAudited`, `updateAudited`, `deleteAudited`, `resource({ audit })` (from `@temenosjs/drizzle`) (ADR-158); `audit` option of `prisma()`, `kysely()`, `mongodb()` (ADR-166) |
 | Background | `event`, `emit`, `on`, `job`, `cron`, `queue` |
 | Search | `defineIndex`, `search` (`query`, `upsert`, `remove`), `indexOn`, `removeOn` |
+| Sites | `temenos/frontend`: `apiClient`, `apiProxy`, `unwrap`, `ApiError`, `isApiError`, types `ApiData`, `ApiClient`, `ApiTypes`; `clients` in `temenos.config.ts` (ADR-181) |
 | Realtime | `defineChannel`, `realtime` (`publish`, `stream`, `join`, `leave`, `online`): Server-Sent Events to browsers; WebSocket routes are `.ws()` on a `routes()` module with the route rules, `channels`, `presence` and `messageLimit` options and the type `MessageLimitOptions` (ADR-126); rooms, presence, `skipSender`, socket catch-up, `memoryPresence` for providers, `temenos/client` (`connectSocket`) for browsers and `t.socket()` in tests (ADR-136); the `resync` event and frame after a gap too long to replay, `onResync` on the client, and the channel name `resync` reserved (ADR-140); a publish stays in the current tenant unless `to.tenantId` or `to.allTenants` (ADR-148) |
 | Flags | `defineFlag`, `flags` (`enabled`, `value`), `envFlags` (the default provider, for plugins); `memoryFlags` from `temenos/testing` |
 | Payments | `payments` (`checkout`, `get`, `refund`), the events `PaymentSucceeded`, `PaymentFailed`, `PaymentRefunded`; `definePlans`, `subscriptions` (`start`, `get`, `change`, `cancel`, `uncancel`, `manage`), the events `SubscriptionChanged`, `SubscriptionPaid`, `SubscriptionPaymentFailed`, and the `provider` option for an app with several (ADR-156) |
@@ -488,7 +489,8 @@ confirm route. `files` table records metadata; scheduled orphan cleanup. 413/415
   `/_storage`: `cross-origin`), `Origin-Agent-Cluster: ?1`, `X-DNS-Prefetch-Control: off`,
   `X-Permitted-Cross-Domain-Policies: none`, `X-XSS-Protection: 0` (ADR-151).
 - CORS from env (`security.cors.origins`, origins only); refuses `*` + credentials in production.
-- CSRF: automatic for cookie-based auth (Origin, else Referer, check against the API's own origin
+- CSRF: automatic for cookie-based auth (Origin, else Referer, check against the API's own origin,
+  by `Host` or the first `X-Forwarded-Host` (ADR-181),
   and the allowed origins on state-changing requests that carry a cookie → `403 CSRF_REJECTED`);
   off for bearer tokens; `csrf: false` per route or `security: { csrf: false }`. The provider sets
   `SameSite` on its own cookie.
@@ -548,6 +550,11 @@ confirm route. `files` table records metadata; scheduled orphan cleanup. 413/415
   lists Better Auth's routes this way when Better Auth's `openAPI()` plugin is on.
 - Eden: `export type App = typeof app` must give fully typed routes, including `resource()` and
   plugin routes, and typed error codes. **This is the most important type guarantee.**
+- Sites (ADR-181): `tmn client <folder>` connects a Next.js, TanStack Start, Astro, SvelteKit, Nuxt,
+  React Router, SolidStart or Vite site. `temenos/frontend` has `apiClient<Api>()` (typed calls, from
+  the browser through the site's `/api`, from the server directly as the visitor), `apiProxy()` (that
+  `/api` route), `unwrap()`, `ApiError` and `isApiError()`. The types are written to a file that
+  imports nothing (`clients` in `temenos.config.ts`), kept current by `tmn dev`.
 
 ## 19. Plugins
 
@@ -631,6 +638,7 @@ expect(t.sms.sent).toHaveLength(1); await t.events.flush(); t.queue.scheduled(se
 | `tmn doctor` | env, DB, migrations, module rules, Elysia/plugin version compatibility, circular imports, shared state (cache), providers for the services the code calls (payments, search, realtime) |
 | `tmn graph` | module/service dependency graph |
 | `tmn openapi` | export spec |
+| `tmn client <folder>` / `tmn client [--check]` | connect a site (its kit's client and `/api` route) / write or check the API's types for connected sites (ADR-181) |
 | `tmn db generate\|migrate\|seed\|studio` | from the database plugin |
 | `tmn new plugin <name>` / `tmn plugin check` | plugin authoring |
 | `tmn eject templates` | customize generator templates |

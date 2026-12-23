@@ -176,6 +176,11 @@ export const devCommand: Command = {
       }
     }
 
+    if (config.clients.length > 0) {
+      const { watchClients } = await import('./client')
+      cleanups.push(watchClients(config, (text) => ctx.log(text)))
+    }
+
     let exitCode = 0
     try {
       for (;;) {

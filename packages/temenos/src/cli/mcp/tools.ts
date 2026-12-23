@@ -196,6 +196,15 @@ export const TOOLS: readonly TmnTool[] = [
     },
   ),
   tool(
+    'client_types',
+    "Write the API's types again for every connected site (`clients` in temenos.config.ts), after routes changed.",
+    {},
+    {
+      title: 'Update the types of the sites',
+      argv: () => ['client'],
+    },
+  ),
+  tool(
     'db_generate',
     'Generate the SQL migration for the changes made to the Drizzle schema. Read the new file and its warnings before migrating.',
     {

@@ -165,6 +165,19 @@ is `COMMAND_FAILED`). The environment is read as usual: `.env` for `dev` and `st
 `.env` in the folder it starts from for a binary (the project's `.env` is not built into it). A binary runs with
 `NODE_ENV=production` unless the host sets `NODE_ENV`.
 
+## `tmn client`
+
+Connects a site to the API. [Connect a site](/guides/frontend) explains the files.
+
+| Command | Does |
+|---|---|
+| `tmn client <folder> [--kit <name>] [--force]` | Finds the kit in the site's `package.json` (`next`, `tanstack-start`, `tanstack-start-solid`, `astro`, `sveltekit`, `nuxt`, `react-router`, `solid-start`, `vite`; `--kit` says it yourself, `other` for any other), writes the typed client, the `/api` route and the API's types, adds the packages, and lists the types file in `clients` of `temenos.config.ts`. A file that is there and differs is kept unless `--force` |
+| `tmn client` | Writes the types of every site in `clients` again. `tmn dev` does this when a route changes |
+| `tmn client --check` | Writes nothing and fails (`CLIENT_OUTDATED`) when a types file does not match the routes: for CI |
+| `tmn client --out <file>` | Only the types, to one file: for a site in another repository |
+
+It reads types with the project's own TypeScript and runs none of your code, so it needs no `.env` and no database.
+
 ## `tmn routes`, `tmn doctor`, `tmn graph`, `tmn openapi`
 
 These read the project; none of them changes it (except `openapi`, which writes one file unless `--check`).
@@ -540,6 +553,7 @@ Starts a Model Context Protocol server on stdin and stdout, for AI agents that s
 | `gen_module`, `gen_resource`, `gen_job`, `gen_event`, `gen_error`, `gen_guard` | `tmn gen ...` |
 | `add_plugin`, `remove_plugin` | `tmn add`, `tmn remove`: only a preview until `apply` is `true` |
 | `routes`, `graph`, `doctor`, `openapi` | the commands of the same name (read-only) |
+| `client_types` | `tmn client`, for the sites already connected |
 | `db_generate`, `db_migrate`, `db_seed` | `tmn db ...` |
 | `run_tests` | `tmn test` |
 
@@ -616,6 +630,9 @@ Paths are relative to the config file.
 | Code | Cause | Fix |
 |---|---|---|
 | `NO_PROJECT` | The command needs a project and there is no `temenos.config.ts` here or above | Run it inside the project, or pass `--cwd` |
+| `CLIENT_OUTDATED` | `tmn client --check`: a site's types do not match the routes | Run `tmn client` and commit the file |
+| `CLIENT_TYPES` | The compiler could not read the types of the routes | The message has the compiler's lines; `bun run typecheck` shows them all |
+| `NO_SITE` | The folder given to `tmn client` has no `package.json` | Create the site with its own command first |
 | `CONFIG_INVALID` | The config has an unknown key, a wrong value, or does not load | The message names the file and the setting |
 | `APP_FAILED` | `routes`, `openapi` or `doctor` could not load the app | The message is the app's own error, often a missing environment value |
 | `NO_APP` | The app file is missing or does not export `app` | Fix the file or the `app` setting |

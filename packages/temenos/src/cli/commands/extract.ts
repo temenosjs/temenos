@@ -284,6 +284,7 @@ export const extractCommand: Command = {
       validation: config.validation,
       database: serviceDir,
       tools: [],
+      clients: [],
     }))) as ResolvedProjectConfig & { readonly file: string }
     await genCommand.run({
       ...ctx,

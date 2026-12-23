@@ -4,6 +4,7 @@ import { PassThrough } from 'node:stream'
 import { SQL } from 'bun'
 import { addCommand, removeCommand } from '../../src/cli/commands/add'
 import { aiCommand } from '../../src/cli/commands/ai'
+import { clientCommand } from '../../src/cli/commands/client'
 import { contractsCommand } from '../../src/cli/commands/contracts'
 import { dbCommand } from '../../src/cli/commands/db'
 import { dlqCommand } from '../../src/cli/commands/dlq'
@@ -60,6 +61,7 @@ export async function tmn(
       doctorCommand,
       graphCommand,
       openapiCommand,
+      clientCommand,
       dbCommand,
       dlqCommand,
       sagasCommand,
@@ -88,6 +90,7 @@ export async function tmn(
           'doctor',
           'graph',
           'openapi',
+          'client',
           'db',
           'eject',
           'plugin',
@@ -115,6 +118,7 @@ const PATHS = {
   'temenos/testing': 'packages/temenos/src/testing/index.ts',
   'temenos/testing/contracts': 'packages/temenos/src/testing/contracts/index.ts',
   'temenos/schemas': 'packages/temenos/src/schemas/index.ts',
+  'temenos/frontend': 'packages/temenos/src/frontend/index.ts',
   'temenos/crypto': 'packages/temenos/src/crypto/index.ts',
   'temenos/time': 'packages/temenos/src/time/index.ts',
   'temenos/services': 'packages/temenos/src/services/index.ts',

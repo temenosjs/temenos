@@ -50,6 +50,7 @@ description: Add or change a feature in an existing Temenos app (Bun + Elysia) t
 tmn test
 tmn doctor --json
 tmn routes        # confirm path, role and errors of the new/changed routes
+tmn client        # only when temenos.config.ts has `clients`: the sites' types follow the routes
 ```
 
 ## 5. Report

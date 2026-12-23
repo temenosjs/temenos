@@ -186,6 +186,22 @@ describe('CSRF for cookie sessions', () => {
     expect((await post(build(cors), { origin: 'http://localhost' })).status).toBe(201)
   })
 
+  it('lets a page of the site through that a proxy answers for, and no other', async () => {
+    const site = { 'x-forwarded-host': 'library.example.com' }
+    expect(
+      (await post(build(cors), { ...site, origin: 'https://library.example.com' })).status,
+    ).toBe(201)
+    expect((await post(build(cors), { ...site, origin: 'https://evil.example' })).status).toBe(403)
+    expect(
+      (
+        await post(build(cors), {
+          'x-forwarded-host': 'a.example, b.example',
+          origin: 'https://b.example',
+        })
+      ).status,
+    ).toBe(403)
+  })
+
   it('treats a request with no Origin as fine unless the browser says cross-site', async () => {
     expect((await post(build(cors), {})).status).toBe(201)
     expect((await post(build(cors), { 'sec-fetch-site': 'cross-site' })).status).toBe(403)

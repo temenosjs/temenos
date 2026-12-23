@@ -25,6 +25,11 @@ export interface ProjectConfig {
    * app; a tool that is not installed (a production install) is skipped.
    */
   tools?: readonly (string | readonly [string, Record<string, unknown>])[]
+  /**
+   * The files with the API's types that sites use (`temenos/frontend`), relative to this file.
+   * `tmn client <folder>` adds one; `tmn client` and `tmn dev` keep them current.
+   */
+  clients?: readonly string[]
 }
 
 /** A tool named in `temenos.config.ts`. */
@@ -47,6 +52,8 @@ export interface ResolvedProjectConfig {
   /** The folder with `drizzle.config.ts` (`root` unless `database` says otherwise). */
   readonly database: string
   readonly tools: readonly ToolEntry[]
+  /** The files `tmn client` writes the API's types to, as absolute paths. */
+  readonly clients: readonly string[]
 }
 
 /**
@@ -59,7 +66,7 @@ export function defineProjectConfig(config: ProjectConfig): ProjectConfig {
 }
 
 export const CONFIG_FILE = 'temenos.config.ts'
-const KEYS = ['app', 'entry', 'srcDir', 'validation', 'database', 'tools'] as const
+const KEYS = ['app', 'entry', 'srcDir', 'validation', 'database', 'tools', 'clients'] as const
 
 function findConfig(from: string): string | undefined {
   let dir = resolve(from)
@@ -99,6 +106,17 @@ function validate(file: string, value: unknown): ProjectConfig {
     throw invalid(
       file,
       `'validation' must be 'typebox' or 'zod', not ${JSON.stringify(config.validation)}.`,
+    )
+  if (
+    config.clients !== undefined &&
+    !(
+      Array.isArray(config.clients) &&
+      config.clients.every((path) => typeof path === 'string' && path.endsWith('.ts'))
+    )
+  )
+    throw invalid(
+      file,
+      "'clients' must be a list of .ts files, for example ['../web/src/lib/api.gen.ts'].",
     )
   if (config.tools !== undefined) {
     const ok =
@@ -156,6 +174,7 @@ export async function loadProjectConfig(cwd: string): Promise<ResolvedProjectCon
     srcDir: resolve(root, config.srcDir ?? './src'),
     validation: config.validation ?? 'typebox',
     database: resolve(root, config.database ?? '.'),
+    clients: (config.clients ?? []).map((path) => resolve(root, path)),
     tools: (config.tools ?? []).map((entry) =>
       typeof entry === 'string'
         ? { package: entry, options: {} }
