@@ -36,10 +36,10 @@
         "@temenosjs/launchdarkly": "workspace:*",
         "@temenosjs/mailgun": "workspace:*",
         "@temenosjs/mollie": "workspace:*",
+        "@temenosjs/mongodb": "workspace:*",
         "@temenosjs/paddle": "workspace:*",
         "@temenosjs/paypal": "workspace:*",
         "@temenosjs/paystack": "workspace:*",
-        "@temenosjs/mongodb": "workspace:*",
         "@temenosjs/pg-boss": "workspace:*",
         "@temenosjs/posthog": "workspace:*",
         "@temenosjs/postmark": "workspace:*",
@@ -257,11 +257,11 @@
         "ws": "^8.23.2",
       },
       "peerDependencies": {
-        "@libsql/client": ">=0.10",
+        "@libsql/client": ">=0.10 <0.19",
         "@sinclair/typebox": ">=0.34.0 <1",
         "drizzle-orm": "^0.45",
         "elysia": "^1.4",
-        "mysql2": ">=3",
+        "mysql2": "^3",
         "temenos": "^1.13.0",
       },
       "optionalPeers": [
@@ -346,7 +346,7 @@
       },
       "peerDependencies": {
         "elysia": "^1.4",
-        "kysely": ">=0.28",
+        "kysely": ">=0.28 <0.30",
         "temenos": "^1.13.0",
       },
     },
@@ -426,7 +426,7 @@
       },
       "peerDependencies": {
         "elysia": "^1.4",
-        "mongodb": ">=6",
+        "mongodb": ">=6 <9",
         "temenos": "^1.13.0",
       },
     },
@@ -595,10 +595,14 @@
         "temenos": "workspace:*",
       },
       "peerDependencies": {
-        "@prisma/client": ">=7",
+        "@prisma/client": "^7",
         "elysia": "^1.4",
+        "prisma": "^7",
         "temenos": "^1.13.0",
       },
+      "optionalPeers": [
+        "prisma",
+      ],
     },
     "plugins/rabbitmq": {
       "name": "@temenosjs/rabbitmq",
@@ -609,7 +613,7 @@
         "temenos": "workspace:*",
       },
       "peerDependencies": {
-        "amqplib": ">=0.10",
+        "amqplib": "^2.2",
         "elysia": "^1.4",
         "temenos": "^1.8.0",
       },
@@ -739,7 +743,7 @@
       },
       "peerDependencies": {
         "elysia": "^1.4",
-        "nodemailer": ">=7",
+        "nodemailer": ">=7 <11",
         "temenos": "^1.0.0",
       },
     },

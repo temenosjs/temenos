@@ -159,6 +159,7 @@ The names are those of the tables (`@@map`), not of the models. The plugin reads
 | A failed transaction left rows behind | A query used the plain Prisma client | Import the wrapped `db` everywhere |
 | `Transaction already closed` | It took more than 5 seconds | Move slow work, such as calls to other services, out of it, or raise `timeout` |
 | `Cannot find module './generated/client'` | The client was not built | `bunx prisma generate`, also in your build and CI |
+| `prisma generate` is not available in Prisma 8 | The `prisma` package moved to 8, which has no generated client; the plugin works with 7 | `bun add -d prisma@7` |
 | A query inside `transaction()` does nothing | Prisma runs a query only when it is awaited | `await` it |
 
 ## Testing

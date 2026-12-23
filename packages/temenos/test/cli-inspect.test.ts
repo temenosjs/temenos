@@ -504,6 +504,33 @@ export { app }
     })
   })
 
+  it('plugin-packages: names a driver outside the versions its plugin was tested with', async () => {
+    const dir = await bare()
+    const install = (name: string, version: string, peerDependencies = {}) =>
+      Bun.write(
+        join(dir, 'node_modules', name, 'package.json'),
+        JSON.stringify({ name, version, peerDependencies }),
+      )
+    // a peer that is not installed (an optional one) is no problem
+    await install('@temenosjs/loans-a', '1.0.0', { 'books-driver': '>=6 <9', 'fines-driver': '^1' })
+    const pkg = JSON.parse(await read(dir, 'package.json'))
+    pkg.dependencies['@temenosjs/loans-a'] = '^1'
+    await write(dir, 'package.json', JSON.stringify(pkg))
+    const check = async () =>
+      (await run(dir, 'doctor', '--static')).data.checks.find(
+        (c: Json) => c.id === 'plugin-packages',
+      )
+    await install('books-driver', '8.0.0')
+    expect(await check()).toMatchObject({ status: 'ok' })
+    await install('books-driver', '9.0.0')
+    expect(await check()).toMatchObject({
+      status: 'warn',
+      message: expect.stringContaining(
+        '@temenosjs/loans-a works with books-driver >=6 <9, and 9.0.0 is installed',
+      ),
+    })
+  })
+
   it('--static reads the source only', async () => {
     const dir = await library()
     await write(dir, 'src/app.ts', `throw new Error('would fail to load')\n`)
