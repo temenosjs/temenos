@@ -158,6 +158,11 @@ export interface Extra {
 export const EXTRAS: readonly Extra[] = [
   { plugin: 'stripe', label: 'Stripe', group: 'Payments' },
   { plugin: 'razorpay', label: 'Razorpay', group: 'Payments' },
+  { plugin: 'paypal', label: 'PayPal', group: 'Payments' },
+  { plugin: 'paddle', label: 'Paddle', group: 'Payments' },
+  { plugin: 'mollie', label: 'Mollie', group: 'Payments' },
+  { plugin: 'cashfree', label: 'Cashfree', group: 'Payments' },
+  { plugin: 'paystack', label: 'Paystack', group: 'Payments' },
   { plugin: 's3', label: 'S3 or R2', group: 'File storage' },
   { plugin: 'gcs', label: 'Google Cloud Storage', group: 'File storage' },
   { plugin: 'azure-blob', label: 'Azure Blob', group: 'File storage' },

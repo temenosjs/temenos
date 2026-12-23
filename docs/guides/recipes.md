@@ -357,6 +357,7 @@ See [Health and metrics](/guides/operations).
 |---|---|
 | Accept a payment | [Payments](/guides/payments) |
 | Charge every month, with a trial | [Subscriptions](/guides/subscriptions) |
+| Take payments with PayPal, Paddle, Mollie, Cashfree or Paystack | [Payment providers](/guides/payments#providers) |
 | Use Stripe and Razorpay in one app | [Two providers](/guides/payments#two-providers-in-one-app) |
 | List with pagination, filters and search | [Lists](/guides/lists) |
 | Keep a history of who changed what | [Audit log](/guides/audit-log) |

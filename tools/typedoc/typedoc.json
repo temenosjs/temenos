@@ -49,6 +49,11 @@
     "../../plugins/smtp/src/index.ts",
     "../../plugins/sqs/src/index.ts",
     "../../plugins/stripe/src/index.ts",
+    "../../plugins/paypal/src/index.ts",
+    "../../plugins/paddle/src/index.ts",
+    "../../plugins/mollie/src/index.ts",
+    "../../plugins/cashfree/src/index.ts",
+    "../../plugins/paystack/src/index.ts",
     "../../plugins/twilio/src/index.ts",
     "../../plugins/typesense/src/index.ts",
     "../../plugins/web-push/src/index.ts"

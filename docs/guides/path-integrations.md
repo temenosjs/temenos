@@ -13,7 +13,7 @@ API keys are for callers that are programs, not people. Only a hash of each key 
 
 ## 2. Build it, in this order
 
-1. [Webhooks](/guides/webhooks): `verifyWebhook` checks the provider's signature and refuses an old or repeated call. It knows Stripe, GitHub, Razorpay and Standard Webhooks.
+1. [Webhooks](/guides/webhooks): `verifyWebhook` checks the provider's signature and refuses an old or repeated call. It knows Stripe, Razorpay, PayPal, Paddle, Paystack, Cashfree, GitHub and Standard Webhooks.
 2. [Background jobs](/guides/jobs): answer the webhook at once and do the work in a job, so a slow step never makes the provider retry.
 3. [Idempotency keys](/guides/idempotency): a client that sends the same request twice gets the first answer, and the work is done once.
 4. [Calling other services](/guides/http): `http` with a timeout, retries and your request id, and `circuitBreaker` for a service that is down.

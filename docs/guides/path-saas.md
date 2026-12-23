@@ -7,7 +7,7 @@ You are building one app that serves many customers. Each customer (a tenant) se
 ```bash
 bunx temenos new library-cloud --database postgres --auth better-auth --queue pg-boss --mail resend --yes
 cd library-cloud && bun install && cp .env.example .env
-bunx tmn add stripe --yes       # or: bunx tmn add razorpay --yes
+bunx tmn add stripe --yes       # or razorpay, or paddle (it also handles sales tax)
 ```
 
 ## 2. Build it, in this order

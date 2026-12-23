@@ -461,6 +461,27 @@ describe('an app grown with tmn add compiles', () => {
     60_000,
   )
 
+  it.each([
+    ['paypal', 'PAYPAL_WEBHOOK_ID'],
+    ['paddle', 'PADDLE_CLIENT_TOKEN'],
+    ['mollie', 'APP_URL'],
+    ['cashfree', 'CASHFREE_ENVIRONMENT'],
+    ['paystack', 'PAYSTACK_WEBHOOK_SECRET'],
+  ])(
+    '%s: wired in beside another Payments provider, and type-checks',
+    async (name, variable) => {
+      const dir = await bare()
+      expect(code(await add(dir, 'stripe'))).toBeUndefined()
+      expect(code(await add(dir, name))).toBeUndefined()
+      expect(await read(dir, 'src/app.ts')).toContain(
+        `.use(${name}({ prefix: '/payments/${name}' }))`,
+      )
+      expect(await read(dir, '.env.example')).toContain(variable)
+      expect((await typecheck(dir)).text.trim()).toBe('')
+    },
+    60_000,
+  )
+
   it('tmn new with api-keys, memcached and smtp type-checks like the same plugins added later', async () => {
     const dir = await scaffold(`add-${++counter}`, [
       '--database',

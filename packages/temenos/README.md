@@ -122,7 +122,7 @@ one contract, so you can swap it for another provider of the same contract.
 | Push notifications | `@temenosjs/web-push`, `@temenosjs/fcm` |
 | Storage | `@temenosjs/s3`, `@temenosjs/gcs`, `@temenosjs/azure-blob` |
 | Search | `@temenosjs/meilisearch`, `@temenosjs/typesense` |
-| Payments | `@temenosjs/stripe`, `@temenosjs/razorpay` |
+| Payments | `@temenosjs/stripe`, `@temenosjs/razorpay`, `@temenosjs/paypal`, `@temenosjs/paddle`, `@temenosjs/mollie`, `@temenosjs/cashfree`, `@temenosjs/paystack` |
 | Outgoing webhooks | `@temenosjs/webhooks` |
 | AI models | `@temenosjs/anthropic`, `@temenosjs/openai` |
 | Feature flags | `@temenosjs/posthog`, `@temenosjs/launchdarkly` |

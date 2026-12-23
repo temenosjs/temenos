@@ -21,10 +21,24 @@ is not usable in the handler (a `public: true` module, as above, makes that expl
 | `'stripe'` | `Stripe-Signature` | timestamp + body | 5 minutes |
 | `'github'` | `X-Hub-Signature-256` | body | repeat of `X-GitHub-Delivery` refused for 24 h |
 | `'razorpay'` | `X-Razorpay-Signature` | body | repeat of `X-Razorpay-Event-Id` refused for 24 h |
+| `'paypal'` | `PayPal-Transmission-Sig` | id + time + webhook id + body | repeat of the transmission refused for 24 h |
+| `'paddle'` | `Paddle-Signature` | timestamp + body | 5 minutes |
+| `'paystack'` | `Paystack-Signature` | timestamp + body | 5 minutes |
+| `'cashfree'` | `X-Webhook-Signature` | timestamp + body | 24 h |
 | `'standard'` | `webhook-*` or `svix-*` | id + timestamp + body | 5 minutes |
 
 `'standard'` is the Standard Webhooks scheme, which Svix and Resend use. The secret is the whole
 `whsec_…` string you copy from the provider's dashboard; for `'standard'` Temenos decodes it for you.
+
+Two providers want something else as the secret:
+
+- **PayPal** signs with a certificate, not a shared secret. Pass the webhook's **id**, which PayPal shows
+  next to the webhook. The certificate is downloaded from PayPal once and kept; an address that is not
+  PayPal's is never followed.
+- **Cashfree** signs with your API client secret, so pass that.
+
+For Paystack, generate a webhook signing secret (`whsec_…`) in its dashboard. Its old
+`X-Paystack-Signature` header is not accepted, because it has no timestamp.
 
 ## What it checks, in order
 
@@ -65,4 +79,4 @@ let through. Answer a webhook quickly and do slow work in a job.
 | `401 WEBHOOK_REPLAYED` on the provider's retry | The first attempt answered `2xx` | That is a delivery already handled; nothing to fix |
 | App will not start: `the secret is empty` | The environment variable is not set | Set it |
 
-Taking payments? `@temenosjs/stripe` and `@temenosjs/razorpay` mount and verify this route for you: see [payments](./payments.md) and [subscriptions](./subscriptions.md).
+Taking payments? The [payment plugins](./payments.md#providers) mount and verify this route for you: see [payments](./payments.md) and [subscriptions](./subscriptions.md).
