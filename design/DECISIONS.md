@@ -3932,3 +3932,14 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
   6. **`@temenosjs/jwt`** walked all 10,000 remembered tokens for each new one once the list was full. The oldest are first, so it stops at the first that is still good.
 - **Results** (one 4-core VM, server on one core, 64 connections, nine interleaved runs of 1.15.1 and this): processor time per request, an insert in a transaction 312 to 245 µs, a row cached in Redis 73 to 59, one row from Postgres 132 to 112, 20 rows 159 to 136, a small answer behind a login 53 to 44. With 256 connections a cached row goes from about 12k to 21k requests per second and its median from 19 to 10 ms; with one connection it is no slower.
 - **Rejected:** a cache of whole insert statements per table and columns (what is left of building one is small now, and every default, casing and driver would have to be part of the key); one `WeakMap` for everything noted by `Request` (an app mounted in another would write over the outer one's); a memory copy in front of Redis (another instance's delete would not be seen).
+
+## ADR-200: An installed `tmn` runs the app's own copy (2026-12-23)
+- Status: accepted. The owner answered "do and merge it" on 2026-12-23 to the question whether `tmn` should switch to each app's version by itself.
+- **Context:** the docs now start with `bun add -g temenos`. A global `tmn` ran its own version in every app, so it could write code for a newer or older `temenos` than the app uses, and `tmn doctor` judged the app by the wrong release.
+- **Decisions:**
+  1. **`tmn` looks for `node_modules/temenos` from the folder it runs in (or `--cwd`) upwards** and, when that is another copy than itself, runs that copy's command file. The version is not compared: the same copy that `bunx temenos` runs is always the right one.
+  2. **In the same process, by importing it.** Terminal, stdin (`tmn mcp`), signals and the exit code need no forwarding.
+  3. **`tmn new` is not handed over:** a new app should be of the newest version installed, also when the command is typed inside another project.
+  4. **Copies from before this release are handed to as well;** they need to know nothing about it. A global `tmn` of 1.15 or older keeps its own version until it is updated once.
+- **Trust:** this runs code from the project's `node_modules`, as `bunx temenos` and every command that loads the app already do.
+- **Rejected:** a warning when the versions differ (one more thing to fix by hand); a child process (signals and prompts to forward); a switch to turn it off (nobody needs it yet; the file can be run by its path).

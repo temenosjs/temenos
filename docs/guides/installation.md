@@ -81,7 +81,11 @@ Open `http://localhost:3000/docs` again: the books routes are there. The databas
 bun add -g temenos@latest
 ```
 
-The app has its own copy of `temenos` in `package.json`, and `bun run dev` uses that one. Update both together, so that `tmn` writes code for the version your app runs. To run exactly the app's version, use `bunx temenos <command>` inside the project: do that in CI and in scripts you share.
+Every app has its own copy of `temenos` in `package.json`. Inside an app, `tmn` runs that copy, so apps on different versions work side by side and what it writes always fits the app. The version you installed is used for `tmn new`, and outside a project. `tmn --version` says which one answers.
+
+The installed `tmn` must be 1.16 or later for this. An older one runs its own version everywhere, so keep it and your app on the same version.
+
+In CI and in scripts you share, write `bunx temenos <command>`: it needs no global install.
 
 ## Without installing
 
