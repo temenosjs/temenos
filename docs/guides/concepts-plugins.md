@@ -37,7 +37,7 @@ Start order is `.use()` order; stop runs in reverse. A plugin starts on `listen`
 
 ## Rules that keep this predictable
 
-- **One provider per contract.** Two `Mail` plugins are an error at startup, not a coin toss. `Auth` is the exception: Better Auth or OAuth for browsers and API keys for scripts can sign people in side by side ([auth](/guides/auth#several-ways-to-sign-in)). `Payments` is the other: Stripe and Razorpay can both be installed, and each call names one ([payments](/guides/payments#two-providers-in-one-app)).
+- **One provider per contract.** Two `Mail` plugins are an error at startup, not a coin toss. `Auth` is the exception: Better Auth or OAuth for browsers and API keys for scripts can sign people in side by side ([auth](/guides/auth#several-ways-to-sign-in)). `Payments` is the other: several of them can be installed, such as Stripe and Razorpay, and each call names one ([payments](/guides/payments#two-providers-in-one-app)).
 - **Contracts stay small.** New abilities arrive as optional methods with a fallback in the framework, so an older provider keeps working. A breaking change ships as a new contract version beside the old.
 - **Names are prefixed.** A plugin's routes sit under its `prefix`, its tables and event names carry its name, so two plugins never collide.
 - **You can move or switch off a plugin's routes.** The `prefix` option moves them, and a plugin lets you disable a route such as `routes: { webhook: false }`.

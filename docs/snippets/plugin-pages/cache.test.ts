@@ -1,11 +1,12 @@
 import { expect, it } from 'bun:test'
-import { testApp } from 'temenos/testing'
+import { testApp, withEnv } from 'temenos/testing'
 import { reads } from './modules/books/catalog.routes'
 import { load } from './test-env'
 
 const { app: kvApp } = await load(() => import('./cloudflare-kv'))
 const { app: memcachedApp } = await load(() => import('./memcached'))
-const { app, app: redisApp } = await load(() => import('./redis'))
+// empty, as the page says for `.env.test`: with an address, the plugin connects even in a test
+const { app, app: redisApp } = await withEnv({ REDIS_URL: '' }, () => import('./redis'))
 
 const admin = { id: 'desk-1', role: 'admin' } as never
 

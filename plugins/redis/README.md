@@ -106,7 +106,7 @@ At the start it is different: without `optional: true`, an app that cannot reach
 
 ## Testing
 
-`testApp()` gives every app a cache in memory, so tests need no server. Read it with `t.cache`:
+`testApp()` gives every app a cache in memory. Read it with `t.cache`:
 
 ```ts
 it('keeps the list until a book is added', async () => {
@@ -119,5 +119,14 @@ it('keeps the list until a book is added', async () => {
   await t.stop()
 })
 ```
+
+The plugin still connects when it has an address. With `optional: true`, leave the address empty in `.env.test`, which `bun test` reads, and no server is needed:
+
+```bash
+# .env.test
+REDIS_URL=
+```
+
+Without `optional`, a Redis must run for your tests.
 
 See the [cache guide](https://temenosjs.github.io/temenos/guides/cache). For background jobs on Redis, add [`@temenosjs/bullmq`](https://temenosjs.github.io/temenos/reference/plugins/bullmq): it can use the same server.

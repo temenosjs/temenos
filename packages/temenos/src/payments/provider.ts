@@ -5,7 +5,7 @@ import { currentRegistry, getProvider } from '../plugins/registry'
 
 /** Which provider a call means, in an app that has several. */
 export interface ProviderChoice {
-  /** The plugin's name: `'stripe'`, `'razorpay'`. Needed only when the app has more than one. */
+  /** The plugin's name: `'stripe'`, `'paypal'`. Needed only when the app has more than one. */
   provider?: string
 }
 
@@ -25,7 +25,7 @@ export function paymentsProvider(what: string, name?: string): PaymentsProvider 
   const only = getProvider(registry, Payments)
   if (!only) {
     throw new TemenosConfigError(
-      `${what}() needs a Payments provider. Run 'tmn add stripe' or 'tmn add razorpay', or install one with .use().`,
+      `${what}() needs a Payments provider. Run 'tmn add stripe' (or razorpay, paypal, paddle, mollie, cashfree, paystack), or install one with .use().`,
     )
   }
   // a test's override stands for every provider
