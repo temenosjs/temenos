@@ -422,6 +422,9 @@ async function versionChecks(root: string): Promise<Check[]> {
   // Plugins are versioned on their own (a release can be temenos 0.2.0 with plugins at 0.1.1), so
   // a plugin fits when the temenos it declares as a peer matches the one installed.
   const mismatched: string[] = []
+  // The driver or SDK a plugin works on, outside the majors it was tested with (ADR-190). Bun installs
+  // it without a word, so this is where an app hears of it.
+  const untested: string[] = []
   let seen = 0
   for (const name of Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).filter((n) =>
     n.startsWith('@temenosjs/'),
@@ -432,6 +435,12 @@ async function versionChecks(root: string): Promise<Check[]> {
     const range = plugin.peerDependencies?.temenos
     if (range && !Bun.semver.satisfies(own.version, range))
       mismatched.push(`${name} ${plugin.version} needs temenos ${range}`)
+    for (const [peer, tested] of Object.entries(plugin.peerDependencies ?? {})) {
+      if (peer === 'temenos' || peer === 'elysia') continue // checked above and against temenos
+      const version = await installedVersion(root, peer)
+      if (version && !Bun.semver.satisfies(version, tested))
+        untested.push(`${name} works with ${peer} ${tested}, and ${version} is installed`)
+    }
   }
   checks.push(
     mismatched.length
@@ -446,6 +455,17 @@ async function versionChecks(root: string): Promise<Check[]> {
           message: seen
             ? `${seen} official plugin${seen === 1 ? '' : 's'} fit temenos ${own.version}`
             : 'no official plugins installed',
+        },
+    untested.length
+      ? {
+          id: 'plugin-packages',
+          status: 'warn',
+          message: `versions the plugins were not tested with: ${untested.join('; ')}. Install one that fits, or update the plugin.`,
+        }
+      : {
+          id: 'plugin-packages',
+          status: 'ok',
+          message: 'the packages behind the plugins have versions they were tested with',
         },
   )
   return checks

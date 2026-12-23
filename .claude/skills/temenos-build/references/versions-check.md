@@ -47,6 +47,14 @@ If a package has been renamed, deprecated or replaced (e.g. a plugin merged into
 library), follow the maintainers' recommendation, record an ADR, and update DESIGN.md
 references with the user's approval.
 
+## Packages behind the plugins (ongoing)
+
+- `.github/workflows/upstream.yml` tries the newest version of each one weekly and keeps one GitHub
+  issue: what fails, and which majors pass but are not allowed yet.
+- To allow a new major: `bun scripts/upstream.ts check <package> <version>` must pass, then widen the
+  peer range, the table in `docs/guides/upgrading.md` and, if new apps should get it, `tmn add`.
+- A major the plugin cannot support yet goes in `HELD` in `scripts/upstream.ts`, with the reason.
+
 ## Elysia upgrades (ongoing)
 
 - CI runs weekly against `elysia@latest` and `elysia@next`.

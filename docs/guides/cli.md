@@ -205,6 +205,7 @@ message. The app file must export `app` (setting `app` in `temenos.config.ts`).
 - `circular-imports`: no loop among the files of `src/` (`import type` is ignored: it leaves no import behind).
 - `module-loops` (a warning): no two modules depend on each other, even without a file-level loop, for example `fines.schema` importing `loans.schema` while `loans.service` imports `fines.service`. Make the dependency go one way: react with an event, or keep the tables in one module.
 - `elysia-version` and `plugin-versions`: the installed Elysia fits temenos's range, and each `@temenosjs/*` plugin's `temenos` peer range includes the installed `temenos`.
+- `plugin-packages` (a warning): the package behind a plugin, such as a database driver, has a version the plugin was tested with. Bun installs any other one without a warning. See [the versions](/guides/upgrading#versions-of-the-packages-behind-the-plugins).
 - `shared-state`: rate limits, idempotency keys and the cache are shared (Redis or Memcached) or kept per instance.
 - `trust-proxy` (a warning): the project has deployment files (`infra/`, `fly.toml`, `render.yaml`, ...) but neither the app nor those files set `trustProxy` / `TRUST_PROXY`, so behind a load balancer every client would share one rate-limit budget.
 - `providers`: the code calls `payments.*` or `subscriptions.*` and has no payments plugin (an error), calls `search.*` without Meilisearch or Typesense, or publishes realtime messages (warnings: in-memory or one instance only).

@@ -66,6 +66,33 @@ It shows the diff of `AGENTS.md` and the skills before it changes a file. Only t
 - Temenos supports a range of Elysia versions (a peer dependency). `tmn doctor` reports an Elysia that is outside it.
 - Bun must be 1.2 or newer.
 
+## Versions of the packages behind the plugins
+
+Some plugins work on a package that your app installs itself, such as a database driver. Small updates (7.1 to 7.2) need nothing from Temenos. A new major version can break a plugin, so each plugin names the majors it was tested with:
+
+| Plugin | Package | Works with |
+|---|---|---|
+| `@temenosjs/drizzle` | `drizzle-orm` | 0.45 |
+| | `mysql2` | 3 |
+| | `@libsql/client` | 0.10 to 0.18 |
+| `@temenosjs/prisma` | `@prisma/client`, `prisma` | 7 |
+| `@temenosjs/kysely` | `kysely` | 0.28, 0.29 |
+| `@temenosjs/mongodb` | `mongodb` | 6, 7, 8 |
+| `@temenosjs/mongoose` | `mongoose` | 9 |
+| `@temenosjs/typeorm` | `typeorm` | 1.1 and later 1.x |
+| `@temenosjs/mikro-orm` | `@mikro-orm/postgresql` | 7.2 and later 7.x |
+| `@temenosjs/sequelize` | `sequelize` | 6.37 and later 6.x |
+| `@temenosjs/dynamodb` | `@aws-sdk/client-dynamodb`, `@aws-sdk/lib-dynamodb` | 3.1180 and later 3.x |
+| `@temenosjs/better-auth` | `better-auth` | 1.7 and later 1.x |
+| `@temenosjs/rabbitmq` | `amqplib` | 2.2 and later 2.x |
+| `@temenosjs/smtp` | `nodemailer` | 7 to 10 |
+
+Bun installs a major outside its plugin's range without a warning, so run `tmn doctor` after an update: `plugin-packages` names it. npm refuses to install it. Go back to the version in the table until a release of the plugin allows the new one. Temenos tries the newest version of every one of these packages each week.
+
+- **MongoDB with Better Auth:** Better Auth itself accepts the MongoDB driver up to 7, so stay on `mongodb@7` when you use both.
+- **libsql on a local file:** use `@libsql/client` 0.18. Before it, a transaction can fail to commit with `SQLITE_BUSY` while another query reads.
+- **Prisma 8** replaces the generated client with something else, so the plugin does not work with it. A plain `bun add -d prisma` installs 8; ask for `prisma@7`.
+
 ## What each release changed
 
 The [Changelog](/reference/changelog) lists every release: what was added, what changed and what needs your attention. Breaking changes are called out at the top of a release.
