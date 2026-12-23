@@ -58,6 +58,7 @@ function Field({ v, id, value, onChange, onEnter, ...props }) {
     return (
       <Choice
         id={id}
+        className="max-md:text-[13px]"
         value={value || undefined}
         onChange={onChange}
         placeholder={v.default === undefined ? 'Choose' : `${asText(v.default)} (default)`}
@@ -69,7 +70,8 @@ function Field({ v, id, value, onChange, onEnter, ...props }) {
   const input = (
     <Input
       id={id}
-      className="mono"
+      // the shared input is 16px on a phone; this page is only ever opened on a computer
+      className="mono text-[12px] max-md:text-[12px]"
       type={v.secret && !shown ? 'password' : 'text'}
       inputMode={numeric ? 'decimal' : undefined}
       // or the browser fills in a password it knows

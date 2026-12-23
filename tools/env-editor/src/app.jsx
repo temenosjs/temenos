@@ -317,7 +317,7 @@ function App() {
                   title="Press / to search"
                   value={text}
                   onChange={setText}
-                  className="w-[200px] border-input focus:w-[200px]"
+                  className="w-[200px] border-input focus:w-[200px] max-md:text-[13px]"
                 />
               </Verdict>
               {/* a wrong variable stops it too, and is said above */}
