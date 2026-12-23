@@ -3824,6 +3824,19 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
   9. **`cache.wrap()` shares a computation within the process,** not between instances: a lock in the cache adds a round trip and a way to hang, to save a few computations. Not inside `transaction()`: callers there hold a connection each, and the one they would wait for may need one, which can empty the pool. `delete` and `set` during a computation win, which also closes an old race in which a value read before the delete was stored after it. A computation over 30 seconds, or of a request that was cut off, is not joined.
 - **Cost:** 0.2 µs a query and nothing measurable a request (15.7 µs with and without).
 - **Rejected:** `explain` of slow queries by the app (runs the query again, on a database already in trouble); serving a stale value while a new one is computed (another option to learn; can be added); a stack trace per query (costs more than all of the above, and drivers have lost the caller by then).
+- **Not covered:** a Kysely app that does not pass `{ pool }`, a Prisma client that sent queries before the plugin was made, change streams, cursors after their first batch.
+
+## ADR-194: Public benchmarks against plain Bun and plain Elysia (2026-12-23)
+- Status: accepted. Asked by Akhil on 2026-12-23 ("can we add bench marks to temenos"); the owner chose "only plain Bun and Elysia" over adding other frameworks, so the rule in AGENTS.md stays.
+- **Context:** the numbers in `design/BENCHMARKS.md` are per layer, for the people who build Temenos. The FAQ quoted 5 µs per request from there, measured on 2026-12-10 with a silent logger and before the rate limit, the security headers and other defaults existed. Nobody outside could rerun it with one command.
+- **Decisions:**
+  1. `tools/benchmarks`: the same routes on `Bun.serve`, Elysia and Temenos, with the same Drizzle queries, loaded with `wrk`. `bun run bench` is a quick look; `--write` does five rounds and rewrites `docs/guides/benchmarks.md` from `results/`. A test fails when page and results differ.
+  2. Temenos runs with its defaults, log lines into a pipe and the rate limit counting. A second column without the request log shows the cost an app can most easily turn down.
+  3. The runner refuses results that would mislead: a variant that answers differently, or a failed request, stops it.
+  4. Server processor time per request is reported next to requests per second: it says what a layer costs as an amount, which a ratio of empty handlers does not.
+  5. Three suites, after the owner asked to "explain why is the benchmark so" and what it is "in production with all added": `basics` (nothing else on), `parts` (`createApp()` one part at a time, on framework internals) and `production` (login, Redis rate limit, metrics, logs, Postgres, cache). In the last one the plain variants have the same features written by hand and written to be fast, with a token cache like `@temenosjs/jwt`'s: comparing against servers that skip the work would only measure the work.
+  6. Not in CI: shared runners are too noisy to compare numbers. CI typechecks the variants.
+- **Rejected:** a benchmark per release (the machine changes between runs, so a trend would be noise).
 - **Not covered:** a Kysely app that does not pass `{ pool }`, a Prisma 7 client that sent queries before the plugin was made, a Prisma 8 app that does not pass `{ pool }`, change streams, cursors after their first batch.
 
 ## ADR-192: Prisma 8, in the same plugin as Prisma 7 (2026-12-23)
