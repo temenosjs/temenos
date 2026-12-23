@@ -8,9 +8,9 @@ Adds sign-up, sign-in and sessions to your app with [Better Auth](https://www.be
 bunx tmn add better-auth
 ```
 
-This adds both packages, writes `src/auth/auth.ts` and the tables in `src/auth/schema.ts`, connects the plugin in `src/app.ts` and declares two variables in `src/config/env.ts`. It needs [`@temenosjs/drizzle`](https://temenosjs.github.io/temenos/reference/plugins/drizzle). A new app can start with it: `bunx temenos new library --auth better-auth`.
+This adds both packages, writes `src/auth/auth.ts`, connects the plugin in `src/app.ts` and declares two variables in `src/config/env.ts`. Your app needs a database plugin first: Drizzle, Prisma or MongoDB. With Drizzle, the tables are in `src/auth/schema.ts`. A new app can start with it: `bunx temenos new library --auth better-auth`.
 
-Then create the tables:
+Then create the tables (for Prisma and MongoDB, see [Databases](#databases)):
 
 ```bash
 bunx tmn db generate && bunx tmn db migrate
@@ -23,7 +23,7 @@ BETTER_AUTH_SECRET=...                  # openssl rand -base64 32
 BETTER_AUTH_URL=http://localhost:3000   # in production, the address people use
 ```
 
-`src/auth/auth.ts` is yours to change. What was written there:
+`src/auth/auth.ts` is yours to change. What was written there, with Drizzle:
 
 ```ts
 // Better Auth, configured the way its own documentation describes. app.ts hands it to Temenos.
@@ -41,6 +41,18 @@ export const auth = betterAuth({
 ```
 
 `role` is a field of your own on the user. `input: false` keeps people from choosing it when they sign up.
+
+### Databases
+
+The command picks Better Auth's own adapter for the database plugin your app has:
+
+| Database plugin | `database` in `auth.ts` | Where people are kept |
+|---|---|---|
+| `@temenosjs/drizzle` | `drizzleAdapter(db, { provider: 'pg', schema })` | tables in `src/auth/schema.ts` |
+| `@temenosjs/prisma` | `prismaAdapter(db, { provider: 'postgresql', transaction: true })` | models in `prisma/schema.prisma` |
+| `@temenosjs/mongodb` | `mongodbAdapter(db)`, without its `client` option | collections Better Auth makes itself |
+
+The [Prisma and MongoDB guide](https://temenosjs.github.io/temenos/guides/better-auth-databases) has every step and the models.
 
 ## Usage
 

@@ -5,7 +5,7 @@ import { computed, ref } from 'vue'
 import { CONTRACTS } from './contracts'
 import PluginTile from './PluginTile.vue'
 import { data as plugins } from './plugins.data'
-import { commands, toggle } from './stack'
+import { commands, meets, toggle } from './stack'
 
 type Sort = 'contract' | 'az' | 'za'
 
@@ -154,7 +154,7 @@ async function copyTray() {
             <span class="catalog-tag">{{ label(p.provides) }}</span>
           </a>
           <p class="catalog-summary">{{ p.summary }}</p>
-          <p v-if="p.needs.length" class="catalog-needs">Needs <code>{{ p.needs.join(', ') }}</code></p>
+          <p v-if="p.needs.length" class="catalog-needs">Needs <code>{{ p.needs.flatMap((n) => meets(p, n)).join(' / ') }}</code></p>
           <div class="catalog-actions">
             <button
               type="button"

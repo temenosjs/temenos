@@ -155,3 +155,4 @@ it.skipIf(!reachable)('lends a book once', async () => {
 `testApp(app, { database: 'rollback' })` runs a test in one transaction and undoes it, as long as no request in it fails inside a transaction of its own.
 
 See the [database guide](https://temenosjs.github.io/temenos/guides/database#mongodb).
+To let people sign in, see [Better Auth with MongoDB](https://temenosjs.github.io/temenos/guides/better-auth-databases#mongodb).

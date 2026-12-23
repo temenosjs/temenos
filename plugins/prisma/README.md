@@ -188,3 +188,4 @@ it.skipIf(!reachable)('lends a book once', async () => {
 Give `DATABASE_URL` in `.env.test` a database of its own.
 
 See the [database guide](https://temenosjs.github.io/temenos/guides/database).
+To let people sign in, see [Better Auth with Prisma](https://temenosjs.github.io/temenos/guides/better-auth-databases#prisma).

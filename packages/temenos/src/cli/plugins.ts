@@ -18,6 +18,14 @@ export interface PluginEnvEntry {
 }
 
 /** What `tmn add` knows about an official plugin, so it can show the change before making it. */
+/** What a plugin that keeps data writes in an app whose database is not Drizzle's. */
+export interface PluginOnDatabase {
+  templates: readonly string[]
+  /** A file in `templates/prisma` with models, added to `prisma/schema.prisma`. */
+  prismaModels?: string
+  notes?: readonly string[]
+}
+
 export interface PluginSpec {
   name: string
   package: string
@@ -45,6 +53,11 @@ export interface PluginSpec {
     | 'Webhooks'
   /** Other plugins that must be added first. */
   needs?: readonly string[]
+  /**
+   * Database plugins that do as well as `drizzle` in `needs`, and what is written for them instead of
+   * the Drizzle files.
+   */
+  on?: Readonly<Record<string, PluginOnDatabase>>
   /** The function the plugin exports, and the expression `.use()`d in `src/app.ts`. */
   call: string
   use: string
@@ -230,6 +243,16 @@ export const PLUGINS: readonly PluginSpec[] = [
     ],
     templates: ['auth-better-auth'],
     schemaExport: 'auth/schema',
+    on: {
+      prisma: {
+        templates: ['auth-better-auth-prisma'],
+        prismaModels: 'better-auth.prisma',
+        notes: [
+          'create the tables, then rebuild the client: tmn db generate --name auth, tmn db migrate, bunx prisma generate.',
+        ],
+      },
+      mongodb: { templates: ['auth-better-auth-mongodb'] },
+    },
     adds: {
       routes: ['/api/auth/* (Better Auth: sign-up, sign-in, sessions)'],
       tables: ['user', 'session', 'account', 'verification'],

@@ -20,8 +20,18 @@ describe('the plugin catalog', () => {
   })
 
   test('drops what can no longer work when its need is replaced or removed', () => {
-    expect(pick('better-auth', 'prisma')).toEqual(['prisma'])
+    expect(pick('pg-boss', 'prisma')).toEqual(['prisma'])
     expect(pick('better-auth', 'drizzle')).toEqual([])
+  })
+
+  test('keeps a plugin that works on the other database too', () => {
+    expect(pick('better-auth', 'prisma')).toEqual(['better-auth', 'prisma'])
+    expect(pick('mongodb', 'better-auth')).toEqual(['mongodb', 'better-auth'])
+    expect(commands(pick('better-auth', 'prisma'))).toEqual([
+      'bun run tmn add prisma',
+      'bun run tmn add better-auth',
+    ])
+    expect(pick('better-auth', 'kysely')).toEqual(['kysely'])
   })
 
   test('lists the commands in an order tmn accepts', () => {

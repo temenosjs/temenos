@@ -302,6 +302,8 @@ for you to read, and drops the empty one Prisma writes when nothing changed), `t
 migration warnings are Drizzle's and say so. Tests read the same `TEST_DATABASE_URL`; the plugin's tests create a
 throwaway `temenos_prisma_test` database next to it.
 
+To let people sign in, see [Better Auth with Prisma](/guides/better-auth-databases#prisma).
+
 ## Kysely
 
 `@temenosjs/kysely` connects a [Kysely](https://kysely.dev) instance to the app. It covers the database
@@ -394,6 +396,7 @@ How it differs from the SQL databases:
   and `audit` options), with their indexes created at start.
 - **Cron lock:** a document with an expiry in `temenos_locks` (`lockTimeoutMs`, default 10 minutes), so one
   instance runs each occurrence and a crashed one is taken over after the timeout.
+- **Login:** see [Better Auth with MongoDB](/guides/better-auth-databases#mongodb).
 - Tests: `docker compose up -d mongo` starts a one-node replica set on port 27019; the plugin's tests use
   `TEST_MONGODB_URL` (default `mongodb://localhost:27019/?directConnection=true`).
 
