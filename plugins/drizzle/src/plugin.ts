@@ -11,6 +11,7 @@ import { type NotificationTables, postgresNotifications } from './notifications'
 import { type OutboxTable, outboxStore } from './outbox'
 import { driverClient, readPool } from './pool'
 import { type SagaTable, sagaStore } from './sagas'
+import { writeSqlInOnePass } from './sql-text'
 import { watchPrepared } from './watch'
 
 /** What the plugin needs from a Drizzle client (any Postgres driver: `bun-sql`, `node-postgres`, …). */
@@ -228,6 +229,7 @@ const ORPHAN_AFTER_MS = 24 * 60 * 60 * 1000
  */
 export function drizzle(db: DrizzleClient, options: DrizzleOptions = {}) {
   watchPrepared(PgPreparedQuery)
+  writeSqlInOnePass()
   /** One round trip to the database; `/ready` reports what it throws. */
   const ping = async () => {
     await db.execute(sql`select 1`)

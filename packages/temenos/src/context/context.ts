@@ -46,7 +46,7 @@ export interface RequestContext {
    */
   commit: Array<() => unknown> | null
   /** Set when the app has `createApp({ i18n })`: turns an error's message into the request's language. */
-  i18n?: import('../i18n').RequestI18n
+  i18n?: import('../i18n').RequestI18n | undefined
 }
 
 export interface ContextInit {
@@ -57,20 +57,98 @@ export interface ContextInit {
 
 const storage = new AsyncLocalStorage<RequestContext>()
 
-function create(init: ContextInit): RequestContext {
-  return {
-    requestId: init.requestId,
-    user: init.user ?? null,
-    tenantId: init.tenantId ?? null,
-    tx: null,
-    outbox: null,
-    commit: null,
+/** How to find the client address of a request; read on first use. */
+interface ClientAddress {
+  read: () => string | null
+  ip?: string | null
+}
+
+/** The context a request or job starts with, and what the framework notes about that work. */
+class OwnContext implements RequestContext {
+  readonly requestId: string
+  user: AuthUser | null
+  tenantId: string | null
+  tx: unknown = null
+  outbox: PendingEvent[] | null = null
+  commit: Array<() => unknown> | null = null
+  i18n: RequestContext['i18n'] = undefined
+  /** It has written to the database (or may have). */
+  wrote = false
+  /** The timeout already answered it: its work must not commit. */
+  cancelled = false
+  address: ClientAddress | undefined = undefined
+
+  constructor(init: ContextInit) {
+    this.requestId = init.requestId
+    this.user = init.user ?? null
+    this.tenantId = init.tenantId ?? null
+  }
+}
+
+/** The fields `withContextOverride` can replace. */
+type Overrides = Partial<Pick<RequestContext, 'tx' | 'outbox' | 'commit' | 'tenantId'>>
+
+/**
+ * A context with some fields replaced; every other one is read from (and written to) the context it
+ * was made in. A class with getters, not an object that inherits from the outer context: the engine
+ * makes a hidden class for every object used as a prototype, which cost each transaction several
+ * microseconds and slowed every later read of a context (ADR-199).
+ */
+class DerivedContext implements RequestContext {
+  readonly outer: RequestContext
+  readonly root: RequestContext
+  readonly patch: Overrides
+
+  constructor(outer: RequestContext, patch: Overrides) {
+    this.outer = outer
+    this.root = rootContext(outer)
+    this.patch = patch
+  }
+  get requestId(): string {
+    return this.root.requestId
+  }
+  get user(): AuthUser | null {
+    return this.root.user
+  }
+  set user(user) {
+    this.root.user = user
+  }
+  get i18n(): RequestContext['i18n'] {
+    return this.root.i18n
+  }
+  get tenantId(): string | null {
+    const { tenantId } = this.patch
+    return tenantId === undefined ? this.outer.tenantId : tenantId
+  }
+  set tenantId(value) {
+    this.patch.tenantId = value
+  }
+  get tx(): unknown {
+    const { tx } = this.patch
+    return tx === undefined ? this.outer.tx : tx
+  }
+  set tx(value) {
+    this.patch.tx = value
+  }
+  get outbox(): PendingEvent[] | null {
+    const { outbox } = this.patch
+    return outbox === undefined ? this.outer.outbox : outbox
+  }
+  set outbox(value) {
+    this.patch.outbox = value
+  }
+  get commit(): Array<() => unknown> | null {
+    const { commit } = this.patch
+    return commit === undefined ? this.outer.commit : commit
+  }
+  set commit(value) {
+    this.patch.commit = value
   }
 }
 
 /** Runs `fn` with a fresh context. Used for jobs, scripts and tests. */
 export function runWithContext<T>(init: ContextInit, fn: () => T): T {
-  return storage.run(create(init), fn)
+  return storage.run(new OwnContext(init), fn)
 }
 
 /**
@@ -78,7 +156,7 @@ export function runWithContext<T>(init: ContextInit, fn: () => T): T {
  * handler chain does not have to be wrapped.
  */
 export function enterContext(init: ContextInit): RequestContext {
-  const ctx = create(init)
+  const ctx = new OwnContext(init)
   storage.enterWith(ctx)
   return ctx
 }
@@ -100,43 +178,36 @@ export function requireContext(feature: string): RequestContext {
   return ctx
 }
 
-/** Context made by `withContextOverride` → the request's (or job's) own context. */
-const roots = new WeakMap<RequestContext, RequestContext>()
-
 /**
  * The context the request or job started with, also when called inside `withContextOverride`
  * (a transaction). Things bound to a request (its app, its logger) are keyed by this object.
  */
 export function rootContext(ctx: RequestContext): RequestContext {
-  return roots.get(ctx) ?? ctx
+  return ctx instanceof DerivedContext ? ctx.root : ctx
 }
 
-/** Requests and jobs that have written to the database (or may have), by their own context. */
-const wrote = new WeakSet<RequestContext>()
+const own = (ctx: RequestContext) => rootContext(ctx) as OwnContext
 
 /** Notes that this request or job wrote to the database, so its later reads must see that write. */
 export function markWrite(): void {
   const ctx = storage.getStore()
-  if (ctx) wrote.add(rootContext(ctx))
+  if (ctx) own(ctx).wrote = true
 }
-
-/** Requests the timeout already answered: their work must not commit. */
-const cancelled = new WeakSet<RequestContext>()
 
 /** Notes that the request was answered with 408, so a transaction of it rolls back instead of committing. */
 export function cancelRequest(ctx: RequestContext): void {
-  cancelled.add(rootContext(ctx))
+  own(ctx).cancelled = true
 }
 
 /** `true` once the timeout answered this request (its handler may still be running). */
 export function isCancelled(ctx = storage.getStore()): boolean {
-  return ctx ? cancelled.has(rootContext(ctx)) : false
+  return ctx ? own(ctx).cancelled === true : false
 }
 
 /** `true` once `markWrite()` ran in this request or job. */
 export function hasWritten(): boolean {
   const ctx = storage.getStore()
-  return ctx ? wrote.has(rootContext(ctx)) : false
+  return ctx ? own(ctx).wrote === true : false
 }
 
 /**
@@ -144,15 +215,8 @@ export function hasWritten(): boolean {
  * user, tenant, the app the request belongs to) stays shared with the outer context, so a
  * change to the user inside is seen outside too; the replaced fields are untouched afterwards.
  */
-export function withContextOverride<T>(
-  patch: Partial<Pick<RequestContext, 'tx' | 'outbox' | 'commit' | 'tenantId'>>,
-  fn: () => T,
-): T {
-  const ctx = requireContext('withContextOverride()')
-  // inherits the outer fields (live), overrides only the patch
-  const derived = Object.assign(Object.create(ctx) as RequestContext, patch)
-  roots.set(derived, rootContext(ctx))
-  return storage.run(derived, fn)
+export function withContextOverride<T>(patch: Overrides, fn: () => T): T {
+  return storage.run(new DerivedContext(requireContext('withContextOverride()'), patch), fn)
 }
 
 export function setUser(user: AuthUser | null): void {
@@ -211,12 +275,9 @@ export interface CurrentRequest {
   readonly ip: string | null
 }
 
-/** How to find the client address of each request, set by the request hook (read on first use). */
-const addresses = new WeakMap<RequestContext, { read: () => string | null; ip?: string | null }>()
-
 /** Notes how to read the client address of the request whose context this is. */
 export function noteClientAddress(ctx: RequestContext, read: () => string | null): void {
-  addresses.set(rootContext(ctx), { read })
+  own(ctx).address = { read }
 }
 
 /**
@@ -232,7 +293,7 @@ export function noteClientAddress(ctx: RequestContext, read: () => string | null
 export function currentRequest(): CurrentRequest | null {
   const ctx = storage.getStore()
   if (!ctx) return null
-  const address = addresses.get(rootContext(ctx))
+  const { address } = own(ctx)
   if (address && !('ip' in address)) address.ip = address.read()
   return { id: ctx.requestId, ip: address?.ip ?? null }
 }

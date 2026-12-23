@@ -34,6 +34,24 @@ export function createMetrics(): Metrics {
   let inFlight = 0
 
   const key = (...parts: string[]) => parts.join('\u0000')
+  /** The keys of a route's answers, so they are not put together again for every request. */
+  const known = new Map<string, Map<string, { byStatus: string; byRoute: string }>>()
+  const keysOf = (method: string, route: string, status: number) => {
+    const answer = `${method} ${status}`
+    const found = known.get(route)?.get(answer)
+    if (found) return found
+    let r = route
+    if (!series(requests, key(method, r, String(status))) || !series(durations, key(method, r))) {
+      r = 'other'
+    }
+    const keys = { byStatus: key(method, r, String(status)), byRoute: key(method, r) }
+    // one counted under `other` is not kept: there is no end to those
+    if (r === route) {
+      const answers = known.get(route) ?? new Map()
+      known.set(route, answers.set(answer, keys))
+    }
+    return keys
+  }
   const series = <T>(map: Map<string, T>, k: string) => map.has(k) || map.size < MAX_SERIES
 
   return {
@@ -45,25 +63,16 @@ export function createMetrics(): Metrics {
     },
     finished(method, route, status, seconds) {
       inFlight = Math.max(0, inFlight - 1)
-      let r = route
-      if (!series(requests, key(method, r, String(status))) || !series(durations, key(method, r))) {
-        r = 'other'
-      }
-      const byStatus = key(method, r, String(status))
+      const { byStatus, byRoute } = keysOf(method, route, status)
       requests.set(byStatus, (requests.get(byStatus) ?? 0) + 1)
-      if (status >= 500) {
-        const byRoute = key(method, r)
-        errors.set(byRoute, (errors.get(byRoute) ?? 0) + 1)
-      }
-      const k = key(method, r)
-      let h = durations.get(k)
+      if (status >= 500) errors.set(byRoute, (errors.get(byRoute) ?? 0) + 1)
+      let h = durations.get(byRoute)
       if (!h) {
         h = { counts: BUCKETS.map(() => 0), sum: 0, count: 0 }
-        durations.set(k, h)
+        durations.set(byRoute, h)
       }
-      BUCKETS.forEach((le, i) => {
-        if (seconds <= le) (h as Histogram).counts[i] = ((h as Histogram).counts[i] ?? 0) + 1
-      })
+      for (let i = BUCKETS.length - 1; i >= 0 && seconds <= (BUCKETS[i] as number); i--)
+        h.counts[i] = (h.counts[i] as number) + 1
       h.sum += seconds
       h.count++
     },

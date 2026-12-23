@@ -138,10 +138,18 @@ function pathMatches(entry: readonly string[], path: readonly string[]): boolean
 /** The configured entries, split once per list (the app's list is the same array for every line). */
 const compiledPaths = new WeakMap<
   readonly string[],
-  { anyDepth: ReadonlySet<string>; exact: readonly (readonly string[])[] }
+  {
+    anyDepth: ReadonlySet<string>
+    exact: readonly (readonly string[])[]
+    /** Field names already looked up (all but the exact paths), and the flagged names they were judged by. */
+    names: Map<string, boolean>
+    flagged: { keys: ReadonlySet<string>; size: number }
+  }
 >()
+/** Field names remembered per app; past it the list starts over. */
+const MAX_NAMES = 1_000
 
-function compiled(paths: readonly string[]) {
+function compiled({ paths, keys }: RedactRules) {
   let found = compiledPaths.get(paths)
   if (!found) {
     const entries = paths.map((p) => p.split('.'))
@@ -152,8 +160,15 @@ function compiled(paths: readonly string[]) {
           .map((e) => (e[0] as string).toLowerCase()),
       ),
       exact: entries.filter((e) => e.length > 1),
+      names: new Map(),
+      flagged: { keys, size: keys.size },
     }
     compiledPaths.set(paths, found)
+  }
+  // a route added later can flag more names
+  if (found.flagged.keys !== keys || found.flagged.size !== keys.size) {
+    found.flagged = { keys, size: keys.size }
+    found.names.clear()
   }
   return found
 }
@@ -162,17 +177,30 @@ function compiled(paths: readonly string[]) {
  * Copies `value` for logging with sensitive data replaced by `[REDACTED]`: flagged keys, configured
  * paths, the built-in key list and known secret values. Safe for cycles, errors, dates and bigint.
  */
-export function redact(value: unknown, rules: RedactRules, seen = new WeakSet<object>()): unknown {
-  const { anyDepth, exact } = compiled(rules.paths)
+export function redact(value: unknown, rules: RedactRules): unknown {
+  const { anyDepth, exact, names } = compiled(rules)
+  /** The objects being copied now, outermost first: at most `MAX_DEPTH`. */
+  const open: object[] = []
+
+  const hiddenName = (key: string): boolean => {
+    let hidden = names.get(key)
+    if (hidden === undefined) {
+      const lower = key.toLowerCase()
+      hidden = ALWAYS.has(normalise(key)) || rules.keys.has(lower) || anyDepth.has(lower)
+      if (names.size >= MAX_NAMES) names.clear()
+      names.set(key, hidden)
+    }
+    return hidden
+  }
 
   const walk = (node: unknown, path: string[], depth: number): unknown => {
     if (typeof node === 'string') return scrubSecrets(node)
     if (typeof node === 'bigint') return node.toString()
     if (node === null || typeof node !== 'object') return node
     if (node instanceof Date) return Number.isNaN(node.getTime()) ? null : node.toISOString()
-    if (seen.has(node)) return '[Circular]'
+    if (open.includes(node)) return '[Circular]'
     if (depth >= MAX_DEPTH) return '[Truncated]'
-    seen.add(node)
+    open.push(node)
     try {
       if (node instanceof Error) {
         const out: Record<string, unknown> = {
@@ -194,20 +222,18 @@ export function redact(value: unknown, rules: RedactRules, seen = new WeakSet<ob
         }
       }
       const out: Record<string, unknown> = {}
-      for (const [key, child] of Object.entries(node)) {
-        const lower = key.toLowerCase()
+      for (const key of Object.keys(node)) {
+        const child = (node as Record<string, unknown>)[key]
         // the path is only read by `a.b.c` entries; without any, it is not built
         const childPath = exact.length ? [...path, key] : path
         const hidden =
-          ALWAYS.has(normalise(key)) ||
-          rules.keys.has(lower) ||
-          anyDepth.has(lower) ||
+          hiddenName(key) ||
           (exact.length > 0 && exact.some((entry) => pathMatches(entry, childPath)))
         out[key] = hidden ? REDACTED : walk(child, childPath, depth + 1)
       }
       return out
     } finally {
-      seen.delete(node)
+      open.pop()
     }
   }
   return walk(value, [], 0)

@@ -1,4 +1,11 @@
-import { getContext, hasWritten, markWrite, rootContext, withContextOverride } from '../context'
+import {
+  getContext,
+  hasWritten,
+  markWrite,
+  type RequestContext,
+  rootContext,
+  withContextOverride,
+} from '../context'
 
 /**
  * Transactions that are open in the current request or job, by the database they belong to.
@@ -35,12 +42,18 @@ export function turnOf(outer: object): object {
 }
 
 /** Runs `fn` with `handle` as the transaction of `client` (requires a request or job context). */
-export function withTransaction<T>(client: object, handle: unknown, fn: () => T): T {
+export function withTransaction<T>(
+  client: object,
+  handle: unknown,
+  fn: () => T,
+  /** The lists an outermost `transaction()` collects events and commit work in. */
+  scope?: Pick<RequestContext, 'outbox' | 'commit'>,
+): T {
   const outer = getContext()?.tx as OpenTransactions | null | undefined
-  const next = new Map(outer ?? [])
+  const next = new Map(outer)
   next.set(client, handle)
   next.set(TURN, {})
-  return withContextOverride({ tx: next }, fn)
+  return withContextOverride(scope ? { tx: next, ...scope } : { tx: next }, fn)
 }
 
 /**

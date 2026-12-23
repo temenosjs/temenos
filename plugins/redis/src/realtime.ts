@@ -1,17 +1,18 @@
 import { RedisClient } from 'bun'
 import { type Logger, memoryPresence, type RealtimeMessage, type RealtimeProvider } from 'temenos'
+import { commands, script } from './commands'
 
 /** How many of a channel's latest messages are kept for `Last-Event-ID` replay, and for how long. */
 const RECENT = { count: 100, seconds: 300 }
 
 /** Keeps the message in the channel's short history and publishes it, in one step. */
-const PUBLISH = `redis.call('RPUSH', KEYS[1], ARGV[2])
+const PUBLISH = script(`redis.call('RPUSH', KEYS[1], ARGV[2])
 redis.call('LTRIM', KEYS[1], -tonumber(ARGV[3]), -1)
 redis.call('EXPIRE', KEYS[1], ARGV[4])
-return redis.call('PUBLISH', ARGV[1], ARGV[2])`
+return redis.call('PUBLISH', ARGV[1], ARGV[2])`)
 
 /** One connection in: `true` when it is the user's first live connection in the room. */
-const PRESENCE_ADD = `local now = tonumber(ARGV[1])
+const PRESENCE_ADD = script(`local now = tonumber(ARGV[1])
 local untilMs = tonumber(ARGV[2])
 redis.call('ZREMRANGEBYSCORE', KEYS[2], '-inf', now)
 local first = redis.call('ZCARD', KEYS[2]) == 0
@@ -21,14 +22,14 @@ local current = tonumber(redis.call('ZSCORE', KEYS[1], ARGV[4]) or '0')
 if untilMs > current then redis.call('ZADD', KEYS[1], untilMs, ARGV[4]) end
 if redis.call('PTTL', KEYS[1]) < untilMs - now then redis.call('PEXPIRE', KEYS[1], untilMs - now) end
 if first then return 1 end
-return 0`
+return 0`)
 
 /** One connection out: `true` when the user has no live connection left in the room. */
-const PRESENCE_REMOVE = `if redis.call('ZREM', KEYS[2], ARGV[2]) == 0 then return 0 end
+const PRESENCE_REMOVE = script(`if redis.call('ZREM', KEYS[2], ARGV[2]) == 0 then return 0 end
 redis.call('ZREMRANGEBYSCORE', KEYS[2], '-inf', tonumber(ARGV[1]))
 if redis.call('ZCARD', KEYS[2]) > 0 then return 0 end
 redis.call('ZREM', KEYS[1], ARGV[3])
-return 1`
+return 1`)
 
 type Handler = (message: RealtimeMessage) => void
 interface Kept {
@@ -114,19 +115,10 @@ export function redisRealtime(options: {
     if (kept?.message?.channel) deliver(kept.message)
   }
 
-  const limited = <T>(work: Promise<T>): Promise<T> => {
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const late = new Promise<never>((_, reject) => {
-      timer = setTimeout(
-        () => reject(new Error(`redis: no answer within ${options.timeout} ms`)),
-        options.timeout,
-      )
-    })
-    return Promise.race([work, late]).finally(() => clearTimeout(timer))
-  }
+  const run = commands(options.timeout)
 
   async function readRecent(channel: string): Promise<RealtimeMessage[]> {
-    const raw = (await limited(client.send('LRANGE', [history(channel), '0', '-1']))) as string[]
+    const raw = (await run(() => client.send('LRANGE', [history(channel), '0', '-1']))) as string[]
     const list: Kept[] = []
     for (const item of raw ?? []) {
       try {
@@ -163,7 +155,7 @@ export function redisRealtime(options: {
     if (!open || listening.has(channel)) return
     listening.add(channel)
     try {
-      await limited(open.subscribe(pubsub(channel), listener))
+      await run(() => open.subscribe(pubsub(channel), listener))
     } catch (error) {
       listening.delete(channel)
       warn('redis: could not subscribe to realtime messages', error)
@@ -178,7 +170,7 @@ export function redisRealtime(options: {
         connectionTimeout: options.timeout * 5,
       })
       try {
-        await limited(next.connect())
+        await run(() => next.connect())
       } catch (error) {
         next.close()
         warn('redis: could not open the realtime connection; retrying', error)
@@ -226,16 +218,12 @@ export function redisRealtime(options: {
       }
       const json = JSON.stringify({ message, at: Date.now() } satisfies Kept)
       try {
-        await limited(
-          client.send('EVAL', [
-            PUBLISH,
-            '1',
-            history(message.channel),
-            pubsub(message.channel),
-            json,
-            String(RECENT.count),
-            String(RECENT.seconds),
-          ]),
+        await run(() =>
+          PUBLISH(
+            client,
+            [history(message.channel)],
+            [pubsub(message.channel), json, String(RECENT.count), String(RECENT.seconds)],
+          ),
         )
       } catch (error) {
         // other instances miss it, this one's streams still get it
@@ -276,38 +264,29 @@ export function redisRealtime(options: {
       async add(room, userId, connection, ttl) {
         if (local) return localPresence.add(room, userId, connection, ttl)
         const now = Date.now()
-        const result = await limited(
-          client.send('EVAL', [
-            PRESENCE_ADD,
-            '2',
-            roomKey(room),
-            userKey(room, userId),
-            String(now),
-            String(now + ttl * 1000),
-            connection,
-            userId,
-          ]),
+        const result = await run(() =>
+          PRESENCE_ADD(
+            client,
+            [roomKey(room), userKey(room, userId)],
+            [String(now), String(now + ttl * 1000), connection, userId],
+          ),
         )
         return Number(result) === 1
       },
       async remove(room, userId, connection) {
         if (local) return localPresence.remove(room, userId, connection)
-        const result = await limited(
-          client.send('EVAL', [
-            PRESENCE_REMOVE,
-            '2',
-            roomKey(room),
-            userKey(room, userId),
-            String(Date.now()),
-            connection,
-            userId,
-          ]),
+        const result = await run(() =>
+          PRESENCE_REMOVE(
+            client,
+            [roomKey(room), userKey(room, userId)],
+            [String(Date.now()), connection, userId],
+          ),
         )
         return Number(result) === 1
       },
       async list(room) {
         if (local) return localPresence.list(room)
-        const ids = (await limited(
+        const ids = (await run(() =>
           client.send('ZRANGE', [roomKey(room), String(Date.now()), '+inf', 'BYSCORE']),
         )) as string[]
         return [...(ids ?? [])].sort()

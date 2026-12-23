@@ -3,6 +3,7 @@ import { SQLitePreparedQuery } from 'drizzle-orm/sqlite-core'
 import { Database, definePlugin } from 'temenos'
 import { auditStore } from '../audit-store'
 import { filesCleanup } from '../plugin'
+import { writeSqlInOnePass } from '../sql-text'
 import { watchPrepared, watchSync } from '../watch'
 import type { AuditTable } from './audit'
 import { sqliteClassifier } from './classify'
@@ -137,6 +138,7 @@ function serial() {
  */
 export function drizzle(db: DrizzleClient, options: DrizzleOptions = {}) {
   watchPrepared(SQLitePreparedQuery)
+  writeSqlInOnePass()
   watchSync(db)
   const ping = async () => {
     await db.all(sql`select 1`)

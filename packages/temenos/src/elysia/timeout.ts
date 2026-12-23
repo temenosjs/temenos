@@ -2,6 +2,7 @@ import { Elysia } from 'elysia'
 import { cancelRequest, type RequestContext, rootContext } from '../context'
 import { TemenosConfigError } from '../errors/config-error'
 import { REASON_PHRASES } from '../errors/http-status'
+import { sharedDeadlines, type Waiting } from './shared-deadlines'
 
 export const DEFAULT_TIMEOUT_MS = 30_000
 
@@ -11,13 +12,10 @@ export const DEFAULT_TIMEOUT_MS = 30_000
  */
 export const BUDGET_HEADER = 'x-timeout-ms'
 
-interface State {
-  start: number
-  ms: number
+interface State extends Waiting {
   /** The most time the caller gave this request (`x-timeout-ms`); no route option goes past it. */
   cap?: number
   timer: ReturnType<typeof setTimeout> | undefined
-  fire: (() => void) | undefined
   requestId?: string
   context?: RequestContext
   timedOut?: boolean
@@ -25,15 +23,32 @@ interface State {
 }
 
 const states = new WeakMap<Request, State>()
-/** The same states by request context, so code inside the request can read its deadline. */
-const byContext = new WeakMap<RequestContext, State>()
+
+/** Kept on the request's own context, so code inside the request can read its deadline. */
+const STATE = Symbol('temenos.timeout')
+type Bound = RequestContext & { [STATE]?: State }
+
+/** The running requests that have the default deadline. One with a deadline of its own has a timer. */
+const byDefault = sharedDeadlines()
+
+/**
+ * A test's fake clock (`jest.useFakeTimers()` puts `clock` on `setTimeout`). Each request then gets
+ * a timer of its own: a shared one could belong to the real clock, or to an earlier test's.
+ */
+const fakeClock = () => 'clock' in setTimeout
+
+/** The request was answered, or gets another deadline: nothing waits for the old one any more. */
+function disarm(state: State): void {
+  if (state.timer !== undefined) clearTimeout(state.timer)
+  else byDefault.leave(state)
+}
 
 /**
  * When the current request must be answered (epoch ms), or `undefined` outside a request. A
  * `service()` call made inside it gets no more time than this (ADR-123).
  */
 export function requestDeadline(context: RequestContext | undefined): number | undefined {
-  const state = context && byContext.get(rootContext(context))
+  const state = context && (rootContext(context) as Bound)[STATE]
   return state ? state.start + state.ms : undefined
 }
 
@@ -48,7 +63,7 @@ export function noteRequestContext(request: Request, context: RequestContext): v
   const state = states.get(request)
   if (!state) return
   state.context = context
-  byContext.set(rootContext(context), state)
+  ;(rootContext(context) as Bound)[STATE] = state
 }
 
 /** Calls `fn` if the request is cut short by the timeout (used to log the 408). */
@@ -64,7 +79,12 @@ export function didTimeOut(request: Request): boolean {
 
 function arm(state: State): void {
   if (!state.fire) return // handler has not gone async yet; armed when it does
-  clearTimeout(state.timer)
+  disarm(state)
+  if (state.ms === DEFAULT_TIMEOUT_MS && !fakeClock()) {
+    state.timer = undefined
+    byDefault.join(state)
+    return
+  }
   state.timer = setTimeout(state.fire, Math.max(0, state.ms - (Date.now() - state.start)))
 }
 
@@ -143,11 +163,11 @@ requestTimeout.wrap((handle, request) => {
       arm(state)
       result.then(
         (response) => {
-          clearTimeout(state.timer)
+          disarm(state)
           resolve(response)
         },
         (error) => {
-          clearTimeout(state.timer)
+          disarm(state)
           reject(error)
         },
       )

@@ -1,5 +1,6 @@
 import { RedisClient } from 'bun'
 import { Cache, definePlugin, memoryCache, Realtime, t } from 'temenos'
+import { commands, script } from './commands'
 import { type RedisRealtime, redisRealtime } from './realtime'
 
 /** Options of `redis()`. */
@@ -18,12 +19,12 @@ export interface RedisOptions {
 }
 
 /** Adds one and sets the expiry on the first hit (or when a key somehow has none), in one step. */
-const INCREMENT = `local n = redis.call('INCR', KEYS[1])
+const INCREMENT = script(`local n = redis.call('INCR', KEYS[1])
 if n == 1 or redis.call('TTL', KEYS[1]) == -1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end
-return n`
-const INCREMENT_BY = `local n = redis.call('INCRBY', KEYS[1], ARGV[2])
+return n`)
+const INCREMENT_BY = script(`local n = redis.call('INCRBY', KEYS[1], ARGV[2])
 if n == tonumber(ARGV[2]) or redis.call('TTL', KEYS[1]) == -1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end
-return n`
+return n`)
 
 interface Booted {
   client: RedisClient
@@ -91,30 +92,19 @@ export const redis = definePlugin({
     provide(Realtime, realtime)
 
     const name = (key: string) => `${options.prefix}${key}`
-    // The timer is cleared as soon as Redis answers: left running, every command kept a timer and a
-    // closure alive for the whole timeout, thousands of them at a few thousand requests per second.
-    const limited = <T>(work: Promise<T>): Promise<T> => {
-      let timer: ReturnType<typeof setTimeout> | undefined
-      const late = new Promise<never>((_, reject) => {
-        timer = setTimeout(
-          () => reject(new Error(`redis: no answer within ${options.timeout} ms`)),
-          options.timeout,
-        )
-      })
-      return Promise.race([work, late]).finally(() => clearTimeout(timer))
-    }
+    const run = commands(options.timeout)
 
     provide(Cache, {
       async get(key) {
         if (state.fallback) return state.fallback.get(key)
-        const raw = await limited(client.get(name(key)))
+        const raw = await run(() => client.get(name(key)))
         return raw === null ? undefined : JSON.parse(raw)
       },
       async set(key, value, { ttl } = {}) {
         if (state.fallback) return state.fallback.set(key, value, { ...(ttl && { ttl }) })
         const json = JSON.stringify(value)
         if (json === undefined) return // undefined has no JSON form: nothing to store
-        await limited(
+        await run(() =>
           ttl
             ? client.set(name(key), json, 'PX', Math.ceil(ttl * 1000))
             : client.set(name(key), json),
@@ -122,31 +112,25 @@ export const redis = definePlugin({
       },
       async delete(key) {
         if (state.fallback) return state.fallback.delete(key)
-        await limited(client.del(name(key)))
+        await run(() => client.del(name(key)))
       },
       async increment(key, { ttl }) {
         if (state.fallback) return (await state.fallback.increment?.(key, { ttl })) ?? 0
-        const count = await limited(
-          client.send('EVAL', [INCREMENT, '1', name(key), String(Math.max(1, Math.ceil(ttl)))]),
+        const count = await run(() =>
+          INCREMENT(client, [name(key)], [String(Math.max(1, Math.ceil(ttl)))]),
         )
         return Number(count)
       },
       async incrementBy(key, amount, { ttl }) {
         if (state.fallback) return (await state.fallback.incrementBy?.(key, amount, { ttl })) ?? 0
-        const count = await limited(
-          client.send('EVAL', [
-            INCREMENT_BY,
-            '1',
-            name(key),
-            String(Math.max(1, Math.ceil(ttl))),
-            String(amount),
-          ]),
+        const count = await run(() =>
+          INCREMENT_BY(client, [name(key)], [String(Math.max(1, Math.ceil(ttl))), String(amount)]),
         )
         return Number(count)
       },
       async count(key) {
         if (state.fallback) return (await state.fallback.count?.(key)) ?? 0
-        const raw = await limited(client.get(name(key)))
+        const raw = await run(() => client.get(name(key)))
         return raw === null ? 0 : Number(raw) || 0
       },
     })

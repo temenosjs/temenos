@@ -5,6 +5,7 @@ import { Database, definePlugin } from 'temenos'
 import { auditStore } from '../audit-store'
 import { filesCleanup } from '../plugin'
 import { driverClient, readPool } from '../pool'
+import { writeSqlInOnePass } from '../sql-text'
 import { watchPrepared } from '../watch'
 import type { AuditTable } from './audit'
 import { mysqlClassifier, mysqlTimeout } from './classify'
@@ -65,6 +66,7 @@ const lockName = (key: string) =>
  */
 export function drizzle(db: DrizzleClient, options: DrizzleOptions = {}) {
   watchPrepared(MySqlPreparedQuery)
+  writeSqlInOnePass()
   const ping = async () => {
     await db.execute(sql`select 1`)
   }

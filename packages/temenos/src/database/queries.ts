@@ -88,7 +88,9 @@ interface QueryFigures {
 }
 
 const figures = new WeakMap<Registry, QueryFigures>()
-const requests = new WeakMap<RequestContext, RequestQueries>()
+/** What a request ran, kept on its own context. */
+const QUERIES = Symbol('temenos.queries')
+type Bound = RequestContext & { [QUERIES]?: RequestQueries }
 
 function figuresOf(registry: Registry): QueryFigures {
   let found = figures.get(registry)
@@ -146,10 +148,10 @@ export function queryStarted(statement: string): () => void {
         .child({ requestId: root.requestId, ...(root.user && { userId: root.user.id }) })
         .warn('slow query', { durationMs: round(ms), query: shown(textOf(statement)) })
     }
-    let ran = requests.get(root)
+    let ran = (root as Bound)[QUERIES]
     if (!ran) {
       ran = { count: 0, ms: 0, byText: new Map() }
-      requests.set(root, ran)
+      ;(root as Bound)[QUERIES] = ran
     }
     ran.count++
     ran.ms += ms
@@ -167,7 +169,7 @@ export function queryStarted(statement: string): () => void {
 export function queriesOf(
   context: RequestContext | undefined,
 ): { count: number; ms: number } | undefined {
-  const ran = context && requests.get(rootContext(context))
+  const ran = context && (rootContext(context) as Bound)[QUERIES]
   return ran && { count: ran.count, ms: round(ran.ms) }
 }
 
@@ -181,7 +183,7 @@ export function reportRepeatedQueries(
   context: RequestContext | undefined,
   request: { method: string; route: string | undefined },
 ): void {
-  const ran = context && requests.get(rootContext(context))
+  const ran = context && (rootContext(context) as Bound)[QUERIES]
   if (!ran) return
   const limit = getAppConfig(registry.app).logger.queries?.repeated
   if (limit === undefined || ran.count < limit) return

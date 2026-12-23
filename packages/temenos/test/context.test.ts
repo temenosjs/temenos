@@ -219,3 +219,43 @@ describe('request ids', () => {
     }
   })
 })
+
+describe('a context with fields replaced', () => {
+  it('reads everything else live from the outer one, and writes the user through', () => {
+    runWithContext({ requestId: 'r9', tenantId: 'north' }, () => {
+      const outer = requireContext('test')
+      withContextOverride({ tx: 'first' }, () => {
+        const inner = requireContext('test')
+        expect(inner).toMatchObject({
+          requestId: 'r9',
+          tenantId: 'north',
+          tx: 'first',
+          outbox: null,
+        })
+        outer.outbox = []
+        expect(inner.outbox).toBe(outer.outbox)
+        setUser({ id: 'ann' })
+        setTenant('south')
+        expect(currentUser()).toEqual({ id: 'ann' })
+        expect(inner.tenantId).toBe('south')
+      })
+      expect(outer.user).toEqual({ id: 'ann' })
+      expect(outer.tx).toBeNull()
+    })
+  })
+
+  it('keeps what an outer override replaced, `null` included, and its own writes to itself', () => {
+    runWithContext({ requestId: 'r10', tenantId: 'north' }, () => {
+      withContextOverride({ tx: 'first', tenantId: 'south' }, () => {
+        withContextOverride({ tx: null }, () => {
+          const inner = requireContext('test')
+          expect(inner.tx).toBeNull()
+          expect(inner.tenantId).toBe('south')
+          inner.tx = 'mine'
+          expect(inner.tx).toBe('mine')
+        })
+        expect(requireContext('test').tx).toBe('first')
+      })
+    })
+  })
+})

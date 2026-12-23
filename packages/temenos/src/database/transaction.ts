@@ -1,10 +1,4 @@
-import {
-  getContext,
-  isCancelled,
-  markWrite,
-  type PendingEvent,
-  withContextOverride,
-} from '../context'
+import { getContext, isCancelled, markWrite, type PendingEvent } from '../context'
 import { TemenosConfigError } from '../errors/config-error'
 import { RequestTimeoutException } from '../errors/exceptions'
 import { afterCommit, persistEvents } from '../events/engine'
@@ -79,25 +73,28 @@ export async function transaction<T>(fn: () => T | Promise<T>): Promise<Awaited<
     try {
       return (await provider.transaction(async (tx) => {
         ended = started?.()
-        const result = await withTransaction(client, tx, async () => fn())
+        const result = await withTransaction(
+          client,
+          tx,
+          fn,
+          scope === null ? { outbox: entries, commit: hooks } : undefined,
+        )
         // answered 408 while it ran: throwing here rolls the transaction back (events included)
         if (isCancelled()) throw cancelled()
         // still inside the database transaction: the events commit or roll back with the data
-        if (scope === null) await persistEvents(registry, tx, entries)
+        if (scope === null && entries.length > 0) await persistEvents(registry, tx, entries)
         return result
       }, outer)) as Awaited<T>
     } finally {
       ended?.()
     }
   }
-  const start = () =>
-    scope === null ? withContextOverride({ outbox: entries, commit: hooks }, open) : open()
 
   const run = async (): Promise<Awaited<T>> => {
     try {
-      const result = await (outermost ? start() : queued(turnOf(outer), start))
+      const result = await (outermost ? open() : queued(turnOf(outer), open))
       if (scope === null) {
-        await afterCommit(registry, entries)
+        if (entries.length > 0) await afterCommit(registry, entries)
         for (const hook of hooks.splice(0)) {
           try {
             await hook()
