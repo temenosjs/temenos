@@ -616,9 +616,20 @@ async function providersCheck(root: string, srcDir: string, providers?: Provider
   }
   const errors: string[] = []
   const warnings: string[] = []
-  if (used.payments && !has('@temenosjs/stripe', '@temenosjs/razorpay'))
+  if (
+    used.payments &&
+    !has(
+      '@temenosjs/stripe',
+      '@temenosjs/razorpay',
+      '@temenosjs/paypal',
+      '@temenosjs/paddle',
+      '@temenosjs/mollie',
+      '@temenosjs/cashfree',
+      '@temenosjs/paystack',
+    )
+  )
     errors.push(
-      "the code calls payments.* or subscriptions.* but no payments plugin is installed: run 'tmn add stripe' or 'tmn add razorpay'",
+      "the code calls payments.* or subscriptions.* but no payments plugin is installed: run 'tmn add stripe' (or razorpay, paypal, paddle, mollie, cashfree, paystack)",
     )
   if (used.ai && !has('@temenosjs/anthropic', '@temenosjs/openai'))
     errors.push(
