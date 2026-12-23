@@ -227,7 +227,7 @@ describe('IPv6 addresses', () => {
     const app = build({ trustProxy: true })
     const get = (address: string) =>
       app.handle(new Request('http://localhost/loans', { headers: ip(address) }))
-    for (const end of ['1', '2', 'aaaa:bbbb:cccc:dddd']) {
+    for (const end of ['1', '2', 'aaaa:bbbb:cccc']) {
       expect((await get(`2001:db8:12:34::${end}`)).status).toBe(200)
     }
     expect((await get('2001:db8:12:34:9:9:9:9')).status).toBe(429)

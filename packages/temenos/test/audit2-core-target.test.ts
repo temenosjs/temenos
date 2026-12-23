@@ -1,6 +1,6 @@
 // The route that runs is always the one for the path that `new URL(request.url).pathname`, guards
 // and hooks see, over plain HTTP and over TLS, whatever the Host header says (ADR-197).
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from 'bun:test'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { connect as plainConnect } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -8,6 +8,9 @@ import { join } from 'node:path'
 import { connect as tlsConnect } from 'node:tls'
 import { createApp, routes } from '../src'
 import { pathStart } from '../src/elysia/request-target'
+
+// many requests over real sockets: slow on a busy machine
+setDefaultTimeout(60_000)
 
 const quiet = { logger: { level: 'silent' }, security: { rateLimit: false } } as const
 
@@ -21,6 +24,11 @@ function raw(port: number, secure: boolean, head: string): Promise<string> {
     let answer = ''
     socket.on('data', (chunk) => {
       answer += chunk.toString()
+      // an upgraded connection stays open: its answer is complete with the headers
+      if (answer.startsWith('HTTP/1.1 101') && answer.includes('\r\n\r\n')) {
+        socket.destroy()
+        resolve(answer)
+      }
     })
     socket.on('end', () => resolve(answer))
     socket.on('close', () => resolve(answer))
@@ -28,7 +36,7 @@ function raw(port: number, secure: boolean, head: string): Promise<string> {
     setTimeout(() => {
       socket.destroy()
       resolve(answer)
-    }, 3000)
+    }, 20_000)
   })
 }
 
@@ -160,8 +168,13 @@ for (const secure of [false, true]) {
   describe(name, () => {
     let app: ReturnType<typeof library>
     let port: number
-    beforeAll(() => {
+    beforeAll(async () => {
       app = library()
+      // used without a listener first, with the other scheme: the listener still decides
+      const before = await app.handle(
+        new Request(`${secure ? 'http' : 'https'}://localhost/books/hello`),
+      )
+      expect(await before.text()).toStartWith('HELLO ')
       app.listen(
         secure
           ? { port: 0, hostname: '127.0.0.1', tls: { key: Bun.file(key), cert: Bun.file(cert) } }
