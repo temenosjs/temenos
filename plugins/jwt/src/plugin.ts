@@ -353,7 +353,7 @@ export function jwt(options: JwtOptions) {
             const user = toUser(claims)
             if (!user) return null
             // a socket or stream opened with the token is closed when the token expires
-            const exp = payload.exp
+            const exp = found.payload.exp
             return {
               user,
               session: claims,
