@@ -6,7 +6,7 @@ What `jobsDashboard()` serves. It has the look of the user dashboard and uses it
 bun run build:ui   # from the repository root, after a change here or in those components
 ```
 
-That builds both pages. This one goes to `plugins/jobs-dashboard/src/ui`, with `THIRD-PARTY-LICENSES.md` next to it. Commit the result with the change: apps get the finished files and never build a frontend. A test of the plugin fails when they are older than the source.
+That builds all the pages. This one goes to `plugins/jobs-dashboard/src/ui`, with `THIRD-PARTY-LICENSES.md` next to it. Commit the result with the change: apps get the finished files and never build a frontend. A test of the plugin fails when they are older than the source.
 
 - `src/pages`: one file for each screen.
 - `src/lib/live.js`: loading, and loading again every 10 seconds unless someone is in the middle of something.

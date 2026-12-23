@@ -49,7 +49,7 @@ describe('tmn dev with devtools (end to end)', () => {
       const saved = await fetch(`${url}api/env`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${port2}` },
-        body: JSON.stringify({ name: 'FINE_PER_DAY', value: '42' }),
+        body: JSON.stringify({ values: { FINE_PER_DAY: '42' } }),
       })
       expect(saved.status).toBe(200)
       expect(await waitFor(async () => (await value()) === '42')).toBe(true)

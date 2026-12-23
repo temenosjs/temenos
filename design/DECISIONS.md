@@ -3693,6 +3693,16 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
 - **Not covered:** `tmn better-auth admin` (runs outside the app) and the app's own calls to `auth.api`.
 - **Rejected:** Better Auth's `databaseHooks` (they see rows, not who acted or why, and are the app's to use); an `audit: false` option (nobody asked).
 
+## ADR-168: The env editor has the look of the dashboards (2026-12-23)
+- Status: accepted. Asked by Akhil on 2026-12-23 ("also update the environment view ui"; he chose the env editor in `tmn dev`). No public API change. Amends DEVTOOLS.md §5.2, which wanted a page without a build step.
+- **Decisions:**
+  1. **Built from `tools/env-editor` with the user dashboard's components** (as ADR-163 did for jobs): React, the shared styles and Inter. One look for every page temenos serves. The finished files are committed in the plugin and a test fails when they are stale. The package grows by about 0.5 MB, in a development dependency only.
+  2. **What stops the app comes first.** That is why people open the page.
+  3. **The page's own API takes `{ values: { NAME: text | null } }`** instead of one name. Several missing variables are the usual case for a new plugin, and each save restarts the app. All are written or none; a refusal names the problem by variable.
+  4. **Removing a value can be undone, removing a secret asks first**, since the page never knows a secret's value.
+  5. **The safeguards stay**: token, `Host` and `Origin` checks, secrets never sent. The page's files are behind the token too, and scripts still run only with the nonce.
+- **Rejected:** restyling the hand-written page (a second set of components to keep alike); a "reveal" button for stored secrets (they never leave the server).
+
 ## ADR-169: More email providers: SendGrid, Amazon SES, Postmark, Mailgun and Brevo (2026-12-23)
 - Status: accepted. Asked by Akhil on 2026-12-23 ("add few more mail plugins like twilio sendGrid"); the other four were chosen here, with the standing approval of 2026-12-14. Additive: five packages on the `Mail` contract, which did not change.
 - **Context:** only Resend had a plugin. Everything else went through SMTP, which gives poorer errors, needs an open port 587 (blocked on several hosts) and, on AWS, a password in place of the role the app already runs as. The contract table in DESIGN.md has named SES since the start.

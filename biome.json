@@ -12,6 +12,7 @@
       "!plugins/prisma/test/fixtures/generated",
       "!plugins/better-auth/src/dashboard/ui",
       "!plugins/jobs-dashboard/src/ui",
+      "!plugins/devtools/src/ui",
       "!packages/temenos/test/.generated",
       "!**/node_modules",
       "!.claude",
@@ -26,7 +27,11 @@
   "linter": { "enabled": true, "rules": { "preset": "recommended" } },
   "overrides": [
     {
-      "includes": ["tools/user-dashboard/src/**", "tools/jobs-dashboard/src/**"],
+      "includes": [
+        "tools/user-dashboard/src/**",
+        "tools/jobs-dashboard/src/**",
+        "tools/env-editor/src/**"
+      ],
       "linter": {
         "rules": {
           "style": { "noDescendingSpecificity": "off" },
