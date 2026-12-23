@@ -3692,3 +3692,16 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
   6. **Downloads and mails are recorded** without a transaction: they change no user, and a mail cannot be taken back.
 - **Not covered:** `tmn better-auth admin` (runs outside the app) and the app's own calls to `auth.api`.
 - **Rejected:** Better Auth's `databaseHooks` (they see rows, not who acted or why, and are the app's to use); an `audit: false` option (nobody asked).
+
+## ADR-169: More email providers: SendGrid, Amazon SES, Postmark, Mailgun and Brevo (2026-12-23)
+- Status: accepted. Asked by Akhil on 2026-12-23 ("add few more mail plugins like twilio sendGrid"); the other four were chosen here, with the standing approval of 2026-12-14. Additive: five packages on the `Mail` contract, which did not change.
+- **Context:** only Resend had a plugin. Everything else went through SMTP, which gives poorer errors, needs an open port 587 (blocked on several hosts) and, on AWS, a password in place of the role the app already runs as. The contract table in DESIGN.md has named SES since the start.
+- **Decisions:**
+  1. **HTTP with `fetch`, no SDK,** for SendGrid, Postmark, Mailgun and Brevo: one request each, as in `@temenosjs/resend`. **SES uses the AWS SDK** (`@aws-sdk/client-sesv2`, a peer like SQS's client), because finding credentials (roles, SSO, web identity) is the hard part and must not be rewritten.
+  2. **The options are what sending needs:** `from`, `replyTo`, and what a provider cannot work without (`region`, `messageStream`, `configurationSet`). Tracking, templates and tags stay in the provider's dashboard or wait for a request.
+  3. **One error shape:** `status`, `retryable`, and `code` where the provider has one. A lost connection or 30 s without an answer is an error with `retryable: true`, not a job that hangs.
+  4. **Idempotency is stated, not hidden.** Only Brevo takes a key (a UUID in the mail's `headers`, remembered 15 or 30 minutes; its documents give both). Its answer `duplicate_parameter` to a mail with a key means that an earlier try was taken, so it counts as sent. For the others the guide says that a retry after a lost answer can deliver twice.
+  5. **SES: a sender name outside ASCII is written as RFC 2047 words** by the plugin, since SES refuses it otherwise.
+  6. **`tmn new --mail` accepts all of them,** through the same code as `tmn add`.
+- **Verified:** `mailContract` for each; requests compared with the providers' current API documents; SES through the real AWS SDK against a server on a real port; generated apps type-check and pass their own test. **Not verified:** a real account at any of the five.
+- **Rejected:** one package with a `provider` option (every app would get all options and the AWS SDK); a shared helper package for the few repeated lines (one more package to version); incoming webhooks for bounces and complaints (a feature of its own across all providers).

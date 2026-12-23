@@ -19,7 +19,10 @@ const QUESTIONS = {
   auth: { ask: 'Authentication?', values: ['better-auth', 'jwt', 'oauth', 'api-keys', 'none'] },
   queue: { ask: 'Background jobs?', values: ['pg-boss', 'bullmq', 'none'] },
   cache: { ask: 'Cache?', values: ['redis', 'memcached', 'none'] },
-  mail: { ask: 'Email?', values: ['resend', 'smtp', 'none'] },
+  mail: {
+    ask: 'Email?',
+    values: ['resend', 'sendgrid', 'ses', 'postmark', 'mailgun', 'brevo', 'smtp', 'none'],
+  },
   validation: { ask: 'Schema library?', values: ['typebox', 'zod'] },
 } as const
 
@@ -58,6 +61,11 @@ const LABELS: Readonly<Record<string, string>> = {
   redis: 'redis (shared cache and rate limits)',
   memcached: 'memcached (shared cache and rate limits)',
   resend: 'resend',
+  sendgrid: 'sendgrid (Twilio)',
+  ses: 'ses (Amazon)',
+  postmark: 'postmark',
+  mailgun: 'mailgun',
+  brevo: 'brevo',
   smtp: 'smtp (any mail server)',
   none: 'none',
 }
@@ -201,7 +209,7 @@ export function addedAfter(a: NewAnswers): string[] {
   return [
     ...(a.auth === 'oauth' || a.auth === 'api-keys' ? [a.auth] : []),
     ...(a.cache === 'memcached' ? ['memcached'] : []),
-    ...(a.mail === 'smtp' ? ['smtp'] : []),
+    ...(a.mail !== 'resend' && a.mail !== 'none' ? [a.mail] : []),
   ]
 }
 
@@ -283,8 +291,8 @@ export const newCommand: Command = {
   summary: 'Create a new app',
   usage:
     'new <folder> [--database postgres|mysql|sqlite|none] [--auth better-auth|jwt|oauth|api-keys|none] [--queue pg-boss|bullmq|none]\n' +
-    '        [--cache redis|memcached|none] [--mail resend|smtp|none] [--validation typebox|zod] [--no-docs]\n' +
-    '        [--install] [--no-git] [--no-ai] [--yes] [--json]\n' +
+    '        [--cache redis|memcached|none] [--mail resend|sendgrid|ses|postmark|mailgun|brevo|smtp|none]\n' +
+    '        [--validation typebox|zod] [--no-docs] [--install] [--no-git] [--no-ai] [--yes] [--json]\n' +
     '  new plugin <name> [--install] [--no-git]\n' +
     '  new system <folder> [--broker postgres|nats] [--db-port <port>] [--install] [--no-git]',
   flags: {
@@ -304,7 +312,10 @@ export const newCommand: Command = {
     },
     queue: { type: 'string', description: 'pg-boss (default), bullmq or none' },
     cache: { type: 'string', description: 'redis, memcached or none (default)' },
-    mail: { type: 'string', description: 'resend, smtp or none (default)' },
+    mail: {
+      type: 'string',
+      description: 'resend, sendgrid, ses, postmark, mailgun, brevo, smtp or none (default)',
+    },
     validation: { type: 'string', description: 'typebox (default) or zod' },
     docs: { type: 'boolean', description: 'serve the API reference at /docs (default)' },
     'no-docs': { type: 'boolean', description: 'do not serve the API reference' },
@@ -347,7 +358,7 @@ export const newCommand: Command = {
       await mkdir(dirname(target), { recursive: true })
       await writeFile(target, file.content)
     }
-    // oauth, api-keys, memcached and smtp are wired by the same code as `tmn add`
+    // oauth, api-keys, memcached and every mail provider but resend are wired by the same code as `tmn add`
     for (const plugin of addedAfter(answers)) {
       try {
         await addPluginToNewApp(dir, plugin, answers.validation as 'typebox' | 'zod')

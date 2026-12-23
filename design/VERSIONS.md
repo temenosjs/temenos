@@ -35,3 +35,5 @@
 | @fontsource-variable/inter | 5.3.1 | 2026-12-22 | the font of both dashboards, OFL 1.1; its files are in the plugins as base64 text (5.3.2 was under 14 days old) |
 | simple-icons | 16.40.0 | 2026-12-22 | logos of the sign-in providers on the user dashboard, CC0; only the ones used are in the result (16.41.0 was under 14 days old) |
 | tailwindcss, lucide-react | 4.3.5, 1.88.0 | 2026-12-22 | only what the page uses is in the result |
+| @aws-sdk/client-sesv2 | 3.1187.0 | 2026-12-23 | peer `^3` of `@temenosjs/ses`; `SendEmailCommand` (`Content.Simple`, `FromEmailAddress`, `ReplyToAddresses`, `ConfigurationSetName`) → `MessageId`; errors carry `name` and `$metadata.httpStatusCode`; tries 3 times itself |
+| SendGrid, Postmark, Mailgun, Brevo HTTP APIs | v3, current, v3, v3 | 2026-12-23 | read from their API documents: SendGrid wants `text/plain` before `text/html`, no address twice, answers 202 with `x-message-id`; Postmark `To` is one string, at most 50 addresses; Mailgun takes a form, user `api`; Brevo reads `idempotencyKey` (a UUID) from `headers` in the body and answers `duplicate_parameter` |

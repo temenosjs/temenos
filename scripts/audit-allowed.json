@@ -13,5 +13,35 @@
     "id": "GHSA-c859-jr93-m5j4",
     "package": "minimatch",
     "reason": "Development only: minimatch 10 under typedoc (the docs reference build), given our own globs only. Runtime copies are 11.0.12, which is fixed. typedoc asks for ^10.2.5 and no 10.x is fixed."
+  },
+  {
+    "id": "GHSA-42h4-gpjh-8xhf",
+    "package": "domutils",
+    "reason": "No vulnerable code is called: domutils 3 comes in under @react-email/render > html-to-text > htmlparser2, where only htmlparser2's parseFeed() uses it and html-to-text never calls that (it walks the parsed tree itself). The fix is in 4.1.0 only and htmlparser2 10 asks for ^3.2.2; html-to-text has no release on a newer htmlparser2."
+  },
+  {
+    "id": "GHSA-qx47-vpjg-465w",
+    "package": "domutils",
+    "reason": "No vulnerable code is called: domutils 3 comes in under @react-email/render > html-to-text > htmlparser2, where only htmlparser2's parseFeed() uses it and html-to-text never calls that (it walks the parsed tree itself). The fix is in 4.1.0 only and htmlparser2 10 asks for ^3.2.2; html-to-text has no release on a newer htmlparser2."
+  },
+  {
+    "id": "GHSA-f3vc-4w2g-4762",
+    "package": "domutils",
+    "reason": "No vulnerable code is called: domutils 3 comes in under @react-email/render > html-to-text > htmlparser2, where only htmlparser2's parseFeed() uses it and html-to-text never calls that (it walks the parsed tree itself). The fix is in 4.1.0 only and htmlparser2 10 asks for ^3.2.2; html-to-text has no release on a newer htmlparser2."
+  },
+  {
+    "id": "GHSA-5pwf-qwq7-cwxj",
+    "package": "domutils",
+    "reason": "No vulnerable code is called: domutils 3 comes in under @react-email/render > html-to-text > htmlparser2, where only htmlparser2's parseFeed() uses it and html-to-text never calls that (it walks the parsed tree itself). The fix is in 4.1.0 only and htmlparser2 10 asks for ^3.2.2; html-to-text has no release on a newer htmlparser2."
+  },
+  {
+    "id": "GHSA-pvqx-4ghw-x6gp",
+    "package": "domutils",
+    "reason": "No vulnerable code is called: domutils 3 comes in under @react-email/render > html-to-text > htmlparser2, where only htmlparser2's parseFeed() uses it and html-to-text never calls that (it walks the parsed tree itself). The fix is in 4.1.0 only and htmlparser2 10 asks for ^3.2.2; html-to-text has no release on a newer htmlparser2."
+  },
+  {
+    "id": "GHSA-67qx-9g9r-35qr",
+    "package": "domutils",
+    "reason": "No vulnerable code is called: domutils 3 comes in under @react-email/render > html-to-text > htmlparser2, where only htmlparser2's parseFeed() uses it and html-to-text never calls that (it walks the parsed tree itself). The fix is in 4.1.0 only and htmlparser2 10 asks for ^3.2.2; html-to-text has no release on a newer htmlparser2."
   }
 ]

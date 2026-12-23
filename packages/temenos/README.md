@@ -117,7 +117,7 @@ one contract, so you can swap it for another provider of the same contract.
 | Broker (events between services) | `@temenosjs/nats`, `@temenosjs/broker-postgres` |
 | Gateway (one entry point for a system) | `@temenosjs/gateway` |
 | Cache | `@temenosjs/cloudflare-kv`, `@temenosjs/memcached`, `@temenosjs/redis` |
-| Mail | `@temenosjs/resend`, `@temenosjs/smtp` |
+| Mail | `@temenosjs/resend`, `@temenosjs/sendgrid`, `@temenosjs/ses`, `@temenosjs/postmark`, `@temenosjs/mailgun`, `@temenosjs/brevo`, `@temenosjs/smtp` |
 | SMS | `@temenosjs/twilio`, `@temenosjs/msg91` |
 | Push notifications | `@temenosjs/web-push`, `@temenosjs/fcm` |
 | Storage | `@temenosjs/s3`, `@temenosjs/gcs`, `@temenosjs/azure-blob` |

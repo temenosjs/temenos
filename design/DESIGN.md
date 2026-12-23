@@ -449,7 +449,7 @@ export const dailySchedule = cron('daily-schedule', '0 6 * * *', async () => { .
 
 | Contract | Methods (minimal) | Providers | Built on top by the framework |
 |---|---|---|---|
-| `Mail` | `send({ to, subject, html \| template, props })` | Resend, SES, SMTP | `queue`, React Email templates, dev preview, test fake |
+| `Mail` | `send({ to, subject, html \| template, props })` | Resend, SendGrid, SES, Postmark, Mailgun, Brevo, SMTP (ADR-169) | `queue`, React Email templates, dev preview, test fake |
 | `Sms` | `send({ to, template, variables })` | MSG91, Twilio | `queue`, dev print, test fake, phone redaction |
 | `Push` | `send(device, message)` returning `{ id?, gone? }`; optional `accepts(device)`, `publicKey` | Web Push (`@temenosjs/web-push`), Firebase (`@temenosjs/fcm`) | `notify`: devices per person, a job per device with retries, devices that are gone are forgotten, test fake (ADR-159) |
 | `Storage` | `put, get, delete, signedUrl, presignUpload` | local (default), S3-compatible (Bun S3) | upload checks, `files` table, orphan cleanup |
@@ -619,7 +619,7 @@ expect(t.sms.sent).toHaveLength(1); await t.events.flush(); t.queue.scheduled(se
 
 | Command | Purpose |
 |---|---|
-| `tmn new <app>` | prompts: database (postgres, mysql, sqlite), auth (better-auth, jwt, oauth, api-keys), queue (pg-boss, bullmq), cache (redis, memcached), mail (resend, smtp), validation (typebox/zod), docs; every other provider is `tmn add <plugin>` (ADR-086) |
+| `tmn new <app>` | prompts: database (postgres, mysql, sqlite), auth (better-auth, jwt, oauth, api-keys), queue (pg-boss, bullmq), cache (redis, memcached), mail (resend, sendgrid, ses, postmark, mailgun, brevo, smtp), validation (typebox/zod), docs; every other provider is `tmn add <plugin>` (ADR-086) |
 | `tmn gen module <name>` | 4 files + registers in `app.ts` |
 | `tmn gen resource <name>` | 4 files with `resource()` from the table |
 | `tmn gen job\|event\|error\|guard` | adds to the right file |

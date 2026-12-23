@@ -143,7 +143,7 @@ export async function detectValues(
     auth: pick(['better-auth', 'jwt', 'oauth', 'api-keys']),
     queue: pick(['pg-boss', 'bullmq']),
     cache: has('@temenosjs/redis') ? 'redis' : has('@temenosjs/memcached') ? 'memcached' : 'none',
-    mail: has('@temenosjs/resend') ? 'resend' : has('@temenosjs/smtp') ? 'smtp' : 'none',
+    mail: pick(['resend', 'sendgrid', 'ses', 'postmark', 'mailgun', 'brevo', 'smtp']),
     validation,
   }
 }
