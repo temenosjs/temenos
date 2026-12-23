@@ -63,7 +63,7 @@ version, which is otherwise made from the component. The provider only ever rece
   fails.
 - `mail.queue(message)` renders now, then a background job sends it. A failure is retried up to 5
   times (30 s, 60 s, ...), and one idempotency key is used for every retry, so a provider that
-  supports it (Resend does) never sends the mail twice. It resolves when queued, not sent. The queued
+  supports it (Resend and Brevo do) never sends the mail twice. It resolves when queued, not sent. The queued
   job holds the rendered mail, not the props, so personal data is not stored twice. With no queue
   plugin it is sent from memory in this process: see [Background jobs](jobs.md).
 
@@ -71,20 +71,118 @@ Without a template give `subject` and `html` or `text`. Both accept `from` and `
 
 ## Providers
 
-`tmn add resend` (or `tmn add smtp`) adds the plugin, its `.use()` and its env variables in one step.
-The options:
+One command adds the plugin, its `.use()` and its env variables: `tmn add sendgrid`, or
+`tmn new library-api --mail sendgrid` for a new app.
+
+| Provider | Add it with | Env variables | A retry is never sent twice |
+|---|---|---|---|
+| [Resend](#resend) | `tmn add resend` | `RESEND_API_KEY` | yes |
+| [Twilio SendGrid](#twilio-sendgrid) | `tmn add sendgrid` | `SENDGRID_API_KEY` | no |
+| [Amazon SES](#amazon-ses) | `tmn add ses` | `AWS_REGION` and AWS credentials | no |
+| [Postmark](#postmark) | `tmn add postmark` | `POSTMARK_SERVER_TOKEN` | no |
+| [Mailgun](#mailgun) | `tmn add mailgun` | `MAILGUN_API_KEY`, `MAILGUN_DOMAIN` | no |
+| [Brevo](#brevo) | `tmn add brevo` | `BREVO_API_KEY` | yes, for 15 minutes |
+| [Any SMTP server](#smtp) | `tmn add smtp` | `SMTP_URL` | no |
+
+Every one of them works the same way in your app:
+
+- `from` is the default sender, required, as `library@example.com` or `Library <library@example.com>`.
+  `tmn add` reads it from `MAIL_FROM`. `replyTo` is optional. A single mail can override both.
+- The sender must be verified at the provider first: its domain (with the DNS records the provider
+  shows you, SPF and DKIM) or, where the provider allows it, the single address.
+- A refused mail throws the plugin's error (`SendGridError`, `SesError`, ...) with the provider's reason, its
+  `status`, and `retryable`: `true` for a 429, a 5xx or a lost connection, `false` for a mistake such as an
+  unverified sender. `mail.queue` tries again in every case, up to 5 tries in all.
+- With several addresses in `to` it is one mail, and everyone in it sees the others. Send one mail each when
+  they should not.
+
+"No" in the last column means the provider has no idempotency keys. If its answer is lost on the way, the
+retry can deliver the mail a second time. That is rare, and usually better than no mail.
+
+**Changing provider:** `tmn remove resend`, then `tmn add sendgrid`. An app has one mail provider, and no
+code that sends mail changes.
+
+### Resend
 
 ```ts
 import { resend } from '@temenosjs/resend'
 
-app.use(resend({ from: 'Library <library@example.com>' })) // key in RESEND_API_KEY
+app.use(resend({ from: 'Library <library@example.com>' })) // RESEND_API_KEY
 ```
 
-Resend: `from` is the default sender (a domain you verified in Resend), `replyTo` is optional. A
-400-level answer is a permanent failure; a 429 or 5xx is thrown too, so `mail.queue` retries it.
+### Twilio SendGrid
 
-**SMTP** (`@temenosjs/smtp`, `tmn add smtp`) sends through any mail server with nodemailer: Amazon SES, Mailgun,
-Postmark, Gmail or your own.
+```ts
+import { sendgrid } from '@temenosjs/sendgrid'
+
+app.use(sendgrid({ from: 'Library <library@example.com>' })) // SENDGRID_API_KEY
+```
+
+1. In SendGrid, authenticate your domain (**Settings > Sender Authentication**), or verify one sender address
+   to try it out.
+2. Make an API key (**Settings > API Keys**) with **Restricted Access** and only **Mail Send** switched on. Put it
+   in `SENDGRID_API_KEY`.
+
+`region: 'eu'` sends through SendGrid's EU servers; it needs the key of an EU subuser. This is Twilio's
+email service. For text messages use [`@temenosjs/twilio`](sms.md).
+
+### Amazon SES
+
+```ts
+import { ses } from '@temenosjs/ses'
+
+app.use(ses({ from: 'Library <library@example.com>', region: 'ap-south-1' }))
+```
+
+1. In the SES console, in the region you will use, verify your domain.
+2. Ask AWS for production access. Until it is given, SES only sends to addresses you verified.
+3. Allow the app to send: an IAM policy with `ses:SendEmail` on the role it runs as.
+
+`region` is read from `AWS_REGION` when you leave it out. Credentials come from the usual AWS places: the role of
+the task, pod or instance, or `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. `configurationSet` names
+an SES configuration set, which publishes bounces, complaints and deliveries. The AWS client repeats a throttled or
+failed call itself, up to 3 tries, before `mail.send` throws.
+
+### Postmark
+
+```ts
+import { postmark } from '@temenosjs/postmark'
+
+app.use(postmark({ from: 'Library <library@example.com>' })) // POSTMARK_SERVER_TOKEN
+```
+
+The token is on the **API Tokens** tab of your Postmark server. `messageStream` picks another stream than the
+transactional one (`outbound`). In staging, set the token to `POSTMARK_API_TEST`: Postmark checks each mail and
+delivers none. `PostmarkError` also has Postmark's own `code`, such as `406` for an address that bounced
+before.
+
+### Mailgun
+
+```ts
+import { mailgun } from '@temenosjs/mailgun'
+
+app.use(mailgun({ from: 'Library <library@mg.example.com>' })) // MAILGUN_API_KEY, MAILGUN_DOMAIN
+```
+
+`MAILGUN_DOMAIN` is the sending domain you added in Mailgun, such as `mg.example.com`. A domain made in the EU
+region needs `region: 'eu'`; without it Mailgun answers that it does not know the domain.
+
+### Brevo
+
+```ts
+import { brevo } from '@temenosjs/brevo'
+
+app.use(brevo({ from: 'Library <library@example.com>' })) // BREVO_API_KEY
+```
+
+Brevo was called Sendinblue. Use an API key, not the SMTP key beside it. Each queued mail carries
+its idempotency key, which Brevo remembers for at least 15 minutes. All 5 tries of `mail.queue` start within
+10 minutes, unless the queue itself stands still for longer.
+
+### SMTP
+
+`@temenosjs/smtp` sends through any mail server with nodemailer: Gmail, Zoho, your own, or a provider that has
+no plugin here.
 
 ```ts
 import { smtp } from '@temenosjs/smtp'
@@ -94,9 +192,38 @@ app.use(smtp({ from: 'Library <library@example.com>' })) // SMTP_URL=smtp://user
 
 `SMTP_URL` is the connection (`smtps://` for TLS from the start; the password is a secret and never
 logged). `pool: true` keeps connections open for a busy app. A refusal (5xx) or a rejected login throws
-`SmtpError` with `retryable: false`; a 4xx answer or an unreachable server throws it with `retryable: true`,
-and `mail.queue` retries. SMTP has no idempotency: an `idempotencyKey` becomes the `Message-ID`, which lets
-a receiving server drop a duplicate, but a retry after a lost reply can still deliver twice.
+`SmtpError` with `retryable: false`; a 4xx answer or an unreachable server throws it with `retryable: true`.
+An idempotency key becomes the `Message-ID`, which lets a receiving server drop a duplicate.
+
+### Another provider
+
+A provider is one function. This is a whole plugin, and `mailContract` from
+`temenos/testing/contracts` tests it (see [Plugins](plugins.md)):
+
+```ts
+import { definePlugin, Mail, t } from 'temenos'
+
+export const acmeMail = definePlugin({
+  name: 'acme-mail',
+  temenos: '^1',
+  provides: Mail,
+  options: t.Object({ from: t.String() }),
+  env: { ACME_MAIL_KEY: t.String({ secret: true }) },
+  setup: ({ provide, options, env }) => {
+    provide(Mail, {
+      async send({ to, subject, html, text, from = options.from }) {
+        const response = await fetch('https://api.acme.example/send', {
+          method: 'POST',
+          headers: { authorization: `Bearer ${env.ACME_MAIL_KEY}`, 'content-type': 'application/json' },
+          body: JSON.stringify({ from, to, subject, html, text }),
+        })
+        if (!response.ok) throw new Error(`Acme answered ${response.status}`) // mail.queue tries again
+        return { id: ((await response.json()) as { id: string }).id }
+      },
+    })
+  },
+})
+```
 
 ## Preview
 

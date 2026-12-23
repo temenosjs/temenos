@@ -66,7 +66,7 @@ bunx temenos new library-api --database postgres --auth jwt --queue none --mail 
 | Authentication | `--auth` | `better-auth`, `jwt`, `oauth` (Google, GitHub), `api-keys` (needs a database), `none` |
 | Background jobs | `--queue` | `pg-boss`, `bullmq`, `none` |
 | Cache | `--cache` | `none`, `redis`, `memcached` |
-| Email | `--mail` | `none`, `resend`, `smtp` |
+| Email | `--mail` | `none`, `resend`, `sendgrid`, `ses`, `postmark`, `mailgun`, `brevo`, `smtp` |
 | Schema library | `--validation` | `typebox`, `zod` |
 | API reference at `/docs` | `--docs` / `--no-docs` | on |
 | AI kit (see `tmn ai`) | `--no-ai` skips it | installed |

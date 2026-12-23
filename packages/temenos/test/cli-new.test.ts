@@ -496,6 +496,25 @@ describe.each(APPS)('the generated app $name', ({ name, flags, needsDatabase }) 
   )
 })
 
+describe('a new app with each mail provider', () => {
+  it.each(['sendgrid', 'ses', 'postmark', 'mailgun', 'brevo', 'smtp'])(
+    '%s: wired in, type-checks and passes its own test',
+    async (mail) => {
+      const none = ['--database', 'none', '--auth', 'none', '--queue', 'none']
+      const dir = await scaffold(`gen-mail-${mail}`, [...none, '--mail', mail])
+      expect(await read(dir, 'src/app.ts')).toContain(`.use(${mail}({ from: env.MAIL_FROM }))`)
+      expect(JSON.parse(await read(dir, 'package.json')).dependencies).toHaveProperty([
+        `@temenosjs/${mail}`,
+      ])
+      expect(await read(dir, 'AGENTS.md')).toContain(`mail ${mail}`)
+      const [types, tests] = await Promise.all([typecheck(dir), exec(['bun', 'test'], dir, {})])
+      expect(types.text.trim()).toBe('')
+      expect(tests.text).toContain('1 pass')
+    },
+    60_000,
+  )
+})
+
 describe('the Better Auth tables in a generated app', () => {
   it('have every field Better Auth itself declares, under the same names', async () => {
     const dir = await scaffold('gen-tables', [])

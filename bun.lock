@@ -24,17 +24,22 @@
         "@react-email/render": "^2.3.2",
         "@tailwindcss/vite": "^4.3.5",
         "@temenosjs/better-auth": "workspace:*",
+        "@temenosjs/brevo": "workspace:*",
         "@temenosjs/broker-postgres": "workspace:*",
         "@temenosjs/bullmq": "workspace:*",
         "@temenosjs/drizzle": "workspace:*",
         "@temenosjs/gateway": "workspace:*",
         "@temenosjs/jwt": "workspace:*",
         "@temenosjs/launchdarkly": "workspace:*",
+        "@temenosjs/mailgun": "workspace:*",
         "@temenosjs/pg-boss": "workspace:*",
         "@temenosjs/posthog": "workspace:*",
+        "@temenosjs/postmark": "workspace:*",
         "@temenosjs/redis": "workspace:*",
         "@temenosjs/resend": "workspace:*",
+        "@temenosjs/sendgrid": "workspace:*",
         "@temenosjs/sentry": "workspace:*",
+        "@temenosjs/ses": "workspace:*",
         "@temenosjs/stripe": "workspace:*",
         "@temenosjs/webhooks": "workspace:*",
         "@types/react": "^19",
@@ -143,6 +148,18 @@
         "better-auth": "^1.7",
         "elysia": "^1.4",
         "temenos": "^1.14.0",
+      },
+    },
+    "plugins/brevo": {
+      "name": "@temenosjs/brevo",
+      "version": "1.0.0",
+      "devDependencies": {
+        "elysia": "^1.4.32",
+        "temenos": "workspace:*",
+      },
+      "peerDependencies": {
+        "elysia": "^1.4",
+        "temenos": "^1.0.0",
       },
     },
     "plugins/broker-postgres": {
@@ -325,6 +342,18 @@
         "temenos": "^1.13.0",
       },
     },
+    "plugins/mailgun": {
+      "name": "@temenosjs/mailgun",
+      "version": "1.0.0",
+      "devDependencies": {
+        "elysia": "^1.4.32",
+        "temenos": "workspace:*",
+      },
+      "peerDependencies": {
+        "elysia": "^1.4",
+        "temenos": "^1.0.0",
+      },
+    },
     "plugins/meilisearch": {
       "name": "@temenosjs/meilisearch",
       "version": "1.0.0",
@@ -472,6 +501,18 @@
         "temenos": "^1.13.0",
       },
     },
+    "plugins/postmark": {
+      "name": "@temenosjs/postmark",
+      "version": "1.0.0",
+      "devDependencies": {
+        "elysia": "^1.4.32",
+        "temenos": "workspace:*",
+      },
+      "peerDependencies": {
+        "elysia": "^1.4",
+        "temenos": "^1.0.0",
+      },
+    },
     "plugins/prisma": {
       "name": "@temenosjs/prisma",
       "version": "1.3.0",
@@ -563,6 +604,18 @@
         "temenos": "^1.0.0",
       },
     },
+    "plugins/sendgrid": {
+      "name": "@temenosjs/sendgrid",
+      "version": "1.0.0",
+      "devDependencies": {
+        "elysia": "^1.4.32",
+        "temenos": "workspace:*",
+      },
+      "peerDependencies": {
+        "elysia": "^1.4",
+        "temenos": "^1.0.0",
+      },
+    },
     "plugins/sentry": {
       "name": "@temenosjs/sentry",
       "version": "1.0.1",
@@ -588,6 +641,20 @@
       "peerDependencies": {
         "elysia": "^1.4",
         "temenos": "^1.12.0",
+      },
+    },
+    "plugins/ses": {
+      "name": "@temenosjs/ses",
+      "version": "1.0.0",
+      "devDependencies": {
+        "@aws-sdk/client-sesv2": "^3.1180.0",
+        "elysia": "^1.4.32",
+        "temenos": "workspace:*",
+      },
+      "peerDependencies": {
+        "@aws-sdk/client-sesv2": "^3",
+        "elysia": "^1.4",
+        "temenos": "^1.0.0",
       },
     },
     "plugins/smtp": {
@@ -957,6 +1024,8 @@
     "@algolia/requester-node-http": ["@algolia/requester-node-http@5.67.0", "", { "dependencies": { "@algolia/client-common": "5.67.0" } }, "sha512-L2/WJasQ+7ypioVOW8Y33cff+gtxiJaZEgzW8M4602qAUFwzIiuolzVv157mU1JToKMVLRzP9La3Kbb11xOqUg=="],
 
     "@anthropic-ai/sdk": ["@anthropic-ai/sdk@1.16.0", "", { "dependencies": { "@opentelemetry/api": "^1.4.1", "json-schema-to-ts": "^3.1.1", "standardwebhooks": "^1.0.0" }, "peerDependencies": { "zod": "^3.25.0 || ^4.0.0" }, "optionalPeers": ["zod"], "bin": { "anthropic-ai-sdk": "bin/cli" } }, "sha512-cznGnPGLEixzaTsH7h06/k2Bq3ZwE8KqP5j/bZrQ4fYv13SQUqu/dAEuGaK233sW1JPIzmWLr7zE51U0WNhIHQ=="],
+
+    "@aws-sdk/client-sesv2": ["@aws-sdk/client-sesv2@3.1187.0", "", { "dependencies": { "@aws-sdk/core": "^3.981.3", "@aws-sdk/credential-provider-node": "^3.972.101", "@aws-sdk/signature-v4-multi-region": "^3.996.53", "@aws-sdk/types": "^3.975.2", "@smithy/core": "^3.42.0", "@smithy/fetch-http-handler": "^5.8.1", "@smithy/node-http-handler": "^4.14.2", "@smithy/types": "^4.21.0", "tslib": "^2.6.2" } }, "sha512-bY+ImLjYL9K30SKUxIaQg3scUfx6M42g8eG0ggPwvB4ULXcZ6mzPB1eB0gehxVvlFspfLnmRRYMeMuorI40kvg=="],
 
     "@aws-sdk/client-sqs": ["@aws-sdk/client-sqs@3.1189.0", "", { "dependencies": { "@aws-sdk/core": "^3.981.4", "@aws-sdk/credential-provider-node": "^3.972.102", "@aws-sdk/middleware-sdk-sqs": "^3.972.52", "@aws-sdk/types": "^3.975.2", "@smithy/core": "^3.42.0", "@smithy/fetch-http-handler": "^5.8.1", "@smithy/node-http-handler": "^4.14.2", "@smithy/types": "^4.21.0", "tslib": "^2.6.2" } }, "sha512-SI6fuemD17P7EoTuEG2AcY2n/GFT3NtrKshIrxHSQ6J3v0346qyMynFnWHzFKCrQQClE2zm4TiQjxxasGuPlqw=="],
 
@@ -1680,6 +1749,8 @@
 
     "@temenosjs/better-auth": ["@temenosjs/better-auth@workspace:plugins/better-auth"],
 
+    "@temenosjs/brevo": ["@temenosjs/brevo@workspace:plugins/brevo"],
+
     "@temenosjs/broker-postgres": ["@temenosjs/broker-postgres@workspace:plugins/broker-postgres"],
 
     "@temenosjs/bullmq": ["@temenosjs/bullmq@workspace:plugins/bullmq"],
@@ -1704,6 +1775,8 @@
 
     "@temenosjs/launchdarkly": ["@temenosjs/launchdarkly@workspace:plugins/launchdarkly"],
 
+    "@temenosjs/mailgun": ["@temenosjs/mailgun@workspace:plugins/mailgun"],
+
     "@temenosjs/meilisearch": ["@temenosjs/meilisearch@workspace:plugins/meilisearch"],
 
     "@temenosjs/memcached": ["@temenosjs/memcached@workspace:plugins/memcached"],
@@ -1724,6 +1797,8 @@
 
     "@temenosjs/posthog": ["@temenosjs/posthog@workspace:plugins/posthog"],
 
+    "@temenosjs/postmark": ["@temenosjs/postmark@workspace:plugins/postmark"],
+
     "@temenosjs/prisma": ["@temenosjs/prisma@workspace:plugins/prisma"],
 
     "@temenosjs/rabbitmq": ["@temenosjs/rabbitmq@workspace:plugins/rabbitmq"],
@@ -1738,9 +1813,13 @@
 
     "@temenosjs/s3": ["@temenosjs/s3@workspace:plugins/s3"],
 
+    "@temenosjs/sendgrid": ["@temenosjs/sendgrid@workspace:plugins/sendgrid"],
+
     "@temenosjs/sentry": ["@temenosjs/sentry@workspace:plugins/sentry"],
 
     "@temenosjs/server-timing": ["@temenosjs/server-timing@workspace:plugins/server-timing"],
+
+    "@temenosjs/ses": ["@temenosjs/ses@workspace:plugins/ses"],
 
     "@temenosjs/smtp": ["@temenosjs/smtp@workspace:plugins/smtp"],
 
