@@ -48,6 +48,37 @@ Each report has the request id as a tag. The client got the same id in the answe
 
 `release` names the version that runs, so Sentry can say which deploy brought an error. Set it to the commit when you build.
 
+## What is sent
+
+Each report is the error and what is needed to find it. This is all of it:
+
+| Sent | From | To leave it out |
+|---|---|---|
+| The error's name, message and stack. Secret values (`secret: true` variables), the values a database query ran with and the passwords inside addresses are removed first | Temenos JS | Do not put personal data in the messages of the errors you throw |
+| The request id, the status, the job or event name, as tags | Temenos JS | |
+| The user's id, as the Sentry user. Nothing else about the user | Temenos JS | |
+| A few lines of your source code around each line of the stack | The Sentry SDK (`ContextLines`) | Your own `Sentry.init`, below |
+| The machine's host name (`server_name`) | The Sentry SDK | `serverName: 'api'` in your own `Sentry.init` |
+| The runtime, the operating system, the cloud the machine runs in, and the names and versions of the installed packages | The Sentry SDK (`Context`, `Modules`) | Your own `Sentry.init`, below |
+
+Not sent: the request's headers, cookies, query string and body, the client's address, and breadcrumbs. The SDK would keep the last console lines and outgoing calls of the whole process and attach them to the next error, whoever's request they came from, so the plugin keeps none. Outgoing calls get no `sentry-trace` or `baggage` header: no trace is sent, and those headers would go to every host your app calls.
+
+To decide yourself, set Sentry up before the app is made. The plugin then keeps your setup and only reports through it:
+
+```ts
+// src/sentry.ts, imported first in src/main.ts
+import * as Sentry from '@sentry/bun'
+
+Sentry.init({
+  dsn: process.env.SENTRY_DSN,
+  serverName: 'library-api',
+  maxBreadcrumbs: 0, // breadcrumbs are shared by all requests of the process
+  tracePropagationTargets: [], // no sentry-trace and baggage headers on outgoing calls
+  integrations: (defaults) =>
+    defaults.filter((integration) => !['ContextLines', 'Modules'].includes(integration.name)),
+})
+```
+
 ## Options
 
 | Option | Default | What it does |
