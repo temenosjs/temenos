@@ -9,7 +9,7 @@ For a new app, look at [`@temenosjs/drizzle`](https://temenosjs.github.io/temeno
 In an app made without a database (`bunx temenos new library --database none`):
 
 ```bash
-bunx tmn add mikro-orm
+bunx temenos add mikro-orm
 ```
 
 This adds the package and MikroORM 7, writes `src/database/db.ts`, `src/database/entities.ts` and `mikro-orm.config.ts`, connects the plugin in `src/app.ts` and declares `DATABASE_URL` in `src/config/env.ts`.

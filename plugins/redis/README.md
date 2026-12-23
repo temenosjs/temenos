@@ -7,7 +7,7 @@ You need it as soon as the app runs more than one instance. Without it each inst
 ## Install
 
 ```bash
-bunx tmn add redis
+bunx temenos add redis
 ```
 
 This adds the package, writes `.use(redis({ optional: true }))` in `src/app.ts` and lists `REDIS_URL` in `.env.example`.

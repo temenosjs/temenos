@@ -310,7 +310,7 @@ See [AI models](/guides/ai).
 ```ts include=snippets/recipes/flag.ts#flag
 ```
 
-Set `FLAG_FINE_WAIVER=10%` to show it to one member in ten, `true` for everyone, or `false` to turn it off without a deploy. To do it from a dashboard, run `bunx tmn add posthog` or `bunx tmn add launchdarkly`: the code stays the same.
+Set `FLAG_FINE_WAIVER=10%` to show it to one member in ten, `true` for everyone, or `false` to turn it off without a deploy. To do it from a dashboard, run `tmn add posthog` or `tmn add launchdarkly`: the code stays the same.
 
 ```ts include=snippets/recipes/flag.test.ts#test
 ```

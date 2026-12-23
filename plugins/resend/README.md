@@ -5,7 +5,7 @@ Sends your app's email through [Resend](https://resend.com). Your code calls [`m
 ## Install
 
 ```bash
-bunx tmn add resend
+bunx temenos add resend
 ```
 
 This adds the package, writes `.use(resend({ from: env.MAIL_FROM }))` in `src/app.ts`, declares `MAIL_FROM` in `src/config/env.ts` and lists `RESEND_API_KEY` in `.env.example`.

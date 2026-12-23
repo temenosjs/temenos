@@ -7,7 +7,7 @@ If you have Postgres and no Redis, [`@temenosjs/pg-boss`](https://temenosjs.gith
 ## Install
 
 ```bash
-bunx tmn add bullmq
+bunx temenos add bullmq
 ```
 
 This adds the package, writes `.use(bullmq())` in `src/app.ts` and lists `REDIS_URL` in `.env.example`.

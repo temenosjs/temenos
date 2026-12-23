@@ -5,7 +5,7 @@ Full-text search in [Meilisearch](https://www.meilisearch.com): fast, forgiving 
 ## Install
 
 ```bash
-bunx tmn add meilisearch
+bunx temenos add meilisearch
 ```
 
 This adds the package, writes `.use(meilisearch())` in `src/app.ts` and lists the variables in `.env.example`.

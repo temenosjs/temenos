@@ -5,7 +5,7 @@ Sends your app's email through [Postmark](https://postmarkapp.com). Your code ca
 ## Install
 
 ```bash
-bunx tmn add postmark
+bunx temenos add postmark
 ```
 
 This adds the package, writes `.use(postmark({ from: env.MAIL_FROM }))` in `src/app.ts`, declares `MAIL_FROM` in `src/config/env.ts` and lists `POSTMARK_SERVER_TOKEN` in `.env.example`. A new app can start with it: `bunx temenos new library --mail postmark`.

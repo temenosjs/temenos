@@ -10,7 +10,7 @@ Make a service for it, then add the plugin there:
 
 ```bash
 tmn gen service gateway
-cd services/gateway && bunx tmn add gateway
+cd services/gateway && bunx temenos add gateway
 ```
 
 This adds the package and writes `.use(gateway({ routes: { '/catalog': 'catalog' } }))` in `src/app.ts`. You fill in the routes.

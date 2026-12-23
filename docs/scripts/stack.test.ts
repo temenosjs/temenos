@@ -28,17 +28,17 @@ describe('the plugin catalog', () => {
     expect(pick('better-auth', 'prisma')).toEqual(['better-auth', 'prisma'])
     expect(pick('mongodb', 'better-auth')).toEqual(['mongodb', 'better-auth'])
     expect(commands(pick('better-auth', 'prisma'))).toEqual([
-      'bun run tmn add prisma',
-      'bun run tmn add better-auth',
+      'tmn add prisma',
+      'tmn add better-auth',
     ])
     expect(pick('better-auth', 'kysely')).toEqual(['kysely'])
   })
 
   test('lists the commands in an order tmn accepts', () => {
     expect(commands(pick('s3', 'better-auth'))).toEqual([
-      'bun run tmn add drizzle',
-      'bun run tmn add s3',
-      'bun run tmn add better-auth',
+      'tmn add drizzle',
+      'tmn add s3',
+      'tmn add better-auth',
     ])
   })
 })

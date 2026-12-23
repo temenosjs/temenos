@@ -1,38 +1,43 @@
-# Install Temenos JS and create an app
+# Install the `tmn` command and create an app
 
-You need Bun, and one command creates a working app. This page takes you from nothing to a server that answers `/health`.
+Temenos JS comes with a command line, `tmn`. Install it once, and it creates your app, writes your modules, adds plugins and runs the server. This page takes you from nothing to a server that answers `/health`.
 
-## Requirements
+## 1. Install the command
 
-- **Bun 1.2 or newer.** Temenos JS runs on Bun only. Check with `bun --version`.
-- **Docker** (optional): the examples that use Postgres or Redis start them with `docker compose up -d`.
-
-## Create the app
+You need **Bun 1.2 or newer** ([bun.sh](https://bun.sh); check with `bun --version`). Then:
 
 ```bash
-bunx temenos new library-api
+bun add -g temenos
+tmn --version
 ```
 
-The npm package of Temenos JS is `temenos`, its official plugins are `@temenosjs/*`, and its command is `tmn`.
+The npm package is `temenos` and the command it installs is `tmn`. The official plugins are `@temenosjs/*`; `tmn add` installs them for you.
 
-On a terminal, `tmn new` asks six questions: database, authentication, background jobs, cache, email and schema library. Add `--yes` to take every default, or pass flags to answer them up front:
+Do not want to install it? [Run it without installing](#without-installing) works too.
+
+## 2. Create the app
 
 ```bash
-bunx temenos new library-api --database postgres --auth jwt --queue none --yes
+tmn new library-api --install
 ```
 
-The folder name is the app name: lower-case letters, digits and `-`. A folder that already has files in it is refused. [The CLI guide](/guides/cli) lists every choice and flag.
+`tmn new` asks six questions: database, authentication, background jobs, cache, email and schema library. `--install` runs `bun install` when it is done. Add `--yes` to take every default, or pass flags to answer them up front:
 
-## Start it
+```bash
+tmn new library-api --database postgres --auth jwt --queue none --yes --install
+```
+
+The folder name is the app name: lower-case letters, digits and `-`. A folder that already has files in it is refused. [Choose your setup](/guides/setup) builds this line for you.
+
+## 3. Start it
 
 ```bash
 cd library-api
-bun install
 cp .env.example .env     # then fill in the values the file lists
-bun run dev
+tmn dev
 ```
 
-`bun run dev` runs `tmn dev`, which restarts the server when a file changes. Without a value that the app needs, startup stops with a message that names the variable; it never starts half configured.
+`tmn dev` restarts the server when a file changes. Without a value that the app needs, startup stops with a message that names the variable; it never starts half configured.
 
 Open `http://localhost:3000/health`:
 
@@ -42,33 +47,60 @@ Open `http://localhost:3000/health`:
 
 The API reference is at `http://localhost:3000/docs` in development. It is off in production unless you turn it on (see [Create your app](/guides/create-app)).
 
-## Add your first feature
+## 4. Add your first feature
 
 Let `tmn` write the files. It puts them where the structure expects them, mounts the module in
 `src/app.ts` and adds a test:
 
 ```bash
-bunx tmn gen resource books     # a books table with list, view, create, update and delete routes
-bunx tmn db generate            # the migration for the new table
-bunx tmn db migrate             # applied to DATABASE_URL
+tmn gen resource books     # a books table with list, view, create, update and delete routes
+tmn db generate            # the migration for the new table
+tmn db migrate             # applied to DATABASE_URL
 ```
 
-Open `http://localhost:3000/docs` again: the books routes are there. Without a database, use
-`bunx tmn gen module books` for the four empty files. [The CLI guide](/guides/cli) shows everything else
-`tmn` does.
+Open `http://localhost:3000/docs` again: the books routes are there. The database must be running; without one, use
+`tmn gen module books` for the four files with no table.
 
-## Check the project
+## The commands you will use most
+
+| I want to | Run |
+|---|---|
+| Add a table with its CRUD routes and a test | `tmn gen resource books` |
+| Add a module for my own rules | `tmn gen module loans` |
+| Add a provider: mail, cache, payments, storage | `tmn add resend` |
+| Run the app while I work | `tmn dev` |
+| Run the tests | `tmn test` |
+| See every route and who may call it | `tmn routes` |
+| Find problems, with how to fix them | `tmn doctor` |
+
+`tmn --help` lists every command, and `tmn <command> --help` prints its flags and examples. [The `tmn` command line](/guides/cli) explains them all.
+
+## Keep the command up to date
 
 ```bash
-bun run test            # the test that boots the app and checks /health
-bun run typecheck
-bunx tmn doctor         # looks for setup problems and says how to fix them
+bun add -g temenos@latest
 ```
+
+The app has its own copy of `temenos` in `package.json`, and `bun run dev` uses that one. Update both together, so that `tmn` writes code for the version your app runs. To run exactly the app's version, use `bunx temenos <command>` inside the project: do that in CI and in scripts you share.
+
+## Without installing
+
+`bunx` runs the command without a global install. Inside a project it uses the app's own copy:
+
+```bash
+bunx temenos new library-api
+cd library-api
+bun install
+bunx temenos gen module books
+```
+
+Every `tmn` command in these docs works this way: write `bunx temenos` in place of `tmn`. `temenos` is the name of the package and a second name of the command, so the same line works inside a project and outside one.
 
 ## What next
 
 - [Your first API](/guides/tutorial) builds a small library API in about half an hour.
-- [The `tmn` command line](/guides/cli) generates modules, adds plugins and checks the project.
+- [The `tmn` command line](/guides/cli) shows a typical session and every command.
+- [What are you building?](/guides/start) gives you a path for your kind of app.
 - [Project structure](/guides/project-structure) explains the folders `tmn new` made.
 - [Build with AI](/guides/build-with-ai) shows how the files for coding agents work.
 
@@ -77,11 +109,12 @@ bunx tmn doctor         # looks for setup problems and says how to fix them
 | Message | Cause | Fix |
 |---|---|---|
 | `bun: command not found` | Bun is not installed | Install it from bun.sh, then open a new terminal |
+| `tmn: command not found` | The command is not installed, or Bun's folder for commands is not on your `PATH` | Run `bun add -g temenos`. If it warns about `$PATH`, add the folder that `bun pm bin -g` prints to your `PATH` and open a new terminal |
 | A variable name and "is required" at startup | `.env` is missing a value | Copy `.env.example` to `.env` and fill it in |
 | The folder is refused | It already has files in it | Choose a new folder name |
 
 ## Related
 
 - [The `tmn` command line](/guides/cli)
-- [Create your app](/guides/create-app)
+- [Choose your setup](/guides/setup)
 - [Environment variables](/guides/environment-variables)

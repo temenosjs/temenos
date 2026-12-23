@@ -9,8 +9,8 @@ logged-in user, so `user`, `role` and `currentUser()` work as they do for a pers
 With `@temenosjs/drizzle` in the app:
 
 ```bash
-bunx tmn add api-keys
-bunx tmn db generate && bunx tmn db migrate
+tmn add api-keys
+tmn db generate && tmn db migrate
 ```
 
 This adds an `api_keys` table, the plugin in `src/app.ts`, and `src/auth/api-keys.ts` with three

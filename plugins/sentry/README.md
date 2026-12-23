@@ -5,7 +5,7 @@ Sends the errors you did not expect to [Sentry](https://sentry.io): every `500`,
 ## Install
 
 ```bash
-bunx tmn add sentry
+bunx temenos add sentry
 ```
 
 This adds the package, writes `.use(sentry())` as the first plugin in `src/app.ts` and lists `SENTRY_DSN` in `.env.example`.

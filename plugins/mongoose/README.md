@@ -9,7 +9,7 @@ If you prefer MongoDB's own driver, without schemas, use [`@temenosjs/mongodb`](
 In an app made without a database (`bunx temenos new library --database none`):
 
 ```bash
-bunx tmn add mongoose
+bunx temenos add mongoose
 ```
 
 This adds the package and Mongoose, writes `src/database/db.ts`, connects the plugin in `src/app.ts` and declares `MONGODB_URL` in `src/config/env.ts`.

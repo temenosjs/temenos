@@ -9,7 +9,7 @@ For a new app, look at [`@temenosjs/drizzle`](https://temenosjs.github.io/temeno
 In an app made without a database (`bunx temenos new library --database none`):
 
 ```bash
-bunx tmn add sequelize
+bunx temenos add sequelize
 ```
 
 This adds the package, Sequelize, `pg` and [Umzug](https://github.com/sequelize/umzug) (Sequelize's migrations), writes `src/database/db.ts` and `src/database/migrate.ts`, connects the plugin in `src/app.ts` and declares `DATABASE_URL` in `src/config/env.ts`.

@@ -41,7 +41,8 @@ async function writeAll(dir: string, files: { path: string; content: string }[])
   for (const file of files) {
     const target = join(dir, file.path)
     await mkdir(dirname(target), { recursive: true })
-    await writeFile(target, file.content)
+    // a .env holds secrets: only its owner reads it
+    await writeFile(target, file.content, file.path.endsWith('.env') ? { mode: 0o600 } : {})
   }
 }
 
@@ -182,9 +183,9 @@ A system of Temenos JS services.
 \`\`\`bash
 docker compose up -d     # Postgres${broker === 'nats' ? ' and NATS' : ''} for development (port ${dbPort}, POSTGRES_PORT in .env)
 bun install              # installs tmn too
-bunx tmn gen service catalog
+bunx temenos gen service catalog
 bun install
-bunx tmn dev --all       # creates the databases and the first migrations, starts every service
+bunx temenos dev --all       # creates the databases and the first migrations, starts every service
 \`\`\`
 `,
     },
@@ -297,9 +298,9 @@ export async function newSystem(ctx: CommandContext, folder: string | undefined)
     ...(where === '.' ? [] : [`cd ${where}`]),
     'docker compose up -d',
     ...(installed ? [] : ['bun install']),
-    'bunx tmn gen service catalog',
+    'bunx temenos gen service catalog',
     'bun install',
-    'bunx tmn dev --all',
+    'bunx temenos dev --all',
   ]
   ctx.print(success(`Created the system ${name} in ${where} (${files.length} files).`))
   if (movedFrom !== undefined)
@@ -424,14 +425,14 @@ export async function genService(ctx: CommandContext, name: string) {
       await writeFile(path, text.replaceAll('@localhost:5432/', `@${address}/`))
     }
   // a ready .env for development (ignored by git), from the .env.example the plugins filled in
-  await writeFile(join(dir, '.env'), await serviceDotenv(dir))
+  await writeFile(join(dir, '.env'), await serviceDotenv(dir), { mode: 0o600 })
   const rel = (p: string) => relative(ctx.cwd, p) || p
   ctx.print(success(`Created the service ${name} in ${rel(dir)} (port ${port}).`))
   ctx.print(`${out.yellow('changed')}  ${rel(found.file)}`)
   const nextSteps = [
     ...(found.root === resolve(ctx.cwd) ? [] : [`cd ${rel(found.root)}`]),
     'bun install',
-    'bunx tmn dev --all',
+    'bunx temenos dev --all',
   ]
   ctx.print(`\n${steps('Next:', nextSteps)}`)
   return {

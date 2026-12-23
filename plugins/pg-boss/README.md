@@ -5,7 +5,7 @@ Runs your app's [background jobs](https://temenosjs.github.io/temenos/guides/job
 ## Install
 
 ```bash
-bunx tmn add pg-boss
+bunx temenos add pg-boss
 ```
 
 This adds the package and writes `.use(pgBoss({ url: env.DATABASE_URL }))` in `src/app.ts`.

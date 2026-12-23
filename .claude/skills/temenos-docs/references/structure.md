@@ -8,7 +8,9 @@ Home                         one-screen pitch: what Temenos JS is, 15-line code 
                              "Get started" button
 
 Get started
-  Installation               requirements (Bun version), `bunx temenos new`, what was created
+  Installation               install the CLI (`bun add -g temenos`), `tmn new`, first feature; `bunx` second
+  The tmn command line       (cli) second in the sidebar: the CLI is the way in. Commands in guides are
+                             `tmn ...`; keep `bunx temenos` for CI, MCP config and upgrades (the app's version)
   What are you building?     (start) one card per path; links every path-* page
   Choose your setup          (setup) builder that prints `tmn new` + `tmn add` commands
   Your first API (tutorial)  build a small API in ~30 min: one resource, one module with a rule,
@@ -27,7 +29,7 @@ Testing, Running in production, Microservices), then Tools, Plugins, Concepts. S
 Paths (path-*, one per goal: create command, plugins, guides in order, example, before you ship)
   api · saas · ai · background · integrations · services
   The cards and the builder read docs/.vitepress/theme/start.ts; docs/scripts/start.test.ts runs
-  every `bunx temenos new` and `tmn add` on these pages against the real CLI. A new `tmn new`
+  every `tmn new` and `tmn add` on these pages against the real CLI. A new `tmn new`
   choice or plugin goes there too.
   Project structure          the folders and the 4-file module rule
   Build with AI              using the AI kit: AGENTS.md, skills, llms.txt, tmn mcp; prompts that

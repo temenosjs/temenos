@@ -37,13 +37,14 @@ member ─POST /lending/loans─▶ gateway ─▶ loans: start the borrow-book 
 ## 1. Create the system
 
 ```bash
-bunx temenos new system library
+bun add -g temenos    # once: installs the tmn command
+tmn new system library
 cd library
-bunx tmn gen service gateway --port 3000 --database none --auth jwt --queue none --yes
-bunx tmn gen service catalog --database postgres --auth none --queue none --yes
-bunx tmn gen service members --database postgres --auth none --queue none --yes
-bunx tmn gen service loans --database postgres --auth none --queue none --yes
-bunx tmn gen service notifications --database postgres --auth none --queue none --yes
+tmn gen service gateway --port 3000 --database none --auth jwt --queue none --yes
+tmn gen service catalog --database postgres --auth none --queue none --yes
+tmn gen service members --database postgres --auth none --queue none --yes
+tmn gen service loans --database postgres --auth none --queue none --yes
+tmn gen service notifications --database postgres --auth none --queue none --yes
 ```
 
 `tmn new system` writes the root: a `package.json` with workspaces, a `packages/contracts`
@@ -273,7 +274,7 @@ Create a database for each service and one for the broker, then the tables:
 ```bash
 createdb catalog; createdb members; createdb loans; createdb notifications; createdb broker
 # in each of services/catalog, members, loans and notifications:
-bunx tmn db generate && bunx tmn db migrate
+tmn db generate && tmn db migrate
 ```
 
 Fill in each service's `.env` (`DATABASE_URL`, `BROKER_DATABASE_URL`, and `JWT_PRIVATE_KEY` for
@@ -281,7 +282,7 @@ members). Put `SERVICE_SECRET` in the root `.env`: `tmn dev --all` gives it to e
 with each one's port and every other service's address (`MEMBERS_URL`, ...).
 
 ```bash
-bunx tmn dev --all   # five services, one log
+tmn dev --all   # five services, one log
 ```
 
 Then, in another terminal:
@@ -318,9 +319,9 @@ the next borrowing with `"reason":"Unpaid fines: 150 cents"`.
 ## 10. Check the system
 
 ```bash
-bunx tmn doctor --system     # boundaries, service names, internal routes, one handler per command
-bunx tmn contracts update    # record the contracts; commit packages/contracts/contracts.json
-bunx tmn contracts graph     # who publishes and who consumes each contract
+tmn doctor --system     # boundaries, service names, internal routes, one handler per command
+tmn contracts update    # record the contracts; commit packages/contracts/contracts.json
+tmn contracts graph     # who publishes and who consumes each contract
 ```
 
 ```
@@ -363,9 +364,9 @@ And the gateway: one address, one login, internal routes closed:
 ## 12. Deploy
 
 ```bash
-bunx tmn gen infra --target compose   # infra/compose.yml, a Dockerfile, a database per service
-bunx tmn gen infra --target k8s       # or Kubernetes manifests, with build.sh and deploy.sh
-bunx tmn gen infra --target helm      # or the same as a Helm chart
+tmn gen infra --target compose        # infra/compose.yml, a Dockerfile, a database per service
+tmn gen infra --target k8s            # or Kubernetes manifests, with build.sh and deploy.sh
+tmn gen infra --target helm           # or the same as a Helm chart
 cp infra/.env.example infra/.env      # SERVICE_SECRET, POSTGRES_PASSWORD, JWT_PRIVATE_KEY
 docker compose -f infra/compose.yml --env-file infra/.env up --build
 ```

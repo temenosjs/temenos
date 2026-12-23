@@ -115,6 +115,7 @@ export async function buildLlms(docsDir: string, version: string): Promise<Llms>
     '',
     `This is Temenos JS ${version}. Trust the installed types in node_modules/temenos/dist and the output of`,
     '`tmn <command> --json` over memory; use `tmn routes --json` and `tmn doctor --json` to see the app.',
+    'Inside an app, run it as `bunx temenos <command>` when `tmn` is not installed on the computer.',
     '',
     '## Guides',
     '',

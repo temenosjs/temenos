@@ -5,7 +5,7 @@ Lets you switch features on and off from [PostHog](https://posthog.com), without
 ## Install
 
 ```bash
-bunx tmn add posthog
+bunx temenos add posthog
 ```
 
 This adds the package, writes `.use(posthog())` in `src/app.ts` and lists the variables in `.env.example`.

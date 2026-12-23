@@ -265,7 +265,7 @@ function Denied({ session, refresh }) {
       {session.development && (
         <div className="hint">
           <p>Building this app? Make yourself an administrator:</p>
-          <Copy text={`bunx tmn better-auth admin ${session.me.email}`} label="command" />
+          <Copy text={`bunx temenos better-auth admin ${session.me.email}`} label="command" />
         </div>
       )}
     </Step>
@@ -733,7 +733,7 @@ function SignIn({ session, refresh }) {
       {session.development && signIn.password && (
         <div className="hint">
           <p>No administrator yet? Make one:</p>
-          <Copy text="bunx tmn better-auth admin you@example.com --create" label="command" />
+          <Copy text="bunx temenos better-auth admin you@example.com --create" label="command" />
         </div>
       )}
     </Step>

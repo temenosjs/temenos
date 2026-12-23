@@ -37,11 +37,11 @@ so people and coding agents find things where they expect them.
 You need [Bun](https://bun.sh) 1.2 or newer. The npm package is `temenos`; the plugins are `@temenosjs/*`.
 
 ```bash
-bunx temenos new library-api
+bun add -g temenos                  # once: installs the tmn command
+tmn new library-api --install
 cd library-api
-bun install
-cp .env.example .env    # then fill in the values it lists
-bun run dev
+cp .env.example .env                # then fill in the values it lists
+tmn dev
 ```
 
 Open `http://localhost:3000/health` and you get `{ "status": "ok" }`. The API reference is served
@@ -51,8 +51,18 @@ at `http://localhost:3000/docs` in development.
 library. Add `--yes` to take every default, or answer up front:
 
 ```bash
-bunx temenos new library-api --database postgres --auth jwt --queue none --yes
+tmn new library-api --database postgres --auth jwt --queue none --yes --install
 ```
+
+Then let it write the code that is the same in every app:
+
+```bash
+tmn gen resource books     # a table, CRUD routes with roles, and a test
+tmn add resend             # a provider: the package, the .use() and the env variables
+tmn doctor                 # checks the structure, the versions and the app
+```
+
+To try it without installing anything, run `bunx temenos new library-api`. [The `tmn` command line](https://temenosjs.github.io/temenos/guides/cli) has every command.
 
 ## One module, four files
 
@@ -106,7 +116,7 @@ borrow the same book gets a typed answer:
 
 ## Official plugins
 
-Add one with `bun run tmn add <name>`, for example `bun run tmn add drizzle`. Each plugin provides
+Add one with `tmn add <name>`, for example `tmn add drizzle`. Each plugin provides
 one contract, so you can swap it for another provider of the same contract.
 
 | Contract | Plugins |

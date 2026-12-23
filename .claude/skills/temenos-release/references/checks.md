@@ -32,7 +32,7 @@ throwaway Postgres database:
 ```bash
 tmp=$(mktemp -d) && cd "$tmp"
 bun init -y && bun add "$CORE" "$DRIZZLE" elysia
-# `bun run tmn` is the packed CLI; `bunx tmn` without it installed would fetch a stranger's package
+# `bun run tmn` is the packed CLI; `bunx` could download the published one instead
 bun run tmn new demo --yes --database postgres --auth none --queue none --json
 cd demo
 # the app depends on the registry versions, which do not exist before the first publish

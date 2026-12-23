@@ -5,7 +5,7 @@ Keeps your app's files in an S3 bucket: Amazon S3, or any service that speaks it
 ## Install
 
 ```bash
-bunx tmn add s3
+bunx temenos add s3
 ```
 
 This adds the package, writes `.use(s3({ bucket: env.S3_BUCKET }))` in `src/app.ts`, declares `S3_BUCKET` in `src/config/env.ts` and lists the keys in `.env.example`.

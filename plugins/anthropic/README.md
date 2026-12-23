@@ -5,7 +5,7 @@ Lets your app use [Claude](https://platform.claude.com), Anthropic's models. You
 ## Install
 
 ```bash
-bunx tmn add anthropic
+bunx temenos add anthropic
 ```
 
 This adds the package, writes `.use(anthropic())` in `src/app.ts` and lists `ANTHROPIC_API_KEY` in `.env.example`.

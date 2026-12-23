@@ -7,11 +7,14 @@ How to move an app to a new Temenos JS release, with the least surprise. Temenos
 ```bash
 bun outdated                                  # what is newer
 bun update temenos @temenosjs/drizzle ...       # the packages you use, together
-bunx tmn upgrade                              # what the release needs; changes nothing
-bunx tmn upgrade --codemods                   # shows the diff of the pending codemods, then applies on yes
-bunx tmn doctor
+bun add -g temenos@latest                     # the tmn command on your computer, when you installed it
+bunx temenos upgrade                          # what the release needs; changes nothing
+bunx temenos upgrade --codemods               # shows the diff of the pending codemods, then applies on yes
+bunx temenos doctor
 bun test
 ```
+
+`bunx temenos` runs the app's own copy, so the checks match the version the app uses.
 
 Update `temenos` and every `@temenosjs/*` package in one command: `tmn doctor` (`plugin-versions`) reports a plugin made for a different `temenos` release (its `temenos` peer range does not include the installed one). Plugins have their own version numbers, so `@temenosjs/drizzle` 0.1.1 next to `temenos` 0.2.0 is normal.
 
@@ -56,7 +59,7 @@ Read each place and change it by hand if the new API fits; a hint can be wrong, 
 After upgrading, refresh the instructions your coding agent reads:
 
 ```bash
-bunx tmn ai update
+bunx temenos ai update
 ```
 
 It shows the diff of `AGENTS.md` and the skills before it changes a file. Only the block between the `temenos:begin` and `temenos:end` markers is Temenos JS's; your own rules are never touched.
@@ -195,7 +198,7 @@ No codemod changes it: the line is already what you meant, only the answer chang
 
 ```bash
 bun add temenos@latest @temenosjs/drizzle@latest ...   # every Temenos JS package you use
-bunx tmn doctor
+bunx temenos doctor
 ```
 
 A plugin you wrote declares `temenos: '^1'` in `definePlugin` and `"temenos": "^1"` as its peer dependency.

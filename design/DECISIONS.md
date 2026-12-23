@@ -3910,6 +3910,16 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
 - **Left as it is, on purpose:** the size limit of a body without `Content-Length` (documented); a request id from the client; webhook replay memory per instance while the cache is down; one `SERVICE_SECRET` for a system.
 - **A patch release** for `temenos`, `@temenosjs/gateway` and `@temenosjs/drizzle`: no public API changes (the API reports are unchanged).
 
+## ADR-198: After the attack test: skills from other packages ask first, and smaller hardening (2026-12-23)
+- Status: accepted. The owner asked on 2026-12-23 to "fix if still issues are present" after the attack test (ADR-197).
+- **Decisions:**
+  1. **`tmn ai update` installs a skill from a package outside `@temenosjs/` the first time only with a yes** (the question in a terminal, `--yes` elsewhere); until then the skill is in `skipped` with the reason (DESIGN §22 amended, where every `temenos-plugin` package's skills were installed without a word). A skill is text the project's AI agent follows, so a new dependency could give the agent instructions nobody read. An update of a skill already installed was shown and asked before, and still is.
+  2. **The two workflows that hold `NPM_TOKEN` run actions by commit id,** and the one that only moves a tag checks out without keeping credentials. A publish job behind a protected environment needs a repository setting and stays the owner's.
+  3. **`tmn new system` writes `.env` readable by its owner only.**
+  4. **The generated Compose file drops every Linux capability from the services and sets `no-new-privileges`,** as the Kubernetes output does.
+  5. **Guides:** the cache adds no tenant to a key; `callerService()` is a name, not an identity, while a system shares one secret.
+- **Not done, with the recommendation:** `BETTER_AUTH_URL` keeps its localhost default in a new app (making it required breaks the generated tests and every guide that starts an app without it; a `tmn doctor` warning in production is the better step). `.npmrc` stays out of the generated `.dockerignore` (a private registry needs it at build time; a build secret is the answer, which is a Dockerfile change to try on a real build). One database role per service in the generated Compose file, and a password for its Redis (neither is published outside the Compose network). A `guard` option for `resource()` (an API change).
+
 ## ADR-199: SQL written in one pass, Redis commands sent together, and a lighter request (2026-12-23)
 - Status: accepted. The owner asked for work on inserts and Redis-cached reads, the two weak spots of the public benchmarks (ADR-194), and then for a performance audit end to end, on 2026-12-23. No public API change, no behaviour change (patch). No default is turned off.
 - **Context:** profiles of the production benchmark app. Building an insert with Drizzle was about a third of the whole request. Every Redis command was a system call of its own, although Bun writes commands together: it does so for commands of one task, and each request is a task. A transaction made two contexts that inherit from the request's (`Object.create`), and an object used as a prototype gets a hidden class of its own, which is slow to make and makes every later read of a context slow.

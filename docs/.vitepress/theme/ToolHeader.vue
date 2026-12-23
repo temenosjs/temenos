@@ -15,7 +15,7 @@ const source = computed(() => `https://github.com/temenosjs/temenos/tree/main/pl
   <div v-if="tool" class="plugin-header" style="--h: 290">
     <div class="plugin-add">
       <span class="plugin-tile plugin-tile-xl" aria-hidden="true">{{ monogram(tool.name) }}</span>
-      <InstallBox :command="`bun run tmn add ${tool.name}`" />
+      <InstallBox :command="`tmn add ${tool.name}`" />
     </div>
 
     <dl class="plugin-facts">

@@ -12,7 +12,7 @@ In [part 1](/guides/tutorial) the books lived in memory and every login was a fa
 ## 1. Add Postgres
 
 ```bash
-bunx tmn add drizzle
+tmn add drizzle
 ```
 
 `tmn add` shows every change before it makes it, then installs the packages:
@@ -49,8 +49,8 @@ Add the table to `books.schema.ts`, above the two schemas from part 1, which sta
 Write the migration and apply it:
 
 ```bash
-bunx tmn db generate     # src/database/migrations/0000_….sql
-bunx tmn db migrate      # applied to DATABASE_URL
+tmn db generate     # src/database/migrations/0000_….sql
+tmn db migrate      # applied to DATABASE_URL
 ```
 
 ## 3. Give the rule its own error code
@@ -81,7 +81,7 @@ The service keeps the same three methods, so the routes still work with no other
 A login is its own module:
 
 ```bash
-bunx tmn gen module members
+tmn gen module members
 ```
 
 The table stores a hash of each password, never the password itself:
@@ -102,7 +102,7 @@ The routes are `public`, because nobody can be logged in before they log in. Eac
 ```ts include=snippets/tutorial-2/src/modules/members/members.routes.ts#routes
 ```
 
-Run `bunx tmn db generate` and `bunx tmn db migrate` again for the `members` table. `src/app.ts` now has both plugins first and both modules after them. Check that the imports use the names your files export:
+Run `tmn db generate` and `tmn db migrate` again for the `members` table. `src/app.ts` now has both plugins first and both modules after them. Check that the imports use the names your files export:
 
 ```ts include=snippets/tutorial-2/src/app.ts#app
 ```
@@ -117,7 +117,7 @@ Nobody can sign up as an admin. The first admin comes from a seed, which you run
 ```
 
 ```bash
-ADMIN_EMAIL=librarian@example.com ADMIN_PASSWORD='a long admin passphrase' bunx tmn db seed
+ADMIN_EMAIL=librarian@example.com ADMIN_PASSWORD='a long admin passphrase' tmn db seed
 ```
 
 ## 7. Try it
@@ -165,7 +165,7 @@ Check the whole project first. `tmn doctor` checks the module rules and the vers
 
 ```bash
 bun run test
-bunx tmn doctor
+tmn doctor
 ```
 
 `tmn new` wrote a `Dockerfile`. Build the image, apply the migrations, then start it:
@@ -179,16 +179,16 @@ docker run -d --env-file .env.production -p 3000:3000 library-api
 - **Secrets.** `.env.production` stays out of the image and out of git. Give the platform `JWT_SECRET` and `DATABASE_URL` from its secret store. Run the seed once with the admin variables, then remove them.
 - **Probes.** Point the platform's health check at `/health` (the process is running) and its readiness check at `/ready` (the database answers).
 - **API reference.** `/docs` is off in production unless you turn it on ([Create your app](/guides/create-app)).
-- **More than one instance.** Rate limits are kept in memory by default, one copy per instance. Run `bunx tmn add redis` before you start a second instance, so the 5 login tries are counted across all of them. `tmn doctor` warns you about this.
+- **More than one instance.** Rate limits are kept in memory by default, one copy per instance. Run `tmn add redis` before you start a second instance, so the 5 login tries are counted across all of them. `tmn doctor` warns you about this.
 
-Without Docker, `bunx tmn build` writes `dist/main.js`, and `bun run start` runs it with `NODE_ENV=production`. [Deploy to production](/guides/deployment) covers platforms, migrations and shutdown in detail.
+Without Docker, `tmn build` writes `dist/main.js`, and `bun run start` runs it with `NODE_ENV=production`. [Deploy to production](/guides/deployment) covers platforms, migrations and shutdown in detail.
 
 ## Check your work
 
 ```bash
 bun run test
-bunx tmn routes     # /auth/* public, POST /books admin, borrow for anyone logged in
-bunx tmn doctor
+tmn routes     # /auth/* public, POST /books admin, borrow for anyone logged in
+tmn doctor
 ```
 
 ## Where to go next

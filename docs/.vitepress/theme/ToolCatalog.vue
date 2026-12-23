@@ -8,7 +8,7 @@ import { data as tools } from './tools.data'
 /** Tools are not a contract, so they get their own tint. */
 const HUE = 290
 const copied = ref('')
-const installCommand = (name: string) => `bun run tmn add ${name}`
+const installCommand = (name: string) => `tmn add ${name}`
 
 async function copy(name: string) {
   try {

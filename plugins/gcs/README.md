@@ -5,7 +5,7 @@ Keeps your app's files in a [Google Cloud Storage](https://cloud.google.com/stor
 ## Install
 
 ```bash
-bunx tmn add gcs
+bunx temenos add gcs
 ```
 
 This adds the package, writes `.use(gcs({ bucket: env.GCS_BUCKET }))` in `src/app.ts`, declares `GCS_BUCKET` in `src/config/env.ts` and lists `GCS_CREDENTIALS` in `.env.example`.

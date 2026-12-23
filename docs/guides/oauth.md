@@ -13,7 +13,7 @@ two-factor codes, a list of someone's sessions, or to sign one person out from t
 will not start without its credentials.
 
 ```bash
-bunx tmn add oauth
+tmn add oauth
 echo "SESSION_SECRET=$(openssl rand -base64 32)" >> .env
 ```
 
@@ -38,7 +38,7 @@ GITHUB_CLIENT_ID=...
 GITHUB_CLIENT_SECRET=...
 ```
 
-**4. Try it.** Run `bunx tmn dev` and open `http://localhost:3000/auth/google/login`. After Google you
+**4. Try it.** Run `tmn dev` and open `http://localhost:3000/auth/google/login`. After Google you
 are back on `/`, signed in.
 
 The plugin serves these routes:

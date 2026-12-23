@@ -14,10 +14,10 @@ Your code never names a provider. It calls `mail`, `queue`, `cache` and `payment
 ## 1. Add the plugins
 
 ```bash
-bunx tmn add pg-boss --yes   # jobs and crons, in your Postgres
-bunx tmn add resend --yes    # email
-bunx tmn add redis --yes     # one cache, rate limit and idempotency store for every server
-bunx tmn add stripe --yes    # payments on Stripe Checkout
+tmn add pg-boss --yes   # jobs and crons, in your Postgres
+tmn add resend --yes    # email
+tmn add redis --yes     # one cache, rate limit and idempotency store for every server
+tmn add stripe --yes    # payments on Stripe Checkout
 ```
 
 Without `--yes`, `tmn add` only shows what it would change. Each one adds the package, its `.use()` in `src/app.ts` and its variables in `.env.example`. Fill them in `.env`:
@@ -55,7 +55,7 @@ Then listen. The loans service no longer needs to know that a mail goes out:
 - The event is stored in the same transaction as the loan, through the outbox table, and delivered after the commit. A loan that rolls back sends no mail.
 - `mail.queue` hands the mail to a pg-boss job. If Resend is down, the job retries, and Resend's idempotency key keeps it from sending twice.
 
-Add the outbox table to your schema, then run `bunx tmn db generate` and `bunx tmn db migrate`:
+Add the outbox table to your schema, then run `tmn db generate` and `tmn db migrate`:
 
 ```ts include=snippets/examples/plugins/src/database/schema.ts#outbox
 ```
@@ -108,7 +108,7 @@ With Redis, every server reads the one cached answer, and rate limits and idempo
 ```ts include=snippets/examples/plugins/src/app.ts#app
 ```
 
-Plugins come first, then modules, listeners and jobs. Run `bunx tmn doctor` after adding plugins: it checks that their versions fit and that the app starts with them.
+Plugins come first, then modules, listeners and jobs. Run `tmn doctor` after adding plugins: it checks that their versions fit and that the app starts with them.
 
 ## 7. Test it, with nothing sent
 

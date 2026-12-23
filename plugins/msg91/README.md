@@ -5,7 +5,7 @@ Sends text messages through [MSG91](https://msg91.com), a service much used in I
 ## Install
 
 ```bash
-bunx tmn add msg91
+bunx temenos add msg91
 ```
 
 This adds the package, writes `.use(msg91())` in `src/app.ts` and lists `MSG91_AUTH_KEY` in `.env.example`.
