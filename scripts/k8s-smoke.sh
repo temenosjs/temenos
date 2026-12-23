@@ -146,8 +146,8 @@ printf 'serviceMonitor:\n  enabled: true\nprometheusRule:\n  enabled: true\n' >>
 
 echo "→ the images, with the generated build.sh"
 if [ -n "${DOCKER_SMOKE_CA:-}" ]; then
-  cp "$DOCKER_SMOKE_CA" "$SYSTEM/vendor/ca.pem"
-  sed -i '0,/^WORKDIR \/app$/s||WORKDIR /app\nCOPY vendor/ca.pem /etc/smoke-ca.pem\nENV NODE_EXTRA_CA_CERTS=/etc/smoke-ca.pem|' "$SYSTEM/infra/service.Dockerfile"
+  cp "$DOCKER_SMOKE_CA" "$SYSTEM/vendor/ca.crt"
+  sed -i '0,/^WORKDIR \/app$/s||WORKDIR /app\nCOPY vendor/ca.crt /etc/smoke-ca.crt\nENV NODE_EXTRA_CA_CERTS=/etc/smoke-ca.crt|' "$SYSTEM/infra/service.Dockerfile"
 fi
 for attempt in 1 2 3; do
   "$SYSTEM/infra/k8s/build.sh" "$REGISTRY" smoke >"$OUT/build.log" 2>&1 && break
