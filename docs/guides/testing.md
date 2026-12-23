@@ -65,7 +65,7 @@ The stub is checked against the `Mail` contract by the type checker.
 
 ## Tests against the real database
 
-`database: 'rollback'` runs the whole test in one transaction and rolls it back when the test app
+`database: 'rollback'` (every database but DynamoDB) runs the whole test in one transaction and rolls it back when the test app
 stops, so tests never see each other's rows and nothing has to be cleaned up.
 
 ```ts include=snippets/testing-db/db.test.ts#test

@@ -76,6 +76,8 @@ bunx temenos new library-api --database postgres --auth jwt --queue none --mail 
 - `tmn add mongodb` sets the app up for MongoDB; it has no schema or migrations, so `tmn db` and `tmn gen resource` say so.
 - `tmn add mongoose` does the same with Mongoose models.
 - `tmn add typeorm` sets the app up for TypeORM; `tmn db` names TypeORM's own commands for migrations.
+- `tmn add mikro-orm` does the same for MikroORM, and `tmn add sequelize` for Sequelize, with a script that runs migrations.
+- `tmn add dynamodb` sets the app up for DynamoDB, with a script that makes the tables on DynamoDB Local; `tmn db` and `tmn gen resource` do not apply.
 - `tmn add kysely` sets the app up for Kysely; it has no migration tool, so `tmn db` and `tmn gen resource` say so.
 - `better-auth` and `pg-boss` need a database; they are not offered without one, and asking for them with
   `--database none` is an error. Choosing `--database none` makes the defaults for both `none`.

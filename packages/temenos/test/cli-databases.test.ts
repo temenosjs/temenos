@@ -545,6 +545,11 @@ it('stores a book through the migrated table', async () => {
 })
 
 const MONGO = process.env.TEST_MONGODB_URL ?? 'mongodb://localhost:27019/?directConnection=true'
+const DYNAMO = process.env.TEST_DYNAMODB_URL ?? 'http://localhost:18000'
+const dynamoReachable = await fetch(DYNAMO).then(
+  () => true,
+  () => false,
+)
 const mongoReachable = await Bun.connect({
   hostname: new URL(MONGO).hostname,
   port: Number(new URL(MONGO).port || 27017),
@@ -850,6 +855,9 @@ describe('ORM apps', () => {
   it.each([
     ['typeorm', 'TypeORM', 'typeorm migration:run', 'migrations are not checked'],
     ['mongoose', 'Mongoose', 'no migration tool', 'there are no migrations'],
+    ['mikro-orm', 'MikroORM', 'mikro-orm migration:up', 'migrations are not checked'],
+    ['sequelize', 'Sequelize', 'src/database/migrate.ts up', 'migrations are not checked'],
+    ['dynamodb', 'DynamoDB', 'src/database/tables.ts', 'at most 100 writes'],
   ])(
     '%s: what only Drizzle or Prisma do says so; one provider',
     async (name, label, db, doctor) => {
@@ -866,7 +874,7 @@ describe('ORM apps', () => {
       expect((await run(['gen', 'module', 'books', '--json'], dir)).code).toBe(0)
       expect((await run(['doctor', '--static', '--json'], dir)).out).toContain(doctor)
       expect((await typecheck(dir)).text.trim()).toBe('')
-      const removed = await run(['remove', name, '--yes', '--no-install', '--json'], dir)
+      const removed = await run(['remove', name, '--yes', '--force', '--no-install', '--json'], dir)
       expect(removed.code, removed.out + removed.err).toBe(0)
       expect(await read(dir, 'src/app.ts')).not.toContain(name)
     },
@@ -996,6 +1004,145 @@ it('stores a book, and undoes one', async () => {
         },
       )
       expect(routes.code, routes.text).toBe(0)
+    },
+    120_000,
+  )
+
+  it.skipIf(!pgReachable)(
+    'mikro-orm: an entity → its own commands make and run a migration → the app uses it',
+    async () => {
+      const dir = await grown('mikro-live', 'mikro-orm')
+      const env = { DATABASE_URL: await ownDatabase('temenos_cli_mikro') }
+      await writeFile(
+        join(dir, 'src/database/entities.ts'),
+        `import { defineEntity, p } from '@mikro-orm/postgresql'
+
+export const Book = defineEntity({
+  name: 'Book',
+  tableName: 'books',
+  properties: { id: p.integer().primary(), title: p.string() },
+})
+export const entities = [Book]
+`,
+      )
+      const bin = join(dir, 'node_modules/@mikro-orm/cli/cli.js')
+      for (const command of ['migration:create', 'migration:up', 'migration:check']) {
+        const done = await exec(['bun', '--bun', bin, command], dir, env)
+        expect(done.code, done.text).toBe(0)
+      }
+      await writeFile(
+        join(dir, 'test/books.test.ts'),
+        `import { expect, it } from 'bun:test'
+import { testApp } from 'temenos/testing'
+import { app } from '../src/app'
+import { orm } from '../src/database/db'
+import { Book } from '../src/database/entities'
+
+it('stores a book, and undoes it', async () => {
+  const t = testApp(app, { database: 'rollback' })
+  await t.ready()
+  const book = orm.em.create(Book, { title: 'Dune' })
+  await orm.em.flush()
+  expect(book.id).toBe(1)
+  expect(await orm.em.count(Book)).toBe(1)
+  await t.stop()
+  expect(await orm.em.fork().count(Book)).toBe(0)
+})
+`,
+      )
+      expect((await typecheck(dir)).text.trim()).toBe('')
+      const tests = await exec(['bun', 'test', 'test/books.test.ts'], dir, env)
+      expect(tests.code, tests.text).toBe(0)
+    },
+    120_000,
+  )
+
+  it.skipIf(!pgReachable)(
+    'sequelize: a migration made and run by the script → a model → the app uses it',
+    async () => {
+      const dir = await grown('sequelize-live', 'sequelize')
+      const env = { DATABASE_URL: await ownDatabase('temenos_cli_sequelize') }
+      const migrate = async (...args: string[]) => {
+        const done = await exec(['bun', 'src/database/migrate.ts', ...args], dir, env)
+        expect(done.code, done.text).toBe(0)
+        return done.text
+      }
+      await migrate('create', '--name', 'books.ts')
+      expect(await migrate('up')).toContain('applied 1 migrations')
+      expect(await migrate('up')).toContain('applied 0 migrations')
+      await writeFile(
+        join(dir, 'test/books.test.ts'),
+        `import { expect, it } from 'bun:test'
+import { DataTypes } from 'sequelize'
+import { testApp } from 'temenos/testing'
+import { app } from '../src/app'
+import { db } from '../src/database/db'
+
+const id = { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true }
+const Book = db.define('book', { id }, { tableName: 'books' })
+
+it('stores a book, and undoes it', async () => {
+  const t = testApp(app, { database: 'rollback' })
+  await t.ready()
+  await Book.create()
+  expect(await Book.count()).toBe(1)
+  await t.stop()
+  expect(await Book.count()).toBe(0)
+})
+`,
+      )
+      expect((await typecheck(dir)).text.trim()).toBe('')
+      const tests = await exec(['bun', 'test', 'test/books.test.ts'], dir, env)
+      expect(tests.code, tests.text).toBe(0)
+      expect(await migrate('down')).toContain('reverted 1 migrations')
+    },
+    120_000,
+  )
+
+  it.skipIf(!dynamoReachable)(
+    'dynamodb: the script makes the tables → the app writes to them',
+    async () => {
+      const dir = await grown('dynamodb-live', 'dynamodb')
+      // the server is shared with the plugin's own tests, so the app gets a table of its own
+      for (const file of ['src/database/tables.ts', 'src/app.ts']) {
+        const source = await read(dir, file)
+        expect(source).toContain("'temenos'")
+        await writeFile(
+          join(dir, file),
+          source
+            .replaceAll("'temenos')", "'cli_temenos')")
+            .replaceAll("table: 'temenos'", "table: 'cli_temenos'"),
+        )
+      }
+      const env = { DYNAMODB_ENDPOINT: DYNAMO }
+      for (let i = 0; i < 2; i++) {
+        const made = await exec(['bun', 'src/database/tables.ts'], dir, env)
+        expect(made.code, made.text).toBe(0)
+      }
+      await writeFile(
+        join(dir, 'test/audit.test.ts'),
+        `import { expect, it } from 'bun:test'
+import { DeleteTableCommand } from '@aws-sdk/client-dynamodb'
+import { audit, runWithContext, transaction } from 'temenos'
+import { app } from '../src/app'
+import { db } from '../src/database/db'
+
+it('writes at the end of a transaction', async () => {
+  await runWithContext(app, async () => {
+    await transaction(() => audit.record('book.added'))
+    await transaction(async () => {
+      await audit.record('book.lost')
+      throw new Error('undo')
+    }).catch(() => {})
+    expect((await audit.list({})).data.map((e) => e.action)).toEqual(['book.added'])
+  })
+  await db.send(new DeleteTableCommand({ TableName: 'cli_temenos' }))
+})
+`,
+      )
+      expect((await typecheck(dir)).text.trim()).toBe('')
+      const tests = await exec(['bun', 'test', 'test/audit.test.ts'], dir, env)
+      expect(tests.code, tests.text).toBe(0)
     },
     120_000,
   )

@@ -9,6 +9,12 @@ import { getProvider, type Registry } from '../plugins/registry'
 const ROLLBACK = Symbol('temenos.rollback')
 
 /**
+ * On a database provider that has no transaction to keep open for a whole test (DynamoDB): why not, and
+ * what to do instead. For the official plugins, not part of the public API.
+ */
+const NO_ROLLBACK_TESTS = Symbol.for('temenos.noRollbackTests')
+
+/**
  * A request the test sent through `testApp()`: which test transaction it belongs to, and, once its
  * context joined that transaction, how to end the savepoint it runs in.
  */
@@ -44,6 +50,8 @@ export function openRollback(registry: Registry): NonNullable<Registry['testTran
         "testApp({ database: 'rollback' }) needs a Database provider, and this app has none. Add one to the app under test: app.use(drizzle(db)).",
       )
     }
+    const reason = (provider as { [NO_ROLLBACK_TESTS]?: string })[NO_ROLLBACK_TESTS]
+    if (reason) throw new Error(reason)
     const client = rawClient(provider.client)
 
     let release!: () => void

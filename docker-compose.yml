@@ -95,3 +95,8 @@ services:
     image: typesense/typesense:30.2
     command: --data-dir /tmp --api-key=temenos-test-key
     ports: ["8109:8108"]
+  # Amazon's own local DynamoDB
+  dynamodb:
+    image: amazon/dynamodb-local:latest
+    command: ["-jar", "DynamoDBLocal.jar", "-inMemory", "-sharedDb"]
+    ports: ["18000:8000"]

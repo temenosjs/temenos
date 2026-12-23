@@ -389,6 +389,53 @@ createApp().use(typeorm(db, { outbox: 'outbox_events' })).use(loanRoutes)
   `tsconfig.json`; see [the plugin's page](/reference/plugins/typeorm).
 - **Outbox, files and [audit log](./audit-log.md#other-databases):** the same tables as with Kysely above.
 
+## MikroORM
+
+`@temenosjs/mikro-orm` connects a [MikroORM](https://mikro-orm.io) 7 instance to the app. It covers the database
+contract only, like the TypeORM plugin, on Postgres for now. You write entities and `orm.em` calls, and routes with
+`routes()`.
+
+```bash
+tmn add mikro-orm --yes     # on an app created with --database none
+```
+
+```ts
+// src/app.ts
+createApp().use(mikroOrm(orm, { outbox: 'outbox_events' })).use(loanRoutes)
+```
+
+- **`orm.em` is the entity manager of the current request or job,** and inside `transaction()` the transaction's.
+  Import `orm` anywhere; do not fork a manager or pass one along. Two requests never share entities.
+- **`flush()` writes what you created and changed.** Outside `transaction()` call it yourself, or the change is lost
+  without an error. At the end of `transaction()` it happens by itself, but an id that the database gives is only
+  there after a flush, so flush before you emit an event with it.
+- **MikroORM's own `orm.em.transactional()`** inside `transaction()` is a savepoint of it.
+- **Migrations are MikroORM's:** `bun --bun mikro-orm migration:create` and `migration:up`.
+- **Outbox, files and [audit log](./audit-log.md#other-databases):** the same tables as with Kysely above.
+
+## Sequelize
+
+`@temenosjs/sequelize` connects a [Sequelize](https://sequelize.org) 6 instance to the app. It covers the database
+contract only, like the TypeORM plugin, on Postgres for now.
+
+```bash
+tmn add sequelize --yes     # on an app created with --database none
+```
+
+```ts
+// src/app.ts
+createApp().use(sequelize(db, { outbox: 'outbox_events' })).use(loanRoutes)
+```
+
+- **Everything joins `transaction()` by itself:** models, associations, `findOrCreate()`, `bulkCreate()`, hooks and
+  `db.query()`. Pass no `{ transaction }` along; `transaction: null` keeps one query outside.
+- **Sequelize's own `db.transaction()`** inside `transaction()` is a savepoint of it. On its own it works as in plain
+  Sequelize, where only queries you hand its argument take part, so use `transaction()`.
+- **A value the model refuses** (`allowNull`, `validate`) is `400` with the field's name.
+- **Migrations** are files in `src/database/migrations`, run by `bun src/database/migrate.ts up` (made by
+  `tmn add sequelize`, with Sequelize's own Umzug).
+- **Outbox, files and [audit log](./audit-log.md#other-databases):** the same tables as with Kysely above.
+
 ## MongoDB
 
 `@temenosjs/mongodb` connects a [MongoDB](https://www.mongodb.com) `Db` to the app. It covers the database
@@ -457,6 +504,40 @@ createApp().use(mongoose(db, { outbox: 'outbox_events' })).use(loanRoutes)
 - **As with [MongoDB](#mongodb):** transactions need a replica set, there are no savepoints, the outbox, files and
   audit log are collections, and the cron lock is a document in `temenos_locks`.
 - **An app with `mongoose.model()`** passes the default connection: `export const db = mongoose.connection`.
+
+## DynamoDB
+
+`@temenosjs/dynamodb` connects an Amazon DynamoDB document client to the app. You send the AWS SDK's commands with
+`db.send()`, and routes are `routes()` as always.
+
+```bash
+tmn add dynamodb --yes     # on an app created with --database none
+bun src/database/tables.ts # makes the tables on DynamoDB Local
+```
+
+```ts
+// src/app.ts
+createApp().use(dynamodb(db, { table: 'temenos' })).use(loanRoutes)
+```
+
+The table `temenos` is the plugin's own: events, files, the [audit log](./audit-log.md#other-databases) and cron locks
+live in it. `temenosTable('temenos')` describes it.
+
+DynamoDB has no transaction that stays open, so this one differs most:
+
+- **The writes inside `transaction()` are sent together at its end,** all or none. Reads inside it do not see them
+  yet. Read first, and put what you relied on in a `ConditionExpression`.
+- **A condition that is not met fails `transaction()` itself,** not the `db.send()` it belongs to. Catch it there with
+  `conditionFailed(error)`.
+- **Limits:** at most 100 writes in one transaction, each on another item, with events and audit entries counted.
+  `ReturnValues` does not work inside.
+- **Errors:** `attribute_not_exists` on a `PutCommand` is `409 DUPLICATE`, and `attribute_exists` in a `ConditionCheck`
+  is `409 REFERENCE_ERROR`.
+- **Tests:** `testApp(app, { database: 'rollback' })` cannot work here and says so. Use DynamoDB Local and ids of each
+  test's own.
+- **Not there:** `resource()`, `paginate()`, migrations, and stores for sagas, notifications and a broker's inbox.
+
+The [plugin's page](/reference/plugins/dynamodb) has a full example.
 
 ## Test it against Postgres
 

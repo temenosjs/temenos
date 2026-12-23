@@ -32,7 +32,17 @@ export function toggle(
   return next.filter((n) => (find(n).needs ?? []).every((need) => met(n, need, next)))
 }
 
-const DATABASES = ['drizzle', 'prisma', 'kysely', 'typeorm', 'mongodb', 'mongoose']
+const DATABASES = [
+  'drizzle',
+  'prisma',
+  'kysely',
+  'typeorm',
+  'mikro-orm',
+  'sequelize',
+  'mongodb',
+  'mongoose',
+  'dynamodb',
+]
 
 /** The database is what the others build on, so it goes first; the rest keep the order picked. */
 export function commands(chosen: readonly string[]): string[] {

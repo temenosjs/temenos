@@ -359,7 +359,7 @@ Thrown errors are **not** discovered by scanning code. Modules list them once.
 ## 11. Data
 
 Database plugin contract (`Database`): client, `transaction`, `ping`, error classifier, migrate.
-Providers: **Drizzle** (`@temenosjs/drizzle`; Postgres, with MySQL and SQLite/Turso via `/mysql`, `/sqlite`; any Drizzle Postgres client, so Neon, Supabase and PlanetScale's Postgres work), **Prisma** (`@temenosjs/prisma`), **Kysely** (`@temenosjs/kysely`), **TypeORM** (`@temenosjs/typeorm`, Postgres), **MongoDB** (`@temenosjs/mongodb`, contract only: no `resource()`, migrations or foreign-key errors) and **Mongoose** (`@temenosjs/mongoose`, the same) (ADR-078, ADR-079, ADR-182). Features that need Postgres degrade with a plain message in `tmn doctor`.
+Providers: **Drizzle** (`@temenosjs/drizzle`; Postgres, with MySQL and SQLite/Turso via `/mysql`, `/sqlite`; any Drizzle Postgres client, so Neon, Supabase and PlanetScale's Postgres work), **Prisma** (`@temenosjs/prisma`), **Kysely** (`@temenosjs/kysely`), **TypeORM** (`@temenosjs/typeorm`, Postgres), **MikroORM** (`@temenosjs/mikro-orm`, Postgres), **Sequelize** (`@temenosjs/sequelize`, Postgres), **MongoDB** (`@temenosjs/mongodb`, contract only: no `resource()`, migrations or foreign-key errors), **Mongoose** (`@temenosjs/mongoose`, the same) and **DynamoDB** (`@temenosjs/dynamodb`; writes collected and sent at the end of `transaction()`, no rollback tests) (ADR-078, ADR-079, ADR-182, ADR-183). Features that need Postgres degrade with a plain message in `tmn doctor`.
 
 ```ts
 // src/database/db.ts
