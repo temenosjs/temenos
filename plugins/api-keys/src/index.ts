@@ -223,7 +223,9 @@ export function apiKeys<Data = unknown>(options: ApiKeysOptions<Data>) {
           }
           const user = { ...record.user }
           Object.defineProperty(user, KEY, { value: Object.freeze(info), enumerable: false })
-          return { user, tenant: info.tenant }
+          // a socket or stream opened with the key is closed when the key expires
+          const ends = record.expiresAt == null ? Number.NaN : new Date(record.expiresAt).getTime()
+          return { user, tenant: info.tenant, ...(Number.isFinite(ends) && { expiresAt: ends }) }
         },
         cookieBased: false,
       }),

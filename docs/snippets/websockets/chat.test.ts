@@ -38,3 +38,15 @@ it('typing goes to the others; presence and online() say who is there', async ()
   expect(await asha.next('presence')).toEqual({ room: '7', userId: 'ravi', online: false })
 })
 // #endregion test
+
+it('someone who is not in the club is not let into its room', async () => {
+  const asha = await t.socket('/clubs/7/live', { user: 'asha' })
+  const mei = await t.socket('/clubs/7/live', { user: 'mei' })
+  mei.send({ type: 'say', text: 'hello?' })
+  asha.send({ type: 'say', text: 'Chapter 3 tonight?' })
+  expect(await asha.next('club-message')).toMatchObject({ from: 'asha' })
+  for (let waited = 0; !mei.closed && waited < 2000; waited += 10) await Bun.sleep(10)
+  expect(mei.closed).toMatchObject({ code: 1008 })
+  expect(mei.frames.filter((frame) => JSON.stringify(frame).includes('Chapter'))).toEqual([])
+  expect((await t.request('/clubs/7/online', { user: 'mei' })).status).toBe(403)
+})

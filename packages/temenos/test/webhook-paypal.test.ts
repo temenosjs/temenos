@@ -143,4 +143,29 @@ describe('paypal', () => {
     expect((await send(app, headers)).status).toBe(201)
     expect(await send(app, headers)).toEqual({ status: 401, code: 'WEBHOOK_REPLAYED' })
   })
+
+  // keep these two last: they use up what the app asks PayPal for in a minute
+  it('an address PayPal has no certificate at is not asked for again within a minute', async () => {
+    const app = build()
+    const headers = () => signed({ 'paypal-cert-url': `${CERTS}/CERT-unknown-1` })
+    fetched.length = 0
+    for (let i = 0; i < 5; i++) {
+      expect(await send(app, headers())).toEqual({ status: 401, code: 'INVALID_SIGNATURE' })
+    }
+    expect(fetched).toEqual([`${CERTS}/CERT-unknown-1`])
+  })
+
+  it('many addresses without a certificate stop the downloads for a while, not signed deliveries of a known one', async () => {
+    const app = build()
+    fetched.length = 0
+    const answers: number[] = []
+    for (let i = 0; i < 30; i++) {
+      answers.push(
+        (await send(app, signed({ 'paypal-cert-url': `${CERTS}/CERT-made-up-${i}` }))).status,
+      )
+    }
+    expect(fetched.length).toBeLessThanOrEqual(10)
+    expect(answers.slice(-5)).toEqual([500, 500, 500, 500, 500])
+    expect((await send(app, signed())).status).toBe(201)
+  })
 })

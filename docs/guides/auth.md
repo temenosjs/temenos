@@ -32,7 +32,7 @@ runtime surprise.
 
 | Member | Does |
 |---|---|
-| `getSession(request)` | `{ user, session? }` when someone is logged in, `null` otherwise |
+| `getSession(request)` | `{ user, session?, expiresAt? }` when someone is logged in, `null` otherwise. `expiresAt` (a `Date` or milliseconds) is when the login ends, if the provider knows: a WebSocket or stream opened with it is closed then |
 | `roles(user)` | Optional. Only when roles do not live on the user object |
 | `cookieBased` | `true` when the session is a cookie, which turns on the CSRF checks |
 

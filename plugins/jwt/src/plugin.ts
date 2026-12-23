@@ -351,7 +351,14 @@ export function jwt(options: JwtOptions) {
           const claims = found.nested ? copyOf(found.payload) : { ...found.payload }
           try {
             const user = toUser(claims)
-            return user ? { user, session: claims } : null
+            if (!user) return null
+            // a socket or stream opened with the token is closed when the token expires
+            const exp = payload.exp
+            return {
+              user,
+              session: claims,
+              ...(typeof exp === 'number' && { expiresAt: exp * 1000 }),
+            }
           } catch {
             return null
           }

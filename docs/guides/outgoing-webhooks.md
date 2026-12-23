@@ -185,6 +185,17 @@ emits `WebhookEndpointDisabled`. Tell the customer:
 They switch it on again with `PATCH /webhooks/:id` and `{ "enabled": true }`. Events from the time it was off are
 not sent; deliveries that failed before it was switched off can be resent.
 
+Long before that, an endpoint that failed three times in a row is given a pause: nothing is sent to it for 5
+seconds, then one delivery at a time, and each further failure doubles the pause (up to 5 minutes) until one
+succeeds. Its deliveries wait and lose no try. `deliverWebhooks()` sends to paused endpoints too.
+
+### One customer's slow endpoints do not hold up the others
+
+Every owner gets a fair share of the sender: a fifth of `concurrency` (10 of the default 50) is always theirs,
+and an owner uses more only while that many places stay free for the others. So a customer whose endpoints
+never answer delays their own deliveries, not anyone else's. `POST /webhooks/:id/test` takes 10 calls a minute
+per owner and a resend 60; over that the answer is `429`.
+
 ### Change a secret
 
 ```ts include=snippets/outgoing-webhooks/manage.ts#rotate
@@ -195,7 +206,9 @@ not sent; deliveries that failed before it was switched off can be resent.
 A customer chooses the address, and your server calls it. Without a check, they could enter an address that
 only your server can reach, such as a database or your cloud's metadata service. So Temenos JS:
 
-- accepts only `https://` addresses whose every IP is on the public internet
+- accepts only `https://` addresses whose every IP is on the public internet. An address written as an internal
+  IP or `localhost` is refused when it is entered; a host name is checked on each delivery, and the log says
+  the same for a name that does not resolve and a name that resolves inside your network
 - checks again on each delivery, and connects to the exact IP it checked, so a DNS record that changes in
   between does not help
 - never follows a redirect, and never shows in the log which internal address a name had

@@ -510,11 +510,13 @@ describe('WebSocket routes: realtime at scale (ADR-138)', () => {
           async publish(message) {
             for (const h of handlers) h(message)
           },
-          subscribe(_channel, handler) {
-            subscribed++
+          subscribe(channel, handler) {
+            // the channel of the route: an instance also listens once for realtime.disconnect()
+            const counted = channel === loanUpdates.name
+            if (counted) subscribed++
             handlers.add(handler as never)
             return () => {
-              unsubscribed++
+              if (counted) unsubscribed++
               handlers.delete(handler as never)
             }
           },

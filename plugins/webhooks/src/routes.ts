@@ -89,6 +89,17 @@ export function webhookRoutes<const Prefix extends string = '/webhooks'>(
       )
     return { owner }
   }
+  // a test or a resend makes the app call the customer's server: so many a minute per owner
+  const paced = (max: number) => ({
+    rateLimit: {
+      max,
+      per: '1m' as const,
+      by: ({ user, tenant }: { user: { id: string } | null; tenant: string | null }) => {
+        const owner = user && options.owner ? options.owner(user) : tenant
+        return owner ? `webhooks:${owner}` : null
+      },
+    },
+  })
   const access = (options.role === undefined ? {} : { role: options.role }) as { role: never }
   /** The delivery, when it belongs to the endpoint in the path. */
   const deliveryOf = async (params: { id: string; deliveryId: string }, owner: string) => {
@@ -182,6 +193,7 @@ export function webhookRoutes<const Prefix extends string = '/webhooks'>(
     )
     .post('/:id/test', ({ user, params }) => webhookEndpoints.test(params.id, whose(user)), {
       ...access,
+      ...paced(10),
       params: Id,
       response: Delivery,
       detail: { summary: 'Send a webhook.test event' },
@@ -225,6 +237,7 @@ export function webhookRoutes<const Prefix extends string = '/webhooks'>(
       },
       {
         ...access,
+        ...paced(60),
         params: DeliveryId,
         response: Delivery,
         detail: { summary: 'Send a delivery again' },

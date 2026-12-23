@@ -129,18 +129,19 @@ export function createStore(
       }[]
       return { rows, total: Number(counted?.total ?? 0) }
     },
-    async dueDeliveries({ now, limit, exceptEndpoints }) {
+    async dueDeliveries({ now, limit, exceptEndpoints, exceptOwners = [] }) {
       return (await client
-        .select({ id: d.id, endpointId: d.endpointId })
+        .select({ id: d.id, endpointId: d.endpointId, owner: d.owner })
         .from(d)
         .where(
           and(
             isDue(now),
             exceptEndpoints.length > 0 ? notInArray(d.endpointId, [...exceptEndpoints]) : undefined,
+            exceptOwners.length > 0 ? notInArray(d.owner, [...exceptOwners]) : undefined,
           ),
         )
         .orderBy(asc(d.nextAttemptAt))
-        .limit(limit)) as { id: string; endpointId: string }[]
+        .limit(limit)) as { id: string; endpointId: string; owner: string }[]
     },
     async claimDeliveries({ ids, lockedBy, now, until }) {
       if (ids.length === 0) return []
