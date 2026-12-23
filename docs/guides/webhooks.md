@@ -19,8 +19,8 @@ is not usable in the handler (a `public: true` module, as above, makes that expl
 | Provider | Header | Signs | Fresh for |
 |---|---|---|---|
 | `'stripe'` | `Stripe-Signature` | timestamp + body | 5 minutes |
-| `'github'` | `X-Hub-Signature-256` | body | repeat of `X-GitHub-Delivery` refused for 24 h |
-| `'razorpay'` | `X-Razorpay-Signature` | body | repeat of `X-Razorpay-Event-Id` refused for 24 h |
+| `'github'` | `X-Hub-Signature-256` | body | the same signed body again refused for 24 h |
+| `'razorpay'` | `X-Razorpay-Signature` | body | the same signed body again refused for 24 h |
 | `'paypal'` | `PayPal-Transmission-Sig` | id + time + webhook id + body | repeat of the transmission refused for 24 h |
 | `'paddle'` | `Paddle-Signature` | timestamp + body | 5 minutes |
 | `'paystack'` | `Paystack-Signature` | timestamp + body | 5 minutes |

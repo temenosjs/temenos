@@ -12,7 +12,7 @@ export const app = createApp({
 
 // #region heap
 export const debuggable = createApp({
-  ops: { heap: { token: 'another-long-random-token' } }, // or `heap: true` with HEAP_TOKEN set
+  ops: { heap: { token: 'another-long-random-token-of-32-chars' } }, // or `heap: true` with HEAP_TOKEN set
 })
 // #endregion heap
 

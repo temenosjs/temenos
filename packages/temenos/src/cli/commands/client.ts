@@ -172,6 +172,7 @@ async function setUp(ctx: CommandContext, folder: string) {
     ...(missing.length > 0 ? [`cd ${folder}`, installCommand(dir)] : []),
     'in production, set API_URL on the server that runs the site   # such as http://api:3000',
     "and TRUST_PROXY=1 on the API   # rate limits then count each visitor, not the site's server",
+    'and TRUST_PROXY=1 on the site when a CDN or load balancer is in front of it   # it then tells the API who the visitor is',
   ]
   ctx.print(
     `\n${success(`${kit.label}: ${rel(dir)} is connected to the API.`)}\n\n${steps('Next:', nextSteps)}`,

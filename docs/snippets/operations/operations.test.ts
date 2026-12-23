@@ -14,7 +14,9 @@ it('the operations guide behaves as written', async () => {
   expect(await ok.text()).toContain('http_requests_in_flight')
 
   expect((await get(debuggable, '/heap')).status).toBe(401)
-  const heap = await get(debuggable, '/heap', { authorization: 'Bearer another-long-random-token' })
+  const heap = await get(debuggable, '/heap', {
+    authorization: 'Bearer another-long-random-token-of-32-chars',
+  })
   expect(await heap.json()).toMatchObject({ types: expect.any(Array), objects: expect.any(Number) })
 
   const withLedger = createApp().use(ledger())

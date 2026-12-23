@@ -129,6 +129,8 @@ front:
 
 Counting from the right is deliberate: anything left of it was supplied by the client.
 
+An IPv6 address is counted by its first 64 bits (its `/64`): one connection is given that whole block, so counted address by address a single client would never reach a limit. `currentRequest().ip` and the logs still show the full address.
+
 When `createApp` does not set it, the `TRUST_PROXY` environment variable does (`true`, `false` or a
 number), so the deployment can decide. `tmn gen infra --target k8s` and `--target helm` set
 `TRUST_PROXY=1` on the service behind the ingress.

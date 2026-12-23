@@ -314,10 +314,14 @@ describe('time and replay windows', () => {
     expect((await send(app, signed)).status).toBe(201) // the window was shortened to 50ms
   })
 
-  it('github: two different deliveries of the same body are both fine', async () => {
-    const app = build(verifyWebhook('github', SECRET))
-    expect((await send(app, sign.github(BODY))).status).toBe(201)
-    expect((await send(app, sign.github(BODY))).status).toBe(201)
+  it('github, razorpay: a copy under another delivery id is still a repeat (the id is not signed)', async () => {
+    for (const provider of ['github', 'razorpay'] as const) {
+      const app = build(verifyWebhook(provider, SECRET))
+      expect((await send(app, sign[provider](BODY))).status).toBe(201)
+      expect(await code(await send(app, sign[provider](BODY)))).toBe('WEBHOOK_REPLAYED')
+      const other = JSON.stringify({ type: 'loan.returned', id: 2 })
+      expect((await send(app, sign[provider](other))).status).toBe(201)
+    }
   })
 })
 

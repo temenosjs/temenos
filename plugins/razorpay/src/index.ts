@@ -179,7 +179,7 @@ export function razorpay(options: RazorpayOptions = {}) {
       routes(prefix, { tag: 'Payments' }).post(
         '/webhook',
         async ({ body }) => {
-          // a repeated delivery (same x-razorpay-event-id) is refused by verifyWebhook before this runs
+          // a repeated delivery (the same signed body) is refused by verifyWebhook before this runs
           await handle(body as RazorpayEvent)
           return { received: true }
         },

@@ -6,13 +6,55 @@ export const PASSED_ON = [
   'authorization',
   'accept-language',
   'user-agent',
-  'x-forwarded-for',
   'x-request-id',
   'traceparent',
   'tracestate',
 ] as const
 
 const DEV_URL = 'http://localhost:3000'
+
+/** Headers that say where a request came from. A visitor can write them, so they are never passed on as sent. */
+export const ADDRESS_HEADERS = ['x-forwarded-for', 'x-real-ip', 'forwarded'] as const
+
+/** An IPv4 or IPv6 address, loosely: enough to keep anything else out of a header. */
+const ADDRESS = /^[0-9a-fA-F:.]{2,45}$/
+
+/**
+ * How many proxies in front of the site are trusted to write `X-Forwarded-For`: the option, else the
+ * `TRUST_PROXY` environment variable of the site's server (`true`, `false` or a number), else none.
+ */
+export function trustedProxies(option: boolean | number | undefined, caller: string): number {
+  const raw = option ?? environment().TRUST_PROXY
+  if (raw === undefined || raw === '' || raw === false || raw === 'false') return 0
+  if (raw === true || raw === 'true') return 1
+  const count = Number(raw)
+  if (!Number.isInteger(count) || count < 0) {
+    throw new Error(
+      `${caller}: trustProxy (or TRUST_PROXY) must be true, false or the number of proxies in front of the site, not '${String(raw)}'.`,
+    )
+  }
+  return count
+}
+
+/**
+ * The visitor's address, read from `X-Forwarded-For` as the trusted proxies wrote it: with one proxy
+ * the last entry, with two the one before it. `undefined` when no proxy is trusted, since the header
+ * is then the visitor's own word, or when what is there is not an address.
+ */
+export function visitorAddress(
+  forwarded: string | null | undefined,
+  proxies: number,
+): string | undefined {
+  if (proxies <= 0 || !forwarded) return undefined
+  const hops = forwarded.split(',').map((hop) => hop.trim())
+  return cleanAddress(hops[hops.length - proxies])
+}
+
+/** `address` when it is one, else `undefined`. */
+export function cleanAddress(address: string | null | undefined): string | undefined {
+  const text = address?.trim()
+  return text && ADDRESS.test(text) ? text : undefined
+}
 
 /** The environment, also where there is no `process` (a browser, some edge runtimes). */
 function environment(): Record<string, string | undefined> {

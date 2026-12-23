@@ -151,8 +151,9 @@ describe.skipIf(!reachable)('@temenosjs/redis against a real Redis', () => {
 
   it('catches a webhook replayed to the other instance', async () => {
     const SECRET = 'whsec_redis_test'
-    const body = '{"type":"loan.returned"}'
     const id = `d-${Math.random().toString(36).slice(2)}`
+    // a delivery is remembered by its signature, so each run needs a body of its own
+    const body = JSON.stringify({ type: `loan.returned.${id}` })
     const headers = {
       'x-hub-signature-256': `sha256=${createHmac('sha256', SECRET).update(body).digest('hex')}`,
       'x-github-delivery': id,

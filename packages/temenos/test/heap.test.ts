@@ -4,7 +4,7 @@ import { readdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { createApp, type OperationsOptions } from '../src'
 
-const token = 'a-long-heap-token'
+const token = 'a-long-heap-token-of-32-characters'
 const make = (heap: OperationsOptions['heap']) =>
   createApp({ logger: { level: 'silent' }, ops: { heap: heap as never } })
 const get = (app: ReturnType<typeof make>, path: string, given?: string) =>
@@ -25,8 +25,8 @@ describe('ops.heap', () => {
 
   it('refuses to start without a token, and takes HEAP_TOKEN', async () => {
     expect(() => make(true)).toThrow('HEAP_TOKEN')
-    process.env.HEAP_TOKEN = 'short'
-    expect(() => make(true)).toThrow('at least 8')
+    process.env.HEAP_TOKEN = 'a-long-heap-token'
+    expect(() => make(true)).toThrow('at least 32')
     process.env.HEAP_TOKEN = token
     expect((await get(make(true), '/heap', token)).status).toBe(200)
   })

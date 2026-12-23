@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { createApp, routes } from '../src'
 import { setAuthProvider } from '../src/auth/provider'
+import { addressBucket } from '../src/elysia/rate-limit'
 import { TemenosConfigError } from '../src/errors/config-error'
 
 // biome-ignore lint/suspicious/noExplicitAny: tests read arbitrary JSON bodies
@@ -218,5 +219,32 @@ describe('apps are separate', () => {
     expect((await get(a, '/loans/')).status).toBe(200)
     expect((await get(a, '/loans/')).status).toBe(429)
     expect((await get(b, '/loans/')).status).toBe(200)
+  })
+})
+
+describe('IPv6 addresses', () => {
+  it('are counted by their /64: one connection cannot rotate through its own addresses', async () => {
+    const app = build({ trustProxy: true })
+    const get = (address: string) =>
+      app.handle(new Request('http://localhost/loans', { headers: ip(address) }))
+    for (const end of ['1', '2', 'aaaa:bbbb:cccc:dddd']) {
+      expect((await get(`2001:db8:12:34::${end}`)).status).toBe(200)
+    }
+    expect((await get('2001:db8:12:34:9:9:9:9')).status).toBe(429)
+    // the next /64 is someone else
+    expect((await get('2001:db8:12:35::1')).status).toBe(200)
+  })
+
+  it('name a bucket: IPv4 as it is, IPv4 written as IPv6 too, anything else untouched', () => {
+    expect(addressBucket('203.0.113.7')).toBe('203.0.113.7')
+    expect(addressBucket('2001:DB8:0012:34:a:b:c:d')).toBe('2001:db8:12:34::/64')
+    expect(addressBucket('2001:db8::1')).toBe('2001:db8:0:0::/64')
+    expect(addressBucket('::1')).toBe('0:0:0:0::/64')
+    expect(addressBucket('fe80::1%eth0')).toBe('fe80:0:0:0::/64')
+    expect(addressBucket('::ffff:203.0.113.7')).toBe('203.0.113.7')
+    expect(addressBucket('::ffff:cb00:7107')).toBe('203.0.113.7')
+    expect(addressBucket('unknown')).toBe('unknown')
+    expect(addressBucket('1:2:3')).toBe('1:2:3')
+    expect(addressBucket('a::b::c')).toBe('a::b::c')
   })
 })

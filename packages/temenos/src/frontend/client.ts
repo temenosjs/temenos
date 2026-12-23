@@ -1,6 +1,6 @@
 import { type Treaty, treaty } from '@elysiajs/eden'
 import type { Elysia } from 'elysia'
-import { apiAddress, basePath, PASSED_ON } from './server'
+import { apiAddress, basePath, PASSED_ON, trustedProxies, visitorAddress } from './server'
 
 /** The type `tmn client` writes: every route of the API, as it looks from a browser. */
 export interface ApiTypes {
@@ -41,8 +41,8 @@ export type ExtraHeaders = Headers | Record<string, string> | [string, string][]
 export interface ApiClientOptions {
   /**
    * The page's own request, or its headers, while the server renders: the call is then made as the
-   * person who opened the page (their cookie, `Authorization`, language, address and trace are sent
-   * on, nothing else). Not used in the browser. A function is asked on every call, so one client
+   * person who opened the page (their cookie, `Authorization`, language and trace are sent on, and
+   * their address when `trustProxy` says where it comes from; nothing else). Not used in the browser. A function is asked on every call, so one client
    * can serve all requests in a kit that knows the current one.
    */
   request?: RequestLike | (() => RequestLike | Promise<RequestLike>)
@@ -57,6 +57,13 @@ export interface ApiClientOptions {
   url?: string
   /** The address used while `API_URL` is not set, except in production. Default `http://localhost:3000`. */
   devUrl?: string
+  /**
+   * How many proxies stand in front of the site and write `X-Forwarded-For`, as for `apiProxy()`:
+   * while the server renders, the visitor's address is read from that header of the page's request
+   * and sent to the API. Default: the `TRUST_PROXY` environment variable of the site's server, else
+   * `false`: the header is the visitor's own word and is not sent on.
+   */
+  trustProxy?: boolean | number
   /** The `fetch` to use, such as the one a kit gives its loaders. Default: the global one. */
   fetch?: typeof fetch
 }
@@ -67,7 +74,7 @@ const PLACEHOLDER = 'http://api.temenos'
 const inBrowser = () => 'window' in globalThis
 
 /** The headers of the page's request that go on to the API. */
-function pageHeaders(source: RequestLike): Headers {
+function pageHeaders(source: RequestLike, proxies: () => number): Headers {
   const out = new Headers()
   if (!source) return out
   // by shape: a kit's request may be of another class than the global one
@@ -89,6 +96,10 @@ function pageHeaders(source: RequestLike): Headers {
     const value = read(name)
     if (value) out.set(name, value)
   }
+  // the visitor's address, only as a trusted proxy wrote it: the header as sent is the visitor's word
+  const forwarded = read('x-forwarded-for')
+  const address = forwarded ? visitorAddress(forwarded, proxies()) : undefined
+  if (address) out.set('x-forwarded-for', address)
   return out
 }
 
@@ -132,7 +143,7 @@ export function apiClient<Api extends ApiTypes>(options: ApiClientOptions = {}):
       })
     }
     const page = typeof options.request === 'function' ? await options.request() : options.request
-    const headers = pageHeaders(page)
+    const headers = pageHeaders(page, () => trustedProxies(options.trustProxy, 'apiClient()'))
     for (const more of [new Headers(own), new Headers(init.headers)]) {
       more.forEach((value, name) => {
         headers.set(name, value)

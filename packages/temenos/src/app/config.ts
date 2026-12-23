@@ -231,7 +231,7 @@ export interface OperationsOptions {
    * What fills the memory, to find a leak: `GET /heap` counts the live objects by type, and
    * `GET /heap/snapshot` downloads a heap snapshot for Chrome's DevTools, which stops the app for
    * seconds and holds everything in memory, secrets and personal data included. Off by default. It
-   * always needs a token: `token`, or the `HEAP_TOKEN` environment variable.
+   * always needs a token of at least 32 characters: `token`, or the `HEAP_TOKEN` environment variable.
    */
   heap?: boolean | OpsRouteOptions
 }
@@ -704,6 +704,9 @@ const OPS_TOKENS: Record<string, string | undefined> = {
   heap: 'HEAP_TOKEN',
 }
 
+/** Long enough that guessing is hopeless without a limit on tries. */
+const HEAP_TOKEN_LENGTH = 32
+
 function resolveOps(options: OperationsOptions | undefined): AppConfig['ops'] {
   const one = (
     name: 'health' | 'ready' | 'metrics' | 'heap',
@@ -732,9 +735,9 @@ function resolveOps(options: OperationsOptions | undefined): AppConfig['ops'] {
     return { path, token }
   }
   const heap = one('heap', options?.heap, false)
-  if (heap && (heap.token === undefined || heap.token.length < 8)) {
+  if (heap && (heap.token === undefined || heap.token.length < HEAP_TOKEN_LENGTH)) {
     throw new TemenosConfigError(
-      'createApp({ ops: { heap } }): a heap snapshot holds everything in memory, so it needs a token of at least 8 characters. Set HEAP_TOKEN (openssl rand -hex 32) or ops: { heap: { token } }.',
+      `createApp({ ops: { heap } }): a heap snapshot holds everything in memory, and the route is outside the rate limit, so it needs a token of at least ${HEAP_TOKEN_LENGTH} characters. Set HEAP_TOKEN (openssl rand -hex 32) or ops: { heap: { token } }.`,
     )
   }
   const resolved = {

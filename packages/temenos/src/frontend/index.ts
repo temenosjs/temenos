@@ -15,4 +15,4 @@ export {
   type RequestLike,
 } from './client'
 export { type ApiAnswer, ApiError, isApiError, unwrap } from './error'
-export { type ApiProxyOptions, apiProxy } from './proxy'
+export { type ApiProxyOptions, type ApiProxyRequest, apiProxy } from './proxy'

@@ -188,6 +188,48 @@ export function clientAddress(
   return server?.requestIP?.(request)?.address ?? 'unknown'
 }
 
+/**
+ * The name an address is counted under. An IPv4 address is itself. An IPv6 address is its first 64
+ * bits: a connection is given at least that many addresses, so counted one by one a single client
+ * would never reach a limit. An IPv4 address written as IPv6 (`::ffff:203.0.113.7`) is the IPv4 one.
+ */
+export function addressBucket(address: string): string {
+  if (!address.includes(':')) return address
+  let text = (address.split('%')[0] as string).toLowerCase()
+  // an IPv4 address at the end (`::ffff:203.0.113.7`) is two groups
+  const dotted = /^(.*:)(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(text)
+  if (dotted) {
+    const [a, b, c, d] = dotted.slice(2).map(Number) as [number, number, number, number]
+    if (a > 255 || b > 255 || c > 255 || d > 255) return address
+    text = `${dotted[1]}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`
+  }
+  const halves = text.split('::')
+  if (halves.length > 2) return address
+  const left = halves[0] ? halves[0].split(':') : []
+  const right = halves[1] ? halves[1].split(':') : []
+  const fill = halves.length === 2 ? 8 - left.length - right.length : 0
+  if (fill < 0) return address
+  const groups = [...left, ...Array<string>(fill).fill('0'), ...right]
+  if (groups.length !== 8 || groups.some((group) => !/^[0-9a-f]{1,4}$/.test(group))) return address
+  const n = groups.map((group) => Number.parseInt(group, 16)) as [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ]
+  if (n[0] === 0 && n[1] === 0 && n[2] === 0 && n[3] === 0 && n[4] === 0 && n[5] === 0xffff) {
+    return `${n[6] >> 8}.${n[6] & 255}.${n[7] >> 8}.${n[7] & 255}`
+  }
+  return `${n
+    .slice(0, 4)
+    .map((group) => group.toString(16))
+    .join(':')}::/64`
+}
+
 /** What OpenAPI shows of one limit. A function is left out, or shown as `'custom'` for `by`. */
 function summary(options: RateLimitEntry) {
   const by = options.by && { by: typeof options.by === 'function' ? 'custom' : options.by }
@@ -269,7 +311,7 @@ function subjectOf(
     const key = request.apiKey
     return key.id ? `key:${key.prefix}:${key.id}` : `key:${key.prefix}:user:${request.user?.id}`
   }
-  return `ip:${request.ip}`
+  return `ip:${addressBucket(request.ip)}`
 }
 
 /** A whole number from a limit's function, or a `500`: the app's bug, not the client's. */
@@ -446,7 +488,9 @@ export function rateLimiting<const App extends AnyElysia>(app: App, config: AppC
         (limit.by === 'ip' || limit.by === 'user')
       ) {
         const user = limit.by === 'user' ? currentUser() : null
-        const who = user ? `user:${user.id}` : `ip:${clientAddress(request, server, trustProxy)}`
+        const who = user
+          ? `user:${user.id}`
+          : `ip:${addressBucket(clientAddress(request, server, trustProxy))}`
         const hit = memory.hit(only.prefix + who, limit.windowMs, limit.sliding, 1)
         return apply(
           [judge(hit, limit.max, limit.windowMs, limit.sliding, limit.by)],
