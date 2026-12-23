@@ -84,7 +84,7 @@ To switch off a flag whose default is `true`, set its rollout to 0% and leave it
 | `projectToken` | `POSTHOG_PROJECT_TOKEN` | The project's token |
 | `host` | `POSTHOG_HOST` | The address of PostHog |
 | `tenantGroup` | `'tenant'` | The group type a tenant is, such as the `'company'` you already use |
-| `refreshSeconds` | `30` | How soon a change in PostHog reaches the app |
+| `refreshSeconds` | `30` | How soon a change in PostHog reaches the app. With `POSTHOG_SECRET_KEY`, at least 5: newer versions of `posthog-node` do not ask more often |
 | `sendEvents` | `true` | Reports who got which value, which experiments need |
 | `startTimeoutSeconds` | `5` | How long the start may wait for PostHog |
 
