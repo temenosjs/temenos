@@ -209,16 +209,7 @@ describe('tmn add', () => {
 
 describe('tmn remove', () => {
   // the databases write the database client, which remove keeps (it may be edited) with what it imports
-  const removable = PLUGINS.filter(
-    (p) =>
-      !p.needs &&
-      p.name !== 'drizzle' &&
-      p.name !== 'prisma' &&
-      p.name !== 'kysely' &&
-      p.name !== 'mongodb' &&
-      p.name !== 'mongoose' &&
-      p.name !== 'typeorm',
-  ).map((p) => p.name)
+  const removable = PLUGINS.filter((p) => !p.needs && p.provides !== 'Database').map((p) => p.name)
 
   it.each(removable)(
     '%s: add then remove gives back the same package.json, app.ts, env.ts and .env.example',

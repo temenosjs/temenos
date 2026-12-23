@@ -97,11 +97,12 @@ that should stay on record even though its transaction rolls back.
 
 ## Other databases {#other-databases}
 
-`audit.record()`, `audit.list()` and `audit.deleteBefore()` work the same with Prisma, Kysely, TypeORM, MongoDB
-and Mongoose. `resource()` and the
+`audit.record()`, `audit.list()` and `audit.deleteBefore()` work the same with Prisma, Kysely, TypeORM, MikroORM, Sequelize,
+MongoDB, Mongoose and DynamoDB. `resource()` and the
 `*Audited()` functions are Drizzle's, so here you record each change yourself.
 
-**1. Add the table.** MongoDB and Mongoose need nothing: the collection and its indexes are created at start.
+**1. Add the table.** MongoDB and Mongoose need nothing: the collection and its indexes are created at start. DynamoDB keeps it in
+the plugin's own table.
 
 With Prisma, in `prisma/schema.prisma`, then `tmn db generate` and `tmn db migrate`:
 
@@ -128,7 +129,7 @@ model AuditLog {
 }
 ```
 
-With Kysely or TypeORM, in a migration:
+With Kysely, TypeORM, MikroORM or Sequelize, in a migration:
 
 ```sql
 create table audit_log (
@@ -148,8 +149,11 @@ create index on audit_log (created_at);
 createApp().use(prisma(db, { audit: 'audit_log' }))
 createApp().use(kysely(db, { audit: 'audit_log' }))
 createApp().use(typeorm(db, { audit: 'audit_log' }))
+createApp().use(mikroOrm(orm, { audit: 'audit_log' }))
+createApp().use(sequelize(db, { audit: 'audit_log' }))
 createApp().use(mongodb(db, { audit: 'audit_log' }))
 createApp().use(mongoose(db, { audit: 'audit_log' }))
+createApp().use(dynamodb(db, { table: 'temenos' }))
 ```
 
 **3. Record the change** in the transaction that makes it. With Prisma:
@@ -163,8 +167,10 @@ await transaction(async () => {
 ```
 
 If two people can edit the same row at once, lock it while you read `before`, or the old value may be one that
-somebody else has just replaced: `.forUpdate()` in Kysely, `lock: { mode: 'pessimistic_write' }` in TypeORM, and in Prisma `select … for update` with
-`db.$queryRaw`. In MongoDB, with or without Mongoose, the second transaction fails with a write conflict instead.
+somebody else has just replaced: `.forUpdate()` in Kysely, `lock: { mode: 'pessimistic_write' }` in TypeORM,
+`lockMode: LockMode.PESSIMISTIC_WRITE` in MikroORM, `lock: true` in Sequelize, and in Prisma `select … for update` with
+`db.$queryRaw`. In MongoDB, with or without Mongoose, the second transaction fails with a write conflict instead. In
+DynamoDB, put the old value in the write's condition.
 
 ## The user dashboard
 

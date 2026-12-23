@@ -115,7 +115,7 @@ export const SYNONYMS: Record<string, string[]> = {
   test: ['testing'],
   tests: ['testing'],
   mock: ['testing', 'fake'],
-  orm: ['database', 'drizzle', 'typeorm', 'prisma'],
+  orm: ['database', 'drizzle', 'typeorm', 'mikro-orm', 'sequelize', 'prisma'],
   sql: ['database'],
   postgres: ['database'],
   migration: ['database', 'migrate'],

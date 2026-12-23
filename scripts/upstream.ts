@@ -39,6 +39,8 @@ const TOGETHER: [string, RegExp][] = [
   ['drizzle-orm', /^drizzle-(orm|kit|typebox)$/],
   ['bullmq', /^(bullmq|ioredis)$/],
   ['react', /^react(-dom)?$/],
+  ['@mikro-orm/postgresql', /^@mikro-orm\//],
+  ['@aws-sdk/client-dynamodb', /^@aws-sdk\/(client|lib)-dynamodb$/],
 ]
 
 /**

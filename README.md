@@ -111,7 +111,7 @@ one contract, so you can swap it for another provider of the same contract.
 
 | Contract | Plugins |
 |---|---|
-| Data | `@temenosjs/drizzle`, `@temenosjs/prisma`, `@temenosjs/kysely`, `@temenosjs/typeorm`, `@temenosjs/mongodb`, `@temenosjs/mongoose` |
+| Data | `@temenosjs/drizzle`, `@temenosjs/prisma`, `@temenosjs/kysely`, `@temenosjs/typeorm`, `@temenosjs/mikro-orm`, `@temenosjs/sequelize`, `@temenosjs/mongodb`, `@temenosjs/mongoose`, `@temenosjs/dynamodb` |
 | Auth | `@temenosjs/better-auth`, `@temenosjs/api-keys`, `@temenosjs/oauth`, `@temenosjs/jwt` |
 | Queue | `@temenosjs/pg-boss`, `@temenosjs/bullmq`, `@temenosjs/sqs`, `@temenosjs/rabbitmq` |
 | Broker (events between services) | `@temenosjs/nats`, `@temenosjs/broker-postgres` |
