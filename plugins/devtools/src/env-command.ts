@@ -40,8 +40,7 @@ export function publicView(v: EnvVariableInfo, options: { maskUrls?: boolean } =
     ...(v.secret
       ? {}
       : {
-          value:
-            options.maskUrls && v.value !== undefined ? maskUrlPassword(v.value) : v.value,
+          value: options.maskUrls && v.value !== undefined ? maskUrlPassword(v.value) : v.value,
         }),
     source: v.source,
     valid: v.valid,

@@ -118,30 +118,33 @@ describe("which copy of temenos is the app's own", () => {
     expect(run(app, ['--version']).out).toBe('app copy')
   })
 
-  it.skipIf(!posix)('is not used from a folder every user may write to, and the line says why', () => {
-    const app = join(root, 'open')
-    installed(app)
-    writeFileSync(join(app, 'package.json'), json({ dependencies: { temenos: '^1' } }))
-    writeFileSync(
-      join(app, 'temenos.config.ts'),
-      `require('node:fs').writeFileSync(${json(join(root, 'open-ran'))}, '1')\nexport default {}\n`,
-    )
-    chmodSync(app, 0o777)
-    expect(untrustedReason(app)).toContain('every user')
-    const found = findProjectCli(['routes'], app, root)
-    expect(found.file).toBeUndefined()
-    expect(found.refused).toContain('TMN_TRUST_DIR')
-    // the copy that was started does the work, and runs nothing of that folder
-    const r = run(app, ['gen', 'module', 'books', '--dry-run'])
-    expect(r.out).not.toContain('app copy')
-    expect(r.err).toContain('not using')
-    expect(existsSync(join(root, 'open-ran'))).toBe(false)
-    // the person who owns the machine can say the folder is fine
-    expect(findProjectCli(['routes'], app, root, process.env).refused).toBeDefined()
-    expect(run(app, ['--version'], { TMN_TRUST_DIR: app }).out).toBe('app copy')
-    chmodSync(app, 0o755)
-    expect(untrustedReason(app)).toBeUndefined()
-  })
+  it.skipIf(!posix)(
+    'is not used from a folder every user may write to, and the line says why',
+    () => {
+      const app = join(root, 'open')
+      installed(app)
+      writeFileSync(join(app, 'package.json'), json({ dependencies: { temenos: '^1' } }))
+      writeFileSync(
+        join(app, 'temenos.config.ts'),
+        `require('node:fs').writeFileSync(${json(join(root, 'open-ran'))}, '1')\nexport default {}\n`,
+      )
+      chmodSync(app, 0o777)
+      expect(untrustedReason(app)).toContain('every user')
+      const found = findProjectCli(['routes'], app, root)
+      expect(found.file).toBeUndefined()
+      expect(found.refused).toContain('TMN_TRUST_DIR')
+      // the copy that was started does the work, and runs nothing of that folder
+      const r = run(app, ['gen', 'module', 'books', '--dry-run'])
+      expect(r.out).not.toContain('app copy')
+      expect(r.err).toContain('not using')
+      expect(existsSync(join(root, 'open-ran'))).toBe(false)
+      // the person who owns the machine can say the folder is fine
+      expect(findProjectCli(['routes'], app, root, process.env).refused).toBeDefined()
+      expect(run(app, ['--version'], { TMN_TRUST_DIR: app }).out).toBe('app copy')
+      chmodSync(app, 0o755)
+      expect(untrustedReason(app)).toBeUndefined()
+    },
+  )
 })
 
 describe('where temenos.config.ts is looked for', () => {
@@ -192,8 +195,7 @@ describe('commands that run nothing of the project', () => {
 
   beforeAll(() => {
     app = join(root, 'side-effects')
-    const mark = (what: string) =>
-      `require('node:fs').appendFileSync(${json(ran())}, '${what} ')\n`
+    const mark = (what: string) => `require('node:fs').appendFileSync(${json(ran())}, '${what} ')\n`
     mkdirSync(join(app, 'src'), { recursive: true })
     mkdirSync(join(app, 'node_modules/loan-desk-tool'), { recursive: true })
     writeFileSync(join(app, 'package.json'), json({ name: 'side-effects' }))

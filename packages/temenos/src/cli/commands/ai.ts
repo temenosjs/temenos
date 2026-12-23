@@ -3,17 +3,17 @@ import {
   agentsBlock,
   applyBlock,
   applyClaude,
+  assertInProject,
   claudeCopies,
   claudeState,
   detectValues,
-  assertInProject,
   discoverPluginSkills,
   linkClaudeSkills,
   mirrorOf,
   readIfExists,
   saveSkillOwners,
-  skillOnDisk,
   skillFiles,
+  skillOnDisk,
   writeAt,
 } from '../ai-kit'
 import { readLock } from '../codemods'
@@ -63,8 +63,7 @@ async function sync(ctx: Parameters<Command['run']>[0]) {
   // package is asked about whenever installing it would create a file (a change to a file that
   // exists is shown and asked about below, like every change).
   const outside: typeof found.skills = []
-  for (const s of found.skills)
-    if (!s.official && !(await skillOnDisk(root, s))) outside.push(s)
+  for (const s of found.skills) if (!s.official && !(await skillOnDisk(root, s))) outside.push(s)
   if (outside.length > 0 && !ctx.yes) {
     const packages = [...new Set(outside.map((s) => s.package))].join(', ')
     const agreed =

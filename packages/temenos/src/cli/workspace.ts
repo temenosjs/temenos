@@ -4,7 +4,11 @@ import { dirname, resolve } from 'node:path'
 import { parseSync } from 'oxc-parser'
 import { urlVariable } from '../services/names'
 import { defineWorkspace, type Workspace } from '../workspace'
-import { findWorkspaceFile as nearestWorkspaceFile, readWorkspace, WORKSPACE_FILE } from '../workspace/load'
+import {
+  findWorkspaceFile as nearestWorkspaceFile,
+  readWorkspace,
+  WORKSPACE_FILE,
+} from '../workspace/load'
 import { launchEnv, readDotenvFiles } from './dotenv'
 import { CliError } from './errors'
 import { untrustedReason, warnUntrusted } from './trust'

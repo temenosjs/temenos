@@ -40,7 +40,11 @@ const line = (s: SagaRecord) =>
     cell(s.status, 12),
     cell(stepOf(s), 16),
     `${plainLine(String(s.updatedAt))} `,
-    plainLine(String(s.error ?? '').split('\n')[0]?.slice(0, 60) ?? ''),
+    plainLine(
+      String(s.error ?? '')
+        .split('\n')[0]
+        ?.slice(0, 60) ?? '',
+    ),
   ].join(' ')
 
 /** `tmn sagas`: the app's saga runs, from its saga table (ADR-114). */
@@ -103,9 +107,7 @@ export const sagasCommand: Command = {
     if (action === 'show') {
       ctx.print(stored`id        ${saga.id}`)
       ctx.print(stored`saga      ${saga.name}`)
-      ctx.print(
-        stored`status    ${saga.status}` + (saga.error ? stored` (${saga.error})` : ''),
-      )
+      ctx.print(stored`status    ${saga.status}` + (saga.error ? stored` (${saga.error})` : ''))
       ctx.print(stored`started   ${String(saga.createdAt)} by request ${saga.requestId ?? '-'}`)
       if (saga.deadline) ctx.print(stored`deadline  ${String(saga.deadline)}`)
       ctx.print(`input     ${JSON.stringify(saga.input)}`)

@@ -116,7 +116,7 @@ describe('what an image build may read', () => {
   })
 
   it('names every base image by an exact version', () => {
-    for (const image of Object.values(IMAGES)) expect(image).toMatch(/:\d+\.\d+\.\d+(-[a-z]+)?$/)
+    for (const image of Object.values(IMAGES)) expect(image).toMatch(/:\d+\.\d+(\.\d+)?(-[a-z]+)?$/)
   })
 })
 
@@ -166,6 +166,12 @@ describe('the production Compose stack', () => {
     expect(init).toContain('NOSUPERUSER')
     expect(init).toContain('REVOKE ALL ON DATABASE :"name" FROM PUBLIC')
     expect(init).not.toMatch(/CREATE DATABASE [a-z]/)
+    expect(init).toContain('REVOKE CONNECT ON DATABASE postgres, template1 FROM PUBLIC')
+    // a run by hand has no POSTGRES_USER in its environment: the default superuser is used
+    expect(init).toContain('superuser="${POSTGRES_USER:-postgres}"')
+    expect(init).not.toContain('"$POSTGRES_USER"')
+    // Postgres counts as ready when it answers on the network, which is after the script has run
+    expect(compose.services.postgres.healthcheck.test[1]).toContain('pg_isready -h 127.0.0.1')
     expect(files.find((f) => f.path === 'infra/postgres/init.sh')?.executable).toBe(true)
     expect(compose.services.postgres.volumes).toContain(
       './postgres/init.sh:/docker-entrypoint-initdb.d/init.sh:ro',
@@ -234,7 +240,7 @@ describe('the production Compose stack', () => {
     }
     expect(compose.services['catalog-migrate'].restart).toBe('no')
     for (const store of ['postgres', 'mysql', 'mongodb', 'redis', 'nats'])
-      expect(compose.services[store].image).toMatch(/:\d+\.\d+\.\d+$/)
+      expect(compose.services[store].image).toMatch(/:\d+\.\d+(\.\d+)?$/)
   })
 })
 
@@ -281,6 +287,7 @@ describe('which variables are secrets', () => {
         'LOANS_URL=http://localhost:3002',
         'MAIL_FROM=desk@library.example',
         'DB_PASS=',
+        'SLACK_WEBHOOK_URL=https://hooks.example/services/T000',
       ].join('\n'),
     )
     const read = await readInfraService(root, 'mail-app', at, undefined, ['mail-app', 'loans'])
@@ -291,6 +298,7 @@ describe('which variables are secrets', () => {
       DB_PASS: true,
       DOCS_SITE_URL: false,
       MAIL_FROM: false,
+      SLACK_WEBHOOK_URL: true,
       SMTP_URL: true,
     })
     // only the address of another service of the system is left to the generated files

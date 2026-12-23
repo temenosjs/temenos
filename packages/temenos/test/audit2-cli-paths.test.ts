@@ -1,5 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { TOOLS } from '../src/cli/mcp/tools'
@@ -41,7 +49,9 @@ describe('--module names a module of this project', () => {
     it(`gen ${kind[0]} refuses a path and leaves the other project alone`, async () => {
       const r = await tmn(['gen', kind[0], kind[1], '--module', outside, '--json'], { cwd: app })
       expect(r.code).toBe(2)
-      expect((JSON.parse(r.out) as Json).error.message).toContain('--module is the name of a module')
+      expect((JSON.parse(r.out) as Json).error.message).toContain(
+        '--module is the name of a module',
+      )
       expect(readFileSync(join(other, 'src/modules/fines/fines.schema.ts'), 'utf8')).toBe(SCHEMA)
     })
 

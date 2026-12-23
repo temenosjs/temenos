@@ -82,8 +82,7 @@ function check(holder: string, project: string, found: string, own: string): Han
   if (root === own) return {}
   for (const folder of new Set([project, holder, root])) {
     const reason = untrustedReason(folder)
-    if (reason)
-      return { refused: untrustedText("the project's own temenos", folder, reason) }
+    if (reason) return { refused: untrustedText("the project's own temenos", folder, reason) }
   }
   const pkg = readManifest(root)
   const bin = pkg?.bin

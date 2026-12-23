@@ -37,6 +37,9 @@ const SECRET_PARTS = new Set([
   'LICENSE',
 ])
 
+/** A part that ends in one of these with no `_` before it: `PGPASSWORD`, `DBPASSWD`, `AUTHTOKEN`. */
+const JOINED_SECRET = /(PASSWORD|PASSWD|SECRET|TOKEN|APIKEY)$/
+
 /**
  * True when a name says the variable holds a credential (`DB_PASS`, `SIGNING_KEY_1`,
  * `AWS_ACCESS_KEY_ID`, `SLACK_WEBHOOK`): for a variable only `.env.example` tells of (the app could
@@ -50,7 +53,7 @@ export function secretName(name: string): boolean {
     .map((part) => part.replace(/\d+$/, ''))
     .filter(Boolean)
   return (
-    parts.some((part) => SECRET_PARTS.has(part)) ||
+    parts.some((part) => SECRET_PARTS.has(part) || JOINED_SECRET.test(part)) ||
     /(^|_)CONNECTION_STRING($|_)/.test(parts.join('_'))
   )
 }
@@ -68,6 +71,8 @@ const PUBLIC_URL =
  */
 function urlSecret(name: string, example: string | undefined): { secret: boolean; sure: boolean } {
   if (PUBLIC_URL.test(name)) return { secret: false, sure: true }
+  // an address that is itself the credential (SLACK_WEBHOOK_URL), whatever its example shows
+  if (secretName(name)) return { secret: true, sure: true }
   if (example) {
     const plain = /^https?:\/\/[^@/?#\s]+([/?#]\S*)?$/i.test(example) && !example.includes('@')
     return { secret: !plain, sure: true }
@@ -189,12 +194,12 @@ export async function readInfraService(
   }
   for (const [key, value] of example) {
     if (env.has(key) || skip(key)) continue
-    let secret = secretName(key)
-    if (!secret && URL_NAME.test(key)) {
+    let secret: boolean
+    if (URL_NAME.test(key)) {
       const url = urlSecret(key, value)
       secret = url.secret
       if (!url.sure) guessed.push(key)
-    }
+    } else secret = secretName(key)
     env.set(key, { name: key, required: false, secret })
   }
   return {
@@ -363,13 +368,15 @@ function postgresInit(databases: readonly { name: string; password: string }[]):
 # before services had their own roles, run it again (it changes nothing that is right already):
 #   docker compose -f infra/compose.yml --env-file infra/.env exec postgres sh /docker-entrypoint-initdb.d/init.sh
 set -eu
+# the entrypoint names the superuser on the first start; a later run by hand has only the default
+superuser="\${POSTGRES_USER:-postgres}"
 
 own_database() {
   if [ -z "$2" ]; then
     echo "init.sh: the password of the role '$1' is empty: set it in infra/.env" >&2
     exit 1
   fi
-  psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres -v name="$1" -v password="$2" <<'SQL'
+  psql -v ON_ERROR_STOP=1 --username "$superuser" --dbname postgres -v name="$1" -v password="$2" <<'SQL'
 SELECT format('CREATE ROLE %I LOGIN', :'name')
   WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'name') \\gexec
 ALTER ROLE :"name" WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD :'password';
@@ -379,7 +386,7 @@ ALTER DATABASE :"name" OWNER TO :"name";
 REVOKE ALL ON DATABASE :"name" FROM PUBLIC;
 SQL
   # what was made in the database before the service had its own role becomes the role's
-  psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$1" -v name="$1" <<'SQL'
+  psql -v ON_ERROR_STOP=1 --username "$superuser" --dbname "$1" -v name="$1" <<'SQL'
 SELECT set_config('tmn.owner', :'name', false) \\gset
 DO $$
 DECLARE
@@ -408,8 +415,8 @@ SQL
 
 ${databases.map((d) => `own_database ${quote(d.name)} "\${${d.password}:-}"`).join('\n')}
 
-# the maintenance database is for the superuser
-psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres -c 'REVOKE CONNECT ON DATABASE postgres FROM PUBLIC'
+# the maintenance and template databases are for the superuser
+psql -v ON_ERROR_STOP=1 --username "$superuser" --dbname postgres -c 'REVOKE CONNECT ON DATABASE postgres, template1 FROM PUBLIC'
 `
 }
 
@@ -421,6 +428,8 @@ function mysqlInit(databases: readonly { name: string; password: string }[]): st
 # run it again after adding a service:
 #   docker compose -f infra/compose.yml --env-file infra/.env exec mysql sh /docker-entrypoint-initdb.d/init.sh
 set -eu
+# the entrypoint names the superuser on the first start; a later run by hand has only the default
+superuser="\${POSTGRES_USER:-postgres}"
 
 own_database() {
   case "$2" in
@@ -505,9 +514,7 @@ export function composeFiles(workspace: Workspace, services: readonly InfraServi
     'services:',
   ]
   const brokerEnv = nats
-    ? [
-        `      NATS_URL: nats://services:${required('NATS_PASSWORD')}@nats:4222`,
-      ]
+    ? [`      NATS_URL: nats://services:${required('NATS_PASSWORD')}@nats:4222`]
     : [
         `      BROKER_DATABASE_URL: postgres://broker:${required('BROKER_DB_PASSWORD')}@postgres:5432/broker`,
       ]
@@ -629,8 +636,9 @@ export function composeFiles(workspace: Workspace, services: readonly InfraServi
       '      - postgres-data:/var/lib/postgresql/data',
       '      - ./postgres/init.sh:/docker-entrypoint-initdb.d/init.sh:ro',
       '    healthcheck:',
-      // the roles exist once init.sh has run: ready only then
-      `      test: ["CMD-SHELL", "pg_isready -U postgres && psql -U postgres -tAc \\"SELECT 1 FROM pg_roles WHERE rolname = '${postgresDbs.at(-1)?.name ?? 'postgres'}'\\" | grep -q 1"]`,
+      // ready when the server answers on the network (while init.sh runs it listens on its local
+      // socket only) and the roles of init.sh exist
+      `      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres && psql -U postgres -tAc \\"SELECT 1 FROM pg_roles WHERE rolname = '${postgresDbs.at(-1)?.name ?? 'postgres'}'\\" | grep -q 1"]`,
       '      interval: 5s',
       '      timeout: 5s',
       '      retries: 10',
@@ -648,7 +656,7 @@ export function composeFiles(workspace: Workspace, services: readonly InfraServi
       '      - mysql-data:/var/lib/mysql',
       '      - ./mysql/init.sh:/docker-entrypoint-initdb.d/init.sh:ro',
       '    healthcheck:',
-      '      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]',
+      '      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]',
       '      interval: 5s',
       '      timeout: 5s',
       '      retries: 20',
@@ -715,7 +723,11 @@ export function composeFiles(workspace: Workspace, services: readonly InfraServi
     ...imageFiles(services.map((s) => s.path)),
   ]
   if (postgres)
-    files.push({ path: 'infra/postgres/init.sh', content: postgresInit(postgresDbs), executable: true })
+    files.push({
+      path: 'infra/postgres/init.sh',
+      content: postgresInit(postgresDbs),
+      executable: true,
+    })
   if (mysql)
     files.push({
       path: 'infra/mysql/init.sh',
@@ -731,9 +743,24 @@ export function composeFiles(workspace: Workspace, services: readonly InfraServi
     'SERVICE_SECRET=',
     '# Passwords are put into addresses (postgres://name:password@...): letters and digits only,',
     '# a different one on every line: openssl rand -hex 24',
-    ...(postgres ? ['# the Postgres superuser: for Postgres itself and for you, no service gets it', 'POSTGRES_PASSWORD='] : []),
-    ...(mysql ? ['# the MySQL root user: for MySQL itself and for you, no service gets it', 'MYSQL_ROOT_PASSWORD='] : []),
-    ...(mongodb ? ['# the MongoDB root user: for MongoDB itself and for you, no service gets it', 'MONGO_ROOT_PASSWORD='] : []),
+    ...(postgres
+      ? [
+          '# the Postgres superuser: for Postgres itself and for you, no service gets it',
+          'POSTGRES_PASSWORD=',
+        ]
+      : []),
+    ...(mysql
+      ? [
+          '# the MySQL root user: for MySQL itself and for you, no service gets it',
+          'MYSQL_ROOT_PASSWORD=',
+        ]
+      : []),
+    ...(mongodb
+      ? [
+          '# the MongoDB root user: for MongoDB itself and for you, no service gets it',
+          'MONGO_ROOT_PASSWORD=',
+        ]
+      : []),
     ...[...postgresDbs, ...sqlServices('mysql'), ...sqlServices('mongodb')].flatMap((d) => [
       `# the database role of ${d.name}: it reaches its own database only`,
       `${d.password}=`,

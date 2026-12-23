@@ -129,7 +129,9 @@ describe('tmn gen infra --target compose', () => {
     const init = await read(system, 'infra/postgres/init.sh')
     expect(init).toContain('own_database "catalog" "${CATALOG_DB_PASSWORD:-}"')
     expect(init).toContain('own_database "broker" "${BROKER_DB_PASSWORD:-}"')
-    expect(catalog.environment.DATABASE_URL).toStartWith('postgres://catalog:${CATALOG_DB_PASSWORD:?')
+    expect(catalog.environment.DATABASE_URL).toStartWith(
+      'postgres://catalog:${CATALOG_DB_PASSWORD:?',
+    )
     const env = await read(system, 'infra/.env.example')
     expect(env).toContain('SERVICE_SECRET=')
     expect(env).toContain('POSTGRES_PASSWORD=')

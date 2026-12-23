@@ -34,11 +34,20 @@ describe('stored text is printed as text', () => {
   })
 
   it('stored`` cleans every value and keeps its own text', () => {
-    expect(stored`id  ${'x\x1b[1A'} from ${'loans\u202e'} (${3})`).toBe('id  x\ufffd[1A from loans\ufffd (3)')
+    expect(stored`id  ${'x\x1b[1A'} from ${'loans\u202e'} (${3})`).toBe(
+      'id  x\ufffd[1A from loans\ufffd (3)',
+    )
   })
 
   it('tmn dlq prints ids, sources and request ids of a message cleaned', async () => {
-    const dir = await scaffold('audit2-dlq', ['--database', 'none', '--auth', 'none', '--queue', 'none'])
+    const dir = await scaffold('audit2-dlq', [
+      '--database',
+      'none',
+      '--auth',
+      'none',
+      '--queue',
+      'none',
+    ])
     await writeFile(
       join(dir, 'src/app.ts'),
       `import { Broker, createApp, definePlugin } from 'temenos'
@@ -77,9 +86,11 @@ export const app = createApp({ service: { name: 'notifications' } }).use(fakeBro
     expect(list.code).toBe(0)
     expect(list.out).toContain('notifications:msg-1')
     expect(list.out).not.toMatch(UNSAFE)
-    const id = (JSON.parse((await tmn(['dlq', 'list', '--json'], { cwd: dir })).out) as {
-      data: { letters: { id: string }[] }
-    }).data.letters[0]?.id as string
+    const id = (
+      JSON.parse((await tmn(['dlq', 'list', '--json'], { cwd: dir })).out) as {
+        data: { letters: { id: string }[] }
+      }
+    ).data.letters[0]?.id as string
     const shown = await tmn(['dlq', 'show', id], { cwd: dir })
     expect(shown.code).toBe(0)
     expect(shown.out).toContain('from loans')

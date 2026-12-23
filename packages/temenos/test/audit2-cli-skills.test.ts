@@ -34,7 +34,14 @@ async function depend(dir: string, key: string, spec: string) {
 }
 
 const app = () =>
-  scaffold(`audit2-skills-${++counter}`, ['--database', 'none', '--auth', 'none', '--queue', 'none'])
+  scaffold(`audit2-skills-${++counter}`, [
+    '--database',
+    'none',
+    '--auth',
+    'none',
+    '--queue',
+    'none',
+  ])
 const run = async (dir: string, ...args: string[]) =>
   JSON.parse((await tmn([...args, '--json'], { cwd: dir })).out) as Json
 const has = (dir: string, name: string) => existsSync(join(dir, '.agents/skills', name))

@@ -247,7 +247,9 @@ export const TOOLS: readonly TmnTool[] = [
     'db_generate',
     'Generate the SQL migration for the changes made to the Drizzle schema. Read the new file and its warnings before migrating.',
     {
-      name: str("A name for the migration file: letters, digits, '_' and '-', for example add_fines."),
+      name: str(
+        "A name for the migration file: letters, digits, '_' and '-', for example add_fines.",
+      ),
       custom: bool('Make an empty migration to write by hand.'),
     },
     {
