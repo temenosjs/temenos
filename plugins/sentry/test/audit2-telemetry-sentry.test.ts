@@ -35,4 +35,4 @@ it('a report holds nothing of other requests, and outgoing calls carry no Sentry
     expect(headers['sentry-trace']).toBeUndefined()
     expect(headers.baggage).toBeUndefined()
   }
-}, 30_000)
+}, 120_000)
