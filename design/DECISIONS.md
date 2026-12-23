@@ -3716,7 +3716,7 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
 - **Verified:** `mailContract` for each; requests compared with the providers' current API documents; SES through the real AWS SDK against a server on a real port; generated apps type-check and pass their own test. **Not verified:** a real account at any of the five.
 - **Rejected:** one package with a `provider` option (every app would get all options and the AWS SDK); a shared helper package for the few repeated lines (one more package to version); incoming webhooks for bounces and complaints (a feature of its own across all providers).
 
-## ADR-170: Connecting a site: `temenos/frontend`, `tmn client`, and `X-Forwarded-Host` in the CSRF check (2026-12-23)
+## ADR-181: Connecting a site: `temenos/frontend`, `tmn client`, and `X-Forwarded-Host` in the CSRF check (2026-12-23)
 - Status: accepted. Asked by Akhil on 2026-12-23 ("also make integration with tanstack start, next js, astro any other kits easier"), built with the standing approval of 2026-12-14. Additive.
 - **Context:** the docs said "import `type App` and use Eden". In a real site that fails in four ways. The type pulls the API's source into the site's compiler, which does not know Bun, so the build stops. A login cookie of another origin needs CORS, credentials and `SameSite` set right. A page rendered on the server has no cookies unless each call copies them. And Eden's types say `Date` or `string` where the value is the other.
 - **Decisions:**
