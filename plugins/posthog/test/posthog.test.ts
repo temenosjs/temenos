@@ -146,12 +146,12 @@ describe('posthog with a secret key', () => {
   })
 
   it('sees a change after refreshSeconds', async () => {
-    const { server, provider } = await start(contractFlags, { secret: true, refreshSeconds: 1 })
+    const { server, provider } = await start(contractFlags, { secret: true, refreshSeconds: 5 })
     expect(await provider.evaluate('contract-on', {}, false)).toBe(true)
     server.flags = [{ key: 'contract-on', active: false, conditions: [{}] }]
-    await Bun.sleep(1500)
+    await Bun.sleep(5700) // posthog-node polls at most every 5 seconds
     expect(await provider.evaluate('contract-on', {}, true)).toBe(false)
-  })
+  }, 15_000)
 
   it('asks PostHog, once per person, for a flag that needs its data', async () => {
     const { server, provider } = await start(

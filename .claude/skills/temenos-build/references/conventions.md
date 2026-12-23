@@ -76,6 +76,9 @@
 
 Plugins: `peerDependencies: { "temenos": "^<major>", "elysia": "^1.4" }` plus their own SDK as a
 dependency or peer (peer when users configure the SDK themselves, e.g. better-auth, drizzle-orm).
+Its range stops at a major that was tested (`"^9"`, `">=0.28 <0.30"`, never `">=9"`; ADR-190):
+`scripts/upstream.test.ts` checks it, `bun scripts/upstream.ts check <package> <version>` tests a version,
+and `upstream.yml` tries the newest one every week.
 
 ## TSDoc on every public export
 
