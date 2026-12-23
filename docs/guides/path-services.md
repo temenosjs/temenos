@@ -15,7 +15,7 @@ bunx tmn gen service catalog --database postgres --auth none --queue none --yes
 bunx tmn gen service loans --database postgres --auth none --queue none --yes
 ```
 
-`tmn new system` writes the workspace and a package for the contracts the services share. Each `tmn gen service` writes a whole Temenos app with its own database.
+`tmn new system` writes the workspace and a package for the contracts the services share. Each `tmn gen service` writes a whole Temenos JS app with its own database.
 
 ## 2. Build it, in this order
 

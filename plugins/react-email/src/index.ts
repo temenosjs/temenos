@@ -4,7 +4,7 @@ import { makeTool, type ReactEmailOptions } from './tool'
 export type { ReactEmailOptions } from './tool'
 
 /**
- * React Email for Temenos, for development: a browser preview of every `mailTemplate()` served by
+ * React Email for Temenos JS, for development: a browser preview of every `mailTemplate()` served by
  * `tmn dev` (desktop, mobile, plain text and HTML, with editable props), and `tmn mail` to list
  * templates or print one rendered. Templates are found in `src/**\/*.mail.tsx` and rendered exactly as
  * `mail.send` renders them (`renderMail`), each time in a fresh process so the preview is never stale.

@@ -170,7 +170,7 @@ components:
 It adds:
 
 - one `ServiceMonitor` for every service of the system: `/metrics` on the `http` port every 30 seconds, with `METRICS_TOKEN` from the shared Secret (in a single app, the app's Secret) as the bearer token. Each service is its own scrape `job`, named after it.
-- the alerts that ship with Temenos (`temenos/ops/prometheus/temenos-alerts.yml`) as a `PrometheusRule`. They group by `job`, so one alert fires per service. See [Load and chaos testing](/guides/load-testing) for what each one means.
+- the alerts that ship with Temenos JS (`temenos/ops/prometheus/temenos-alerts.yml`) as a `PrometheusRule`. They group by `job`, so one alert fires per service. See [Load and chaos testing](/guides/load-testing) for what each one means.
 
 Put `METRICS_TOKEN` in the Secret (`openssl rand -hex 32`; the `.env.example` lists it). If your Prometheus picks objects by a label, such as `release: kube-prometheus-stack`, add it to both in the overlay.
 

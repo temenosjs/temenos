@@ -6,7 +6,7 @@ import type { DrizzleClient } from './plugin'
 /**
  * The table that records every file `storage.put` keeps: its key, size, type, owner and flags. Spread
  * it into your schema, generate a migration, and pass it to `drizzle(db, { files })`. It also lets
- * Temenos find files that were stored but never kept (a transaction that rolled back) and delete
+ * Temenos JS find files that were stored but never kept (a transaction that rolled back) and delete
  * them after 24 hours.
  *
  * @example

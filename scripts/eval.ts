@@ -2,11 +2,11 @@
 /**
  * The AI kit evaluation (design/AI-EVAL.md, quality-gates.md "AI kit evaluation").
  *
- *   bun scripts/eval.ts prepare <dir>   a clean workspace with the packed Temenos packages, the task and a database
+ *   bun scripts/eval.ts prepare <dir>   a clean workspace with the packed Temenos JS packages, the task and a database
  *   bun scripts/eval.ts check <dir>     what the agent built: migrate, doctor, its own tests, the acceptance tests
  *   bun scripts/eval.ts clean <dir>     drop the databases and delete the folder
  *
- * Give the agent only <dir>/TASK.md and the instruction to use the Temenos AI kit. The app it builds is a throwaway.
+ * Give the agent only <dir>/TASK.md and the instruction to use the Temenos JS AI kit. The app it builds is a throwaway.
  */
 import { existsSync, readdirSync } from 'node:fs'
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
@@ -90,7 +90,7 @@ async function prepare(dir: string) {
   const installed = await sh(['bun', 'install'], dir)
   if (installed.code !== 0) throw new Error(`bun install failed:\n${installed.text}`)
   console.log(
-    `\nReady: ${dir}\n\nStart the agent in that folder with:\n  "Read TASK.md and do it, using the Temenos AI kit."\n`,
+    `\nReady: ${dir}\n\nStart the agent in that folder with:\n  "Read TASK.md and do it, using the Temenos JS AI kit."\n`,
   )
   console.log(`When it says it is done:  bun scripts/eval.ts check ${dir}`)
 }

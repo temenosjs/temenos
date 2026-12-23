@@ -2,7 +2,7 @@
 
 You will build a library as five services that work together: people browse books, sign in,
 borrow a book, return it late and get fined, and get a mail at each step. Along the way you use
-every part of Temenos for services: typed calls, events, commands, a saga, a read model, the
+every part of Temenos JS for services: typed calls, events, commands, a saga, a read model, the
 gateway, system tests with failures, and a deploy file. New to services? Read
 [Microservices from the start](/guides/microservices-start) first; it explains the ideas this page
 puts to work.
@@ -47,7 +47,7 @@ bunx tmn gen service notifications --database postgres --auth none --queue none 
 ```
 
 `tmn new system` writes the root: a `package.json` with workspaces, a `packages/contracts`
-package and `temenos.workspace.ts`. Each `tmn gen service` writes a whole Temenos app in
+package and `temenos.workspace.ts`. Each `tmn gen service` writes a whole Temenos JS app in
 `services/<name>` and adds it to the workspace with the next free port:
 
 ```ts include=snippets/examples/system/temenos.workspace.ts#workspace

@@ -1,9 +1,9 @@
 ---
 name: temenos-debug
-description: Diagnose and fix failures in a Temenos app - failing tests, unexpected HTTP status or error codes, validation errors, auth 401/403, startup env errors, jobs not running, plugin problems. Use when something in a Temenos project doesn't work as expected.
+description: Diagnose and fix failures in a Temenos JS app - failing tests, unexpected HTTP status or error codes, validation errors, auth 401/403, startup env errors, jobs not running, plugin problems. Use when something in a Temenos JS project doesn't work as expected.
 ---
 
-# Debug a Temenos app
+# Debug a Temenos JS app
 
 ## 1. Gather facts before changing code
 
@@ -50,5 +50,5 @@ have caught it, then run `tmn test` and `tmn doctor --json`.
 
 ## 4. Report
 
-What failed, the cause, the fix, and the test added. If the cause looks like a Temenos bug,
+What failed, the cause, the fix, and the test added. If the cause looks like a Temenos JS bug,
 prepare a minimal reproduction and tell the user; don't patch `node_modules`.

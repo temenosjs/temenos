@@ -1,6 +1,6 @@
 # Deploy to production
 
-What to do before and during a deploy: build, configure, migrate, run, and let the platform watch the app. Temenos does not choose a host for you. This page lists what the app needs from one.
+What to do before and during a deploy: build, configure, migrate, run, and let the platform watch the app. Temenos JS does not choose a host for you. This page lists what the app needs from one.
 
 ## Build
 

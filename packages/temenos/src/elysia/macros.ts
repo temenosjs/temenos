@@ -139,7 +139,7 @@ function etagOf(value: unknown): string | undefined {
 }
 
 /**
- * The Temenos route options: `public`, `role`, `errors`, `timeout`, `cache`. Installed by `routes()`.
+ * The Temenos JS route options: `public`, `role`, `errors`, `timeout`, `cache`. Installed by `routes()`.
  * Login-by-default is enforced separately (see `auth.ts`), because a guard-level macro cannot be
  * cancelled by a route-level `public` (ADR-002).
  */

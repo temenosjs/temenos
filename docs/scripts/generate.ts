@@ -214,7 +214,7 @@ const CLI_TASKS: [task: string, line: string][] = [
   ['See every route and who may call it', 'routes'],
   ['Find setup and structure problems', 'doctor'],
   ['Build for production', 'build'],
-  ['Upgrade temenos', 'upgrade'],
+  ['Upgrade Temenos JS', 'upgrade'],
   ['Connect an AI agent', 'mcp'],
 ]
 

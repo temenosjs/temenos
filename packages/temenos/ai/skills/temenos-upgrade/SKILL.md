@@ -1,9 +1,9 @@
 ---
 name: temenos-upgrade
-description: Upgrade a project to a newer version of Temenos and its plugins safely - read release notes, update packages, run provided codemods, refresh the AI kit, fix breaking changes and verify with doctor and tests. Use when a user asks to upgrade Temenos, an @temenosjs plugin, or Elysia in a Temenos app.
+description: Upgrade a project to a newer version of Temenos JS and its plugins safely - read release notes, update packages, run provided codemods, refresh the AI kit, fix breaking changes and verify with doctor and tests. Use when a user asks to upgrade Temenos JS, an @temenosjs plugin, or Elysia in a Temenos JS app.
 ---
 
-# Upgrade Temenos
+# Upgrade Temenos JS
 
 1. **Check the current state:** `tmn doctor --json` and `tmn test`. If tests already fail, tell the
    user and fix or confirm before upgrading.
@@ -17,9 +17,9 @@ description: Upgrade a project to a newer version of Temenos and its plugins saf
    a `resource()` `PATCH` on a table with `version()` now requires the `version` the client read
    (`400` without it), so update clients and tests; a plugin that fails to start now stops the
    process with exit code 1 instead of leaving a server that answers 500.
-4. **Update together:** `bun update temenos @temenosjs/<plugin> ...` for every Temenos package in
+4. **Update together:** `bun update temenos @temenosjs/<plugin> ...` for every Temenos JS package in
    `package.json` (official plugins move with core). Update `elysia` only within the range
-   Temenos declares as a peer dependency.
+   Temenos JS declares as a peer dependency.
 5. **Run codemods:** `tmn upgrade --codemods` prints a diff of every file it would change and
    asks; add `--yes` once you have read it. `temenos.lock.json` records which ran: commit it.
    A codemod that fails changes nothing. Before `--yes`, read `hints` in `tmn upgrade --json`

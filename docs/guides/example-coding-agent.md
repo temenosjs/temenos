@@ -21,7 +21,7 @@ CLAUDE.md                            one line, @AGENTS.md, for Claude Code
 .agents/skills/temenos-new-app/      .agents/skills/temenos-plugin/   .agents/skills/temenos-upgrade/
 ```
 
-For an app made without it, run `bunx tmn ai install`. After upgrading Temenos, `bunx tmn ai update` brings the kit up to date with the API you installed. See [Build with an AI agent](/guides/build-with-ai) for what each file holds.
+For an app made without it, run `bunx tmn ai install`. After upgrading Temenos JS, `bunx tmn ai update` brings the kit up to date with the API you installed. See [Build with an AI agent](/guides/build-with-ai) for what each file holds.
 
 ## 2. Let the agent run `tmn` as tools
 
@@ -105,7 +105,7 @@ If something is wrong, say what, as a rule: "a member can see another member's f
 | "Write the failing test first, then make it pass" | The rule is pinned down before the code, and you can read the test |
 | "Run `tmn doctor` and fix what it reports" | Doctor knows the project's rules better than any prompt |
 | "This request answered 500 with requestId `k3j9x0a1`; find why" | The `temenos-debug` skill finds the log lines for that request |
-| "Upgrade Temenos to the latest 1.x" | The `temenos-upgrade` skill runs `tmn upgrade`, the codemods and `tmn ai update` |
+| "Upgrade Temenos JS to the latest 1.x" | The `temenos-upgrade` skill runs `tmn upgrade`, the codemods and `tmn ai update` |
 | "Add a cache to the popular list; it may be up to 10 minutes old" | States how stale is acceptable, which the agent cannot guess |
 
 Ask the agent to report what it changed in two or three lines, and what you must do: a new variable for `.env`, a migration to run on the server, a webhook to set up.

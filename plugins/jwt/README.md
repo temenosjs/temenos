@@ -1,6 +1,6 @@
 # @temenosjs/jwt
 
-Bearer-token authentication for Temenos. A verified token's claims become the logged-in user.
+Bearer-token authentication for Temenos JS. A verified token's claims become the logged-in user.
 
 ## Install
 

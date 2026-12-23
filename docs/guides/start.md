@@ -15,12 +15,12 @@ Pick what you are building and follow its path. Each path gives you the command 
 
 ## Not sure yet?
 
-- Never used Temenos? Do [Your first API](/guides/tutorial) first. It takes about half an hour, needs no database, and every path builds on it.
+- Never used Temenos JS? Do [Your first API](/guides/tutorial) first. It takes about half an hour, needs no database, and every path builds on it.
 - Know what you need but not which plugins? [Choose your setup](/guides/setup) prints the commands for the choices you make.
 - Want to see finished code first? [Examples](/guides/examples) has complete, tested apps.
 
 ## Related
 
-- [Install Temenos](/guides/installation)
+- [Install Temenos JS](/guides/installation)
 - [Choose your setup](/guides/setup)
 - [Examples](/guides/examples)

@@ -25,7 +25,7 @@ const MAX_PEOPLE = 5_000
 /** After a failed request PostHog is left alone for this long, so an outage does not slow every request. */
 const PAUSE_MS = 10_000
 
-/** PostHog keys have no dots; Temenos names have no underscores, so no two names share a key. */
+/** PostHog keys have no dots; Temenos JS names have no underscores, so no two names share a key. */
 export const keyOf = (name: string): string => name.replaceAll('.', '_')
 
 /** Who is asked about. Everyone without a login is one person, and no event is sent about them. */
@@ -46,7 +46,7 @@ function personOf(context: FlagContext, tenantGroup: string) {
   }
 }
 
-/** The value in the type of the flag. A wrong one is returned as it is: Temenos logs it and uses the default. */
+/** The value in the type of the flag. A wrong one is returned as it is: Temenos JS logs it and uses the default. */
 function answerOf(
   snapshot: Snapshot,
   key: string,

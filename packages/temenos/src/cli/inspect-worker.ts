@@ -493,7 +493,7 @@ if (mode === 'commands') {
     config: request.config,
     project: () => {
       if (!request.config.file)
-        throw Object.assign(new Error('this folder is not inside a Temenos project'), {
+        throw Object.assign(new Error('this folder is not inside a Temenos JS project'), {
           name: 'CliError',
           code: 'NO_PROJECT',
         })

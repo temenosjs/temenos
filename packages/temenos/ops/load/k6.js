@@ -1,4 +1,4 @@
-// A load test for a Temenos app or service with k6 (https://k6.io): `k6 run k6.js`.
+// A load test for a Temenos JS app or service with k6 (https://k6.io): `k6 run k6.js`.
 //
 // It ramps up to TARGET_RPS requests per second, holds, and fails when the run breaks the same
 // limits the alert rules in ../prometheus/temenos-alerts.yml page on (p95 over 1 s, over 5% errors).

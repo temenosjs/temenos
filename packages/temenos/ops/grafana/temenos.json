@@ -1,7 +1,7 @@
 {
   "uid": "temenos-service",
-  "title": "Temenos service",
-  "description": "Requests, events and messages, process and AI metrics of a Temenos app or service (GET /metrics). Ships with temenos: node_modules/temenos/ops/grafana/temenos.json.",
+  "title": "Temenos JS service",
+  "description": "Requests, events and messages, process and AI metrics of a Temenos JS app or service (GET /metrics). Ships with temenos: node_modules/temenos/ops/grafana/temenos.json.",
   "tags": ["temenos"],
   "editable": true,
   "graphTooltip": 1,

@@ -1,6 +1,6 @@
 # Read the current user anywhere
 
-Services in Temenos are plain objects and never take a request parameter. The logged-in user,
+Services in Temenos JS are plain objects and never take a request parameter. The logged-in user,
 the request id, the tenant and the active transaction travel with the request instead, so any
 function you call from a handler can read them.
 

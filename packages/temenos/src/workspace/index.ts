@@ -34,7 +34,7 @@ const fail = (message: string): never => {
 }
 
 /**
- * Describes a system of several Temenos services that live in one repository. Export it as the
+ * Describes a system of several Temenos JS services that live in one repository. Export it as the
  * default of `temenos.workspace.ts` at the repository root; `tmn dev --all`, `tmn doctor --system`
  * and `service()` (for addresses in development) read it.
  *

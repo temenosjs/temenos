@@ -11,7 +11,7 @@ export { temenosTable } from './table'
 /** Options of `dynamodb()`. */
 export interface DynamoDbOptions {
   /**
-   * The table for what Temenos keeps itself: events that survive a crash, which files are in use, the
+   * The table for what Temenos JS keeps itself: events that survive a crash, which files are in use, the
    * audit log and the lock that makes a cron run on one instance. Its shape is `temenosTable(name)`.
    * Without it, events are delivered from memory only and crons run on every instance.
    */

@@ -109,7 +109,7 @@ function timeoutResponse(requestId: string | undefined, context?: RequestContext
 export const requestTimeout = new Elysia({ name: 'temenos:timeout' })
 if (typeof requestTimeout.wrap !== 'function') {
   throw new TemenosConfigError(
-    'This version of Elysia has no wrap(), which Temenos uses for route timeouts. Install a supported Elysia version (^1.4).',
+    'This version of Elysia has no wrap(), which Temenos JS uses for route timeouts. Install a supported Elysia version (^1.4).',
   )
 }
 requestTimeout.wrap((handle, request) => {

@@ -9,12 +9,12 @@ import { t } from 'elysia'
  * 40% of a request that does nothing else. The same happens when Elysia coerces a `t.Number()` in a
  * query or params into `t.Numeric()` for us.
  *
- * Temenos answers validation errors in its own shape and never shows that example, so the filler
+ * Temenos JS answers validation errors in its own shape and never shows that example, so the filler
  * `default` is dropped where these types are made. A `default` the app gave is kept, and so is the
  * behaviour: a missing value is still missing, a given default still applies (ADR-141).
  *
  * Elysia calls these through the same exported `t` when it coerces, which is why the functions are
- * replaced on it rather than wrapped in Temenos's own `t` only.
+ * replaced on it rather than wrapped in Temenos JS's own `t` only.
  */
 const PATCHED = Symbol.for('temenos.fillerDefaults')
 

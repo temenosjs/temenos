@@ -26,7 +26,7 @@ BETTER_AUTH_URL=http://localhost:3000   # in production, the address people use
 `src/auth/auth.ts` is yours to change. What was written there, with Drizzle:
 
 ```ts
-// Better Auth, configured the way its own documentation describes. app.ts hands it to Temenos.
+// Better Auth, configured the way its own documentation describes. app.ts hands it to Temenos JS.
 export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: 'pg', schema }),
   emailAndPassword: { enabled: true },

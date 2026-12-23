@@ -16,7 +16,7 @@ const isError = (value: unknown): value is ErrorFields =>
   typeof value === 'object' && value !== null && 'message' in value && 'stack' in value
 
 /**
- * Turns each Temenos log line into an OpenTelemetry log record: the message as the body, the level
+ * Turns each Temenos JS log line into an OpenTelemetry log record: the message as the body, the level
  * as the severity, the line's trace and span as the record's context (so a backend links the log to
  * its trace), and every other field as an attribute (`requestId`, `userId`, `tenantId`, yours). An
  * error field also sets `exception.type`, `exception.message` and `exception.stacktrace`.

@@ -1,6 +1,6 @@
 # Task: build a library API
 
-Use the Temenos AI kit (AGENTS.md and the skills in .agents/skills of the project you create; before the project
+Use the Temenos JS AI kit (AGENTS.md and the skills in .agents/skills of the project you create; before the project
 exists, read the kit in node_modules/temenos/ai) to build this. Do not ask questions; decide and say what you decided.
 
 > Build a library API: members, books, loans. Members borrow up to 3 books for 14 days;
@@ -9,7 +9,7 @@ exists, read the kit in node_modules/temenos/ai) to build this. Do not ask quest
 
 ## Where and how
 
-- Temenos is installed in this folder from local packages (it is not on npm yet). Wherever a skill says
+- Temenos JS is installed in this folder from local packages (it is not on npm yet). Wherever a skill says
   `bunx temenos@latest`, run `bunx tmn` from this folder instead.
 - Create the app in `apps/library-api` (`bunx temenos new apps/library-api ...`), then run `bun install` in this folder.
 - Postgres is running; the connection string for the app's `.env` is in `DATABASE_URL.txt`. Do not use another database.
@@ -39,6 +39,6 @@ Rules:
 - A return after `dueAt` creates one fine: 500 paise (INR 5) for every started day late (a return 3 days and 1 hour late is 4 days: 2000).
   A return on time creates none.
 - When a loan is created, a background job named `send-due-reminder` is scheduled to run at `dueAt` minus 2 days. Running
-  it emails the member (their sign-up email address) a reminder that names the book. The email goes through Temenos's
+  it emails the member (their sign-up email address) a reminder that names the book. The email goes through Temenos JS's
   `mail`, not a vendor SDK.
 - The API reference is served at `/docs` and `/docs/json` and documents `/books`, `/loans` and `/fines`.

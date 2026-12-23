@@ -187,7 +187,7 @@ libsql, local or Turso (`drizzle-orm/libsql`, with `@libsql/client`). `db`, `tra
 
 What differs from Postgres:
 
-- **Transactions.** Drizzle's `bun:sqlite` transactions are synchronous, so Temenos runs its own: a
+- **Transactions.** Drizzle's `bun:sqlite` transactions are synchronous, so Temenos JS runs its own: a
   connection per transaction for a database file (in WAL mode), savepoints for nested ones. A
   `:memory:` database has one connection, so its transactions run one at a time (fine for tests).
 - **One writer.** On a local file, transactions queue behind each other, and a plain write made while

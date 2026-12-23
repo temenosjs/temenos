@@ -214,7 +214,7 @@ export function report(expected: string[], results: Result[], runUrl?: string): 
   }
   if (failed.length === 0 && widen.length === 0) return ''
   return [
-    'The weekly check of the newest version of every package Temenos builds on found something to do.',
+    'The weekly check of the newest version of every package Temenos JS builds on found something to do.',
     ...(failed.length ? ['', '### Fails with the newest version', '', ...failed] : []),
     ...(widen.length ? ['', '### Passes, but our range does not allow it yet', '', ...widen] : []),
     '',

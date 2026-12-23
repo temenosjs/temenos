@@ -1,6 +1,6 @@
 ---
 name: temenos-feature
-description: Add or change a feature in an existing Temenos app (Bun + Elysia) the Temenos way - choose module vs resource vs plugin, generate files, implement schema/service/routes, error codes, events and jobs, migrations and tests. Use for any new endpoint, business rule, notification, background job or entity in a Temenos project.
+description: Add or change a feature in an existing Temenos JS app (Bun + Elysia) the Temenos JS way - choose module vs resource vs plugin, generate files, implement schema/service/routes, error codes, events and jobs, migrations and tests. Use for any new endpoint, business rule, notification, background job or entity in a Temenos JS project.
 ---
 
 # Add or change a feature

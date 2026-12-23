@@ -1,6 +1,6 @@
-# Temenos AI kit
+# Temenos JS AI kit
 
-What Temenos ships so that any AI coding agent can build and grow an app correctly (DESIGN §22).
+What Temenos JS ships so that any AI coding agent can build and grow an app correctly (DESIGN §22).
 This folder is part of the `temenos` package (`files: ["ai"]`); `tmn new` and `tmn ai install`
 copy it into a user's project (`src/cli/ai-kit.ts`).
 
@@ -18,7 +18,7 @@ Rules for every file here:
 - Plain markdown, SKILL.md format (YAML `name` + `description`). No agent-specific tool names:
   say "run", "read", "ask the user".
 - Point agents at the installed version (`node_modules/temenos` types, `llms.txt`), `tmn <command> --json`.
-  Never rely on an agent's memory of Temenos.
+  Never rely on an agent's memory of Temenos JS.
 - Prefer `tmn` commands over hand-editing generated wiring.
 - Never publish, deploy, drop data or run destructive migrations without the user's confirmation.
 - Examples use books, members, loans and fines.

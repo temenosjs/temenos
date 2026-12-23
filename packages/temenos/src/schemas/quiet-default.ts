@@ -4,11 +4,11 @@
  * Elysia applies the defaults of a route's `query` with a generic walk of the whole schema and value
  * on every request (`applySchemaDefaults`): about 6% of a `resource()` list route over Postgres, only
  * to put `page: 1` and `limit: 20` on a request that sent neither. A default made quiet stays on the
- * schema as a non-enumerable property, in its place: the route's own schema still has it (Temenos
+ * schema as a non-enumerable property, in its place: the route's own schema still has it (Temenos JS
  * applies it before validation, in `validationDefaults()`, with one check per field, and the API
  * reference shows it), while the copy Elysia validates the query with is made with a spread, which
  * leaves it behind, so Elysia sees no default and skips the walk. Where Elysia does see it, it
- * applies the same value to a field Temenos has already filled, so the answer is the same either way.
+ * applies the same value to a field Temenos JS has already filled, so the answer is the same either way.
  */
 type Schema = Record<PropertyKey, unknown> & { anyOf?: unknown[] }
 

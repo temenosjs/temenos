@@ -1,6 +1,6 @@
 # Shape responses
 
-Declare a `response` schema and Temenos does the rest. There is no response envelope: a route
+Declare a `response` schema and Temenos JS does the rest. There is no response envelope: a route
 returns the value itself, and lists use `paginated()`.
 
 ```ts include=snippets/responses/app.ts#route

@@ -6,7 +6,7 @@ can be followed across services. `circuitBreaker` stops you from hammering a ser
 ```ts include=snippets/http/http.ts#client
 ```
 
-Calling another Temenos service of your own system? Use [`service()`](./microservices.md): a typed
+Calling another Temenos JS service of your own system? Use [`service()`](./microservices.md): a typed
 client with the same timeouts, retries and breaker, plus service tokens.
 
 ## Calls

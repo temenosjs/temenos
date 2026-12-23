@@ -22,7 +22,7 @@ bunx tmn gen service loans --database postgres --auth jwt --queue none --yes
 bun install
 ```
 
-`tmn new system` writes the root of the repository: a `package.json` with workspaces and a `temenos.workspace.ts` that names the services. Each `tmn gen service` writes a whole Temenos app in `services/<name>` and adds it to the workspace with the next free port:
+`tmn new system` writes the root of the repository: a `package.json` with workspaces and a `temenos.workspace.ts` that names the services. Each `tmn gen service` writes a whole Temenos JS app in `services/<name>` and adds it to the workspace with the next free port:
 
 ```ts include=snippets/examples/services/temenos.workspace.ts#workspace
 ```
@@ -111,5 +111,5 @@ The last step stops the catalog: the member gets `503 SERVICE_UNAVAILABLE` with 
 ## Related
 
 - [Microservices](/guides/microservices): the workspace, clients, tokens and internal routes in full
-- [Calling other services](/guides/http): `http` and `circuitBreaker` for services that are not Temenos apps
+- [Calling other services](/guides/http): `http` and `circuitBreaker` for services that are not Temenos JS apps
 - [Example: a library API with Postgres](/guides/example-library)

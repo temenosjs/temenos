@@ -1,5 +1,5 @@
 // #region app
-// services/catalog/src/app.ts: a whole Temenos app, with a name
+// services/catalog/src/app.ts: a whole Temenos JS app, with a name
 import { drizzle } from '@temenosjs/drizzle'
 import { jwt } from '@temenosjs/jwt'
 import { createApp } from 'temenos'

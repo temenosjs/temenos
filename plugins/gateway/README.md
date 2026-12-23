@@ -1,6 +1,6 @@
 # @temenosjs/gateway
 
-One public address in front of the services of a [system](https://temenosjs.github.io/temenos/guides/microservices). It sends each request to the right service, checks who the user is once, limits how much a client may ask for, and shows one API reference for everything. It is a small Temenos app of its own, so it has health checks, metrics, CORS and security headers like the others.
+One public address in front of the services of a [system](https://temenosjs.github.io/temenos/guides/microservices). It sends each request to the right service, checks who the user is once, limits how much a client may ask for, and shows one API reference for everything. It is a small Temenos JS app of its own, so it has health checks, metrics, CORS and security headers like the others.
 
 An app that is not split into services does not need it.
 

@@ -1,6 +1,6 @@
 # Project structure
 
-Every Temenos app has the same folders, and every feature is a module with the same four files. A new person, or an AI agent, knows where things are before opening anything.
+Every Temenos JS app has the same folders, and every feature is a module with the same four files. A new person, or an AI agent, knows where things are before opening anything.
 
 ## The folders
 

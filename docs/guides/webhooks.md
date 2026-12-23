@@ -28,7 +28,7 @@ is not usable in the handler (a `public: true` module, as above, makes that expl
 | `'standard'` | `webhook-*` or `svix-*` | id + timestamp + body | 5 minutes |
 
 `'standard'` is the Standard Webhooks scheme, which Svix and Resend use. The secret is the whole
-`whsec_…` string you copy from the provider's dashboard; for `'standard'` Temenos decodes it for you.
+`whsec_…` string you copy from the provider's dashboard; for `'standard'` Temenos JS decodes it for you.
 
 Two providers want something else as the secret:
 

@@ -13,7 +13,7 @@ declare module 'temenos' {
   }
 }
 
-// Better Auth, configured the way its own documentation describes. app.ts hands it to Temenos.
+// Better Auth, configured the way its own documentation describes. app.ts hands it to Temenos JS.
 export const auth = betterAuth({
   // transaction: a sign-up saves the user and the password together, or neither
   database: prismaAdapter(db, { provider: 'postgresql', transaction: true }),

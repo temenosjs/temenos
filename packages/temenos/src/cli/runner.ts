@@ -34,7 +34,7 @@ export interface CommandContext {
   readonly ask: Prompter
   /** The settings found for this folder, with defaults applied (`file` is `undefined` outside a project). */
   readonly config: ResolvedProjectConfig
-  /** The project settings, or a `NO_PROJECT` error when this folder is not inside a Temenos project. */
+  /** The project settings, or a `NO_PROJECT` error when this folder is not inside a Temenos JS project. */
   project(): ResolvedProjectConfig & { readonly file: string }
   /** Writes a line for people on stdout. Silent with `--json`. */
   print(text: string): void
@@ -162,7 +162,7 @@ function helpText(builtIn: readonly Command[], all: readonly Command[], version:
   const flagWidth = Math.max(...GLOBAL_HELP.map(([f]) => f.length))
   const flags = GLOBAL_HELP.map(([f, d]) => `  ${out.yellow(f.padEnd(flagWidth))}  ${d}`)
   const header = out.enabled
-    ? `${out.bold(out.cyan('tmn'))} ${out.dim(version)}  ${out.dim('the Temenos command line')}\n\n`
+    ? `${out.bold(out.cyan('tmn'))} ${out.dim(version)}  ${out.dim('the Temenos JS command line')}\n\n`
     : ''
   return `${header}${out.bold('Usage:')} tmn ${usageLine('<command> [arguments] [flags]')}
 
@@ -379,7 +379,7 @@ export async function runCli(argv: readonly string[], options: RunOptions): Prom
             )
           throw new CliError(
             'NO_PROJECT',
-            `no temenos.config.ts in ${cwd} or any folder above it. Run this inside a Temenos project, or create one with 'tmn new'.`,
+            `no temenos.config.ts in ${cwd} or any folder above it. Run this inside a Temenos JS project, or create one with 'tmn new'.`,
           )
         }
         return config as ResolvedProjectConfig & { readonly file: string }

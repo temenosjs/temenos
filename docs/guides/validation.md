@@ -1,7 +1,7 @@
 # Validate requests
 
 Every route that declares a `body`, `query` or `params` schema is validated before your handler runs.
-Temenos adds four defaults so you do not have to:
+Temenos JS adds four defaults so you do not have to:
 
 | Default | What happens |
 |---|---|

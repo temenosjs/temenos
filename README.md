@@ -1,11 +1,11 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/public/logo-dark.svg">
-    <img alt="temenos" src="docs/public/logo.svg" width="88" height="88">
+    <img alt="Temenos JS" src="docs/public/logo.svg" width="88" height="88">
   </picture>
 </p>
 
-<h1 align="center">temenos</h1>
+<h1 align="center">Temenos JS</h1>
 
 <p align="center">
   <strong>Write the rule. The rest is decided.</strong><br>
@@ -34,7 +34,7 @@ so people and coding agents find things where they expect them.
 
 ## Quick start
 
-You need [Bun](https://bun.sh) 1.2 or newer.
+You need [Bun](https://bun.sh) 1.2 or newer. The npm package is `temenos`; the plugins are `@temenosjs/*`.
 
 ```bash
 bunx temenos new library-api

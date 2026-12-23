@@ -1,4 +1,4 @@
-# Temenos starter pack
+# Temenos JS starter pack
 
 1. Unzip this folder where you want the framework repo, then `cd temenos && git init`.
 2. Make sure Bun (1.2 or newer) and Docker are installed.

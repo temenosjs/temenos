@@ -3855,6 +3855,16 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
 - **Risk:** 8.0.1 is a day old. The weekly run tries `prisma` (8) and `@prisma/client` (7) as two jobs.
 - **Rejected:** a second package (the same stores and tests twice, and "which one do I need" for every user); converting apps from 7 to 8 (their queries are theirs); keeping new apps on 7 until 8 has settled (considered as with `mongodb` 8, but there the code stays the same).
 
+## ADR-193: The framework is called Temenos JS (2026-12-23)
+- Status: accepted. The owner asked for the change and approved this scope on 2026-12-23.
+- **Context:** "Temenos" is also the name of a banking software company that has developers among its users, so the name alone is hard to search for. The GitHub organisation, the npm scope and the docs address already say `temenosjs`.
+- **Decisions:**
+  1. **"Temenos JS" wherever people read the name:** the docs site and its wordmark, READMEs, TSDoc, `llms.txt`, the AI kit, `tmn`'s messages, the Grafana dashboard's title. A test in `docs/scripts/commands.test.ts` keeps guides, READMEs and the AI kit that way.
+  2. **Names in code do not change:** the packages `temenos` and `@temenosjs/*`, the commands `temenos` and `tmn`, `temenos.config.ts`, `TemenosConfigError`, alert names, metric names, the `Temenos-*` message headers and the webhook user agent. No app has to change anything.
+  3. **The mark stays;** the wordmark beside it gets "JS" in the accent of the mark's last leg.
+  4. Earlier entries here and in the changelogs keep the old name; they are history.
+- **Not settled:** whether "JS" is enough apart from the company's trademark. That needs a trademark check, not a design decision.
+
 ## ADR-195: Four hardenings from the security review of 2026-12-23 (2026-12-23)
 - Status: accepted. The owner asked for the review ("lets use fable to see if there are any vulnerabilities in temenos when building production grade applications") and chose "Fix all four, then release" on the card of 2026-12-23. Additive API: `apiProxy({ trustProxy })`, `apiClient({ trustProxy })`, a second argument of the proxy route (`ApiProxyRequest`).
 - **Context:** the review read main at 709dd55, with everything since 1.14.0. Login, CSRF, tenants in Drizzle, payment webhooks, outgoing webhooks, push endpoints, storage, the dashboards and the generated infrastructure held. Four places did not say what the code around them assumed.

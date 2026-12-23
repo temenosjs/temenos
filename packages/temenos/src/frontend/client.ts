@@ -104,7 +104,7 @@ function pageHeaders(source: RequestLike, proxies: () => number): Headers {
 }
 
 /**
- * A typed client of a Temenos API for a site's pages, the same in the browser and on the server.
+ * A typed client of a Temenos JS API for a site's pages, the same in the browser and on the server.
  * `Api` is the type `tmn client` writes. In the browser it calls the site's own `/api` route
  * (`apiProxy()`); while the server renders it calls the API directly, as the visitor.
  *

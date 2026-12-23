@@ -1,6 +1,6 @@
 # Errors
 
-Throw an exception from any handler or service. Temenos turns it into the same JSON body every
+Throw an exception from any handler or service. Temenos JS turns it into the same JSON body every
 time, with the request id, so clients and logs always agree.
 
 ```json
@@ -134,7 +134,7 @@ Options: `dsn` (default `SENTRY_DSN`), `environment` (default `NODE_ENV`), `rele
 reported. If your process already called `Sentry.init` itself, that setup is kept and the plugin only
 reports through it.
 
-## What Temenos handles for you
+## What Temenos JS handles for you
 
 | Situation | Response |
 |---|---|

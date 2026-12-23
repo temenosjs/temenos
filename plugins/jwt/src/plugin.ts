@@ -42,7 +42,7 @@ export interface JwtOptions {
   audience?: string
   /**
    * The user a set of claims describes. Default: `sub` becomes the id, and every other claim is
-   * kept, so `role` in the token is the role Temenos checks; a token without `sub` logs nobody in.
+   * kept, so `role` in the token is the role Temenos JS checks; a token without `sub` logs nobody in.
    * Throw to refuse a token.
    */
   user?: (claims: Claims) => AuthUser
@@ -330,7 +330,7 @@ export interface SignOptions {
 
 /**
  * Signs a token for an app that runs its own login. `sub` is the user's id; everything else in
- * `claims` is carried as-is, so a `role` claim becomes the role Temenos checks.
+ * `claims` is carried as-is, so a `role` claim becomes the role Temenos JS checks.
  *
  * @example
  * import { sign } from '@temenosjs/jwt'

@@ -11,7 +11,7 @@ Complete, working apps you can read from top to bottom and copy. Each one builds
 | [A system of services](/guides/example-system) | Five services: a gateway, catalog, members, loans and notifications | Events, commands, a saga, a read model, the gateway, `testSystem` with failures, `tmn gen infra` | 60 min |
 | [Build with a coding agent](/guides/example-coding-agent) | A fines module, written by an agent and checked by you | The AI kit, `tmn mcp`, prompts that work, reviewing with `tmn doctor` and `tmn routes` | 15 min |
 
-New to Temenos? Do [Your first API](/guides/tutorial) first: it needs no database and takes half an hour.
+New to Temenos JS? Do [Your first API](/guides/tutorial) first: it needs no database and takes half an hour.
 
 ## What every example has in common
 

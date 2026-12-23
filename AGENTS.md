@@ -1,4 +1,4 @@
-# Temenos
+# Temenos JS
 
 Opinionated backend framework for Bun + Elysia (fixed module structure, less code).
 Clean framework repo: no example apps; features are proven with test fixtures.
@@ -44,3 +44,4 @@ docker compose up -d   # Postgres + Redis for e2e fixtures
 - Keep packages/temenos/ai/ (the user-facing AI kit) in sync with any API change.
 - Never use a booking app, driving school, students, instructors, slots or lessons in any example, test fixture, doc or skill; use books, members, loans, fines.
 - Never mention or compare with other frameworks anywhere.
+- In docs, READMEs, TSDoc and messages the framework is called "Temenos JS" (ADR-193). Names in code stay: `temenos`, `@temenosjs/*`, `tmn`, `TemenosConfigError`.

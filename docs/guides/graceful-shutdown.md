@@ -1,6 +1,6 @@
 # Graceful shutdown
 
-When your server gets `SIGTERM` (a deploy, a scale-down) or `SIGINT` (Ctrl+C), Temenos stops it
+When your server gets `SIGTERM` (a deploy, a scale-down) or `SIGINT` (Ctrl+C), Temenos JS stops it
 without dropping requests. You write nothing; it is installed when the server starts listening.
 
 ```ts include=snippets/shutdown/main.ts#app
@@ -22,7 +22,7 @@ A hook that throws while stopping is logged and does not stop the others.
 
 ## Errors nobody caught
 
-While the server runs, Temenos also catches what no code caught, so it is logged with the app's
+While the server runs, Temenos JS also catches what no code caught, so it is logged with the app's
 logger and sent to the error tracker (Sentry) instead of being printed raw:
 
 - A **rejected promise nobody awaited** (`unhandledRejection`) is logged and reported, and the app

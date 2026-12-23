@@ -1,6 +1,6 @@
 /**
  * Connects a site made with any kit (Next.js, TanStack Start, Astro, SvelteKit, Nuxt, React Router,
- * SolidStart, Vite) to a Temenos API: `apiClient()` for typed calls from pages, `apiProxy()` for
+ * SolidStart, Vite) to a Temenos JS API: `apiClient()` for typed calls from pages, `apiProxy()` for
  * the site's own `/api` route, `unwrap()` for data or a thrown `ApiError`. `tmn client <folder>`
  * writes the files that use them (ADR-181). Runs in browsers, Node, Bun and edge runtimes, and
  * imports nothing of the API.

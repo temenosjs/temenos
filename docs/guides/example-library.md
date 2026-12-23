@@ -9,7 +9,7 @@ You will build a complete library API backed by Postgres: a catalogue anyone can
 | You need | Bun and a Postgres you can reach (`docker run -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:17` is enough) |
 | Time | About 30 minutes |
 
-If you have not built anything with Temenos yet, [Your first API](/guides/tutorial) is shorter and needs no database.
+If you have not built anything with Temenos JS yet, [Your first API](/guides/tutorial) is shorter and needs no database.
 
 ## 1. Create the app
 
