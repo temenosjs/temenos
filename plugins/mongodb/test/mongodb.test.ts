@@ -107,6 +107,18 @@ describe.skipIf(!reachable)('@temenosjs/mongodb: transactions', () => {
     expect(await members.countDocuments()).toBe(1)
   })
 
+  it('joins calls that pass `session: undefined`, as Better Auth and other libraries do', async () => {
+    const noSession = { session: undefined } as object
+    const work = () =>
+      transaction(async () => {
+        await members.insertOne({ email: 'a@example.com', name: 'A' }, noSession)
+        expect(await members.countDocuments({}, noSession)).toBe(1)
+        throw new Error('undo')
+      })
+    await expect(runWithContext(app(), work)).rejects.toThrow('undo')
+    expect(await members.countDocuments()).toBe(0)
+  })
+
   it('a nested transaction() joins the outer one (no savepoints in MongoDB)', async () => {
     const application = app().get('/nest', () =>
       transaction(async () => {

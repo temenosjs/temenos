@@ -111,6 +111,11 @@ export const auth = createAuth({
 })
 ```
 
+### With Prisma or MongoDB
+
+The plugin takes any Better Auth instance, so it works with Better Auth's adapters for Prisma and
+MongoDB too: [Better Auth with Prisma or MongoDB](/guides/better-auth-databases) has the setup.
+
 ### Sign-in limits and client addresses
 
 Better Auth limits sign-in, sign-up and its other sensitive routes by client address. The plugin

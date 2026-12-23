@@ -62,6 +62,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 /** Whether the text can be asked for as an id: a database with `uuid` or number ids refuses others. */
 function looksLikeId(context: AuthContext, text: string): boolean {
   if (context.options.advanced?.database?.generateId === 'serial') return /^\d{1,15}$/.test(text)
+  if (context.adapter.id === 'mongodb-adapter')
+    return /^[0-9a-f]{24}$/i.test(text) || UUID.test(text)
   return UUID.test(text) || /^[A-Za-z0-9]{32}$/.test(text)
 }
 

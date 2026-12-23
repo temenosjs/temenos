@@ -3731,3 +3731,13 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
   9. **What a provider cannot do is said, not hidden:** no `PaymentFailed` from Paystack; a Cashfree refund made in its dashboard may not name its link.
   10. **Paystack's new signature only** (`Paystack-Signature`, with a time). The old header has none and is deprecated.
 - **Rejected:** `verifyWebhook('mollie')` (there is nothing to verify); a shared package for amounts and "tell once" (two small functions; a sixth package to version); Lemon Squeezy and Polar (the same need as Paddle; can follow when asked).
+
+## ADR-180: `tmn add better-auth` works on Prisma and MongoDB too (2026-12-23)
+- Status: accepted. Asked by Akhil on 2026-12-23 ("yes", to "Shall I make the command support both?"). No change to the public API. The number leaves room for work in progress.
+- **Context:** Better Auth worked on Prisma and MongoDB, but the command wrote Drizzle files only and refused other apps, so people followed a guide by hand.
+- **Decisions:**
+  1. **The app's database decides**, not a flag: the plugin in `src/app.ts` says which files are written. The catalogue entry lists the other databases under `on`.
+  2. **Prisma models are added all together or not at all.** A `User` of the app's own is common, and a half-added set does not compile. The answer then names what to check. `tmn remove` keeps the models, because deleting them drops the tables.
+  3. **Prisma runs with `transaction: true`**, so a sign-up saves the user and the password together. **MongoDB goes without `client`**: with it Better Auth opens a session of its own, which cannot join `transaction()`.
+  4. The models are the same text as in the guide; a test compares them.
+- **Not included:** Kysely (no migration tool to create the tables with), and `tmn new --database prisma|mongodb`.
