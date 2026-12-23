@@ -85,7 +85,7 @@ function checkRequest(request: CheckoutRequest): void {
 }
 
 /**
- * Takes payment on the provider's hosted page (Stripe Checkout, a Razorpay Payment Link). Card
+ * Takes payment on the provider's hosted page (Stripe Checkout, a Razorpay Payment Link, PayPal). Card
  * details never touch your server. Send the customer to `checkout().url`; when they pay, the
  * provider calls the plugin's webhook route and the app emits `PaymentSucceeded`. The provider is
  * the record of payments: nothing is stored in your database, so keep your own row keyed by `reference`.

@@ -1,13 +1,13 @@
 # Subscriptions
 
-`subscriptions` charges a customer every week, month, quarter or year, on Stripe or Razorpay. The customer enters a card once, on the provider's page. The provider saves it, charges it each period and tries again when a charge is declined. Your app hears about each step as an event. Since 1.13.
+`subscriptions` charges a customer every week, month, quarter or year, on Stripe, Razorpay or Paddle. The customer enters a card once, on the provider's page. The provider saves it, charges it each period and tries again when a charge is declined. Your app hears about each step as an event. Since 1.13.
 
 For a single payment, see [Payments](/guides/payments).
 
 ## Quick start
 
 ```bash
-tmn add stripe          # or: tmn add razorpay
+tmn add stripe          # or razorpay, or paddle (it also handles sales tax)
 ```
 
 Declare what people can subscribe to. Prices are in minor units (paise, cents), per currency:
@@ -78,7 +78,7 @@ Events can arrive twice or late. The `setWhere` line keeps the newer row, by `ch
 | `subscriptions.change(id, { plan, quantity })` | Moves to another plan, another quantity, or both, at once. The provider works out the difference for the rest of the period |
 | `subscriptions.cancel(id)` | Stops renewing. The customer keeps access until the period ends; `cancelsAt` says when |
 | `subscriptions.cancel(id, { now: true })` | Ends it at once |
-| `subscriptions.uncancel(id)` | Takes back a cancellation that has not happened yet (Stripe only) |
+| `subscriptions.uncancel(id)` | Takes back a cancellation that has not happened yet (not on Razorpay) |
 | `subscriptions.manage(id, { returnUrl })` | A page on the provider's site where the customer changes the saved card |
 
 Cancelling refunds nothing. Refund in the provider's dashboard.
@@ -93,7 +93,7 @@ Set `trialDays` on the plan. The customer enters a card at the start and pays no
 
 ## When a renewal is declined
 
-The provider retries by itself (Razorpay once a day for three days; Stripe by the schedule in your dashboard). Each decline emits `SubscriptionPaymentFailed`. Send the customer to the page where they can change the card:
+The provider retries by itself (Razorpay once a day for three days; Stripe and Paddle by the settings in your dashboard). Each decline emits `SubscriptionPaymentFailed`. Send the customer to the page where they can change the card:
 
 ```ts include=snippets/subscriptions/membership.ts#failed
 ```
@@ -104,11 +104,11 @@ The provider retries by itself (Razorpay once a day for three days; Stripe by th
 |---|---|---|
 | `SubscriptionChanged` | Anything about it changed | `id`, `provider`, `reference`, `plan`, `quantity`, `state`, `access`, `amount`, `currency`, `periodEnd`, `trialEnd`, `cancelsAt`, `customerId`, `checkedAt` |
 | `SubscriptionPaid` | The first payment and every renewal | `subscriptionId`, `provider`, `reference`, `plan`, `paymentId`, `amount`, `currency`, `periodEnd` |
-| `SubscriptionPaymentFailed` | A renewal was declined | `subscriptionId`, `provider`, `reference`, `plan`, `amount`, `currency`, `retryAt` (`null`: no more tries) |
+| `SubscriptionPaymentFailed` | A renewal was declined | `subscriptionId`, `provider`, `reference`, `plan`, `amount`, `currency`, `retryAt` (`null`: no more tries, or on Paddle: it does not say when) |
 
 Use `SubscriptionPaid` for receipts and bookkeeping, with `paymentId` as the unique key. Use `SubscriptionChanged` for access.
 
-A subscription you made in the dashboard has no `reference`, so its events are ignored. To bring one in, add the metadata (Stripe) or note (Razorpay) `temenos_reference` with your id.
+A subscription you made in the dashboard has no `reference`, so its events are ignored. To bring one in, add the metadata (Stripe), note (Razorpay) or custom data (Paddle) `temenos_reference` with your id.
 
 ## Change a price
 
@@ -116,27 +116,31 @@ Change it in `definePlans()`. New subscribers pay the new price. Existing ones k
 
 ## Set up the provider
 
-Point the provider's webhook at `https://your-app/payments/webhook` and add these events to the ones in [Payments](/guides/payments#set-up-the-provider):
+Point the provider's webhook at `https://your-app/payments/webhook` and add these events to the ones in [Payments](/guides/payments#providers):
 
-| | Stripe | Razorpay |
-|---|---|---|
-| Turn on | The customer portal (Settings, Billing), for `manage()` | Subscriptions |
-| Webhook events | `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `customer.subscription.paused`, `customer.subscription.resumed`, `invoice.paid`, `invoice.payment_failed` | every `subscription.*` event |
+| | Stripe | Razorpay | Paddle |
+|---|---|---|---|
+| Turn on | The customer portal (Settings, Billing), for `manage()` | Subscriptions | Nothing more than for [payments](/guides/payments#paddle) |
+| Webhook events | `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `customer.subscription.paused`, `customer.subscription.resumed`, `invoice.paid`, `invoice.payment_failed` | every `subscription.*` event | every `subscription.*` event, `transaction.completed`, `transaction.payment_failed` |
 
-## What differs between the two
+## What differs between them
 
-| | Stripe | Razorpay |
-|---|---|---|
-| After subscribing | The customer lands on `successUrl` | Razorpay shows its own confirmation; `successUrl` and `cancelUrl` are not used |
-| `customerEmail` | Filled in for the customer | Razorpay asks the customer |
-| How long it runs | Until cancelled | Ten years, then it ends (Razorpay needs an end) |
-| `cancel()` during a trial | Access until the trial ends | Ends at once |
-| `uncancel()` | Yes | No: a `RazorpayError` |
-| `cancelsAt` | Always known | In the answer of `cancel()` and the event it emits. Razorpay does not report it later, so a later event may carry `null` |
-| `change()` | Any card subscription. The difference is charged now; if the card is declined, a `StripeError` and nothing changes | Not for customers who pay by UPI or e-mandate: a `RazorpayError` |
-| `manage()` | The customer portal, at any time | The subscription's page, for a declined charge (`past_due` or `unpaid`) |
+| | Stripe | Razorpay | Paddle |
+|---|---|---|---|
+| After subscribing | The customer lands on `successUrl` | Razorpay shows its own confirmation; `successUrl` and `cancelUrl` are not used | The customer lands on `successUrl` |
+| `customerEmail` | Filled in for the customer | Razorpay asks the customer | Filled in for the customer |
+| How long it runs | Until cancelled | Ten years, then it ends (Razorpay needs an end) | Until cancelled |
+| `cancel()` during a trial | Access until the trial ends | Ends at once | Access until the trial ends |
+| `uncancel()` | Yes | No: a `RazorpayError` | Yes |
+| `cancelsAt` | Always known | In the answer of `cancel()` and the event it emits. Razorpay does not report it later, so a later event may carry `null` | Always known |
+| `change()` | Any card subscription. The difference is charged now; if the card is declined, a `StripeError` and nothing changes | Not for customers who pay by UPI or e-mandate: a `RazorpayError` | As Stripe, with a `PaddleError`. Not while a renewal is unpaid (`past_due`) |
+| `manage()` | The customer portal, at any time | The subscription's page, for a declined charge (`past_due` or `unpaid`) | Paddle's customer portal, at any time. `returnUrl` is not used |
+| Every retry failed | `unpaid` or `ended`, as set in the dashboard | `unpaid` | `ended`, `paused` or still `past_due`, as set in the dashboard |
+| Sales tax and VAT | Yours to handle | Yours to handle | Paddle works it out and pays it |
 
 Charging a saved card yourself, outside a plan, is not supported.
+
+The PayPal, Mollie, Cashfree and Paystack plugins take single payments only. `subscriptions.*` on them is refused with a message that says so.
 
 ## Stripe and Razorpay together
 
