@@ -9,6 +9,8 @@ export class DevtoolsError extends Error {
   constructor(
     readonly code: string,
     message: string,
+    /** What is wrong, by variable, when it is about their values. */
+    readonly problems?: Readonly<Record<string, string>>,
   ) {
     super(message)
   }

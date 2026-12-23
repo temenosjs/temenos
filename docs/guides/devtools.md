@@ -2,8 +2,8 @@
 
 `@temenosjs/devtools` shows every environment variable your app and its plugins declare, which ones are missing or invalid, and which file each value comes from, and lets you change them while you develop. You get two ways in: `tmn env` in the terminal, and a page in the browser while `tmn dev` runs. It is for development only. It never becomes part of your app.
 
-![The env editor page: the app's variables and the resend plugin's, with type, source, status and an input for each](/guides/devtools/env-editor-light.png){.light-only .screenshot}
-![The env editor page: the app's variables and the resend plugin's, with type, source, status and an input for each](/guides/devtools/env-editor-dark.png){.dark-only .screenshot}
+![The env editor page: two variables of the resend plugin that need a value, then the app's variables, each with its input, its rules and where its value comes from](/guides/devtools/env-editor-light.png){.light-only .screenshot}
+![The env editor page: two variables of the resend plugin that need a value, then the app's variables, each with its input, its rules and where its value comes from](/guides/devtools/env-editor-dark.png){.dark-only .screenshot}
 
 ## Add it
 
@@ -70,14 +70,23 @@ tmn env unset FINE_PER_DAY
 [devtools] env editor: http://127.0.0.1:4400/j6xaHRpd…/
 ```
 
-Open that address in your browser. The page groups the variables by owner (`App`, then `Plugin: resend` and so on) and shows for each one its type, whether it is required, where its value comes from and whether it is valid. The input fits the type: a number field, a list for a choice or a boolean, text, or a hidden field for a secret (type a new value to replace it). **Save** checks the value with the app's own schema, writes it to `.env.local` and restarts the app. A value that came from `.env.local` also has **Remove from .env.local**, which goes back to the value from `.env` or the default.
+Open that address in your browser. What stops the app from starting comes first, under **Needs fixing**; the other variables follow, grouped by the app or plugin that declares them. For each one you see its type, whether it is required or secret, what its schema allows (range, length, default and `description`) and where its value comes from.
 
-![After saving RESEND_API_KEY: "saved to .env.local. The app is restarting." and the variable is now ok](/guides/devtools/env-editor-saved.png){.screenshot}
+- **Change a value**: type in the field, or pick from the list for a choice or a boolean, then press **Save** or Enter. Your app's own schema checks the value first. A refused value stays in the field with the reason under it, and nothing is written.
+- **Change several at once**: with two or more changes, **Save all** writes them together and the app restarts once. If one is refused, none is written.
+- **Go back**: the bin next to `.env.local` takes the variable out of that file, so the value from `.env` or the default applies again. The message that follows has **Undo**. For a secret the page asks first, because it cannot show you the value to put back.
+- **Replace a secret**: type the new value. The current one is never shown.
+- **Find one**: search with `/`, or use the lists on the left: what needs fixing, what is in `.env.local`, secrets, or one plugin.
+
+A variable set in your shell says so, since the shell wins over every file. The page reads the environment again when you come back to it from your editor or terminal. It has a light and a dark theme and works on a narrow window.
+
+![After saving both variables: "Every variable is valid", and a message that the app is restarting](/guides/devtools/env-editor-saved.png){.screenshot}
 
 The terminal shows each change by name, never its value:
 
 ```text
 [devtools] RESEND_API_KEY set in .env.local
+[devtools] MAIL_FROM set in .env.local
 Restarting the app: .env.local changed
 ```
 
