@@ -3715,3 +3715,13 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
   6. **`tmn new --mail` accepts all of them,** through the same code as `tmn add`.
 - **Verified:** `mailContract` for each; requests compared with the providers' current API documents; SES through the real AWS SDK against a server on a real port; generated apps type-check and pass their own test. **Not verified:** a real account at any of the five.
 - **Rejected:** one package with a `provider` option (every app would get all options and the AWS SDK); a shared helper package for the few repeated lines (one more package to version); incoming webhooks for bounces and complaints (a feature of its own across all providers).
+
+## ADR-180: `tmn add better-auth` works on Prisma and MongoDB too (2026-12-23)
+- Status: accepted. Asked by Akhil on 2026-12-23 ("yes", to "Shall I make the command support both?"). No change to the public API. The number leaves room for work in progress.
+- **Context:** Better Auth worked on Prisma and MongoDB, but the command wrote Drizzle files only and refused other apps, so people followed a guide by hand.
+- **Decisions:**
+  1. **The app's database decides**, not a flag: the plugin in `src/app.ts` says which files are written. The catalogue entry lists the other databases under `on`.
+  2. **Prisma models are added all together or not at all.** A `User` of the app's own is common, and a half-added set does not compile. The answer then names what to check. `tmn remove` keeps the models, because deleting them drops the tables.
+  3. **Prisma runs with `transaction: true`**, so a sign-up saves the user and the password together. **MongoDB goes without `client`**: with it Better Auth opens a session of its own, which cannot join `transaction()`.
+  4. The models are the same text as in the guide; a test compares them.
+- **Not included:** Kysely (no migration tool to create the tables with), and `tmn new --database prisma|mongodb`.

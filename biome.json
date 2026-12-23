@@ -10,6 +10,7 @@
       "!docs/.vitepress/cache",
       "!tools/typedoc/entries",
       "!plugins/prisma/test/fixtures/generated",
+      "!docs/snippets/better-auth-prisma/src/database/generated",
       "!plugins/better-auth/src/dashboard/ui",
       "!plugins/jobs-dashboard/src/ui",
       "!plugins/devtools/src/ui",

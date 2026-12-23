@@ -31,6 +31,22 @@ Both packages export `betterAuth`, so alias one of them on import.
   export const auth = createAuth({ /* ... */ plugins: [openAPI({ disableDefaultReference: true })] })
   ```
 
+## Databases
+
+`tmn add better-auth` sets it up for `@temenosjs/drizzle`, `@temenosjs/prisma` and `@temenosjs/mongodb`. By
+hand, pass Better Auth's own adapter for your database:
+
+```ts
+import { prismaAdapter } from 'better-auth/adapters/prisma'
+database: prismaAdapter(db, { provider: 'postgresql', transaction: true })
+
+import { mongodbAdapter } from 'better-auth/adapters/mongodb'
+database: mongodbAdapter(db) // without its `client` option
+```
+
+The [Prisma and MongoDB guide](https://temenosjs.github.io/temenos/guides/better-auth-databases) has every
+step and the models.
+
 ## User dashboard
 
 A page for managing users, served by your own app and built from your Better Auth config:

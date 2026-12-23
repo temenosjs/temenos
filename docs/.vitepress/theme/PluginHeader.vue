@@ -6,6 +6,7 @@ import { CONTRACTS } from './contracts'
 import InstallBox from './InstallBox.vue'
 import PluginTile from './PluginTile.vue'
 import { data as plugins } from './plugins.data'
+import { meets } from './stack'
 
 const props = defineProps<{ name: string }>()
 
@@ -17,6 +18,10 @@ const others = computed(() =>
 const source = computed(
   () => `https://github.com/temenosjs/temenos/tree/main/plugins/${plugin.value?.name}`,
 )
+const needs = computed(() => {
+  const p = plugin.value
+  return p ? p.needs.flatMap((n) => meets(p, n)) : []
+})
 </script>
 
 <template>
@@ -25,7 +30,7 @@ const source = computed(
       <PluginTile :name="plugin.name" :hue="contract.hue" size="xl" />
       <InstallBox :command="`bun run tmn add ${plugin.name}`" />
       <p v-if="plugin.needs.length">
-        Add <a v-for="n in plugin.needs" :key="n" :href="withBase(`/reference/plugins/${n}`)">{{ n }}</a> first.
+        Add <template v-for="(n, i) in needs" :key="n"><template v-if="i"> or </template><a :href="withBase(`/reference/plugins/${n}`)">{{ n }}</a></template> first.
       </p>
     </div>
 
