@@ -38,7 +38,7 @@
   "peerDependencies": {
     "temenos": "^1.8.0",
     "elysia": "^1.4",
-    "amqplib": ">=0.10"
+    "amqplib": "^2.2"
   },
   "sideEffects": false,
   "license": "MIT",

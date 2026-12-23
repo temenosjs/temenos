@@ -54,7 +54,7 @@ function prismaCli(root: string): string {
     const pkg = createRequire(join(root, 'package.json')).resolve('prisma/package.json')
     return join(dirname(pkg), 'build', 'index.js')
   } catch {
-    throw new CliError('NO_PRISMA', "prisma is not installed here. Run 'bun add -d prisma'.")
+    throw new CliError('NO_PRISMA', "prisma is not installed here. Run 'bun add -d prisma@7'.")
   }
 }
 

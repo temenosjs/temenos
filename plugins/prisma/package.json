@@ -38,7 +38,13 @@
   "peerDependencies": {
     "temenos": "^1.15.0",
     "elysia": "^1.4",
-    "@prisma/client": ">=7"
+    "@prisma/client": "^7",
+    "prisma": "^7"
+  },
+  "peerDependenciesMeta": {
+    "prisma": {
+      "optional": true
+    }
   },
   "sideEffects": false,
   "license": "MIT",

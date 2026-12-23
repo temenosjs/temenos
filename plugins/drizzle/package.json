@@ -65,8 +65,8 @@
     "elysia": "^1.4",
     "drizzle-orm": "^0.45",
     "@sinclair/typebox": ">=0.34.0 <1",
-    "mysql2": ">=3",
-    "@libsql/client": ">=0.10"
+    "mysql2": "^3",
+    "@libsql/client": ">=0.10 <0.19"
   },
   "sideEffects": false,
   "license": "MIT",

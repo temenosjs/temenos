@@ -9,7 +9,8 @@ export interface PostHogOptions {
   host?: string
   /** The PostHog group type a tenant is, for flags rolled out by group. Default `'tenant'`. */
   tenantGroup?: string
-  /** How old an answer may get, in seconds: the time a change in PostHog takes to arrive. Default 30. */
+  /** How old an answer may get, in seconds: the time a change in PostHog takes to arrive. Default 30.
+   * With `POSTHOG_SECRET_KEY`, PostHog's own library waits at least 5 since its version 6.12. */
   refreshSeconds?: number
   /** Tell PostHog who got which value (`$feature_flag_called`), which experiments need. Default `true`. */
   sendEvents?: boolean
