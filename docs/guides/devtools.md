@@ -47,6 +47,7 @@ RESEND_API_KEY  resend  string  (unset)            unset       invalid: RESEND_A
 - A secret shows `•••••• (set)` or `(unset)`, never its value.
 - An invalid environment is listed, not fatal, so you can see every problem at once. If the app itself fails to load, `tmn env` says why and still lists what it could read.
 - `tmn env --json` returns the same rows. A secret has `set` and `valid` but never a `value`.
+- The password inside a URL value is hidden in the table and in `--json` (`postgres://library:••••••@localhost/loans`). The page in the browser, which is for editing the values, shows them.
 
 ## Change a value
 

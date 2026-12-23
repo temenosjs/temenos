@@ -103,3 +103,32 @@ describe('tmn env', () => {
     expect(r.error.code).toBe('NOT_IGNORED')
   }, 30_000)
 })
+
+describe('passwords inside URL values', () => {
+  it('are hidden by tmn env, in the table and in --json', async () => {
+    const { maskUrlPassword, publicView } = await import('../src/env-command')
+    expect(maskUrlPassword('postgres://library:s3cret@localhost:5432/loans')).toBe(
+      'postgres://library:••••••@localhost:5432/loans',
+    )
+    expect(maskUrlPassword('redis://:s3cret@cache:6379/0')).toBe('redis://:••••••@cache:6379/0')
+    expect(maskUrlPassword('https://mail.example/send?token=abc123&x=1')).toBe(
+      'https://mail.example/send?token=••••••&x=1',
+    )
+    expect(maskUrlPassword('http://localhost:3000')).toBe('http://localhost:3000')
+    expect(maskUrlPassword('info')).toBe('info')
+    const variable = {
+      name: 'DATABASE_URL',
+      owner: 'app',
+      type: 'string',
+      required: true,
+      secret: false,
+      set: true,
+      value: 'postgres://library:s3cret@localhost:5432/loans',
+      source: '.env',
+      valid: true,
+    } as unknown as Parameters<typeof publicView>[0]
+    expect(JSON.stringify(publicView(variable, { maskUrls: true }))).not.toContain('s3cret')
+    // the env editor page edits the values, so it is given them
+    expect(publicView(variable).value).toContain('s3cret')
+  })
+})

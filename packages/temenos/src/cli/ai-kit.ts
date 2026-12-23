@@ -5,6 +5,7 @@ import { LOCK_FILE, lockText, readLock } from './codemods'
 import { readDialect } from './dialect'
 import { CliError } from './errors'
 import { renderTemplate, type TemplateFile } from './templates'
+import { installedPackage, installRoots, isInside, realPathOf, staysInside } from './trust'
 
 /** What the AGENTS.md of a project says about it. */
 export interface KitValues {
@@ -105,6 +106,7 @@ export async function linkClaudeSkills(root: string): Promise<ClaudeLink> {
   const state = await claudeState(root)
   if (state !== 'symlink') return state
   try {
+    if (!staysInside(root, CLAUDE_SKILLS)) return 'copy'
     const target = join(root, CLAUDE_SKILLS)
     await mkdir(dirname(target), { recursive: true })
     await symlink('../.agents/skills', target, 'dir')
@@ -128,16 +130,18 @@ export async function detectValues(
   validation: string,
   temenosVersion: string,
 ): Promise<KitValues> {
-  let pkg: { name?: string; dependencies?: Record<string, string> } = {}
+  let pkg: { name?: unknown; dependencies?: Record<string, string> } = {}
   try {
-    pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
+    pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8')) ?? {}
   } catch {
     // a project without a readable package.json still gets a kit
   }
+  // the name becomes the title of AGENTS.md: a package name, never free text
+  const named = typeof pkg.name === 'string' && PACKAGE_NAME.test(pkg.name) ? pkg.name : undefined
   const has = (name: string) => name in (pkg.dependencies ?? {})
   const pick = (options: readonly string[]) => options.find((o) => has(`@temenosjs/${o}`)) ?? 'none'
   return {
-    appName: pkg.name ?? basename(root),
+    appName: named ?? (basename(root).replace(/[^A-Za-z0-9._-]/g, '-') || 'app'),
     temenosVersion,
     database: has('@temenosjs/drizzle') ? (readDialect(root) ?? 'postgres') : 'none',
     auth: pick(['better-auth', 'jwt', 'oauth', 'api-keys']),
@@ -156,7 +160,23 @@ export async function readIfExists(path: string): Promise<string | undefined> {
   }
 }
 
+/** A package name as npm allows it (with an optional scope). */
+export const PACKAGE_NAME = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/
+
+/**
+ * Refuses a file of the kit that would land outside the project: `path` itself or a folder on the
+ * way is a link that leaves it. Links inside the project (`.claude/skills`) are fine.
+ */
+export function assertInProject(root: string, path: string): void {
+  if (!staysInside(root, path))
+    throw new CliError(
+      'OUTSIDE_PROJECT',
+      `${path} is a link (or is below one) that leaves the project: tmn does not write or delete there. Replace the link with a real file or folder.`,
+    )
+}
+
 export async function writeAt(root: string, path: string, content: string) {
+  assertInProject(root, path)
   const file = join(root, path)
   await mkdir(dirname(file), { recursive: true })
   await writeFile(file, content)
@@ -168,6 +188,8 @@ export interface PluginSkill {
   name: string
   /** The package that ships it. */
   package: string
+  /** True when the package is an official plugin (see `isOfficial`); skills of others ask first. */
+  official: boolean
   /** Every file of the skill folder, as a path under `.agents/skills`. */
   files: TemplateFile[]
 }
@@ -217,16 +239,21 @@ async function filesOf(dir: string, prefix: string): Promise<TemplateFile[]> {
   return out
 }
 
-/** The folder of an installed package, looked for in `node_modules` here and in every folder above. */
-function packageDir(root: string, name: string): string | undefined {
-  let dir = root
-  for (;;) {
-    const candidate = join(dir, 'node_modules', name)
-    if (existsSync(join(candidate, 'package.json'))) return candidate
-    const parent = dirname(dir)
-    if (parent === dir) return undefined
-    dir = parent
-  }
+/** A version a registry resolves (a range, a tag), optionally of the workspace: not an alias, file, link, git or URL. */
+const PLAIN_SPEC = /^(?:workspace:)?[A-Za-z0-9.^~<>=|*+ -]+$/
+const OFFICIAL = /^@temenosjs\/[a-z0-9][a-z0-9-]*$/
+
+/**
+ * True when the dependency `dep` (written as `spec` in the project's `package.json`, installed in
+ * `dir`) is an official plugin: the name is `@temenosjs/<name>`, the version is a plain range or a
+ * workspace reference, the installed package calls itself by that very name, and it sits in the
+ * project (or its workspace), links resolved.
+ */
+function isOfficial(root: string, dep: string, spec: unknown, dir: string, name: unknown): boolean {
+  if (!OFFICIAL.test(dep) || typeof spec !== 'string' || !PLAIN_SPEC.test(spec)) return false
+  if (name !== dep) return false
+  const outer = installRoots(root).at(-1) as string
+  return isInside(realPathOf(outer), realPathOf(dir))
 }
 
 /** True when the project has the AI kit (its owner did not pass `--no-ai`). */
@@ -244,24 +271,33 @@ export async function discoverPluginSkills(
   owners: Readonly<Record<string, string>>,
   only?: string,
 ): Promise<{ skills: PluginSkill[]; skipped: SkippedSkill[] }> {
-  let pkg: { dependencies?: object; devDependencies?: object } = {}
+  let pkg: { dependencies?: Record<string, unknown>; devDependencies?: Record<string, unknown> }
   try {
-    pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
+    pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8')) ?? {}
   } catch {
     return { skills: [], skipped: [] }
   }
+  const specs: Record<string, unknown> = { ...pkg.dependencies, ...pkg.devDependencies }
   const kit = new Set((await skillFiles()).map((f) => f.path.split('/')[2]))
   const skills: PluginSkill[] = []
   const skipped: SkippedSkill[] = []
   const taken = new Map<string, string>()
-  for (const dep of Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).sort()) {
+  for (const dep of Object.keys(specs).sort()) {
     if (only && dep !== only) continue
-    const dir = packageDir(root, dep)
+    // a dependency is a package name, never a path; it is looked for in the project's own
+    // node_modules (or its workspace's), not in the folders above
+    if (!PACKAGE_NAME.test(dep)) continue
+    const dir = installedPackage(root, dep)
     if (!dir) continue
-    const info = JSON.parse(await readFile(join(dir, 'package.json'), 'utf8')) as {
-      keywords?: string[]
+    let info: { name?: unknown; keywords?: unknown }
+    try {
+      info = JSON.parse(await readFile(join(dir, 'package.json'), 'utf8')) ?? {}
+    } catch {
+      continue
     }
-    if (!dep.startsWith('@temenosjs/') && !info.keywords?.includes('temenos-plugin')) continue
+    const official = isOfficial(root, dep, specs[dep], dir, info.name)
+    const keyword = Array.isArray(info.keywords) && info.keywords.includes('temenos-plugin')
+    if (!dep.startsWith('@temenosjs/') && !keyword) continue
     const base = join(dir, 'skills')
     if (!existsSync(base)) continue
     for (const entry of (await readdir(base, { withFileTypes: true })).filter((e) =>
@@ -281,6 +317,7 @@ export async function discoverPluginSkills(
         skills.push({
           name,
           package: dep,
+          official,
           files: await filesOf(join(base, name), `${SKILLS_DIR}/${name}`),
         })
       }
@@ -293,9 +330,22 @@ export async function discoverPluginSkills(
 export const mirrorOf = (files: readonly TemplateFile[]): TemplateFile[] =>
   files.map((f) => ({ path: f.path.replace(SKILLS_DIR, CLAUDE_SKILLS), content: f.content }))
 
+/**
+ * True when every file of the skill is in the project already: installing it creates nothing, and a
+ * changed file is shown and asked about like any change to an existing file.
+ */
+export async function skillOnDisk(root: string, skill: PluginSkill): Promise<boolean> {
+  for (const file of skill.files) {
+    if (!staysInside(root, file.path)) return false
+    if ((await readIfExists(join(root, file.path))) === undefined) return false
+  }
+  return true
+}
+
 /** Records which package owns which skills in `temenos.lock.json`, keeping the codemods already there. */
 export async function saveSkillOwners(root: string, skills: Record<string, string>) {
   const lock = await readLock(root)
+  assertInProject(root, LOCK_FILE)
   await writeFile(join(root, LOCK_FILE), lockText(lock.codemods, skills))
 }
 
@@ -306,7 +356,16 @@ export async function saveSkillOwners(root: string, skills: Record<string, strin
 export async function installPluginSkills(root: string, only: string) {
   if (!hasKit(root)) return { installed: [] as string[], skipped: [] as SkippedSkill[] }
   const lock = await readLock(root)
-  const { skills, skipped } = await discoverPluginSkills(root, lock.skills, only)
+  const found = await discoverPluginSkills(root, lock.skills, only)
+  const skipped = found.skipped
+  // `tmn add` asks nothing: it installs the skills of the official package it has just added
+  const skills = found.skills.filter((s) => s.official)
+  for (const s of found.skills.filter((s) => !s.official))
+    skipped.push({
+      skill: s.name,
+      package: s.package,
+      reason: `what is installed as ${s.package} is not the official package: read the skill, then run tmn ai update`,
+    })
   if (skills.length === 0) return { installed: [], skipped }
   const copy = (await claudeState(root)) === 'copy'
   for (const s of skills)
@@ -319,6 +378,15 @@ export async function installPluginSkills(root: string, only: string) {
   return { installed: skills.map((s) => s.name), skipped }
 }
 
+/**
+ * What `tmn add` and `tmn remove` check before they change any file: the lock file reads, and the
+ * skills folder is in the project. A fault found later would leave half a change behind.
+ */
+export async function checkSkillsState(root: string): Promise<void> {
+  await readLock(root)
+  if (hasKit(root)) assertInProject(root, SKILLS_DIR)
+}
+
 /** Deletes the skills a package installed (used by `tmn remove`). Returns their names. */
 export async function removePluginSkills(root: string, pkg: string): Promise<string[]> {
   const lock = await readLock(root)
@@ -327,10 +395,12 @@ export async function removePluginSkills(root: string, pkg: string): Promise<str
     .map(([name]) => name)
     .sort()
   if (names.length === 0) return []
+  // a skills folder that is a link out of the project is not followed: nothing outside is deleted
+  assertInProject(root, SKILLS_DIR)
   for (const name of names) {
     await rm(join(root, SKILLS_DIR, name), { recursive: true, force: true })
     // a real .claude/skills folder holds copies; through a link there is nothing more to delete
-    if ((await claudeState(root)) === 'copy')
+    if ((await claudeState(root)) === 'copy' && staysInside(root, CLAUDE_SKILLS))
       await rm(join(root, CLAUDE_SKILLS, name), { recursive: true, force: true })
   }
   const rest = Object.fromEntries(Object.entries(lock.skills).filter(([, owner]) => owner !== pkg))

@@ -4,9 +4,10 @@ import { dirname, resolve } from 'node:path'
 import { parseSync } from 'oxc-parser'
 import { urlVariable } from '../services/names'
 import { defineWorkspace, type Workspace } from '../workspace'
-import { findWorkspaceFile, readWorkspace, WORKSPACE_FILE } from '../workspace/load'
+import { findWorkspaceFile as nearestWorkspaceFile, readWorkspace, WORKSPACE_FILE } from '../workspace/load'
 import { launchEnv, readDotenvFiles } from './dotenv'
 import { CliError } from './errors'
+import { untrustedReason, warnUntrusted } from './trust'
 
 interface Node {
   type: string
@@ -92,6 +93,19 @@ export function parseWorkspace(file: string, source: string): Workspace {
       `${file}: ${error instanceof Error ? error.message : String(error)}`,
     )
   }
+}
+
+/**
+ * The nearest `temenos.workspace.ts` from `from` upwards, for the command line: a file in a folder
+ * that fails the owner rule (`untrustedReason`) is not used, since reading it can run it.
+ */
+export function findWorkspaceFile(from: string): string | undefined {
+  const file = nearestWorkspaceFile(resolve(from))
+  if (!file) return undefined
+  const reason = untrustedReason(dirname(file)) ?? untrustedReason(file)
+  if (!reason) return file
+  warnUntrusted(WORKSPACE_FILE, dirname(file), reason)
+  return undefined
 }
 
 /** The workspace `cwd` is in, or a `NO_WORKSPACE` error that says how to make one. */

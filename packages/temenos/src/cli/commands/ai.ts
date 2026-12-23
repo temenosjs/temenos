@@ -6,11 +6,13 @@ import {
   claudeCopies,
   claudeState,
   detectValues,
+  assertInProject,
   discoverPluginSkills,
   linkClaudeSkills,
   mirrorOf,
   readIfExists,
   saveSkillOwners,
+  skillOnDisk,
   skillFiles,
   writeAt,
 } from '../ai-kit'
@@ -56,10 +58,13 @@ async function sync(ctx: Parameters<Command['run']>[0]) {
   const lock = await readLock(root)
   const found = await discoverPluginSkills(root, lock.skills)
   // a skill is instructions the project's AI agent will follow: one from a package outside
-  // `@temenosjs/` is installed for the first time only with a yes (ADR-198)
-  const outside = found.skills.filter(
-    (s) => !s.package.startsWith('@temenosjs/') && lock.skills[s.name] !== s.package,
-  )
+  // `@temenosjs/` (or one that only carries such a name) is installed or changed only with a yes
+  // (ADR-198). The lock file is part of the repository and approves nothing: a skill of an outside
+  // package is asked about whenever installing it would create a file (a change to a file that
+  // exists is shown and asked about below, like every change).
+  const outside: typeof found.skills = []
+  for (const s of found.skills)
+    if (!s.official && !(await skillOnDisk(root, s))) outside.push(s)
   if (outside.length > 0 && !ctx.yes) {
     const packages = [...new Set(outside.map((s) => s.package))].join(', ')
     const agreed =
@@ -86,6 +91,8 @@ async function sync(ctx: Parameters<Command['run']>[0]) {
   const skills = found.skills.map((s) => s.name)
   for (const s of found.skipped) ctx.log(`skipped skill ${s.skill} of ${s.package}: ${s.reason}`)
 
+  // checked for every file before the first one is written
+  for (const w of wanted) assertInProject(root, w.path)
   const plan: Planned[] = []
   for (const w of wanted) plan.push({ ...w, before: await readIfExists(`${root}/${w.path}`) })
   const created = plan.filter((p) => p.before === undefined).map((p) => p.path)

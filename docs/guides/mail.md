@@ -230,8 +230,11 @@ export const acmeMail = definePlugin({
 With `@temenosjs/react-email` added, `tmn dev` prints a second address:
 
 ```text
-[react-email] mail preview: http://127.0.0.1:4410/
+[react-email] mail preview: http://127.0.0.1:4410/3fJx…/
 ```
+
+The address holds a random token made at each start, as the env editor's does: without it every
+path answers 404, so another user of the machine cannot read your templates.
 
 The page lists every template exported from a `*.mail.tsx` (or `.ts`) file under `src/`, and shows
 the one you pick as desktop, mobile, plain text or HTML source, with its subject. It renders exactly

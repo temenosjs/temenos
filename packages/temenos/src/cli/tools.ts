@@ -2,6 +2,7 @@ import { pathToFileURL } from 'node:url'
 import type { ResolvedProjectConfig, ToolEntry } from './config'
 import { CliError } from './errors'
 import type { Command } from './runner'
+import { belongsToProject } from './trust'
 
 /** What a tool's `dev` hook receives inside `tmn dev`. */
 export interface DevContext {
@@ -81,6 +82,12 @@ export async function loadTools(
       // "import" and no "require", like @temenosjs/devtools) is not found by require.resolve
       resolved = Bun.resolveSync(entry.package, config.root)
     } catch {
+      loaded.push({ entry, missing: true })
+      continue
+    }
+    // a tool is the project's own package: one found in a folder above the project (or its
+    // workspace) was not installed by it and is not loaded
+    if (!belongsToProject(config.root, resolved)) {
       loaded.push({ entry, missing: true })
       continue
     }

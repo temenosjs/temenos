@@ -16,6 +16,8 @@ beforeAll(() => {
   const pkg = join(app, 'node_modules/temenos')
   mkdirSync(join(pkg, 'dist/cli'), { recursive: true })
   mkdirSync(join(app, 'src/modules'), { recursive: true })
+  // the project root: its package.json lists temenos
+  writeFileSync(join(app, 'package.json'), JSON.stringify({ dependencies: { temenos: '^1' } }))
   writeFileSync(
     join(pkg, 'package.json'),
     JSON.stringify({ name: 'temenos', type: 'module', bin: { tmn: './dist/cli/bin.js' } }),
@@ -57,6 +59,7 @@ describe("a global tmn runs the app's own copy", () => {
   it('does the work itself when the project has this very copy, also through a link', () => {
     const linked = join(root, 'linked')
     mkdirSync(join(linked, 'node_modules'), { recursive: true })
+    writeFileSync(join(linked, 'package.json'), JSON.stringify({ devDependencies: { temenos: '^1' } }))
     const own = join(app, 'node_modules/temenos')
     symlinkSync(own, join(linked, 'node_modules/temenos'))
     expect(projectCli(['routes'], linked, own)).toBeUndefined()
@@ -69,6 +72,7 @@ describe("a global tmn runs the app's own copy", () => {
     const broken = join(root, 'broken')
     mkdirSync(join(broken, 'node_modules/temenos'), { recursive: true })
     writeFileSync(join(broken, 'node_modules/temenos/package.json'), '{"name":"temenos"}')
+    writeFileSync(join(broken, 'package.json'), JSON.stringify({ dependencies: { temenos: '^1' } }))
     expect(run(broken, '--version').out).toBe(TEMENOS_VERSION)
   })
 })
