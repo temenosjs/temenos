@@ -41,7 +41,8 @@ async function writeAll(dir: string, files: { path: string; content: string }[])
   for (const file of files) {
     const target = join(dir, file.path)
     await mkdir(dirname(target), { recursive: true })
-    await writeFile(target, file.content)
+    // a .env holds secrets: only its owner reads it
+    await writeFile(target, file.content, file.path.endsWith('.env') ? { mode: 0o600 } : {})
   }
 }
 
@@ -424,7 +425,7 @@ export async function genService(ctx: CommandContext, name: string) {
       await writeFile(path, text.replaceAll('@localhost:5432/', `@${address}/`))
     }
   // a ready .env for development (ignored by git), from the .env.example the plugins filled in
-  await writeFile(join(dir, '.env'), await serviceDotenv(dir))
+  await writeFile(join(dir, '.env'), await serviceDotenv(dir), { mode: 0o600 })
   const rel = (p: string) => relative(ctx.cwd, p) || p
   ctx.print(success(`Created the service ${name} in ${rel(dir)} (port ${port}).`))
   ctx.print(`${out.yellow('changed')}  ${rel(found.file)}`)

@@ -24,10 +24,11 @@ jobs:
     env:
       REQUIRE_SERVICES: "1" # a test whose service is down fails instead of skipping (scripts/require-services.ts)
     steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      # the two workflows that hold NPM_TOKEN run actions by commit, not by a tag that can be moved
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       # `changeset publish` runs `npm publish`; this also points npm at the token below
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           registry-url: "https://registry.npmjs.org"

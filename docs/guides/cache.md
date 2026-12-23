@@ -21,6 +21,10 @@ instance shares one.
 
 Values are JSON: a `Date` comes back as a string, and a `Map` as `{}`.
 
+A key is exactly what you write: the cache adds no user and no tenant to it. In an app with tenants, put
+the tenant in the key of anything that differs per tenant (`` `plan:${currentTenant()}` ``), or one tenant
+reads what was stored for another.
+
 ## When a busy key expires
 
 A page a thousand people read has its value expire for all of them at once. Callers of `cache.wrap`

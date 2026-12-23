@@ -55,6 +55,29 @@ async function sync(ctx: Parameters<Command['run']>[0]) {
   // the skills plugins ship (the lock file says which skills on disk came from a plugin)
   const lock = await readLock(root)
   const found = await discoverPluginSkills(root, lock.skills)
+  // a skill is instructions the project's AI agent will follow: one from a package outside
+  // `@temenosjs/` is installed for the first time only with a yes (ADR-198)
+  const outside = found.skills.filter(
+    (s) => !s.package.startsWith('@temenosjs/') && lock.skills[s.name] !== s.package,
+  )
+  if (outside.length > 0 && !ctx.yes) {
+    const packages = [...new Set(outside.map((s) => s.package))].join(', ')
+    const agreed =
+      ctx.interactive &&
+      (await ctx.ask.confirm(
+        `Install ${outside.length} skill(s) from ${packages}? Your AI agent will follow what they say.`,
+        false,
+      ))
+    if (!agreed) {
+      found.skills = found.skills.filter((s) => !outside.includes(s))
+      for (const s of outside)
+        found.skipped.push({
+          skill: s.name,
+          package: s.package,
+          reason: 'not an official package: read the skill, then run tmn ai update --yes',
+        })
+    }
+  }
   const pluginFiles = found.skills.flatMap((s) => s.files)
   wanted.push(...pluginFiles.map((f) => ({ path: f.path, after: f.content })))
   if (claude === 'copy')
