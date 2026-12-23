@@ -43,6 +43,10 @@ curl http://localhost:3000/members/me -H "Authorization: Bearer eyJhbGciOi..."
 | any other claim, such as `email` | a field of the same name on `user` |
 | `iss`, `aud`, `exp`, `iat`, `nbf`, `jti` | left out of `user` |
 
+A `role` or `roles` claim is trusted as the issuer signed it. With an outside identity provider, make
+sure people cannot write those claims themselves (in a profile they can edit, for example), or map
+the role yourself with the `user` option.
+
 A request without a token, or with one that is expired, forged or made for someone else, is nobody:
 
 ```json
@@ -129,7 +133,11 @@ website, use a plugin that keeps the login in a cookie.
 
 With `jwks`, the plugin fetches the provider's public keys, keeps them, and fetches them again when
 the provider changes its keys. Always set `issuer`, and `audience` when the provider sends one:
-without it, a token made for another app of the same provider is accepted.
+without it, a token made for another app of the same provider is accepted. `jwt({ jwks })` without
+`audience` logs a warning when the app starts.
+
+A token must carry an `exp` that is a number of seconds; one without it, or with a value that is
+not a finite number, is refused.
 
 The `user` option turns the provider's claims into your user. Throw in it to refuse a token (`401`).
 

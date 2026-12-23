@@ -127,7 +127,7 @@ secret. It names the caller, the service it is for and the user the caller acts 
 
 | Variable | Meaning |
 |---|---|
-| `SERVICE_SECRET` | One long random secret shared by every service of the system (at least 32 characters; `openssl rand -base64 32`) |
+| `SERVICE_SECRET` | One long random secret shared by every service of the system (at least 32 characters; `openssl rand -base64 32`). In production a service does not start without it, or with a short or plainly not random one |
 | `SERVICE_SECRET_PREVIOUS` | Secrets still accepted while you rotate, comma-separated. Set the new `SERVICE_SECRET` everywhere, then drop the old one |
 | `JOBS_UNSIGNED_TENANT_UNTIL` | Only while upgrading: until this time (ISO 8601, at most 31 days ahead) jobs stored with a tenant and no signature still run in it. See [jobs](jobs.md#the-tenant-of-a-job) |
 | `SAGAS_UNSIGNED_REPLIES_UNTIL` | Only while upgrading: until this time (ISO 8601, at most 31 days ahead) a message without a signature may still answer a saga step. See [sagas](#sagas) |
@@ -153,12 +153,12 @@ a token and none of them holds anything that could forge one.
 // services/members/src/app.ts: signs in users
 import { jwt, sign } from '@temenosjs/jwt'
 
-app.use(jwt({ privateKey: env.JWT_PRIVATE_KEY, issuer: 'members' }))
+app.use(jwt({ privateKey: env.JWT_PRIVATE_KEY, issuer: 'members', audience: 'library' }))
 // in the login route
-const token = await sign({ sub: member.id, role: member.role }, { privateKey: env.JWT_PRIVATE_KEY, issuer: 'members' })
+const token = await sign({ sub: member.id, role: member.role }, { privateKey: env.JWT_PRIVATE_KEY, issuer: 'members', audience: 'library' })
 
 // services/loans/src/app.ts: only verifies
-app.use(jwt({ jwks: `${env.MEMBERS_URL}/.well-known/jwks.json`, issuer: 'members' }))
+app.use(jwt({ jwks: `${env.MEMBERS_URL}/.well-known/jwks.json`, issuer: 'members', audience: 'library' }))
 ```
 
 Make the key with `openssl genpkey -algorithm ed25519` (EC P-256 and RSA work too); an env file
@@ -579,7 +579,7 @@ import { gateway } from '@temenosjs/gateway'
 import { jwt } from '@temenosjs/jwt'
 
 export const app = createApp({ service: { name: 'gateway' } })
-  .use(jwt({ jwks: `${env.MEMBERS_URL}/.well-known/jwks.json` }))
+  .use(jwt({ jwks: `${env.MEMBERS_URL}/.well-known/jwks.json`, issuer: 'members', audience: 'library' }))
   .use(
     gateway({
       routes: { '/catalog': 'catalog', '/loans': 'loans', '/members': 'members' },

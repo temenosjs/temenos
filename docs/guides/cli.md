@@ -216,6 +216,7 @@ message. The app file must export `app` (setting `app` in `temenos.config.ts`).
 - `plugin-packages` (a warning): the package behind a plugin, such as a database driver, has a version the plugin was tested with. Bun installs any other one without a warning. See [the versions](/guides/upgrading#versions-of-the-packages-behind-the-plugins).
 - `shared-state`: rate limits, idempotency keys and the cache are shared (Redis or Memcached) or kept per instance.
 - `trust-proxy` (a warning): the project has deployment files (`infra/`, `fly.toml`, `render.yaml`, ...) but neither the app nor those files set `trustProxy` / `TRUST_PROXY`, so behind a load balancer every client would share one rate-limit budget.
+- `auth-url` (a warning, with `@temenosjs/better-auth`): the deployment files do not set `BETTER_AUTH_URL`, or set it to a localhost or plain `http` address. In production the session cookie would then be sent without `Secure` and the links in reset mails would point at that address.
 - `providers`: the code calls `payments.*` or `subscriptions.*` and has no payments plugin (an error), calls `search.*` without Meilisearch or Typesense, or publishes realtime messages (warnings: in-memory or one instance only).
 - `app` and `ready`: the app loads (so the environment is valid) and `/ready` answers 200, which checks the database and every plugin.
 

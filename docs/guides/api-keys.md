@@ -169,7 +169,7 @@ with `auth: 'real'`:
 | Field | Meaning |
 |---|---|
 | `user` | Who the key acts as: `id`, and `role` when you use roles |
-| `expiresAt` | A `Date` or milliseconds, after which the key is refused |
+| `expiresAt` | A `Date` or milliseconds, after which the key is refused. A value that cannot be read as a date counts as expired |
 | `id` | The key's own id, for logs |
 | `tenant` | The only tenant the key works for |
 | `scopes` | What `requireScope()` checks. None means no scoped route |

@@ -44,7 +44,7 @@ GITHUB_CLIENT_SECRET=...
 APP_URL=https://library.example     # in production
 ```
 
-`APP_URL` is the public address of the app. Register its two callback addresses as well.
+`APP_URL` is the public address of the app; in production it (or `baseUrl`) is required. Register its two callback addresses as well.
 
 ### Link to it
 
@@ -74,7 +74,7 @@ role, not a whole profile. A role you change later counts from the next sign-in.
 |---|---|---|
 | `providers` | `google()`, `github()` or your own | required |
 | `onLogin(profile)` | Returns your user, or `null` to refuse | required |
-| `baseUrl` | The app's public address | `APP_URL`, else the request's |
+| `baseUrl` | The app's public address | `APP_URL`; outside production, else the request's |
 | `prefix` | Where the routes are | `'/auth'` |
 | `redirectTo` | Where people land after signing in | `'/'` |
 | `sessionTtl` | How long a sign-in lasts, in seconds | 7 days |

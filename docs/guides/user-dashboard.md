@@ -151,7 +151,12 @@ closed during that time, and "Back to my account" ends it.
 With the `admin()` plugin, its `adminRoles` and `adminUserIds` are the default for `allow`, and its
 access control still decides what each person can do inside: a role without `user: ['ban']` does not
 see the ban button, and the server refuses the call. So a role you let in with `allow`, such as
-`support` above, also has to exist in the plugin, with at least `user: ['list']`:
+`support` above, also has to exist in the plugin, with at least `user: ['list']`.
+
+Rank counts too: nobody changes a user who holds a right they lack themselves. A `support` role
+that may edit users but not set passwords cannot edit an administrator, end their sessions, turn off
+their two-factor sign-in or remove their sign-in methods (`403 NOT_PERMITTED`). Everyone can still
+change their own account.
 
 ```ts include=snippets/user-dashboard/app.ts#roles
 ```
@@ -198,7 +203,9 @@ It runs in production like any other route of the app. The page comes ready-made
 your app needs no frontend build, and `tmn build --binary` includes it.
 
 - **Set `BETTER_AUTH_URL`** to the address people use, such as `https://library.example.com`. Better
-  Auth refuses sign-ins from other addresses (or list them in its `trustedOrigins`).
+  Auth refuses sign-ins from other addresses (or list them in its `trustedOrigins`). Left at a
+  localhost address in production, session cookies are sent without `Secure` and the links in reset
+  mails point at localhost: the app writes an error line at start, and `tmn doctor` warns.
 - **Set `TRUST_PROXY`** behind a load balancer, so sessions show the real client address and the
   [sign-in limits](/guides/auth#sign-in-limits-and-client-addresses) count per person.
 - **Turn on two-factor sign-in** for administrators with Better Auth's `twoFactor()`.
