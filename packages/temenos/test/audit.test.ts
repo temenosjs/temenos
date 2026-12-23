@@ -258,6 +258,16 @@ describe('audit.list() and audit.deleteBefore()', () => {
       await withTenant('acme', () => audit.deleteBefore(new Date()))
       expect(await audit.deleteBefore(new Date(), { allTenants: true })).toBe(3)
       expect(audit.deleteBefore(new Date('nope'))).rejects.toThrow(/not a valid Date/)
+      // what a database plugin compares as it is must be text, not a query of the caller's own
+      for (const query of [
+        { actorId: { $ne: null } },
+        { action: ['a'] },
+        { requestId: 5 },
+        { cursor: {} },
+        { target: { type: { $gt: '' } } },
+      ]) {
+        expect(audit.list(query as never)).rejects.toThrow(/must be a string/)
+      }
     })
     expect(filters).toEqual([
       { tenantId: null },

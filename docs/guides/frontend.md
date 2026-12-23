@@ -149,13 +149,15 @@ Sign-in goes through the same `/api` route, so the session cookie belongs to the
 
 The site never passes on an `X-Forwarded-For` the visitor wrote: anyone can type that header, and would use it to get a fresh rate limit on every request. So the API is told an address only when the site knows it. Without `TRUST_PROXY` on the site, the API sees every visitor at the address of the site's server.
 
-A site that visitors reach directly (a Node or Bun server with nothing in front) has no such header to read. Give the address the kit knows as the second argument of the route:
+A site that visitors reach directly (a Node or Bun server with nothing in front) has no such header to read. There the route gives the address the kit saw the connection from, as its second argument. `tmn client` writes that for SvelteKit, Astro, Nuxt, SolidStart and TanStack Start; a route file written before 1.15.1 needs the one line:
 
 ```ts
 // SvelteKit: src/routes/api/[...path]/+server.ts
 export const fallback: RequestHandler = ({ request, getClientAddress }) =>
-  proxy(request, { address: getClientAddress() })
+  proxy(request, { address: getClientAddress })
 ```
+
+Next.js and React Router do not tell a route the address of the connection, so a site on them needs a proxy in front and `TRUST_PROXY`. When `TRUST_PROXY` is set, the proxy's header is used before the kit's address: behind a proxy the connection the kit sees is the proxy's.
 
 `TRUST_PROXY` on the API believes the `X-Forwarded-For` header, so use it when only your site or a proxy can reach the API. If a load balancer also stands between the site and the API, count it: `TRUST_PROXY=2`. See [Rate limiting](/guides/rate-limiting#trustproxy).
 

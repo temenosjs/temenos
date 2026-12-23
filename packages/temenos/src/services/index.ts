@@ -367,6 +367,9 @@ export function forwarder(
     request.headers.forEach((value, key) => {
       if (!HOP_BY_HOP.has(key)) headers.set(key, value)
     })
+    // the id this app gave the request, not what the caller wrote in the header
+    const requestId = getContext()?.requestId
+    if (requestId) headers.set('x-request-id', requestId)
     if (wantsStream(request)) return streamTo(name, options, url, request, path, headers)
     const method = request.method.toUpperCase()
     const body =
@@ -472,6 +475,8 @@ export function socketForwarder(name: string, options: SocketForwarderOptions = 
         if (!options.credentials && CREDENTIALS.has(key)) return
         headers[key] = value
       })
+      const requestId = getContext()?.requestId
+      if (requestId) headers['x-request-id'] = requestId
       const token = tokenHeader(name, true)
       if (token) headers[SERVICE_TOKEN_HEADER] = token
       const incoming = new URL(request.url)
