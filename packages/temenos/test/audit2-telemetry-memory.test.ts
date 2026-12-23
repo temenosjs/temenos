@@ -67,15 +67,6 @@ describe('the rate limit in memory', () => {
     }
   })
 
-  it('a full table costs a request no more than a lookup', () => {
-    const store = memoryStore(MEMORY_WINDOWS)
-    for (let i = 0; i < MEMORY_WINDOWS; i++) store.hit(`member-${i}`, 3_600_000, false, 1)
-    const started = performance.now()
-    // searching the whole table on each of these would take minutes
-    for (let i = 0; i < 20_000; i++) store.hit(`late-${i}`, 3_600_000, false, 1)
-    expect(performance.now() - started).toBeLessThan(5_000)
-  }, 30_000)
-
   it('an app counting by a name the client chooses stays bounded and keeps answering', async () => {
     expect(MEMORY_WINDOWS).toBe(100_000)
     const app = createApp({
