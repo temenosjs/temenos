@@ -129,6 +129,9 @@ bunx tmn db generate --name admin-plugin
 bunx tmn db migrate
 ```
 
+With Prisma, add the same fields to `User` and `Session` as in
+[Better Auth with Prisma](/guides/better-auth-databases#tables-of-better-auth-s-plugins). MongoDB needs no change.
+
 "Sign in as this user" opens your app as that person, to see what they see. The dashboard itself is
 closed during that time, and "Back to my account" ends it.
 

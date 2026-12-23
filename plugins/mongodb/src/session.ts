@@ -35,7 +35,8 @@ function withSession(method: string, args: unknown[], session: ClientSession): u
   const next = [...args]
   while (next.length < at) next.push(undefined)
   const given = next[at] as Record<string, unknown> | undefined
-  next[at] = given && 'session' in given ? given : { ...given, session }
+  // `{ session: undefined }` names no session: libraries on top of the driver pass it that way
+  next[at] = given?.session ? given : { ...given, session }
   return next
 }
 

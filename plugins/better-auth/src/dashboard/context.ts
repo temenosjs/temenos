@@ -54,6 +54,8 @@ export interface AuthContext {
   socialProviders: readonly { id: string; name: string }[]
   password: { hash(password: string): Promise<string> }
   adapter: {
+    /** Which Better Auth adapter it is, for example `mongodb-adapter`. */
+    id?: string
     findMany(query: {
       model: string
       where?: Where[]
