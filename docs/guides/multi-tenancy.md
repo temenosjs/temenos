@@ -75,11 +75,38 @@ with none, never with the tenant around it.
 app.use(drizzle(db, { tenant: { schema: (id) => `t_${id}` } }))
 ```
 
-Each tenant's transaction runs with `search_path` set to that schema (then `public`), so the same table names
-resolve to the tenant's own tables. Creating a tenant's schema and running migrations in it is yours to do (for
-example in an onboarding job); a tenant with no schema gets an error, not another tenant's data and not the tables
-in `public`. The name must be a plain identifier of at most 63 bytes (Postgres cuts a longer one short, which
-could give two tenants one schema). Both options can be used together.
+Each tenant's transaction runs with `search_path` set to that schema and to nothing else, so the same table
+names resolve to the tenant's own tables. Creating a tenant's schema and running migrations in it is yours to do
+(for example in an onboarding job). The schema is checked in every transaction: a tenant with no schema, or whose
+schema was dropped, gets an error, and so does a query for a table the tenant's schema does not have. Neither
+reads another tenant's data or a table of the same name in `public`. The name must be a plain identifier of at
+most 63 bytes (Postgres cuts a longer one short, which could give two tenants one schema). Both options can be
+used together.
+
+- **A transaction with no tenant** (a request without one, a `cron`) resolves no table names at all, so a query
+  for a tenant table fails there instead of reaching `public`.
+- **Tables every tenant shares** (a list of tenants, reference data, the outbox, files and audit tables when you
+  use them) live in a schema you name:
+
+  ```ts
+  app.use(drizzle(db, { tenant: { schema: (id) => `t_${id}`, sharedSchemas: ['shared'] } }))
+  ```
+
+  Shared schemas are searched after the tenant's own, and alone when there is no tenant. `sharedSchemas:
+  ['public']` gives what versions before this one did. Keep no tenant tables in a shared schema: a table missing
+  from a tenant's schema would be found there, by every tenant. Tables declared with Drizzle's `pgSchema('shared')`
+  carry their schema in every query and need no entry. Extensions that add types or operators (`citext`,
+  `pg_trgm`) are found only when their schema is shared.
+- **Queries outside `transaction()`** are not covered: the plugin sets the path per transaction, so a query that
+  runs without one uses the connection's own `search_path` (usually `public`). With row-level security such a
+  query shows no rows; with schema per tenant it reads whatever table of that name the default path has. Run
+  tenant queries in `transaction()`, and run the tenant migrations only inside tenant schemas so that no tenant
+  table exists in `public`. On a tenant's first transaction the plugin compares the names and logs an error
+  that lists tables found in both places.
+
+**Upgrading.** An app that relied on `public` being searched after the tenant's schema now gets "relation does
+not exist" for those tables, and one line in the log that names this option. Add `sharedSchemas: ['public']`
+to keep the old behaviour, or move the shared tables to a schema of their own.
 
 `resource()` runs each request of a tenant in a `transaction()`, so both options apply to it, and it never takes
 a `tenantId()` column from the client.
