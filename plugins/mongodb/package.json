@@ -1,6 +1,6 @@
 {
   "name": "@temenosjs/mongodb",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "MongoDB database plugin for Temenos: transactions, duplicate-key errors, outbox, cron lock",
   "keywords": [
     "temenos",

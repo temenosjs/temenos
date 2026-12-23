@@ -1,6 +1,6 @@
 {
   "name": "@temenosjs/mikro-orm",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "MikroORM database plugin for Temenos: an entity manager per request, transactions, constraint errors, outbox, audit log, cron lock",
   "keywords": [
     "temenos",

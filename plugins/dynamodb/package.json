@@ -1,6 +1,6 @@
 {
   "name": "@temenosjs/dynamodb",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "DynamoDB database plugin for Temenos: writes grouped in one transaction, condition errors, outbox, audit log, cron lock",
   "keywords": [
     "temenos",

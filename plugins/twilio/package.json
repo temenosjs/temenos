@@ -1,6 +1,6 @@
 {
   "name": "@temenosjs/twilio",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Twilio SMS provider for Temenos",
   "keywords": [
     "temenos",

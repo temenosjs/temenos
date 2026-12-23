@@ -1,6 +1,6 @@
 {
   "name": "@temenosjs/azure-blob",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Azure Blob Storage file storage for Temenos",
   "keywords": [
     "temenos",

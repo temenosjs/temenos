@@ -1,6 +1,6 @@
 {
   "name": "@temenosjs/devtools",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Development-only env editor for Temenos: tmn env and a local dashboard under tmn dev",
   "keywords": [
     "temenos",

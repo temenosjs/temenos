@@ -1,6 +1,6 @@
 {
   "name": "@temenosjs/fcm",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Firebase Cloud Messaging for Temenos notifications: push to iOS, Android and web",
   "keywords": [
     "temenos",

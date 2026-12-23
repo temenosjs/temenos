@@ -1,6 +1,6 @@
 {
   "name": "@temenosjs/mollie",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Mollie payments for Temenos",
   "keywords": [
     "temenos",
