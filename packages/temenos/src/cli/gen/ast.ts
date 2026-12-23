@@ -349,9 +349,9 @@ export function hasTool(file: string, source: string, pkg: string): boolean {
   )
 }
 
-/** Adds `'pkg'` to `tools` in `temenos.config.ts` (creating the key). Unchanged when it is there. */
-export function addTool(file: string, source: string, pkg: string): string {
-  const byHand = `tools: ['${pkg}'] in the default export`
+/** Adds `'item'` to the list `key` of `temenos.config.ts` (creating the key). Unchanged when it is there. */
+function addToList(file: string, source: string, key: string, item: string): string {
+  const byHand = `${key}: ['${item}'] in the default export`
   const object = configObject(parse(file, source, byHand))
   if (!object)
     throw cannot(
@@ -360,27 +360,37 @@ export function addTool(file: string, source: string, pkg: string): string {
       byHand,
     )
   const properties = object.properties as Node[]
-  const tools = properties.find((p) => (p.key as Node | undefined)?.name === 'tools')
-  if (tools) {
-    const array = tools.value as Node
-    if (array.type !== 'ArrayExpression') throw cannot(file, "'tools' is not a list", byHand)
+  const list = properties.find((p) => (p.key as Node | undefined)?.name === key)
+  if (list) {
+    const array = list.value as Node
+    if (array.type !== 'ArrayExpression') throw cannot(file, `'${key}' is not a list`, byHand)
     const elements = array.elements as Node[]
-    if (elements.some((e) => toolName(e) === pkg)) return source
+    if (elements.some((e) => toolName(e) === item)) return source
     const last = elements.at(-1)
-    if (!last) return `${source.slice(0, array.start)}['${pkg}']${source.slice(array.end)}`
-    return `${source.slice(0, last.end)}, '${pkg}'${source.slice(last.end)}`
+    if (!last) return `${source.slice(0, array.start)}['${item}']${source.slice(array.end)}`
+    return `${source.slice(0, last.end)}, '${item}'${source.slice(last.end)}`
   }
   const last = properties.at(-1)
   if (!last) {
     const indent = lineIndent(source, object.start)
-    return `${source.slice(0, object.start)}{\n${indent}  tools: ['${pkg}'],\n${indent}}${source.slice(object.end)}`
+    return `${source.slice(0, object.start)}{\n${indent}  ${key}: ['${item}'],\n${indent}}${source.slice(object.end)}`
   }
   const after = source.slice(last.end).match(/^\s*,/)
   const at = last.end + (after ? after[0].length : 0)
   const indent = lineIndent(source, last.start)
   if (!source.slice(object.start, last.start).includes('\n'))
-    return `${source.slice(0, last.end)}${after ? '' : ','}${source.slice(last.end, at)} tools: ['${pkg}']${source.slice(at)}`
-  return `${source.slice(0, last.end)}${after ? '' : ','}${source.slice(last.end, at)}\n${indent}tools: ['${pkg}'],${source.slice(at)}`
+    return `${source.slice(0, last.end)}${after ? '' : ','}${source.slice(last.end, at)} ${key}: ['${item}']${source.slice(at)}`
+  return `${source.slice(0, last.end)}${after ? '' : ','}${source.slice(last.end, at)}\n${indent}${key}: ['${item}'],${source.slice(at)}`
+}
+
+/** Adds `'pkg'` to `tools` in `temenos.config.ts`. */
+export function addTool(file: string, source: string, pkg: string): string {
+  return addToList(file, source, 'tools', pkg)
+}
+
+/** Adds the file `tmn client` writes for a site to `clients` in `temenos.config.ts`. */
+export function addClient(file: string, source: string, path: string): string {
+  return addToList(file, source, 'clients', path)
 }
 
 /** Takes the tool package out of `tools` in `temenos.config.ts`. Unchanged when it is not there. */

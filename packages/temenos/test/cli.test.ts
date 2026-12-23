@@ -62,6 +62,7 @@ describe('loadProjectConfig()', () => {
       validation: 'typebox',
       database: dir,
       tools: [],
+      clients: [],
     })
   })
 

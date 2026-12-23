@@ -115,8 +115,12 @@ export function securityDefaults<const App extends AnyElysia>(app: App, config: 
     if (origin) {
       let sameHost = false
       try {
-        const host = request.headers.get('host') ?? new URL(request.url).host
-        sameHost = new URL(origin).host === host
+        const from = new URL(origin).host
+        sameHost =
+          from === (request.headers.get('host') ?? new URL(request.url).host) ||
+          // the site a proxy answers for (`apiProxy()`, a reverse proxy): a page of another site
+          // cannot send this header without a preflight, which `cors` decides (ADR-170)
+          from === request.headers.get('x-forwarded-host')?.split(',')[0]?.trim()
       } catch {}
       if (sameHost || allowedOrigins.has(origin)) return
     } else {

@@ -41,6 +41,11 @@
       "import": "./dist/client/index.js",
       "default": "./dist/client/index.js"
     },
+    "./frontend": {
+      "types": "./dist/frontend/index.d.ts",
+      "import": "./dist/frontend/index.js",
+      "default": "./dist/frontend/index.js"
+    },
     "./testing": {
       "types": "./dist/testing/index.d.ts",
       "import": "./dist/testing/index.js",
@@ -108,7 +113,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
     "test:types": "tsc --noEmit -p . && tsc --noEmit -p test/types/augmentation",
-    "build": "rm -rf dist && bun build ./src/index.ts ./src/schemas/index.ts ./src/crypto/index.ts ./src/time/index.ts ./src/services/index.ts ./src/workspace/index.ts ./src/testing/index.ts ./src/testing/contracts/index.ts ./src/cli/index.ts ./src/cli/bin.ts ./src/cli/inspect-worker.ts --root ./src --outdir dist --target bun --define process.env.NODE_ENV=process.env.NODE_ENV --splitting --packages external && bun build ./src/client/index.ts --outdir dist/client --target browser && tsc -p tsconfig.build.json && bun scripts/llms.ts",
+    "build": "rm -rf dist && bun build ./src/index.ts ./src/schemas/index.ts ./src/crypto/index.ts ./src/time/index.ts ./src/services/index.ts ./src/workspace/index.ts ./src/testing/index.ts ./src/testing/contracts/index.ts ./src/cli/index.ts ./src/cli/bin.ts ./src/cli/inspect-worker.ts --root ./src --outdir dist --target bun --define process.env.NODE_ENV=process.env.NODE_ENV --splitting --packages external && bun build ./src/client/index.ts ./src/frontend/index.ts --root ./src --outdir dist --target browser --packages external && tsc -p tsconfig.build.json && bun scripts/llms.ts",
     "pack:check": "npm pack --dry-run"
   },
   "devDependencies": {

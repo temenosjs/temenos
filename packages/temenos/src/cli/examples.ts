@@ -101,6 +101,15 @@ export const EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
     ['graph', 'which module imports which, and any loop between them'],
     ['graph --mermaid', 'the same as a Mermaid flowchart, to paste into a README'],
   ],
+  client: [
+    [
+      'client ../web',
+      "finds the site's kit and writes its typed client, its /api route and the API's types",
+    ],
+    ['client', 'writes the types of every connected site again (tmn dev does it on each change)'],
+    ['client --check', "in CI: fails when a site's types are out of date"],
+    ['client --out api.gen.ts', 'only the types, for a site in another repository'],
+  ],
   openapi: [
     ['openapi', 'writes openapi.json for a client generator'],
     ['openapi --out public/openapi.json', 'somewhere else'],

@@ -114,7 +114,7 @@ const GLOBAL = {
 /** The built-in commands under headings, in the order a project meets them. */
 const GROUPS: readonly (readonly [string, readonly string[]])[] = [
   ['Start', ['new']],
-  ['Build features', ['gen', 'add', 'remove', 'eject']],
+  ['Build features', ['gen', 'add', 'remove', 'client', 'eject']],
   ['Run', ['dev', 'build', 'start', 'test']],
   ['Inspect', ['routes', 'doctor', 'graph', 'openapi', 'dlq']],
   ['Database', ['db']],

@@ -108,6 +108,8 @@ const CORE_MODULES: Record<string, string> = {
   'temenos/crypto':
     '`encrypt()` and `decrypt()` with rotating keys, `hash()` and `verify()` for passwords',
   'temenos/time': "Dates and times in the app's timezone",
+  'temenos/frontend':
+    '`apiClient()`, `apiProxy()` and `unwrap()`: a site in Next.js, Astro and others on your API',
   'temenos/services': '`service()`: typed calls to the other services of a system',
   'temenos/workspace': '`defineWorkspace()`: the services of a system and their ports',
   'temenos/testing':

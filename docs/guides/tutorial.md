@@ -93,7 +93,15 @@ Run it with `bun run test`. `t.as('member-1')` logs in as a member without a tok
 
 ## 8. Call it from a frontend
 
-`src/app.ts` exports `type App`. A frontend that imports only that type gets a typed client with no code generation:
+For a site made with Next.js, TanStack Start, Astro, SvelteKit, Nuxt, React Router, SolidStart or Vite, one command writes the typed client and an `/api` route that keeps login cookies working:
+
+```bash
+bunx tmn client ../web
+```
+
+[Connect a site](/guides/frontend) shows what it writes and how to call the API from a page.
+
+Code that runs in the same repository can also use the type directly. `src/app.ts` exports `type App`, and code that imports only that type gets a typed client with no code generation:
 
 ```ts include=snippets/tutorial/client.ts#client
 ```

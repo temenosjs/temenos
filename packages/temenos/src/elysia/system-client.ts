@@ -8,8 +8,15 @@ import type { AnyElysia, Elysia } from 'elysia'
  */
 export type OperationalPath = 'health' | 'ready' | 'metrics' | 'docs' | 'internal'
 
-/** A service's routes as a client outside the system sees them through the gateway. */
-type PublicRoutes<App extends AnyElysia> = Omit<App['~Routes'], OperationalPath>
+/**
+ * A service's routes as a client outside the system sees them through the gateway. Not `Omit`: a
+ * wildcard route (Better Auth's) has a plain `string` key, and `Omit` would then forget the others.
+ */
+type PublicRoutes<App extends AnyElysia> = {
+  [Path in keyof App['~Routes'] as Path extends OperationalPath
+    ? never
+    : Path]: App['~Routes'][Path]
+}
 
 /**
  * The type of a whole system as the gateway serves it: each service's routes under its name
