@@ -108,7 +108,7 @@ const NAME_QUOTED = /^"[^"\\@<>]*"$/
 function oneAddress(value: unknown, field: 'to' | 'from' | 'replyTo'): string {
   const refuse = () =>
     new TemenosConfigError(
-      `mail: \`${field}\` must be one email address${field === 'to' ? ' per entry' : ''}, such as 'asha@example.com' or 'Asha <asha@example.com>'${field === 'to' ? '. To send to several people, pass an array of addresses' : ''}. Check the value before sending when it comes from a form.`,
+      `mail: \`${field}\` must be one email address${field === 'to' ? ' per entry' : ''}, such as 'asha@example.com' or 'Asha <asha@example.com>'${field === 'to' ? '. To send to several people, pass an array of addresses' : ''}. A display name with a comma or other punctuation goes in double quotes: '"Rao, Asha" <asha@example.com>'. Check the value before sending when it comes from a form.`,
     )
   if (typeof value !== 'string' || value.length > 998 || hasControl(value)) throw refuse()
   const text = value.trim()

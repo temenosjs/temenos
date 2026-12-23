@@ -236,8 +236,12 @@ async function loginEnd(
   }
 }
 
-/** Tracks an open connection: `realtime.disconnect()` reaches it, and it ends with its login. */
-function track(registry: Registry, connection: Connection, until: number | undefined): void {
+/**
+ * Tracks an open connection: `realtime.disconnect()` reaches it, and it ends with its login
+ * (`until`). Called once as the connection opens, so a disconnect that arrives while its login is
+ * still being read reaches it too, and again with `until` when that is known.
+ */
+function track(registry: Registry, connection: Connection, until?: number): void {
   connections(registry).open.add(connection)
   if (until === undefined) return
   const wait = () => {
@@ -679,8 +683,10 @@ export async function openSocket(socket: RealtimeSocket): Promise<void> {
   const connection: Connection = { who: state.who, end: (reason) => socket.end?.(reason) }
   state.connection = connection
   await hearDisconnects(registry, provider)
+  track(registry, connection)
   const until = socket.request ? await loginEnd(registry, socket.request, state.who) : undefined
-  if (socket.closed) return
+  // closed meanwhile: closeSocket() has already taken it out, and must not find it tracked again
+  if (socket.closed || state.connection !== connection) return
   track(registry, connection, until)
   if (socket.native) nativeSockets.set(socket.id, socket.native.raw)
   for (const channel of socket.channels) {

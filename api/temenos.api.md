@@ -284,6 +284,7 @@ export interface AuthProvider {
 
 // @public
 export interface AuthSession {
+    readonly expiresAt?: Date | number | null;
     readonly session?: unknown;
     readonly tenant?: string | null;
     // (undocumented)
@@ -2894,6 +2895,10 @@ export const realtime: {
     online(room: string | number, options?: {
         tenantId?: string;
     }): Promise<string[]>;
+    disconnect(who: {
+        userId: string | number;
+        tenantId?: string;
+    }): Promise<void>;
     stream<const Schema extends TSchema>(channel: ChannelDefinition<Schema>, request: Request, options?: StreamOptions): Promise<Response>;
 };
 
