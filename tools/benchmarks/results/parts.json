@@ -1,0 +1,559 @@
+{
+  "date": "2026-12-23",
+  "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cores": 4,
+    "memoryGb": 16,
+    "os": "Linux 6.18.44-fc-v5705"
+  },
+  "versions": {
+    "Temenos JS": "1.14.0 (af9560a)",
+    "Bun": "1.4.5",
+    "Elysia": "1.4.32",
+    "Drizzle ORM": "0.45.4",
+    "PostgreSQL": "16.16"
+  },
+  "load": {
+    "connections": 64,
+    "seconds": 3,
+    "rounds": 5
+  },
+  "scenarios": [
+    {
+      "name": "hello",
+      "title": "Small JSON answer"
+    },
+    {
+      "name": "book",
+      "title": "One row from Postgres"
+    }
+  ],
+  "variants": [
+    {
+      "name": "plain",
+      "title": "Plain Elysia"
+    },
+    {
+      "name": "context",
+      "title": "Request context"
+    },
+    {
+      "name": "timeout",
+      "title": "Timeout and response defaults"
+    },
+    {
+      "name": "errors",
+      "title": "Validation defaults, user lookup, error handling"
+    },
+    {
+      "name": "security",
+      "title": "Security headers, CSRF, body limit"
+    },
+    {
+      "name": "services",
+      "title": "Idempotency keys, tracing, plugins, health routes"
+    },
+    {
+      "name": "ratelimit",
+      "title": "Rate limit"
+    },
+    {
+      "name": "log",
+      "title": "Request log line"
+    },
+    {
+      "name": "plain-query",
+      "title": "Plain Elysia"
+    },
+    {
+      "name": "context-query",
+      "title": "Request context"
+    },
+    {
+      "name": "ratelimit-query",
+      "title": "Every other default, except the log line"
+    },
+    {
+      "name": "query-query",
+      "title": "`database()`: joining transactions, watching for slow queries"
+    }
+  ],
+  "rounds": {
+    "hello": {
+      "plain": [
+        {
+          "rps": 111948.11,
+          "cpuUs": 8.93,
+          "p50Ms": 0.534,
+          "p99Ms": 1.66,
+          "busy": 1
+        },
+        {
+          "rps": 126903.26,
+          "cpuUs": 7.88,
+          "p50Ms": 0.463,
+          "p99Ms": 1.63,
+          "busy": 1
+        },
+        {
+          "rps": 111150.45,
+          "cpuUs": 9.01,
+          "p50Ms": 0.534,
+          "p99Ms": 1.7,
+          "busy": 1
+        },
+        {
+          "rps": 121184.19,
+          "cpuUs": 8.25,
+          "p50Ms": 0.47800000000000004,
+          "p99Ms": 1.71,
+          "busy": 1
+        },
+        {
+          "rps": 121520.82,
+          "cpuUs": 8.23,
+          "p50Ms": 0.47200000000000003,
+          "p99Ms": 1.65,
+          "busy": 1
+        }
+      ],
+      "context": [
+        {
+          "rps": 89920.35,
+          "cpuUs": 11.11,
+          "p50Ms": 0.663,
+          "p99Ms": 1.89,
+          "busy": 1
+        },
+        {
+          "rps": 89431.7,
+          "cpuUs": 11.18,
+          "p50Ms": 0.665,
+          "p99Ms": 1.96,
+          "busy": 1
+        },
+        {
+          "rps": 87345.4,
+          "cpuUs": 11.45,
+          "p50Ms": 0.6930000000000001,
+          "p99Ms": 1.97,
+          "busy": 1
+        },
+        {
+          "rps": 77982.57,
+          "cpuUs": 12.72,
+          "p50Ms": 0.68,
+          "p99Ms": 2.71,
+          "busy": 0.99
+        },
+        {
+          "rps": 85836.09,
+          "cpuUs": 11.54,
+          "p50Ms": 0.665,
+          "p99Ms": 2.07,
+          "busy": 0.99
+        }
+      ],
+      "timeout": [
+        {
+          "rps": 82733.07,
+          "cpuUs": 12.09,
+          "p50Ms": 0.72,
+          "p99Ms": 2.14,
+          "busy": 1
+        },
+        {
+          "rps": 76301.26,
+          "cpuUs": 13.07,
+          "p50Ms": 0.78,
+          "p99Ms": 2.41,
+          "busy": 1
+        },
+        {
+          "rps": 79204.35,
+          "cpuUs": 12.58,
+          "p50Ms": 0.756,
+          "p99Ms": 2.13,
+          "busy": 1
+        },
+        {
+          "rps": 89457.32,
+          "cpuUs": 11.11,
+          "p50Ms": 0.634,
+          "p99Ms": 2.48,
+          "busy": 0.99
+        },
+        {
+          "rps": 75760.96,
+          "cpuUs": 13.11,
+          "p50Ms": 0.764,
+          "p99Ms": 2.12,
+          "busy": 0.99
+        }
+      ],
+      "errors": [
+        {
+          "rps": 63563.6,
+          "cpuUs": 15.73,
+          "p50Ms": 0.94,
+          "p99Ms": 2.48,
+          "busy": 1
+        },
+        {
+          "rps": 64939.42,
+          "cpuUs": 15.37,
+          "p50Ms": 0.93,
+          "p99Ms": 2.62,
+          "busy": 1
+        },
+        {
+          "rps": 63803.59,
+          "cpuUs": 15.67,
+          "p50Ms": 0.96,
+          "p99Ms": 2.29,
+          "busy": 1
+        },
+        {
+          "rps": 68849.16,
+          "cpuUs": 14.43,
+          "p50Ms": 0.795,
+          "p99Ms": 3.03,
+          "busy": 0.99
+        },
+        {
+          "rps": 70084.31,
+          "cpuUs": 14.18,
+          "p50Ms": 0.8220000000000001,
+          "p99Ms": 2.35,
+          "busy": 0.99
+        }
+      ],
+      "security": [
+        {
+          "rps": 54445.7,
+          "cpuUs": 18.25,
+          "p50Ms": 1.08,
+          "p99Ms": 2.81,
+          "busy": 0.99
+        },
+        {
+          "rps": 51683.38,
+          "cpuUs": 19.29,
+          "p50Ms": 1.17,
+          "p99Ms": 3.11,
+          "busy": 1
+        },
+        {
+          "rps": 44035.45,
+          "cpuUs": 22.71,
+          "p50Ms": 1.41,
+          "p99Ms": 3.2,
+          "busy": 1
+        },
+        {
+          "rps": 47197.89,
+          "cpuUs": 20.94,
+          "p50Ms": 1.12,
+          "p99Ms": 3.73,
+          "busy": 0.99
+        },
+        {
+          "rps": 48117.49,
+          "cpuUs": 20.7,
+          "p50Ms": 1.26,
+          "p99Ms": 3.31,
+          "busy": 0.99
+        }
+      ],
+      "services": [
+        {
+          "rps": 43948.71,
+          "cpuUs": 22.73,
+          "p50Ms": 1.35,
+          "p99Ms": 3.67,
+          "busy": 1
+        },
+        {
+          "rps": 39548.86,
+          "cpuUs": 25.24,
+          "p50Ms": 1.55,
+          "p99Ms": 3.78,
+          "busy": 1
+        },
+        {
+          "rps": 38592.1,
+          "cpuUs": 25.95,
+          "p50Ms": 1.58,
+          "p99Ms": 3.9,
+          "busy": 1
+        },
+        {
+          "rps": 39782.02,
+          "cpuUs": 24.97,
+          "p50Ms": 1.48,
+          "p99Ms": 4.26,
+          "busy": 0.99
+        },
+        {
+          "rps": 43261.71,
+          "cpuUs": 22.97,
+          "p50Ms": 1.36,
+          "p99Ms": 3.8,
+          "busy": 0.99
+        }
+      ],
+      "ratelimit": [
+        {
+          "rps": 36399.75,
+          "cpuUs": 27.47,
+          "p50Ms": 1.63,
+          "p99Ms": 3.96,
+          "busy": 1
+        },
+        {
+          "rps": 36813.05,
+          "cpuUs": 27.08,
+          "p50Ms": 1.64,
+          "p99Ms": 3.89,
+          "busy": 1
+        },
+        {
+          "rps": 35957.97,
+          "cpuUs": 27.72,
+          "p50Ms": 1.68,
+          "p99Ms": 4.15,
+          "busy": 1
+        },
+        {
+          "rps": 33708.31,
+          "cpuUs": 29.5,
+          "p50Ms": 1.7,
+          "p99Ms": 5.36,
+          "busy": 0.99
+        },
+        {
+          "rps": 28635.35,
+          "cpuUs": 34.65,
+          "p50Ms": 1.94,
+          "p99Ms": 5.82,
+          "busy": 0.99
+        }
+      ],
+      "log": [
+        {
+          "rps": 32295.93,
+          "cpuUs": 30.94,
+          "p50Ms": 1.86,
+          "p99Ms": 4.72,
+          "busy": 1
+        },
+        {
+          "rps": 32966.4,
+          "cpuUs": 30.31,
+          "p50Ms": 1.82,
+          "p99Ms": 4.63,
+          "busy": 1
+        },
+        {
+          "rps": 32255.45,
+          "cpuUs": 31.09,
+          "p50Ms": 1.86,
+          "p99Ms": 4.22,
+          "busy": 1
+        },
+        {
+          "rps": 31772.56,
+          "cpuUs": 31.42,
+          "p50Ms": 1.82,
+          "p99Ms": 5.22,
+          "busy": 1
+        },
+        {
+          "rps": 32709.97,
+          "cpuUs": 30.48,
+          "p50Ms": 1.77,
+          "p99Ms": 5.26,
+          "busy": 1
+        }
+      ]
+    },
+    "book": {
+      "plain-query": [
+        {
+          "rps": 16972.91,
+          "cpuUs": 58.91,
+          "p50Ms": 3.56,
+          "p99Ms": 7.79,
+          "busy": 1
+        },
+        {
+          "rps": 17225.7,
+          "cpuUs": 58.07,
+          "p50Ms": 3.52,
+          "p99Ms": 7.64,
+          "busy": 1
+        },
+        {
+          "rps": 17105.84,
+          "cpuUs": 58.31,
+          "p50Ms": 3.48,
+          "p99Ms": 7.71,
+          "busy": 1
+        },
+        {
+          "rps": 17904.52,
+          "cpuUs": 55.88,
+          "p50Ms": 3.42,
+          "p99Ms": 7.52,
+          "busy": 1
+        },
+        {
+          "rps": 17349.07,
+          "cpuUs": 57.34,
+          "p50Ms": 3.48,
+          "p99Ms": 7.81,
+          "busy": 0.99
+        }
+      ],
+      "context-query": [
+        {
+          "rps": 16123.89,
+          "cpuUs": 62.01,
+          "p50Ms": 3.76,
+          "p99Ms": 8.18,
+          "busy": 1
+        },
+        {
+          "rps": 16872.02,
+          "cpuUs": 59.01,
+          "p50Ms": 3.59,
+          "p99Ms": 7.95,
+          "busy": 0.99
+        },
+        {
+          "rps": 17362.41,
+          "cpuUs": 57.53,
+          "p50Ms": 3.52,
+          "p99Ms": 7.66,
+          "busy": 1
+        },
+        {
+          "rps": 16838.26,
+          "cpuUs": 59.26,
+          "p50Ms": 3.6,
+          "p99Ms": 8.28,
+          "busy": 1
+        },
+        {
+          "rps": 16617.67,
+          "cpuUs": 59.83,
+          "p50Ms": 3.65,
+          "p99Ms": 9.14,
+          "busy": 0.99
+        }
+      ],
+      "ratelimit-query": [
+        {
+          "rps": 9153.83,
+          "cpuUs": 108.95,
+          "p50Ms": 6.64,
+          "p99Ms": 16.3,
+          "busy": 1
+        },
+        {
+          "rps": 12158.45,
+          "cpuUs": 82.41,
+          "p50Ms": 4.73,
+          "p99Ms": 17.97,
+          "busy": 1
+        },
+        {
+          "rps": 13385.08,
+          "cpuUs": 74.95,
+          "p50Ms": 4.41,
+          "p99Ms": 12.51,
+          "busy": 1
+        },
+        {
+          "rps": 10837.61,
+          "cpuUs": 91.63,
+          "p50Ms": 5.15,
+          "p99Ms": 23.36,
+          "busy": 0.99
+        },
+        {
+          "rps": 12492.72,
+          "cpuUs": 80.23,
+          "p50Ms": 4.63,
+          "p99Ms": 14.97,
+          "busy": 1
+        }
+      ],
+      "query-query": [
+        {
+          "rps": 10341.18,
+          "cpuUs": 97.12,
+          "p50Ms": 5.33,
+          "p99Ms": 18.95,
+          "busy": 1
+        },
+        {
+          "rps": 11300.68,
+          "cpuUs": 88.64,
+          "p50Ms": 5.07,
+          "p99Ms": 15.61,
+          "busy": 1
+        },
+        {
+          "rps": 12511.77,
+          "cpuUs": 80,
+          "p50Ms": 4.68,
+          "p99Ms": 13.26,
+          "busy": 1
+        },
+        {
+          "rps": 10910.15,
+          "cpuUs": 91.65,
+          "p50Ms": 5.11,
+          "p99Ms": 16.42,
+          "busy": 1
+        },
+        {
+          "rps": 12106.78,
+          "cpuUs": 82.86,
+          "p50Ms": 4.77,
+          "p99Ms": 15.39,
+          "busy": 1
+        }
+      ]
+    }
+  },
+  "startMs": {
+    "plain": [215, 225, 198, 221, 218],
+    "context": [204, 247, 207, 218, 215],
+    "timeout": [222, 224, 222, 218, 224],
+    "errors": [239, 227, 231, 223, 232],
+    "security": [227, 229, 227, 235, 248],
+    "services": [233, 225, 235, 249, 244],
+    "ratelimit": [238, 226, 230, 260, 231],
+    "log": [232, 235, 227, 243, 269],
+    "plain-query": [227, 207, 214, 219, 215],
+    "context-query": [224, 212, 215, 226, 227],
+    "ratelimit-query": [245, 234, 229, 239, 223],
+    "query-query": [245, 240, 230, 253, 251]
+  },
+  "memoryMb": {
+    "plain": [81, 81, 80, 80, 81],
+    "context": [81, 81, 81, 79, 81],
+    "timeout": [83, 82, 83, 80, 83],
+    "errors": [83, 83, 84, 83, 83],
+    "security": [84, 83, 84, 84, 84],
+    "services": [92, 91, 90, 91, 91],
+    "ratelimit": [92, 92, 93, 91, 91],
+    "log": [93, 94, 95, 94, 92],
+    "plain-query": [94, 93, 92, 93, 93],
+    "context-query": [94, 93, 95, 95, 95],
+    "ratelimit-query": [105, 104, 105, 107, 104],
+    "query-query": [107, 107, 106, 107, 110]
+  }
+}

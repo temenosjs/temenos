@@ -1,9 +1,8 @@
-// Turns results/latest.json into the tables of docs/guides/benchmarks.md, between the
+// Turns results/*.json into the tables of docs/guides/benchmarks.md, between the
 // `<!-- results:... -->` markers. `bun report.ts` rewrites the page; run.ts --write calls it.
-import type { Results } from './run'
+import type { Results, Round } from './run'
 
 const PAGE = new URL('../../docs/guides/benchmarks.md', import.meta.url).pathname
-const RESULTS = new URL('./results/latest.json', import.meta.url).pathname
 
 export function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b)
@@ -19,17 +18,27 @@ const table = (head: string[], rows: string[][]) =>
     .map((row) => `| ${row.join(' | ')} |`)
     .join('\n')
 
-/** The generated blocks, by marker name. */
-export function blocks(results: Results): Record<string, string> {
-  const { machine, scenarios, variants } = results
-  const grid = (cell: (rounds: Results['rounds'][string][string]) => string) =>
+export interface AllResults {
+  basics: Results
+  parts: Results
+  production: Results
+}
+
+function comparison(
+  results: Results,
+): Record<'throughput' | 'cpu' | 'latency' | 'process', string> {
+  const { scenarios, variants } = results
+  const head = ['', ...variants.map((v) => v.title)]
+  const grid = (cell: (rounds: Round[]) => string) =>
     table(
-      ['', ...variants.map((v) => v.title)],
+      head,
       scenarios.map((s) => [
         s.title,
         ...variants.map((v) => cell(results.rounds[s.name]?.[v.name] ?? [])),
       ]),
     )
+  const perProcess = (values: Record<string, number[]>, unit: string) =>
+    variants.map((v) => `${count(median(values[v.name] ?? []))} ${unit}`)
   return {
     throughput: grid((rounds) => {
       const rps = rounds.map((r) => r.rps)
@@ -40,31 +49,56 @@ export function blocks(results: Results): Record<string, string> {
       (rounds) =>
         `${median(rounds.map((r) => r.p50Ms)).toFixed(2)} / ${median(rounds.map((r) => r.p99Ms)).toFixed(2)} ms`,
     ),
-    process: table(
-      ['', ...variants.map((v) => v.title)],
-      [
-        [
-          'Start to first answer',
-          ...variants.map((v) => `${count(median(results.startMs[v.name] ?? []))} ms`),
-        ],
-        [
-          'Memory after the load',
-          ...variants.map((v) => `${count(median(results.memoryMb[v.name] ?? []))} MB`),
-        ],
-      ],
-    ),
-    machine: [
-      `- Date: ${results.date}`,
-      `- Machine: ${machine.cpu}, ${machine.cores} cores, ${machine.memoryGb} GB, ${machine.os}`,
-      `- Versions: ${Object.entries(results.versions)
-        .map(([name, version]) => `${name} ${version}`)
-        .join(', ')}`,
-      `- Load: ${results.load.connections} connections, ${results.load.rounds} rounds of ${results.load.seconds} seconds each`,
-    ].join('\n'),
+    process: table(head, [
+      ['Start to first answer', ...perProcess(results.startMs, 'ms')],
+      ['Memory after the load', ...perProcess(results.memoryMb, 'MB')],
+    ]),
   }
 }
 
-export function render(page: string, results: Results): string {
+/** The parts measured on one route, each with what it adds to the one before it. */
+function steps(results: Results, scenario: string): string {
+  let before: number | undefined
+  const rows = results.variants.flatMap((v) => {
+    const rounds = results.rounds[scenario]?.[v.name]
+    if (!rounds) return []
+    const cpu = median(rounds.map((r) => r.cpuUs))
+    const added = before === undefined ? '' : `${(cpu - before).toFixed(1)} µs`
+    before = cpu
+    return [[v.title, added, `${cpu.toFixed(1)} µs`]]
+  })
+  return table(['', 'Adds', 'Total so far'], rows)
+}
+
+function machine({ date, machine, versions, load }: Results): string {
+  return [
+    `- Date: ${date}`,
+    `- Machine: ${machine.cpu}, ${machine.cores} cores, ${machine.memoryGb} GB, ${machine.os}`,
+    `- Versions: ${Object.entries(versions)
+      .map(([name, version]) => `${name} ${version}`)
+      .join(', ')}`,
+    `- Load: ${load.connections} connections, ${load.rounds} rounds of ${load.seconds} seconds each`,
+  ].join('\n')
+}
+
+/** The generated blocks, by marker name. */
+export function blocks({ basics, parts, production }: AllResults): Record<string, string> {
+  const real = comparison(production)
+  const small = comparison(basics)
+  return {
+    'production-throughput': real.throughput,
+    'production-cpu': real.cpu,
+    'production-latency': real.latency,
+    'production-process': real.process,
+    'basics-throughput': small.throughput,
+    'basics-cpu': small.cpu,
+    parts: steps(parts, 'hello'),
+    'parts-query': steps(parts, 'book'),
+    machine: machine(production),
+  }
+}
+
+export function render(page: string, results: AllResults): string {
   let out = page
   for (const [name, content] of Object.entries(blocks(results))) {
     const marked = new RegExp(`(<!-- results:${name} -->\\n)[\\s\\S]*?(<!-- /results -->)`)
@@ -74,9 +108,15 @@ export function render(page: string, results: Results): string {
   return out
 }
 
+export async function savedResults(): Promise<AllResults> {
+  const read = (name: string): Promise<Results> =>
+    Bun.file(new URL(`./results/${name}.json`, import.meta.url)).json()
+  const [basics, parts, production] = await Promise.all(['basics', 'parts', 'production'].map(read))
+  return { basics, parts, production } as AllResults
+}
+
 export async function writeReport(): Promise<void> {
-  const results = (await Bun.file(RESULTS).json()) as Results
-  await Bun.write(PAGE, render(await Bun.file(PAGE).text(), results))
+  await Bun.write(PAGE, render(await Bun.file(PAGE).text(), await savedResults()))
 }
 
 if (import.meta.main) await writeReport()

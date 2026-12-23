@@ -23,5 +23,12 @@ export async function seed(): Promise<void> {
     id serial primary key, title text not null, author text not null, year integer not null)`
   await client`insert into benchmark_books (title, author, year)
     select 'Book ' || g, 'Author ' || (g % 200), 1900 + (g % 120) from generate_series(1, 10000) g`
+  await client`drop table if exists benchmark_loans`
+  await client`create table benchmark_loans (
+    id serial primary key, member_id text not null, title text not null, days integer not null)`
   await client`vacuum analyze benchmark_books`
+}
+
+export async function dropTables(): Promise<void> {
+  await client`drop table if exists benchmark_books, benchmark_loans`
 }

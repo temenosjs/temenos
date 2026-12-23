@@ -1072,8 +1072,11 @@
       "version": "0.0.0",
       "dependencies": {
         "@temenosjs/drizzle": "workspace:*",
+        "@temenosjs/jwt": "workspace:*",
+        "@temenosjs/redis": "workspace:*",
         "drizzle-orm": "^0.45.4",
         "elysia": "^1.4",
+        "jose": "^6.2.19",
         "temenos": "workspace:*",
       },
     },

@@ -1,13 +1,9 @@
 import { expect, it } from 'bun:test'
-import { median, render } from './report'
-import type { Results } from './run'
+import { median, render, savedResults } from './report'
 
 it('the docs page shows the saved results (bun tools/benchmarks/report.ts rewrites it)', async () => {
-  const results = (await Bun.file(
-    new URL('./results/latest.json', import.meta.url),
-  ).json()) as Results
   const page = await Bun.file(new URL('../../docs/guides/benchmarks.md', import.meta.url)).text()
-  expect(render(page, results)).toBe(page)
+  expect(render(page, await savedResults())).toBe(page)
 })
 
 it('median of odd and even counts', () => {
