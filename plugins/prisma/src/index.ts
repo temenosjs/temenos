@@ -1,6 +1,7 @@
 import { cron, Database, definePlugin, provider, storage } from 'temenos'
 import { prismaClassifier, prismaTimeout } from './classify'
 import { auditStore, filesStore, outboxStore, type RawExecutor } from './stores'
+import { watchAdapter } from './watch'
 
 /**
  * What the plugin needs from a Prisma client (a `PrismaClient` made with a driver adapter): interactive
@@ -62,6 +63,7 @@ export function prisma(client: PrismaClientLike, options: PrismaOptions = {}) {
   }
   const txOptions = options.transaction
   let savepoints = 0
+  watchAdapter(client)
 
   return definePlugin({
     name: 'prisma',

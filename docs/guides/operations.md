@@ -1,13 +1,14 @@
 # Health, readiness and metrics
 
-`createApp()` adds three routes for the things that watch your app: a load balancer, an orchestrator
-and a monitor. They need no login, are not rate limited, and are not in the API reference.
+`createApp()` has routes for the things that watch your app: a load balancer, an orchestrator, a
+monitor, and you when memory grows. They need no login, are not rate limited, and are not in the API reference.
 
 | Route | Answers | Default |
 |---|---|---|
 | `/health` | `200 { status: 'ok' }` while the process runs | on |
 | `/ready` | `200` when every plugin's health check passes, `503` when one fails or the app is shutting down | on |
 | `/metrics` | Prometheus text | **off** |
+| `/heap` | What fills the memory, to [find a leak](#find-a-memory-leak) | **off** |
 
 ```ts include=snippets/operations/operations.ts#config
 ```
@@ -53,6 +54,12 @@ Prometheus text format, from this process's memory:
   counts its connections (node-postgres, Neon, mysql2, and Kysely given `{ pool }`), also
   `temenos_db_pool_connections{state="busy"|"idle"}`, `temenos_db_pool_waiting` and
   `temenos_db_pool_max`; Bun's SQL and postgres.js tell only `temenos_db_pool_max`.
+- For the queries: `temenos_db_query_duration_seconds` (histogram), `temenos_db_slow_queries_total` and
+  `temenos_db_repeated_queries_total` (requests with an N+1). The [log](./logging.md#slow-queries-and-n-1)
+  says which query.
+- `temenos_event_loop_delay_seconds` (histogram: how long nothing else could run) and
+  `temenos_event_loop_blocked_total`, while the app listens. The [log](./logging.md#a-blocked-event-loop)
+  says which request or job.
 - With an outbox table: `temenos_outbox_pending` and `temenos_outbox_lag_seconds` (events written
   and not delivered yet, and the age of the oldest).
 - With jobs: `temenos_jobs_handled_total{queue,outcome}` and `temenos_job_duration_seconds{queue}` for
@@ -67,7 +74,7 @@ Prometheus text format, from this process's memory:
 - Your own metrics (below).
 
 `route` is the route pattern (`/loans/:id`), never the raw path, so the number of series stays small;
-a path no route matches is `unmatched`. The three routes above are not counted. Every instance has
+a path no route matches is `unmatched`. The routes above are not counted. Every instance has
 its own numbers: Prometheus scrapes each one.
 
 ## Dashboards and alerts
@@ -109,10 +116,12 @@ ls node_modules/temenos/ops
 | `TemenosDatabasePoolExhausted` | queries wait for a free connection of the pool for 5 minutes | ticket |
 | `TemenosDatabaseConnectionWait` | p95 wait for a transaction's connection over 100 ms, for 10 minutes | ticket |
 | `TemenosDatabaseTimeouts` | over 10 statement or connection timeouts in 10 minutes | ticket |
+| `TemenosSlowQueries` | over 10 slow queries a minute, for 10 minutes | ticket |
 | `TemenosJobsPilingUp` | over 1000 jobs of one queue wait for a worker, for 15 minutes | ticket |
 | `TemenosJobsLate` | the oldest due job of a queue waits over 10 minutes | ticket |
 | `TemenosJobsFailing` | over 20% of a queue's job runs fail, for 10 minutes | ticket |
 | `TemenosMemoryHigh` | resident memory over 1.5 GB for 15 minutes (set it near your limit) | ticket |
+| `TemenosEventLoopBlocked` | an instance's event loop was blocked over 10 times in 10 minutes | ticket |
 | `TemenosRestarting` | an instance restarted 3 or more times in 30 minutes | ticket |
 
 The numbers are starting points: tune them to your traffic before they page anyone. Each alert's
@@ -126,6 +135,45 @@ scrape_configs:
 ```
 
 To see them working before production, follow [Load and chaos testing](./load-testing.md).
+
+## Find a memory leak
+
+Memory that grows for hours and never comes back is a leak: a `Map` nobody empties, a listener added
+on every request, a list kept at the top of a module. Turn on the heap routes:
+
+```ts include=snippets/operations/operations.ts#heap
+```
+
+They are off by default and always need a token, given here or in `HEAP_TOKEN`.
+
+1. **Which type grows?** `GET /heap` counts the live objects by type, after a garbage collection. It
+   takes a fraction of a second, so ask now and again an hour later:
+
+   ```bash
+   curl -H "Authorization: Bearer $HEAP_TOKEN" https://api.example.com/heap > before.json
+   ```
+
+   ```json
+   { "at": "2026-12-23T09:00:00.000Z", "heapBytes": 48211344, "residentBytes": 151044096, "objects": 402113,
+     "types": [{ "type": "Object", "count": 81022 }, { "type": "string", "count": 60110 }] }
+   ```
+
+   A type that only ever goes up is the leak. Behind a load balancer, ask one instance directly: each
+   has its own memory.
+2. **Who holds on to it?** `GET /heap/snapshot` downloads a heap snapshot. Take two some time apart,
+   open Chrome's DevTools, Memory, Load, and choose Comparison: Retainers shows what keeps an object.
+
+   ```bash
+   curl -OJ -H "Authorization: Bearer $HEAP_TOKEN" https://api.example.com/heap/snapshot
+   ```
+
+Know what a snapshot costs before you ask production for one:
+
+- **The app answers nobody while it is written**: about 5 seconds for a million objects.
+- **It needs several times the heap's size in memory** for that moment. Near its limit the container
+  is killed. Start with `/heap`, and give the instance more memory first if you need the snapshot.
+- **It holds everything in memory**: passwords being checked, tokens, personal data. Treat the file
+  like a copy of the database, delete it afterwards, and turn the routes off again.
 
 ## Your own metrics
 

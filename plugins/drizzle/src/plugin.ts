@@ -1,4 +1,5 @@
 import { type SQL, sql } from 'drizzle-orm'
+import { PgPreparedQuery } from 'drizzle-orm/pg-core'
 import { cron, currentTenant, Database, definePlugin, provider, storage } from 'temenos'
 import type { AuditTable } from './audit'
 import { auditStore } from './audit-store'
@@ -10,6 +11,7 @@ import { type NotificationTables, postgresNotifications } from './notifications'
 import { type OutboxTable, outboxStore } from './outbox'
 import { driverClient, readPool } from './pool'
 import { type SagaTable, sagaStore } from './sagas'
+import { watchPrepared } from './watch'
 
 /** What the plugin needs from a Drizzle client (any Postgres driver: `bun-sql`, `node-postgres`, …). */
 export interface DrizzleClient {
@@ -173,6 +175,7 @@ const ORPHAN_AFTER_MS = 24 * 60 * 60 * 1000
  * export const app = createApp().use(drizzle(db)).use(loanRoutes)
  */
 export function drizzle(db: DrizzleClient, options: DrizzleOptions = {}) {
+  watchPrepared(PgPreparedQuery)
   /** One round trip to the database; `/ready` reports what it throws. */
   const ping = async () => {
     await db.execute(sql`select 1`)

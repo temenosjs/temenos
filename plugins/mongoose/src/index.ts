@@ -4,6 +4,7 @@ import { cron, Database, definePlugin, provider, storage } from 'temenos'
 import { mongooseClassifier, mongooseTimeout } from './classify'
 import { joinTransactions } from './join'
 import { auditStore, filesStore, outboxStore } from './stores'
+import { watchCollections } from './watch'
 
 /** Options of `mongoose()`. */
 export interface MongooseOptions {
@@ -84,6 +85,7 @@ export function mongoose(db: Connection, options: MongooseOptions = {}) {
           }),
         ),
       )
+      watchCollections(raw().collection(LOCKS))
       if (options.outbox)
         await raw()
           .collection(options.outbox)

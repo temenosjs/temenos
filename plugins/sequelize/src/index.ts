@@ -3,6 +3,7 @@ import { cron, Database, definePlugin, provider, storage } from 'temenos'
 import { sequelizeClassifier, sequelizeTimeout } from './classify'
 import { joinTransactions } from './join'
 import { auditStore, filesStore, lockInTransaction, outboxStore, type Sql } from './postgres'
+import { watchClient } from './watch-pg'
 
 /** Options of `sequelize()`. */
 export interface SequelizeOptions {
@@ -46,6 +47,8 @@ export function sequelize(db: Sequelize, options: SequelizeOptions = {}) {
     )
   }
   const { begin } = joinTransactions(db)
+  // Sequelize has a pool of its own; its connections are node-postgres clients
+  db.addHook('afterPoolAcquire', 'temenos-queries', (connection: object) => watchClient(connection))
 
   const sql: Sql = async (tx, text, values) => {
     // without `transaction` it joins the open one, as every query does

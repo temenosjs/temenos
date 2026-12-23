@@ -113,7 +113,31 @@ Or set the timeouts on the database role, for every client at once:
 `temenos_db_transaction_wait_seconds`, how long each transaction waited for its connection, works with
 every driver; where the driver counts its connections (node-postgres, Neon, mysql2) you also get busy,
 idle and waiting connections. A wait that keeps growing means the pool is too small for the load, or
-connections are held too long by slow queries or long transactions.
+connections are held too long by slow queries or long transactions. The log names both kinds of
+trouble without any setup: see [Slow queries and N+1](./logging.md#slow-queries-and-n-1).
+
+## Indexes
+
+Without an index the database reads the whole table for every query. It is fast with a hundred rows
+and stops the app with a million. Add one for:
+
+- **every foreign key** you look things up by. Postgres does not make these itself (MySQL does);
+- **the columns you filter and sort by** in lists, in that order: `where member_id = ? order by
+  created_at` wants an index on `(member_id, created_at)`.
+
+```ts
+export const loans = pgTable('loans', {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  memberId: integer().notNull().references(() => members.id),
+  createdAt: timestamp().notNull().defaultNow(),
+}, (table) => [index('loans_member_idx').on(table.memberId, table.createdAt)])
+```
+
+Every index slows writes a little, so add those a query needs. To see why a query from the log is
+slow, run it in `psql` with real values after `explain (analyze, buffers)`: `Seq Scan` on a large table
+is a missing index. On a large live table create it by hand with `create index concurrently`, which
+does not block writes, outside a migration's transaction; `tmn doctor` points at migrations that
+would block.
 
 ## MySQL and MariaDB
 

@@ -11,6 +11,7 @@ import {
   postgresTimeout,
   type Sql,
 } from './postgres'
+import { watchPool } from './watch-pg'
 
 /** Options of `mikroOrm()`. */
 export interface MikroOrmOptions {
@@ -90,6 +91,7 @@ export function mikroOrm(orm: MikroORM<any, any>, options: MikroOrmOptions = {})
       pool = await (
         orm.em.getConnection() as unknown as { getNativeClient(): Promise<unknown> }
       ).getNativeClient()
+      watchPool(pool)
     },
     setup: ({ provide }) =>
       provide(Database, {

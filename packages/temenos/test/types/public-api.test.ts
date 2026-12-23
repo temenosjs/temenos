@@ -93,6 +93,7 @@ it('exports exactly the public API (runtime values)', () => {
     'on',
     'payments',
     'provider',
+    'queryStarted',
     'queue',
     'readModel',
     'realtime',

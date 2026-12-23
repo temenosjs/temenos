@@ -129,8 +129,7 @@ export function cancelRequest(ctx: RequestContext): void {
 }
 
 /** `true` once the timeout answered this request (its handler may still be running). */
-export function isCancelled(): boolean {
-  const ctx = storage.getStore()
+export function isCancelled(ctx = storage.getStore()): boolean {
   return ctx ? cancelled.has(rootContext(ctx)) : false
 }
 

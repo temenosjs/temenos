@@ -13,14 +13,26 @@ instance shares one.
   stays until deleted (or, in memory, until it is the oldest and the cache is full).
 - `cache.delete(key)`.
 - `cache.wrap(key, compute, { ttl })` returns the stored value, or runs `compute`, stores what it
-  returns and returns that. Two callers at the same moment may both compute; an `undefined` result is
-  not stored.
+  returns and returns that. An `undefined` result is not stored.
 - `cache.increment(key, { ttl })` adds one to a counter and returns the new count. It is atomic, and
   the first call sets the counter's lifetime (later calls do not extend it).
 - `cache.count(key)` reads a counter back without changing it: `0` when there is none. The memory
   cache, Redis and Memcached have it; sliding rate-limit windows use it.
 
 Values are JSON: a `Date` comes back as a string, and a `Map` as `{}`.
+
+## When a busy key expires
+
+A page a thousand people read has its value expire for all of them at once. Callers of `cache.wrap`
+that miss the same key at the same moment, in one instance, wait for one `compute` and share its
+result, or its error, so the database sees one query instead of a thousand. With four instances it
+sees at most four.
+
+- `cache.delete(key)` or `cache.set(key, ...)` while a value is being computed wins: later calls do
+  not get the older value, and it is not stored.
+- Inside `transaction()` each caller computes its own value. It holds a database connection, and
+  waiting there for someone who needs one too could leave the pool empty.
+- A `compute` that takes over 30 seconds, or whose request was cut off, is not waited for.
 
 ## When the cache fails
 

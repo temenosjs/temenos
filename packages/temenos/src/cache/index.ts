@@ -1,3 +1,4 @@
+import { getContext, isCancelled, type RequestContext } from '../context'
 import { type Duration, toSeconds } from '../duration'
 import { TemenosConfigError } from '../errors/config-error'
 import { Cache, type CacheProvider } from '../plugins/contracts'
@@ -9,6 +10,27 @@ export { type MemoryCacheOptions, memoryCache } from './memory'
 /** `{ ttl }` in seconds for a provider, from a `Duration`. */
 const ttlOf = (options: { ttl?: Duration } | undefined, what: string) =>
   options?.ttl === undefined ? undefined : { ttl: toSeconds(options.ttl, `cache ${what} ttl`) }
+
+/** A value `cache.wrap` is computing now, and the request it is computed for. */
+interface Filling {
+  readonly value: Promise<unknown>
+  readonly started: number
+  readonly context: RequestContext | undefined
+}
+
+/** A `compute` running longer than this is not waited for: it may hang. */
+const MAX_SHARE_MS = 30_000
+
+const fillingByRegistry = new WeakMap<Registry, Map<string, Filling>>()
+
+function fillingOf(registry: Registry): Map<string, Filling> {
+  let filling = fillingByRegistry.get(registry)
+  if (!filling) {
+    filling = new Map()
+    fillingByRegistry.set(registry, filling)
+  }
+  return filling
+}
 
 const memoryByRegistry = new WeakMap<Registry, ReturnType<typeof memoryCache>>()
 
@@ -88,12 +110,15 @@ export const cache = {
   async set(key: string, value: unknown, options?: { ttl?: Duration }): Promise<void> {
     const registry = registryFor('set')
     const ttl = ttlOf(options, 'set')
+    fillingOf(registry).delete(key)
     await tolerate(registry, `set('${key}')`, undefined, () =>
       cacheOf(registry).set(key, value, ttl),
     )
   },
   async delete(key: string): Promise<void> {
     const registry = registryFor('delete')
+    // a value being computed now was read before this: later calls must not get it
+    fillingOf(registry).delete(key)
     await tolerate(registry, `delete('${key}')`, undefined, () => cacheOf(registry).delete(key))
   },
   /**
@@ -135,7 +160,9 @@ export const cache = {
   },
   /**
    * The value stored under `key`; when there is none, runs `compute`, stores its result and returns
-   * it. Two calls at the same moment may both compute. `undefined` results are not stored.
+   * it. Calls that find it missing at the same moment, in one instance of the app, wait for one
+   * `compute` and share what it returned, or what it threw. Inside `transaction()` each computes its
+   * own, since it holds a connection the other may need. `undefined` results are not stored.
    */
   async wrap<T>(
     key: string,
@@ -149,12 +176,44 @@ export const cache = {
       return value === null ? undefined : value
     })
     if (hit !== undefined) return hit as T
-    const value = await compute()
-    if (value !== undefined) {
-      await tolerate(registry, `set('${key}')`, undefined, () =>
-        cacheOf(registry).set(key, value, ttl),
-      )
+    const store = (value: T) =>
+      tolerate(registry, `set('${key}')`, undefined, () => cacheOf(registry).set(key, value, ttl))
+    // an open transaction holds a connection: waiting for one that needs a connection too could
+    // empty the pool for good, and what it reads may not be committed yet
+    if (getContext()?.tx) {
+      const value = await compute()
+      if (value !== undefined) await store(value)
+      return value
     }
-    return value
+    const filling = fillingOf(registry)
+    for (;;) {
+      const other = filling.get(key)
+      if (!other || isCancelled(other.context) || performance.now() - other.started > MAX_SHARE_MS)
+        break
+      try {
+        const value = (await other.value) as T
+        // read back, so it is the same as for a caller that comes a moment later
+        const stored = await tolerate(registry, `get('${key}')`, undefined, () =>
+          cacheOf(registry).get(key),
+        )
+        return stored === undefined || stored === null ? value : (stored as T)
+      } catch (error) {
+        // its request was cut off (408), which is no reason to fail this one
+        if (!isCancelled(other.context)) throw error
+      }
+    }
+    const fill = async (): Promise<T> => {
+      const value = await compute()
+      // deleted or set meanwhile: this value may be older than that
+      if (value !== undefined && filling.get(key) === own) await store(value)
+      return value
+    }
+    const own: Filling = { started: performance.now(), context: getContext(), value: fill() }
+    filling.set(key, own)
+    try {
+      return (await own.value) as T
+    } finally {
+      if (filling.get(key) === own) filling.delete(key)
+    }
   },
 }

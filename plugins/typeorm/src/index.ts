@@ -11,6 +11,7 @@ import {
   postgresTimeout,
   type Sql,
 } from './postgres'
+import { watchPool } from './watch-pg'
 
 /** Options of `typeorm()`. */
 export interface TypeOrmOptions {
@@ -88,6 +89,7 @@ export function typeorm(db: DataSource, options: TypeOrmOptions = {}) {
     jobs: options.files ? [filesCleanup] : [],
     async onStart() {
       await connect(db)
+      watchPool((db.driver as { master?: unknown }).master)
     },
     setup: ({ provide }) =>
       provide(Database, {

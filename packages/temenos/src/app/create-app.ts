@@ -29,6 +29,7 @@ import { isHiddenKey, redact } from '../logger/redact'
 import { bindRegistry, createRegistry, resume, stopPlugins } from '../plugins/registry'
 import { checkServices } from '../services/registry'
 import { type CreateAppOptions, resolveConfig, setAppConfig } from './config'
+import { unwatchEventLoop, watchEventLoop } from './event-loop'
 
 /**
  * Creates the application: an Elysia instance with Temenos's defaults already installed.
@@ -87,16 +88,18 @@ export function createApp(options: CreateAppOptions = {}) {
   registerLoggerSettings(app, loggerSettings)
   const redactRules = () => ({ keys: flagged(), paths: config.logger.redact })
   const hides = (name: string) => isHiddenKey(name, redactRules())
-  const { health, ready, metrics } = config.ops
-  const probes = new Set([health, ready, metrics].flatMap((route) => (route ? [route.path] : [])))
-  requestLogging(app, logger, hides, probes, config.logger.requests ?? null)
+  const { health, ready, metrics, heap } = config.ops
+  const probes = new Set(
+    [health, ready, metrics, heap].flatMap((route) => (route ? [route.path] : [])),
+  )
+  const registry = createRegistry(app, logger)
+  made.registry = registry
+  requestLogging(app, logger, hides, probes, config.logger.requests ?? null, registry)
   securityDefaults(app, config)
   bodyLimits(app, config)
   socketLimits(app, config)
   rateLimiting(app, config)
   idempotency(app)
-  const registry = createRegistry(app, logger)
-  made.registry = registry
   registry.redaction = { hides, apply: (value) => redact(value, redactRules()) }
   requestTracing(app, registry)
   app
@@ -110,8 +113,10 @@ export function createApp(options: CreateAppOptions = {}) {
     .onStart(() => resume(registry))
     .onStart(() => checkServices())
     .onStart(() => installSignalHandlers(app, registry))
+    .onStart(() => watchEventLoop(registry))
     .onStop(() => {
       registry.removeSignals?.()
+      unwatchEventLoop(registry)
       return stopPlugins(registry)
     })
   operations(app, config, registry)

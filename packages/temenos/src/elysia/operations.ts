@@ -1,14 +1,17 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import type { AnyElysia } from 'elysia'
 import type { AppConfig } from '../app/config'
+import { renderEventLoopMetrics } from '../app/event-loop'
 import { getContext } from '../context'
 import { renderDatabaseMetrics } from '../database/metrics'
+import { renderQueryMetrics } from '../database/queries'
 import { NotFoundException, UnauthorizedException } from '../errors'
 import { renderBrokerMetrics } from '../events/broker'
 import { renderJobMetrics } from '../jobs/metrics'
 import { renderAppMetrics } from '../metrics'
 import { checkHealth, type Registry } from '../plugins/registry'
 import { cameThroughGateway } from './auth'
+import { heapSnapshot, heapSummary } from './heap'
 import { createMetrics } from './metrics'
 import { renderRateLimitMetrics } from './rate-limit'
 import { responseStatus } from './response-status'
@@ -44,7 +47,7 @@ export function operations<const App extends AnyElysia>(
   config: AppConfig,
   registry: Registry,
 ): App {
-  const { health, ready, metrics: metricsRoute } = config.ops
+  const { health, ready, metrics: metricsRoute, heap } = config.ops
   const production = process.env.NODE_ENV === 'production'
 
   if (health) {
@@ -82,6 +85,27 @@ export function operations<const App extends AnyElysia>(
     )
   }
 
+  if (heap) {
+    app
+      .get(
+        heap.path,
+        ({ request }) => {
+          requireToken(request, heap.token)
+          return heapSummary()
+        },
+        { detail },
+      )
+      .get(
+        `${heap.path}/snapshot`,
+        ({ request }) => {
+          requireToken(request, heap.token)
+          registry.logger.warn('writing a heap snapshot: the app answers nothing until it is done')
+          return heapSnapshot()
+        },
+        { detail },
+      )
+  }
+
   if (metricsRoute) {
     const metrics = createMetrics()
     if (production && !metricsRoute.token) {
@@ -90,7 +114,12 @@ export function operations<const App extends AnyElysia>(
       )
     }
     const skipped = new Set(
-      [health?.path, ready?.path, metricsRoute.path].filter((p): p is string => !!p),
+      [
+        health?.path,
+        ready?.path,
+        metricsRoute.path,
+        ...(heap ? [heap.path, `${heap.path}/snapshot`] : []),
+      ].filter((p): p is string => !!p),
     )
     const starts = new WeakMap<Request, number>()
     app
@@ -131,7 +160,9 @@ export function operations<const App extends AnyElysia>(
         ])
         return new Response(
           metrics.render() +
+            renderEventLoopMetrics(registry) +
             renderDatabaseMetrics(registry) +
+            renderQueryMetrics(registry) +
             renderRateLimitMetrics(registry) +
             broker +
             jobs +

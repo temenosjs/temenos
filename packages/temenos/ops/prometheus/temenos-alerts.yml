@@ -130,6 +130,15 @@ groups:
           summary: "{{ $labels.job }}: {{ $value | humanize }} database {{ $labels.kind }} timeouts in 10 minutes"
           description: "Requests answered 503 DATABASE_TIMEOUT. kind=statement: a query ran past the statement timeout (look for a missing index or a lock). kind=connection: no connection came free in time (see the pool alerts)."
 
+      - alert: TemenosSlowQueries
+        expr: sum by (job) (rate(temenos_db_slow_queries_total[10m])) * 60 > 10
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $labels.job }}: {{ $value | humanize }} slow database queries a minute"
+          description: "The log line 'slow query' shows each statement and how long it took. Usual causes: a missing index, a table that grew, a lock, or a busy database."
+
   - name: temenos-jobs
     rules:
       - alert: TemenosJobsPilingUp
@@ -181,7 +190,16 @@ groups:
           severity: ticket
         annotations:
           summary: "{{ $labels.job }} on {{ $labels.instance }} uses {{ $value | humanize1024 }}B of memory"
-          description: "Set the threshold near your container's memory limit. Steady growth over hours points at a leak; compare process_heap_used_bytes."
+          description: "Set the threshold near your container's memory limit. Steady growth over hours points at a leak; compare process_heap_used_bytes, and ask GET /heap (ops.heap) which objects grow."
+
+      - alert: TemenosEventLoopBlocked
+        expr: sum by (job, instance) (increase(temenos_event_loop_blocked_total[10m])) > 10
+        for: 5m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $labels.job }} on {{ $labels.instance }}: the event loop was blocked {{ $value | humanize }} times in 10 minutes"
+          description: "While it is blocked the instance answers nobody. The log line 'the event loop was blocked' names the request or job: move its heavy work to a job in another process. 'the process stood still' points at a CPU limit instead."
 
       - alert: TemenosRestarting
         expr: max by (job, instance) (resets(process_cpu_seconds_total[30m])) > 2

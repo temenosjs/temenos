@@ -10,6 +10,12 @@ export const app = createApp({
 })
 // #endregion config
 
+// #region heap
+export const debuggable = createApp({
+  ops: { heap: { token: 'another-long-random-token' } }, // or `heap: true` with HEAP_TOKEN set
+})
+// #endregion heap
+
 // #region plugin
 /** A plugin reports whether what it depends on is up: `/ready` answers 503 while it is not. */
 export const ledger = definePlugin({
