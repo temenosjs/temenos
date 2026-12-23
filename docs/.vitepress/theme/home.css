@@ -216,11 +216,11 @@
   box-shadow: none;
 }
 /* every file sits in the same grid cell, so the window keeps one height when another tab is
-   picked: that of the longest file, up to a limit past which a file scrolls inside it */
+   picked: that of the first file, and a longer one scrolls inside it */
 .home-code .vp-code-group .blocks {
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-  max-height: 520px;
+  max-height: 300px;
 }
 .home-code .vp-code-group .blocks > div[class*="language-"] {
   display: block;
@@ -257,6 +257,9 @@
   text-align: center;
 }
 
+.home-cli .home-code .vp-code-group .blocks {
+  max-height: 320px;
+}
 .home-cli .home-code .vp-code-group div[class*="language-"] pre {
   min-height: 320px;
 }
@@ -684,9 +687,6 @@
     min-height: 40px;
     padding: 0 14px;
     font-size: 13.5px;
-  }
-  .home-code .vp-code-group .blocks {
-    max-height: 420px;
   }
   .home-code .vp-code-group div[class*="language-"] pre {
     min-height: 0;
