@@ -24,6 +24,7 @@ export const videoRoutes = routes('/videos', { errors: VideoError })
       }
       return { key: body.key, size: file.size }
     },
-    { body: t.Object({ key: t.String({ pattern: '^videos/' }) }) },
+    // the whole shape of a key that storage.presignUpload made, closed at both ends
+    { body: t.Object({ key: t.String({ pattern: '^videos/[0-9a-f-]{36}\\.mp4$' }) }) },
   )
 // #endregion routes

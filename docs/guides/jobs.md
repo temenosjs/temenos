@@ -81,6 +81,31 @@ else. A crash between the last try and `onFailure` skips it, so keep a cleanup f
 stay half done. The official queue plugins tell the framework which try they run (as does the
 in-memory queue); a third-party queue that does not never calls `onFailure`.
 
+### The tenant of a job
+
+In a [multi-tenant app](multi-tenancy.md) a job runs in the tenant it was added in. The tenant is
+stored beside the payload, and it comes from the request or job that called `queue.add`, never from
+the payload: the keys `$temenosTenant`, `$temenosPayload` and `$temenosSig` are removed from a
+payload before it is stored.
+
+When the app has a `SERVICE_SECRET` (any long random value, at least 32 characters; a single app may
+set it too), the tenant is signed together with the job's name and the payload. A job that names a
+tenant without a valid signature does not run: it fails, the log says `job refused`, and
+`onFailure` is not called. So someone who can write to the queue's store but does not hold the
+secret cannot choose the tenant a job runs in. Without `SERVICE_SECRET` nothing is signed and the
+stored tenant is used as it is, so treat the queue's store (Redis, the jobs table) like your data.
+A job with no tenant runs with none, signed or not.
+
+**Upgrading with jobs in the queue.** Jobs added by a version that did not sign yet carry a tenant
+and no signature, so with `SERVICE_SECRET` set they would fail after the upgrade. For that window
+set `JOBS_UNSIGNED_TENANT_UNTIL` to a time shortly after your last delayed job of the old version is
+due (ISO 8601, at most 31 days ahead, such as `2027-01-31T00:00:00Z`): until then such jobs run in
+their stored tenant and each logs a warning; after it they fail. A wrong signature is never let
+through. During a rolling deploy, an instance still on the older version runs a signed job as
+before; its handler sees one extra key, `$temenosSig`, in an object payload, and a payload that is
+not an object (a string, a list) arrives wrapped, so update the workers before the instances that
+add such jobs.
+
 **When a worker dies mid-job.** A worker that crashes or is killed while it runs a job (out of
 memory, a deploy that does not wait) leaves the job half run. The queue runs it again later; that is
 not counted as a try. With `@temenosjs/bullmq`, a job whose worker died twice (BullMQ's stall

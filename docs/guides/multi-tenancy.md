@@ -75,17 +75,72 @@ with none, never with the tenant around it.
 app.use(drizzle(db, { tenant: { schema: (id) => `t_${id}` } }))
 ```
 
-Each tenant's transaction runs with `search_path` set to that schema (then `public`), so the same table names
-resolve to the tenant's own tables. Creating a tenant's schema and running migrations in it is yours to do (for
-example in an onboarding job); a tenant with no schema gets an error, not another tenant's data and not the tables
-in `public`. The name must be a plain identifier of at most 63 bytes (Postgres cuts a longer one short, which
-could give two tenants one schema). Both options can be used together.
+Each tenant's transaction runs with `search_path` set to that schema and to nothing else, so the same table
+names resolve to the tenant's own tables. Creating a tenant's schema and running migrations in it is yours to do
+(for example in an onboarding job). The schema is checked in every transaction: a tenant with no schema, or whose
+schema was dropped, gets an error, and so does a query for a table the tenant's schema does not have. Neither
+reads another tenant's data or a table of the same name in `public`. The name must be a plain identifier of at
+most 63 bytes (Postgres cuts a longer one short, which could give two tenants one schema). Both options can be
+used together.
 
-`resource()` runs each request of a tenant in a `transaction()`, so both options apply to it, and it never takes
-a `tenantId()` column from the client.
+- **A transaction with no tenant** (a request without one, a `cron`) resolves no table names at all, so a query
+  for a tenant table fails there instead of reaching `public`.
+- **Tables every tenant shares** (a list of tenants, reference data, the outbox, files and audit tables when you
+  use them) live in a schema you name:
 
-Row-level security and schema per tenant are Postgres only; MySQL and SQLite apps keep `currentTenant()` and write
-their own `where`.
+  ```ts
+  app.use(drizzle(db, { tenant: { schema: (id) => `t_${id}`, sharedSchemas: ['shared'] } }))
+  ```
+
+  Shared schemas are searched after the tenant's own, and alone when there is no tenant. `sharedSchemas:
+  ['public']` gives what versions before this one did. Keep no tenant tables in a shared schema: a table missing
+  from a tenant's schema would be found there, by every tenant. Tables declared with Drizzle's `pgSchema('shared')`
+  carry their schema in every query and need no entry. Extensions that add types or operators (`citext`,
+  `pg_trgm`) are found only when their schema is shared.
+- **Queries outside `transaction()`** are not covered: the plugin sets the path per transaction, so a query that
+  runs without one uses the connection's own `search_path` (usually `public`). With row-level security such a
+  query shows no rows; with schema per tenant it reads whatever table of that name the default path has. Run
+  tenant queries in `transaction()`, and run the tenant migrations only inside tenant schemas so that no tenant
+  table exists in `public`. On a tenant's first transaction the plugin compares the names and logs an error
+  that lists tables found in both places.
+
+**Upgrading.** An app that relied on `public` being searched after the tenant's schema now gets "relation does
+not exist" for those tables, and one line in the log that names this option. Add `sharedSchemas: ['public']`
+to keep the old behaviour, or move the shared tables to a schema of their own.
+
+## `resource()` and tenants
+
+`resource()` keeps tenants apart itself, on Postgres, MySQL and SQLite, with or without row-level security:
+
+- A table with a tenant column (a column named `tenant_id`: `tenantId()` on Postgres, a text column of that name
+  on MySQL and SQLite) is filtered by `currentTenant()`. A list, a view, an update and a delete reach only the
+  tenant's own rows (another tenant's row is a 404), and a created row gets the request's tenant. The column is
+  never taken from the client.
+- A request with no tenant finds nothing in such a table: an empty list, 404 for a row, and
+  `400 TENANT_REQUIRED` for a create.
+- A table **without** a tenant column is refused for a request that has a tenant (a 500, and the log says why),
+  because every tenant would read and change the same rows. When that is what you want (reference data such as
+  genres), say so: `resource(genres, { shared: true })`. With schema per tenant the schema keeps tenants apart,
+  so tables need no tenant column there.
+- Each request of a tenant runs in a `transaction()`, so row-level security and schema per tenant apply as well.
+
+This covers `resource()` only. Routes you write yourself are yours to scope.
+
+## What each database plugin does
+
+Row-level security and schema per tenant are Postgres only, and only `@temenosjs/drizzle` sets them up. On
+MySQL and SQLite with `@temenosjs/drizzle`, `resource()` filters by tenant as above; every other query is
+yours: add `where(eq(table.tenantId, requireTenant()))` to each read, update and delete, and set the column
+on each insert.
+
+The other database plugins (`@temenosjs/prisma`, `@temenosjs/kysely`, `@temenosjs/typeorm`,
+`@temenosjs/mikro-orm`, `@temenosjs/sequelize`, `@temenosjs/mongoose`, `@temenosjs/mongodb`,
+`@temenosjs/dynamodb`) have no tenant handling for your own tables: they do not set a tenant on the
+connection, add no filter and fill no column. With them the app must do all of it: put the tenant in every
+query's filter and in every row it writes (`requireTenant()` gives a 400 when a request has none), include it in
+unique keys, and, on Postgres, set the setting your policies read at the start of each transaction yourself if
+you want row-level security behind your code. The framework's own tables in those plugins (the outbox, the
+audit log) do record and filter by tenant.
 
 ## Organizations as tenants
 
@@ -129,7 +184,13 @@ Work that runs later runs for the same tenant as the request that started it:
   from the outbox after a commit, or by a retry.
 - A job added with `queue.add` runs in the tenant it was added in. The queue stores the tenant with the
   payload (under the key `$temenosTenant`); the handler gets the payload as you gave it, and
-  `t.queue.scheduled(job)` shows `tenantId` beside it in tests.
+  `t.queue.scheduled(job)` shows `tenantId` beside it in tests. Only the caller's context decides the
+  tenant: the keys `$temenosTenant`, `$temenosPayload` and `$temenosSig` are removed from a payload
+  before it is stored, and a stored tenant that is not a valid tenant id fails the job. With
+  `SERVICE_SECRET` set the tenant is signed together with the job's name and the payload
+  (`$temenosSig`), and a job whose tenant is not signed, or signed for something else, fails
+  without running (the log says `job refused`). A job with no tenant needs no signature and runs
+  with none. See [jobs](jobs.md#the-tenant-of-a-job) for upgrading with jobs already in the queue.
 - A `cron` runs for no tenant: loop over your tenants with `withTenant(id, fn)` when it should touch each.
 
 The outbox keeps the tenant in a `tenant_id` column. `outboxTable()` has it from `@temenosjs/drizzle`

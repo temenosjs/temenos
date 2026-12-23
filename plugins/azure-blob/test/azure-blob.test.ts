@@ -21,10 +21,17 @@ if (!reachable) console.warn('Azure Blob tests skipped: run `docker compose up -
 process.env.AZURE_STORAGE_ACCOUNT = ACCOUNT
 process.env.AZURE_STORAGE_KEY = KEY
 
+const OTHER_CONTAINER = 'temenos-test-other'
+
 beforeAll(async () => {
   if (!reachable) return
+  await createContainer(CONTAINER)
+  await createContainer(OTHER_CONTAINER)
+})
+
+async function createContainer(name: string) {
   // create the container with our own signature code (409 when it already exists)
-  const url = new URL(`${ENDPOINT}/${CONTAINER}?restype=container`)
+  const url = new URL(`${ENDPOINT}/${name}?restype=container`)
   const headers: Record<string, string> = {
     'x-ms-date': new Date().toUTCString(),
     'x-ms-version': API_VERSION,
@@ -35,7 +42,7 @@ beforeAll(async () => {
   )
   const response = await fetch(url, { method: 'PUT', headers })
   if (!response.ok && response.status !== 409) throw new Error(`container: ${response.status}`)
-})
+}
 
 const open = (options: { container?: string } = {}) =>
   startProvider(
@@ -57,6 +64,21 @@ describe.skipIf(!reachable)('@temenosjs/azure-blob', () => {
     await provider.delete(key)
     expect(await provider.get(key)).toBeNull()
     await stop()
+  })
+
+  it('a key with a parent-folder part is refused, and a blob of another container stays as it was', async () => {
+    const other = await open({ container: OTHER_CONTAINER })
+    const { key } = await other.provider.put(BYTES, { folder: 'ledgers' })
+    const { provider, stop } = await open()
+    for (const name of [`covers/../../${OTHER_CONTAINER}/${key}`, `../${OTHER_CONTAINER}/${key}`]) {
+      await expect(provider.get(name)).rejects.toMatchObject({ status: 400 })
+      await expect(provider.delete(name)).rejects.toMatchObject({ status: 400 })
+      await expect(provider.put(BYTES, { key: name })).rejects.toMatchObject({ status: 400 })
+    }
+    expect((await other.provider.get(key))?.size).toBe(BYTES.length)
+    await other.provider.delete(key)
+    await stop()
+    await other.stop()
   })
 
   it('stores an empty file', async () => {

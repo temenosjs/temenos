@@ -1905,6 +1905,7 @@ export interface ResourceOptions {
     prefix?: string;
     range?: string;
     search?: readonly string[];
+    shared?: boolean;
     sort?: readonly string[];
     tag?: string;
 }
@@ -2080,6 +2081,7 @@ export interface Seed {
 export interface TenantOptions {
     rls?: boolean | string;
     schema?: (tenantId: string) => string;
+    sharedSchemas?: readonly string[];
 }
 
 // @public
