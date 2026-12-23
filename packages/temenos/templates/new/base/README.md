@@ -1,6 +1,6 @@
 # {{title}}
 
-A [Temenos](https://temenosjs.github.io/temenos/) app: Bun, Elysia and a fixed module layout.
+A [Temenos JS](https://temenosjs.github.io/temenos/) app: Bun, Elysia and a fixed module layout.
 
 ## Start
 

@@ -1,6 +1,6 @@
 ---
 layout: page
-title: Temenos
+title: Temenos JS
 titleTemplate: A backend framework for Bun and Elysia
 pageClass: home-page
 sidebar: false
@@ -15,7 +15,7 @@ aside: false
 
 <h1>Write the rule.<br><span class="hero-accent">The rest is decided.</span></h1>
 
-<p class="home-lead">Temenos is a backend framework with a fixed module structure. Login, roles, validation, typed errors, jobs and an AI kit are already in place, so the code you write is the code only you can write.</p>
+<p class="home-lead">Temenos JS is a backend framework with a fixed module structure. Login, roles, validation, typed errors, jobs and an AI kit are already in place, so the code you write is the code only you can write.</p>
 
 <div class="home-start">
 <a class="home-button primary" href="./guides/installation">Get started <IconArrowRight class="t-icon t-arrow" aria-hidden="true" /></a>

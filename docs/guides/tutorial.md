@@ -2,7 +2,7 @@
 
 This is part 1 of 2. You will build a small library API in about half an hour: a list of books anyone can read, an admin who adds books, and members who borrow them. You will use typed errors, validation, roles, a test, the API reference and a typed client.
 
-Before you start, create an app as in [Install Temenos](/guides/installation), with a JWT login and no database so there is nothing else to set up:
+Before you start, create an app as in [Install Temenos JS](/guides/installation), with a JWT login and no database so there is nothing else to set up:
 
 ```bash
 bunx temenos new library-api --database none --auth jwt --queue none --yes

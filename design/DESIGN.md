@@ -15,7 +15,7 @@ An opinionated backend framework for **Bun + Elysia**. It gives apps a fixed
 structure and production defaults (errors, validation, auth, docs, security, jobs, ops) while
 the code stays plain TypeScript and Elysia stays visible underneath.
 
-- Name: **Temenos** (Greek: the walled precinct around a temple — the structure built around Elysia).
+- Name: **Temenos JS** (ADR-193; "Temenos" in this file and in `design/` is the same thing. Greek: the walled precinct around a temple — the structure built around Elysia).
 - npm: `temenos` (core + CLI), `@temenosjs/*` (official plugins), `temenos-plugin-*` (community).
 - CLI binaries: `temenos` and `tmn`.
 - Runtime: **Bun only** (`engines.bun >= 1.2`). Node support is out of scope until requested.

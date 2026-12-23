@@ -1,9 +1,9 @@
 ---
 name: temenos-plugin
-description: Create, test and prepare for publishing a Temenos plugin - either a feature plugin (routes, tables, events, jobs) or a provider for a Temenos contract (Mail, Sms, Push, Storage, Cache, Queue, ErrorTracker). Use when a user wants to integrate a new service with Temenos, reuse a feature across apps, or publish a temenos-plugin package.
+description: Create, test and prepare for publishing a Temenos JS plugin - either a feature plugin (routes, tables, events, jobs) or a provider for a Temenos JS contract (Mail, Sms, Push, Storage, Cache, Queue, ErrorTracker). Use when a user wants to integrate a new service with Temenos JS, reuse a feature across apps, or publish a temenos-plugin package.
 ---
 
-# Write a Temenos plugin
+# Write a Temenos JS plugin
 
 ## 1. Decide the kind
 
@@ -59,6 +59,6 @@ Read the generated `src/index.ts` and the types of `definePlugin` in `node_modul
 
 ## Rules
 
-- Don't reach into Temenos internals; use only the public API.
+- Don't reach into Temenos JS internals; use only the public API.
 - Don't add global side effects at import time; do setup in `setup`/`onStart`.
 - Users must be able to change the prefix, disable routes and override them.

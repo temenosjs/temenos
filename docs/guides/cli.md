@@ -1,6 +1,6 @@
 # The `tmn` command line
 
-`tmn` writes the code that is the same in every Temenos app, so you only write your rules. It creates the
+`tmn` writes the code that is the same in every Temenos JS app, so you only write your rules. It creates the
 app, puts each new module, job, event and error in the place the structure expects, wires plugins into
 `src/app.ts`, writes and applies migrations, and checks the project before you ship it. What it writes is
 plain code you own and can read: nothing is hidden behind it.
@@ -519,7 +519,7 @@ new text of the file or `undefined`. A codemod that only points has `hints(file,
 
 ## `tmn ai`
 
-An AI coding agent works best when the project tells it how Temenos apps are built. `tmn new` installs the kit for you;
+An AI coding agent works best when the project tells it how Temenos JS apps are built. `tmn new` installs the kit for you;
 `tmn ai install` adds it to a project that has none, and `tmn ai update` brings it up to date after you upgrade `temenos`.
 They are the same operation.
 
@@ -530,9 +530,9 @@ They are the same operation.
 | `.agents/skills/<name>/SKILL.md` | Step-by-step skills: `temenos-new-app`, `temenos-feature`, `temenos-plugin`, `temenos-upgrade`, `temenos-debug` |
 | `.claude/skills` | A link to `.agents/skills` (a copy of each skill when `.claude/skills` is already a real folder) |
 
-- Only the part of `AGENTS.md` between `<!-- temenos:begin ... -->` and `<!-- temenos:end -->` is Temenos's. Write your
+- Only the part of `AGENTS.md` between `<!-- temenos:begin ... -->` and `<!-- temenos:end -->` is Temenos JS's. Write your
   own rules above or below it: an update never touches them. If your `AGENTS.md` has no such block, one is added at the end.
-- The skills are Temenos's too, and an update overwrites them. To change one, copy it under another name.
+- The skills are Temenos JS's too, and an update overwrites them. To change one, copy it under another name.
 - A plugin can ship skills too (see the plugins guide): the ones in the plugins your project depends on (`@temenosjs/*` packages and
   packages with the `temenos-plugin` keyword) are installed with the kit and refreshed by `tmn ai update`. `tmn add` installs a
   new plugin's skills right after `bun install`, and `tmn remove` deletes them. Which skill came from which package is in

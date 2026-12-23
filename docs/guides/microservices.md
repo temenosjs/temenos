@@ -1,7 +1,7 @@
 # Microservices: a workspace and typed calls between services
 
 Start with one app and clean modules. When a module needs its own scaling, team or release pace,
-it can become a **service**: a normal Temenos app that other services call with a typed client.
+it can become a **service**: a normal Temenos JS app that other services call with a typed client.
 This page covers the workspace, calls between services, service tokens, internal routes,
 events and commands over a broker, sagas, the gateway, testing, moving a module out of an app and
 deploying the system.
@@ -17,7 +17,7 @@ A system is one repository with a folder per service and a `temenos.workspace.ts
 ```ts include=snippets/microservices/workspace.ts#workspace
 ```
 
-Each service is a whole Temenos app with its own `package.json`. A service package exports its
+Each service is a whole Temenos JS app with its own `package.json`. A service package exports its
 source, so others can import its `App` type without a build step:
 
 ```json
@@ -548,7 +548,7 @@ tmn contracts graph                    # which services publish and consume each
 ## The gateway
 
 A system can put one public entry point in front of its services with `@temenosjs/gateway`: a
-Temenos app of its own (so it has health, readiness, metrics, CORS and rate limits) with one plugin.
+Temenos JS app of its own (so it has health, readiness, metrics, CORS and rate limits) with one plugin.
 
 ```ts
 // services/gateway/src/app.ts

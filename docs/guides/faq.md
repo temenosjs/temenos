@@ -8,7 +8,7 @@ For most apps, yes: a request usually waits milliseconds for a database or anoth
 
 ## Does it run on Node?
 
-No. Temenos runs on Bun (1.2 or newer). Node support is out of scope until people ask for it.
+No. Temenos JS runs on Bun (1.2 or newer). Node support is out of scope until people ask for it.
 
 ## Why no dependency injection?
 
@@ -20,7 +20,7 @@ Yes. `createApp()` and `routes()` return Elysia instances, so `.use()` takes any
 
 ## What happens when Elysia upgrades?
 
-Only `packages/temenos/src/elysia/` touches Elysia's hooks, macros and type internals, so an Elysia upgrade should change that folder and not the framework. Temenos names the Elysia range it supports, and `tmn doctor` reports a version outside it.
+Only `packages/temenos/src/elysia/` touches Elysia's hooks, macros and type internals, so an Elysia upgrade should change that folder and not the framework. Temenos JS names the Elysia range it supports, and `tmn doctor` reports a version outside it.
 
 ## TypeBox or Zod?
 

@@ -763,7 +763,7 @@ export interface DatabaseViolation {
 export interface AuthSession {
   readonly user: AuthUser
   /**
-   * The provider's own session object, when it has one (Better Auth returns one). Temenos does not
+   * The provider's own session object, when it has one (Better Auth returns one). Temenos JS does not
    * read it — it is here so a provider can return its natural shape without casting.
    */
   readonly session?: unknown

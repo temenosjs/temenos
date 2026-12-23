@@ -1,12 +1,12 @@
 ---
 name: temenos-new-app
-description: Create a complete, tested backend app with the Temenos framework (Bun + Elysia) from a plain-language description - requirements, module plan, project creation, implementation, migrations, tests and a clean doctor check. Use when a user wants to start a new Temenos project or turn an idea into a working API.
+description: Create a complete, tested backend app with the Temenos JS framework (Bun + Elysia) from a plain-language description - requirements, module plan, project creation, implementation, migrations, tests and a clean doctor check. Use when a user wants to start a new Temenos JS project or turn an idea into a working API.
 ---
 
-# New Temenos app, end to end
+# New Temenos JS app, end to end
 
 Goal: from "here's what I want" to a running app that passes `tmn doctor` and its tests,
-built the Temenos way. Work in small verified steps; show the user progress after each stage.
+built the Temenos JS way. Work in small verified steps; show the user progress after each stage.
 
 ## 1. Understand the app (ask once, briefly)
 

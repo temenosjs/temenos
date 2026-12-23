@@ -1,10 +1,10 @@
 # Elysia underneath
 
-Temenos adds structure around Elysia. It does not hide it. This page says what is plain Elysia, what Temenos adds and what happens when Elysia upgrades.
+Temenos JS adds structure around Elysia. It does not hide it. This page says what is plain Elysia, what Temenos JS adds and what happens when Elysia upgrades.
 
 ## What is plain Elysia
 
-- `createApp()` and `routes()` return Elysia instances. `.get()`, `.post()`, `.use()`, `.derive()`, `.onBeforeHandle()` and the rest are Elysia's own, and Temenos never wraps them.
+- `createApp()` and `routes()` return Elysia instances. `.get()`, `.post()`, `.use()`, `.derive()`, `.onBeforeHandle()` and the rest are Elysia's own, and Temenos JS never wraps them.
 - Any Elysia plugin works with `.use()`.
 - `typeof app` gives the typed client types ([Your first API](/guides/tutorial)). The typed client is Elysia's.
 - Schemas are Elysia's `t` (TypeBox), plus a few extras. Zod works through Standard Schema.
@@ -12,7 +12,7 @@ Temenos adds structure around Elysia. It does not hide it. This page says what i
 ```ts include=snippets/concepts/elysia.ts#plain
 ```
 
-## What Temenos adds
+## What Temenos JS adds
 
 | Added | How |
 |---|---|
@@ -26,14 +26,14 @@ A route you add with plain Elysia is still inside the app, so the defaults apply
 
 ## Where the framework touches Elysia internals
 
-Only `packages/temenos/src/elysia/` uses Elysia hooks, macros and type internals. Everything else in Temenos is ordinary TypeScript. That is the upgrade policy: a new Elysia version should change one folder, not the framework.
+Only `packages/temenos/src/elysia/` uses Elysia hooks, macros and type internals. Everything else in Temenos JS is ordinary TypeScript. That is the upgrade policy: a new Elysia version should change one folder, not the framework.
 
-- Temenos declares which Elysia versions it works with (`elysia` is a peer dependency, `^1.4`). `tmn doctor` checks that the installed one fits (`elysia-version`).
-- `tmn upgrade` shows what a Temenos release needs ([CLI](/guides/cli)).
+- Temenos JS declares which Elysia versions it works with (`elysia` is a peer dependency, `^1.4`). `tmn doctor` checks that the installed one fits (`elysia-version`).
+- `tmn upgrade` shows what a Temenos JS release needs ([CLI](/guides/cli)).
 
 ## When to step outside
 
-Use plain Elysia when you need something Temenos has no option for, such as a one-off route with its own hooks. Mount it with `.use()`. If you find yourself doing the same thing in every route, that is a hint to write a [plugin](/guides/plugins).
+Use plain Elysia when you need something Temenos JS has no option for, such as a one-off route with its own hooks. Mount it with `.use()`. If you find yourself doing the same thing in every route, that is a hint to write a [plugin](/guides/plugins).
 
 ## Related
 

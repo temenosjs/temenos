@@ -21,7 +21,7 @@ const MARKS = {
  *
  * `Out` is an answer after JSON: a `Date` is a string, `toJSON()` decides, functions are gone.
  * `In` is what a page may send: a `Date` or its string. Elysia types its own `422` for an invalid
- * request; Temenos answers `400 VALIDATION_FAILED`. A handler that returns nothing answers `204`.
+ * request; Temenos JS answers `400 VALIDATION_FAILED`. A handler that returns nothing answers `204`.
  */
 const probe = (app: string, hasAppType: boolean) => `
 import type { ${hasAppType ? 'App' : 'app'} } from ${JSON.stringify(app)}

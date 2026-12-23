@@ -5,7 +5,7 @@ export const sent: string[] = []
 
 export const textLocal = definePlugin({
   name: 'text-local',
-  temenos: '>=0.0.0', // the Temenos versions this plugin works with
+  temenos: '>=0.0.0', // the Temenos JS versions this plugin works with
   options: t.Object({
     sender: t.String({ default: 'LIBRARY' }),
     prefix: t.String({ default: '/sms' }),

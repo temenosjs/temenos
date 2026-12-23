@@ -118,7 +118,7 @@ route's limit is also written into the OpenAPI operation as `x-rate-limit`.
 
 The client address is the connection's by default, and `X-Forwarded-For` is **ignored**, because
 anyone can type that header and would use it to dodge the limit. Behind a load balancer every
-request would then look like it comes from the balancer, so tell Temenos how many proxies sit in
+request would then look like it comes from the balancer, so tell Temenos JS how many proxies sit in
 front:
 
 | Value | Address used |

@@ -34,7 +34,7 @@ export interface BetterAuthInstance {
 }
 
 /**
- * The request Better Auth gets: its client address headers say what Temenos worked out (the socket,
+ * The request Better Auth gets: its client address headers say what Temenos JS worked out (the socket,
  * or the `X-Forwarded-For` hop `TRUST_PROXY` points at), never what the client wrote (ADR-154).
  * Better Auth's rate limits and the address it stores on a session read these headers; left as sent,
  * a made-up address got a fresh limit on every request, and an address list it could not parse put
@@ -52,7 +52,7 @@ export function withClientAddress(
   return new Request(request, { headers: rewritten })
 }
 
-/** Whether a request came through a proxy Temenos was not told to trust (`TRUST_PROXY` unset). */
+/** Whether a request came through a proxy Temenos JS was not told to trust (`TRUST_PROXY` unset). */
 const untrustedProxy = (request: Request, ip: string | null): boolean => {
   const forwarded = request.headers.get('x-forwarded-for')
   if (!forwarded || !ip) return false
@@ -155,7 +155,7 @@ async function accountOf({ body, request }: RateLimitRequest): Promise<string | 
  * API reference: add Better Auth's `openAPI()` plugin (from `better-auth/plugins`) and its routes,
  * request bodies and responses appear in the app's own `/docs`, grouped under `Auth`.
  *
- * Roles: Better Auth's admin plugin puts `role` on the user, and Temenos reads it. Only implement
+ * Roles: Better Auth's admin plugin puts `role` on the user, and Temenos JS reads it. Only implement
  * the contract's `roles()` yourself if yours live somewhere else.
  *
  * `dashboard: true` serves a page at `/admin/users` where users with the role `admin` manage users.

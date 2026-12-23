@@ -45,7 +45,7 @@ const GOING_AWAY = 1001
 export const MAX_SOCKET_BACKLOG = 1024 ** 2
 
 /**
- * Where Bun itself closes a socket (ADR-140). Temenos checks every socket each `SLOW_CHECK_MS` and
+ * Where Bun itself closes a socket (ADR-140). Temenos JS checks every socket each `SLOW_CHECK_MS` and
  * closes one past `MAX_SOCKET_BACKLOG` itself, so it can say which client it was; Bun's own close
  * looks like a dropped network (1006), so it is only the backstop for a client that falls this far
  * behind between two checks.
@@ -399,7 +399,7 @@ function checkChannels(option: unknown): readonly ChannelDefinition[] {
 }
 
 /**
- * The options Temenos gives Elysia for a WebSocket route: every handler runs as the user and tenant
+ * The options Temenos JS gives Elysia for a WebSocket route: every handler runs as the user and tenant
  * the upgrade was checked for (so `currentUser()`, the database, `emit` and `realtime.publish` work
  * as in a request), each message is counted and checked against `body` before the handler sees it,
  * errors go back as `{ error }` frames instead of closing the socket, `channels` forward realtime
@@ -595,7 +595,7 @@ function socketOptions(options: Record<string, unknown>): Record<string, unknown
   }
 }
 
-/** Makes a module's `.ws()` routes Temenos ones. Installed by `routes()`. */
+/** Makes a module's `.ws()` routes Temenos JS ones. Installed by `routes()`. */
 export function withSockets<const App extends AnyElysia>(module: App): App {
   const elysiaWs = (module as unknown as { ws: (path: string, options: unknown) => unknown }).ws
   Object.defineProperty(module, 'ws', {

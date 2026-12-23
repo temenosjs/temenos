@@ -2,7 +2,7 @@ import { getTableColumns, getTableName, is, type Table } from 'drizzle-orm'
 import { SQLiteTable } from 'drizzle-orm/sqlite-core'
 import type { DatabaseViolation } from 'temenos'
 
-/** SQLite's extended result codes of the constraint violations Temenos maps. */
+/** SQLite's extended result codes of the constraint violations Temenos JS maps. */
 const KINDS: Record<number, DatabaseViolation['kind']> = {
   2067: 'unique', // SQLITE_CONSTRAINT_UNIQUE
   1555: 'unique', // SQLITE_CONSTRAINT_PRIMARYKEY

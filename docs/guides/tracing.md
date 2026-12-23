@@ -1,6 +1,6 @@
 # Tracing
 
-With a tracing plugin installed, Temenos records where each request spends its time and passes the
+With a tracing plugin installed, Temenos JS records where each request spends its time and passes the
 trace on to the services it calls. You write nothing in your modules.
 
 ```bash

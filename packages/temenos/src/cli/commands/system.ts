@@ -155,9 +155,9 @@ ${brokerEnv}`,
     { path: '.gitignore', content: 'node_modules\ndist\n.env\n.env.local\n*.db\n' },
     {
       path: 'AGENTS.md',
-      content: `# ${name}: a system of Temenos services
+      content: `# ${name}: a system of Temenos JS services
 
-Each folder in services/ is a whole Temenos app; its own AGENTS.md rules apply inside it.
+Each folder in services/ is a whole Temenos JS app; its own AGENTS.md rules apply inside it.
 
 - Services are listed in temenos.workspace.ts. Add one with 'tmn gen service <name>'.
 - Call another service only through \`service<App>('<name>')\` from \`temenos/services\`, with
@@ -177,7 +177,7 @@ Each folder in services/ is a whole Temenos app; its own AGENTS.md rules apply i
       path: 'README.md',
       content: `# ${name}
 
-A system of Temenos services.
+A system of Temenos JS services.
 
 \`\`\`bash
 docker compose up -d     # Postgres${broker === 'nats' ? ' and NATS' : ''} for development (port ${dbPort}, POSTGRES_PORT in .env)

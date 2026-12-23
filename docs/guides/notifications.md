@@ -3,7 +3,7 @@
 `notify()` tells someone that something happened. One call shows it in your app, emails it, texts it
 and sends it to their phone or browser, and each person decides which of those they get.
 
-You write what a notification says. Temenos stores it, follows each person's settings, sends the
+You write what a notification says. Temenos JS stores it, follows each person's settings, sends the
 messages in the background with retries, and gives your frontend the routes for a bell icon and a
 settings page.
 

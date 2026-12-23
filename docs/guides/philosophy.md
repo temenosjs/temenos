@@ -1,6 +1,6 @@
 # Philosophy
 
-Temenos is a fixed structure and a fraction of the code, on Elysia. This page explains the principles behind its choices, so you can predict what it does and decide whether it fits your project.
+Temenos JS is a fixed structure and a fraction of the code, on Elysia. This page explains the principles behind its choices, so you can predict what it does and decide whether it fits your project.
 
 ## The problem
 
@@ -8,7 +8,7 @@ Every backend repeats the same work: an error format, validation, login checks, 
 
 ## The approach
 
-Temenos makes the repeated decisions once and applies them to every endpoint, in every app. The code you write is plain TypeScript: the rules of your business, not the plumbing around them.
+Temenos JS makes the repeated decisions once and applies them to every endpoint, in every app. The code you write is plain TypeScript: the rules of your business, not the plumbing around them.
 
 1. **Less code through defaults, not magic.** Safe behavior is on without being asked. Anything automatic can be seen (`tmn routes`) and replaced.
 2. **Plain TypeScript.** A service is a plain object. A dependency is an `import`. There are no injection lists, no decorators and no classes you must write.
@@ -24,7 +24,7 @@ Temenos makes the repeated decisions once and applies them to every endpoint, in
 - A route that does not say who may call it needs a login. Opening it is a choice you write down (`public: true`).
 - Business rules live in services and know nothing about HTTP, so jobs, listeners and tests call them directly.
 
-## What Temenos does not do
+## What Temenos JS does not do
 
 | Left out | Why |
 |---|---|
@@ -33,7 +33,7 @@ Temenos makes the repeated decisions once and applies them to every endpoint, in
 | Query methods on tables | You write normal Drizzle; there is one way to query |
 | A global response envelope, runtime case conversion | The body you return is the body the client gets |
 | Single-file modules | One shape everywhere is worth a few small files |
-| Node.js | Temenos runs on Bun. Node support will be considered if people ask |
+| Node.js | Temenos JS runs on Bun. Node support will be considered if people ask |
 
 ## Related
 

@@ -1,4 +1,4 @@
-// A WebSocket load test for a Temenos app with k6 (https://k6.io): `k6 run k6-ws.js`.
+// A WebSocket load test for a Temenos JS app with k6 (https://k6.io): `k6 run k6-ws.js`.
 //
 // Opens CONNS sockets to WS_PATH (spread over the instances in BASE_URLS), holds them for HOLD,
 // and has each send MESSAGE every PING seconds. Counts what the sockets receive, so with a

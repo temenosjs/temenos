@@ -156,7 +156,7 @@ function pluginSidebar(): DefaultTheme.SidebarItem[] {
 }
 
 export default defineConfig({
-  title: 'Temenos',
+  title: 'Temenos JS',
   description:
     'An opinionated backend framework for Bun and Elysia: a fixed module structure, typed errors, validation, a database layer, background jobs and an AI kit, with less code.',
   lang: 'en',
@@ -187,9 +187,11 @@ export default defineConfig({
     },
   },
   themeConfig: {
+    // the wordmark: rendered as HTML, 'JS' in the accent of the logo's last leg
+    siteTitle: 'Temenos <span class="wordmark-js">JS</span>',
     // the header's version pill
     version: version === '0.0.0' ? 'unreleased' : `v${version}`,
-    logo: { light: '/logo.svg', dark: '/logo-dark.svg', alt: 'Temenos' },
+    logo: { light: '/logo.svg', dark: '/logo-dark.svg', alt: 'Temenos JS' },
     nav: [
       { text: 'Docs', link: '/guides/installation', activeMatch: '^/guides/(?!example)' },
       { text: 'Examples', link: '/guides/examples', activeMatch: '^/guides/example' },

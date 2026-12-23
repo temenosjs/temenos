@@ -65,7 +65,7 @@ export interface PluginDefinition<
 > {
   /** Lower-case, dashes allowed (`'razorpay'`). Used as the prefix of tables, events and codes. */
   name: string
-  /** The Temenos versions this plugin works with, as a semver range. Checked at startup. */
+  /** The Temenos JS versions this plugin works with, as a semver range. Checked at startup. */
   temenos?: string
   /** Options as a TypeBox object schema; defaults are applied and unknown options are rejected. */
   options?: Schema
@@ -181,7 +181,7 @@ const asList = <T>(value: T | readonly T[] | undefined): readonly T[] =>
   value === undefined ? [] : Array.isArray(value) ? (value as readonly T[]) : [value as T]
 
 /**
- * Defines a plugin: an Elysia plugin plus Temenos metadata. Call the result in `app.use(...)`.
+ * Defines a plugin: an Elysia plugin plus Temenos JS metadata. Call the result in `app.use(...)`.
  * Plugins start in `.use()` order: `setup`, then `onStart`; `onStop` runs in reverse order. When a
  * test replaces every contract a plugin provides (`testApp`'s fakes, `overrides`), `setup` still
  * runs but `onStart`, `health` and `onStop` do not: the real service is never used.

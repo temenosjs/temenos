@@ -89,7 +89,7 @@ function socketUrl(path: string): URL {
 }
 
 /**
- * Opens a WebSocket to a Temenos `.ws()` route and keeps it open.
+ * Opens a WebSocket to a Temenos JS `.ws()` route and keeps it open.
  *
  * @example
  * import { connectSocket } from 'temenos/client'

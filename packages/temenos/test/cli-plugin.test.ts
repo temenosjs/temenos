@@ -118,7 +118,7 @@ describe('tmn plugin check', () => {
     expect(r.error.code).toBe('PLUGIN_CHECK_FAILED')
     const checks = r.error.details.checks
     expect(checks.find((c: Json) => c.id === 'definition').message).toContain(
-      'declare the Temenos versions',
+      'declare the Temenos JS versions',
     )
     const advice = checks.find((c: Json) => c.id === 'definition-advice').message
     expect(advice).toContain('LEDGER_API_KEY looks like a secret')

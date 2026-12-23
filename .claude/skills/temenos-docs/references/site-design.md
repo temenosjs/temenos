@@ -1,6 +1,6 @@
 # Docs site design
 
-Build the docs site to this design. The visual reference is the "Temenos docs website design"
+Build the docs site to this design. The visual reference is the "Temenos JS docs website design"
 canvas (https://claude.ai/artifact/CCTQpzGnVccqG6Uv1tFbPb): docs home, guide page (light + dark),
 phone. The home, plugin and reference layouts below were redesigned on 2026-12-13, and the logo,
 fonts, tokens and home page again on 2026-12-14, at the owner's request; they go beyond the canvas.
@@ -63,8 +63,8 @@ The site opens in dark mode (`appearance: 'dark'`); the toggle still switches.
 From the owner's sketch (2026-12-14): a slanted T joined with an M. A horizontal bar (the T's top)
 over an M whose first leg leans like the T's stem; the M is one stroke in ink and its last leg is in
 the accent. Round caps and joins on a 48 grid. Files: `docs/public/logo.svg` (light), `logo-dark.svg`
-(dark), `favicon.svg` (the mark, white on a near-black rounded tile). The wordmark is the site title
-"temenos", lowercase, in Inter 650.
+(dark), `favicon.svg` (the mark, white on a near-black rounded tile). The wordmark is
+"Temenos JS" in Inter 650, with "JS" in the accent (`siteTitle` in `config.mts`).
 
 ## Layout
 

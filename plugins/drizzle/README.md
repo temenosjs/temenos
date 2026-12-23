@@ -155,7 +155,7 @@ SQLite has no lock for crons, so run one instance or add a queue plugin.
 
 ## Options
 
-`drizzle(db, options)` takes the wrapped client and the tables Temenos keeps its own rows in. Make each with the function named here, and pass it when you use the feature:
+`drizzle(db, options)` takes the wrapped client and the tables Temenos JS keeps its own rows in. Make each with the function named here, and pass it when you use the feature:
 
 | Option | Table | What it is for |
 |---|---|---|

@@ -121,7 +121,7 @@ const before = setLogLevel(app, 'debug', 'loans') // only the loans module
 setLogLevel(app, 'debug')                         // the whole app; returns the old level
 ```
 
-Wire it to an admin-only route or a signal of your own: Temenos does not open one for you.
+Wire it to an admin-only route or a signal of your own: Temenos JS does not open one for you.
 
 ## Sending logs elsewhere
 

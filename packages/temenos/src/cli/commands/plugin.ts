@@ -158,7 +158,7 @@ async function skillChecks(dir: string, pkg: Record<string, unknown>): Promise<C
   )
 }
 
-/** `tmn plugin check [dir]`: is this folder a well-formed Temenos plugin package? */
+/** `tmn plugin check [dir]`: is this folder a well-formed Temenos JS plugin package? */
 async function checkPlugin(ctx: CommandContext) {
   const dir = resolve(ctx.cwd, ctx.args[1] ?? '.')
   const packageFile = join(dir, 'package.json')
@@ -203,7 +203,7 @@ async function checkPlugin(ctx: CommandContext) {
   for (const plugin of declared) {
     if (plugin.temenos === null)
       problems.push(
-        `${plugin.name}: declare the Temenos versions it works with, temenos: '${RANGE}', so a mismatch is caught at startup`,
+        `${plugin.name}: declare the Temenos JS versions it works with, temenos: '${RANGE}', so a mismatch is caught at startup`,
       )
     else if (peer && plugin.temenos !== peer)
       warnings.push(
@@ -283,7 +283,7 @@ async function checkPlugin(ctx: CommandContext) {
 
 export const pluginCommand: Command = {
   name: 'plugin',
-  summary: 'Plugin authoring: check that a folder is a well-formed Temenos plugin',
+  summary: 'Plugin authoring: check that a folder is a well-formed Temenos JS plugin',
   usage: 'plugin check [dir]',
   async run(ctx) {
     if (ctx.args[0] === 'check') return checkPlugin(ctx)

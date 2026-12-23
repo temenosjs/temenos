@@ -11,7 +11,7 @@ import { join, relative, resolve, sep } from 'node:path'
 const FIRST = ['create-app']
 
 const SUMMARY =
-  'Temenos is an opinionated backend framework for Bun and Elysia: a fixed module structure ' +
+  'Temenos JS is an opinionated backend framework for Bun and Elysia: a fixed module structure ' +
   '(routes, service, schema, test), typed errors, validation, a database layer, background jobs, ' +
   'auth and an AI kit, with less code. Each page below is a section of llms-full.txt, which holds ' +
   'the guides with their tested code examples.'
@@ -109,11 +109,11 @@ export async function buildLlms(docsDir: string, version: string): Promise<Llms>
   }
 
   const index = [
-    '# Temenos',
+    '# Temenos JS',
     '',
     `> ${SUMMARY}`,
     '',
-    `This is Temenos ${version}. Trust the installed types in node_modules/temenos/dist and the output of`,
+    `This is Temenos JS ${version}. Trust the installed types in node_modules/temenos/dist and the output of`,
     '`tmn <command> --json` over memory; use `tmn routes --json` and `tmn doctor --json` to see the app.',
     '',
     '## Guides',
@@ -123,7 +123,7 @@ export async function buildLlms(docsDir: string, version: string): Promise<Llms>
   ].join('\n')
 
   const full = [
-    `# Temenos ${version}: full documentation`,
+    `# Temenos JS ${version}: full documentation`,
     '',
     `> ${SUMMARY}`,
     '',

@@ -1,6 +1,6 @@
 ---
 name: {{name}}
-description: How to use the {{title}} plugin (temenos-plugin-{{name}}) in a Temenos app - installing it, its options and environment variables, and what it adds. Use when an app uses or should use {{name}}.
+description: How to use the {{title}} plugin (temenos-plugin-{{name}}) in a Temenos JS app - installing it, its options and environment variables, and what it adds. Use when an app uses or should use {{name}}.
 ---
 
 # {{title}} plugin

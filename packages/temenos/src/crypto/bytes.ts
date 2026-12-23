@@ -30,7 +30,7 @@ export function sealBytes(data: Uint8Array, type: string): Uint8Array {
 export function openBytes(sealed: Uint8Array): { data: Uint8Array; type: string } {
   const buffer = Buffer.from(sealed)
   if (buffer.subarray(0, 4).toString('ascii') !== 'TMNE') {
-    throw new Error('This file was not encrypted by Temenos.')
+    throw new Error('This file was not encrypted by Temenos JS.')
   }
   const id = buffer.subarray(4, 12).toString('ascii')
   const key = loadKeys().find((k) => k.id === id)

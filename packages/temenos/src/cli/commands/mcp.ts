@@ -4,7 +4,7 @@ import { TOOLS } from '../mcp/tools'
 import type { Command } from '../runner'
 
 const INSTRUCTIONS =
-  'Tools for a Temenos project (Bun + Elysia): generate modules, add plugins, inspect routes, check the project, migrate and test. ' +
+  'Tools for a Temenos JS project (Bun + Elysia): generate modules, add plugins, inspect routes, check the project, migrate and test. ' +
   "Every answer is the tmn command's own JSON: { ok, data } or { ok: false, error: { code, message } }. " +
   'Read AGENTS.md first. Tools that change the project say so; show a preview to the user before applying.'
 

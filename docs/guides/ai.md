@@ -41,7 +41,7 @@ const { output } = await ai.generate({
 ## Answers in a fixed shape
 
 Give a `schema` and the answer is JSON in that shape. The provider's structured output makes the
-model answer that way, and temenos checks the answer again, like client input, before you see it.
+model answer that way, and Temenos JS checks the answer again, like client input, before you see it.
 `output` is typed from the schema:
 
 ```ts

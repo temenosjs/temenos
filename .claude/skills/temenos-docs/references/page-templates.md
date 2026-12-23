@@ -30,7 +30,7 @@
 # <Concept>
 
 <The problem this solves, in plain words.>
-<How Temenos approaches it, with a diagram if it has flow or layers.>
+<How Temenos JS approaches it, with a diagram if it has flow or layers.>
 <Why this approach (trade-offs, what we chose not to do).>
 <What it means for your code (short example).>
 ## Related

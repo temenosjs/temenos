@@ -1,6 +1,6 @@
 # Build with an AI coding agent
 
-A Temenos project ships with files that tell a coding agent how the app is built, so the first answer it writes follows the same structure a person would use. This page shows what is installed and how to work with it.
+A Temenos JS project ships with files that tell a coding agent how the app is built, so the first answer it writes follows the same structure a person would use. This page shows what is installed and how to work with it.
 
 ## What `tmn new` installs
 

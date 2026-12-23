@@ -101,8 +101,8 @@ describe('buildLlms', () => {
       SNIPPET,
     )
     const { index, full } = await buildLlms(dir, '1.2.3')
-    expect(index.startsWith('# Temenos\n')).toBe(true)
-    expect(index).toContain('Temenos 1.2.3')
+    expect(index.startsWith('# Temenos JS\n')).toBe(true)
+    expect(index).toContain('Temenos JS 1.2.3')
     const order = [...index.matchAll(/^- \[(.+?)\]/gm)].map((m) => m[1])
     expect(order).toEqual(['Create an app', 'Fines', 'Loans'])
     expect(index).toContain('Start here, with `createApp()`.')
@@ -149,8 +149,8 @@ describe('the real docs', () => {
     const a = await buildLlms(DOCS, pkg.version)
     const b = await buildLlms(DOCS, pkg.version)
     expect(a).toEqual(b)
-    expect(a.index).toContain(`Temenos ${pkg.version}`)
-    expect(a.full).toContain(`Temenos ${pkg.version}`)
+    expect(a.index).toContain(`Temenos JS ${pkg.version}`)
+    expect(a.full).toContain(`Temenos JS ${pkg.version}`)
   })
 
   it('keeps to the rules for examples: no forbidden domain, no other frameworks', async () => {
@@ -168,7 +168,7 @@ describe('the real docs', () => {
     await writeLlms(DOCS, out, pkg.version)
     expect(existsSync(join(out, 'llms.txt'))).toBe(true)
     expect(existsSync(join(out, 'llms-full.txt'))).toBe(true)
-    expect((await readFile(join(out, 'llms.txt'), 'utf8')).startsWith('# Temenos')).toBe(true)
+    expect((await readFile(join(out, 'llms.txt'), 'utf8')).startsWith('# Temenos JS')).toBe(true)
   })
 })
 

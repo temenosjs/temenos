@@ -17,7 +17,7 @@ export function encrypt(text: string): string {
 
 /**
  * Decrypts what `encrypt()` produced, with the current key or one listed in
- * `ENCRYPTION_KEYS_PREVIOUS`. Throws if the text was changed, was not encrypted by Temenos, or was
+ * `ENCRYPTION_KEYS_PREVIOUS`. Throws if the text was changed, was not encrypted by Temenos JS, or was
  * made with a key that is no longer configured.
  */
 export function decrypt(stored: string): string {

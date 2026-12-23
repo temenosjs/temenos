@@ -6,7 +6,7 @@ export function page(nonce: string): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>Temenos: mail preview</title>
+<title>Temenos JS: mail preview</title>
 <style nonce="${nonce}">
   :root { color-scheme: light dark; --line: #8884; --muted: #888; --bad: #d33; --pick: #8882; }
   * { box-sizing: border-box; }

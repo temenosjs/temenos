@@ -4,7 +4,7 @@ Organized by what the reader is trying to do (tutorials, how-to guides, concepts
 Each page has one job. Don't mix a tutorial with reference tables.
 
 ```
-Home                         one-screen pitch: what Temenos is, 15-line code sample, 3 reasons,
+Home                         one-screen pitch: what Temenos JS is, 15-line code sample, 3 reasons,
                              "Get started" button
 
 Get started
@@ -56,7 +56,7 @@ Guides (how-to, one task per page)
   Upgrading                  tmn upgrade, codemods, per-version upgrade notes
 
 Concepts (explanation: why it works this way)
-  Philosophy                 principles; what Temenos deliberately doesn't do (DI, decorators)
+  Philosophy                 principles; what Temenos JS deliberately doesn't do (DI, decorators)
   Request lifecycle          diagram: request → context → auth → validation → handler → response
   Plugins & contracts        how .use() works, contracts vs providers, namespacing
   Transactions & context     AsyncLocalStorage, outbox

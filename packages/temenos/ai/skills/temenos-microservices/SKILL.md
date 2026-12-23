@@ -1,9 +1,9 @@
 ---
 name: temenos-microservices
-description: Work on a system of several Temenos services - decide whether to split, add a service, call another service, add events, commands and sagas across services, extract a module into its own service, test the system and deploy it with Compose. Use in a repository with temenos.workspace.ts, or when the user asks to split an app into services.
+description: Work on a system of several Temenos JS services - decide whether to split, add a service, call another service, add events, commands and sagas across services, extract a module into its own service, test the system and deploy it with Compose. Use in a repository with temenos.workspace.ts, or when the user asks to split an app into services.
 ---
 
-# A system of Temenos services
+# A system of Temenos JS services
 
 ## 1. Should it be a separate service at all?
 
@@ -17,7 +17,7 @@ service. Say so before splitting.
 - Read the root `AGENTS.md` and `temenos.workspace.ts` (the services, their ports, the broker).
 - `tmn doctor --system --json`: boundaries, service calls, internal routes, contracts, commands.
 - `tmn contracts graph`: who publishes and consumes each event and command.
-- Inside one service, its own rules apply as in any Temenos app (the `temenos-feature` skill).
+- Inside one service, its own rules apply as in any Temenos JS app (the `temenos-feature` skill).
 
 ## 3. Common tasks
 

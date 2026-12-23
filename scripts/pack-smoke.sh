@@ -57,7 +57,7 @@ test -f "$OUT/app/node_modules/temenos/dist/cli/inspect-worker.js"
 VERSION=$(grep -m1 '"version"' packages/temenos/package.json | sed 's/.*: "\(.*\)".*/\1/')
 test -f "$OUT/app/node_modules/temenos/ai/AGENTS.app.md" && test -f "$OUT/app/node_modules/temenos/ai/skills/temenos-new-app/SKILL.md"
 test ! -e "$OUT/app/node_modules/temenos/ai/eval"
-grep -q "Temenos $VERSION" "$OUT/app/node_modules/temenos/llms.txt"
+grep -q "Temenos JS $VERSION" "$OUT/app/node_modules/temenos/llms.txt"
 grep -q 'export const sendReminder = job(' "$OUT/app/node_modules/temenos/llms-full.txt"
 echo "  ok: the templates ship in the package, tmn new writes an app and tmn gen and tmn add edit it, tmn doctor and tmn graph read it, the inspect worker ships, the AI kit and llms.txt ship"
 
@@ -66,7 +66,7 @@ if [ "$LIB_CHECK" = "--lib-check" ]; then
   errors=$(cd "$OUT/app" && bunx tsc --noEmit -p . 2>&1 | grep -E 'node_modules/(temenos|@temenosjs)' || true)
   if [ -n "$errors" ]; then
     echo "$errors"
-    echo "  FAIL: the .d.ts files Temenos ships do not compile under skipLibCheck: false."
+    echo "  FAIL: the .d.ts files Temenos JS ships do not compile under skipLibCheck: false."
     echo "  A user cannot work around an error inside our own package. See ADR-034."
     exit 1
   fi

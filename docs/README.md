@@ -1,4 +1,4 @@
-# Temenos docs
+# Temenos JS docs
 
 The documentation site, built with VitePress.
 

@@ -1,7 +1,7 @@
 # WebSocket apps
 
 Chat rooms, live auctions, multiplayer games, shared boards, live dashboards, collaborative
-editors: anything where many people are connected at once and hear each other. Temenos gives you
+editors: anything where many people are connected at once and hear each other. Temenos JS gives you
 the parts every one of these needs, so you write only what your app does:
 
 - **Rooms.** A socket joins a room (`realtime.join(room)`); a message published to the room reaches

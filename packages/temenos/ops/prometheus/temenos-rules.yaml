@@ -1,6 +1,6 @@
 # Generated from temenos-alerts.yml by scripts/build-prometheus-rule.ts: edit that file, not this one.
 #
-# The Temenos alert rules as a Prometheus Operator PrometheusRule (kube-prometheus-stack and the
+# The Temenos JS alert rules as a Prometheus Operator PrometheusRule (kube-prometheus-stack and the
 # like). Apply it in the namespace of your apps: kubectl apply -n <namespace> -f temenos-rules.yaml.
 # Your Prometheus picks it up when its ruleSelector matches the labels below; kube-prometheus-stack's
 # default selector wants `release: <its release name>`, so add that label if yours does.

@@ -1,6 +1,6 @@
-# Contributing to Temenos
+# Contributing to Temenos JS
 
-Thanks for helping. Temenos is an opinionated backend framework for Bun + Elysia. This file covers
+Thanks for helping. Temenos JS is an opinionated backend framework for Bun + Elysia. This file covers
 how to get a change from your fork into `main`.
 
 ## How changes land

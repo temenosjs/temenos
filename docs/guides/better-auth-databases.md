@@ -149,7 +149,7 @@ For a record of what administrators do on the user dashboard, write `mongodb(db,
 ### Leave out `client`
 
 Better Auth's documentation passes the `MongoClient` to the adapter as well:
-`mongodbAdapter(db, { client })`. Do not do that in a Temenos app. Better Auth then opens transactions of
+`mongodbAdapter(db, { client })`. Do not do that in a Temenos JS app. Better Auth then opens transactions of
 its own, which cannot join yours: a sign-up inside `transaction()` stays when the transaction is undone,
 and the audit log can no longer be saved together with the change it describes.
 
@@ -224,5 +224,5 @@ On Prisma 7 this must finish within Prisma's 5 seconds, like any other `transact
 
 - [Authentication](/guides/auth): sign-in limits, `/docs`, several ways to sign in
 - [User dashboard](/guides/user-dashboard)
-- [Database](/guides/database): Prisma and MongoDB in a Temenos app
+- [Database](/guides/database): Prisma and MongoDB in a Temenos JS app
 - [Audit log](/guides/audit-log)

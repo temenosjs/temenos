@@ -1,6 +1,6 @@
 # Environment variables
 
-Declare every variable your app needs once, in one file. Temenos checks them when the app starts,
+Declare every variable your app needs once, in one file. Temenos JS checks them when the app starts,
 so a missing or malformed value stops the start with a clear list instead of failing later in a
 request.
 
@@ -47,7 +47,7 @@ AUTH_SECRET_FILE=/run/secrets/auth_secret     # env.AUTH_SECRET is the file's co
 - A value read from a file is treated as a secret: logs and error messages never show it.
 - Setting both `X` and `X_FILE`, a file that cannot be read, and an empty file are problems, reported
   like any other.
-- The variables Temenos reads itself work the same way when `createApp()` runs:
+- The variables Temenos JS reads itself work the same way when `createApp()` runs:
   `SERVICE_SECRET_FILE`, `STORAGE_SECRET_FILE`, `ENCRYPTION_KEY_FILE`, `METRICS_TOKEN_FILE`, `HEAP_TOKEN_FILE` and
   `DATABASE_URL_FILE`.
 - `MIGRATION_DATABASE_URL` (or `MIGRATION_DATABASE_URL_FILE`) is read only by `tmn db migrate` and

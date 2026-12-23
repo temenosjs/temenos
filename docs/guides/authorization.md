@@ -1,6 +1,6 @@
 # Authorization
 
-[Authentication](/guides/auth) says who the caller is. Authorization says what they may do. Temenos has three levels, from coarse to fine, and a request passes them in this order: login, role, then your own ownership check.
+[Authentication](/guides/auth) says who the caller is. Authorization says what they may do. Temenos JS has three levels, from coarse to fine, and a request passes them in this order: login, role, then your own ownership check.
 
 ## Quick start
 
