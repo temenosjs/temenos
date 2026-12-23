@@ -28,6 +28,8 @@ async function startPlugins(
   const start = async () => {
     // a context of its own: the request hook would otherwise take over the caller's
     await runInContext({ requestId: generateRequestId() }, () => app.handle(startRequest()))
+    // a plugin that failed only turned that answer into a 500: its error is what the caller must see
+    await registry.startQueue
   }
   if (registry.testTransaction) await registry.testTransaction.ready(start)
   else await start()
@@ -39,7 +41,8 @@ async function startPlugins(
  * Inside it everything that needs a request or job works as it does in a job: `db` and
  * `transaction()`, `cache`, `mail`, `queue`, `emit`, the logger (with a request id), `currentUser()`,
  * `currentTenant()`, `withTenant()` and `currentRequest()`. The app's plugins start first if nothing
- * has started them yet; the app does not listen, and its crons and job workers do not start.
+ * has started them yet; the app does not listen, and its crons and job workers do not start. When a
+ * plugin cannot start, its error is thrown and `fn` does not run.
  *
  * Pass the app made by `createApp()`, or the object `testApp()` returned (then the test's fakes and
  * rollback transaction are used). Resolves with what `fn` returns.

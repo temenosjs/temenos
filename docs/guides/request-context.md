@@ -43,7 +43,8 @@ outside a request. Run it with `runWithContext(app, fn)`:
 
 Inside, everything works as it does in a job: the app's plugins start first if nothing started them,
 and the options set the user (`user`), the tenant (`tenantId`) and the id on its log lines
-(`requestId`). The app does not listen, and its crons and job workers do not start. It resolves with
+(`requestId`). If a plugin cannot start, its error is thrown and `fn` does not run. The app does not listen,
+and its crons and job workers do not start. It resolves with
 what `fn` returns. In a test, pass the object `testApp()` returned to use the test's fakes and its
 rollback transaction. A script whose database client keeps a pool open ends with `process.exit(0)`.
 

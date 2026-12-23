@@ -76,6 +76,35 @@ describe('runWithContext (public)', () => {
     }
   })
 
+  it('throws the error of a plugin that cannot start, every time, and does not run the code', async () => {
+    const started: string[] = []
+    const plugin = (name: string, fail = false) =>
+      definePlugin({
+        name,
+        temenos: '^1',
+        setup: () => {
+          started.push(name)
+          if (fail) throw new Error('no AWS region')
+        },
+      })()
+    const make = () =>
+      createApp({ logger: { level: 'silent' } })
+        .use(plugin('first'))
+        .use(plugin('broken', true))
+        .use(plugin('last'))
+    let ran = false
+    const app = make()
+    for (let i = 0; i < 2; i++)
+      await expect(
+        runWithContext(app, () => {
+          ran = true
+        }),
+      ).rejects.toThrow('no AWS region')
+    expect(ran).toBe(false)
+    expect(started).toEqual(['first', 'broken'])
+    await expect(runWithContext(testApp(make()), () => 1)).rejects.toThrow('no AWS region')
+  })
+
   it("uses a testApp's fakes when given the testApp", async () => {
     const app = createApp()
     const test = testApp(app)
