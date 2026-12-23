@@ -72,7 +72,7 @@ describe('the acting user of a message', () => {
     expect(s.broker.published()[0]?.headers[MESSAGE_USER_HEADER]).toBeUndefined()
   })
 
-  it('falls back to the id when the claim was changed or signed with another secret', async () => {
+  it('does not run when the claim was changed or signed with another secret (ADR-197)', async () => {
     const s = system()
     const publish = s.broker.publish.bind(s.broker)
     s.broker.publish = async (message) => {
@@ -89,6 +89,17 @@ describe('the acting user of a message', () => {
       })
     }
     await s.run()
-    expect(s.seen).toEqual([{ id: 'm-1' }])
+    expect(s.seen).toEqual([])
+  })
+
+  it('does not run when someone who can write to the broker names a user without a signature', async () => {
+    const s = system()
+    const publish = s.broker.publish.bind(s.broker)
+    s.broker.publish = async (message) => {
+      const { [MESSAGE_USER_HEADER]: _signed, ...headers } = message.headers
+      return publish({ ...message, actor: 'the-owner', headers })
+    }
+    await s.run()
+    expect(s.seen).toEqual([])
   })
 })

@@ -4,6 +4,13 @@ import { join } from 'node:path'
 import { urlVariable } from '../services/names'
 import type { Workspace } from '../workspace/index'
 
+/**
+ * Names that hold a credential, for a variable only `.env.example` tells of (the app could not be
+ * loaded, so its schema did not say `secret`): it then goes in the Secret, never in a ConfigMap.
+ */
+const SECRET_NAME =
+  /(SECRET|TOKEN|PASSWORD|PASSWD|PRIVATE|CREDENTIAL|API_?KEY|_KEY$|_DSN$|DATABASE_URL$|REDIS_URL$|_URI$)/i
+
 /** What `tmn gen infra` knows about one service, read from its folder. */
 export interface InfraService {
   readonly name: string
@@ -97,7 +104,7 @@ export async function readInfraService(
   const env = new Map<string, { name: string; required: boolean; secret: boolean }>()
   for (const variable of declared ?? []) env.set(variable.name, variable)
   for (const key of example.keys())
-    if (!env.has(key)) env.set(key, { name: key, required: false, secret: false })
+    if (!env.has(key)) env.set(key, { name: key, required: false, secret: SECRET_NAME.test(key) })
   return {
     name,
     path: service.path,
@@ -150,7 +157,7 @@ export function imageFiles(): InfraFile[] {
     {
       path: 'infra/service.Dockerfile.dockerignore',
       content:
-        "# Written by 'tmn gen infra': what the service images never take from the workspace.\n**/node_modules\n**/dist\n**/.env\n**/.env.*\n!**/.env.example\n**/*.db\n**/infra/k8s/secrets/*.env\n.git\n",
+        "# Written by 'tmn gen infra': what the service images never take from the workspace.\n**/node_modules\n**/dist\n**/.env\n**/.env.*\n!**/.env.example\n**/*.db\n**/infra/*/secrets\n.git\n",
     },
   ]
 }

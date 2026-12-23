@@ -18,6 +18,7 @@ import {
 } from 'drizzle-orm'
 import {
   type AuthUser,
+  currentTenant,
   currentUser,
   Database,
   ForbiddenException,
@@ -291,16 +292,27 @@ export function resource<const T extends Table, const Options extends ResourceOp
     }
   }
 
+  // the `tenantId()` column fills itself from the request's tenant: a client that could send it would
+  // write into another tenant wherever row-level security is not what stops it
+  const tenantColumns = Object.entries(columns as Record<string, { name?: string }>)
+    .filter(([, column]) => column.name === 'tenant_id')
+    .map(([key]) => key)
   const Item = fromTable(table, { omit: hide as readonly Hidden<Options>[] })
   const Create = (options.input?.create ??
     fromTable(table, {
       mode: 'insert',
-      omit: [pkKey, ...MANAGED, ...hide, ...owners] as readonly NotInput<T, Options>[],
+      omit: [pkKey, ...MANAGED, ...hide, ...owners, ...tenantColumns] as readonly NotInput<
+        T,
+        Options
+      >[],
     })) as InputOf<T, Options, 'insert', 'create'>
   const versioned = 'version' in columns
   const derivedUpdate = fromTable(table, {
     mode: 'update',
-    omit: [pkKey, ...MANAGED, ...hide, ...owners] as readonly NotInput<T, Options>[],
+    omit: [pkKey, ...MANAGED, ...hide, ...owners, ...tenantColumns] as readonly NotInput<
+      T,
+      Options
+    >[],
   }) as unknown as { properties: Record<string, TSchema> }
   // With version(), a client sends the version it read, so an edit made from a stale copy is a
   // 409 STALE_VERSION instead of overwriting the change it never saw.
@@ -336,7 +348,12 @@ export function resource<const T extends Table, const Options extends ResourceOp
   }
   // with `audit`, a write and its entry share a transaction, and the row is locked while it is
   // read, so the entry's old values are the ones that were replaced
-  const writing = <R>(work: () => Promise<R>) => (options.audit ? transaction(work) : work())
+  const writing = <R>(work: () => Promise<R>) =>
+    options.audit || currentTenant() !== null ? transaction(work) : work()
+  // a request with a tenant runs in a transaction, which is where `drizzle({ tenant })` applies the
+  // tenant: without it, row-level security shows nothing and schema-per-tenant reads `public`
+  const scoped = <R>(work: () => Promise<R>) =>
+    currentTenant() !== null ? transaction(work) : work()
   const loadToWrite = async (id: unknown) => {
     if (!options.audit) return load(id)
     const [row] = await selectForUpdate(db(), table, live(id))
@@ -358,7 +375,7 @@ export function resource<const T extends Table, const Options extends ResourceOp
   // the handlers take only what they read, so Elysia's full context stays assignable to them
   const listOwner = () => ownerFilter(access.list, columns)
   const listHandler = ({ query }: { query: unknown }) =>
-    paginateOwned(table, query as never, browsing, listOwner()) as never
+    scoped(async () => paginateOwned(table, query as never, browsing, listOwner())) as never
   const listOptions = {
     query: listQuery(Item, browsing) as unknown as ResourceQuery,
     response: paginated(Item),
@@ -366,7 +383,7 @@ export function resource<const T extends Table, const Options extends ResourceOp
   }
 
   const viewHandler = async ({ params }: { params: unknown }) => {
-    const row = await load(idOf(params as Record<string, unknown>))
+    const row = await scoped(() => load(idOf(params as Record<string, unknown>)))
     checkRow(access.view, row)
     // the response schema decides the shape a client sees; it is what Eden reads
     return row as never

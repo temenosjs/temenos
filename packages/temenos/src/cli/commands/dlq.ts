@@ -2,7 +2,7 @@ import type { DeadLetter } from '../../plugins/contracts'
 import { CliError } from '../errors'
 import { inspectApp } from '../inspect/worker'
 import type { Command, CommandContext } from '../runner'
-import { success } from '../ui'
+import { plain, success } from '../ui'
 
 const SUBCOMMANDS = ['list', 'show', 'retry', 'discard'] as const
 type Action = (typeof SUBCOMMANDS)[number]
@@ -21,7 +21,7 @@ const ask = (
 }
 
 const line = (l: DeadLetter) =>
-  `${l.id.padEnd(8)} ${l.group.padEnd(16)} ${l.message.topic.padEnd(32)} ${String(l.attempts).padStart(2)}x  ${l.failedAt}  ${l.reason.split('\n')[0]?.slice(0, 80)}`
+  `${l.id.padEnd(8)} ${l.group.padEnd(16)} ${l.message.topic.padEnd(32)} ${String(l.attempts).padStart(2)}x  ${l.failedAt}  ${plain(l.reason.split('\n')[0]?.slice(0, 80) ?? '')}`
 
 /** `tmn dlq`: the messages a service gave up on, from the app's broker plugin (ADR-111). */
 export const dlqCommand: Command = {
@@ -82,7 +82,7 @@ export const dlqCommand: Command = {
       )
       ctx.print(`request   ${letter.message.requestId ?? '-'}`)
       ctx.print(`tries     ${letter.attempts}, gave up at ${letter.failedAt}`)
-      ctx.print(`reason    ${letter.reason}`)
+      ctx.print(`reason    ${plain(letter.reason)}`)
       ctx.print(`payload   ${JSON.stringify(letter.message.payload, null, 2)}`)
       return { letter }
     }

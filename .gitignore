@@ -27,3 +27,4 @@ tools/typedoc/entries/
 # the ⌘K search index, written by docs/scripts/generate.ts
 docs/public/search-index.json
 docs/snippets/better-auth-prisma7/src/database/generated/
+dump.rdb

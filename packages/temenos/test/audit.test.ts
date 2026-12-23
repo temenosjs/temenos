@@ -138,7 +138,7 @@ describe('audit.record()', () => {
         before: { password: 'old-1', email: 'a@x.test', nickname: 'Al', pin: '1', name: 'Ann' },
         after: { password: 'new-2', email: 'b@x.test', nickname: 'Bo', pin: null, name: 'Bea' },
         hide: ['pin'],
-        meta: { token: 'tok-3', profile: { email: 'b@x.test' } },
+        meta: { token: 'tok-3', profile: { email: 'b@x.test' }, pin: '4', card: { pin: '5' } },
       }),
     )
     const hidden = { from: '[REDACTED]', to: '[REDACTED]' }
@@ -152,7 +152,24 @@ describe('audit.record()', () => {
     expect(entries[0]?.meta).toEqual({
       token: '[REDACTED]',
       profile: { email: '[REDACTED]' },
+      // `hide` covers `meta` too, at any depth (ADR-197)
+      pin: '[REDACTED]',
+      card: { pin: '[REDACTED]' },
     })
+  })
+
+  it('`hide` reaches a hidden name inside a nested value (ADR-197)', async () => {
+    const { plugin, entries } = auditDatabase()
+    const app = createApp(silent).use(plugin)
+    await runWithContext(app, () =>
+      audit.record('member.updated', {
+        before: { card: { pin: '1', colour: 'red' } },
+        after: { card: { pin: '2', colour: 'red' } },
+        hide: ['pin'],
+      }),
+    )
+    expect(JSON.stringify(entries[0]?.changes)).not.toMatch(/"pin":"[12]"/)
+    expect(JSON.stringify(entries[0]?.changes)).toContain('red')
   })
 
   it('names the API key the user came in with', async () => {

@@ -87,9 +87,14 @@ function failure(status: number, body: object): Response {
   })
 }
 
-/** `X-Forwarded-Host` of the site, so the API can tell the site's own pages from another site's. */
-function siteHost(request: Request, url: URL): string {
-  return request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? url.host
+/**
+ * `X-Forwarded-Host` of the site, so the API can tell the site's own pages from another site's. The
+ * API's CSRF check trusts it, so it is this server's to say: what the visitor wrote in that header
+ * counts only when a proxy in front of the site is trusted to have written it (`trustProxy`).
+ */
+function siteHost(request: Request, url: URL, proxies: number): string {
+  const forwarded = proxies > 0 ? request.headers.get('x-forwarded-host') : null
+  return forwarded?.split(',').pop()?.trim() || request.headers.get('host') || url.host
 }
 
 /**
@@ -145,20 +150,24 @@ export function apiProxy(
     for (const name of HOP_BY_HOP) headers.delete(name)
     headers.delete('host')
     // where the request came from is this server's to say, not the visitor's
+    const proxies = trustedProxies(options.trustProxy, 'apiProxy()')
     const address =
-      visitorAddress(
-        request.headers.get('x-forwarded-for'),
-        trustedProxies(options.trustProxy, 'apiProxy()'),
-      ) ?? kitAddress(from)
+      visitorAddress(request.headers.get('x-forwarded-for'), proxies) ?? kitAddress(from)
     for (const name of ADDRESS_HEADERS) headers.delete(name)
     if (address) headers.set('x-forwarded-for', address)
     headers.delete('content-length')
     // the runtime would unpack the answer, and the site's own server packs it for the browser
     headers.set('accept-encoding', 'identity')
-    headers.set('x-forwarded-host', siteHost(request, url))
-    if (!headers.has('x-forwarded-proto')) {
-      headers.set('x-forwarded-proto', url.protocol.replace(':', ''))
-    }
+    headers.set('x-forwarded-host', siteHost(request, url, proxies))
+    // the scheme a trusted proxy saw, else the one this server was reached with
+    const proto =
+      proxies > 0 ? request.headers.get('x-forwarded-proto')?.split(',').pop()?.trim() : ''
+    headers.set(
+      'x-forwarded-proto',
+      proto === 'http' || proto === 'https' ? proto : url.protocol.replace(':', ''),
+    )
+    // only services of the system sign calls for each other: a visitor's token is never passed on
+    headers.delete('x-service-token')
 
     const api = apiAddress(options, 'apiProxy()')
     const init: RequestInit & { duplex?: 'half' } = {

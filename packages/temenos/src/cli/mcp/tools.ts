@@ -39,7 +39,24 @@ function tool(
       readOnlyHint: options.readOnly === true,
       ...(options.readOnly ? {} : { destructiveHint: options.destructive === true }),
     },
-    argv: options.argv,
+    argv: (args) => {
+      refuseFlags(args)
+      return options.argv(args)
+    },
+  }
+}
+
+/**
+ * A value is a name, a file or a message, never a flag: one that starts with a dash would be read as
+ * a flag of the command (`--cwd` leaves the project, `--yes` applies what was to be a preview).
+ */
+function refuseFlags(args: Record<string, unknown>): void {
+  for (const [name, value] of Object.entries(args)) {
+    for (const item of Array.isArray(value) ? value : [value]) {
+      if (typeof item === 'string' && item.trimStart().startsWith('-')) {
+        throw new Error(`'${name}' cannot start with a dash: it is a value, not a flag`)
+      }
+    }
   }
 }
 

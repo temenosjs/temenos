@@ -83,6 +83,26 @@ function targetsOf(options: GatewayOptions): Target[] {
 }
 
 /**
+ * The path a service is asked for: the request's path without the gateway prefix, with runs of `/`
+ * made one. The service is sent exactly this, so what is checked here is what it routes: `fetch`
+ * would otherwise turn `//internal` into `/internal` after the check.
+ */
+function restOf(url: URL, target: { prefix: string }): string {
+  return (url.pathname.slice(target.prefix.length) || '/').replace(/\/{2,}/g, '/')
+}
+
+/** Is the first segment of `rest` one of the routes a gateway never passes on? Read as a router would decode it. */
+function closed(rest: string): boolean {
+  const first = rest.split('/')[1] ?? ''
+  if (CLOSED.has(first)) return true
+  try {
+    return CLOSED.has(decodeURIComponent(first))
+  } catch {
+    return false
+  }
+}
+
+/**
  * The edge of a system: one public entry point in front of its services. Each path prefix goes to
  * one service, with the prefix taken off. The user is checked once here (`auth: 'verify'`, with the
  * gateway app's own auth plugin) and passed on in a signed service token; the services' `internal`,
@@ -117,9 +137,8 @@ export function gateway(options: GatewayOptions) {
   }
   const pass = (target: Target) => async (request: Request) => {
     const url = new URL(request.url)
-    const rest = url.pathname.slice(target.prefix.length) || '/'
-    const first = rest.split('/')[1] ?? ''
-    if (CLOSED.has(first)) return notFound(url.pathname)
+    const rest = restOf(url, target)
+    if (closed(rest)) return notFound(url.pathname)
     let outgoing = request
     if (auth === 'verify') {
       const headers = new Headers(request.headers)
@@ -141,7 +160,7 @@ export function gateway(options: GatewayOptions) {
   }
   /** A browser's WebSocket, passed on to the service under the prefix (ADR-126). */
   const socket = (target: Target) => {
-    const rest = (url: URL) => url.pathname.slice(target.prefix.length) || '/'
+    const rest = (url: URL) => restOf(url, target)
     return {
       ...socketForwarder(target.service, {
         ...(target.settings.url !== undefined && { url: target.settings.url }),
@@ -151,7 +170,7 @@ export function gateway(options: GatewayOptions) {
       }),
       beforeHandle: ({ request }: { request: Request }) => {
         const url = new URL(request.url)
-        if (CLOSED.has(rest(url).split('/')[1] ?? '')) return notFound(url.pathname)
+        if (closed(rest(url))) return notFound(url.pathname)
       },
       detail: { hide: true },
       ...(options.rateLimit !== undefined ? { rateLimit: options.rateLimit } : {}),

@@ -53,6 +53,10 @@ const dialectTemplate = async (dialect: string, folder: string, file: string) =>
 const fill = (source: string, values: Record<string, string>, where: string) =>
   renderTemplate(source, values, where)
 
+/** `text` as the inside of a single-quoted string in generated code: a `\\` or a line break cannot end it. */
+const quoted = (text: string): string =>
+  text.replaceAll('\\', '\\\\').replaceAll("'", "\\'").replace(/\r?\n/g, '\\n')
+
 /** The importable path of `to` as seen from the file `from` (`./modules/loans/loans.routes`). */
 function importPath(from: string, to: string): string {
   const path = relative(dirname(from), to).replace(/\.ts$/, '').replaceAll('\\', '/')
@@ -344,13 +348,7 @@ async function planError(ctx: CommandContext, plan: Plan, code: string) {
   const file = relative(ctx.cwd, paths.schema)
   let schema = await read(paths.schema, plan)
   if (declares(schema, map)) {
-    schema = addObjectEntry(
-      file,
-      schema,
-      map,
-      code,
-      `[${status}, '${message.replaceAll("'", "\\'")}']`,
-    )
+    schema = addObjectEntry(file, schema, map, code, `[${status}, '${quoted(message)}']`)
   } else {
     const snippet = fill(
       await template('snippets', 'errors.ts'),
@@ -358,7 +356,7 @@ async function planError(ctx: CommandContext, plan: Plan, code: string) {
         Module: pascal(name),
         code,
         status: String(status),
-        message: message.replaceAll("'", "\\'"),
+        message: quoted(message),
       },
       'gen/snippets/errors.ts',
     )

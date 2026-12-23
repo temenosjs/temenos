@@ -77,10 +77,12 @@ export function defineWorkspace<const Options extends WorkspaceOptions>(
       path === '' ||
       path.startsWith('/') ||
       /^[a-z]:/i.test(path) ||
-      path.split(/[\\/]/).includes('..')
+      path.split(/[\\/]/).includes('..') ||
+      // it is written into build scripts and compose files: nothing a shell or YAML would read
+      !/^[A-Za-z0-9._\\/@-]+$/.test(path)
     ) {
       fail(
-        `services.${name}.path must be a folder inside the workspace, such as 'services/${name}', got '${String(path)}'.`,
+        `services.${name}.path must be a folder inside the workspace (letters, digits, '.', '_', '-', '@' and '/'), such as 'services/${name}', got '${String(path)}'.`,
       )
     }
     const folder = path.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '')

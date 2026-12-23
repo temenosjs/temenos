@@ -736,15 +736,21 @@ export async function renderBrokerMetrics(registry: Registry): Promise<string> {
 }
 
 /**
- * Who a message's work runs as: the signed user of its header when a system secret verifies it
- * (with the user's roles and the rest), else just the `actor` id.
+ * Who a message's work runs as: the signed user of its header (with the user's roles and the rest).
+ * Without a system secret nothing can be signed, so it is just the `actor` id. With one, an `actor`
+ * that no accepted secret signed is `false`: anyone who can write to the broker could name any
+ * user, so the message must not run (as the tenant, ADR-197).
  */
-function actingUser(message: BrokerMessage): { user: AuthUser | null; userId: string | null } {
+export function actingUser(
+  message: BrokerMessage,
+): { user: AuthUser | null; userId: string | null } | false {
   const header = message.headers?.[MESSAGE_USER_HEADER]
+  const secrets = serviceSecrets()
   if (typeof header === 'string') {
-    const user = verifyMessageUser(message.id, header, serviceSecrets())
+    const user = verifyMessageUser(message.id, header, secrets)
     if (user && user.id === message.actor) return { user, userId: user.id }
   }
+  if (secrets.length > 0 && message.actor) return false
   return { user: null, userId: message.actor }
 }
 
@@ -752,7 +758,7 @@ function actingUser(message: BrokerMessage): { user: AuthUser | null; userId: st
  * The tenant a message's work runs for: its `temenos-tenant` header, checked with the system secret
  * when there is one. `false` when the header does not check: the message must not run.
  */
-function messageTenant(message: BrokerMessage): string | null | false {
+export function messageTenant(message: BrokerMessage): string | null | false {
   const header = message.headers?.[MESSAGE_TENANT_HEADER]
   if (typeof header !== 'string') return null
   const secrets = serviceSecrets()
@@ -797,6 +803,17 @@ async function decide(
     })
     return { type: 'dead', reason }
   }
+  const acting = actingUser(message)
+  if (acting === false) {
+    // running it as that user would let anyone who can write to the broker act as anybody
+    const reason = 'the acting user is not signed by this system (SERVICE_SECRET)'
+    log.error('message moved to the dead-letter queue', {
+      topic: message.topic,
+      id: message.id,
+      reason,
+    })
+    return { type: 'dead', reason }
+  }
   if (!Value.Check(definition.schema, message.payload)) {
     const reason = `the payload does not match ${definition.name} v${definition.version}: ${
       [...Value.Errors(definition.schema, message.payload)]
@@ -832,7 +849,7 @@ async function decide(
         {
           requestId: message.requestId,
           tenantId,
-          ...actingUser(message),
+          ...acting,
           event: { id: message.id },
           work: `message ${message.topic}`,
         },

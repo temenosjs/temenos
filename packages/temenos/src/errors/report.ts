@@ -12,12 +12,18 @@ import { recordRequestError } from '../tracing'
 export function reportError(error: unknown, status: number): void {
   const err = error instanceof Error ? error : new Error(String(error))
   logger.error('request failed', { status, err })
-  recordRequestError(err)
+  // the span and the tracker leave the app: both get the copy without secrets and row values
+  let safe: Error | undefined
+  const sanitized = () => {
+    safe ??= sanitizeError(err)
+    return safe
+  }
+  recordRequestError(sanitized)
   const tracker = getProvider(currentRegistry(), ErrorTracker)
   if (!tracker) return
   const context = getContext()
   try {
-    tracker.capture(sanitizeError(err), {
+    tracker.capture(sanitized(), {
       status,
       requestId: context?.requestId,
       userId: (context?.user as { id?: unknown } | null)?.id,

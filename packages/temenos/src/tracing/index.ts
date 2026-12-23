@@ -44,7 +44,8 @@ export function noteRequestSpan(context: RequestContext, span: TraceSpan): void 
 }
 
 /** Records an unexpected error (one that became a 5xx) on the current request's span. */
-export function recordRequestError(error: unknown): void {
+export function recordRequestError(error: unknown | (() => unknown)): void {
   const context = getContext()
-  if (context) requestSpans.get(context)?.recordError(error)
+  const span = context && requestSpans.get(context)
+  if (span) span.recordError(typeof error === 'function' ? error() : error)
 }

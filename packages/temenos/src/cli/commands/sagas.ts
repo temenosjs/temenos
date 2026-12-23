@@ -2,7 +2,7 @@ import type { SagaRecord, SagaStatus } from '../../plugins/contracts'
 import { CliError } from '../errors'
 import { inspectApp } from '../inspect/worker'
 import type { Command, CommandContext } from '../runner'
-import { success } from '../ui'
+import { plain, success } from '../ui'
 
 const SUBCOMMANDS = ['list', 'show', 'retry'] as const
 type Action = (typeof SUBCOMMANDS)[number]
@@ -31,7 +31,7 @@ const ask = (
 const stepOf = (s: SagaRecord) => s.log.at(-1)?.step || '-'
 
 const line = (s: SagaRecord) =>
-  `${s.id.padEnd(36)} ${s.name.padEnd(20)} ${s.status.padEnd(12)} ${stepOf(s).padEnd(16)} ${String(s.updatedAt)}  ${(s.error ?? '').split('\n')[0]?.slice(0, 60)}`
+  `${s.id.padEnd(36)} ${s.name.padEnd(20)} ${s.status.padEnd(12)} ${stepOf(s).padEnd(16)} ${String(s.updatedAt)}  ${plain((s.error ?? '').split('\n')[0]?.slice(0, 60) ?? '')}`
 
 /** `tmn sagas`: the app's saga runs, from its saga table (ADR-114). */
 export const sagasCommand: Command = {
@@ -93,14 +93,14 @@ export const sagasCommand: Command = {
     if (action === 'show') {
       ctx.print(`id        ${saga.id}`)
       ctx.print(`saga      ${saga.name}`)
-      ctx.print(`status    ${saga.status}${saga.error ? ` (${saga.error})` : ''}`)
+      ctx.print(`status    ${saga.status}${saga.error ? ` (${plain(saga.error)})` : ''}`)
       ctx.print(`started   ${String(saga.createdAt)} by request ${saga.requestId ?? '-'}`)
       if (saga.deadline) ctx.print(`deadline  ${String(saga.deadline)}`)
       ctx.print(`input     ${JSON.stringify(saga.input)}`)
       ctx.print('steps')
       for (const entry of saga.log)
         ctx.print(
-          `  ${entry.at}  ${(entry.step || '(saga)').padEnd(16)} ${entry.outcome.padEnd(9)} ${entry.error ?? ''}`,
+          `  ${entry.at}  ${(entry.step || '(saga)').padEnd(16)} ${entry.outcome.padEnd(9)} ${plain(entry.error ?? '')}`,
         )
       ctx.print(`results   ${JSON.stringify(saga.results, null, 2)}`)
       return { saga }

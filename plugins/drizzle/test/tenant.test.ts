@@ -10,6 +10,7 @@ import { runWithContext } from '../../../packages/temenos/src/context'
 import { testApp } from '../../../packages/temenos/src/testing'
 import { drizzle } from '../src'
 import { tenantId, tenantPolicy } from '../src/columns'
+import { resource } from '../src/resource'
 
 type Handler = { handle: (request: Request) => Response | Promise<Response> }
 /** One request to an app, as a client would send it. */
@@ -199,7 +200,7 @@ describe.skipIf(!reachable)('row-level security per tenant', () => {
       const created = await t.request('/loans', {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-tenant': 'acme' },
-        body: JSON.stringify({ bookId: 41 }),
+        body: JSON.stringify({ bookId: 41, tenantId: 'zed' }),
       })
       expect(created.status).toBe(201)
       expect(((await created.json()) as { tenantId: string }).tenantId).toBe('acme')
@@ -304,7 +305,7 @@ describe.skipIf(!reachable)('row-level security in savepoints', () => {
     const created = await t.request('/loans', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-tenant': 'acme' },
-      body: JSON.stringify({ bookId: 41 }),
+      body: JSON.stringify({ bookId: 41, tenantId: 'zed' }),
     })
     expect(created.status).toBe(201)
     expect(await created.json()).toMatchObject({ tenantId: 'acme', bookId: 41 })
@@ -375,6 +376,37 @@ describe.skipIf(!reachable)('row-level security on a reused connection', () => {
   })
 })
 
+describe.skipIf(!reachable)('resource() on a table with tenantId() (ADR-197)', () => {
+  const loanResource = resource(loans, {
+    access: { list: 'public', view: 'public', create: 'public', update: 'public' },
+  })
+  const app = () =>
+    createApp({ tenant: tenantFromHeader('x-tenant') })
+      .use(drizzle(db, { tenant: { rls: true } }))
+      .use(loanResource)
+
+  it('a client cannot name the tenant of the row it creates or edits', async () => {
+    const a = app()
+    const made = await send(a, 'POST', '/tn_loans', 'acme', { bookId: 41, tenantId: 'zed' })
+    if (made.status === 201) {
+      expect(made.data.tenantId).toBe('acme')
+      const moved = await send(a, 'PATCH', `/tn_loans/${made.data.id}`, 'acme', {
+        tenantId: 'zed',
+        note: 'renewed',
+      })
+      expect(moved.status === 422 || moved.data.tenantId === 'acme').toBe(true)
+    } else expect(made.status).toBe(422)
+    // each tenant lists its own rows only
+    await send(a, 'POST', '/tn_loans', 'zed', { bookId: 42 })
+    const listed = (await send(a, 'GET', '/tn_loans', 'acme')).data.data as { bookId: number }[]
+    expect(listed.map((row) => row.bookId)).not.toContain(42)
+    await admin`delete from tn_loans where book_id = 42`
+    const rows = await admin`select tenant_id from tn_loans where book_id = 41`
+    expect(rows.every((row: { tenant_id: string }) => row.tenant_id === 'acme')).toBe(true)
+    await admin`delete from tn_loans where book_id = 41`
+  })
+})
+
 describe.skipIf(!reachable)('schema per tenant', () => {
   const shelves = pgTable('shelves', {
     id: serial('id').primaryKey(),
@@ -417,6 +449,33 @@ describe.skipIf(!reachable)('schema per tenant', () => {
     expect(
       await admin`select 1 from information_schema.schemata where schema_name = 'public'`,
     ).toHaveLength(1)
+  })
+
+  it('a tenant without a schema never falls through to a table in public (ADR-197)', async () => {
+    await admin.unsafe('create table public.shelves (id serial primary key, label text not null)')
+    await admin.unsafe("insert into public.shelves (label) values ('shared-shelf')")
+    await admin.unsafe('grant select on public.shelves to temenos_tenant_app')
+    try {
+      const answer = await send(app(), 'GET', '/shelves', 'ghost')
+      expect(answer.status).toBe(500)
+      expect(JSON.stringify(answer.data)).not.toContain('shared-shelf')
+    } finally {
+      await admin.unsafe('drop table public.shelves')
+    }
+  })
+
+  it('refuses a schema name Postgres would cut short (ADR-197)', async () => {
+    const long = `t_${'a'.repeat(70)}`
+    expect(
+      (
+        await send(
+          app(() => long),
+          'GET',
+          '/shelves',
+          'acme',
+        )
+      ).status,
+    ).toBe(500)
   })
 
   it('without a tenant the search path stays as it is', async () => {
