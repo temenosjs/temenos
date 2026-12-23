@@ -31,10 +31,13 @@ export async function editEnv(
   for (const [name, value] of Object.entries(updates)) if (value !== undefined) sets[name] = value
   if (Object.keys(sets).length) {
     const checked = await describeEnv(root, { values: sets })
-    const problems = checked.variables
-      .filter((v) => v.name in sets && !v.valid)
-      .map((v) => v.problem ?? `${v.name} is invalid`)
-    if (problems.length) throw new DevtoolsError('INVALID_VALUE', problems.join('; '))
+    const problems = Object.fromEntries(
+      checked.variables
+        .filter((v) => Object.hasOwn(sets, v.name) && !v.valid)
+        .map((v) => [v.name, v.problem ?? `${v.name} is invalid`]),
+    )
+    const texts = Object.values(problems)
+    if (texts.length) throw new DevtoolsError('INVALID_VALUE', texts.join('; '), problems)
   }
 
   await writeEnvLocal(root, updates)
