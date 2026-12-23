@@ -67,7 +67,7 @@ const picks = output.picks.filter((p) => books.has(p.bookId))
 ## Stream the answer
 
 `ai.stream()` takes the same options except `schema`, and yields the text as it arrives. In a route,
-`yield*` it to send the pieces as server-sent events:
+`yield*` it to send the pieces to the client as they come (a plain text response, sent in chunks):
 
 ```ts
 routes('/summaries').post('/', async function* ({ body }) {

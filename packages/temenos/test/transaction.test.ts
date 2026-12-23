@@ -5,7 +5,7 @@ import { activeTransaction } from '../src/database/database'
 import { TemenosConfigError } from '../src/errors/config-error'
 
 /** A fake database provider that records what it was asked to do. */
-function fakeDatabase(client: object = {}) {
+function fakeDatabase(client: object = {}, { sameHandle = false } = {}) {
   const log: string[] = []
   let next = 0
   const plugin = definePlugin({
@@ -15,16 +15,15 @@ function fakeDatabase(client: object = {}) {
       provide(Database, {
         client,
         async transaction(fn, outer) {
-          const tx = { id: ++next, outer }
-          log.push(
-            outer ? `savepoint ${tx.id} in ${(outer as { id: number }).id}` : `begin ${tx.id}`,
-          )
+          const id = ++next
+          const tx = sameHandle && outer ? outer : { id, outer }
+          log.push(outer ? `savepoint ${id} in ${(outer as { id: number }).id}` : `begin ${id}`)
           try {
             const result = await fn(tx)
-            log.push(`commit ${tx.id}`)
+            log.push(`commit ${id}`)
             return result
           } catch (error) {
-            log.push(`rollback ${tx.id}`)
+            log.push(`rollback ${id}`)
             throw error
           }
         },
@@ -185,6 +184,30 @@ describe('transaction()', () => {
     )
     expect(first.log).toEqual(['begin 1', 'commit 1'])
     expect(second.log).toEqual(['begin 1', 'commit 1'])
+  })
+
+  it('nests three deep on a provider whose savepoints keep the outer handle, and siblings take turns', async () => {
+    const db = fakeDatabase({}, { sameHandle: true }) // Prisma, Kysely and MongoDB do this
+    const { value } = await inRequest(
+      (app) => app.use(db.plugin),
+      () =>
+        transaction(() =>
+          transaction(() =>
+            Promise.all([transaction(() => Bun.sleep(5)), transaction(() => 'deep')]),
+          ),
+        ),
+    )
+    expect(value).toEqual([undefined, 'deep'])
+    expect(db.log).toEqual([
+      'begin 1',
+      'savepoint 2 in 1',
+      'savepoint 3 in 1',
+      'commit 3',
+      'savepoint 4 in 1',
+      'commit 4',
+      'commit 2',
+      'commit 1',
+    ])
   })
 
   it('outside a request it fails and says where to call it', async () => {

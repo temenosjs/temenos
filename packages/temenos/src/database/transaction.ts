@@ -11,7 +11,7 @@ import { afterCommit, persistEvents } from '../events/engine'
 import { Database } from '../plugins/contracts'
 import { currentRegistry, getProvider } from '../plugins/registry'
 import { traced } from '../tracing'
-import { activeTransaction, rawClient, withTransaction } from './database'
+import { activeTransaction, rawClient, turnOf, withTransaction } from './database'
 import { transactionRequested } from './metrics'
 
 /**
@@ -95,7 +95,7 @@ export async function transaction<T>(fn: () => T | Promise<T>): Promise<Awaited<
 
   const run = async (): Promise<Awaited<T>> => {
     try {
-      const result = await (outermost ? start() : queued(outer as object, start))
+      const result = await (outermost ? start() : queued(turnOf(outer), start))
       if (scope === null) {
         await afterCommit(registry, entries)
         for (const hook of hooks.splice(0)) {
@@ -131,11 +131,11 @@ function cancelled(): RequestTimeoutException {
  * Savepoints of one transaction share its connection; run at the same time, a rollback of one
  * silently undoes the others (verified on Postgres). So nested transactions take turns.
  */
-export function queued<T>(outer: object, start: () => Promise<T>): Promise<T> {
-  const previous = turns.get(outer) ?? Promise.resolve()
+export function queued<T>(turn: object, start: () => Promise<T>): Promise<T> {
+  const previous = turns.get(turn) ?? Promise.resolve()
   const mine = previous.then(start)
   turns.set(
-    outer,
+    turn,
     mine.then(
       () => undefined,
       () => undefined,
@@ -144,5 +144,5 @@ export function queued<T>(outer: object, start: () => Promise<T>): Promise<T> {
   return mine
 }
 
-/** Open transaction handle → the last nested transaction started in it (they run one by one). */
+/** An open transaction (see `turnOf`) → the last nested transaction started in it (they run one by one). */
 const turns = new WeakMap<object, Promise<unknown>>()
