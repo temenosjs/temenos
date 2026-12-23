@@ -313,6 +313,7 @@ async function singleChecks(base: string, production: boolean) {
   check('a deleted row is 404', r.status === 404, r.status)
 
   // rate limits: 3 per minute on this route
+  await insideOneMinute()
   const limited = []
   for (let i = 0; i < 4; i++) limited.push(await call(base, '/fines/limited'))
   check(
@@ -408,6 +409,12 @@ async function multi() {
   proxy.stop(true)
 }
 
+/** Shared windows start with the clock's minute: calls that cross it would get two budgets. */
+async function insideOneMinute() {
+  const left = 60_000 - (Date.now() % 60_000)
+  if (left < 5_000) await Bun.sleep(left + 50)
+}
+
 async function multiChecks(base: string, a: Instance, b: Instance) {
   const member = await token({ sub: 'u1', role: 'member' })
 
@@ -416,6 +423,7 @@ async function multiChecks(base: string, a: Instance, b: Instance) {
   check('the proxy reaches both instances', seen.has('a') && seen.has('b'), [...seen])
 
   // one rate-limit budget across both instances (Redis)
+  await insideOneMinute()
   const statuses = []
   for (let i = 0; i < 4; i++) statuses.push((await call(base, '/fines/limited')).status)
   check(
