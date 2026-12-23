@@ -544,6 +544,167 @@ it('stores a book through the migrated table', async () => {
   }, 120_000)
 })
 
+const MONGO = process.env.TEST_MONGODB_URL ?? 'mongodb://localhost:27019/?directConnection=true'
+const mongoReachable = await Bun.connect({
+  hostname: new URL(MONGO).hostname,
+  port: Number(new URL(MONGO).port || 27017),
+  socket: { data() {} },
+}).then(
+  (socket) => {
+    socket.end()
+    return true
+  },
+  () => false,
+)
+
+describe('tmn add better-auth on Prisma and MongoDB', () => {
+  const grown = async (name: string, database: string) => {
+    const dir = await scaffold(name, ['--database', 'none', '--auth', 'none', '--queue', 'none'])
+    const added = await run(['add', database, '--yes', '--no-install', '--json'], dir)
+    expect(added.code, added.out + added.err).toBe(0)
+    return dir
+  }
+  const addAuth = (dir: string) =>
+    run(['add', 'better-auth', '--yes', '--no-install', '--json'], dir)
+
+  it('prisma: writes auth.ts for Prisma and adds the models, once', async () => {
+    const dir = await grown('pr-auth', 'prisma')
+    const added = await addAuth(dir)
+    expect(added.code, added.out + added.err).toBe(0)
+    expect(data(added).notes.join(' ')).toContain('bunx prisma generate')
+    const app = await read(dir, 'src/app.ts')
+    expect(app.indexOf('betterAuth(auth)')).toBeGreaterThan(app.indexOf('prisma(db)'))
+    expect(await read(dir, 'src/auth/auth.ts')).toContain('prismaAdapter(db')
+    expect(await read(dir, 'src/config/env.ts')).toContain('BETTER_AUTH_SECRET')
+    expect(await Bun.file(join(dir, 'src/auth/schema.ts')).exists()).toBe(false)
+    const schema = await read(dir, 'prisma/schema.prisma')
+    expect([...schema.matchAll(/^model (\w+)/gm)].map((m) => m[1])).toEqual([
+      'User',
+      'Session',
+      'Account',
+      'Verification',
+    ])
+    // the database stays while Better Auth uses it
+    const kept = await run(['remove', 'prisma', '--yes', '--no-install', '--json'], dir)
+    expect(kept.out + kept.err).toContain('better-auth needs prisma')
+    const removed = await run(['remove', 'better-auth', '--yes', '--no-install', '--json'], dir)
+    expect(removed.code, removed.out + removed.err).toBe(0)
+    expect(data(removed).notes.join(' ')).toContain('Kept its models in prisma/schema.prisma')
+    expect(await read(dir, 'src/app.ts')).not.toContain('betterAuth')
+    // added again: no model twice
+    const again = await addAuth(dir)
+    expect(data(again).notes.join(' ')).toContain(
+      'already has User, Session, Account, Verification',
+    )
+    expect(await read(dir, 'prisma/schema.prisma')).toBe(schema)
+  })
+
+  it('prisma: the models are the ones in the guide', async () => {
+    const guide = await Bun.file(
+      join(REPO, 'docs/snippets/better-auth-prisma/schema.prisma'),
+    ).text()
+    const models = await Bun.file(
+      join(REPO, 'packages/temenos/templates/prisma/better-auth.prisma'),
+    ).text()
+    const region = guide.split('// #region models\n')[1]?.split('// #endregion')[0] as string
+    expect(models).toEndWith(region)
+  })
+
+  it("prisma: a User model of the app's own is left alone, and the answer says so", async () => {
+    const dir = await grown('pr-own-user', 'prisma')
+    const file = join(dir, 'prisma/schema.prisma')
+    const own = `${await read(dir, 'prisma/schema.prisma')}\nmodel User {\n  id Int @id\n}\n`
+    await writeFile(file, own)
+    const added = await addAuth(dir)
+    expect(added.code, added.out + added.err).toBe(0)
+    expect(data(added).notes.join(' ')).toContain('already has User and was left as it is')
+    expect(await read(dir, 'prisma/schema.prisma')).toBe(own)
+  })
+
+  it('kysely: says which databases it works on', async () => {
+    const dir = await grown('ky-auth', 'kysely')
+    const refused = await addAuth(dir)
+    expect(refused.code).not.toBe(0)
+    expect(refused.out + refused.err).toContain('needs a database (drizzle, prisma, mongodb)')
+  })
+
+  const signUp = (count: string) => `import { expect, it } from 'bun:test'
+import { app } from '../src/app'
+import { db } from '../src/database/db'
+
+it('signs up', async () => {
+  const res = await app.handle(
+    new Request('http://localhost:3000/api/auth/sign-up/email', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: 'http://localhost:3000' },
+      body: JSON.stringify({ name: 'Ann', email: 'ann@example.com', password: 'password1234' }),
+    }),
+  )
+  expect(res.status).toBe(200)
+  expect(await res.json()).toMatchObject({ user: { role: 'member' } })
+  expect(await ${count}).toBe(1)
+})
+`
+
+  it.skipIf(!pgReachable)(
+    'a Prisma app signs people up',
+    async () => {
+      const dir = await grown('pr-auth-live', 'prisma')
+      const database = 'temenos_cli_prisma_auth'
+      const url = PG_SERVER.replace(/\/[^/?]+(\?|$)/, `/${database}$1`)
+      const onServer = async (...statements: string[]) => {
+        const admin = new SQL(PG_SERVER)
+        for (const statement of statements) await admin.unsafe(statement)
+        await admin.close()
+      }
+      const drop = `drop database if exists ${database} with (force)`
+      await onServer(drop, `create database ${database}`)
+      onTestFinished(() => onServer(drop))
+      await symlink(join(REPO, 'plugins/prisma/node_modules'), join(dir, 'node_modules'))
+      const added = await addAuth(dir)
+      expect(added.code, added.out + added.err).toBe(0)
+      const env = { DATABASE_URL: url, BETTER_AUTH_SECRET: 'x'.repeat(40) }
+      const prisma = async (...args: string[]) => {
+        const bin = join(dir, 'node_modules/prisma/build/index.js')
+        const done = await exec(['bun', '--bun', bin, ...args], dir, env)
+        expect(done.code, done.text).toBe(0)
+      }
+      await prisma('generate')
+      await prisma('db', 'push')
+      await writeFile(join(dir, 'test/auth.test.ts'), signUp('db.user.count()'))
+      expect((await typecheck(dir)).text.trim()).toBe('')
+      const tests = await exec(['bun', 'test', 'test/auth.test.ts'], dir, env)
+      expect(tests.code, tests.text).toBe(0)
+    },
+    120_000,
+  )
+
+  it.skipIf(!mongoReachable)(
+    'a MongoDB app signs people up',
+    async () => {
+      const dir = await grown('mongo-auth-live', 'mongodb')
+      await symlink(join(REPO, 'plugins/mongodb/node_modules'), join(dir, 'node_modules'))
+      const added = await addAuth(dir)
+      expect(added.code, added.out + added.err).toBe(0)
+      expect(await read(dir, 'src/auth/auth.ts')).toContain('mongodbAdapter(db)')
+      const url = new URL(MONGO)
+      url.pathname = '/temenos_cli_mongo_auth'
+      const env = { MONGODB_URL: url.toString(), BETTER_AUTH_SECRET: 'x'.repeat(40) }
+      await writeFile(
+        join(dir, 'test/auth.test.ts'),
+        signUp("db.collection('user').countDocuments()").replace(
+          "it('signs up'",
+          "await db.dropDatabase()\n\nit('signs up'",
+        ),
+      )
+      expect((await typecheck(dir)).text.trim()).toBe('')
+      const tests = await exec(['bun', 'test', 'test/auth.test.ts'], dir, env)
+      expect(tests.code, tests.text).toBe(0)
+    },
+    120_000,
+  )
+})
+
 describe('a Kysely app', () => {
   it('tmn add kysely writes the client and types; what only Drizzle or Prisma do says so; one provider', async () => {
     const dir = await scaffold('ky-app', [

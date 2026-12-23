@@ -17,6 +17,8 @@
       "temenos/services": ["../packages/temenos/src/services/index.ts"],
       "temenos/workspace": ["../packages/temenos/src/workspace/index.ts"],
       "@temenosjs/drizzle": ["../plugins/drizzle/src/index.ts"],
+      "@temenosjs/prisma": ["../plugins/prisma/src/index.ts"],
+      "@temenosjs/mongodb": ["../plugins/mongodb/src/index.ts"],
       "@temenosjs/resend": ["../plugins/resend/src/index.ts"],
       "@temenosjs/brevo": ["../plugins/brevo/src/index.ts"],
       "@temenosjs/mailgun": ["../plugins/mailgun/src/index.ts"],

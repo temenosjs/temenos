@@ -3,7 +3,13 @@ export interface Pickable {
   name: string
   provides: string
   needs?: readonly string[]
+  /** Databases that do as well as `drizzle` in `needs`. */
+  on?: Readonly<Record<string, unknown>>
 }
+
+/** The plugins that meet one need: itself, and for `drizzle` the other databases the plugin works on. */
+export const meets = (plugin: Pickable, need: string): string[] =>
+  need === 'drizzle' ? [need, ...Object.keys(plugin.on ?? {})] : [need]
 
 /**
  * Picks or drops one plugin. A pick brings what it needs and replaces the provider of the same
@@ -15,19 +21,22 @@ export function toggle(
   name: string,
 ): string[] {
   const find = (n: string) => plugins.find((p) => p.name === n) as Pickable
+  const met = (n: string, need: string, among: readonly string[]) =>
+    meets(find(n), need).some((option) => among.includes(option))
   let next = chosen.filter((n) => n !== name)
   if (next.length === chosen.length) {
-    for (const wanted of [...(find(name).needs ?? []), name]) {
-      if (next.includes(wanted)) continue
+    const missing = (find(name).needs ?? []).filter((need) => !met(name, need, next))
+    for (const wanted of [...missing, name])
       next = [...next.filter((n) => find(n).provides !== find(wanted).provides), wanted]
-    }
   }
-  return next.filter((n) => (find(n).needs ?? []).every((need) => next.includes(need)))
+  return next.filter((n) => (find(n).needs ?? []).every((need) => met(n, need, next)))
 }
 
-/** `drizzle` is what the others build on, so it goes first; the rest keep the order picked. */
+const DATABASES = ['drizzle', 'prisma', 'kysely', 'mongodb']
+
+/** The database is what the others build on, so it goes first; the rest keep the order picked. */
 export function commands(chosen: readonly string[]): string[] {
   return [...chosen]
-    .sort((a, b) => Number(b === 'drizzle') - Number(a === 'drizzle'))
+    .sort((a, b) => Number(DATABASES.includes(b)) - Number(DATABASES.includes(a)))
     .map((name) => `bun run tmn add ${name}`)
 }

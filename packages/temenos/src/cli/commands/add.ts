@@ -89,6 +89,8 @@ function projectOf(ctx: CommandContext): Project {
 const ownWebhook = (spec: PluginSpec, comment: string) =>
   comment.replace('/payments/webhook', `/payments/${spec.name}/webhook`)
 
+const GUIDE = 'https://temenosjs.github.io/temenos/guides/better-auth-databases'
+
 /** Which catalogue plugins the app already `.use()`s. */
 function wiredPlugins(app: string, source: string): PluginSpec[] {
   return PLUGINS.filter((p) => hasUse(app, source, 'app', p.call))
@@ -157,17 +159,52 @@ async function publicResources(srcDir: string): Promise<string[]> {
   return found
 }
 
-async function planAdd(ctx: CommandContext, spec: PluginSpec): Promise<PluginPlan> {
+/** Whether `name` is one of the plugins `spec` builds on. */
+const buildsOn = (spec: PluginSpec, name: string) =>
+  spec.needs?.includes(name) || spec.on?.[name] !== undefined
+
+/** The spec as it is in this app: other files when the database is not Drizzle's. */
+function specFor(spec: PluginSpec, wired: readonly PluginSpec[]) {
+  const database = wired.find((w) => w.provides === 'Database')?.name
+  const on = database === undefined ? undefined : spec.on?.[database]
+  if (!on) return { spec, prismaModels: undefined }
+  const { schemaExport: _, ...rest } = spec
+  return {
+    spec: {
+      ...rest,
+      templates: on.templates,
+      notes: [...(on.notes ?? []), ...(spec.notes ?? [])],
+    } satisfies PluginSpec,
+    prismaModels: on.prismaModels,
+  }
+}
+
+const modelsIn = (source: string) =>
+  [...source.matchAll(/^\s*model\s+(\w+)/gm)].map((m) => m[1] as string)
+
+async function planAdd(ctx: CommandContext, asked: PluginSpec): Promise<PluginPlan> {
   const p = projectOf(ctx)
   const rel = (path: string) => relative(ctx.cwd, path)
+  let spec = asked
   const plan: PluginPlan = { action: 'add', spec, writes: new Map(), changes: [], notes: [] }
   let app = await readFile(p.app, 'utf8')
   const wired = wiredPlugins(rel(p.app), app)
   if (wired.some((w) => w.name === spec.name))
     throw new CliError('ALREADY_ADDED', `${spec.name} is already used in ${rel(p.app)}.`)
-  for (const need of spec.needs ?? [])
-    if (!wired.some((w) => w.name === need))
+  const others = Object.keys(spec.on ?? {})
+  for (const need of spec.needs ?? []) {
+    if (wired.some((w) => w.name === need || (need === 'drizzle' && others.includes(w.name))))
+      continue
+    if (need !== 'drizzle' || others.length === 0)
       throw new CliError('NEEDS_PLUGIN', `${spec.name} needs ${need}: run 'tmn add ${need}' first.`)
+    throw new CliError(
+      'NEEDS_PLUGIN',
+      `${spec.name} needs a database (${[need, ...others].join(', ')}): run 'tmn add ${need}', or one of the others, first.`,
+    )
+  }
+  const here = specFor(spec, wired)
+  spec = here.spec
+  plan.spec = spec
   const dialect = dialectFor(ctx, spec, p.root)
   if (spec.name === 'pg-boss' && dialect !== 'postgres')
     throw new CliError(
@@ -337,6 +374,30 @@ async function planAdd(ctx: CommandContext, spec: PluginSpec): Promise<PluginPla
     }
   }
 
+  // models for an app on Prisma: all of them, or none when one of the names is taken
+  if (here.prismaModels) {
+    const file = join(p.root, 'prisma', 'schema.prisma')
+    const models = await readFile(join(templatesRoot(), 'prisma', here.prismaModels), 'utf8')
+    const names = modelsIn(models)
+    if (!existsSync(file)) {
+      plan.notes.push(
+        `There is no prisma/schema.prisma: add the models ${names.join(', ')} to your schema (${GUIDE}).`,
+      )
+    } else {
+      const current = await readFile(file, 'utf8')
+      const have = modelsIn(current)
+      const taken = names.filter((name) => have.includes(name))
+      if (taken.length === 0) {
+        plan.writes.set(file, `${current.replace(/\n*$/, '')}\n\n${models}`)
+        plan.changes.push({ file: rel(file), change: `add the models ${names.join(', ')}` })
+      } else {
+        plan.notes.push(
+          `prisma/schema.prisma already has ${taken.join(', ')} and was left as it is: check that ${names.join(', ')} have the fields in ${GUIDE}.`,
+        )
+      }
+    }
+  }
+
   // generated code stays out of git
   if (spec.gitignore?.length) {
     const file = join(p.root, '.gitignore')
@@ -370,8 +431,9 @@ async function planAdd(ctx: CommandContext, spec: PluginSpec): Promise<PluginPla
   return plan
 }
 
-async function planRemove(ctx: CommandContext, spec: PluginSpec): Promise<PluginPlan> {
+async function planRemove(ctx: CommandContext, asked: PluginSpec): Promise<PluginPlan> {
   const p = projectOf(ctx)
+  let spec = asked
   const rel = (path: string) => relative(ctx.cwd, path)
   const plan: PluginPlan = { action: 'remove', spec, writes: new Map(), changes: [], notes: [] }
   let app = await readFile(p.app, 'utf8')
@@ -379,13 +441,16 @@ async function planRemove(ctx: CommandContext, spec: PluginSpec): Promise<Plugin
   const wired = wiredPlugins(appName, app)
   if (!wired.some((w) => w.name === spec.name))
     throw new CliError('NOT_ADDED', `${spec.name} is not used in ${appName}.`)
-  const dependents = wired.filter((w) => w.needs?.includes(spec.name))
+  const dependents = wired.filter((w) => buildsOn(w, spec.name))
   if (dependents.length)
     throw new CliError(
       'IN_USE',
       `${dependents.map((d) => d.name).join(', ')} needs ${spec.name}: remove ${dependents.length > 1 ? 'them' : 'it'} first.`,
     )
   const others = wired.filter((w) => w.name !== spec.name)
+  const here = specFor(spec, wired)
+  spec = here.spec
+  plan.spec = spec
 
   // other code that imports the package or what it needs
   const sources = (await listSources(p.srcDir)).filter((f) => f !== p.app)
@@ -515,6 +580,8 @@ async function planRemove(ctx: CommandContext, spec: PluginSpec): Promise<Plugin
         `Kept ${files.join(', ')}: delete ${files.length > 1 ? 'them' : 'it'} if nothing uses ${files.length > 1 ? 'them' : 'it'}.`,
       )
   }
+  if (here.prismaModels)
+    plan.notes.push('Kept its models in prisma/schema.prisma: deleting them drops their tables.')
   if (spec.schemaExport)
     plan.notes.push(`Kept the export of ${spec.schemaExport} in src/database/schema.ts.`)
   return plan
