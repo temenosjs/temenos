@@ -10,6 +10,7 @@ export const FRAMEWORK_SECRETS = [
   'STORAGE_SECRET',
   'ENCRYPTION_KEY',
   'METRICS_TOKEN',
+  'HEAP_TOKEN',
   'DATABASE_URL',
 ] as const
 

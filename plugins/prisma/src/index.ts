@@ -9,6 +9,8 @@ import {
   type RawSource,
 } from './client'
 import { auditStore, filesStore, outboxStore } from './stores'
+import { watchAdapter } from './watch'
+import { watchPool } from './watch-pg'
 
 export type { Prisma8ClientLike, PrismaClientLike, RawExecutor }
 
@@ -38,7 +40,8 @@ export interface PrismaOptions {
   transaction?: { maxWait?: number; timeout?: number }
   /**
    * The node-postgres `Pool` your Prisma 8 client was made with (`postgres({ contract, pg: pool })`).
-   * With it `/metrics` shows the pool's open, idle and waiting connections.
+   * With it `/metrics` shows the pool's open, idle and waiting connections, and slow and repeated
+   * queries are logged.
    */
   pool?: PgPoolLike
   /** How long a cron job may hold its lock, in ms (default 10 minutes). */
@@ -81,6 +84,8 @@ export function prisma(client: PrismaClientLike | Prisma8ClientLike, options: Pr
   }
 
   let savepoints = 0
+  watchAdapter(client)
+  watchPool(pool)
 
   return definePlugin({
     name: 'prisma',

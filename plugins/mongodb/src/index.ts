@@ -4,6 +4,7 @@ import { cron, Database, definePlugin, provider, storage } from 'temenos'
 import { mongoClassifier, mongoTimeout } from './classify'
 import { CORE, mongoDatabase, RAW } from './session'
 import { auditStore, filesStore, outboxStore } from './stores'
+import { watchCollections } from './watch'
 
 export { mongoDatabase }
 
@@ -54,6 +55,7 @@ export function mongodb(db: Db, options: MongoOptions = {}) {
   const wrapper = mongoDatabase(db)
   const client = (wrapper as unknown as Record<symbol, Db>)[CORE] as Db
   const raw = (wrapper as unknown as Record<symbol, Db>)[RAW] as Db
+  watchCollections(raw.collection(LOCKS))
   const lockMs = options.lockTimeoutMs ?? 10 * 60 * 1000
   const ping = async () => {
     await raw.command({ ping: 1 })

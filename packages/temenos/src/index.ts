@@ -54,7 +54,7 @@ export {
   currentUser,
   withTenant,
 } from './context'
-export { type DatabaseOptions, database, transaction } from './database'
+export { type DatabaseOptions, database, queryStarted, transaction } from './database'
 // Types a plugin's own declarations have to name when it builds routes with `routes()` (ADR-031).
 export type { Duration } from './duration'
 export type { CacheOptions, ErrorBody, ErrorResponses, ErrorsInput } from './elysia/macros'

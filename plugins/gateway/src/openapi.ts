@@ -9,7 +9,7 @@ interface Source {
 }
 
 /** First path segments left out of the merged reference. */
-const CLOSED = new Set(['health', 'ready', 'metrics', 'docs', 'internal'])
+const CLOSED = new Set(['health', 'ready', 'metrics', 'heap', 'docs', 'internal'])
 
 /** Every `$ref` to `#/components/<section>/<name>` renamed to `<service>.<name>`. */
 function renameRefs(value: unknown, service: string): unknown {

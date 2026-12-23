@@ -38,6 +38,9 @@ description: Diagnose and fix failures in a Temenos app - failing tests, unexpec
 | `mail.send()` "no provider installed" | Contract without plugin | `tmn add resend` (or another provider) |
 | Event listener didn't run | Transaction rolled back, or not flushed in tests | `await t.events.flush()` (also before `t.queue.scheduled`); check the transaction |
 | Job/cron didn't run | Queue plugin missing/not started, lock held | `tmn doctor`; queue plugin health in `/ready` |
+| Everything is slow now and then | One handler computes for long | The log line `the event loop was blocked` and its `running`; move that work to a job in another process |
+| One route is slow | A query without an index, or a query per row | Log lines `slow query` and `N+1`; `queries` and `queriesMs` on the request's line |
+| Memory grows for days | A map or list that is never emptied, listeners added per request | `ops: { heap: true }` + `HEAP_TOKEN`: compare `GET /heap` an hour apart |
 | Eden types are `any` | Route chain broken or not `.use()`d in `app.ts` | `export type App = typeof app`; module added with `.use()` |
 
 ## 3. Fix

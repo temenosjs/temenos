@@ -2,6 +2,7 @@ import { sql } from 'kysely'
 import { cron, Database, definePlugin, provider, storage } from 'temenos'
 import { kyselyClassifier, kyselyTimeout } from './classify'
 import { auditStore, type Executor, filesStore, outboxStore } from './stores'
+import { watchPool } from './watch-pg'
 
 /**
  * What the plugin needs from a Kysely instance: transactions and raw queries. A `Kysely` and the
@@ -32,7 +33,8 @@ export interface KyselyOptions {
   audit?: string
   /**
    * The node-postgres `Pool` you gave the dialect. With it `/metrics` shows the pool's open, idle
-   * and waiting connections (ADR-132); Kysely does not hand its pool out, so it must be passed.
+   * and waiting connections (ADR-132), and slow and repeated queries are logged (ADR-191); Kysely
+   * does not hand its pool out, so it must be passed.
    */
   pool?: PgPoolLike
 }
@@ -70,6 +72,7 @@ export function kysely(db: KyselyLike & Executor, options: KyselyOptions = {}) {
     await sql`select 1`.execute(db)
   }
   let savepoints = 0
+  if (options.pool) watchPool(options.pool)
 
   return definePlugin({
     name: 'kysely',

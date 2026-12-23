@@ -1,8 +1,12 @@
 import type { AnyElysia } from 'elysia'
-import { getContext } from '../context'
+import { workEnded, workStarted } from '../app/event-loop'
+import { getContext, type RequestContext } from '../context'
+import { queriesOf, reportRepeatedQueries } from '../database/queries'
 import { bindLogger } from '../logger'
 import type { Logger } from '../logger/logger'
+import type { Registry } from '../plugins/registry'
 import { responseStatus } from './response-status'
+import { forgetWork, noteWork } from './running'
 import { isStartRequest } from './start-request'
 import { markSync } from './sync-hook'
 import { didTimeOut, onRequestTimeout } from './timeout'
@@ -43,6 +47,12 @@ function hideParams(path: string, positions: number[] | null): string {
   return parts.join('/')
 }
 
+/** What a slow request spent in the database, for its log line. */
+function queriesTaken(context: RequestContext | undefined) {
+  const ran = queriesOf(context)
+  return ran && { queries: ran.count, queriesMs: ran.ms }
+}
+
 /**
  * Binds the app's logger to each request (so `logger` in services uses the app's settings) and
  * writes one line per response: method, path, route, status, duration. Part of `createApp()`.
@@ -64,6 +74,7 @@ export function requestLogging<const App extends AnyElysia>(
    * the lines of successful requests; `slowMs` writes slower ones at `warn` and always.
    */
   lines: Readonly<{ sampleRate: number; slowMs: number | undefined }> | null,
+  registry: Registry,
 ): App {
   const starts = new WeakMap<Request, number>()
   const hidden = new Map<string, number[] | null>()
@@ -90,6 +101,7 @@ export function requestLogging<const App extends AnyElysia>(
     if (context) bindLogger(context, logger)
     const started = performance.now()
     starts.set(request, started)
+    noteWork(request, workStarted(registry, request.method))
     const requestId = context?.requestId
     // the timer has no request context, so it logs with the id captured here
     onRequestTimeout(request, () => {
@@ -112,6 +124,9 @@ export function requestLogging<const App extends AnyElysia>(
       responseValue: unknown
       params?: Record<string, string>
     }
+    workEnded(registry, forgetWork(request))
+    const context = getContext()
+    reportRepeatedQueries(registry, logger, context, { method: request.method, route })
     if (didTimeOut(request)) return // already logged as 408 when it was cut short
     if (isStartRequest(request)) return
     if (!lines) return
@@ -136,7 +151,7 @@ export function requestLogging<const App extends AnyElysia>(
       ...(route && { route }),
       status,
       ...(durationMs !== undefined && { durationMs }),
-      ...(slow && { slow: true }),
+      ...(slow && { slow: true, ...queriesTaken(context) }),
     })
   }) as unknown as App
 }

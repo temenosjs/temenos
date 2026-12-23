@@ -59,6 +59,27 @@ export interface LoggerOptions {
         slowMs?: number
       }
   /**
+   * Warnings about database queries, for the clients a database plugin watches (and your own, with
+   * `queryStarted()`). Values are never logged. `false` turns both off.
+   */
+  queries?:
+    | false
+    | {
+        /** Log a query that takes longer than this many milliseconds. Default 500; `false`: never. */
+        slowMs?: number | false
+        /**
+         * Log when one request runs the same query this many times or more (N+1: one query per row
+         * of a list). Default 10; `false`: never.
+         */
+        repeated?: number | false
+      }
+  /**
+   * Log when JavaScript blocked the event loop for this many milliseconds or longer, so no other
+   * request could be answered, and name the requests or jobs that ran. Default 200; `false`: never.
+   * Watched while the app listens.
+   */
+  blockedMs?: number | false
+  /**
    * Extra things to hide in logs. `'password'` hides that key at any depth; a dotted path such as
    * `'payment.card.number'` (`*` for any key) hides exactly that path. Fields marked `pii` or
    * `secret` in your schemas, and values of `secret` environment variables, are always hidden.
@@ -206,6 +227,13 @@ export interface OperationsOptions {
   ready?: false | OpsRouteOptions
   /** Prometheus metrics. Off by default: `true` or options turn it on. Set a token in production. */
   metrics?: boolean | OpsRouteOptions
+  /**
+   * What fills the memory, to find a leak: `GET /heap` counts the live objects by type, and
+   * `GET /heap/snapshot` downloads a heap snapshot for Chrome's DevTools, which stops the app for
+   * seconds and holds everything in memory, secrets and personal data included. Off by default. It
+   * always needs a token: `token`, or the `HEAP_TOKEN` environment variable.
+   */
+  heap?: boolean | OpsRouteOptions
 }
 
 /** `storage` settings of `createApp()`. */
@@ -343,6 +371,9 @@ export interface AppConfig {
     redact: readonly string[]
     /** `undefined` when request lines are turned off. */
     requests: Readonly<{ sampleRate: number; slowMs: number | undefined }> | undefined
+    /** `undefined` when turned off, as a whole or one of the two. */
+    queries: Readonly<{ slowMs: number | undefined; repeated: number | undefined }> | undefined
+    blockedMs: number | undefined
   }>
   /** Bytes. */
   readonly bodyLimit: number
@@ -352,6 +383,7 @@ export interface AppConfig {
     health: Readonly<{ path: string; token: string | undefined }> | undefined
     ready: Readonly<{ path: string; token: string | undefined }> | undefined
     metrics: Readonly<{ path: string; token: string | undefined }> | undefined
+    heap: Readonly<{ path: string; token: string }> | undefined
   }>
   readonly security: Readonly<{
     /** Allowed CORS origins, normalised; `undefined` when CORS is not configured. */
@@ -386,6 +418,8 @@ const DEFAULT_CONFIG: AppConfig = {
     format: 'json',
     redact: [],
     requests: { sampleRate: 1, slowMs: undefined },
+    queries: { slowMs: 500, repeated: 10 },
+    blockedMs: 200,
   },
   bodyLimit: 1024 ** 2,
   storage: { scan: undefined },
@@ -393,6 +427,7 @@ const DEFAULT_CONFIG: AppConfig = {
     health: { path: '/health', token: undefined },
     ready: { path: '/ready', token: undefined },
     metrics: undefined,
+    heap: undefined,
   },
   security: {
     cors: undefined,
@@ -663,9 +698,15 @@ function assertDocsPath(path: string): void {
   }
 }
 
+/** Where an operations route takes its token from when the app gives none. */
+const OPS_TOKENS: Record<string, string | undefined> = {
+  metrics: 'METRICS_TOKEN',
+  heap: 'HEAP_TOKEN',
+}
+
 function resolveOps(options: OperationsOptions | undefined): AppConfig['ops'] {
   const one = (
-    name: 'health' | 'ready' | 'metrics',
+    name: 'health' | 'ready' | 'metrics' | 'heap',
     value: boolean | OpsRouteOptions | undefined,
     on: boolean,
   ) => {
@@ -682,7 +723,7 @@ function resolveOps(options: OperationsOptions | undefined): AppConfig['ops'] {
       )
     }
     const token =
-      own.token ?? (name === 'metrics' ? process.env.METRICS_TOKEN || undefined : undefined)
+      own.token ?? (OPS_TOKENS[name] ? process.env[OPS_TOKENS[name]] || undefined : undefined)
     if (own.token !== undefined && (typeof own.token !== 'string' || own.token.length < 8)) {
       throw new TemenosConfigError(
         `createApp({ ops: { ${name}: { token } } }): the token must be a string of at least 8 characters (use a long random one from the environment).`,
@@ -690,10 +731,17 @@ function resolveOps(options: OperationsOptions | undefined): AppConfig['ops'] {
     }
     return { path, token }
   }
+  const heap = one('heap', options?.heap, false)
+  if (heap && (heap.token === undefined || heap.token.length < 8)) {
+    throw new TemenosConfigError(
+      'createApp({ ops: { heap } }): a heap snapshot holds everything in memory, so it needs a token of at least 8 characters. Set HEAP_TOKEN (openssl rand -hex 32) or ops: { heap: { token } }.',
+    )
+  }
   const resolved = {
     health: one('health', options?.health, true),
     ready: one('ready', options?.ready, true),
     metrics: one('metrics', options?.metrics, false),
+    heap: heap as { path: string; token: string } | undefined,
   }
   const paths = Object.values(resolved).flatMap((r) => (r ? [r.path] : []))
   const clash = paths.find((p, i) => paths.indexOf(p) !== i)
@@ -762,7 +810,51 @@ function resolveLogger(options: LoggerOptions = {}): AppConfig['logger'] {
     }
     requests = { sampleRate, slowMs }
   }
-  return { level, levels, format, redact, requests }
+  return {
+    level,
+    levels,
+    format,
+    redact,
+    requests,
+    queries: resolveQueries(options.queries),
+    blockedMs: limitOf(
+      options.blockedMs,
+      DEFAULT_CONFIG.logger.blockedMs,
+      50,
+      'createApp({ logger: { blockedMs } }): a number of milliseconds, 50 or more, or false.',
+    ),
+  }
+}
+
+/** A limit that `false` turns off. */
+function limitOf(
+  value: number | false | undefined,
+  byDefault: number | undefined,
+  least: number,
+  message: string,
+): number | undefined {
+  if (value === undefined) return byDefault
+  if (value === false) return undefined
+  if (typeof value !== 'number' || !(value >= least)) throw new TemenosConfigError(message)
+  return value
+}
+
+function resolveQueries(options: LoggerOptions['queries']): AppConfig['logger']['queries'] {
+  if (options === false) return undefined
+  return {
+    slowMs: limitOf(
+      options?.slowMs,
+      DEFAULT_CONFIG.logger.queries?.slowMs,
+      1,
+      'createApp({ logger: { queries: { slowMs } } }): a number of milliseconds, 1 or more, or false.',
+    ),
+    repeated: limitOf(
+      options?.repeated,
+      DEFAULT_CONFIG.logger.queries?.repeated,
+      2,
+      'createApp({ logger: { queries: { repeated } } }): how often one request may run a query, 2 or more, or false.',
+    ),
+  }
 }
 
 /** Applies defaults and validates the options. Throws `TemenosConfigError` with the fix. */

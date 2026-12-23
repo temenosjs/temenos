@@ -3,6 +3,7 @@ import { getContext } from '../context'
 import { type TraceSpan, Tracing } from '../plugins/contracts'
 import { getProvider, type Registry } from '../plugins/registry'
 import { noteRequestSpan } from '../tracing'
+import { nameWork } from './running'
 
 /**
  * One server span per request, when a tracing provider is installed: it continues the caller's
@@ -15,6 +16,7 @@ export function requestTracing<const App extends AnyElysia>(app: App, registry: 
   // the parameters are destructured on purpose: Elysia reads them to decide what to prepare, and a
   // bare `ctx` makes it parse the body before the handler (raw-body routes would lose it)
   const start = ({ request, route }: { request: Request; route?: string }) => {
+    nameWork(request, route)
     const provider = getProvider(registry, Tracing)
     if (!provider) return
     const path = new URL(request.url).pathname

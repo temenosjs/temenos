@@ -1483,9 +1483,14 @@ export const logger: Logger;
 
 // @public
 export interface LoggerOptions {
+    blockedMs?: number | false;
     format?: 'json' | 'pretty';
     level?: 'debug' | 'info' | 'warn' | 'error' | 'silent';
     levels?: Record<string, 'debug' | 'info' | 'warn' | 'error' | 'silent'>;
+    queries?: false | {
+        slowMs?: number | false;
+        repeated?: number | false;
+    };
     redact?: string[];
     requests?: boolean | {
         sampleRate?: number;
@@ -2478,6 +2483,7 @@ export interface OpenAPIAdditions {
 // @public
 export interface OperationsOptions {
     health?: false | OpsRouteOptions;
+    heap?: boolean | OpsRouteOptions;
     metrics?: boolean | OpsRouteOptions;
     ready?: false | OpsRouteOptions;
 }
@@ -2784,6 +2790,9 @@ export interface PutOptions {
     private?: boolean;
     stripMetadata?: boolean;
 }
+
+// @public
+export function queryStarted(statement: string): () => void;
 
 // @public (undocumented)
 export const Queue: Contract<"Queue", QueueProvider>;

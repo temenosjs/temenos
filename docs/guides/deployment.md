@@ -55,6 +55,8 @@ On `SIGTERM` the app stops taking new connections, finishes running requests, st
 
 ## Before the first deploy
 
+Go through the [production checklist](/guides/production-checklist), and run:
+
 ```bash
 bun run tmn doctor            # module rules, shared state, providers, then boots the app
 bun run test
