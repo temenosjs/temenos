@@ -1,3 +1,4 @@
+import { isAbsolute } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { ResolvedProjectConfig, ToolEntry } from './config'
 import { CliError } from './errors'
@@ -85,9 +86,11 @@ export async function loadTools(
       loaded.push({ entry, missing: true })
       continue
     }
-    // a tool is the project's own package: one found in a folder above the project (or its
-    // workspace) was not installed by it and is not loaded
-    if (!belongsToProject(config.root, resolved)) {
+    // a tool named as a package is the project's own: one found in a folder above the project (or
+    // its workspace) was not installed by it and is not loaded. A path the project's own config
+    // file writes out is the project's choice.
+    const byPath = entry.package.startsWith('.') || isAbsolute(entry.package)
+    if (!byPath && !belongsToProject(config.root, resolved)) {
       loaded.push({ entry, missing: true })
       continue
     }
