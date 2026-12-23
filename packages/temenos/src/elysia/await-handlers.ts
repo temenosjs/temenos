@@ -41,27 +41,151 @@ function awaited(handler: unknown): unknown {
   const source = sourceOf(handler as never)
   if (AWAITED.test(source) && !NOT_AWAITED.test(source)) return handler
   if (!/[(`]|\bnew\b/.test(bodyOf(source)) && !source.includes('[native code]')) return handler
-  const original = handler as (this: unknown, ...args: unknown[]) => unknown
+  return standInFor(handler, source)
+}
+
+const standIns = new WeakSet<object>()
+
+/**
+ * A function that calls `fn` and that Elysia awaits. Elysia reads the source of a handler or hook
+ * to learn which parts of the request it uses, and whether to await it: the stand-in shows the same
+ * source, with the word Elysia looks for.
+ */
+function standInFor(fn: unknown, source: string): (...args: unknown[]) => unknown {
+  const original = fn as (this: unknown, ...args: unknown[]) => unknown
   const standIn = function (this: unknown, ...args: unknown[]) {
     return original.apply(this, args)
   }
-  // Elysia reads the source of a handler to learn which parts of the request it uses, and whether
-  // to await it: the same source, with the word it looks for
   standIn.toString = () => `${source}\n/* await */`
+  standIns.add(standIn)
   return standIn
 }
 
-type Adds = { add: (method: string, path: string, handler: unknown, ...rest: unknown[]) => unknown }
+/** Something in the source that can make a promise: a call, a tagged template, `new`. */
+const CALLS = /[(`]|\bnew\b/
+
+/** A hook as Elysia keeps it. It reads `isAsync` first and looks at the source only when it is not set. */
+type Container = { fn?: unknown; isAsync?: boolean }
+
+/** `return` followed by something that is not a value written in place (an object, a text, a number). */
+const RETURNS_A_RESULT =
+  /\breturn[ \t]+(?!void\b|true\b|false\b|null\b|undefined\b|new Response\b)[^\s;}{'"`\d[]/
+
+/**
+ * True for a hook that may return a promise which Elysia would not await. Elysia decides for hooks
+ * as it does for handlers, from the source; the result of a hook it does not await is dropped, so a
+ * check that rejects would let the request go on.
+ *
+ * A hook that cannot return a promise keeps its synchronous path: one that calls nothing, or whose
+ * block body returns nothing or only values written in place.
+ */
+function returnsUnawaitedPromise(fn: unknown): boolean {
+  if (typeof fn !== 'function') return false
+  if (ASYNC.has(fn.constructor.name) || standIns.has(fn)) return false
+  const source = sourceOf(fn as never)
+  if (AWAITED.test(source) && !NOT_AWAITED.test(source)) return false
+  if (source.includes('[native code]')) return true
+  const body = bodyOf(source).trimStart()
+  if (!CALLS.test(body)) return false
+  if (source.includes('=>') && !body.startsWith('{')) {
+    // an arrow with an expression body returns what it calls, unless it is `void f()` or an object
+    // written in place that calls nothing: `() => ({ shelf: 1 })`
+    if (/^void\b/.test(body)) return false
+    return body.startsWith('({') ? CALLS.test(body.slice(1)) : true
+  }
+  return RETURNS_A_RESULT.test(body)
+}
+
+/**
+ * Makes Elysia await the hook, unless something has already decided for it (`markSync`). Elysia asks
+ * the hook's `isAsync` in some places and reads the function's source in others, so both say it.
+ */
+function decide(hook: unknown): unknown {
+  if (typeof hook === 'function') {
+    if (!returnsUnawaitedPromise(hook)) return hook
+    return { fn: standInFor(hook, sourceOf(hook as never)), isAsync: true }
+  }
+  if (hook && typeof hook === 'object' && 'fn' in hook) {
+    const container = hook as Container
+    if (container.isAsync !== undefined || !returnsUnawaitedPromise(container.fn)) return hook
+    container.fn = standInFor(container.fn, sourceOf(container.fn as never))
+    container.isAsync = true
+  }
+  return hook
+}
+
+const decideAll = (hooks: unknown): unknown =>
+  Array.isArray(hooks) ? hooks.map(decide) : decide(hooks)
+
+/** The hooks of a route (or of an app) that run for a request. */
+const HOOKS = [
+  'request',
+  'parse',
+  'transform',
+  'derive',
+  'resolve',
+  'beforeHandle',
+  'afterHandle',
+  'mapResponse',
+  'afterResponse',
+  'error',
+] as const
+
+/** The hooks an app has itself: marked in place, they are shared by its routes. */
+function decideEvents(app: unknown): void {
+  const events = (app as { event?: Record<string, unknown> }).event
+  if (!events) return
+  for (const name of HOOKS) if (events[name]) decideAll(events[name])
+}
+
+/** A route's own hooks, with those that need it marked. The caller's object is left as it is. */
+function decideLocal(hooks: unknown): unknown {
+  if (!hooks || typeof hooks !== 'object') return hooks
+  let copy: Record<string, unknown> | undefined
+  for (const name of HOOKS) {
+    const given = (hooks as Record<string, unknown>)[name]
+    if (!given) continue
+    const decided = decideAll(given)
+    if (decided === given) continue
+    copy ??= { ...(hooks as Record<string, unknown>) }
+    copy[name] = decided
+  }
+  return copy ?? hooks
+}
+
+type Adds = {
+  add: (
+    method: string,
+    path: string,
+    handler: unknown,
+    hooks?: unknown,
+    ...rest: unknown[]
+  ) => unknown
+  on: (...args: unknown[]) => unknown
+  use: (...args: unknown[]) => unknown
+}
 
 /**
  * Makes every route of the app, also those of modules and plugins mounted on it, a route whose
- * handler is awaited when it can return a promise. Part of `createApp()`.
+ * handler and hooks are awaited when they can return a promise. Part of `createApp()`.
  */
 export function awaitHandlers<const App extends AnyElysia>(app: App): App {
   const target = app as unknown as Adds
-  const add = target.add
-  target.add = function (this: unknown, method, path, handler, ...rest) {
-    return add.call(this, method, path, awaited(handler), ...rest)
+  const { add, on, use } = target
+  target.add = function (this: unknown, method, path, handler, hooks, ...rest) {
+    decideEvents(this)
+    return add.call(this, method, path, awaited(handler), decideLocal(hooks), ...rest)
+  }
+  // hooks added after the last route still run for every request (`onRequest`, `onError`)
+  target.on = function (this: unknown, ...args) {
+    const result = on.apply(this, args)
+    decideEvents(this)
+    return result
+  }
+  target.use = function (this: unknown, ...args) {
+    const result = use.apply(this, args)
+    decideEvents(this)
+    return result
   }
   return app
 }

@@ -8,7 +8,8 @@ export const DEFAULT_TIMEOUT_MS = 30_000
 
 /**
  * The header a service call carries the time its caller has left in (milliseconds, ADR-123): the
- * callee's request deadline is no later, so work nobody waits for any more stops everywhere.
+ * callee's request deadline is no later, so work nobody waits for any more stops everywhere. Read
+ * only on a call with a valid service token (`acceptBudget`).
  */
 export const BUDGET_HEADER = 'x-timeout-ms'
 
@@ -96,6 +97,22 @@ export function setRequestTimeout(request: Request, ms: number): void {
   arm(state)
 }
 
+/**
+ * Takes the time the calling service has left (`x-timeout-ms`) as this request's deadline when it
+ * is less than the request has now. Called once the call's service token has passed its check:
+ * only another service of the system may shorten a request, never a visitor (ADR-123).
+ */
+export function acceptBudget(request: Request): void {
+  const budget = request.headers.get(BUDGET_HEADER)
+  if (budget === null || !/^\d{1,9}$/.test(budget)) return
+  const state = states.get(request)
+  if (!state) return
+  state.cap = Number(budget)
+  if (state.cap >= state.ms) return
+  state.ms = state.cap
+  arm(state)
+}
+
 function timeoutResponse(requestId: string | undefined, context?: RequestContext): Response {
   const written = 'The request took too long'
   const translated = context?.i18n?.translate('REQUEST_TIMEOUT', written, undefined)
@@ -142,12 +159,6 @@ requestTimeout.wrap((handle, request) => {
       ms: DEFAULT_TIMEOUT_MS,
       timer: undefined,
       fire: undefined,
-    }
-    // a caller that gives this request less time than the default: its deadline is ours
-    const budget = request.headers.get(BUDGET_HEADER)
-    if (budget !== null && /^\d{1,9}$/.test(budget)) {
-      state.cap = Number(budget)
-      state.ms = Math.min(state.ms, state.cap)
     }
     states.set(request, state)
     // biome-ignore lint/complexity/noArguments: avoids an array on every request

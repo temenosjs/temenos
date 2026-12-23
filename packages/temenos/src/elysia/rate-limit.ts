@@ -16,7 +16,7 @@ import { header, labelsText } from '../metrics/text'
 import type { CacheProvider } from '../plugins/contracts'
 import { currentRegistry, type Registry, warnOnce, warnPerInstance } from '../plugins/registry'
 import { API_KEY_OF_USER } from '../services/token'
-import { routeMethod } from './route-method'
+import { routeFor, routeMethod } from './route-method'
 
 type RouteInfo = { method: string; path: string; hooks?: { detail?: Record<string, unknown> } }
 type Server = { requestIP?(request: Request): { address: string } | null } | null | undefined
@@ -438,9 +438,7 @@ export function rateLimiting<const App extends AnyElysia>(app: App, config: AppC
   const planOf = (method: string, route: string): Plan | undefined => {
     const key = `${method} ${route}`
     if (plans.has(key)) return plans.get(key)
-    const found = (app as unknown as { routes: RouteInfo[] }).routes.find(
-      (r) => (r.method === method || r.method === 'ALL') && r.path === route,
-    )
+    const found = routeFor((app as unknown as { routes: RouteInfo[] }).routes, method, route)
     const own = limitsOf(found?.hooks?.detail?.['x-rate-limit'])
     const plan: Plan | undefined =
       own === false

@@ -5,6 +5,7 @@ import { currentTenant, currentUser } from '../context'
 import { HttpException } from '../errors'
 import type { CacheProvider } from '../plugins/contracts'
 import { currentRegistry } from '../plugins/registry'
+import { routeFor } from './route-method'
 
 /** How long an answer is remembered, in seconds. */
 const KEEP_SECONDS = 24 * 60 * 60
@@ -60,9 +61,7 @@ export function idempotency<const App extends AnyElysia>(app: App): App {
   const markOf = (method: string, route: string): boolean | undefined => {
     const id = `${method} ${route}`
     if (marks.has(id)) return marks.get(id)
-    const found = (app as unknown as { routes: RouteInfo[] }).routes.find(
-      (r) => (r.method === method || r.method === 'ALL') && r.path === route,
-    )
+    const found = routeFor((app as unknown as { routes: RouteInfo[] }).routes, method, route)
     const detail = found?.hooks?.detail
     const mark = detail?.['x-idempotent'] as boolean | undefined
     // a webhook has its own replay protection

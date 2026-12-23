@@ -3,7 +3,7 @@ import type { AppConfig } from '../app/config'
 import { getAuthProvider } from '../auth/provider'
 import { ForbiddenException } from '../errors'
 import { answersWithCookie } from '../plugins/auth-chain'
-import { isUpgrade, routeMethod } from './route-method'
+import { isUpgrade, routeFor, routeMethod } from './route-method'
 
 const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 const PREFLIGHT_METHODS = 'GET, HEAD, POST, PUT, PATCH, DELETE'
@@ -103,9 +103,7 @@ export function securityDefaults<const App extends AnyElysia>(app: App, config: 
     const key = `${method} ${route}`
     let off = optedOut.get(key)
     if (off === undefined) {
-      const found = (app as unknown as { routes: RouteInfo[] }).routes.find(
-        (r) => (r.method === method || r.method === 'ALL') && r.path === route,
-      )
+      const found = routeFor((app as unknown as { routes: RouteInfo[] }).routes, method, route)
       off = found?.hooks?.detail?.['x-csrf'] === false
       optedOut.set(key, off)
     }

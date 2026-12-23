@@ -5,6 +5,7 @@ import { friendlyMessage } from '../validation/messages'
 import { isTypeBoxSchema, type TypeBoxSchema, trimBySchema } from '../validation/trim'
 import { errorResponse } from './error-response'
 import { foldBracketKeys, nestedQueryFields } from './list-query'
+import { routeFor } from './route-method'
 
 interface RawError {
   path: string
@@ -107,12 +108,14 @@ export function validationDefaults<const App extends Elysia>(app: App): App {
         const key = `${c.request.method} ${c.route}`
         let input = routes.get(key)
         if (input === undefined) {
-          const route = (
-            app as unknown as {
-              routes: { method: string; path: string; hooks?: Record<string, unknown> }[]
-            }
-          ).routes.find(
-            (r) => (r.method === c.request.method || r.method === 'ALL') && r.path === c.route,
+          const route = routeFor(
+            (
+              app as unknown as {
+                routes: { method: string; path: string; hooks?: Record<string, unknown> }[]
+              }
+            ).routes,
+            c.request.method,
+            c.route,
           )
           const schemas: RouteInput['schemas'] = []
           for (const part of ['body', 'query', 'params'] as const) {

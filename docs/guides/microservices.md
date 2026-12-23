@@ -90,6 +90,11 @@ that: each service's request deadline is no later than its caller's. When the en
 up, nobody down the chain keeps working or retrying for it; the call answers `504 SERVICE_TIMEOUT` at
 once. Calls made outside a request (a listener, a saga step, a job) have only their own timeout.
 
+The time left travels in the `x-timeout-ms` header, and a service takes it only from a call with a
+valid service token. The header means nothing on a request from anyone else: a visitor cannot
+shorten a request, and a gateway (`forwarder()`) and `apiProxy()` do not pass a visitor's own
+`x-timeout-ms` on.
+
 ### When there is no answer
 
 A call that gets no answer still returns a typed error with the standard error body, so one
