@@ -146,6 +146,22 @@ function ready(provider: SearchProvider, index: IndexDefinition): Promise<void> 
   return pending
 }
 
+const RANGE = new Set(['gt', 'gte', 'lt', 'lte'])
+const plain = (value: unknown): boolean =>
+  typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value))
+
+/** Checked when a search runs: a value of another shape would be written into the engine's filter as it is. */
+function isFilterValue(value: unknown): value is FilterValue {
+  if (plain(value) || typeof value === 'boolean') return true
+  if (Array.isArray(value)) return value.every(plain)
+  if (value === null || typeof value !== 'object') return false
+  return Object.entries(value).every(
+    ([name, bound]) =>
+      RANGE.has(name) &&
+      (bound === undefined || (typeof bound === 'number' && Number.isFinite(bound))),
+  )
+}
+
 function normalize(index: IndexDefinition, query: SearchQuery): SearchRequest {
   const where = `search.query(${index.name})`
   const filter: Record<string, FilterValue> = {}
@@ -163,6 +179,11 @@ function normalize(index: IndexDefinition, query: SearchQuery): SearchRequest {
     if (value !== null && typeof value === 'object' && !Array.isArray(value) && type !== 'number') {
       throw new TemenosConfigError(
         `${where}: a range filter works on 'number' fields; '${field}' is '${type}'.`,
+      )
+    }
+    if (!isFilterValue(value)) {
+      throw new TemenosConfigError(
+        `${where}: the filter on '${field}' must be a string, a number, a boolean, a list of strings and numbers, or a range of numbers ({ gte: 1960 }); got ${JSON.stringify(value)}. Validate what a client sends before filtering by it.`,
       )
     }
     filter[field] = value
@@ -246,7 +267,11 @@ export const search = {
   /** Removes documents by id. An id that is not in the index is fine. */
   async remove(index: IndexDefinition, ids: string | string[]): Promise<void> {
     const { provider } = providerOf('remove')
-    const list = Array.isArray(ids) ? ids : [ids]
+    // an id of another shape cannot be in the index (`upsert` refuses it), and must not reach the
+    // search engine, where it would be read as part of a filter
+    const list = (Array.isArray(ids) ? ids : [ids]).filter(
+      (id) => typeof id === 'string' && ID.test(id),
+    )
     if (list.length === 0) return
     await ready(provider, index)
     await provider.remove(index, list)

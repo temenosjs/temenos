@@ -36,9 +36,21 @@ export interface ApiProxyOptions {
 export interface ApiProxyRequest {
   /**
    * The visitor's address as the site's server saw the connection, in a kit that tells
-   * (`getClientAddress()` in SvelteKit, `clientAddress` in Astro). It wins over `X-Forwarded-For`.
+   * (`getClientAddress` in SvelteKit, `clientAddress` in Astro), or a function that answers it; one
+   * that throws counts as not known. Used when no proxy is trusted (`trustProxy`) or the proxy's
+   * header is missing: behind a proxy the connection is the proxy's, not the visitor's.
    */
-  address?: string | null | undefined
+  address?: string | null | undefined | (() => string | null | undefined)
+}
+
+/** The address a kit gave, or `undefined`: some kits throw where they cannot know it. */
+function kitAddress(from: ApiProxyRequest | undefined): string | undefined {
+  try {
+    const given = typeof from?.address === 'function' ? from.address() : from?.address
+    return cleanAddress(given)
+  } catch {
+    return undefined
+  }
 }
 
 /** Headers of one connection, never passed on. */
@@ -140,7 +152,7 @@ export function apiProxy(
     // where the request came from is this server's to say, not the visitor's
     const proxies = trustedProxies(options.trustProxy, 'apiProxy()')
     const address =
-      cleanAddress(from?.address) ?? visitorAddress(request.headers.get('x-forwarded-for'), proxies)
+      visitorAddress(request.headers.get('x-forwarded-for'), proxies) ?? kitAddress(from)
     for (const name of ADDRESS_HEADERS) headers.delete(name)
     if (address) headers.set('x-forwarded-for', address)
     headers.delete('content-length')

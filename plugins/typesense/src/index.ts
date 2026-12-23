@@ -169,7 +169,7 @@ export const typesense = definePlugin({
       async remove(index, ids) {
         const response = await call(
           'DELETE',
-          `/collections/${collection(index)}/documents?filter_by=${encodeURIComponent(`id:=[${ids.join(',')}]`)}`,
+          `/collections/${collection(index)}/documents?filter_by=${encodeURIComponent(`id:=[${ids.map(literal).join(',')}]`)}`,
         )
         if (!response.ok) await fail(response, 'removing documents')
       },

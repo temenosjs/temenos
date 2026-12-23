@@ -21,7 +21,7 @@ is not usable in the handler (a `public: true` module, as above, makes that expl
 | `'stripe'` | `Stripe-Signature` | timestamp + body | 5 minutes |
 | `'github'` | `X-Hub-Signature-256` | body | the same signed body again refused for 24 h |
 | `'razorpay'` | `X-Razorpay-Signature` | body | the same signed body again refused for 24 h |
-| `'paypal'` | `PayPal-Transmission-Sig` | id + time + webhook id + body | repeat of the transmission refused for 24 h |
+| `'paypal'` | `PayPal-Transmission-Sig` | id + time + webhook id + body | older than 4 days refused (PayPal retries for 3); repeat of the transmission refused for 4 days |
 | `'paddle'` | `Paddle-Signature` | timestamp + body | 5 minutes |
 | `'paystack'` | `Paystack-Signature` | timestamp + body | 5 minutes |
 | `'cashfree'` | `X-Webhook-Signature` | timestamp + body | 24 h |
@@ -57,6 +57,8 @@ let through. Answer a webhook quickly and do slow work in a job.
 
 - `verifyWebhook(provider, secret, { tolerance })`. `tolerance` is how long a delivery counts as
   fresh and how long it is remembered; the defaults above suit most providers.
+- PayPal retries a failed delivery for three days, so its window is four. A delivery sent again by
+  hand from PayPal's dashboard later than that can be refused as expired: raise `tolerance` for it.
 - Give a **list** of secrets while rotating: any one of them is accepted.
 - Give a **function** (`() => secret`) when the secret is known only later, such as inside a plugin
   that reads it when it starts; it is read on the first delivery.

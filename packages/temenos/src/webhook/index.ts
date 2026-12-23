@@ -39,8 +39,9 @@ export interface WebhookOptions {
   /**
    * How long a delivery counts as fresh, and how long it is remembered to refuse a repeat.
    * Default `'5m'` for Stripe, Paddle, Paystack and Standard Webhooks (they sign a timestamp: older
-   * or newer than this is expired), `'24h'` for GitHub, Razorpay, PayPal and Cashfree (the same
-   * delivery again inside this time is a replay).
+   * or newer than this is expired), `'24h'` for GitHub, Razorpay and Cashfree (the same delivery
+   * again inside this time is a replay), and `'4d'` for PayPal, which retries for three days: a
+   * delivery whose signed time is older is expired, and the same one inside it is a replay.
    */
   tolerance?: Duration
 }
@@ -293,7 +294,12 @@ export function verifyWebhook(
     loaded ??= load((secret as () => string | readonly string[])())
     return loaded
   }
-  const defaultWindow: Duration = TIMESTAMPED.has(provider) ? '5m' : '24h'
+  // PayPal retries a failed delivery for three days, and its signed time may be the first try's
+  const defaultWindow: Duration = TIMESTAMPED.has(provider)
+    ? '5m'
+    : provider === 'paypal'
+      ? '4d'
+      : '24h'
   const windowMs = toMilliseconds(
     options.tolerance ?? defaultWindow,
     `verifyWebhook('${provider}') tolerance`,
@@ -349,9 +355,16 @@ export function verifyWebhook(
           headers,
           body,
           secretsNow().map((s) => s.text),
-        ).then((id) =>
-          id ? accept(id, shared) : fail('INVALID_SIGNATURE', 'Invalid webhook signature'),
-        )
+        ).then((id) => {
+          if (!id) fail('INVALID_SIGNATURE', 'Invalid webhook signature')
+          // the time is part of what PayPal signed. A delivery older than the window is no longer
+          // remembered, so without this a copy of it would pass as new
+          const sent = Date.parse(headers.get('paypal-transmission-time') ?? '')
+          if (!Number.isFinite(sent) || Math.abs(Date.now() - sent) > windowMs) {
+            fail('WEBHOOK_EXPIRED', 'Webhook timestamp is outside the allowed window')
+          }
+          return accept(id, shared)
+        })
       }
       const claim = claimOf(provider, headers)
       if (!claim) fail('INVALID_SIGNATURE', 'Missing or malformed webhook signature')

@@ -4,6 +4,7 @@ import { type AuthProvider, getAuthProvider } from '../auth/provider'
 import {
   type AuthUser,
   getContext,
+  namesSagaStep,
   type RequestContext,
   rootContext,
   setTenant,
@@ -72,6 +73,9 @@ function fromServiceToken(app: AnyElysia, token: string) {
   const context = getContext()
   // a request from outside passed on by a gateway: the user is vouched for, but it is no service's
   // own call, so internal routes refuse it
+  // a gateway's token vouches for the user, not for the request id, which came from outside
+  if (claims.edg && namesSagaStep(context?.requestId))
+    throw refused('a request from outside names a saga step in x-request-id')
   if (context && !claims.edg) setCaller(context, claims.iss)
   else if (context) edgeRequests.add(rootContext(context))
   // the key the user logged in with goes back on the user, so its scopes still limit them here

@@ -72,7 +72,7 @@ export interface ApiProxyOptions {
 
 // @public
 export interface ApiProxyRequest {
-    address?: string | null | undefined;
+    address?: string | null | undefined | (() => string | null | undefined);
 }
 
 // @public

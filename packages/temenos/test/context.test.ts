@@ -197,6 +197,11 @@ describe('request ids', () => {
 
   it('uses a valid incoming x-request-id', () => {
     expect(resolveRequestId('abc-123_DEF.x:9')).toBe('abc-123_DEF.x:9')
+    // an id that names a saga step is kept only from another service of the system
+    expect(resolveRequestId('saga:s-1:reserve-copy')).not.toContain('saga:')
+    expect(resolveRequestId('order-1.saga:s-1:2')).not.toContain('saga:')
+    expect(resolveRequestId('order-1.saga:s-1:2', true)).toBe('order-1.saga:s-1:2')
+    expect(resolveRequestId('a-saga:of-books')).toBe('a-saga:of-books')
   })
 
   it('ignores missing, empty, oversized or unsafe incoming ids and generates one', () => {
