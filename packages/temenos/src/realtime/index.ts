@@ -42,7 +42,7 @@ export function defineChannel<const Schema extends TSchema>(
   }
   if (name === RESYNC) {
     throw new TemenosConfigError(
-      `defineChannel('${name}'): '${RESYNC}' is the event Temenos sends when a reconnecting browser missed more than it keeps. Pick another name, such as 'loan-resync'.`,
+      `defineChannel('${name}'): '${RESYNC}' is the event Temenos JS sends when a reconnecting browser missed more than it keeps. Pick another name, such as 'loan-resync'.`,
     )
   }
   return Object.freeze({ name, schema })

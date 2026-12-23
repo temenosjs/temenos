@@ -13,6 +13,7 @@
 
 | Use | Not |
 |---|---|
+| Temenos JS (the framework, in prose) | Temenos, temenos, TemenosJS |
 | module | feature module, domain |
 | service | provider, injectable |
 | routes file / `*.routes.ts` | controller |
@@ -45,4 +46,4 @@
 
 - Each page should make sense on its own (agents read pages out of order).
 - State defaults and constraints explicitly in text, not only in code.
-- Mark the minimum Temenos version for features added after 1.0: `Since 1.2`.
+- Mark the minimum Temenos JS version for features added after 1.0: `Since 1.2`.

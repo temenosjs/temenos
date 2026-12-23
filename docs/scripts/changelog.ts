@@ -15,7 +15,7 @@ export function changelogMarkdown(pending: Pending[], released: string): string 
     '',
     notes
       ? 'What each version changed. The official plugins are versioned alongside `temenos`.'
-      : 'Temenos has not had a release yet. These are the changes ready for the first one, taken from the changesets in the repository. After release each version gets its own section, with breaking changes first.',
+      : 'Temenos JS has not had a release yet. These are the changes ready for the first one, taken from the changesets in the repository. After release each version gets its own section, with breaking changes first.',
   ]
   if (pending.length > 0) {
     page.push('', '## Unreleased', '')

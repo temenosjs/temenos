@@ -3841,3 +3841,13 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
 - **Verified** on Postgres 17 with Prisma 8.0.1 and 7.10.1 under Bun 1.4.5: the suite of the ORM plugins on both; the tables of the docs made by Prisma itself; apps grown with `tmn add prisma` and `tmn add better-auth` on both, from an empty folder to a passing test. Better Auth's own adapter tests (`@better-auth/test-utils` 1.7.30, in vitest, once by hand): 468 of 468 (normal, sign-in flows, case, transactions, joins, number ids, UUIDs). **Not verified:** Prisma's other databases, extensions, Prisma Postgres, moving a real app from 7 to 8.
 - **Risk:** 8.0.1 is a day old. The weekly run tries `prisma` (8) and `@prisma/client` (7) as two jobs.
 - **Rejected:** a second package (the same stores and tests twice, and "which one do I need" for every user); converting apps from 7 to 8 (their queries are theirs); keeping new apps on 7 until 8 has settled (considered as with `mongodb` 8, but there the code stays the same).
+
+## ADR-193: The framework is called Temenos JS (2026-12-23)
+- Status: accepted. The owner asked for the change and approved this scope on 2026-12-23.
+- **Context:** "Temenos" is also the name of a banking software company that has developers among its users, so the name alone is hard to search for. The GitHub organisation, the npm scope and the docs address already say `temenosjs`.
+- **Decisions:**
+  1. **"Temenos JS" wherever people read the name:** the docs site and its wordmark, READMEs, TSDoc, `llms.txt`, the AI kit, `tmn`'s messages, the Grafana dashboard's title. A test in `docs/scripts/commands.test.ts` keeps guides, READMEs and the AI kit that way.
+  2. **Names in code do not change:** the packages `temenos` and `@temenosjs/*`, the commands `temenos` and `tmn`, `temenos.config.ts`, `TemenosConfigError`, alert names, metric names, the `Temenos-*` message headers and the webhook user agent. No app has to change anything.
+  3. **The mark stays;** the wordmark beside it gets "JS" in the accent of the mark's last leg.
+  4. Earlier entries here and in the changelogs keep the old name; they are history.
+- **Not settled:** whether "JS" is enough apart from the company's trademark. That needs a trademark check, not a design decision.

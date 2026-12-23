@@ -94,7 +94,7 @@ curl -X POST https://acme.library.example/webhooks \
   -d '{ "url": "https://customer.example/hooks/library", "events": ["loan.created"] }'
 ```
 
-Their server checks the signature. The format is [Standard Webhooks](https://www.standardwebhooks.com), which has libraries for many languages. In a Temenos app:
+Their server checks the signature. The format is [Standard Webhooks](https://www.standardwebhooks.com), which has libraries for many languages. In a Temenos JS app:
 
 ```ts
 const hooks = routes('/hooks', { public: true }).post(

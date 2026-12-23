@@ -1,6 +1,6 @@
 # Write and publish a plugin
 
-Package an integration so any Temenos app can add it with `.use()`: a provider for a contract such as `Sms`, or a feature with its own routes. This page is the path from an empty folder to a published package. The pieces are explained in [Plugins](/guides/plugins) and [the CLI guide](/guides/cli).
+Package an integration so any Temenos JS app can add it with `.use()`: a provider for a contract such as `Sms`, or a feature with its own routes. This page is the path from an empty folder to a published package. The pieces are explained in [Plugins](/guides/plugins) and [the CLI guide](/guides/cli).
 
 ## 1. Create the package
 
@@ -44,7 +44,7 @@ Fill in `skills/<name>/SKILL.md`: what the plugin is for, its options and enviro
 
 ## 6. Publish
 
-Publish to npm as for any package, with the version your changes deserve. Because the plugin's peer range names the Temenos versions it works with, an app on an unsupported version stops at startup with a message that says which version to install.
+Publish to npm as for any package, with the version your changes deserve. Because the plugin's peer range names the Temenos JS versions it works with, an app on an unsupported version stops at startup with a message that says which version to install.
 
 ## Related
 

@@ -1,6 +1,6 @@
 import type { DatabaseViolation } from 'temenos'
 
-/** Postgres SQLSTATE codes of the integrity violations Temenos maps (class 23). */
+/** Postgres SQLSTATE codes of the integrity violations Temenos JS maps (class 23). */
 const KINDS: Record<string, DatabaseViolation['kind']> = {
   '23505': 'unique',
   '23503': 'foreign-key',

@@ -1,6 +1,6 @@
-# Upgrade Temenos
+# Upgrade Temenos JS
 
-How to move an app to a new Temenos release, with the least surprise. Temenos uses semantic versioning, and a release that asks something of your code ships a codemod that does it for you.
+How to move an app to a new Temenos JS release, with the least surprise. Temenos JS uses semantic versioning, and a release that asks something of your code ships a codemod that does it for you.
 
 ## The usual upgrade
 
@@ -59,16 +59,16 @@ After upgrading, refresh the instructions your coding agent reads:
 bunx tmn ai update
 ```
 
-It shows the diff of `AGENTS.md` and the skills before it changes a file. Only the block between the `temenos:begin` and `temenos:end` markers is Temenos's; your own rules are never touched.
+It shows the diff of `AGENTS.md` and the skills before it changes a file. Only the block between the `temenos:begin` and `temenos:end` markers is Temenos JS's; your own rules are never touched.
 
 ## Versions of Elysia and Bun
 
-- Temenos supports a range of Elysia versions (a peer dependency). `tmn doctor` reports an Elysia that is outside it.
+- Temenos JS supports a range of Elysia versions (a peer dependency). `tmn doctor` reports an Elysia that is outside it.
 - Bun must be 1.2 or newer.
 
 ## Versions of the packages behind the plugins
 
-Some plugins work on a package that your app installs itself, such as a database driver. Small updates (7.1 to 7.2) need nothing from Temenos. A new major version can break a plugin, so each plugin names the majors it was tested with:
+Some plugins work on a package that your app installs itself, such as a database driver. Small updates (7.1 to 7.2) need nothing from Temenos JS. A new major version can break a plugin, so each plugin names the majors it was tested with:
 
 | Plugin | Package | Works with |
 |---|---|---|
@@ -88,7 +88,7 @@ Some plugins work on a package that your app installs itself, such as a database
 | `@temenosjs/rabbitmq` | `amqplib` | 2.2 and later 2.x |
 | `@temenosjs/smtp` | `nodemailer` | 7 to 11 |
 
-Bun installs a major outside its plugin's range without a warning, so run `tmn doctor` after an update: `plugin-packages` names it. npm refuses to install it. Go back to the version in the table until a release of the plugin allows the new one. Temenos tries the newest version of every one of these packages each week.
+Bun installs a major outside its plugin's range without a warning, so run `tmn doctor` after an update: `plugin-packages` names it. npm refuses to install it. Go back to the version in the table until a release of the plugin allows the new one. Temenos JS tries the newest version of every one of these packages each week.
 
 - **MongoDB with Better Auth:** Better Auth itself accepts the MongoDB driver up to 7, so stay on `mongodb@7` when you use both.
 - **libsql on a local file:** use `@libsql/client` 0.18. Before it, a transaction can fail to commit with `SQLITE_BUSY` while another query reads.
@@ -159,7 +159,7 @@ No codemod changes it: the line is already what you meant, only the answer chang
 1.0 changes no API: an app on 0.3.2 runs on 1.0 as it is. Only the version ranges change, because `^0` never installs 1.0:
 
 ```bash
-bun add temenos@latest @temenosjs/drizzle@latest ...   # every temenos package you use
+bun add temenos@latest @temenosjs/drizzle@latest ...   # every Temenos JS package you use
 bunx tmn doctor
 ```
 

@@ -7,7 +7,7 @@ keep [the microservices reference](/guides/microservices) for the details.
 
 ## Start with modules, not services
 
-Every Temenos app is already split into **modules**: `books`, `loans`, `fines`. Each has a
+Every Temenos JS app is already split into **modules**: `books`, `loans`, `fines`. Each has a
 service file with its rules. When one module needs another, it imports that module's service and
 calls it, like any function:
 
@@ -51,7 +51,7 @@ Make one when a module needs something the rest of the app does not:
 
 The price: the services talk over the network, which can be slow or down, and no transaction spans
 two databases. Most of what makes microservices hard comes from those two facts, and most of what
-Temenos adds is there to handle them for you.
+Temenos JS adds is there to handle them for you.
 
 ```
                 ┌──────────┐
@@ -79,7 +79,7 @@ was added (a read model).
 
 ## Four ways services work together
 
-| Way | What it is | Use it when | In Temenos |
+| Way | What it is | Use it when | In Temenos JS |
 |---|---|---|---|
 | **Call** | One service asks another over HTTP and waits for the answer | You need the answer now: "may this member borrow?" | `service<App>('members')`, typed like a test client |
 | **Event** | A service says something happened; anyone may react, nobody is waited for | Others should react: "a loan was opened", so send a mail | `emit(LoanOpened, ...)` in one service, `on(LoanOpened, ...)` in others |
@@ -161,9 +161,9 @@ export const BorrowBook = defineSaga('borrow-book', { input: BorrowInput, timeou
   .step('open-loan', { run: ({ memberId, bookId }) => loanService.open(memberId, bookId) })
 ```
 
-## What can go wrong, and what Temenos does about it
+## What can go wrong, and what Temenos JS does about it
 
-| What happens | Without care | What Temenos does |
+| What happens | Without care | What Temenos JS does |
 |---|---|---|
 | The loan is saved, then the process crashes before the event is sent | Notifications never hears about the loan | **Outbox.** `emit` writes the event into the same transaction as the loan. It is sent after the commit, and retried until the broker takes it. |
 | The broker delivers a message twice (it will, sometimes) | Two mails, two fines | **Inbox.** Each service records the messages it handled, in the same transaction as its own work, and skips a repeat. |

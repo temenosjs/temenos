@@ -36,7 +36,7 @@ Someone who lands on `successUrl` has not proved anything: anyone can open that 
 
 ## Save what the provider tells you
 
-Temenos stores nothing for you, so keep a table of your own. `SubscriptionChanged` always carries the whole subscription as the provider has it now, so one listener that saves it is enough for every case: started, trial over, renewed, declined, changed, cancelled, ended.
+Temenos JS stores nothing for you, so keep a table of your own. `SubscriptionChanged` always carries the whole subscription as the provider has it now, so one listener that saves it is enough for every case: started, trial over, renewed, declined, changed, cancelled, ended.
 
 ```ts include=snippets/subscriptions/membership.ts#table
 ```

@@ -1,4 +1,4 @@
-// Writes ops/grafana/temenos.json, the Grafana dashboard of a Temenos app or service (ADR-130).
+// Writes ops/grafana/temenos.json, the Grafana dashboard of a Temenos JS app or service (ADR-130).
 // Run: bun scripts/build-dashboard.ts. A test checks the file is up to date and names only real metrics.
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -581,9 +581,9 @@ const variable = (name: string, label: string, query: string) => ({
 
 const dashboard = {
   uid: 'temenos-service',
-  title: 'Temenos service',
+  title: 'Temenos JS service',
   description:
-    'Requests, events and messages, process and AI metrics of a Temenos app or service (GET /metrics). Ships with temenos: node_modules/temenos/ops/grafana/temenos.json.',
+    'Requests, events and messages, process and AI metrics of a Temenos JS app or service (GET /metrics). Ships with temenos: node_modules/temenos/ops/grafana/temenos.json.',
   tags: ['temenos'],
   editable: true,
   graphTooltip: 1,

@@ -3,8 +3,8 @@
 const steps = [
   { title: 'Your app', body: 'Adds the plugin with .use() and passes its options.', code: '.use(plugin(options))' },
   {
-    title: 'Temenos checks it',
-    body: 'Reads the Temenos version range, the options and the environment variables. A problem stops startup and names it.',
+    title: 'Temenos JS checks it',
+    body: 'Reads the Temenos JS version range, the options and the environment variables. A problem stops startup and names it.',
     code: 'temenos · options · env',
   },
   {

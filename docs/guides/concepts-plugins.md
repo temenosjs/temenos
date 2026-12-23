@@ -8,7 +8,7 @@ An app needs to send email. Today it uses one provider; next year, another. If e
 
 ## Contracts and providers
 
-Temenos separates **what** from **who does it**:
+Temenos JS separates **what** from **who does it**:
 
 - A **contract** is a small, fixed set of methods: `Mail` has `send`, `Cache` has `get`, `set` and `delete`. Your code calls the facade built on it (`mail.send(...)`) and never an SDK.
 - A **provider** is a plugin that implements one contract: `@temenosjs/resend`, `@temenosjs/sendgrid` and `@temenosjs/smtp` all implement `Mail`.

@@ -92,7 +92,7 @@ function targetsOf(options: GatewayOptions): Target[] {
  * on as they arrive, and WebSockets are joined to the service's own WebSocket route, with the user
  * in the service token.
  *
- * The gateway is a Temenos app of its own: give it a service name and the system's
+ * The gateway is a Temenos JS app of its own: give it a service name and the system's
  * `SERVICE_SECRET`; each service's address comes from `<NAME>_URL` (or the workspace in
  * development). For a typed frontend client over the whole system, see `SystemApp` in
  * `temenos/services`.

@@ -54,6 +54,6 @@ export function decryptWith(keys: readonly Key[], stored: string, previousEnv = 
     throw unreadable()
   }
   throw new Error(
-    'decrypt() cannot read this value: it was not written by encrypt(), or by a newer version of Temenos.',
+    'decrypt() cannot read this value: it was not written by encrypt(), or by a newer version of Temenos JS.',
   )
 }

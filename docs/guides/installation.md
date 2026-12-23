@@ -1,10 +1,10 @@
-# Install Temenos and create an app
+# Install Temenos JS and create an app
 
 You need Bun, and one command creates a working app. This page takes you from nothing to a server that answers `/health`.
 
 ## Requirements
 
-- **Bun 1.2 or newer.** Temenos runs on Bun only. Check with `bun --version`.
+- **Bun 1.2 or newer.** Temenos JS runs on Bun only. Check with `bun --version`.
 - **Docker** (optional): the examples that use Postgres or Redis start them with `docker compose up -d`.
 
 ## Create the app
@@ -12,6 +12,8 @@ You need Bun, and one command creates a working app. This page takes you from no
 ```bash
 bunx temenos new library-api
 ```
+
+The npm package of Temenos JS is `temenos`, its official plugins are `@temenosjs/*`, and its command is `tmn`.
 
 On a terminal, `tmn new` asks six questions: database, authentication, background jobs, cache, email and schema library. Add `--yes` to take every default, or pass flags to answer them up front:
 

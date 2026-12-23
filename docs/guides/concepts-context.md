@@ -8,7 +8,7 @@ A handler calls a service, which calls another service, which writes to the data
 
 ## The request context
 
-Temenos keeps a small context for each request in Bun's `AsyncLocalStorage`. Everything a request calls, however deep, sees the same context, and two requests running at once never see each other's.
+Temenos JS keeps a small context for each request in Bun's `AsyncLocalStorage`. Everything a request calls, however deep, sees the same context, and two requests running at once never see each other's.
 
 | In the context | Read it with |
 |---|---|

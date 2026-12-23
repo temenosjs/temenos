@@ -26,3 +26,21 @@ test('nothing names a package in the old `@temenos` scope', async () => {
   }
   expect(stale.sort()).toEqual([])
 })
+
+// ADR-193: names in code (`TemenosConfigError`, the `Temenos-Webhooks/1` user agent) stay as they are
+test('the framework is called "Temenos JS" in prose', async () => {
+  const stale: string[] = []
+  for (const pattern of [
+    '*.md',
+    'docs/*.md',
+    'docs/guides/*.md',
+    'plugins/*/README.md',
+    'packages/temenos/README.md',
+    'packages/temenos/ai/**/*.md',
+  ]) {
+    for await (const file of new Bun.Glob(pattern).scan({ cwd: root, dot: true })) {
+      if (/\bTemenos\b(?! JS|-\w)/.test(await Bun.file(join(root, file)).text())) stale.push(file)
+    }
+  }
+  expect(stale.sort()).toEqual([])
+})

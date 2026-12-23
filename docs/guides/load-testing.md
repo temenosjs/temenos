@@ -2,7 +2,7 @@
 
 Before real traffic arrives, find out how many requests one instance takes and what your users see
 when the database, the broker or an instance fails. This page is a recipe: a load test with k6, then
-failures you cause on purpose, each with what Temenos does and which alert should fire.
+failures you cause on purpose, each with what Temenos JS does and which alert should fire.
 
 Run it against a staging copy of production (the same instance sizes, database and broker), never
 against production itself, with the [dashboard and alerts](./operations.md#dashboards-and-alerts)
@@ -70,7 +70,7 @@ Cause one failure at a time, under a steady load from k6, and check each line of
 commands are for Docker Compose (`postgres` and `nats` are the service names in your compose file);
 on Kubernetes, `kubectl delete pod` and scaling a database to zero do the same.
 
-| Failure | How to cause it | What Temenos does | What fires |
+| Failure | How to cause it | What Temenos JS does | What fires |
 |---|---|---|---|
 | An instance dies | `docker kill` one of several instances | On `SIGTERM` it finishes running requests first; on `SIGKILL` its requests fail, and events it had taken are delivered by another instance once their lease ends (60 s) | `TemenosInstanceDown`, and `TemenosRestarting` if it keeps dying |
 | The database hangs | `docker compose pause postgres` | Requests that need it wait, then answer `408` at the request timeout (30 s); routes that do not need it keep answering. `/ready` answers `503` within 2 s, so the load balancer stops sending traffic. `/metrics` still answers, without the figures it reads from the database. Message handlers wait with the database, and a warning says so after 10 s | `TemenosSlowRequests`, `TemenosRequestsPilingUp` |

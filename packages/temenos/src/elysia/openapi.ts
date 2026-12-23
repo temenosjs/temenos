@@ -47,7 +47,7 @@ const validationFailed = t.Object(
 const hasSchema = (value: unknown) => typeof value === 'object' && value !== null
 
 /**
- * The error responses Temenos adds to every operation (DESIGN §9): 400 for routes with input,
+ * The error responses Temenos JS adds to every operation (DESIGN §9): 400 for routes with input,
  * 401/403 for login/role, 404 for routes with a path parameter, 500 for all.
  */
 export function automaticErrors(route: RouteInfo): Record<number, ReturnType<typeof t.Object>> {
@@ -108,7 +108,7 @@ function mapZod(schema: unknown): unknown {
 
 /**
  * Serves the API reference (UI at `docs.path`, the OpenAPI document at `<path>/json`) when
- * `docs.enabled`, with Temenos's additions: security scheme, automatic error responses, Zod
+ * `docs.enabled`, with Temenos JS's additions: security scheme, automatic error responses, Zod
  * support. Part of `createApp()`. Hide a route with `detail: { hide: true }`.
  */
 export function apiReference<const App extends AnyElysia>(app: App, docs: AppConfig['docs']): App {
@@ -250,7 +250,7 @@ export function mergeOpenAPI(doc: OpenAPIDocument, added: OpenAPIAdditions): Ope
 type Parameter = { name?: string; in?: string; schema?: unknown }
 
 /**
- * The query defaults Temenos applies itself (`listQuery`'s `page`/`limit`, ADR-144) are not
+ * The query defaults Temenos JS applies itself (`listQuery`'s `page`/`limit`, ADR-144) are not
  * enumerable, so the plugin's copy of each schema leaves them out; they go back into the document
  * here, in the place they had, so the API reference reads as before.
  */

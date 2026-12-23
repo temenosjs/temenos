@@ -31,6 +31,6 @@ You can change every choice later. `tmn add` and `tmn remove` change the app's f
 ## Related
 
 - [What are you building?](/guides/start)
-- [Install Temenos](/guides/installation)
+- [Install Temenos JS](/guides/installation)
 - [The `tmn` command line](/guides/cli)
 - [Plugins](/guides/plugins)

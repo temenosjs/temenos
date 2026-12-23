@@ -1,6 +1,6 @@
 # Authentication
 
-Temenos does not implement authentication. It defines one contract, and a plugin provides it —
+Temenos JS does not implement authentication. It defines one contract, and a plugin provides it —
 Better Auth, JWT, OAuth sign-in, API keys, or something of your own. Everything else (`user` in handlers, `role`,
 `resource()`'s `access`, `currentUser()`) reads from that one place.
 
@@ -36,10 +36,10 @@ runtime surprise.
 | `roles(user)` | Optional. Only when roles do not live on the user object |
 | `cookieBased` | `true` when the session is a cookie, which turns on the CSRF checks |
 
-`session` is the provider's own object; Temenos does not read it. It is there so a provider can
+`session` is the provider's own object; Temenos JS does not read it. It is there so a provider can
 return its natural shape without casting.
 
-**Roles:** without `roles()`, Temenos reads the user's own `role` (a string) or `roles` (a list).
+**Roles:** without `roles()`, Temenos JS reads the user's own `role` (a string) or `roles` (a list).
 Implement `roles()` only when they live somewhere else — a join table, a token claim.
 
 ## Writing a provider
@@ -119,7 +119,7 @@ MongoDB too: [Better Auth with Prisma or MongoDB](/guides/better-auth-databases)
 ### Sign-in limits and client addresses
 
 Better Auth limits sign-in, sign-up and its other sensitive routes by client address. The plugin
-hands it the address Temenos works out, never the `X-Forwarded-For` a client wrote: behind a load
+hands it the address Temenos JS works out, never the `X-Forwarded-For` a client wrote: behind a load
 balancer set `TRUST_PROXY=1` (the number of proxies in front of the app), or every client shares the
 proxy's address and its budget. The same address is what Better Auth stores on a session.
 

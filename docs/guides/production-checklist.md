@@ -1,6 +1,6 @@
 # Production checklist
 
-What usually goes wrong when an app meets real users, what Temenos already does about it, and what
+What usually goes wrong when an app meets real users, what Temenos JS already does about it, and what
 is left for you. Go through it before the first launch, and again when traffic grows tenfold.
 
 Start with the two commands that check most of it for you:
@@ -53,7 +53,7 @@ bun run tmn routes     # who can call what
 - [ ] Errors reach an error tracker (`tmn add sentry`).
 - [ ] The [dashboard and alerts](/guides/operations#dashboards-and-alerts) are installed, and an alert has reached a person once.
 
-## What Temenos does for you
+## What Temenos JS does for you
 
 | Problem | Already there | More |
 |---|---|---|
@@ -80,7 +80,7 @@ CDN or load balancer.
 
 ## Back up and restore
 
-Temenos does not back up your database. A managed one (Neon, Supabase, RDS, Cloud SQL, Atlas) does,
+Temenos JS does not back up your database. A managed one (Neon, Supabase, RDS, Cloud SQL, Atlas) does,
 once it is turned on: check that it is, how many days it keeps, and that it can go back to a moment
 (point-in-time recovery), so a wrong `delete` costs minutes of data and not a day.
 

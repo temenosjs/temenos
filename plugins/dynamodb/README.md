@@ -2,7 +2,7 @@
 
 Connects your app to [Amazon DynamoDB](https://aws.amazon.com/dynamodb/) with the AWS SDK. You send the SDK's commands as you know them. The plugin adds all-or-nothing writes that span your services, clear errors for the client, events that are never lost, an audit log and a lock for crons.
 
-DynamoDB works differently from a SQL database, and some of Temenos cannot work on it. Read [What is different](#what-is-different) before you choose it. For most apps, Postgres with [`@temenosjs/drizzle`](https://temenosjs.github.io/temenos/reference/plugins/drizzle) is less work.
+DynamoDB works differently from a SQL database, and some of Temenos JS cannot work on it. Read [What is different](#what-is-different) before you choose it. For most apps, Postgres with [`@temenosjs/drizzle`](https://temenosjs.github.io/temenos/reference/plugins/drizzle) is less work.
 
 ## Install
 

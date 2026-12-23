@@ -50,7 +50,7 @@ export async function describeEnv(
   if (!config.file)
     throw new CliError(
       'NO_PROJECT',
-      `no temenos.config.ts in ${cwd} or any folder above it. Run this inside a Temenos project.`,
+      `no temenos.config.ts in ${cwd} or any folder above it. Run this inside a Temenos JS project.`,
     )
   const values = { ...(options.values ?? {}) }
   for (const [name, value] of Object.entries(values))

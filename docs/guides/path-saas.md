@@ -12,7 +12,7 @@ bunx tmn add stripe --yes       # or razorpay, or paddle (it also handles sales 
 
 ## 2. Build it, in this order
 
-1. [Your first API](/guides/tutorial) and [part 2](/guides/tutorial-2), if you have not built a Temenos app yet.
+1. [Your first API](/guides/tutorial) and [part 2](/guides/tutorial-2), if you have not built a Temenos JS app yet.
 2. [Multi-tenancy](/guides/multi-tenancy): find the tenant of each request, and let Postgres row-level security keep tenants apart, so a forgotten `where` cannot leak another tenant's rows.
 3. [Authentication](/guides/auth#better-auth) and [Authorization](/guides/authorization): users, sessions and roles inside a tenant.
 4. [Payments](/guides/payments): send the customer to the provider's page. Card details never reach your server.

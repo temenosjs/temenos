@@ -32,7 +32,7 @@ import { type CreateAppOptions, resolveConfig, setAppConfig } from './config'
 import { unwatchEventLoop, watchEventLoop } from './event-loop'
 
 /**
- * Creates the application: an Elysia instance with Temenos's defaults already installed.
+ * Creates the application: an Elysia instance with Temenos JS's defaults already installed.
  * Mount modules and plugins with `.use()`, and export the type of the result for Eden clients.
  *
  * @example

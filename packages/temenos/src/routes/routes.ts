@@ -36,7 +36,7 @@ function defaultTag(prefix: string): string {
 }
 
 /**
- * A module's routes: an Elysia instance under `prefix` with the Temenos route options (`public`,
+ * A module's routes: an Elysia instance under `prefix` with the Temenos JS route options (`public`,
  * `role`, `errors`, `timeout`, `cache`). Routes require a logged-in user unless `public`, or a
  * call from another service when `internal`.
  *

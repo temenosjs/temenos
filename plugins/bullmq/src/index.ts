@@ -53,7 +53,7 @@ const idOf = (key: string) => `k-${key.replaceAll('%', '%25').replaceAll(':', '%
 const keyOf = (id: string | undefined) =>
   id?.startsWith('k-') ? id.slice(2).replaceAll('%3A', ':').replaceAll('%25', '%') : undefined
 
-/** What BullMQ calls each state (Temenos never sets a priority, so `prioritized` stays empty). */
+/** What BullMQ calls each state (Temenos JS never sets a priority, so `prioritized` stays empty). */
 const STATES = {
   waiting: 'waiting',
   delayed: 'delayed',

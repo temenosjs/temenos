@@ -1,4 +1,4 @@
-/* Temenos docs: plain pages, one typeface (Inter), one blue accent, dark code panels.
+/* Temenos JS docs: plain pages, one typeface (Inter), one blue accent, dark code panels.
    Tokens are those of the site design (.claude/skills/temenos-docs/references/site-design.md). */
 :root {
   --t-bg: #ffffff;
@@ -182,7 +182,10 @@ pre {
   font-weight: 650;
   font-size: 16px;
   letter-spacing: -0.02em;
-  text-transform: lowercase;
+  white-space: pre;
+}
+.VPNavBarTitle .wordmark-js {
+  color: var(--t-accent);
 }
 .VPNavBarTitle .logo {
   height: 22px;

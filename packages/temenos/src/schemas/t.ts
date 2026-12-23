@@ -47,7 +47,7 @@ function CommaList<const Item extends TSchema>(item: Item, options?: ArrayOption
 }
 
 /**
- * Elysia's `t` (TypeBox with Elysia's extras such as `t.Numeric` and `t.File`) plus Temenos's
+ * Elysia's `t` (TypeBox with Elysia's extras such as `t.Numeric` and `t.File`) plus Temenos JS's
  * own schemas. Use it for every schema in an app.
  */
 export const t: typeof elysiaT & { CommaList: typeof CommaList } = Object.create(elysiaT, {

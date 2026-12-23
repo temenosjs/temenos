@@ -1,12 +1,12 @@
 ---
 name: temenos-docs
-description: Write and maintain the Temenos framework documentation - the docs site, package READMEs, API reference from TSDoc, llms.txt for AI agents, and tested code examples. Use whenever a Temenos feature is added or changed, when setting up the docs site, or when asked to improve, review or restructure the Temenos docs.
+description: Write and maintain the Temenos JS framework documentation - the docs site, package READMEs, API reference from TSDoc, llms.txt for AI agents, and tested code examples. Use whenever a Temenos JS feature is added or changed, when setting up the docs site, or when asked to improve, review or restructure the Temenos JS docs.
 ---
 
-# Temenos documentation
+# Temenos JS documentation
 
 The bar: a developer who knows TypeScript builds a working, secure API in
-30 minutes, and an AI agent reading `llms.txt` writes correct Temenos code on the first try.
+30 minutes, and an AI agent reading `llms.txt` writes correct Temenos JS code on the first try.
 
 Works with any coding agent; the repo's `AGENTS.md` points here.
 

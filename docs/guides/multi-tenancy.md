@@ -1,6 +1,6 @@
 # Multi-tenancy
 
-One app and one database can serve several customers (tenants) whose data must never mix. Temenos finds the
+One app and one database can serve several customers (tenants) whose data must never mix. Temenos JS finds the
 tenant of each request, and the database plugin makes Postgres enforce the separation, so a forgotten `where`
 cannot leak another tenant's rows.
 

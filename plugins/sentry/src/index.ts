@@ -15,7 +15,7 @@ export interface SentryOptions {
 
 /**
  * Sends unexpected errors to Sentry: every 500, a failed job, and a failed event listener, with the
- * request id as a tag and the user id as the Sentry user. Temenos adds nothing else about the user
+ * request id as a tag and the user id as the Sentry user. Temenos JS adds nothing else about the user
  * or the request. Tracing is not turned on (no `tracesSampleRate`).
  *
  * Add it first, so errors from plugins that start later are seen. If the process already called

@@ -1,6 +1,6 @@
 # Audit log
 
-An audit log answers "who changed this, when, and from where?". Temenos writes each entry in the same
+An audit log answers "who changed this, when, and from where?". Temenos JS writes each entry in the same
 transaction as the change it describes, so the log never misses a change that was saved and never lists one
 that was rolled back. Since 1.13.
 
@@ -239,7 +239,7 @@ tenant's entries only, and a cron has no tenant.
 
 ## Make it hard to change
 
-Temenos only ever adds entries, but the app's database user could still change them. In Postgres, take that
+Temenos JS only ever adds entries, but the app's database user could still change them. In Postgres, take that
 away when the app connects as a role that does not own the tables:
 
 ```sql

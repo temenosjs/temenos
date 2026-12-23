@@ -1,7 +1,7 @@
 {
   "name": "temenos-plugin-{{name}}",
   "version": "0.1.0",
-  "description": "{{title}} plugin for Temenos",
+  "description": "{{title}} plugin for Temenos JS",
   "type": "module",
   "keywords": ["temenos-plugin", "temenos", "elysia"],
   "exports": {

@@ -6,7 +6,7 @@ with `.use()`, like everything else:
 ```ts include=snippets/plugins/plugin.ts#app
 ```
 
-A plugin is a normal Elysia plugin plus information Temenos reads: its options, the environment
+A plugin is a normal Elysia plugin plus information Temenos JS reads: its options, the environment
 variables it needs, the contract it implements, and when it starts and stops.
 
 ## How a plugin fits in
@@ -30,7 +30,7 @@ Every field except `name` is optional.
 | Field | Meaning |
 |---|---|
 | `name` | Lower-case letters, digits and dashes (`'text-local'`) |
-| `temenos` | Semver range of Temenos versions the plugin works with. A mismatch stops startup and says which version to install |
+| `temenos` | Semver range of Temenos JS versions the plugin works with. A mismatch stops startup and says which version to install |
 | `options` | A `t.Object` schema. Defaults apply, a missing required option or a misspelled one stops startup with the option's name. Users pass them as `textLocal({ sender: 'READ' })` |
 | `env` | Environment variables, validated like `defineEnv` (all problems listed at once; `secret: true` is never printed). Read them as `ctx.env` |
 | `provides` | The contract(s) the plugin implements: `Database`, `Auth`, `Queue`, `Cache`, `Mail`, `Sms`, `Push`, `Storage`, `Search`, `Payments`, `Ai`, `Broker`, `Tracing`, `ErrorTracker`, `Flags` or `Realtime` |
@@ -102,7 +102,7 @@ skills/<name>/SKILL.md        (and any files it refers to, such as skills/<name>
 ```markdown
 ---
 name: ledger
-description: How to use the ledger plugin in a Temenos app - its options, environment variables and what not to do. Use when an app uses or should use ledger.
+description: How to use the ledger plugin in a Temenos JS app - its options, environment variables and what not to do. Use when an app uses or should use ledger.
 ---
 ```
 
@@ -112,7 +112,7 @@ description: How to use the ledger plugin in a Temenos app - its options, enviro
 - When a user runs `tmn add`, after `bun install`, the skill is copied into the app's `.agents/skills` (and shows through
   `.claude/skills`); `tmn remove` deletes it again. `tmn ai update` refreshes it when you ship a new version. The app's
   `temenos.lock.json` records which package owns the skill, so a skill the user wrote themselves is never touched.
-- A skill whose name is one of Temenos's own (`temenos-debug`, ...), another plugin's, or a folder the user already has is
+- A skill whose name is one of Temenos JS's own (`temenos-debug`, ...), another plugin's, or a folder the user already has is
   skipped, with the reason. Name yours after the plugin.
 - Projects that chose no AI kit (`tmn new --no-ai`) get no skills.
 
@@ -120,7 +120,7 @@ description: How to use the ledger plugin in a Temenos app - its options, enviro
 
 | Message | Cause | Fix |
 |---|---|---|
-| `Plugin 'x' needs temenos ^2.0 but 1.4.0 is installed` | Version mismatch | Upgrade Temenos or the plugin |
+| `Plugin 'x' needs temenos ^2.0 but 1.4.0 is installed` | Version mismatch | Upgrade Temenos JS or the plugin |
 | `Plugin 'x': invalid options. apiKey: is required` | A required option is missing | Pass it: `x({ apiKey })` |
 | `Plugin 'x': unknown option 'prefx'` | A typo | Use one of the listed options |
 | `Mail is provided by both 'resend' and 'ses'` | Two providers of one contract | Install only one |

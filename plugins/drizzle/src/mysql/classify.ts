@@ -2,7 +2,7 @@ import { getTableColumns, getTableName, is, type Table } from 'drizzle-orm'
 import { getTableConfig, MySqlTable } from 'drizzle-orm/mysql-core'
 import type { DatabaseViolation } from 'temenos'
 
-/** MySQL and MariaDB error numbers of the integrity violations Temenos maps. */
+/** MySQL and MariaDB error numbers of the integrity violations Temenos JS maps. */
 const KINDS: Record<number, DatabaseViolation['kind']> = {
   1062: 'unique', // ER_DUP_ENTRY
   1586: 'unique', // ER_DUP_ENTRY_WITH_KEY_NAME

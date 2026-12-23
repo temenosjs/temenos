@@ -4,11 +4,11 @@ Short answers to what people ask first: speed, Node, Elysia, schemas, databases 
 
 ## Is it fast?
 
-Temenos adds about 5 microseconds to a request for an empty handler, over plain Elysia, measured over a real socket with `wrk` (about 215k requests per second for plain Elysia, about 107k with every default on). The cost is fixed, so it disappears in any handler that touches a database. It goes to the request context, validation defaults and request logging. The numbers and how they were measured are in `design/BENCHMARKS.md` in the repository.
+Temenos JS adds about 5 microseconds to a request for an empty handler, over plain Elysia, measured over a real socket with `wrk` (about 215k requests per second for plain Elysia, about 107k with every default on). The cost is fixed, so it disappears in any handler that touches a database. It goes to the request context, validation defaults and request logging. The numbers and how they were measured are in `design/BENCHMARKS.md` in the repository.
 
 ## Does it run on Node?
 
-No. Temenos runs on Bun (1.2 or newer). Node support is out of scope until people ask for it.
+No. Temenos JS runs on Bun (1.2 or newer). Node support is out of scope until people ask for it.
 
 ## Why no dependency injection?
 
@@ -20,7 +20,7 @@ Yes. `createApp()` and `routes()` return Elysia instances, so `.use()` takes any
 
 ## What happens when Elysia upgrades?
 
-Only `packages/temenos/src/elysia/` touches Elysia's hooks, macros and type internals, so an Elysia upgrade should change that folder and not the framework. Temenos names the Elysia range it supports, and `tmn doctor` reports a version outside it.
+Only `packages/temenos/src/elysia/` touches Elysia's hooks, macros and type internals, so an Elysia upgrade should change that folder and not the framework. Temenos JS names the Elysia range it supports, and `tmn doctor` reports a version outside it.
 
 ## TypeBox or Zod?
 

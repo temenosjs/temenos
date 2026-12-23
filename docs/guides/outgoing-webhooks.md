@@ -127,7 +127,7 @@ webhook-signature: v1,K5oZfzN95Z9UVu1EsfQmfVNQhnkZ2pj9o9NDN/H/pI4=
 ```
 
 The signature follows [Standard Webhooks](https://www.standardwebhooks.com), which has ready libraries for
-most languages. A customer who uses Temenos needs one line:
+most languages. A customer who uses Temenos JS needs one line:
 
 ```ts include=snippets/outgoing-webhooks/receiver.ts#receiver
 ```
@@ -193,7 +193,7 @@ not sent; deliveries that failed before it was switched off can be resent.
 ## Addresses inside your network
 
 A customer chooses the address, and your server calls it. Without a check, they could enter an address that
-only your server can reach, such as a database or your cloud's metadata service. So Temenos:
+only your server can reach, such as a database or your cloud's metadata service. So Temenos JS:
 
 - accepts only `https://` addresses whose every IP is on the public internet
 - checks again on each delivery, and connects to the exact IP it checked, so a DNS record that changes in

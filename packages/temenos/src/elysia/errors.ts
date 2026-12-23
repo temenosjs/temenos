@@ -17,7 +17,7 @@ type Set = { status?: number | string; headers: Record<string, unknown> }
 
 const isDevelopment = () => process.env.NODE_ENV === 'development'
 
-/** Elysia's own error codes mapped to the Temenos error shape. */
+/** Elysia's own error codes mapped to the Temenos JS error shape. */
 const ELYSIA_ERRORS: Record<string, { status: number; code: string; message: string }> = {
   NOT_FOUND: { status: 404, code: 'NOT_FOUND', message: 'Not Found' },
   PARSE: { status: 400, code: 'BAD_REQUEST', message: 'The request body could not be read' },
