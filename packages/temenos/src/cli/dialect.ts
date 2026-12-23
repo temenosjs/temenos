@@ -46,6 +46,13 @@ export function usesPrisma(root: string): boolean {
   return existsSync(join(root, 'prisma.config.ts'))
 }
 
+/** Which Prisma that is: 8 has other commands and other files, and its config is written for it. */
+export function prismaVersion(root: string): 7 | 8 | undefined {
+  if (!usesPrisma(root)) return undefined
+  const config = readFileSync(join(root, 'prisma.config.ts'), 'utf8')
+  return /\bdefinePrismaConfig\b|@prisma\/orm-/.test(config) ? 8 : 7
+}
+
 /** What a database that is neither Drizzle's nor Prisma's cannot do through `tmn`, and what to do instead. */
 export interface OtherDatabase {
   /** Its name in messages. */

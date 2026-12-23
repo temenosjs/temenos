@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
 import { hasKit, installPluginSkills, removePluginSkills } from '../ai-kit'
-import { DIALECTS, type Dialect, readDialect } from '../dialect'
+import { DIALECTS, type Dialect, prismaVersion, readDialect } from '../dialect'
 import { CliError } from '../errors'
 import {
   addImport,
@@ -164,9 +164,10 @@ const buildsOn = (spec: PluginSpec, name: string) =>
   spec.needs?.includes(name) || spec.on?.[name] !== undefined
 
 /** The spec as it is in this app: other files when the database is not Drizzle's. */
-function specFor(spec: PluginSpec, wired: readonly PluginSpec[]) {
+function specFor(spec: PluginSpec, wired: readonly PluginSpec[], root: string) {
   const database = wired.find((w) => w.provides === 'Database')?.name
-  const on = database === undefined ? undefined : spec.on?.[database]
+  const newest = database === undefined ? undefined : spec.on?.[database]
+  const on = (prismaVersion(root) === 7 && newest?.prisma7) || newest
   if (!on) return { spec, prismaModels: undefined }
   const { schemaExport: _, ...rest } = spec
   return {
@@ -202,7 +203,7 @@ async function planAdd(ctx: CommandContext, asked: PluginSpec): Promise<PluginPl
       `${spec.name} needs a database (${[need, ...others].join(', ')}): run 'tmn add ${need}', or one of the others, first.`,
     )
   }
-  const here = specFor(spec, wired)
+  const here = specFor(spec, wired, p.root)
   spec = here.spec
   plan.spec = spec
   const dialect = dialectFor(ctx, spec, p.root)
@@ -448,7 +449,7 @@ async function planRemove(ctx: CommandContext, asked: PluginSpec): Promise<Plugi
       `${dependents.map((d) => d.name).join(', ')} needs ${spec.name}: remove ${dependents.length > 1 ? 'them' : 'it'} first.`,
     )
   const others = wired.filter((w) => w.name !== spec.name)
-  const here = specFor(spec, wired)
+  const here = specFor(spec, wired, p.root)
   spec = here.spec
   plan.spec = spec
 

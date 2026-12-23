@@ -7,12 +7,7 @@ import {
   type OutboxEntry,
   type OutboxStore,
 } from 'temenos'
-
-/** The raw-query methods the stores need; a Prisma client and a transaction handle both have them. */
-export interface RawExecutor {
-  $queryRawUnsafe<T = unknown>(query: string, ...values: unknown[]): Promise<T>
-  $executeRawUnsafe(query: string, ...values: unknown[]): Promise<number>
-}
+import type { RawSource } from './client'
 
 /** A table name goes into SQL text, so it must be a plain identifier. */
 export function quoteTable(name: string): string {
@@ -31,10 +26,10 @@ const json = (value: unknown): unknown => (typeof value === 'string' ? JSON.pars
  * The store `emit()` uses, on the table a Prisma model maps to (`@@map("outbox_events")`): plain SQL,
  * claims leased with `FOR UPDATE SKIP LOCKED`. The columns are the ones in the docs' `schema.prisma`.
  */
-export function outboxStore(db: RawExecutor, table: string): OutboxStore {
+export function outboxStore(on: RawSource, table: string): OutboxStore {
   const t = quoteTable(table)
   const tenants = tenantColumn(table, async (tx) => {
-    const rows = await ((tx as RawExecutor | undefined) ?? db).$queryRawUnsafe<unknown[]>(
+    const rows = await on(tx).$queryRawUnsafe<unknown[]>(
       `select 1 as found from information_schema.columns
        where table_name = $1 and column_name = 'tenant_id'
          and table_schema = any(current_schemas(false)) limit 1`,
@@ -45,7 +40,7 @@ export function outboxStore(db: RawExecutor, table: string): OutboxStore {
   return {
     async write(tx, entry) {
       if (entry.tenantId && (await tenants(tx, true))) {
-        await ((tx as RawExecutor | undefined) ?? db).$executeRawUnsafe(
+        await on(tx).$executeRawUnsafe(
           `insert into ${t} (id, name, payload, request_id, user_id, tenant_id)
            values ($1, $2, $3::text::jsonb, $4, $5, $6)`,
           entry.id,
@@ -57,7 +52,7 @@ export function outboxStore(db: RawExecutor, table: string): OutboxStore {
         )
         return
       }
-      await ((tx as RawExecutor | undefined) ?? db).$executeRawUnsafe(
+      await on(tx).$executeRawUnsafe(
         `insert into ${t} (id, name, payload, request_id, user_id)
          values ($1, $2, $3::text::jsonb, $4, $5)`,
         entry.id,
@@ -75,7 +70,7 @@ export function outboxStore(db: RawExecutor, table: string): OutboxStore {
         list.map((item) => `$${values.push(item)}`).join(', ')
       const nameList = placeholders(names)
       const idFilter = ids?.length ? ` and id in (${placeholders(ids)})` : ''
-      const rows = await db.$queryRawUnsafe<Record<string, unknown>[]>(
+      const rows = await on().$queryRawUnsafe<Record<string, unknown>[]>(
         `update ${t} set attempts = attempts + 1,
            locked_until = clock_timestamp() + make_interval(secs => $1::double precision)
          where id in (
@@ -105,13 +100,13 @@ export function outboxStore(db: RawExecutor, table: string): OutboxStore {
       )
     },
     async complete(id) {
-      await db.$executeRawUnsafe(
+      await on().$executeRawUnsafe(
         `update ${t} set delivered_at = now(), locked_until = null, last_error = null where id = $1`,
         id,
       )
     },
     async retry(id, { done, error, retryAt }) {
-      await db.$executeRawUnsafe(
+      await on().$executeRawUnsafe(
         `update ${t} set done = $2::text::jsonb, last_error = $3,
            next_attempt_at = $4::timestamptz, locked_until = null where id = $1`,
         id,
@@ -121,7 +116,7 @@ export function outboxStore(db: RawExecutor, table: string): OutboxStore {
       )
     },
     async fail(id, { done, error }) {
-      await db.$executeRawUnsafe(
+      await on().$executeRawUnsafe(
         `update ${t} set done = $2::text::jsonb, last_error = $3,
            failed_at = now(), locked_until = null where id = $1`,
         id,
@@ -132,7 +127,7 @@ export function outboxStore(db: RawExecutor, table: string): OutboxStore {
     deadLetters: {
       async list({ limit }) {
         const tenant = (await tenants()) ? ', tenant_id' : ''
-        const rows = await db.$queryRawUnsafe<Record<string, unknown>[]>(
+        const rows = await on().$queryRawUnsafe<Record<string, unknown>[]>(
           `select id, name, payload, request_id, user_id, attempts, done, last_error,
              (extract(epoch from failed_at) * 1000)::float8 as failed_ms${tenant}
            from ${t} where failed_at is not null order by failed_at desc, id limit $1`,
@@ -152,13 +147,13 @@ export function outboxStore(db: RawExecutor, table: string): OutboxStore {
         }))
       },
       async count() {
-        const rows = await db.$queryRawUnsafe<{ n: number }[]>(
+        const rows = await on().$queryRawUnsafe<{ n: number }[]>(
           `select count(*)::int as n from ${t} where failed_at is not null`,
         )
         return Number(rows[0]?.n ?? 0)
       },
       async retry(id) {
-        const changed = await db.$executeRawUnsafe(
+        const changed = await on().$executeRawUnsafe(
           `update ${t} set failed_at = null, attempts = 0, locked_until = null, next_attempt_at = now()
            where id = $1 and failed_at is not null`,
           id,
@@ -166,7 +161,7 @@ export function outboxStore(db: RawExecutor, table: string): OutboxStore {
         return changed > 0
       },
       async discard(id) {
-        const gone = await db.$executeRawUnsafe(
+        const gone = await on().$executeRawUnsafe(
           `delete from ${t} where id = $1 and failed_at is not null`,
           id,
         )
@@ -174,7 +169,7 @@ export function outboxStore(db: RawExecutor, table: string): OutboxStore {
       },
     },
     async prune({ olderThan, limit }) {
-      return db.$executeRawUnsafe(
+      return on().$executeRawUnsafe(
         `with old as (
            select id from ${t} where delivered_at < $1::timestamptz
            limit $2 for update skip locked
@@ -188,11 +183,11 @@ export function outboxStore(db: RawExecutor, table: string): OutboxStore {
 }
 
 /** The store `storage` uses, on the table a Prisma model maps to (`@@map("files")`). */
-export function filesStore(db: RawExecutor, table: string): FilesStore {
+export function filesStore(on: RawSource, table: string): FilesStore {
   const t = quoteTable(table)
   return {
     async record(file: FileRecord) {
-      await db.$executeRawUnsafe(
+      await on().$executeRawUnsafe(
         `insert into ${t} (key, size, content_type, private, pii, owner_type, owner_id)
          values ($1, $2, $3, $4, $5, $6, $7)
          on conflict (key) do nothing`,
@@ -207,16 +202,16 @@ export function filesStore(db: RawExecutor, table: string): FilesStore {
     },
     async confirm(keys) {
       if (keys.length === 0) return
-      await db.$executeRawUnsafe(
+      await on().$executeRawUnsafe(
         `update ${t} set confirmed_at = now() where key in (${keys.map((_, i) => `$${i + 1}`).join(', ')}) and confirmed_at is null`,
         ...keys,
       )
     },
     async remove(key) {
-      await db.$executeRawUnsafe(`delete from ${t} where key = $1`, key)
+      await on().$executeRawUnsafe(`delete from ${t} where key = $1`, key)
     },
     async pending({ olderThan, limit }) {
-      const rows = await db.$queryRawUnsafe<{ key: string }[]>(
+      const rows = await on().$queryRawUnsafe<{ key: string }[]>(
         `select key from ${t} where confirmed_at is null and created_at < $1::timestamptz
          order by created_at limit $2`,
         olderThan.toISOString(),
@@ -268,9 +263,8 @@ const auditRows = (entries: readonly AuditEntry[]) =>
 const AUDIT_BATCH = 500
 
 /** The store `audit` uses, on the table a Prisma model maps to (`@@map("audit_log")`). */
-export function auditStore(db: RawExecutor, table: string): AuditStore {
+export function auditStore(on: RawSource, table: string): AuditStore {
   const t = quoteTable(table)
-  const on = (tx: unknown) => (tx as RawExecutor | undefined) ?? db
   return {
     async write(tx, entries) {
       if (entries.length === 0) return

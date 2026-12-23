@@ -6,6 +6,7 @@ import { database, transaction } from 'temenos'
 import { times, watchQueries } from '../../../packages/temenos/test/helpers/query-watch'
 import { prisma } from '../src'
 import { reachable, type TestClient, URL } from './fixtures/library'
+import { connect } from './fixtures/library8'
 
 it.skipIf(!reachable)('reports what Prisma sends, in and out of transaction()', async () => {
   // a client of its own: connections opened before the plugin was made are not watched
@@ -31,5 +32,22 @@ it.skipIf(!reachable)('reports what Prisma sends, in and out of transaction()', 
   expect(seen.slow).toMatchObject([{ query: 'select pg_sleep(?)::text, ?' }])
   expect(seen.repeated).toHaveLength(1)
   expect(seen.repeated[0]).toMatchObject({ times: 6, query: expect.stringContaining('UPDATE') })
+  expect(JSON.stringify([seen.slow, seen.repeated])).not.toContain('ann@')
+})
+
+it.skipIf(!reachable)('reports what Prisma 8 sends through the pool', async () => {
+  const { pool, client, db } = connect(URL)
+  const books = () => db.orm.public.Book
+  const seen = await watchQueries(prisma(db, { pool }), async () => {
+    await times(6, (id) => books().where({ id }).all())
+    await transaction(() => times(5, () => books().all()))
+    await pool.query("select pg_sleep(0.15), 'ann@example.com'")
+  })
+  await client.close()
+  await pool.end().catch(() => {})
+  expect(seen.count).toBeGreaterThanOrEqual(12)
+  expect(seen.slow).toMatchObject([{ query: 'select pg_sleep(?), ?' }])
+  expect(seen.repeated).toHaveLength(1)
+  expect(seen.repeated[0]).toMatchObject({ times: 6 })
   expect(JSON.stringify([seen.slow, seen.repeated])).not.toContain('ann@')
 })

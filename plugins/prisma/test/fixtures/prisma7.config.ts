@@ -1,4 +1,4 @@
-import { defineConfig } from 'prisma/config'
+import { defineConfig } from 'prisma7/config'
 
 export default defineConfig({
   schema: './schema.prisma',

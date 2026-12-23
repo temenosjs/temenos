@@ -359,7 +359,7 @@ Thrown errors are **not** discovered by scanning code. Modules list them once.
 ## 11. Data
 
 Database plugin contract (`Database`): client, `transaction`, `ping`, error classifier, migrate.
-Providers: **Drizzle** (`@temenosjs/drizzle`; Postgres, with MySQL and SQLite/Turso via `/mysql`, `/sqlite`; any Drizzle Postgres client, so Neon, Supabase and PlanetScale's Postgres work), **Prisma** (`@temenosjs/prisma`), **Kysely** (`@temenosjs/kysely`), **TypeORM** (`@temenosjs/typeorm`, Postgres), **MikroORM** (`@temenosjs/mikro-orm`, Postgres), **Sequelize** (`@temenosjs/sequelize`, Postgres), **MongoDB** (`@temenosjs/mongodb`, contract only: no `resource()`, migrations or foreign-key errors), **Mongoose** (`@temenosjs/mongoose`, the same) and **DynamoDB** (`@temenosjs/dynamodb`; writes collected and sent at the end of `transaction()`, no rollback tests) (ADR-078, ADR-079, ADR-182, ADR-183). Features that need Postgres degrade with a plain message in `tmn doctor`.
+Providers: **Drizzle** (`@temenosjs/drizzle`; Postgres, with MySQL and SQLite/Turso via `/mysql`, `/sqlite`; any Drizzle Postgres client, so Neon, Supabase and PlanetScale's Postgres work), **Prisma** (`@temenosjs/prisma`, for Prisma 8 and 7; ADR-192), **Kysely** (`@temenosjs/kysely`), **TypeORM** (`@temenosjs/typeorm`, Postgres), **MikroORM** (`@temenosjs/mikro-orm`, Postgres), **Sequelize** (`@temenosjs/sequelize`, Postgres), **MongoDB** (`@temenosjs/mongodb`, contract only: no `resource()`, migrations or foreign-key errors), **Mongoose** (`@temenosjs/mongoose`, the same) and **DynamoDB** (`@temenosjs/dynamodb`; writes collected and sent at the end of `transaction()`, no rollback tests) (ADR-078, ADR-079, ADR-182, ADR-183). Features that need Postgres degrade with a plain message in `tmn doctor`.
 
 ```ts
 // src/database/db.ts
@@ -400,7 +400,7 @@ carries this provider's own credential). A session's `tenant` is the tenant the 
 the request works for it, and a request for another tenant is `403 TENANT_MISMATCH` (ADR-131). A provider serves its own routes
 (a login handler, `/api/auth/*`) through its plugin's `routes` field (§19), which runs at `.use()`
 time — a contract method could not, because a provider registers on the first request (ADR-036).
-Providers: **Better Auth** (`@temenosjs/better-auth`, mounts its handler at `/api/auth/*`; `dashboard: true` serves a page for managing users, ADR-162),
+Providers: **Better Auth** (`@temenosjs/better-auth`, mounts its handler at `/api/auth/*`; `dashboard: true` serves a page for managing users, ADR-162; `@temenosjs/better-auth/prisma` is its adapter for Prisma 8, ADR-192),
 **JWT** (`@temenosjs/jwt`), **OAuth sign-in** (`@temenosjs/oauth`: Google and GitHub, signed-cookie session, the app's `onLogin` makes the user), **API keys** (`@temenosjs/api-keys`: hashed keys looked up through the app's own `find`; `tmn add api-keys` writes the table; several prefixes, and a key's tenant, scopes and data reach the request through `currentApiKey()`). `Auth` is the one contract that takes several providers (ADR-131): the first that `claims` a request answers alone, the others are asked in the order they were added until one finds a session, so Better Auth for browsers and API keys for scripts live in one app. [VERIFY Better Auth's current Elysia integration.]
 
 - `user` is available and typed in every non-public handler (in public handlers it is `undefined` at run time, typed `undefined` in a public module and `never` on a route-level `public` (ADR-045);

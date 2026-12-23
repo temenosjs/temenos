@@ -42,6 +42,7 @@
       "@temenosjs/memcached": ["../plugins/memcached/src/index.ts"],
       "@temenosjs/api-keys": ["../plugins/api-keys/src/index.ts"],
       "@temenosjs/better-auth": ["../plugins/better-auth/src/index.ts"],
+      "@temenosjs/better-auth/prisma": ["../plugins/better-auth/src/prisma.ts"],
       "@temenosjs/oauth": ["../plugins/oauth/src/index.ts"],
       "@temenosjs/opentelemetry": ["../plugins/opentelemetry/src/index.ts"],
       "@temenosjs/server-timing": ["../plugins/server-timing/src/index.ts"],

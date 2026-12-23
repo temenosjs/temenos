@@ -1,11 +1,7 @@
-import { beforeEach, expect, it } from 'bun:test'
+import { expect, it } from 'bun:test'
 import { testApp } from 'temenos/testing'
-import { reachable, resetTables } from './fixtures/library'
-import { appOf, slow } from './readme'
-
-beforeEach(async () => {
-  if (reachable) await resetTables()
-})
+import { db, reachable } from './fixtures/tables8'
+import { appOf, longest, slow } from './readme'
 
 // #region test
 it.skipIf(!reachable)('lends a book once', async () => {
@@ -26,3 +22,8 @@ it.skipIf(!reachable)('lends a book once', async () => {
   await t.stop()
 })
 // #endregion test
+
+it.skipIf(!reachable)('runs SQL through the client', async () => {
+  await db.orm.public.Book.create({ title: 'A Tale of Two Cities, annotated', isbn: 'raw-1' })
+  expect(await longest(1)).toEqual([{ title: 'A Tale of Two Cities, annotated' }])
+})

@@ -2,15 +2,15 @@
 
 [Better Auth](/guides/auth#better-auth) works with Prisma and MongoDB as it does with Drizzle: sign-up,
 sign-in, sessions, roles, the [user dashboard](/guides/user-dashboard) and the
-[audit log](/guides/audit-log). `@temenosjs/better-auth` takes the Better Auth instance you build, and
-Better Auth has an adapter for each database.
+[audit log](/guides/audit-log). `@temenosjs/better-auth` takes the Better Auth instance you build, with
+the adapter of your database.
 
 `tmn add better-auth` sets it up for the database your app has:
 
 | Your database plugin | Better Auth's `database` | Where users are kept |
 |---|---|---|
 | `@temenosjs/drizzle` | `drizzleAdapter(db, ...)` | tables in `src/auth/schema.ts` |
-| `@temenosjs/prisma` | `prismaAdapter(db, ...)` | models in `prisma/schema.prisma` |
+| `@temenosjs/prisma` | `prismaAdapter(db)` | models in `prisma/schema.prisma` |
 | `@temenosjs/mongodb` | `mongodbAdapter(db)` | collections Better Auth makes itself |
 
 ## Prisma
@@ -24,7 +24,7 @@ bunx tmn add better-auth
 ```
 
 It installs the packages, writes `src/auth/auth.ts`, adds the models to `prisma/schema.prisma` and the
-settings to `src/config/env.ts`, and puts `betterAuth(auth)` in `src/app.ts` after `prisma(db)`.
+settings to `src/config/env.ts`, and puts `betterAuth(auth)` in `src/app.ts` after `prisma(db, { pool })`.
 
 **2. Set the secret** in `.env`:
 
@@ -34,19 +34,19 @@ echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" >> .env
 
 `BETTER_AUTH_URL` is the address people use. It is `http://localhost:3000` unless you set it.
 
-**3. Create the tables** and build the client again:
+**3. Create the tables:**
 
 ```bash
 bunx tmn db generate --name auth   # writes the migration: read it
 bunx tmn db migrate
-bunx prisma generate
 ```
 
 Now [try it](#try-it).
 
 ### What it wrote
 
-`src/auth/auth.ts` holds the Better Auth instance. Change it the way Better Auth's documentation describes:
+`src/auth/auth.ts` holds the Better Auth instance. Change it the way Better Auth's documentation describes. The adapter is
+ours: Better Auth's own works up to [Prisma 7](#prisma-7).
 
 ```ts include=snippets/better-auth-prisma/src/auth/auth.ts
 ```
@@ -70,7 +70,8 @@ declare module 'temenos' {
 ```
 
 To record what administrators do on the dashboard, add the
-[audit log table](/guides/audit-log#other-databases) and write `prisma(db, { audit: 'audit_log' })`.
+[audit log table](/guides/audit-log#other-databases) and write
+`prisma(db, { pool, audit: 'audit_log' })`.
 
 The models in `prisma/schema.prisma`:
 
@@ -92,7 +93,7 @@ model User {
   // ...
   banned     Boolean?  @default(false)
   banReason  String?   @map("ban_reason")
-  banExpires DateTime? @map("ban_expires") @db.Timestamptz()
+  banExpires DateTime? @map("ban_expires")
 }
 
 model Session {
@@ -105,7 +106,18 @@ For other plugins, let Better Auth's own command write the models your `auth.ts`
 file, and copy over what is missing. Then repeat step 3.
 
 ```bash
-bunx auth@latest generate --config src/auth/auth.ts --output auth-models.prisma
+bunx --bun auth@latest generate --config src/auth/auth.ts --output auth-models.prisma
+```
+
+### Prisma 7
+
+In an app on Prisma 7 `tmn add better-auth` writes what fits it: Better Auth's own adapter, and models for the
+older schema language. Run `bunx prisma generate` after step 3.
+
+```ts include=snippets/better-auth-prisma7/src/auth/auth.ts
+```
+
+```prisma include=snippets/better-auth-prisma7/schema.prisma#models
 ```
 
 ## MongoDB
@@ -189,12 +201,12 @@ import { transaction } from 'temenos'
 
 await transaction(async () => {
   const { user } = await auth.api.signUpEmail({ body: { name, email, password } })
-  await db.libraryCard.create({ data: { memberId: user.id } }) // if this fails, there is no user either
+  await db.orm.public.LibraryCard.create({ memberId: user.id }) // if this fails, there is no user either
 })
 ```
 
-With Prisma this needs `transaction()` to finish within Prisma's 5 seconds, like any other: see
-[Prisma](/guides/database#prisma).
+On Prisma 7 this must finish within Prisma's 5 seconds, like any other `transaction()`: see
+[Prisma 7](/guides/database#prisma-7).
 
 ## Common errors
 
@@ -202,7 +214,8 @@ With Prisma this needs `transaction()` to finish within Prisma's 5 seconds, like
 |---|---|---|
 | `better-auth needs drizzle` from `tmn add` | `temenos` is 1.14.0 or older: its command only knew Drizzle | Update `temenos` |
 | `better-auth needs a database` from `tmn add` | The app has none, or it uses Kysely | Add Drizzle, Prisma or MongoDB first |
-| Prisma: `Model user does not exist in the database`, or `Invalid db[model].create() invocation` naming a field | `schema.prisma` lacks it, or the client is older than the schema | Add it, then `tmn db migrate` and `bunx prisma generate` |
+| Prisma: `Better Auth stores "user" in a model User, which is not in your Prisma contract` | `schema.prisma` lacks the model, or the contract is older than the schema | Add it, then `tmn db generate` and `tmn db migrate` |
+| Prisma 7: `Model user does not exist in the database`, or `Invalid db[model].create() invocation` naming a field | `schema.prisma` lacks it, or the client is older than the schema | Add it, then `tmn db migrate` and `bunx prisma generate` |
 | MongoDB: `Transaction numbers are only allowed on a replica set member or mongos` | A single server without a replica set | Run `mongod --replSet rs0`, or use Atlas |
 | MongoDB: a sign-up stays after `transaction()` failed | The adapter has the `client` option, or `@temenosjs/mongodb` is 1.3.0 or older | Remove `client`, and update the plugin |
 | `Invalid origin` when signing in | `BETTER_AUTH_URL` is not the address in the browser | Set it to that address |

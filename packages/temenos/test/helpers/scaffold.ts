@@ -158,6 +158,7 @@ const PATHS = {
   '@temenosjs/razorpay': 'plugins/razorpay/src/index.ts',
   '@temenosjs/oauth': 'plugins/oauth/src/index.ts',
   '@temenosjs/better-auth': 'plugins/better-auth/src/index.ts',
+  '@temenosjs/better-auth/prisma': 'plugins/better-auth/src/prisma.ts',
   '@temenosjs/jwt': 'plugins/jwt/src/index.ts',
   '@temenosjs/pg-boss': 'plugins/pg-boss/src/index.ts',
   '@temenosjs/bullmq': 'plugins/bullmq/src/index.ts',

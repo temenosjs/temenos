@@ -72,7 +72,7 @@ bunx temenos new library-api --database postgres --auth jwt --queue none --mail 
 | AI kit (see `tmn ai`) | `--no-ai` skips it | installed |
 
 - `pg-boss` runs on Postgres only: with `--database mysql` or `sqlite` it is not offered, the queue defaults to `none` (jobs in memory), and asking for it is an error. Use `--queue bullmq` for durable jobs there. `tmn add drizzle --database mysql|sqlite` adds the same to an existing app, and `tmn gen resource`, `tmn db` and `tmn doctor` follow the database the app uses (`tmn doctor` explains what differs: queue, cron lock, SQLite write locking).
-- `tmn add prisma` (instead of `drizzle`) sets the app up for Prisma; `tmn db generate|migrate|studio` then run `prisma migrate`, and `tmn gen resource` and `tmn db seed` say they are Drizzle only.
+- `tmn add prisma` (instead of `drizzle`) sets the app up for Prisma 8; `tmn db generate|migrate|studio` then run [Prisma's commands](/guides/database#prisma) (those of Prisma 7 in an app that uses it), and `tmn gen resource` and `tmn db seed` say they are Drizzle only.
 - `tmn add mongodb` sets the app up for MongoDB; it has no schema or migrations, so `tmn db` and `tmn gen resource` say so.
 - `tmn add mongoose` does the same with Mongoose models.
 - `tmn add typeorm` sets the app up for TypeORM; `tmn db` names TypeORM's own commands for migrations.
