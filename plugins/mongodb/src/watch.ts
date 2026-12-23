@@ -107,13 +107,19 @@ function watchCursor(proto: Loose): void {
   const original = proto._initialize as Method | undefined
   if (typeof original !== 'function' || Object.hasOwn(proto, WATCHED)) return
   proto[WATCHED] = true
-  proto._initialize = async function (this: object, ...args: unknown[]) {
+  proto._initialize = function (this: object, ...args: unknown[]) {
     const statement = asked.get(this)
-    const ended = statement === undefined ? undefined : queryStarted(statement)
-    try {
-      return await original.apply(this, args)
-    } finally {
-      ended?.()
+    if (statement === undefined) return original.apply(this, args)
+    const ended = queryStarted(statement)
+    const done = args.at(-1)
+    if (typeof done === 'function') {
+      // driver 6.0 answers through a callback
+      const answered = (...answer: unknown[]) => {
+        ended()
+        return done(...answer)
+      }
+      return original.apply(this, [...args.slice(0, -1), answered])
     }
+    return (original.apply(this, args) as Promise<unknown>).finally(ended)
   }
 }
