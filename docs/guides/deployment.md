@@ -65,7 +65,7 @@ bun run tmn routes            # who can call what
 
 ## Docker
 
-`tmn new` writes a `Dockerfile` and a `.dockerignore`. The image bundles the app with `tmn build`, installs only the production dependencies, sets `NODE_ENV=production` and runs as the unprivileged `bun` user on `oven/bun:1.5-slim`.
+`tmn new` writes a `Dockerfile` and a `.dockerignore`. The image bundles the app with `tmn build`, installs only the production dependencies, sets `NODE_ENV=production` and runs as the unprivileged `bun` user on `oven/bun:1.5.0-slim`.
 
 ```bash
 bun install                                       # writes bun.lock: the image installs from it, so commit it
@@ -75,6 +75,8 @@ docker run -d --env-file .env -p 3000:3000 library-api
 docker stop --time 35 <container>                 # SIGTERM; longer than the 30 s shutdown
 ```
 
+- **What the image holds.** `.dockerignore` keeps out of the build, at any depth: `.env` files, `.npmrc`, keys and certificates (`*.pem`, `*.key`, `*.p12`, `*.pfx`, `id_rsa*`), cloud sign-ins (`.aws`, `*credentials*.json`, `service-account*.json`), Terraform state, database files (`*.db`, `*.sqlite*`, `dump.rdb`), `.git` and the whole `infra/` folder. A file the app reads at run time that one of these lines leaves out, such as a public CA certificate, needs a `!path/to/file` line at the end of `.dockerignore`.
+- **A private registry.** Do not copy `.npmrc` into the image: a token in it stays in a layer. The `Dockerfile` reads it as a build secret, which no layer keeps: `docker build --secret id=npmrc,src=$HOME/.npmrc -t library-api .`
 - **Environment.** Nothing from `.env` is copied into the image (`.dockerignore` keeps it out). Pass variables at run time with `--env-file` or `-e`, or from the platform's secret store. Inside a container `localhost` is the container itself, so point `DATABASE_URL` and `REDIS_URL` at the database's real host.
 - **Health.** The image's `HEALTHCHECK` calls `/health` every 30 seconds. Platforms that ignore it (Kubernetes, most hosted runners) should probe `/health` and `/ready` themselves, as in the table above; the [Kubernetes files](/guides/kubernetes) do.
 - **Shutdown.** `bun` is the container's first process, so `docker stop` sends `SIGTERM` straight to the app. Docker's own wait is 10 seconds; pass `--time 35` (Compose: `stop_grace_period: 35s`) so the 30 second graceful shutdown can finish.
@@ -86,7 +88,7 @@ The file is yours to change: another base image, `tmn build --binary` on a `dist
 
 ## Kubernetes
 
-`tmn gen infra --target k8s` writes the manifests (probes, autoscaler, disruption budget, migration Job, Ingress, NetworkPolicies) and a `deploy.sh` that migrates before it rolls out; `--target helm` writes the same as a Helm chart. See [Deploy to Kubernetes](/guides/kubernetes).
+`tmn gen infra --target k8s` writes the manifests (probes, autoscaler, disruption budget, migration Job, Ingress, NetworkPolicies for incoming and outgoing traffic) and a `deploy.sh` that migrates before it rolls out; `--target helm` writes the same as a Helm chart. See [Deploy to Kubernetes](/guides/kubernetes).
 
 ## Other platforms
 

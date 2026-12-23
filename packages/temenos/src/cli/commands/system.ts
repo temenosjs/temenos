@@ -5,7 +5,7 @@ import { createServer } from 'node:net'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { isServiceName, urlVariable } from '../../services/names'
 import type { Workspace } from '../../workspace'
-import { findWorkspaceFile, WORKSPACE_FILE } from '../../workspace/load'
+import { WORKSPACE_FILE } from '../../workspace/load'
 import { loadProjectConfig } from '../config'
 import {
   type ContractEntry,
@@ -24,7 +24,12 @@ import { CliError } from '../errors'
 import { PACKAGE_RANGE } from '../range'
 import type { CommandContext } from '../runner'
 import { checkLines, err, out, spawnStep, steps, success } from '../ui'
-import { addWorkspaceService, type FoundWorkspace, requireWorkspace } from '../workspace'
+import {
+  addWorkspaceService,
+  type FoundWorkspace,
+  findWorkspaceFile,
+  requireWorkspace,
+} from '../workspace'
 import { addedAfter, generateFiles, resolveAnswers } from './new'
 
 const usage = (message: string) => new CliError('USAGE', message, 2)
@@ -153,7 +158,11 @@ ${brokerEnv}`,
       path: 'compose.yml',
       content: devCompose(broker),
     },
-    { path: '.gitignore', content: 'node_modules\ndist\n.env\n.env.local\n*.db\n' },
+    {
+      path: '.gitignore',
+      content:
+        'node_modules\ndist\n.env\n.env.*\n!.env.example\n!.env.test\ninfra/**/.env*\n!infra/**/.env.example\ninfra/*/secrets/*\n!infra/*/secrets/*.env.example\ndump.rdb\n*.db\n',
+    },
     {
       path: 'AGENTS.md',
       content: `# ${name}: a system of Temenos JS services
@@ -870,6 +879,7 @@ async function readForInfra(
   name: string,
   service: { path: string; port: number },
   notes: string[],
+  siblings: readonly string[] = [],
 ) {
   const { readInfraService } = await import('../infra')
   const { describeEnv } = await import('../describe-env')
@@ -890,7 +900,11 @@ async function readForInfra(
     notes.push(
       `${name}: could not load the app to read its env schema (run 'bun install'); used ${join(service.path, '.env.example')}.`,
     )
-  const read = await readInfraService(root, name, service, declared)
+  const read = await readInfraService(root, name, service, declared, siblings)
+  if (read.guessed?.length)
+    notes.push(
+      `${name}: ${read.guessed.join(', ')} ${read.guessed.length > 1 ? 'are' : 'is'} kept as a secret, because an address can carry a password. A value such as https://... for it in .env.example says it is a plain address.`,
+    )
   if (read.migrates) {
     const dir = join(root, service.path)
     const config = await loadProjectConfig(dir)
@@ -944,7 +958,15 @@ export async function genInfra(ctx: CommandContext) {
       )
     services = []
     for (const [name, service] of entries)
-      services.push(await readForInfra(root, name, service, notes))
+      services.push(
+        await readForInfra(
+          root,
+          name,
+          service,
+          notes,
+          entries.map(([n]) => n),
+        ),
+      )
     const system = {
       name: found.workspace.name,
       kind: 'system',
@@ -954,7 +976,7 @@ export async function genInfra(ctx: CommandContext) {
       chosen === 'compose'
         ? composeFiles(found.workspace, services)
         : [
-            ...imageFiles(),
+            ...imageFiles(services.map((s) => s.path)),
             ...(chosen === 'helm'
               ? helmFiles(system, services)
               : kubernetesFiles(system, services)),

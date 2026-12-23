@@ -78,8 +78,9 @@ service. Say so before splitting.
   is 1 while a service waits for its database).
 - Build: `tmn build --all` (or `--binary`).
 - Compose: `tmn gen infra --target compose` writes `infra/compose.yml` (each service, its
-  migration job, Postgres with a database per service, the broker), `infra/service.Dockerfile`
-  and `infra/.env.example`. Then `cp infra/.env.example infra/.env`, fill it in, and
+  migration job, Postgres with a role and a database per service, the broker and Redis behind a
+  password), `infra/service.Dockerfile` and `infra/.env.example` (`SERVICE_SECRET`, one
+  `<SERVICE>_DB_PASSWORD` per service, `REDIS_PASSWORD`, `NATS_PASSWORD`: all required). Then `cp infra/.env.example infra/.env`, fill it in, and
   `docker compose -f infra/compose.yml --env-file infra/.env up --build`.
 - Kubernetes: `tmn gen infra --target k8s` writes `infra/k8s/base/` (regenerated: per service a
   Deployment with `/health`/`/ready` probes, Service, autoscaler, disruption budget, migration Job;
@@ -87,8 +88,10 @@ service. Say so before splitting.
   every change there), `infra/k8s/secrets/*.env.example` and `build.sh`/`deploy.sh`. Each service
   has its own Secret (its database) and reads `<system>-shared` (`SERVICE_SECRET`, broker). Deploy
   with `infra/k8s/build.sh <registry> <tag> --push` then `infra/k8s/deploy.sh <registry> <tag>`.
-  NetworkPolicies are a component that new overlays turn on (only the gateway is reachable from
-  outside the system; Prometheus from the `monitoring` namespace). With the Prometheus operator,
+  NetworkPolicies are components that new overlays turn on: `network-policies` (only the gateway
+  is reachable from outside the system; Prometheus from the `monitoring` namespace) and
+  `network-isolation` (default deny; a service reaches DNS, the other services, its stores by
+  port and public addresses; a store on an unusual port is a patch of `<service>-egress`). With the Prometheus operator,
   add `../components/prometheus-operator` (ServiceMonitor + the shipped alerts; `METRICS_TOKEN` in
   `<system>-shared`).
 - Helm: `tmn gen infra --target helm` writes the same as a chart, `infra/helm/<system>/`
