@@ -34,8 +34,19 @@ export interface OpenTelemetryOptions {
   endpoint?: string
   /** Extra headers for the collector (an API key). Default: `OTEL_EXPORTER_OTLP_HEADERS` (`key=value,key=value`). */
   headers?: Record<string, string>
-  /** Share of requests to trace, 0 to 1. A request that continues a caller's trace follows the caller's decision. Default 1. */
+  /**
+   * Share of requests to trace, 0 to 1. A request that continues the trace of another service of
+   * the system follows that service's decision. Default 1.
+   */
   sampleRate?: number
+  /**
+   * Continue the trace of any caller that sends `traceparent`, not only of the system's own
+   * services (calls with a service token). Turn it on only when everything that can reach the app
+   * is yours (a gateway or a mesh that starts the traces): a caller then chooses the trace id and
+   * whether the request is sampled, and its `tracestate` is passed on. Default `false`: a request
+   * from outside starts a new trace.
+   */
+  trustIncomingTrace?: boolean
   /**
    * Your own span exporter instead of OTLP, for example to print spans or to test. Spans are then
    * exported at once instead of in batches.
@@ -70,7 +81,7 @@ const logProviders = new WeakMap<object, LoggerProvider>()
  * Grafana Tempo, Honeycomb, Datadog's agent and any other OTLP endpoint).
  *
  * What is traced, with nothing to write in your code: every request (a server span named after the
- * route, continuing the caller's trace from `traceparent`), every outgoing `http` call (a client
+ * route, continuing the trace of a calling service of the system), every outgoing `http` call (a client
  * span, with `traceparent` sent on so the next service joins the trace), every `transaction()`
  * and every job run. Log lines inside a trace carry `traceId` and `spanId`. A job starts a trace of
  * its own: the trace is not carried through the queue. With `logs: true` the log lines are sent to
@@ -160,7 +171,14 @@ export function opentelemetry(options: OpenTelemetryOptions = {}) {
         logProviders.set(app, logProvider)
         onLog(logSink(logProvider.getLogger('@temenosjs/opentelemetry')))
       }
-      provide(Tracing, tracingProvider(provider.getTracer('@temenosjs/opentelemetry'), storage))
+      provide(
+        Tracing,
+        tracingProvider(
+          provider.getTracer('@temenosjs/opentelemetry'),
+          storage,
+          options.trustIncomingTrace === true,
+        ),
+      )
     },
     // spans still waiting in the batch are sent before the app exits
     onStop: async ({ app }) => {

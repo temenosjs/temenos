@@ -1,6 +1,7 @@
 import { t as elysiaT } from 'elysia'
 import { TypeCompiler } from 'elysia/type-system'
 import { dropFillerDefaults } from '../elysia/schema-defaults'
+import './format-limits'
 
 // before any schema is made: Elysia's string-coercing types lose their filler defaults (ADR-141)
 dropFillerDefaults()

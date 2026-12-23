@@ -52,6 +52,7 @@ import {
   routes,
   t,
 } from 'temenos'
+import { Email } from 'temenos/schemas'
 
 // stands in for your fines table
 export const fines = new Map([[7, { amount: 25_000, paid: false }]])
@@ -75,7 +76,7 @@ export const finePaymentRoutes = routes('/fines', { tag: 'Fines', public: true }
   },
   {
     params: t.Object({ id: t.Numeric() }),
-    body: t.Object({ email: t.String({ format: 'email' }) }),
+    body: t.Object({ email: Email() }),
     response: t.Object({ url: t.String() }),
   },
 )

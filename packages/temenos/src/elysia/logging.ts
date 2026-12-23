@@ -27,7 +27,7 @@ function pathOf(url: string): string {
  * Positions of the hidden parameters of a route (`/reset/:token` → `[2]`), or `null` when it has none.
  * Worked out once per route: most routes have none and log the path as it is.
  */
-function hiddenPositions(route: string, isHidden: (name: string) => boolean): number[] | null {
+export function hiddenPositions(route: string, isHidden: (name: string) => boolean): number[] | null {
   if (!route.includes(':')) return null
   const positions: number[] = []
   route.split('/').forEach((part, i) => {
@@ -40,7 +40,7 @@ function hiddenPositions(route: string, isHidden: (name: string) => boolean): nu
  * The path with the value of every hidden route parameter replaced: `/reset/abc123` on the route
  * `/reset/:token` is logged as `/reset/[REDACTED]`. The route pattern is logged next to it anyway.
  */
-function hideParams(path: string, positions: number[] | null): string {
+export function hideParams(path: string, positions: number[] | null): string {
   if (!positions) return path
   const parts = path.split('/')
   for (const i of positions) if (parts[i] !== undefined) parts[i] = '[REDACTED]'

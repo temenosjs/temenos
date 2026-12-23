@@ -837,8 +837,16 @@ export interface TracingProvider {
   /**
    * Starts the span of a request: a child of the trace in `headers` (`traceparent`) when there is
    * one, a new trace otherwise. It becomes the current span for the rest of the request.
+   *
+   * `headers` holds the request's headers only when the caller is another service of the system
+   * (a valid service token). For any other caller it is empty, so a visitor cannot choose the
+   * trace id or the sampling decision, and the request's headers are in `unverifiedHeaders`: read
+   * those only when the app was told that everything in front of it is trusted.
    */
-  startRequest(name: string, options: SpanOptions & { headers: Headers }): TraceSpan
+  startRequest(
+    name: string,
+    options: SpanOptions & { headers: Headers; unverifiedHeaders?: Headers },
+  ): TraceSpan
   /**
    * Runs `fn` inside a new span that is the current one while it runs. The span ends when `fn`
    * finishes; a throw is recorded and rethrown.

@@ -30,7 +30,14 @@ describe('@temenosjs/opentelemetry', () => {
   it('a request is a server span in the caller trace, named after the route, with status and resource', async () => {
     const exporter = new InMemorySpanExporter()
     const app = createApp(quiet)
-      .use(opentelemetry({ exporter, serviceName: 'library-api', serviceVersion: '1.2.3' }))
+      .use(
+        opentelemetry({
+          exporter,
+          serviceName: 'library-api',
+          serviceVersion: '1.2.3',
+          trustIncomingTrace: true,
+        }),
+      )
       .use(routes('/loans', { public: true }).get('/:id', ({ params }) => ({ id: params.id })))
     await get(app, '/loans/1')
     await Bun.sleep(10) // the warm-up request's span ends just after its response

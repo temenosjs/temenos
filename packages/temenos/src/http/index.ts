@@ -61,7 +61,7 @@ export interface HttpResponse {
   readonly status: number
   readonly ok: boolean
   readonly headers: Headers
-  /** The address without its query string. */
+  /** The address the answer came from, without its query string: after a redirect, the last one. */
   readonly url: string
   json<T = unknown>(): T
   text(): string
@@ -72,6 +72,21 @@ type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 const IDEMPOTENT = new Set(['GET', 'HEAD', 'PUT', 'DELETE', 'OPTIONS'])
 const RETRY_STATUS = new Set([408, 429, 502, 503, 504])
 const BODY_LIMIT_IN_ERROR = 4096
+
+/** Answers that send the call to another address. */
+const REDIRECTS = new Set([301, 302, 303, 307, 308])
+const MAX_REDIRECTS = 5
+/**
+ * The headers that still go along when a redirect leads to another origin: they describe the
+ * call, they do not authorise it. Everything else the caller set (`authorization`, `cookie`,
+ * `x-api-key`, any header of its own) was meant for the address it called.
+ */
+const KEPT_ACROSS_ORIGINS = new Set(['accept', 'accept-language', 'user-agent'])
+
+/** A redirect that is not followed. Not retried: the next try would be redirected again. */
+class RedirectRefused extends Error {
+  override name = 'RedirectRefused'
+}
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -127,6 +142,9 @@ export async function send(
   if (options.json !== undefined && options.body !== undefined) {
     throw new TemenosConfigError('http: pass json or body, not both.')
   }
+  // A caller with a fetcher of its own (a call to a service of the system) decides about
+  // redirects itself; the plain client follows them here, hop by hop, so each one is checked.
+  const followRedirects = fetcher === globalThis.fetch
   const target = address(base, url, options.query)
   const shown = `${target.origin}${target.pathname}`
   const timeout = toMilliseconds(options.timeout ?? '10s', 'http timeout')
@@ -154,6 +172,8 @@ export async function send(
     let wait = 0
     let response: Response | undefined
     let bytes = new Uint8Array()
+    /** Where the answer came from: the address called, or the last one a redirect led to. */
+    let final = shown
     const left = deadline === undefined ? Number.POSITIVE_INFINITY : deadline - Date.now()
     if (left <= 0) {
       // the request this call is for has run out of time: nobody waits for the answer
@@ -182,13 +202,73 @@ export async function send(
           injectTrace(sent)
           if (budgetHeader && Number.isFinite(left))
             sent.set(budgetHeader, String(Math.floor(left)))
-          const answer = await fetcher(target, {
+          const signal = AbortSignal.timeout(limit)
+          let answer = await fetcher(target, {
             method,
             headers: sent,
             ...(body !== undefined && { body }),
-            signal: AbortSignal.timeout(limit),
-            redirect: 'follow',
+            signal,
+            redirect: 'manual',
           })
+          if (followRedirects) {
+            let from = target
+            let verb = method
+            let payload = body
+            let crossed = false
+            for (let hop = 0; REDIRECTS.has(answer.status); hop++) {
+              const location = answer.headers.get('location')
+              if (!location) break
+              let next: URL
+              try {
+                next = new URL(location, from)
+              } catch {
+                break
+              }
+              if (next.protocol !== 'http:' && next.protocol !== 'https:') break
+              if (hop >= MAX_REDIRECTS) {
+                throw new RedirectRefused(
+                  `http: ${method} ${shown} was redirected more than ${MAX_REDIRECTS} times.`,
+                )
+              }
+              // 303 always, and 301/302 after a POST, continue as a GET without the body
+              if (
+                answer.status === 303 ||
+                (answer.status !== 307 && answer.status !== 308 && verb === 'POST')
+              ) {
+                verb = 'GET'
+                payload = undefined
+                for (const name of ['content-type', 'content-length', 'content-encoding'])
+                  sent.delete(name)
+              }
+              if (next.origin !== from.origin) crossed = true
+              if (crossed) {
+                // another origin gets nothing the caller meant for the first one: no credentials
+                // in headers, no trace, and never the body
+                if (payload !== undefined) {
+                  throw new RedirectRefused(
+                    `http: ${method} ${shown} was redirected to another origin (${next.origin}), and the body is not sent there. Call that address directly if it is the right one.`,
+                  )
+                }
+                for (const name of [...sent.keys()]) {
+                  if (!KEPT_ACROSS_ORIGINS.has(name.toLowerCase())) sent.delete(name)
+                }
+              } else if (payload instanceof ReadableStream) {
+                throw new RedirectRefused(
+                  `http: ${method} ${shown} was redirected, and a streamed body cannot be sent a second time. Call ${next.origin}${next.pathname} directly.`,
+                )
+              }
+              await answer.body?.cancel().catch(() => undefined)
+              from = next
+              answer = await fetcher(next, {
+                method: verb,
+                headers: sent,
+                ...(payload !== undefined && { body: payload }),
+                signal,
+                redirect: 'manual',
+              })
+            }
+            final = `${from.origin}${from.pathname}`
+          }
           bytes = new Uint8Array(await answer.arrayBuffer())
           span.setAttribute('http.response.status_code', answer.status)
           if (answer.status >= 400) span.recordError(new Error(`HTTP ${answer.status}`))
@@ -196,6 +276,7 @@ export async function send(
         },
       )
     } catch (cause) {
+      if (cause instanceof RedirectRefused) retryable = false
       const timedOut =
         cause instanceof Error && (cause.name === 'TimeoutError' || cause.name === 'AbortError')
       response = undefined
@@ -213,7 +294,7 @@ export async function send(
           status: answer.status,
           ok: answer.ok,
           headers: answer.headers,
-          url: shown,
+          url: final,
           bytes: () => bytes,
           text: () => new TextDecoder().decode(bytes),
           json: <T>() => JSON.parse(new TextDecoder().decode(bytes)) as T,
