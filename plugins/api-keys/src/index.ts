@@ -13,7 +13,10 @@ import {
 export interface ApiKeyRecord<Data = unknown> {
   /** Who the key acts as. At least `id`; a `role` is what `role` routes check. */
   user: AuthUser
-  /** After this the key is refused, even if the lookup still finds it. */
+  /**
+   * After this the key is refused, even if the lookup still finds it. A value that cannot be read
+   * as a date (an empty string, a column in another format) counts as expired.
+   */
   expiresAt?: Date | number | null
   /** The key's own id (for audit logs and "last used"), when you keep one. */
   id?: string | null
@@ -83,15 +86,25 @@ export function generateApiKey(prefix = 'tmn'): GeneratedKey {
   return { key, hash: hashApiKey(key) }
 }
 
-/** The key a request carries: `Authorization: Bearer <key>` or `X-API-Key: <key>`. */
-const keyOf = (request: Request): { key: string; header: boolean } | undefined => {
+/** The bearer token of a request, which may or may not be a key. */
+const bearerOf = (request: Request): string | undefined => {
   const header = request.headers.get('authorization')
-  if (header) {
-    const [scheme, value] = header.split(' ')
-    if (scheme?.toLowerCase() === 'bearer' && value) return { key: value, header: false }
-  }
-  const key = request.headers.get('x-api-key')
-  return key ? { key, header: true } : undefined
+  if (!header) return undefined
+  const [scheme, value] = header.split(' ')
+  return scheme?.toLowerCase() === 'bearer' && value ? value : undefined
+}
+
+/** Whether `expiresAt` leaves the key usable now. A value that is not a readable date does not. */
+const usable = (expiresAt: unknown): boolean => {
+  if (expiresAt == null) return true
+  const until =
+    expiresAt instanceof Date
+      ? expiresAt.getTime()
+      : typeof expiresAt === 'number' || typeof expiresAt === 'string'
+        ? new Date(expiresAt).getTime()
+        : Number.NaN
+  // NaN compares false: an unreadable date is an expired key
+  return until > Date.now()
 }
 
 const PREFIX = /^[A-Za-z0-9]+(?:[_-][A-Za-z0-9]+)*$/
@@ -139,7 +152,8 @@ export function requireScope(...scopes: string[]): RouteGuard {
  *
  * It works alongside another Auth provider (`@temenosjs/better-auth`, `@temenosjs/oauth`,
  * `@temenosjs/jwt`): a request with a key of one of its prefixes, or any `X-API-Key`, is answered
- * by this plugin alone; every other request goes to the next provider (ADR-131).
+ * by this plugin alone, whatever other credential comes with it; every other request goes to the
+ * next provider (ADR-131). A bearer key is read before `X-API-Key`.
  *
  * The record's `tenant`, `scopes` and `data` come through to the request: `currentApiKey()` in a
  * handler, `apiKeyOf(user)` in a guard, `requireScope()` as a guard.
@@ -164,6 +178,18 @@ export function apiKeys<Data = unknown>(options: ApiKeysOptions<Data>) {
   // the longest first, so `sk_test_…` matches `sk_test` rather than `sk`
   const prefixes = list.sort((a, b) => b.length - a.length)
   const matched = (key: string) => prefixes.find((p) => key.startsWith(`${p}_`))
+  /**
+   * The key a request carries: a bearer token with one of the prefixes, else the `X-API-Key`
+   * header. One of them, never both: a bearer token that is no key of ours belongs to another
+   * provider, and is not read once `X-API-Key` is there.
+   */
+  const keyOf = (request: Request): { key: string; prefix: string | undefined } | undefined => {
+    const bearer = bearerOf(request)
+    const prefix = bearer === undefined ? undefined : matched(bearer)
+    if (bearer !== undefined && prefix !== undefined) return { key: bearer, prefix }
+    const header = request.headers.get('x-api-key')
+    return header ? { key: header, prefix: matched(header) } : undefined
+  }
   return definePlugin({
     name: 'api-keys',
     temenos: '^1',
@@ -172,13 +198,12 @@ export function apiKeys<Data = unknown>(options: ApiKeysOptions<Data>) {
       provide(Auth, {
         // a key of ours, or anything in X-API-Key: this plugin answers, even when it is refused
         claims(request) {
-          const found = keyOf(request)
-          return found !== undefined && (found.header || matched(found.key) !== undefined)
+          return keyOf(request) !== undefined
         },
         async getSession(request) {
           const found = keyOf(request)
           if (!found || found.key.length > 200) return null
-          const prefix = matched(found.key)
+          const prefix = found.prefix
           if (prefix === undefined) return null
           let record: ApiKeyRecord<Data> | null | undefined
           try {
@@ -188,8 +213,7 @@ export function apiKeys<Data = unknown>(options: ApiKeysOptions<Data>) {
           }
           // a record with no user id logs nobody in (it would be a user every check reads as `''`)
           if (!record || typeof record.user?.id !== 'string' || record.user.id === '') return null
-          if (record.expiresAt != null && new Date(record.expiresAt).getTime() <= Date.now())
-            return null
+          if (!usable(record.expiresAt)) return null
           const info: ApiKey<Data> = {
             prefix,
             id: record.id ?? null,

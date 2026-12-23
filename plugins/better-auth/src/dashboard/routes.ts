@@ -7,6 +7,7 @@ import {
   requireOperator,
   requireOwnPage,
   requirePermission,
+  requireRank,
   visit,
 } from './access'
 import { asset, page } from './assets'
@@ -52,12 +53,16 @@ export function dashboardRoutes({ auth, authPrefix, options, logger }: Dashboard
   const hide = { detail: { hide: true } }
   const id = t.Object({ id: t.String() })
 
-  /** The checked visitor, or a `401`/`403`. */
-  const enter = async (request: Request, permission?: keyof Permissions) => {
+  /**
+   * The checked visitor, or a `401`/`403`. `changes` names the user a route is about to change:
+   * every such route gives it, so the rank rule (`requireRank`) holds for all of them.
+   */
+  const enter = async (request: Request, permission?: keyof Permissions, changes?: string) => {
     requireOwnPage(request)
     const context = await contextOf(auth)
     const operator = requireOperator(await visit(auth, context, options, request.headers))
     if (permission) requirePermission(operator, permission)
+    if (changes !== undefined) await requireRank(auth, context, operator, changes)
     return { context, operator, headers: request.headers }
   }
 
@@ -217,7 +222,7 @@ export function dashboardRoutes({ auth, authPrefix, options, logger }: Dashboard
     .patch(
       '/api/users/:id',
       async ({ request, params, body }) => {
-        const { context, operator, headers } = await enter(request)
+        const { context, operator, headers } = await enter(request, undefined, params.id)
         await recordChange(
           context,
           { action: 'user.updated', operatorId: operator.id, userId: params.id },
@@ -231,7 +236,7 @@ export function dashboardRoutes({ auth, authPrefix, options, logger }: Dashboard
     .delete(
       '/api/users/:id',
       async ({ request, params }) => {
-        const { context, operator, headers } = await enter(request, 'delete')
+        const { context, operator, headers } = await enter(request, 'delete', params.id)
         await recordChange(
           context,
           { action: 'user.deleted', operatorId: operator.id, userId: params.id },
@@ -270,7 +275,8 @@ export function dashboardRoutes({ auth, authPrefix, options, logger }: Dashboard
       '/api/users/:id/app/:label',
       async ({ request, params }) => {
         const { context } = await enter(request)
-        const load = userData(await store.findUser(context, params.id))[params.label]
+        const loaders = userData(await store.findUser(context, params.id))
+        const load = Object.hasOwn(loaders, params.label) ? loaders[params.label] : undefined
         if (!load) throw new NotFoundException('There is no such data')
         return answer({ rows: (await load()).slice(0, 100) })
       },
@@ -283,12 +289,13 @@ export function dashboardRoutes({ auth, authPrefix, options, logger }: Dashboard
         const { context, operator } = await enter(
           request,
           kind === 'sessions' ? 'revoke' : 'update',
+          userId,
         )
         const meta: Record<string, unknown> = {}
         await recordChange(
           context,
           {
-            action: REMOVED[kind] ?? 'user.data_removed',
+            action: (Object.hasOwn(REMOVED, kind) ? REMOVED[kind] : undefined) ?? 'user.data_removed',
             operatorId: operator.id,
             userId,
             meta,
@@ -311,10 +318,10 @@ export function dashboardRoutes({ auth, authPrefix, options, logger }: Dashboard
     .post(
       '/api/users/:id/actions/:action',
       async ({ request, params, body }) => {
-        const known = ACTIONS[params.action]
+        const known = Object.hasOwn(ACTIONS, params.action) ? ACTIONS[params.action] : undefined
         if (!known) throw new NotFoundException('There is no such action')
         const [permission, action] = known
-        const { context, operator, headers } = await enter(request, permission)
+        const { context, operator, headers } = await enter(request, permission, params.id)
         const userId = params.id
         const input = (body ?? {}) as {
           roles?: string[]

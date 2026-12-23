@@ -207,6 +207,36 @@ const VERIFIED_FOR_MS = 30_000
 /** Tokens remembered at most; past this the oldest is forgotten. */
 const MAX_VERIFIED = 10_000
 
+/** A verified token's claims, and whether any of them holds an object or a list. */
+interface Verified {
+  payload: Claims
+  nested: boolean
+  until: number
+}
+
+const isNested = (payload: Claims): boolean =>
+  Object.values(payload).some((value) => value !== null && typeof value === 'object')
+
+/** A copy of a claim value all the way down. Claims are JSON: objects, lists and plain values. */
+function copyOf<Value>(value: Value): Value {
+  if (value === null || typeof value !== 'object') return value
+  if (Array.isArray(value)) return value.map(copyOf) as Value
+  const out: Record<string, unknown> = {}
+  for (const name of Object.keys(value)) {
+    const copy = copyOf((value as Record<string, unknown>)[name])
+    // defined, not assigned: a claim named `__proto__` stays a plain value
+    if (name === '__proto__')
+      Object.defineProperty(out, name, {
+        value: copy,
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      })
+    else out[name] = copy
+  }
+  return out as Value
+}
+
 /**
  * Tokens that verified, with when to stop trusting them: the token's own `exp`, or 30 seconds after
  * it was verified, whichever comes first. Only a token that passed every check is kept, so a forged
@@ -215,19 +245,22 @@ const MAX_VERIFIED = 10_000
  * was before.
  */
 function verifiedTokens() {
-  const verified = new Map<string, { payload: Claims; until: number }>()
+  const verified = new Map<string, Verified>()
   return {
-    get(token: string): Claims | undefined {
+    get(token: string): Verified | undefined {
       const found = verified.get(token)
       if (!found) return undefined
-      if (Date.now() < found.until) return found.payload
+      if (Date.now() < found.until) return found
       verified.delete(token)
       return undefined
     },
-    set(token: string, payload: Claims): void {
+    set(token: string, entry: Verified): void {
+      const { payload } = entry
       const now = Date.now()
       const until = Math.min(now + VERIFIED_FOR_MS, (payload.exp as number) * 1000)
+      // also refuses an `exp` that is not a number of seconds: NaN compares false
       if (!(until > now)) return
+      entry.until = until
       if (verified.size >= MAX_VERIFIED) {
         // the oldest come first, and nearly all are kept for the same time: stop at the first one that is
         // still good, or every new login would walk the whole list
@@ -237,7 +270,7 @@ function verifiedTokens() {
         }
         if (verified.size >= MAX_VERIFIED) verified.delete(verified.keys().next().value as string)
       }
-      verified.set(token, { payload, until })
+      verified.set(token, entry)
     },
   }
 }
@@ -281,13 +314,17 @@ export function jwt(options: JwtOptions) {
             ),
         }
       : {}),
-    setup: ({ provide }) =>
+    setup: ({ provide, logger: log }) => {
+      if (options.jwks && !options.audience)
+        log.warn(
+          'jwt({ jwks }) has no `audience`, so every token this issuer signs logs in here, also one it signed for another application. Set `audience` to the value the issuer writes in `aud` for this app (with your own sign-in service: the same `audience` in its sign() and here).',
+        )
       provide(Auth, {
         async getSession(request) {
           const token = readToken(request)
           if (!token) return null
-          let payload = verified.get(token)
-          if (!payload) {
+          let found = verified.get(token)
+          if (!found) {
             // outside the try: a wrong jwks URL is the app's mistake, not an unknown user
             const verifyWith = await key()
             try {
@@ -298,15 +335,20 @@ export function jwt(options: JwtOptions) {
                 ...(options.issuer && { issuer: options.issuer }),
                 ...(options.audience && { audience: options.audience }),
               })
-              payload = result.payload as Claims
+              const payload = result.payload as Claims
+              // a token must end: an `exp` that is not a finite number of seconds is no expiry
+              if (!Number.isFinite(payload.exp)) return null
+              found = { payload, nested: isNested(payload), until: 0 }
             } catch {
               // an unreadable, expired or forged token is simply nobody, not a 500
               return null
             }
-            verified.set(token, payload)
+            verified.set(token, found)
           }
-          // a copy per request, so a handler that changes its session changes no other request's
-          const claims = { ...payload }
+          // a copy per request, all the way down, so a handler that changes its session (also a
+          // list or an object inside it) changes no other request's. Most tokens hold plain values
+          // only, and are copied in one step.
+          const claims = found.nested ? copyOf(found.payload) : { ...found.payload }
           try {
             const user = toUser(claims)
             return user ? { user, session: claims } : null
@@ -316,7 +358,8 @@ export function jwt(options: JwtOptions) {
         },
         // bearer tokens are not sent by a browser on its own, so CSRF does not apply
         cookieBased: false,
-      }),
+      })
+    },
   })()
 }
 
