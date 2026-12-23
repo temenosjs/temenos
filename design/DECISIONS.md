@@ -3807,6 +3807,7 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
 - **New apps keep `mongodb` `^7`:** 8.0.0 is two days old, and Better Auth accepts up to 7.
 - **Rejected:** one job with every newest version at once (a red run would not say which package did it); a dependency bot (a pull request a week per package to read, and it tests the range we develop on, not what an app can install); raising lower limits to what we develop on (refuses apps that work).
 - **First run (31 packages):** all newest versions passed except `posthog-node` 6.13.4: since 6.12 it reads flag definitions at most every 5 seconds, so `refreshSeconds: 1` with a secret key no longer took effect. Documented; the test waits longer.
+- **First run on main (33 packages):** two new versions passed that the ranges refused, and are allowed now: `nodemailer` 11.1.0 (`<12`; it refuses malformed addresses with `EENVELOPE`, which the plugin already treats as final) and 0.303.0 of the OpenTelemetry exporters. The issue names the member of a group that is refused, not only the group.
 
 ## ADR-191: Slow and repeated queries, a blocked event loop, the heap, and one computation per missing cache key (2026-12-23)
 - Status: accepted. Asked by Akhil on 2026-12-23 ("do what is best and if it solved the problems then do it", about four gaps found by going through a list of common production problems). Additive: `queryStarted()`, `logger.queries`, `logger.blockedMs`, `ops.heap`; `cache.wrap()` behaves better under load.
