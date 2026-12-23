@@ -1,0 +1,117 @@
+import { describe, expect, it, setSystemTime } from 'bun:test'
+import { createApp, routes, t } from '../src'
+import { MEMORY_WINDOWS, memoryStore } from '../src/elysia/rate-limit'
+import { memoryRealtime, RECENT } from '../src/realtime/memory'
+
+describe('the rate limit in memory', () => {
+  it('keeps at most its cap of counters, drops the ones longest unused, and says so once', () => {
+    let told = 0
+    const store = memoryStore(100, () => told++)
+    for (let i = 0; i < 100; i++) store.hit(`member-${i}`, 60_000, false, 1)
+    expect(told).toBe(0)
+    // one client keeps asking: its counter is the busiest
+    expect(store.hit('member-0', 60_000, false, 1).count).toBe(2)
+    for (let i = 100; i < 1_000; i++) store.hit(`member-${i}`, 60_000, false, 1)
+    expect(told).toBe(1)
+    // the newest counters are still there
+    expect(store.hit('member-999', 60_000, false, 1).count).toBe(2)
+    // an old, idle one was dropped: it starts again
+    expect(store.hit('member-1', 60_000, false, 1).count).toBe(1)
+  })
+
+  it('a client that keeps asking is not the one dropped', () => {
+    const store = memoryStore(100)
+    store.hit('busy', 60_000, false, 1)
+    for (let i = 0; i < 1_000; i++) {
+      store.hit(`member-${i}`, 60_000, false, 1)
+      store.hit('busy', 60_000, false, 1)
+    }
+    expect(store.hit('busy', 60_000, false, 1).count).toBe(1_002)
+  })
+
+  it('the same holds for sliding windows', () => {
+    let told = 0
+    const store = memoryStore(50, () => told++)
+    for (let i = 0; i < 500; i++) store.hit(`member-${i}`, 60_000, true, 1)
+    expect(told).toBe(1)
+    expect(store.hit('member-499', 60_000, true, 1).count).toBe(2)
+    expect(store.hit('member-0', 60_000, true, 1).count).toBe(1)
+  })
+
+  it('expired counters go first when room is needed', () => {
+    try {
+      setSystemTime(new Date('2026-01-05T10:00:00Z'))
+      const store = memoryStore(10)
+      for (let i = 0; i < 9; i++) store.hit(`old-${i}`, 1_000, false, 1)
+      store.hit('kept', 3_600_000, false, 1)
+      setSystemTime(new Date('2026-01-05T10:00:05Z'))
+      for (let i = 0; i < 9; i++) store.hit(`new-${i}`, 3_600_000, false, 1)
+      expect(store.hit('kept', 3_600_000, false, 1).count).toBe(2)
+    } finally {
+      setSystemTime()
+    }
+  })
+
+  it('an app counting by a name the client chooses stays bounded and keeps answering', async () => {
+    expect(MEMORY_WINDOWS).toBe(100_000)
+    const app = createApp({
+      logger: { level: 'silent' },
+      security: { rateLimit: false },
+    }).use(
+      routes('/members', { public: true }).post('/login', () => ({ ok: false }), {
+        body: t.Object({ email: t.String({ maxLength: 254 }) }),
+        rateLimit: { max: 2, per: '1h', by: ({ body }) => (body as { email?: string })?.email },
+      }),
+    )
+    const login = (email: string) =>
+      app.handle(
+        new Request('http://localhost/members/login', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ email }),
+        }),
+      )
+    expect((await login('ann@example.com')).status).toBe(201)
+    expect((await login('ann@example.com')).status).toBe(201)
+    expect((await login('ann@example.com')).status).toBe(429)
+  })
+})
+
+describe('the in-memory realtime fan-out', () => {
+  const message = (channel: string, id: string) => ({ id, channel, data: { status: 'returned' } })
+
+  it('forgets the messages of a room nobody listens to once they are too old to replay', async () => {
+    try {
+      setSystemTime(new Date('2026-01-05T10:00:00Z'))
+      const realtime = memoryRealtime()
+      for (let i = 0; i < 500; i++) await realtime.publish(message(`loans@loan-${i}`, `m${i}`))
+      const stop = realtime.subscribe('loans@loan-7', () => {})
+      expect(realtime.recent?.('loans@loan-3')).toHaveLength(1)
+      setSystemTime(new Date(Date.now() + RECENT.ms + 60_000))
+      await realtime.publish(message('loans@loan-new', 'n1'))
+      const kept = (realtime as unknown as { rooms(): number }).rooms()
+      // the new room, and the one with a listener
+      expect(kept).toBe(2)
+      expect(realtime.recent?.('loans@loan-new')).toHaveLength(1)
+      stop()
+    } finally {
+      setSystemTime()
+    }
+  })
+
+  it('keeps a bounded number of rooms, the most recently used ones', async () => {
+    const realtime = memoryRealtime()
+    for (let i = 0; i < RECENT.rooms + 2_000; i++)
+      await realtime.publish(message(`loans@loan-${i}`, `m${i}`))
+    expect((realtime as unknown as { rooms(): number }).rooms()).toBeLessThanOrEqual(RECENT.rooms)
+    expect(realtime.recent?.(`loans@loan-${RECENT.rooms + 1_999}`)).toHaveLength(1)
+    expect(realtime.recent?.('loans@loan-0')).toHaveLength(0)
+  })
+
+  it('replay inside the window still works', async () => {
+    const realtime = memoryRealtime()
+    await realtime.publish(message('loans@loan-1', 'a'))
+    await realtime.publish(message('loans@loan-1', 'b'))
+    expect(realtime.recent?.('loans@loan-1')?.map((m) => m.id)).toEqual(['a', 'b'])
+  })
+})

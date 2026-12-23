@@ -1,5 +1,8 @@
 import { definePlugin, Sms, t } from 'temenos'
 
+/** How long the provider may take to answer one call, as in the other provider plugins. */
+const TIMEOUT_MS = 30_000
+
 /** Thrown when Twilio refuses a text. `retryable` is true for 429 and 5xx. */
 export class TwilioError extends Error {
   constructor(
@@ -100,6 +103,7 @@ export const twilio = definePlugin({
 
         const response = await fetch(url, {
           method: 'POST',
+          signal: AbortSignal.timeout(TIMEOUT_MS),
           headers: {
             authorization,
             accept: 'application/json',

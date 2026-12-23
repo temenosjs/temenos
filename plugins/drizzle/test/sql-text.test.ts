@@ -182,6 +182,8 @@ describe('queries written in one pass are Drizzle’s own', () => {
       sql`${sql.placeholder('a')} ${sql.param(sql.placeholder('b'), books.id)} ${eq(books.id, sql.placeholder('c'))}`,
     'names, enums and raw text': () =>
       sql`${sql.identifier('we"ird')} ${genre} ${format} ${sql.raw('now()')} ${books} ${other} ${other.id} ${loans.member}`,
+    'raw text that is not there': () =>
+      sql`limit ${sql.raw(null as unknown as string)} offset ${sql.raw(undefined as unknown as string)}${sql.raw('')} ${sql.raw(0 as unknown as string)}`,
     'aliased expressions': () => sql`${sql`1`.as('one')} ${sql.join([sql`a`, sql`b`], sql`, `)}`,
     'a value its column turns into SQL': () => sql`${sql.param('x', books.secret)}`,
     'typed values': () =>

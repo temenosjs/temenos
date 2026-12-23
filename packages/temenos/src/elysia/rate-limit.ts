@@ -35,8 +35,33 @@ interface Hit {
   start: number
 }
 
-/** Windows in `Map`s. Expired entries are swept at most once a minute, from a request. */
-function memoryStore(): {
+/** The most windows the memory store keeps of each kind; past it the oldest are dropped. */
+export const MEMORY_WINDOWS = 100_000
+
+/**
+ * Makes room in a full table: what `expired` says is over goes first, then the entries that were
+ * added or counted longest ago, a tenth of the table at a time (so it is not done on every request).
+ */
+function makeRoom<W>(table: Map<string, W>, cap: number, expired: (window: W) => boolean): void {
+  for (const [key, window] of table) if (expired(window)) table.delete(key)
+  if (table.size < cap) return
+  let drop = Math.max(1, Math.floor(cap / 10))
+  for (const key of table.keys()) {
+    table.delete(key)
+    if (--drop <= 0) break
+  }
+}
+
+/**
+ * Windows in `Map`s. Expired entries are swept at most once a minute, from a request. Each table
+ * holds at most `cap` windows, so a limit counted by a name the client chooses (the email a login
+ * is for) cannot fill the memory: when a table is full the windows longest unused are dropped,
+ * which gives those clients a new budget, and `onFull` is told (the first time only).
+ */
+export function memoryStore(
+  cap = MEMORY_WINDOWS,
+  onFull?: () => void,
+): {
   hit(key: string, windowMs: number, sliding: boolean, cost: number): Hit
 } {
   // fixed: a window opens at the client's first request
@@ -44,6 +69,14 @@ function memoryStore(): {
   // sliding: windows line up with the clock, so the previous one is known
   const sliding = new Map<string, Hit & { end: number; windowMs: number }>()
   let nextSweep = 0
+  let told = false
+  const full = () => {
+    if (told) return
+    told = true
+    onFull?.()
+  }
+  // past half the cap, a window that is counted moves to the end, so the busy ones are dropped last
+  const busy = cap / 2
   return {
     hit(key, windowMs, slide, cost) {
       const now = Date.now()
@@ -57,7 +90,15 @@ function memoryStore(): {
         const found = fixed.get(key)
         if (found && found.end > now) {
           found.count += cost
+          if (fixed.size > busy) {
+            fixed.delete(key)
+            fixed.set(key, found)
+          }
           return found
+        }
+        if (!found && fixed.size >= cap) {
+          full()
+          makeRoom(fixed, cap, (w) => w.end <= now)
         }
         const fresh = { count: cost, previous: 0, start: now, end: now + windowMs }
         fixed.set(key, fresh)
@@ -67,9 +108,18 @@ function memoryStore(): {
       const found = sliding.get(key)
       if (found && found.start === start) {
         found.count += cost
+        if (sliding.size > busy) {
+          sliding.delete(key)
+          sliding.set(key, found)
+        }
         return found
       }
       const previous = found && found.start === start - windowMs ? found.count : 0
+      if (found) sliding.delete(key)
+      else if (sliding.size >= cap) {
+        full()
+        makeRoom(sliding, cap, (w) => w.end + w.windowMs <= now)
+      }
       const fresh = { count: cost, previous, start, end: start + windowMs, windowMs }
       sliding.set(key, fresh)
       return fresh
@@ -424,7 +474,11 @@ export function countNotFound(
  */
 export function rateLimiting<const App extends AnyElysia>(app: App, config: AppConfig): App {
   const { rateLimit: fallback, trustProxy, rateLimitFallback } = config.security
-  const memory = memoryStore()
+  const memory = memoryStore(MEMORY_WINDOWS, () => {
+    const registry = currentRegistry()
+    const message = `The rate limit holds ${MEMORY_WINDOWS} counters in memory, the most it keeps: the ones longest unused are dropped, so those clients start a new budget. A limit counted by something the client chooses (\`by\` an email or a name) grows this way; add a second limit by address to the same route (\`rateLimit: [{ ... by: 'ip' }, { ... by }]\`), or a shared cache (@temenosjs/redis), where the counters expire by themselves.`
+    if (registry) warnOnce(registry, 'rate-limit-memory-full', message)
+  })
   const inFlight = new Map<string, number>()
   const appPlan: Plan | undefined = fallback?.map((limit, i) => ({
     limit,
