@@ -21,7 +21,7 @@ const memberAuth = definePlugin({
 })
 
 function library() {
-  const app = createApp({ logger: { level: 'silent' }, rateLimit: false })
+  const app = createApp({ logger: { level: 'silent' } })
     .use(memberAuth())
     .use(
       routes('/desk')

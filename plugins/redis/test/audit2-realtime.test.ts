@@ -42,7 +42,6 @@ const memberAuth = definePlugin({
 function instance() {
   const app = createApp({
     logger: { level: 'silent' },
-    rateLimit: false,
     tenant: tenantFromHeader('x-tenant'),
   })
     .use(redis({ url: URL, prefix: PREFIX }))
