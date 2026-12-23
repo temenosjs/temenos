@@ -14,6 +14,13 @@ client with the same timeouts, retries and breaker, plus service tokens.
 `http.get | post | put | patch | delete | head(url, options)` return an `HttpResponse`:
 `status`, `ok`, `headers`, `url` and the body read once: `json<T>()`, `text()`, `bytes()`.
 
+A redirect is followed, at most five times, and `url` is then the address the answer came from. On
+the same origin the call goes on as it was. To another origin it goes on without the headers you
+set (`authorization`, `cookie`, `x-api-key` and any other; `accept`, `accept-language` and
+`user-agent` stay) and without the trace, and never with a body: a `307` or `308` that would send
+the body to another origin fails with an `HttpError` instead. If the other address is the right
+one, call it directly.
+
 | Option | Meaning |
 |---|---|
 | `query` | Added to the address; `undefined` values are left out |

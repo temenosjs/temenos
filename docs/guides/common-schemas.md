@@ -27,6 +27,12 @@ Send `{ "email": " Ann@Example.com ", "phone": "098765 43210" }` and the handler
 `Email()` and `Phone()` are marked `pii`, so logs hide them. Pass `{ pii: false }` to turn that off.
 Pass any normal schema option as well, for example `Money({ maximum: 100_000 })`.
 
+Prefer these to the raw formats (`t.String({ format: 'email' })`, `format: 'uri'`): they trim, and
+they are quick on any input. The raw formats are checked by regular expressions that are slow on
+very long text, so Temenos JS refuses a value longer than any real one before it runs them:
+8,192 characters for `uri`, `url`, `uri-reference`, `uri-template`, `json-pointer` and `regex`,
+320 for `email`, 128 for `date-time`. Give free-text fields a `maxLength` of their own all the same.
+
 ```ts include=snippets/schemas/member.ts#routes
 ```
 

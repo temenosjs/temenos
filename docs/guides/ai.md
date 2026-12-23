@@ -41,7 +41,8 @@ const { output } = await ai.generate({
 ## Answers in a fixed shape
 
 Give a `schema` and the answer is JSON in that shape. The provider's structured output makes the
-model answer that way, and Temenos JS checks the answer again, like client input, before you see it.
+model answer that way, and Temenos JS checks the answer again, like client input, before you see it:
+properties the schema does not declare are dropped, and the rest must match.
 `output` is typed from the schema:
 
 ```ts
@@ -74,6 +75,9 @@ routes('/summaries').post('/', async function* ({ body }) {
   yield* ai.stream({ system: 'Summarise for a library member.', prompt: body.text })
 })
 ```
+
+A streamed answer has a size limit: 64 characters for each token of `maxTokens`, and at least a
+million. A provider that keeps sending past it is cut off, and the stream ends with an `AiError`.
 
 Read it yourself with `for await`; `await stream.response` then gives the whole answer and its usage:
 

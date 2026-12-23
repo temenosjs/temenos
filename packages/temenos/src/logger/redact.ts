@@ -159,12 +159,12 @@ const VALUE_TEXT: [marker: string, RegExp, string][] = [
   ['Token "', /(Token )".*"( is invalid)/g, `$1"${REDACTED}"$2`],
   ['Duplicate entry ', /(Duplicate entry )'.*'( for key)/g, `$1'${REDACTED}'$2`],
   ['dup key: ', /(dup key: ).*/g, `$1${REDACTED}`],
-  // the password of an address: `postgres://app:...@db/library`
-  ['://', /(:\/\/[^\s:/?#@]*):[^\s/?#@]+@/g, `$1:${REDACTED}@`],
   // a credential written out as a header value
   ['Bearer ', /\b(Bearer )[A-Za-z0-9._~+/=-]{16,}/g, `$1${REDACTED}`],
   ['Basic ', /\b(Basic )[A-Za-z0-9+/=]{16,}/g, `$1${REDACTED}`],
 ]
+/** The password of an address: `postgres://app:...@db/library`. */
+const ADDRESS_PASSWORD = /(:\/\/[^\s:/?#@]*):[^\s/?#@]+@/g
 /** Shorter than this, a string cannot hold any of the above (the shortest is `://u:p@h`). */
 const SHORTEST = 8
 
@@ -174,7 +174,11 @@ export function scrubSecrets(text: string): string {
     if (result.includes(secret)) result = result.split(secret).join(REDACTED)
   }
   if (result.length < SHORTEST) return result
-  // `includes` first: almost no string has the marker, and it is far cheaper than a regex replace
+  // `includes` first: almost no string has a marker, and it is far cheaper than a regex replace
+  if (result.includes('://') && result.includes('@'))
+    result = result.replace(ADDRESS_PASSWORD, `$1:${REDACTED}@`)
+  // every other marker has a space in it: an id, a path, a word is done here
+  if (!result.includes(' ')) return result
   for (const [marker, pattern, replacement] of VALUE_TEXT)
     if (result.includes(marker)) result = result.replace(pattern, replacement)
   return result
@@ -543,9 +547,12 @@ export function redact(value: unknown, rules: RedactRules): unknown {
   /** The objects being copied now, outermost first: at most `MAX_DEPTH`. */
   const open: object[] = []
 
+  const named = keys.size > 0 || anyDepth.size > 0
   const hiddenName = (key: string): boolean => {
-    const verdict = judge(key)
-    return verdict === true || keys.has(verdict) || anyDepth.has(verdict)
+    // `judge`, written out: this runs for every field of every line
+    let verdict = judged.get(key)
+    if (verdict === undefined) verdict = judge(key)
+    return verdict === true || (named && (keys.has(verdict) || anyDepth.has(verdict)))
   }
 
   const copy = (node: object, path: string[], depth: number): unknown => {

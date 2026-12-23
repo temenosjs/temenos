@@ -172,6 +172,10 @@ their own `messageLimit` on the route ([WebSockets](websockets.md)).
 
 - The counters live in this process's memory, so two instances each allow the full budget (in production the app logs this once, and `tmn doctor` warns). Install
   `@temenosjs/redis` (see [cache](cache.md)) and they count in Redis, one budget across instances.
+- In memory at most 100,000 counters are kept. Past that the ones longest unused are dropped (those
+  clients start a new budget) and the app logs it once. A limit counted `by` something the client
+  chooses, such as the email of a login, reaches it when someone sends many different values: give
+  such a route a second limit by address (`rateLimit: [{ max: 20, per: '1m' }, { max: 5, per: '1h', by }]`).
 - In your own tests, an app that makes more than 300 calls in a minute needs
   `security: { rateLimit: false }`.
 
