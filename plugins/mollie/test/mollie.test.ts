@@ -19,6 +19,8 @@ let api: ReturnType<typeof Bun.serve>
 const requests: { method: string; path: string; headers: Headers; body: Json }[] = []
 const SECRET = 'a-long-random-text-of-ours'
 const all = new Map<string, Json>()
+/** Other plugins read APP_URL too, and their tests may run in this process after these. */
+const appUrl = process.env.APP_URL
 
 function answer(method: string, path: string, body: Json, url: URL, headers: Headers): Response {
   if (headers.get('authorization') !== 'Bearer test_1')
@@ -73,6 +75,8 @@ beforeAll(async () => {
   })
 })
 afterAll(() => {
+  if (appUrl === undefined) delete process.env.APP_URL
+  else process.env.APP_URL = appUrl
   api.stop(true)
 })
 beforeEach(() => {
