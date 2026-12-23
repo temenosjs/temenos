@@ -1,6 +1,6 @@
 {
   "name": "@temenosjs/oauth",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "OAuth login (Google, GitHub) plugin for Temenos",
   "keywords": [
     "temenos",

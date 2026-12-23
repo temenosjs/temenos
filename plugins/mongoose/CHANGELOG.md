@@ -1,1 +1,32 @@
 # @temenosjs/mongoose
+
+## 1.1.0
+
+### Minor Changes
+
+- f21791f: Two more database plugins (ADR-182): `@temenosjs/mongoose` and `@temenosjs/typeorm` (Postgres). Models, repositories, `db.manager` and query builders join `transaction()` by themselves, with no session or manager to pass along. Both have the outbox, the files table, the audit log, the cron lock, clear constraint errors and `testApp({ database: 'rollback' })`. Add one with `tmn add mongoose` or `tmn add typeorm`.
+- af9560a: The log now says what makes an app slow (ADR-191). On by default, at `warn`: a query over 500 ms, a request that runs the same query 10 times or more (N+1), and an event loop blocked for 200 ms or longer, with the request or job that did it. Values never appear in a logged statement. Change or turn off with `createApp({ logger: { queries, blockedMs } })`. Every database plugin reports its queries; for a client of your own there is `queryStarted()`. New on `/metrics`: `temenos_db_query_duration_seconds`, `temenos_db_slow_queries_total`, `temenos_db_repeated_queries_total`, `temenos_event_loop_delay_seconds` and `temenos_event_loop_blocked_total`, with dashboard panels and two alerts.
+  
+  `cache.wrap()` computes a missing key once per instance, however many callers ask at that moment, and a `cache.delete()` during that computation is no longer undone by it.
+  
+  To find a memory leak: `createApp({ ops: { heap: true } })` with `HEAP_TOKEN` serves `/heap` (live objects by type) and `/heap/snapshot` (for Chrome's DevTools). Off by default, and never reachable through `apiProxy()` or `@temenosjs/gateway`.
+  
+  New guide: a production checklist, with backups, indexes and rolling back a deploy.
+
+### Patch Changes
+
+- Updated dependencies [f761e0f]
+- Updated dependencies [f761e0f]
+- Updated dependencies [6c24363]
+- Updated dependencies [6789286]
+- Updated dependencies [f21791f]
+- Updated dependencies [558bff4]
+- Updated dependencies [11c46f8]
+- Updated dependencies [2b4d54d]
+- Updated dependencies [709dd55]
+- Updated dependencies [af9560a]
+- Updated dependencies [aebe1da]
+- Updated dependencies [4ec68c5]
+- Updated dependencies [f8034bb]
+- Updated dependencies [75fc54a]
+  - temenos@1.15.0

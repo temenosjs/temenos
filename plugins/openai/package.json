@@ -1,6 +1,6 @@
 {
   "name": "@temenosjs/openai",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "OpenAI provider for Temenos ai",
   "keywords": [
     "temenos",

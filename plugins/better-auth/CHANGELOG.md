@@ -1,5 +1,39 @@
 # @temenosjs/better-auth
 
+## 1.5.0
+
+### Minor Changes
+
+- 709dd55: Prisma 8 (ADR-192). `@temenosjs/prisma` takes a client of Prisma 8 as well as 7: `prisma(db, { pool })`, with transactions, clear errors, the outbox, the files table, the audit log and the cron lock. Apps on Prisma 7 change nothing.
+  
+  `@temenosjs/better-auth/prisma` is new: `prismaAdapter(db)` stores Better Auth's users and sessions through Prisma 8, for which Better Auth has no adapter yet. What Better Auth writes joins `transaction()`.
+  
+  `tmn add prisma` now sets an app up with Prisma 8. `tmn db generate`, `tmn db migrate`, `tmn db studio` and `tmn add better-auth` look at `prisma.config.ts` and work on both versions.
+
+### Patch Changes
+
+- f761e0f: `tmn add better-auth` works in Prisma and MongoDB apps: it writes `src/auth/auth.ts` with the right adapter and, for Prisma, adds Better Auth's models to `prisma/schema.prisma`.
+- f761e0f: Better Auth with Prisma and MongoDB has a guide. Two fixes for MongoDB: a collection call that passes `session: undefined`, as Better Auth's adapter does, now joins the open `transaction()`; and the user dashboard finds a user by a MongoDB id.
+- 2b4d54d: A `transaction()` three levels deep no longer waits forever on Prisma, Kysely and MongoDB, and neither does a `transaction()` in a test with `database: 'rollback'` there. Those databases have no nested transactions of their own, so the plugins give the inner one the outer one's handle, and Temenos took the two for the same and let it wait for itself.
+  
+  Every plugin's README now says how to use the plugin: what `tmn add` writes, how to get the credentials, a whole example, every option and environment variable, what happens when the service is down, and how to test. The code in them is tested.
+- f8034bb: The framework is called Temenos JS now, in the docs, READMEs, `llms.txt`, the AI kit and the messages of `tmn` (ADR-193). Packages, commands, imports, and the names of alerts, metrics and message headers stay the same, so there is nothing to change in an app.
+- Updated dependencies [f761e0f]
+- Updated dependencies [f761e0f]
+- Updated dependencies [6c24363]
+- Updated dependencies [6789286]
+- Updated dependencies [f21791f]
+- Updated dependencies [558bff4]
+- Updated dependencies [11c46f8]
+- Updated dependencies [2b4d54d]
+- Updated dependencies [709dd55]
+- Updated dependencies [af9560a]
+- Updated dependencies [aebe1da]
+- Updated dependencies [4ec68c5]
+- Updated dependencies [f8034bb]
+- Updated dependencies [75fc54a]
+  - temenos@1.15.0
+
 ## 1.4.0
 
 ### Minor Changes

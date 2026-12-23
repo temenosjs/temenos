@@ -1,5 +1,52 @@
 # temenos
 
+## 1.15.0
+
+### Minor Changes
+
+- f761e0f: `tmn add better-auth` works in Prisma and MongoDB apps: it writes `src/auth/auth.ts` with the right adapter and, for Prisma, adds Better Auth's models to `prisma/schema.prisma`.
+- 6c24363: Connect a site to your API with one command (ADR-181). `tmn client ../web` finds the kit (Next.js, TanStack Start, Astro, SvelteKit, Nuxt, React Router, SolidStart or Vite) and writes a typed client, an `/api` route that keeps login cookies first-party with no CORS to set up, and the types of every route in one file that imports nothing. `tmn dev` keeps that file current, `tmn client --check` checks it in CI, and `tmn client --out <file>` writes it for a site in another repository.
+  
+  New entry point `temenos/frontend`: `apiClient()`, `apiProxy()`, `unwrap()`, `ApiError` and `isApiError()`.
+  
+  The CSRF check also accepts a request from the site named by `X-Forwarded-Host`, so a site behind a proxy need not be listed. `SystemApp` keeps the typed routes of a service that also has a wildcard route, such as Better Auth's.
+- 6789286: Three more database plugins (ADR-183). `@temenosjs/mikro-orm` (Postgres) makes `orm.em` the entity manager of the current request and of the open `transaction()`. `@temenosjs/sequelize` (Sequelize 6, Postgres) makes models and `db.query()` join `transaction()` by themselves. `@temenosjs/dynamodb` sends the writes of a `transaction()` together at its end, all or none, and keeps events, files, the audit log and cron locks in one table; `testApp({ database: 'rollback' })` cannot work on it and says so. Add one with `tmn add mikro-orm`, `tmn add sequelize` or `tmn add dynamodb`.
+- f21791f: Two more database plugins (ADR-182): `@temenosjs/mongoose` and `@temenosjs/typeorm` (Postgres). Models, repositories, `db.manager` and query builders join `transaction()` by themselves, with no session or manager to pass along. Both have the outbox, the files table, the audit log, the cron lock, clear constraint errors and `testApp({ database: 'rollback' })`. Add one with `tmn add mongoose` or `tmn add typeorm`.
+- 558bff4: Five more email providers (ADR-169): `@temenosjs/sendgrid` (Twilio SendGrid), `@temenosjs/ses` (Amazon SES), `@temenosjs/postmark`, `@temenosjs/mailgun` and `@temenosjs/brevo`. Add one with `tmn add sendgrid`, or start with `tmn new my-app --mail sendgrid`; the code that sends mail stays the same. A new app made with `--mail smtp` now passes its own test before `.env` is filled in.
+- 11c46f8: Five more payment providers (ADR-170): `@temenosjs/paypal`, `@temenosjs/paddle` (payments and subscriptions, with sales tax and VAT handled by Paddle), `@temenosjs/mollie`, `@temenosjs/cashfree` and `@temenosjs/paystack`. Add one with `tmn add paypal`; the code that takes payments stays the same. `verifyWebhook` knows `'paypal'`, `'paddle'`, `'paystack'` and `'cashfree'`, and `payments.checkout()` takes a `customerPhone`, which Cashfree needs and Razorpay fills in.
+- 709dd55: Prisma 8 (ADR-192). `@temenosjs/prisma` takes a client of Prisma 8 as well as 7: `prisma(db, { pool })`, with transactions, clear errors, the outbox, the files table, the audit log and the cron lock. Apps on Prisma 7 change nothing.
+  
+  `@temenosjs/better-auth/prisma` is new: `prismaAdapter(db)` stores Better Auth's users and sessions through Prisma 8, for which Better Auth has no adapter yet. What Better Auth writes joins `transaction()`.
+  
+  `tmn add prisma` now sets an app up with Prisma 8. `tmn db generate`, `tmn db migrate`, `tmn db studio` and `tmn add better-auth` look at `prisma.config.ts` and work on both versions.
+- af9560a: The log now says what makes an app slow (ADR-191). On by default, at `warn`: a query over 500 ms, a request that runs the same query 10 times or more (N+1), and an event loop blocked for 200 ms or longer, with the request or job that did it. Values never appear in a logged statement. Change or turn off with `createApp({ logger: { queries, blockedMs } })`. Every database plugin reports its queries; for a client of your own there is `queryStarted()`. New on `/metrics`: `temenos_db_query_duration_seconds`, `temenos_db_slow_queries_total`, `temenos_db_repeated_queries_total`, `temenos_event_loop_delay_seconds` and `temenos_event_loop_blocked_total`, with dashboard panels and two alerts.
+  
+  `cache.wrap()` computes a missing key once per instance, however many callers ask at that moment, and a `cache.delete()` during that computation is no longer undone by it.
+  
+  To find a memory leak: `createApp({ ops: { heap: true } })` with `HEAP_TOKEN` serves `/heap` (live objects by type) and `/heap/snapshot` (for Chrome's DevTools). Off by default, and never reachable through `apiProxy()` or `@temenosjs/gateway`.
+  
+  New guide: a production checklist, with backups, indexes and rolling back a deploy.
+- 4ec68c5: Security hardening from a review of what an app in production is exposed to (ADR-195).
+  
+  - **`apiProxy()` and `apiClient()` no longer pass on an `X-Forwarded-For` the visitor wrote.** The site tells the API the visitor's address only when it knows it: set `TRUST_PROXY=1` on the site's server (or `trustProxy`) when a CDN, a load balancer or the host's edge is in front of the site, or give the address the kit knows: `proxy(request, { address })`. `X-Real-IP` and `Forwarded` are dropped too.
+  - **Rate limits count an IPv6 address by its `/64`,** the block one connection is given, so a client cannot get a new budget from each of its own addresses. `currentRequest().ip` is unchanged.
+  - **`verifyWebhook('github' | 'razorpay')` remembers a delivery by its signature,** not by `X-GitHub-Delivery` or `X-Razorpay-Event-Id`, which the signature does not cover. The same signed body is refused for 24 hours whatever id comes with it.
+  - **`ops.heap` needs a token of at least 32 characters** (`openssl rand -hex 32`): the route is outside the rate limit and a snapshot holds every secret in memory.
+- 75fc54a: Each plugin now names the major versions of its underlying package that it was tested with, and `tmn doctor` warns about one outside them (`plugin-packages`), because Bun installs it without a word (npm refuses): `mongodb` 6 to 8 (8 is new and passes), `prisma` 7 and 8, `kysely` 0.28 and 0.29, `mysql2` 3, `@libsql/client` 0.10 to 0.18, `nodemailer` 7 to 11, `amqplib` 2.2 and later 2.x. `amqplib` before 2.2 was accepted but never worked properly: the plugin could not reconnect, or never connected.
+  
+  The docs of `@temenosjs/posthog` now say that `refreshSeconds` below 5 has no effect with `POSTHOG_SECRET_KEY` and `posthog-node` 6.12 or later.
+  
+  `@temenosjs/opentelemetry` also accepts version 0.303 of the OpenTelemetry exporters.
+
+### Patch Changes
+
+- f761e0f: Better Auth with Prisma and MongoDB has a guide. Two fixes for MongoDB: a collection call that passes `session: undefined`, as Better Auth's adapter does, now joins the open `transaction()`; and the user dashboard finds a user by a MongoDB id.
+- 2b4d54d: A `transaction()` three levels deep no longer waits forever on Prisma, Kysely and MongoDB, and neither does a `transaction()` in a test with `database: 'rollback'` there. Those databases have no nested transactions of their own, so the plugins give the inner one the outer one's handle, and Temenos took the two for the same and let it wait for itself.
+  
+  Every plugin's README now says how to use the plugin: what `tmn add` writes, how to get the credentials, a whole example, every option and environment variable, what happens when the service is down, and how to test. The code in them is tested.
+- aebe1da: `runWithContext(app, fn)` throws the error of a plugin that cannot start (a missing AWS region, a refused database login) and does not run `fn`. Before, `fn` ran without that plugin and failed later with a misleading message, such as "no Mail provider is installed".
+- f8034bb: The framework is called Temenos JS now, in the docs, READMEs, `llms.txt`, the AI kit and the messages of `tmn` (ADR-193). Packages, commands, imports, and the names of alerts, metrics and message headers stay the same, so there is nothing to change in an app.
+
 ## 1.14.0
 
 ### Minor Changes

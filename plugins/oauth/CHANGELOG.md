@@ -1,5 +1,27 @@
 # @temenosjs/oauth
 
+## 1.0.2
+
+### Patch Changes
+
+- 919122c: Fuller READMEs: usage step by step, every option in a table, and links to the new guide of each plugin.
+- 919122c: A failed Google or GitHub sign-in is logged at `warn` with the provider's reason, such as `invalid_client` for a wrong secret. Pressing Cancel is not logged, and the person still sees only "Sign-in failed".
+- Updated dependencies [f761e0f]
+- Updated dependencies [f761e0f]
+- Updated dependencies [6c24363]
+- Updated dependencies [6789286]
+- Updated dependencies [f21791f]
+- Updated dependencies [558bff4]
+- Updated dependencies [11c46f8]
+- Updated dependencies [2b4d54d]
+- Updated dependencies [709dd55]
+- Updated dependencies [af9560a]
+- Updated dependencies [aebe1da]
+- Updated dependencies [4ec68c5]
+- Updated dependencies [f8034bb]
+- Updated dependencies [75fc54a]
+  - temenos@1.15.0
+
 ## 1.0.1
 
 ### Patch Changes

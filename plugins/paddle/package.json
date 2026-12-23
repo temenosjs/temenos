@@ -1,6 +1,6 @@
 {
   "name": "@temenosjs/paddle",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Paddle payments and subscriptions for Temenos",
   "keywords": [
     "temenos",

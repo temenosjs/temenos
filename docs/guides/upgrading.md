@@ -98,6 +98,30 @@ Bun installs a major outside its plugin's range without a warning, so run `tmn d
 
 The [Changelog](/reference/changelog) lists every release: what was added, what changed and what needs your attention. Breaking changes are called out at the top of a release.
 
+## From 1.14 to 1.15
+
+The framework is now called **Temenos JS**. Only the name in the docs and messages changed: the packages (`temenos`, `@temenosjs/*`), the `tmn` command and every import stay the same.
+
+| You have | What changed | What to do |
+|---|---|---|
+| Any app | The log warns, by default, about a query over 500 ms, a request that runs the same query 10 times or more, and an event loop blocked for 200 ms or longer | Expect new `warn` lines, and check alerts that count them. Change or turn off with [`logger: { queries, blockedMs }`](/guides/logging) |
+| [Rate limits](/guides/rate-limiting) by address | An IPv6 address is counted by its `/64`, the block one connection is given | Nothing. `currentRequest().ip` is still the whole address |
+| `verifyWebhook('github')`, `verifyWebhook('razorpay')` or `@temenosjs/razorpay` | A delivery is remembered by its signature, not by the id in its header. The same signed body is refused for 24 hours, whatever id comes with it | Nothing. In tests, send a different body for each delivery |
+| [`runWithContext(app, fn)`](/guides/request-context) | It throws the error of a plugin that cannot start, and does not run `fn`. Before, `fn` ran without that plugin | Fix the setting the error names |
+| `cache.wrap()` | Callers that ask for the same missing key at the same moment share one computation per instance | Nothing |
+| `@temenosjs/drizzle`, `@temenosjs/kysely`, `@temenosjs/prisma` or `@temenosjs/mongodb` | They need `temenos` 1.15 | Update them together |
+| `@temenosjs/rabbitmq` | It needs `amqplib` 2.2 or later. Older versions were accepted, but the plugin could not reconnect with them, or never connected | `bun add amqplib@latest` |
+| A driver or client newer or older than the plugin was tested with | `tmn doctor` warns about it (`plugin-packages`) | See [the versions that work](#versions-of-the-packages-behind-the-plugins) |
+| Prisma 7 | The plugin also supports Prisma 8. `tmn add prisma` sets up new apps with 8 | Nothing: stay on `prisma@7`, or [move when you like](/guides/database#prisma-7) |
+
+New in 1.15, all opt-in:
+
+- [Connect a site](/guides/frontend) with `tmn client ../web`: a typed client and login cookies for Next.js, TanStack Start, Astro, SvelteKit, Nuxt, React Router, SolidStart and Vite. When a CDN or a load balancer stands in front of the site, set `TRUST_PROXY=1` on the **site** as well as on the API, or every visitor shares one address in rate limits.
+- Five more [databases and ORMs](/guides/database): Mongoose, TypeORM, MikroORM, Sequelize and DynamoDB. Better Auth works [with Prisma and MongoDB](/guides/better-auth-databases).
+- Five more [email providers](/guides/mail): SendGrid, Amazon SES, Postmark, Mailgun and Brevo.
+- Five more [payment providers](/guides/payments): PayPal, Paddle, Mollie, Cashfree and Paystack.
+- A [production checklist](/guides/production-checklist), and `/heap` to find a memory leak. It is off by default and needs a `HEAP_TOKEN` of at least 32 characters (`openssl rand -hex 32`).
+
 ## From 1.13 to 1.14
 
 | You have | What changed | What to do |

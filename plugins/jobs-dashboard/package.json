@@ -1,6 +1,6 @@
 {
   "name": "@temenosjs/jobs-dashboard",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Job dashboard for Temenos: see, retry and cancel jobs, crons and failed messages in the browser",
   "keywords": [
     "temenos",

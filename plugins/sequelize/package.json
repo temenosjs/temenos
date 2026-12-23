@@ -1,6 +1,6 @@
 {
   "name": "@temenosjs/sequelize",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Sequelize database plugin for Temenos: transactions that models join by themselves, constraint errors, outbox, audit log, cron lock",
   "keywords": [
     "temenos",

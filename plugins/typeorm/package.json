@@ -1,6 +1,6 @@
 {
   "name": "@temenosjs/typeorm",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "TypeORM database plugin for Temenos: transactions that repositories join by themselves, constraint errors, outbox, audit log, cron lock",
   "keywords": [
     "temenos",

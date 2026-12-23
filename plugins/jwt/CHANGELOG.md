@@ -1,5 +1,27 @@
 # @temenosjs/jwt
 
+## 1.1.4
+
+### Patch Changes
+
+- 919122c: Fuller READMEs: usage step by step, every option in a table, and links to the new guide of each plugin.
+- f8034bb: The framework is called Temenos JS now, in the docs, READMEs, `llms.txt`, the AI kit and the messages of `tmn` (ADR-193). Packages, commands, imports, and the names of alerts, metrics and message headers stay the same, so there is nothing to change in an app.
+- Updated dependencies [f761e0f]
+- Updated dependencies [f761e0f]
+- Updated dependencies [6c24363]
+- Updated dependencies [6789286]
+- Updated dependencies [f21791f]
+- Updated dependencies [558bff4]
+- Updated dependencies [11c46f8]
+- Updated dependencies [2b4d54d]
+- Updated dependencies [709dd55]
+- Updated dependencies [af9560a]
+- Updated dependencies [aebe1da]
+- Updated dependencies [4ec68c5]
+- Updated dependencies [f8034bb]
+- Updated dependencies [75fc54a]
+  - temenos@1.15.0
+
 ## 1.1.3
 
 ### Patch Changes
