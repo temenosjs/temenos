@@ -12,9 +12,10 @@ bun add -g temenos     # once per computer
 tmn --version
 ```
 
-`tmn` now works in every folder. `bun add -g temenos@latest` updates it. Without a global install, run
-`bunx temenos new <folder>` to create an app and `bunx temenos <command>` inside it: that is the app's own
-copy, the right one for CI and shared scripts. [Install the `tmn` command](/guides/installation) has the details.
+`tmn` now works in every folder. Inside an app it runs the app's own version of `temenos`; `tmn new` uses the one
+you installed, which `bun add -g temenos@latest` updates. Without a global install, run
+`bunx temenos new <folder>` to create an app and `bunx temenos <command>` inside it: the form for CI and
+shared scripts. [Install the `tmn` command](/guides/installation) has the details.
 
 ## Why use it
 

@@ -3909,3 +3909,14 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
 - **What a user must do:** anyone who built service images from a system that had `infra/helm/secrets/*.env` or `infra/k8s/secrets/*.env` filled in should run `tmn gen infra` again, rebuild, delete the old images and rotate those secrets.
 - **Left as it is, on purpose:** the size limit of a body without `Content-Length` (documented); a request id from the client; webhook replay memory per instance while the cache is down; one `SERVICE_SECRET` for a system.
 - **A patch release** for `temenos`, `@temenosjs/gateway` and `@temenosjs/drizzle`: no public API changes (the API reports are unchanged).
+
+## ADR-200: An installed `tmn` runs the app's own copy (2026-12-23)
+- Status: accepted. The owner answered "do and merge it" on 2026-12-23 to the question whether `tmn` should switch to each app's version by itself.
+- **Context:** the docs now start with `bun add -g temenos`. A global `tmn` ran its own version in every app, so it could write code for a newer or older `temenos` than the app uses, and `tmn doctor` judged the app by the wrong release.
+- **Decisions:**
+  1. **`tmn` looks for `node_modules/temenos` from the folder it runs in (or `--cwd`) upwards** and, when that is another copy than itself, runs that copy's command file. The version is not compared: the same copy that `bunx temenos` runs is always the right one.
+  2. **In the same process, by importing it.** Terminal, stdin (`tmn mcp`), signals and the exit code need no forwarding.
+  3. **`tmn new` is not handed over:** a new app should be of the newest version installed, also when the command is typed inside another project.
+  4. **Copies from before this release are handed to as well;** they need to know nothing about it. A global `tmn` of 1.15 or older keeps its own version until it is updated once.
+- **Trust:** this runs code from the project's `node_modules`, as `bunx temenos` and every command that loads the app already do.
+- **Rejected:** a warning when the versions differ (one more thing to fix by hand); a child process (signals and prompts to forward); a switch to turn it off (nobody needs it yet; the file can be run by its path).
