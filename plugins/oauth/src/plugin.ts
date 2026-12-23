@@ -6,6 +6,7 @@ import {
   BadRequestException,
   definePlugin,
   ForbiddenException,
+  logger,
   NotFoundException,
   t,
   UnauthorizedException,
@@ -43,6 +44,13 @@ const local = (value: string | null | undefined): string | undefined =>
   typeof value === 'string' && /^\/(?![/\\])/.test(value) && !/[\\\s\p{Cc}]/u.test(value)
     ? value
     : undefined
+
+/** What a provider says about a failure, short enough for one log line. */
+const said = (error: unknown, description: unknown) =>
+  [error, description]
+    .filter((part) => typeof part === 'string' && part)
+    .join(': ')
+    .slice(0, 300)
 
 const b64 = (bytes: Buffer) => bytes.toString('base64url')
 
@@ -158,6 +166,14 @@ export function oauth(options: OAuthOptions) {
             exp: number
           }>(readCookie(request, flowCookie), secret)
           if (q.error) {
+            // pressing Cancel is `access_denied`; anything else is a mistake in the app's settings.
+            // Only for a sign-in this browser started, so made-up addresses do not fill the log
+            if (q.error !== 'access_denied' && flow && q.state === flow.state) {
+              logger.warn(`oauth: ${provider.name} refused the sign-in`, {
+                provider: provider.name,
+                reason: said(q.error, q.error_description),
+              })
+            }
             throw new UnauthorizedException('Sign-in was cancelled or refused', {
               code: 'OAUTH_DENIED',
             })
@@ -195,13 +211,20 @@ export function oauth(options: OAuthOptions) {
             const token = (await response.json().catch(() => ({}))) as {
               access_token?: string
               error?: string
+              error_description?: string
             }
             // some providers answer 200 with an `error` field
             if (!response.ok || token.error || !token.access_token) {
-              throw new Error(`token exchange failed (${response.status} ${token.error ?? ''})`)
+              const reason = said(token.error, token.error_description) || 'no access token'
+              throw new Error(`token exchange answered ${response.status}: ${reason}`)
             }
             profile = await provider.profile(token.access_token, provider.options.endpoints)
           } catch (error) {
+            // the person only sees "Sign-in failed", so say here what to fix (a wrong secret, say)
+            logger.warn(`oauth: signing in with ${provider.name} failed`, {
+              provider: provider.name,
+              reason: error instanceof Error ? error.message : String(error),
+            })
             throw new UnauthorizedException('Sign-in failed', {
               code: 'OAUTH_EXCHANGE_FAILED',
               cause: error,

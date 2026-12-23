@@ -209,9 +209,9 @@ To run the whole trip against a stand-in server, point `endpoints` of `google()`
 |---|---|---|
 | `google needs GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET` | A provider without credentials | Set both, or remove `google()` |
 | Google: `redirect_uri_mismatch` | The callback is not registered exactly so: `http` or `https`, port and path count | Register `<address>/auth/google/callback`, and set `APP_URL` behind a proxy |
-| `401 OAUTH_DENIED` | The person pressed Cancel, or the provider refused | Offer the sign-in link again |
+| `401 OAUTH_DENIED` | The person pressed Cancel, or the provider refused the request | Offer the sign-in link again. For anything but a cancel, the log has the provider's reason |
 | `400 OAUTH_STATE_INVALID` | It took more than 10 minutes, came back in another browser, or started on another address than `APP_URL` (`127.0.0.1` and `localhost` are two) | Start again from the login link |
-| `401 OAUTH_EXCHANGE_FAILED` | A wrong client secret, or the provider could not be reached | Copy the secret again, or make a new one; check that the server can reach the provider |
+| `401 OAUTH_EXCHANGE_FAILED` | A wrong client secret, or the provider could not be reached | The log says why, for example `token exchange answered 401: invalid_client`: copy the secret again, or make a new one |
 | `403 OAUTH_REFUSED` | `onLogin` returned `null` | Intended, or check your rule |
 | Signed in, but the next request is `401` | A `fetch()` to another origin without `credentials: 'include'`, or an unrelated domain | See [a frontend on another address](#a-frontend-on-another-address) |
 | `403 CSRF_REJECTED` | The frontend's origin is not allowed | Add it to `security.cors.origins` |
