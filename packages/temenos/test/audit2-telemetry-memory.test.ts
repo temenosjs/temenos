@@ -100,15 +100,15 @@ describe('the in-memory realtime fan-out', () => {
       setSystemTime(new Date('2026-01-05T10:00:00Z'))
       const realtime = memoryRealtime()
       for (let i = 0; i < 500; i++) await realtime.publish(message(`loans@loan-${i}`, `m${i}`))
-      const stop = realtime.subscribe('loans@loan-7', () => {})
-      expect(realtime.recent?.('loans@loan-3')).toHaveLength(1)
+      const stop = await realtime.subscribe('loans@loan-7', () => {})
+      expect(await realtime.recent?.('loans@loan-3')).toHaveLength(1)
       setSystemTime(new Date(Date.now() + RECENT.ms + 60_000))
       await realtime.publish(message('loans@loan-new', 'n1'))
       const kept = (realtime as unknown as { rooms(): number }).rooms()
       // the new room, and the one with a listener
       expect(kept).toBe(2)
-      expect(realtime.recent?.('loans@loan-new')).toHaveLength(1)
-      stop()
+      expect(await realtime.recent?.('loans@loan-new')).toHaveLength(1)
+      await stop()
     } finally {
       setSystemTime()
     }
@@ -119,14 +119,14 @@ describe('the in-memory realtime fan-out', () => {
     for (let i = 0; i < RECENT.rooms + 2_000; i++)
       await realtime.publish(message(`loans@loan-${i}`, `m${i}`))
     expect((realtime as unknown as { rooms(): number }).rooms()).toBeLessThanOrEqual(RECENT.rooms)
-    expect(realtime.recent?.(`loans@loan-${RECENT.rooms + 1_999}`)).toHaveLength(1)
-    expect(realtime.recent?.('loans@loan-0')).toHaveLength(0)
+    expect(await realtime.recent?.(`loans@loan-${RECENT.rooms + 1_999}`)).toHaveLength(1)
+    expect(await realtime.recent?.('loans@loan-0')).toHaveLength(0)
   })
 
   it('replay inside the window still works', async () => {
     const realtime = memoryRealtime()
     await realtime.publish(message('loans@loan-1', 'a'))
     await realtime.publish(message('loans@loan-1', 'b'))
-    expect(realtime.recent?.('loans@loan-1')?.map((m) => m.id)).toEqual(['a', 'b'])
+    expect((await realtime.recent?.('loans@loan-1'))?.map((m) => m.id)).toEqual(['a', 'b'])
   })
 })

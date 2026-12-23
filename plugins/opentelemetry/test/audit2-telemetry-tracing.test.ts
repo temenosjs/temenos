@@ -67,12 +67,11 @@ describe('what a span holds of an error', () => {
       provides: Queue,
       setup: ({ provide }) =>
         provide(Queue, {
-          enqueue: async () => 'id-1',
-          register: (_definition, handler) => {
-            run = (payload) => handler(payload, { id: 'id-1', attempt: 1 })
+          add: async () => {},
+          cancel: async () => {},
+          process: async (_job, handler) => {
+            run = async (payload) => handler(payload, { attempt: 1 })
           },
-          start: async () => {},
-          stop: async () => {},
         }),
     })()
     try {
@@ -98,7 +97,8 @@ describe('what a span holds of an error', () => {
       exporter.reset()
       expect((await get(app, '/loans/save')).status).toBe(500)
       await get(app, '/loans/call')
-      if (run) await run({ n: 1 }).catch(() => undefined)
+      expect(run).toBeDefined()
+      await run?.({ n: 1 }).catch(() => undefined)
       await Bun.sleep(10)
       const spans = exporter.getFinishedSpans()
       const names = spans.map((span) => span.name)
@@ -106,6 +106,7 @@ describe('what a span holds of an error', () => {
       expect(names).toContain('GET /loans/save')
       const failed = spans.filter((span) => span.events.some((event) => event.name === 'exception'))
       expect(failed.map((span) => span.name)).toContain('db.transaction')
+      expect(failed.map((span) => span.name)).toContain('job audit2-send-fine')
       const text = sent(spans)
       expect(text).not.toContain('ann@example.com')
       expect(text).toContain('Failed query: insert into members (email) values ($1)')
