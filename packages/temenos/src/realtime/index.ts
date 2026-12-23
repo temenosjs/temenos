@@ -190,6 +190,8 @@ async function hearDisconnects(registry: Registry, provider: RealtimeProvider): 
   all.control ??= Promise.resolve()
     .then(() =>
       provider.subscribe(CONTROL, (message) => {
+        // only what was published on the control channel, whatever the provider hands over
+        if (message?.channel !== CONTROL) return
         const target = (message.data as { disconnect?: { userId?: unknown; tenantId?: unknown } })
           ?.disconnect
         if (typeof target?.userId !== 'string') return
