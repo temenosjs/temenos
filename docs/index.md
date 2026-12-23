@@ -166,6 +166,8 @@ tmn build --binary
 </div>
 </section>
 
+<HomeBenchmarks />
+
 <section class="home-section">
 <p class="eyebrow">Providers, not lock-in</p>
 <h2>Change the service, keep your code</h2>

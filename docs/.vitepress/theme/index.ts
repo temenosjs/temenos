@@ -22,7 +22,10 @@ import {
   TriangleAlert,
 } from '@lucide/vue'
 import { h } from 'vue'
+import BenchmarkBars from './BenchmarkBars.vue'
+import BenchmarkParts from './BenchmarkParts.vue'
 import DocEyebrow from './DocEyebrow.vue'
+import HomeBenchmarks from './HomeBenchmarks.vue'
 import HomeFacts from './HomeFacts.vue'
 import InstallBox from './InstallBox.vue'
 import PageMeta from './PageMeta.vue'
@@ -59,6 +62,9 @@ export default {
     app.component('ToolHeader', ToolHeader)
     app.component('InstallBox', InstallBox)
     app.component('HomeFacts', HomeFacts)
+    app.component('HomeBenchmarks', HomeBenchmarks)
+    app.component('BenchmarkBars', BenchmarkBars)
+    app.component('BenchmarkParts', BenchmarkParts)
     app.component('ProviderWall', ProviderWall)
     app.component('RequestExplorer', RequestExplorer)
     app.component('PathChooser', PathChooser)
