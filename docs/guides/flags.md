@@ -53,7 +53,7 @@ declares and reads flags stays as it is.
 
 | | PostHog | LaunchDarkly |
 |---|---|---|
-| Add it | `bunx tmn add posthog` | `bunx tmn add launchdarkly` |
+| Add it | `tmn add posthog` | `tmn add launchdarkly` |
 | A change arrives | within 30 seconds (`refreshSeconds`) | when you save it (streamed) |
 | A request per flag | no with a secret key; without one, one request per person every 30 seconds | no |
 | Key of `new-fine-rules` | `new-fine-rules` | `new-fine-rules` |
@@ -68,7 +68,7 @@ variables above, so nobody needs an account to run the app. In production that l
 1. Add the plugin:
 
    ```bash
-   bunx tmn add posthog
+   tmn add posthog
    ```
 
    ```ts include=snippets/flags/posthog.ts#app
@@ -107,7 +107,7 @@ use, such as `'company'`), `refreshSeconds` (30), `sendEvents` (`true`), `startT
 1. Add the plugin:
 
    ```bash
-   bunx tmn add launchdarkly
+   tmn add launchdarkly
    ```
 
    ```ts include=snippets/flags/launchdarkly.ts#app

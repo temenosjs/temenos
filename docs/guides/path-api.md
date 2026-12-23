@@ -5,14 +5,15 @@ You are building the backend of an app people sign up to: data in Postgres, emai
 ## 1. Create the app
 
 ```bash
-bunx temenos new library-api --database postgres --auth better-auth --queue pg-boss --yes
-cd library-api && bun install && cp .env.example .env
+bun add -g temenos    # once: installs the tmn command
+tmn new library-api --database postgres --auth better-auth --queue pg-boss --yes --install
+cd library-api && cp .env.example .env
 ```
 
 Better Auth keeps users and sessions in your Postgres, and pg-boss runs background jobs there, so Postgres is the only server you need. When members upload files such as book covers, add a bucket. Without one, files go to the local disk:
 
 ```bash
-bunx tmn add s3 --yes
+tmn add s3 --yes
 ```
 
 ## 2. Build it, in this order
@@ -33,7 +34,7 @@ bunx tmn add s3 --yes
 
 ## 4. Before you ship
 
-- `bunx tmn doctor` passes, and `bunx tmn routes` shows who may call each route.
+- `tmn doctor` passes, and `tmn routes` shows who may call each route.
 - A login route allows a few tries per window: see [Rate limiting](/guides/rate-limiting).
 - `/health` and `/ready` are wired to the platform's probes: see [Deploy to production](/guides/deployment).
 

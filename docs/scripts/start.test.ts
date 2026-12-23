@@ -76,17 +76,20 @@ describe('the setup builder', () => {
 
   test('prints a tmn new line that tmn new accepts', async () => {
     const answers = await tmnNew({ database: 'sqlite', auth: 'jwt', validation: 'zod' })
-    const [line] = commands('library-api', answers as Answers, ['stripe'])
+    const [install, line] = commands('library-api', answers as Answers, ['stripe'])
+    expect(install).toStartWith('bun add -g temenos ')
     expect(line).toBe(
-      'bunx temenos new library-api --database sqlite --auth jwt --queue none --cache none --mail none --validation zod --yes',
+      'tmn new library-api --database sqlite --auth jwt --queue none --cache none --mail none --validation zod --yes --install',
     )
   })
 })
 
-/** Every `bunx temenos new` and `tmn add` a reader can copy from a page. */
+/** Every `tmn new` and `tmn add` a reader can copy from a page. */
 function copyable(text: string) {
   const news = [
-    ...text.matchAll(/bunx temenos new ([a-z][a-z0-9-]*)((?: --[a-z-]+(?: [a-z0-9-]+)?)*)/g),
+    ...text.matchAll(
+      /^tmn new (?!system |plugin )([a-z][a-z0-9-]*)((?: --[a-z-]+(?: [a-z0-9-]+)?)*)/gm,
+    ),
   ]
   const adds = [...text.matchAll(/tmn add ([a-z0-9-]+)/g)].map((m) => m[1] as string)
   return {
@@ -119,6 +122,8 @@ describe('the start paths', () => {
     ]
     for (const page of pages) {
       const { news, adds } = copyable(await Bun.file(join(root, page)).text())
+      if (page.startsWith('guides/path-') && page !== 'guides/path-services.md')
+        expect([page, news.length]).toEqual([page, 1])
       for (const flags of news) {
         const result = await tmnNew(flags)
         expect([page, typeof result === 'string' ? result : 'ok']).toEqual([page, 'ok'])

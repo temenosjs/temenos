@@ -5,8 +5,9 @@ You are building the part of an app that talks to other systems. Stripe, GitHub 
 ## 1. Create the app
 
 ```bash
-bunx temenos new library-api --database postgres --auth api-keys --queue pg-boss --yes
-cd library-api && bun install && cp .env.example .env
+bun add -g temenos    # once: installs the tmn command
+tmn new library-api --database postgres --auth api-keys --queue pg-boss --yes --install
+cd library-api && cp .env.example .env
 ```
 
 API keys are for callers that are programs, not people. Only a hash of each key is stored, and each key belongs to a user, so `role` routes work as they do for people. Use `--auth better-auth` or `--auth jwt` instead if people log in too.
@@ -30,7 +31,7 @@ API keys are for callers that are programs, not people. Only a hash of each key 
 ## 4. Before you ship
 
 - Copy each webhook secret from the provider's dashboard into the platform's secret store, never into the code.
-- `bunx tmn routes` shows which routes are public. A webhook route is public, and its signature is the check.
+- `tmn routes` shows which routes are public. A webhook route is public, and its signature is the check.
 
 ## Related
 

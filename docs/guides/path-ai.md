@@ -5,9 +5,10 @@ You are adding a feature that asks a language model: suggest books, summarise a 
 ## 1. Create the app
 
 ```bash
-bunx temenos new library-api --database postgres --auth jwt --queue pg-boss --yes
-cd library-api && bun install && cp .env.example .env
-bunx tmn add anthropic --yes    # or: bunx tmn add openai --yes
+bun add -g temenos    # once: installs the tmn command
+tmn new library-api --database postgres --auth jwt --queue pg-boss --yes --install
+cd library-api && cp .env.example .env
+tmn add anthropic --yes    # or: tmn add openai --yes
 ```
 
 Put the key in `.env` (`ANTHROPIC_API_KEY`). The app refuses to start without it, and the key never appears in a log. To add AI to an app you already have, run only the last line.

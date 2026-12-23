@@ -221,13 +221,17 @@ export function defaultFor(key: SetupQuestion['key'], database: string): string 
   return unavailable(key, value, database) ? 'none' : value
 }
 
-/** The commands for these answers: `tmn new` with every flag, then one `tmn add` per extra. */
+/** The commands for these answers: the CLI's install, `tmn new` with every flag, then one `tmn add` per extra. */
 export function commands(name: string, answers: Answers, extras: readonly string[]): string[] {
   const flags = QUESTIONS.map((q) => `--${q.key} ${answers[q.key]}`)
   // --validation typebox is the default: leave it out so the line stays short
   const shown = flags.filter((f) => f !== '--validation typebox')
-  const lines = [`bunx temenos new ${name} ${shown.join(' ')} --yes`, `cd ${name}`, 'bun install']
-  for (const plugin of extras) lines.push(`bunx tmn add ${plugin} --yes`)
-  lines.push('cp .env.example .env    # then fill in the values it lists', 'bun run dev')
+  const lines = [
+    'bun add -g temenos    # once: installs the tmn command',
+    `tmn new ${name} ${shown.join(' ')} --yes --install`,
+    `cd ${name}`,
+  ]
+  for (const plugin of extras) lines.push(`tmn add ${plugin} --yes`)
+  lines.push('cp .env.example .env    # then fill in the values it lists', 'tmn dev')
   return lines
 }

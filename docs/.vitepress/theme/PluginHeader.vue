@@ -28,7 +28,7 @@ const needs = computed(() => {
   <div v-if="plugin && contract" class="plugin-header" :style="{ '--h': contract.hue }">
     <div class="plugin-add">
       <PluginTile :name="plugin.name" :hue="contract.hue" size="xl" />
-      <InstallBox :command="`bun run tmn add ${plugin.name}`" />
+      <InstallBox :command="`tmn add ${plugin.name}`" />
       <p v-if="plugin.needs.length">
         Add <template v-for="(n, i) in needs" :key="n"><template v-if="i"> or </template><a :href="withBase(`/reference/plugins/${n}`)">{{ n }}</a></template> first.
       </p>

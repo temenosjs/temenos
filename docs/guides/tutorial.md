@@ -2,11 +2,12 @@
 
 This is part 1 of 2. You will build a small library API in about half an hour: a list of books anyone can read, an admin who adds books, and members who borrow them. You will use typed errors, validation, roles, a test, the API reference and a typed client.
 
-Before you start, create an app as in [Install Temenos JS](/guides/installation), with a JWT login and no database so there is nothing else to set up:
+Before you start, install the `tmn` command and create an app ([Install](/guides/installation) explains both), with a JWT login and no database so there is nothing else to set up:
 
 ```bash
-bunx temenos new library-api --database none --auth jwt --queue none --yes
-cd library-api && bun install && cp .env.example .env
+bun add -g temenos    # once: installs the tmn command
+tmn new library-api --database none --auth jwt --queue none --yes --install
+cd library-api && cp .env.example .env
 ```
 
 Put a secret of at least 32 characters in `JWT_SECRET` in `.env` (`openssl rand -base64 32` makes one). The user type in `src/auth/user.ts` has the roles `admin` and `member`.
@@ -16,7 +17,7 @@ Put a secret of at least 32 characters in `JWT_SECRET` in `.env` (`openssl rand 
 Every feature is a module of four files in `src/modules/` ([Project structure](/guides/project-structure)). Make the folder and its files:
 
 ```bash
-bunx tmn gen module books
+tmn gen module books
 ```
 
 This writes `books.schema.ts`, `books.service.ts`, `books.routes.ts` and `books.test.ts`, and adds `.use(booksRoutes)` to `src/app.ts`. The next steps replace what it generated.
@@ -55,7 +56,7 @@ Each route says who may call it:
 ```ts include=snippets/tutorial/app.ts#app
 ```
 
-Your own `src/app.ts` also has the JWT plugin before the module: plugins first, modules after. Start the server with `bun run dev` and open `http://localhost:3000/docs`: the three routes are there with their schemas and their possible errors.
+Your own `src/app.ts` also has the JWT plugin before the module: plugins first, modules after. Start the server with `tmn dev` and open `http://localhost:3000/docs`: the three routes are there with their schemas and their possible errors.
 
 ## 6. See the errors
 
@@ -89,14 +90,14 @@ A request without a login is `401 UNAUTHORIZED`, and a member who adds a book is
 ```ts include=snippets/tutorial/books.test.ts#test
 ```
 
-Run it with `bun run test`. `t.as('member-1')` logs in as a member without a token; `t.as({ id, role })` sets the role (with Better Auth pass a whole user, `email` and `name` too: see [Testing](/guides/testing)).
+Run it with `tmn test`. `t.as('member-1')` logs in as a member without a token; `t.as({ id, role })` sets the role (with Better Auth pass a whole user, `email` and `name` too: see [Testing](/guides/testing)).
 
 ## 8. Call it from a frontend
 
 For a site made with Next.js, TanStack Start, Astro, SvelteKit, Nuxt, React Router, SolidStart or Vite, one command writes the typed client and an `/api` route that keeps login cookies working:
 
 ```bash
-bunx tmn client ../web
+tmn client ../web
 ```
 
 [Connect a site](/guides/frontend) shows what it writes and how to call the API from a page.
@@ -111,9 +112,9 @@ Code that runs in the same repository can also use the type directly. `src/app.t
 ## Check your work
 
 ```bash
-bun run test
-bunx tmn routes     # who may call each route
-bunx tmn doctor     # the module rules, then boots the app
+tmn test
+tmn routes     # who may call each route
+tmn doctor     # the module rules, then boots the app
 ```
 
 ## Next: part 2

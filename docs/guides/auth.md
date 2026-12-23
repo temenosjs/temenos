@@ -92,8 +92,8 @@ user object. An app made by `tmn new --auth better-auth` has a `role` column on 
 cannot choose its own role. Make someone an admin with the command:
 
 ```bash
-bunx tmn better-auth admin librarian@example.com            # someone who signed up
-bunx tmn better-auth admin librarian@example.com --create   # a new account; prints its password once
+tmn better-auth admin librarian@example.com            # someone who signed up
+tmn better-auth admin librarian@example.com --create   # a new account; prints its password once
 ```
 
 To manage users in the browser, switch on the [user dashboard](/guides/user-dashboard) with
@@ -214,7 +214,7 @@ For scripts, partners and other programs. A caller sends `Authorization: Bearer 
 `X-API-Key: tmn_…`; only a hash of the key is stored.
 
 ```bash
-bunx tmn add api-keys            # writes the table and three helpers into src/auth/
+tmn add api-keys            # writes the table and three helpers into src/auth/
 ```
 
 ```ts

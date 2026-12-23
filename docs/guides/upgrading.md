@@ -7,11 +7,14 @@ How to move an app to a new Temenos JS release, with the least surprise. Temenos
 ```bash
 bun outdated                                  # what is newer
 bun update temenos @temenosjs/drizzle ...       # the packages you use, together
+bun add -g temenos@latest                     # the tmn command on your computer, when you installed it
 bunx tmn upgrade                              # what the release needs; changes nothing
 bunx tmn upgrade --codemods                   # shows the diff of the pending codemods, then applies on yes
 bunx tmn doctor
 bun test
 ```
+
+`bunx tmn` runs the app's own copy, so the checks match the version the app uses.
 
 Update `temenos` and every `@temenosjs/*` package in one command: `tmn doctor` (`plugin-versions`) reports a plugin made for a different `temenos` release (its `temenos` peer range does not include the installed one). Plugins have their own version numbers, so `@temenosjs/drizzle` 0.1.1 next to `temenos` 0.2.0 is normal.
 

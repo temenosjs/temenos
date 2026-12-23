@@ -22,7 +22,10 @@ aside: false
 <a class="home-button" href="./guides/tutorial">Build your first API</a>
 <a class="home-button" href="./guides/start">What are you building?</a>
 </div>
-<InstallBox command="bunx temenos new library-api" />
+<div class="home-install">
+<InstallBox command="bun add -g temenos" />
+<InstallBox command="tmn new library-api" />
+</div>
 <HomeFacts />
 
 </div>
@@ -52,6 +55,76 @@ aside: false
 </div>
 </section>
 
+<section class="home-section home-cli">
+<div class="home-cli-copy">
+<p class="eyebrow">The tmn command line</p>
+<h2>Install one command, then let it do the boring part</h2>
+<p class="home-sub"><code>tmn</code> creates the app, adds a module in the right place, wires in a plugin and writes the migration. You write the rules; it writes the rest, as plain code you own.</p>
+<ul class="home-cli-list">
+<li><code>tmn gen resource books</code><span>A table, CRUD routes with roles, and a test, mounted in <code>src/app.ts</code>.</span></li>
+<li><code>tmn add stripe</code><span>The package, the <code>.use()</code> and the env variables, shown before anything changes.</span></li>
+<li><code>tmn doctor</code><span>Checks the module rules, the versions and <code>/ready</code> before you ship.</span></li>
+</ul>
+<div class="home-start">
+<a class="home-button primary" href="./guides/cli">Learn the CLI <IconArrowRight class="t-icon t-arrow" aria-hidden="true" /></a>
+<a class="home-button" href="./reference/cli">Every command, with examples</a>
+</div>
+</div>
+<div class="home-code vp-doc">
+<p class="window-bar"><span aria-hidden="true"><i></i><i></i><i></i></span>library-api</p>
+
+::: code-group
+
+```bash [Start an app]
+# once: installs the tmn command
+bun add -g temenos
+
+# asks for a database, a login, a queue...
+tmn new library-api --install
+cd library-api
+cp .env.example .env    # fill in the values it lists
+
+# runs it, and restarts when a file changes
+tmn dev
+```
+
+```bash [Build a feature]
+# a table, CRUD routes and a test in src/modules/books/
+tmn gen resource books
+
+# a module for your own rules, with a typed error and a job
+tmn gen module loans
+tmn gen error LOAN_OVERDUE --module loans --status 409
+tmn gen job send-reminder --module loans
+
+# the tables, in the database
+tmn db generate
+tmn db migrate
+```
+
+```bash [Add a provider]
+# mail through Resend: shows the changes, asks, installs
+tmn add resend
+
+# rate limits and the cache shared by every instance
+tmn add redis
+
+# changed your mind? takes it all out again
+tmn remove resend
+```
+
+```bash [Check and ship]
+tmn test       # every test
+tmn routes     # who may call each route
+tmn doctor     # module rules, versions, /ready
+tmn build --binary
+```
+
+:::
+
+</div>
+</section>
+
 <section class="home-section">
 <p class="eyebrow">Start from your goal</p>
 <h2>What are you building?</h2>
@@ -64,7 +137,7 @@ aside: false
 <h2>From zero to a tested API in four steps</h2>
 <p class="home-sub">Read them in order. Each one ends where the next begins.</p>
 <ol class="home-path">
-<li><a href="./guides/installation"><span class="step">01</span><h3>Install</h3><p>Create an app with one command. It starts with a health check, a test and the files your coding agent reads.</p><span class="go">Installation</span></a></li>
+<li><a href="./guides/installation"><span class="step">01</span><h3>Install the CLI</h3><p>Install <code>tmn</code> and create an app with it. The app starts with a health check, a test and the files your coding agent reads.</p><span class="go">Installation</span></a></li>
 <li><a href="./guides/tutorial"><span class="step">02</span><h3>Your first API</h3><p>Build a small library API with roles, validation, typed errors and a test, in about half an hour.</p><span class="go">Tutorial</span></a></li>
 <li><a href="./guides/project-structure"><span class="step">03</span><h3>Learn the layout</h3><p>See where every file lives and why it is the same in every app, so nothing has to be looked for.</p><span class="go">Project structure</span></a></li>
 <li><a href="./guides/build-with-ai"><span class="step">04</span><h3>Build with an agent</h3><p>Hand the app to your coding agent. The AGENTS.md, skills and MCP server tell it the rules.</p><span class="go">Build with AI</span></a></li>
@@ -93,63 +166,6 @@ aside: false
 </div>
 </section>
 
-<section class="home-section home-cli">
-<div class="home-cli-copy">
-<p class="eyebrow">The tmn command line</p>
-<h2>Generate the boring part</h2>
-<p class="home-sub">One command adds a module in the right place, wires in a plugin or writes a migration. You write the rules; <code>tmn</code> writes the rest, as plain code you own.</p>
-<ul class="home-cli-list">
-<li><code>tmn gen resource books</code><span>A table, CRUD routes with roles, and a test, mounted in <code>src/app.ts</code>.</span></li>
-<li><code>tmn add stripe</code><span>The package, the <code>.use()</code> and the env variables, shown before anything changes.</span></li>
-<li><code>tmn doctor</code><span>Checks the module rules, the versions and <code>/ready</code> before you ship.</span></li>
-</ul>
-<div class="home-start">
-<a class="home-button primary" href="./guides/cli">Learn the CLI <IconArrowRight class="t-icon t-arrow" aria-hidden="true" /></a>
-<a class="home-button" href="./reference/cli">Every command, with examples</a>
-</div>
-</div>
-<div class="home-code vp-doc">
-<p class="window-bar"><span aria-hidden="true"><i></i><i></i><i></i></span>library-api</p>
-
-::: code-group
-
-```bash [Build a feature]
-# a table, CRUD routes and a test in src/modules/books/
-bunx tmn gen resource books
-
-# a module for your own rules, with a typed error and a job
-bunx tmn gen module loans
-bunx tmn gen error LOAN_OVERDUE --module loans --status 409
-bunx tmn gen job send-reminder --module loans
-
-# the tables, in the database
-bunx tmn db generate
-bunx tmn db migrate
-```
-
-```bash [Add a provider]
-# mail through Resend: shows the changes, asks, installs
-bunx tmn add resend
-
-# rate limits and the cache shared by every instance
-bunx tmn add redis
-
-# changed your mind? takes it all out again
-bunx tmn remove resend
-```
-
-```bash [Check and ship]
-bunx tmn test       # every test
-bunx tmn routes     # who may call each route
-bunx tmn doctor     # module rules, versions, /ready
-bunx tmn build --binary
-```
-
-:::
-
-</div>
-</section>
-
 <section class="home-section">
 <p class="eyebrow">Providers, not lock-in</p>
 <h2>Change the service, keep your code</h2>
@@ -161,7 +177,7 @@ bunx tmn build --binary
 <div class="home-band-inner">
 <div>
 <p class="eyebrow">Get started</p>
-<h2>A running app in one command</h2>
+<h2>A running app in a minute</h2>
 <p>You need Bun 1.2 or newer. The new app has a health check, a test and the files your coding agent reads.</p>
 <div class="home-start">
 <a class="home-button primary" href="./guides/installation">Read the installation guide <IconArrowRight class="t-icon t-arrow" aria-hidden="true" /></a>
@@ -170,11 +186,11 @@ bunx tmn build --binary
 <div class="vp-doc">
 
 ```bash
-bunx temenos new library-api
+bun add -g temenos      # the tmn command
+tmn new library-api --install
 cd library-api
-bun install
 cp .env.example .env    # then fill in the values it lists
-bun run dev
+tmn dev
 ```
 
 </div>

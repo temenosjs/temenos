@@ -8,7 +8,7 @@
 ## Add it
 
 ```bash
-bunx temenos add devtools --yes
+tmn add devtools --yes
 ```
 
 This adds `@temenosjs/devtools` to `devDependencies`, names it in `tools` of `temenos.config.ts`, makes sure git ignores `.env.local`, and runs `bun install`. Without `--yes` it shows the changes and asks first. Nothing is added to `src/`:

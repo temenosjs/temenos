@@ -21,7 +21,7 @@ CLAUDE.md                            one line, @AGENTS.md, for Claude Code
 .agents/skills/temenos-new-app/      .agents/skills/temenos-plugin/   .agents/skills/temenos-upgrade/
 ```
 
-For an app made without it, run `bunx tmn ai install`. After upgrading Temenos JS, `bunx tmn ai update` brings the kit up to date with the API you installed. See [Build with an AI agent](/guides/build-with-ai) for what each file holds.
+For an app made without it, run `tmn ai install`. After upgrading Temenos JS, `tmn ai update` brings the kit up to date with the API you installed. See [Build with an AI agent](/guides/build-with-ai) for what each file holds.
 
 ## 2. Let the agent run `tmn` as tools
 
@@ -81,7 +81,7 @@ The code it should arrive at looks like the fines module in [Example: add plugin
 Read the routes table first. It answers "who can do what" without reading any code:
 
 ```
-$ bunx tmn routes --tag fines
+$ tmn routes --tag fines
 METHOD  PATH              ACCESS      TAG    INPUT   ERRORS
 GET     /fines            login       Fines  -       401 409 500
 POST    /fines/:id/waive  role admin  Fines  params  400 401 403 404 409 500
@@ -91,7 +91,7 @@ Then the checks that catch what a quick read misses:
 
 | Check | Catches |
 |---|---|
-| `bunx tmn doctor` | a missing file, a routes file that queries the database, a module importing another module's routes, an unapplied migration, an app that does not start |
+| `tmn doctor` | a missing file, a routes file that queries the database, a module importing another module's routes, an unapplied migration, an app that does not start |
 | `bun test` | a rule that is not enforced; ask for one test per rule and per error code, and read their names |
 | The migration SQL | a dropped column or table; ask the agent to flag anything destructive before it runs |
 | The service | the rules from your prompt, in plain code, with no HTTP in it |

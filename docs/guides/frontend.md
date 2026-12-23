@@ -4,7 +4,7 @@ One command connects a site to your API: typed calls from every page, login cook
 
 ```bash
 # in the API's folder, with the site next to it
-bunx tmn client ../web
+tmn client ../web
 ```
 
 Create the site first with its own command (`bun create next-app web`). Then install in the site and start both:
@@ -170,7 +170,7 @@ bunx tmn client --check
 Write only the types, and copy the file over (or publish it from CI):
 
 ```bash
-bunx tmn client --out api.gen.ts
+tmn client --out api.gen.ts
 ```
 
 ## What does not go through `/api`
@@ -190,7 +190,7 @@ Server-Sent Events, uploads, downloads and redirects do work.
 | `403 CSRF_REJECTED` | A proxy between the site and the API replaces `X-Forwarded-Host` | Add the site to `cors.origins` or `csrf.origins` |
 | `429` for everyone at once | `TRUST_PROXY` is not set on the API, or the site does not know the visitor's address | See [Go to production](#go-to-production) |
 | Logged in, but the server renders as a guest | The page uses a client without the request | Use `apiFor(request)`, or `api` with `request` set |
-| A new route is missing in the editor | `tmn dev` is not running | `bunx tmn client` |
+| A new route is missing in the editor | `tmn dev` is not running | `tmn client` |
 
 ## Related
 

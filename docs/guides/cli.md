@@ -5,9 +5,16 @@ app, puts each new module, job, event and error in the place the structure expec
 `src/app.ts`, writes and applies migrations, and checks the project before you ship it. What it writes is
 plain code you own and can read: nothing is hidden behind it.
 
-It comes with the `temenos` package (also as the command `temenos`). Inside a project, run it as
-`bunx tmn <command>`. To create a project, run `bunx temenos new <folder>`: there is no project yet, so
-`bunx` needs the package name.
+## Install it
+
+```bash
+bun add -g temenos     # once per computer
+tmn --version
+```
+
+`tmn` now works in every folder. `bun add -g temenos@latest` updates it. Without a global install, run
+`bunx temenos new <folder>` to create an app and `bunx tmn <command>` inside it: that is the app's own
+copy, the right one for CI and shared scripts. [Install the `tmn` command](/guides/installation) has the details.
 
 ## Why use it
 
@@ -23,22 +30,22 @@ It comes with the `temenos` package (also as the command `temenos`). Inside a pr
 ## A typical session
 
 ```bash
-bunx temenos new library-api --database postgres --auth jwt --yes   # 1. create the app
-cd library-api && bun install && cp .env.example .env
+tmn new library-api --database postgres --auth jwt --yes --install   # 1. create the app
+cd library-api && cp .env.example .env
 
-bunx tmn gen resource books                    # 2. a table, CRUD routes and a test
-bunx tmn gen module loans                      #    an empty module for your own rules
-bunx tmn gen error LOAN_OVERDUE --module loans --status 409
-bunx tmn gen job send-reminder --module loans
+tmn gen resource books                    # 2. a table, CRUD routes and a test
+tmn gen module loans                      #    an empty module for your own rules
+tmn gen error LOAN_OVERDUE --module loans --status 409
+tmn gen job send-reminder --module loans
 
-bunx tmn db generate && bunx tmn db migrate    # 3. the tables, in the database
-bunx tmn add resend                            # 4. a provider: mail through Resend
+tmn db generate && tmn db migrate         # 3. the tables, in the database
+tmn add resend                            # 4. a provider: mail through Resend
 
-bunx tmn dev                                   # 5. run it; restarts when a file changes
-bunx tmn test                                  # 6. test it
-bunx tmn routes                                #    who may call what
-bunx tmn doctor                                # 7. check it, then build for production
-bunx tmn build --binary
+tmn dev                                   # 5. run it; restarts when a file changes
+tmn test                                  # 6. test it
+tmn routes                                #    who may call what
+tmn doctor                                # 7. check it, then build for production
+tmn build --binary
 ```
 
 The [CLI reference](/reference/cli) has examples for every command, and `tmn <command> --help` prints
@@ -55,9 +62,9 @@ Creates an app: the fixed layout, the plugins you choose wired into `src/app.ts`
 ([Deploy to production](/guides/deployment#docker)).
 
 ```bash
-bunx temenos new library-api            # asks, on a terminal
-bunx temenos new library-api --yes      # takes every default, no questions
-bunx temenos new library-api --database postgres --auth jwt --queue none --mail resend --json
+tmn new library-api            # asks, on a terminal
+tmn new library-api --yes      # takes every default, no questions
+tmn new library-api --database postgres --auth jwt --queue none --mail resend --json
 ```
 
 | Question | Flag | Choices (default first) |
@@ -122,9 +129,9 @@ The templates behind the generators are in `templates/gen/` in the package.
 ## `tmn add` and `tmn remove`
 
 ```bash
-bunx tmn add resend           # shows what changes, asks, then does it
-bunx tmn add resend --yes     # no question
-bunx tmn remove resend
+tmn add resend           # shows what changes, asks, then does it
+tmn add resend --yes     # no question
+tmn remove resend
 ```
 
 `tmn add <plugin>` knows every [official plugin](/reference/plugins) by its short name (`resend`, `redis`, `stripe`, `s3`,
@@ -253,15 +260,15 @@ the name. It is how you get into the [user dashboard](/guides/user-dashboard) th
 For several services in one repository ([microservices](./microservices.md)):
 
 ```bash
-bunx temenos new system library-system   # package.json with workspaces, temenos.workspace.ts, packages/contracts
+tmn new system library-system            # package.json with workspaces, temenos.workspace.ts, packages/contracts
 cd library-system
 docker compose up -d               # Postgres (and NATS with --broker nats) for development
 bun install                        # tmn comes with the system's packages
-bunx tmn gen service catalog --database postgres --auth jwt --yes
-bunx tmn gen service loans --yes   # the same questions as tmn new; the next free port
+tmn gen service catalog --database postgres --auth jwt --yes
+tmn gen service loans --yes        # the same questions as tmn new; the next free port
 bun install
-bunx tmn dev --all                 # creates the databases and first migrations, runs every service
-bunx tmn doctor --system           # the boundaries between them
+tmn dev --all                      # creates the databases and first migrations, runs every service
+tmn doctor --system                # the boundaries between them
 ```
 
 - `tmn new system <folder>` also writes `compose.yml` (development Postgres, and NATS with

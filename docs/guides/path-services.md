@@ -7,12 +7,13 @@ You are building several apps that work together: each owns its data, they call 
 ## 1. Create the system
 
 ```bash
-bunx temenos new system library
+bun add -g temenos    # once: installs the tmn command
+tmn new system library
 cd library
 bun install   # tmn comes with the system's packages
-bunx tmn gen service gateway --port 3000 --database none --auth jwt --queue none --yes
-bunx tmn gen service catalog --database postgres --auth none --queue none --yes
-bunx tmn gen service loans --database postgres --auth none --queue none --yes
+tmn gen service gateway --port 3000 --database none --auth jwt --queue none --yes
+tmn gen service catalog --database postgres --auth none --queue none --yes
+tmn gen service loans --database postgres --auth none --queue none --yes
 ```
 
 `tmn new system` writes the workspace and a package for the contracts the services share. Each `tmn gen service` writes a whole Temenos JS app with its own database.
