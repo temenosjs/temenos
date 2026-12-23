@@ -768,7 +768,7 @@ async function migrationCheck(
     return {
       id: 'migrations',
       status: 'skipped',
-      message: 'Prisma app: run `tmn db migrate` (prisma migrate deploy) to apply migrations',
+      message: 'Prisma app: run `tmn db migrate` to apply migrations',
     }
   if (!existsSync(join(database, 'drizzle.config.ts')))
     return {

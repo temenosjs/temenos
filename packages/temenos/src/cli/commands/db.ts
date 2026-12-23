@@ -7,6 +7,7 @@ import {
   type Dialect,
   migrationsFolder,
   otherDatabase,
+  prismaVersion,
   readDialect,
   usesPrisma,
 } from '../dialect'
@@ -51,10 +52,15 @@ function drizzleKit(root: string, database = root): string {
 /** Prisma's own script, from the project's `node_modules` (the project chooses the version). */
 function prismaCli(root: string): string {
   try {
-    const pkg = createRequire(join(root, 'package.json')).resolve('prisma/package.json')
-    return join(dirname(pkg), 'build', 'index.js')
+    const require = createRequire(join(root, 'package.json'))
+    const pkg = require.resolve('prisma/package.json')
+    const { bin } = require(pkg) as { bin: string | { prisma: string } }
+    return join(dirname(pkg), typeof bin === 'string' ? bin : bin.prisma)
   } catch {
-    throw new CliError('NO_PRISMA', "prisma is not installed here. Run 'bun add -d prisma@7'.")
+    throw new CliError(
+      'NO_PRISMA',
+      `prisma is not installed here. Run 'bun add -d prisma@${prismaVersion(root)}'.`,
+    )
   }
 }
 
@@ -71,22 +77,24 @@ function hasPackage(root: string, name: string): boolean {
 async function runKit(
   ctx: CommandContext,
   args: string[],
-  forward = false,
-): Promise<{ exitCode: number; output: string }> {
+  /** `true`: the terminal is the tool's own. `'quiet'`: nothing is shown, the caller reads the answer. */
+  forward: boolean | 'quiet' = false,
+): Promise<{ exitCode: number; output: string; stdout: string }> {
   const { root, database } = ctx.project()
   const prisma = usesPrisma(root)
   const script = prisma ? prismaCli(root) : drizzleKit(root, database)
   // the output is kept (and shown as it comes, without --json): drizzle-kit can fail with exit code 0
   const shown = !ctx.json && !forward
+  const terminal = forward === true && !ctx.json
   const child = Bun.spawn([process.execPath, script, ...args], {
     // drizzle-kit reads drizzle.config.ts (and the schema it names) from its working folder
     cwd: prisma ? root : database,
     env: process.env,
-    stdin: forward && !ctx.json ? 'inherit' : 'ignore',
-    stdout: forward && !ctx.json ? 'inherit' : 'pipe',
-    stderr: forward && !ctx.json ? 'inherit' : 'pipe',
+    stdin: terminal ? 'inherit' : 'ignore',
+    stdout: terminal ? 'inherit' : 'pipe',
+    stderr: terminal ? 'inherit' : 'pipe',
   })
-  const handlers = forward
+  const handlers = terminal
     ? (['SIGINT', 'SIGTERM'] as const).map((signal) => {
         const handler = () => child.kill(signal)
         process.on(signal, handler)
@@ -110,7 +118,7 @@ async function runKit(
     ])
     const exitCode = await child.exited
     const [out, err] = await collected
-    return { exitCode, output: `${out}${err}`.slice(-4000) }
+    return { exitCode, output: `${out}${err}`.slice(-4000), stdout: out }
   } finally {
     for (const [signal, handler] of handlers) process.off(signal, handler)
   }
@@ -171,9 +179,132 @@ async function prismaMigrate(ctx: CommandContext) {
   return { total: (await prismaMigrations(root)).length }
 }
 
+/** What Prisma 8 answers with `--json`. */
+interface Prisma8Answer<Result> {
+  ok: boolean
+  result?: Result
+  error?: { code: string; summary: string; why?: string; nextActions?: { label: string }[] }
+}
+
+/** Runs a command of Prisma 8 and gives its answer. */
+async function prisma8<Result>(
+  ctx: CommandContext,
+  args: string[],
+): Promise<Prisma8Answer<Result>> {
+  const { exitCode, output, stdout } = await runKit(ctx, [...args, '--json'], 'quiet')
+  try {
+    return JSON.parse(stdout) as Prisma8Answer<Result>
+  } catch {
+    throw new CliError(
+      'COMMAND_FAILED',
+      `prisma ${args.slice(0, 2).join(' ')} exited with code ${exitCode}. ${output}`,
+    )
+  }
+}
+
+function prisma8Result<Result>(command: string, answer: Prisma8Answer<Result>): Result {
+  if (answer.ok && answer.result) return answer.result
+  const { summary = 'no reason given', why, nextActions = [] } = answer.error ?? {}
+  throw new CliError(
+    'COMMAND_FAILED',
+    [
+      `prisma ${command} failed: ${summary}`,
+      ...(why ? [why] : []),
+      ...nextActions.map((action) => `  - ${action.label}`),
+    ].join('\n'),
+  )
+}
+
+/** The folders of the app's migrations with Prisma 8, each with where it starts and ends. */
+async function prisma8Migrations(root: string) {
+  const config = await readFile(join(root, 'prisma.config.ts'), 'utf8')
+  const dir = /\bmigrations:\s*\{\s*dir:\s*['"]([^'"]+)['"]/.exec(config)?.[1] ?? 'migrations'
+  const folder = join(root, dir, 'app')
+  if (!existsSync(folder)) return []
+  const found: { path: string; from: string | null; to: string; createdAt: string }[] = []
+  for (const name of (await readdir(folder)).sort()) {
+    const file = join(folder, name, 'migration.json')
+    if (!existsSync(file)) continue
+    found.push({
+      ...JSON.parse(await readFile(file, 'utf8')),
+      path: relative(root, join(folder, name, 'migration.ts')),
+    })
+  }
+  return found
+}
+
+/**
+ * Where the next migration starts: at the end of the ones on disk. Prisma itself starts at the
+ * database this folder last migrated, which refuses a second migration before the first has run.
+ * `undefined` when two branches each added one: Prisma then says how to choose.
+ */
+function prisma8Origin(migrations: Awaited<ReturnType<typeof prisma8Migrations>>) {
+  const ends = migrations.filter((m) => !migrations.some((other) => other.from === m.to))
+  if (ends.length > 1) return undefined
+  // no end: a later migration went back to an earlier state
+  return (ends[0] ?? migrations.toSorted((a, b) => a.createdAt.localeCompare(b.createdAt)).at(-1))
+    ?.to
+}
+
+async function prisma8Generate(ctx: CommandContext) {
+  const { root } = ctx.project()
+  prisma8Result('contract emit', await prisma8(ctx, ['contract', 'emit']))
+  const before = await prisma8Migrations(root)
+  const from = prisma8Origin(before)
+  const custom = ctx.flags.custom === true
+  const args = ['migration', custom ? 'new' : 'plan']
+  if (typeof ctx.flags.name === 'string') args.push('--name', ctx.flags.name)
+  if (from) args.push('--from', from)
+
+  const answer = await prisma8<{ preview?: { statements: { body: string }[] } }>(ctx, args)
+  if (answer.error?.code === 'CLI.CONSENT_REQUIRED') {
+    // it would lose data (a dropped or renamed field): Prisma asks a person what was meant
+    if (ctx.interactive) await runKit(ctx, args, true)
+    else
+      throw new CliError(
+        'NEEDS_ANSWER',
+        [
+          `${answer.error.why ?? answer.error.summary} Say what you mean, and Prisma writes the migration:`,
+          ...(answer.error.nextActions ?? []).map(({ label }) =>
+            label.replace('Run the command again with', `  bunx prisma ${args.join(' ')}`),
+          ),
+        ].join('\n'),
+      )
+  } else {
+    const { preview } = prisma8Result(args.slice(0, 2).join(' '), answer)
+    for (const { body } of preview?.statements ?? []) ctx.print(`${body};`)
+  }
+  const had = new Set(before.map((m) => m.path))
+  const created = (await prisma8Migrations(root)).map((m) => m.path).filter((p) => !had.has(p))
+  if (created.length === 0) ctx.print('The schema matches the migrations: nothing to generate.')
+  for (const path of created)
+    ctx.print(
+      success(custom ? `Wrote ${path}. Fill it in, then run it: bun ${path}` : `Wrote ${path}`),
+    )
+  return { created, warnings: [] }
+}
+
+async function prisma8Migrate(ctx: CommandContext) {
+  const { root } = ctx.project()
+  const total = (await prisma8Migrations(root)).length
+  if (total === 0)
+    throw new CliError('NO_MIGRATIONS', "no migrations yet: run 'tmn db generate' first.")
+  const answer = await prisma8<{ migrations: unknown[] }>(ctx, ['db', 'migrate'])
+  const applied = prisma8Result('db migrate', answer).migrations.length
+  ctx.print(
+    success(
+      applied > 0
+        ? `Applied ${applied} migration${applied === 1 ? '' : 's'} (${total} in total).`
+        : 'The database is up to date.',
+    ),
+  )
+  return { total, applied }
+}
+
 async function generate(ctx: CommandContext) {
   const project = ctx.project()
   const { root } = project
+  if (prismaVersion(root) === 8) return prisma8Generate(ctx)
   if (usesPrisma(root)) return prismaGenerate(ctx)
   needDrizzleConfig(project.database)
   const folder = migrationsFolder(project)
@@ -218,6 +349,7 @@ async function generate(ctx: CommandContext) {
 async function migrate(ctx: CommandContext) {
   const project = ctx.project()
   const { root } = project
+  if (prismaVersion(root) === 8) return prisma8Migrate(ctx)
   if (usesPrisma(root)) return prismaMigrate(ctx)
   needDrizzleConfig(project.database)
   const folder = migrationsFolder(project)

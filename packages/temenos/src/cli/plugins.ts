@@ -24,6 +24,8 @@ export interface PluginOnDatabase {
   /** A file in `templates/prisma` with models, added to `prisma/schema.prisma`. */
   prismaModels?: string
   notes?: readonly string[]
+  /** What differs in an app that is still on Prisma 7. */
+  prisma7?: Omit<PluginOnDatabase, 'prisma7'>
 }
 
 export interface PluginSpec {
@@ -128,7 +130,7 @@ export const PLUGINS: readonly PluginSpec[] = [
       'Postgres through Prisma: transactions, DB error mapping, outbox, cron lock (no resource())',
     provides: 'Database',
     call: 'prisma',
-    use: 'prisma(db)',
+    use: 'prisma(db, { pool })',
     position: {
       before: [
         'betterAuth',
@@ -143,16 +145,21 @@ export const PLUGINS: readonly PluginSpec[] = [
         's3',
       ],
     },
-    imports: [{ from: 'database/db', local: true, names: ['db'] }],
+    imports: [{ from: 'database/db', local: true, names: ['db', 'pool'] }],
     dependencies: {
       '@temenosjs/prisma': PACKAGE_RANGE,
-      '@prisma/client': '^7.10',
-      '@prisma/adapter-pg': '^7.10',
+      // one release, as `prisma init` installs them
+      '@prisma/orm-postgres': '~8.0.1',
+      '@prisma/orm-family-sql': '~8.0.1',
+      '@prisma/orm-framework': '~8.0.1',
+      '@prisma/orm-target-postgres': '~8.0.1',
+      '@prisma/orm-toolchain': '~8.0.1',
+      pg: '^8.22',
+      'temporal-polyfill': '^1.0.8',
     },
-    devDependencies: { prisma: '^7.10' },
+    devDependencies: { prisma: '~8.0.1', '@types/pg': '^8.20' },
     appEnv: [DATABASE_URL],
     templates: ['database-prisma'],
-    gitignore: ['/src/database/generated'],
     adds: {},
   },
   {
@@ -422,9 +429,14 @@ export const PLUGINS: readonly PluginSpec[] = [
       prisma: {
         templates: ['auth-better-auth-prisma'],
         prismaModels: 'better-auth.prisma',
-        notes: [
-          'create the tables, then rebuild the client: tmn db generate --name auth, tmn db migrate, bunx prisma generate.',
-        ],
+        notes: ['create the tables: tmn db generate --name auth, tmn db migrate.'],
+        prisma7: {
+          templates: ['auth-better-auth-prisma7'],
+          prismaModels: 'better-auth-prisma7.prisma',
+          notes: [
+            'create the tables, then rebuild the client: tmn db generate --name auth, tmn db migrate, bunx prisma generate.',
+          ],
+        },
       },
       mongodb: { templates: ['auth-better-auth-mongodb'] },
     },

@@ -1,12 +1,11 @@
-// Models of your app. `tmn db generate` writes a migration from them, `tmn db migrate` applies it,
-// and `bunx prisma generate` rebuilds the client in src/database/generated after you change them.
-generator client {
-  provider = "prisma-client"
-  output   = "../src/database/generated"
-}
+// use prisma-8
+// Models of your app. After you change them, `tmn db generate` updates src/database/contract.json
+// (the client reads it) and writes a migration, and `tmn db migrate` applies it.
 
-datasource db {
-  provider = "postgresql"
+// The oldest version of Postgres the app runs on: +postgres15 to +postgres18.
+capabilities {
+  +postgres15
+  +postgresDriver
 }
 
 // model Book {

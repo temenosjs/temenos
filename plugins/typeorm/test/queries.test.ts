@@ -27,8 +27,11 @@ it.skipIf(!reachable)('counts each query once, in and out of transaction()', asy
   expect(seen.repeated).toMatchObject([{ times: 6, query: 'select ?::int as id' }])
 })
 
-it.each(['kysely', 'mikro-orm', 'sequelize'])('@temenosjs/%s has the same watch-pg.ts', (other) => {
-  const read = (plugin: string) =>
-    readFileSync(join(import.meta.dir, '../../..', plugin, 'src/watch-pg.ts'), 'utf8')
-  expect(read('plugins/typeorm')).toBe(read(`plugins/${other}`))
-})
+it.each(['kysely', 'mikro-orm', 'prisma', 'sequelize'])(
+  '@temenosjs/%s has the same watch-pg.ts',
+  (other) => {
+    const read = (plugin: string) =>
+      readFileSync(join(import.meta.dir, '../../..', plugin, 'src/watch-pg.ts'), 'utf8')
+    expect(read('plugins/typeorm')).toBe(read(`plugins/${other}`))
+  },
+)

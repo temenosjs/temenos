@@ -61,7 +61,7 @@ loop. Values never appear: strings and numbers in a statement become `?`.
 A request over `requests.slowMs` also gets `queries` and `queriesMs` on its line: how many queries it
 ran and how long they took together, so you see at once whether the time went to the database.
 
-Every database plugin reports its queries: Drizzle, Prisma (with a driver adapter), Kysely (given
+Every database plugin reports its queries: Drizzle, Prisma (8 given `{ pool }`, 7 with a driver adapter), Kysely (given
 `{ pool }`), TypeORM, MikroORM, Sequelize, MongoDB, Mongoose and DynamoDB. For a client none of them knows, call
 `queryStarted(statement)` before the query and the function it returns after it.
 

@@ -1,4 +1,4 @@
-// A small library app on Prisma, written the way a user would: db.ts, services, routes.
+// A small library app on Prisma 7, written the way a user would: db.ts, services, routes.
 // The Prisma client is generated from schema.prisma the first time the tests run.
 import { join } from 'node:path'
 import { SQL } from 'bun'
@@ -85,16 +85,16 @@ async function prepare(): Promise<boolean> {
   }
   await admin.close()
   const env = { PRISMA_TEST_URL: URL }
-  const prismaBin = join(here, '../../node_modules/.bin/prisma')
-  const bin = (await Bun.file(prismaBin).exists())
-    ? prismaBin
-    : join(here, '../../../../node_modules/.bin/prisma')
-  await run(['bun', '--bun', bin, 'generate', '--config', 'prisma.config.ts'], env)
-  await run(['bun', '--bun', bin, 'db', 'push', '--config', 'prisma.config.ts'], env)
+  const bin = join(here, '../../node_modules/prisma7/build/index.js')
+  await run(['bun', '--bun', bin, 'generate', '--config', 'prisma7.config.ts'], env)
+  await run(['bun', '--bun', bin, 'db', 'push', '--config', 'prisma7.config.ts'], env)
   return true
 }
 
 export const reachable = await prepare()
+
+/** The raw methods, as the stores take them. */
+export const raw = (tx?: unknown) => (tx as TestClient | undefined) ?? client
 
 export let client = undefined as unknown as TestClient
 export let db = undefined as unknown as TestClient

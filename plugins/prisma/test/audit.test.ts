@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
 import { audit, runWithContext, transaction } from 'temenos'
 import { auditStoreContract } from 'temenos/testing/contracts'
 import { auditStore } from '../src/stores'
-import { app, client, db, reachable, resetTables } from './fixtures/library'
+import { app, client, db, raw, reachable, resetTables } from './fixtures/library'
 
 class Rollback extends Error {}
 /** Runs `fn` in a transaction, rolled back when asked. */
@@ -24,9 +24,9 @@ afterAll(async () => {
   if (reachable) await client.$disconnect()
 })
 
-describe.skipIf(!reachable)('@temenosjs/prisma: audit log', () => {
+describe.skipIf(!reachable)('@temenosjs/prisma on Prisma 7: audit log', () => {
   auditStoreContract('prisma', () => ({
-    store: auditStore(client, 'audit_log'),
+    store: auditStore(raw, 'audit_log'),
     transaction: rollingBack((fn) => client.$transaction(fn as never)),
   }))
 
@@ -58,6 +58,6 @@ describe.skipIf(!reachable)('@temenosjs/prisma: audit log', () => {
   })
 
   it('refuses a name that is not a plain table name', () => {
-    expect(() => auditStore(client, 'audit; drop table members')).toThrow('not a plain table name')
+    expect(() => auditStore(raw, 'audit; drop table members')).toThrow('not a plain table name')
   })
 })

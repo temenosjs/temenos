@@ -5,7 +5,7 @@ import { getProvider, registryOf } from '../../../packages/temenos/src/plugins/r
 import { prisma } from '../src'
 import { prismaTimeout } from '../src/classify'
 import { filesStore, outboxStore } from '../src/stores'
-import { app, client, db, LoanCreated, reachable, resetTables } from './fixtures/library'
+import { app, client, db, LoanCreated, raw, reachable, resetTables } from './fixtures/library'
 
 if (!reachable) console.warn('Prisma tests skipped: run `docker compose up -d postgres`')
 
@@ -26,7 +26,7 @@ const caught = (work: () => Promise<unknown>) =>
     (e: unknown) => e,
   )
 
-describe.skipIf(!reachable)('@temenosjs/prisma: errors', () => {
+describe.skipIf(!reachable)('@temenosjs/prisma on Prisma 7: errors', () => {
   beforeEach(resetTables)
   // Prisma queries are lazy: they run only when awaited
   afterEach(async () => {
@@ -117,7 +117,7 @@ describe.skipIf(!reachable)('@temenosjs/prisma: errors', () => {
   })
 })
 
-describe.skipIf(!reachable)('@temenosjs/prisma: transactions', () => {
+describe.skipIf(!reachable)('@temenosjs/prisma on Prisma 7: transactions', () => {
   beforeEach(resetTables)
 
   it('db follows the open transaction, and a throw rolls everything back', async () => {
@@ -176,7 +176,7 @@ describe.skipIf(!reachable)('@temenosjs/prisma: transactions', () => {
   })
 })
 
-describe.skipIf(!reachable)('@temenosjs/prisma: cron lock', () => {
+describe.skipIf(!reachable)('@temenosjs/prisma on Prisma 7: cron lock', () => {
   it('lets one holder run while another asks, and frees the lock afterwards', async () => {
     const { tryLock } = await providerOf()
     if (!tryLock) throw new Error('no tryLock')
@@ -205,7 +205,7 @@ describe.skipIf(!reachable)('@temenosjs/prisma: cron lock', () => {
   })
 })
 
-describe.skipIf(!reachable)('@temenosjs/prisma: outbox', () => {
+describe.skipIf(!reachable)('@temenosjs/prisma on Prisma 7: outbox', () => {
   beforeEach(resetTables)
   const entry = (id: string) => ({
     id,
@@ -214,7 +214,7 @@ describe.skipIf(!reachable)('@temenosjs/prisma: outbox', () => {
     requestId: 'req-1',
     userId: 'member-1',
   })
-  const store = () => outboxStore(client, 'outbox_events')
+  const store = () => outboxStore(raw, 'outbox_events')
   const rows = () =>
     client.$queryRawUnsafe<Record<string, unknown>[]>(
       'select id, attempts, delivered_at, failed_at, last_error, done from outbox_events order by id',
@@ -326,17 +326,15 @@ describe.skipIf(!reachable)('@temenosjs/prisma: outbox', () => {
   })
 
   it('a table name is checked before it goes into SQL', () => {
-    expect(() => outboxStore(client, 'x"; drop table members; --')).toThrow(
-      'not a plain table name',
-    )
-    expect(() => filesStore(client, 'a b')).toThrow('not a plain table name')
+    expect(() => outboxStore(raw, 'x"; drop table members; --')).toThrow('not a plain table name')
+    expect(() => filesStore(raw, 'a b')).toThrow('not a plain table name')
   })
 })
 
-describe.skipIf(!reachable)('@temenosjs/prisma: files', () => {
+describe.skipIf(!reachable)('@temenosjs/prisma on Prisma 7: files', () => {
   beforeEach(resetTables)
   it('records pending, confirms, lists the old unkept ones and removes', async () => {
-    const files = filesStore(client, 'files')
+    const files = filesStore(raw, 'files')
     const file = {
       key: 'k1',
       size: 5,
@@ -366,7 +364,7 @@ void event
 void on
 void t
 
-describe.skipIf(!reachable)('@temenosjs/prisma: timeouts (ADR-132)', () => {
+describe.skipIf(!reachable)('@temenosjs/prisma on Prisma 7: timeouts (ADR-132)', () => {
   it('a statement Postgres stopped is a statement timeout; P2024 a connection one', async () => {
     const error = await caught(() =>
       client.$transaction(async (tx) => {

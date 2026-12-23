@@ -8,7 +8,17 @@ import { default as default_2 } from 'elysia';
 import { PluginMeta } from 'temenos';
 
 // @public
-export function prisma(client: PrismaClientLike, options?: PrismaOptions): default_2<"", {
+export interface PgPoolLike {
+    readonly idleCount: number;
+    readonly options?: {
+        readonly max?: number;
+    };
+    readonly totalCount: number;
+    readonly waitingCount: number;
+}
+
+// @public
+export function prisma(client: PrismaClientLike | Prisma8ClientLike, options?: PrismaOptions): default_2<"", {
 decorator: {};
 store: {};
 derive: {};
@@ -39,8 +49,24 @@ response: {};
     readonly pluginMeta: PluginMeta;
 };
 
-// Warning: (ae-forgotten-export) The symbol "RawExecutor" needs to be exported by the entry point index.d.ts
-//
+// @public
+export interface Prisma8ClientLike {
+    // (undocumented)
+    execute(plan: any): PromiseLike<{
+        affectedRows: number;
+    }>;
+    // (undocumented)
+    query(plan: any): PromiseLike<unknown>;
+    // (undocumented)
+    readonly raw: {
+        readonly sql: any;
+    };
+    // (undocumented)
+    transaction<T>(fn: (tx: any) => PromiseLike<T>, options?: {
+        timeout?: number;
+    }): Promise<T>;
+}
+
 // @public
 export interface PrismaClientLike extends RawExecutor {
     // (undocumented)
@@ -56,10 +82,19 @@ export interface PrismaOptions {
     files?: string;
     lockTimeoutMs?: number;
     outbox?: string;
+    pool?: PgPoolLike;
     transaction?: {
         maxWait?: number;
         timeout?: number;
     };
+}
+
+// @public
+export interface RawExecutor {
+    // (undocumented)
+    $executeRawUnsafe(query: string, ...values: unknown[]): Promise<number>;
+    // (undocumented)
+    $queryRawUnsafe<T = unknown>(query: string, ...values: unknown[]): Promise<T>;
 }
 
 // (No @packageDocumentation comment for this package)
