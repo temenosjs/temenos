@@ -129,7 +129,13 @@ Work that runs later runs for the same tenant as the request that started it:
   from the outbox after a commit, or by a retry.
 - A job added with `queue.add` runs in the tenant it was added in. The queue stores the tenant with the
   payload (under the key `$temenosTenant`); the handler gets the payload as you gave it, and
-  `t.queue.scheduled(job)` shows `tenantId` beside it in tests.
+  `t.queue.scheduled(job)` shows `tenantId` beside it in tests. Only the caller's context decides the
+  tenant: the keys `$temenosTenant`, `$temenosPayload` and `$temenosSig` are removed from a payload
+  before it is stored, and a stored tenant that is not a valid tenant id fails the job. With
+  `SERVICE_SECRET` set the tenant is signed together with the job's name and the payload
+  (`$temenosSig`), and a job whose tenant is not signed, or signed for something else, fails
+  without running (the log says `job refused`). A job with no tenant needs no signature and runs
+  with none. See [jobs](jobs.md#the-tenant-of-a-job) for upgrading with jobs already in the queue.
 - A `cron` runs for no tenant: loop over your tenants with `withTenant(id, fn)` when it should touch each.
 
 The outbox keeps the tenant in a `tenant_id` column. `outboxTable()` has it from `@temenosjs/drizzle`

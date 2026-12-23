@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 import { type AuthUser, type RequestContext, rootContext } from '../context'
 import { TemenosConfigError } from '../errors/config-error'
 import { registerSecretValue } from '../logger/redact'
@@ -259,4 +259,52 @@ export function verifyMessageTenant(
     return expected.length === given.length && timingSafeEqual(expected, given)
   })
   return valid ? tenant : false
+}
+
+/** JSON with the keys of every object sorted, so the same data always gives the same text. */
+function canonicalJson(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null'
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`
+  const node = value as Record<string, unknown>
+  return `{${Object.keys(node)
+    .filter((key) => node[key] !== undefined)
+    .sort()
+    .map((key) => `${JSON.stringify(key)}:${canonicalJson(node[key])}`)
+    .join(',')}}`
+}
+
+const jobInput = (job: string, tenant: string, payload: unknown) =>
+  `job:${JSON.stringify([job, tenant])}:${createHash('sha256').update(canonicalJson(payload)).digest('hex')}`
+
+/**
+ * Signs the tenant a job was added in, together with the job's name and its payload, with the
+ * system secret: the stored tenant then cannot be changed, or moved to another job or payload,
+ * without the secret. It does not expire, because a job can wait for a long time. (A job has no
+ * id before the queue stores it, so the signature is not bound to one stored copy.)
+ */
+export function signJobTenant(
+  job: string,
+  tenant: string,
+  payload: unknown,
+  secret: Buffer,
+): string {
+  return `v1.${base64url(sign(jobInput(job, tenant, payload), secret))}`
+}
+
+/** Whether an accepted secret made `signature` for this job name, tenant and payload. */
+export function verifyJobTenant(
+  job: string,
+  tenant: string,
+  payload: unknown,
+  signature: string,
+  secrets: readonly Buffer[],
+): boolean {
+  const [version, mac, extra] = signature.split('.')
+  if (version !== 'v1' || !mac || extra !== undefined) return false
+  const given = Buffer.from(mac, 'base64url')
+  const input = jobInput(job, tenant, payload)
+  return secrets.some((secret) => {
+    const expected = sign(input, secret)
+    return expected.length === given.length && timingSafeEqual(expected, given)
+  })
 }

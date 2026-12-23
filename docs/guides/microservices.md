@@ -124,6 +124,7 @@ secret. It names the caller, the service it is for and the user the caller acts 
 |---|---|
 | `SERVICE_SECRET` | One long random secret shared by every service of the system (at least 32 characters; `openssl rand -base64 32`) |
 | `SERVICE_SECRET_PREVIOUS` | Secrets still accepted while you rotate, comma-separated. Set the new `SERVICE_SECRET` everywhere, then drop the old one |
+| `JOBS_UNSIGNED_TENANT_UNTIL` | Only while upgrading: until this time (ISO 8601, at most 31 days ahead) jobs stored with a tenant and no signature still run in it. See [jobs](jobs.md#the-tenant-of-a-job) |
 | `SERVICE_NAME` | The app's name when `createApp({ service })` is not given |
 
 The service that gets the call checks the signature, the time (a token lives 60 seconds) and that
