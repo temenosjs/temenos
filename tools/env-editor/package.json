@@ -1,0 +1,19 @@
+{
+  "name": "temenos-env-editor",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "The page of the env editor in tmn dev, in the look and with the components of tools/user-dashboard. `bun run build:ui` writes the finished files into plugins/devtools/src/ui (see README.md).",
+  "scripts": {
+    "build:ui": "bun build.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "4.3.5",
+    "lucide-react": "1.88.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "sonner": "2.0.8",
+    "tailwindcss": "4.3.5"
+  }
+}
