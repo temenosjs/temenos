@@ -141,12 +141,13 @@ import { getRequestHeaders } from '@tanstack/${framework}-start/server'
       {
         path: 'src/routes/api/$.ts',
         content: `import { createFileRoute } from '@tanstack/${framework}-router'
+import { getRequestIP } from '@tanstack/${framework}-start/server'
 import { apiProxy } from 'temenos/frontend'
 
 ${PROXY_NOTE}const proxy = ${proxyCall(context)}
 
 export const Route = createFileRoute('/api/$')({
-  server: { handlers: { ANY: ({ request }) => proxy(request) } },
+  server: { handlers: { ANY: ({ request }) => proxy(request, { address: () => getRequestIP() }) } },
 })
 `,
       },
@@ -174,7 +175,8 @@ export const prerender = false
 
 ${PROXY_NOTE}const proxy = ${proxyCall(context)}
 
-export const ALL: APIRoute = ({ request }) => proxy(request)
+export const ALL: APIRoute = (context) =>
+  proxy(context.request, { address: () => context.clientAddress })
 `,
       },
     ],
@@ -215,7 +217,8 @@ import type { RequestHandler } from './$types'
 
 ${PROXY_NOTE}const proxy = ${proxyCall(context)}
 
-export const fallback: RequestHandler = ({ request }) => proxy(request)
+export const fallback: RequestHandler = ({ request, getClientAddress }) =>
+  proxy(request, { address: getClientAddress })
 `,
       },
     ],
@@ -251,7 +254,9 @@ export const useApi = () =>
 
 ${PROXY_NOTE}const proxy = ${proxyCall(context)}
 
-export default defineEventHandler((event) => proxy(toWebRequest(event)))
+export default defineEventHandler((event) =>
+  proxy(toWebRequest(event), { address: () => getRequestIP(event) }),
+)
 `,
         },
       ],
@@ -312,7 +317,7 @@ const solidStart: Kit = {
 import { apiProxy } from 'temenos/frontend'
 
 ${PROXY_NOTE}const proxy = ${proxyCall(context)}
-const handler = ({ request }: APIEvent) => proxy(request)
+const handler = ({ request, clientAddress }: APIEvent) => proxy(request, { address: clientAddress })
 
 export { ${METHODS.map((method) => `handler as ${method}`).join(', ')} }
 `,

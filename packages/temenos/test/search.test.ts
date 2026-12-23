@@ -182,9 +182,41 @@ describe('search', () => {
     expect((await run({ facets: ['year'] })).status).toBe(500)
     expect((await run({ limit: 500 })).status).toBe(500)
     expect((await run({ filter: { genre: { gte: 1 } } })).status).toBe(500)
+    // a value of another shape (what an unchecked request could hold) never reaches the engine's filter
+    for (const value of [{ gte: '0 || year:>0' }, { $ne: 1 }, [{ a: 1 }], Number.NaN, null]) {
+      expect((await run({ filter: { year: value as never } })).status).toBe(500)
+    }
+    expect((await run({ filter: { genre: ['a', 'b'], year: { gte: 1, lt: 9 } } })).status).toBe(200)
     expect(
       (await run({ filter: { year: { gte: 1 } }, sort: '-title', facets: ['genre'] })).status,
     ).toBe(200)
+  })
+
+  it('remove passes on only ids a document can have', async () => {
+    const removed: string[][] = []
+    const memory = memorySearch()
+    const plugin = definePlugin({
+      name: 'fake-search',
+      provides: Search,
+      setup: ({ provide }) =>
+        provide(Search, {
+          ensureIndex: async () => {},
+          upsert: (i, d) => memory.upsert(i, d),
+          remove: async (_i, ids) => void removed.push([...ids]),
+          query: (i, r) => memory.query(i, r),
+        }),
+    })()
+    const a = createApp(quiet)
+      .use(plugin)
+      .use(
+        routes('/x', { public: true }).get('/q', async () => {
+          await search.remove(books, ['book-1', 'a,b', 'x] || id:!=[y', 'B_2'])
+          await search.remove(books, 'a`b')
+          return { ok: true }
+        }),
+      )
+    expect((await a.handle(new Request('http://localhost/x/q'))).status).toBe(200)
+    expect(removed).toEqual([['book-1', 'B_2']])
   })
 
   it('upsert needs a string id', async () => {

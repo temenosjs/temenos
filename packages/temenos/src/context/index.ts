@@ -26,4 +26,4 @@ export {
   withContextOverride,
   withTenant,
 } from './context'
-export { generateRequestId, resolveRequestId } from './request-id'
+export { generateRequestId, namesSagaStep, resolveRequestId } from './request-id'

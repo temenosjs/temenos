@@ -18,6 +18,7 @@ import { getContext } from '../src/context'
 import { TemenosConfigError } from '../src/errors/config-error'
 import type { SagaRecord, SagaStore } from '../src/plugins/contracts'
 import { SAGAS } from '../src/sagas/runner'
+import { serviceSecrets, signServiceToken } from '../src/services/token'
 import { memoryBroker, memorySagaStore, testApp } from '../src/testing'
 
 const defaults = { ...SAGAS }
@@ -29,6 +30,7 @@ const stops: Array<() => Promise<void>> = []
 afterEach(async () => {
   for (const stop of stops.splice(0)) await stop()
   Object.assign(SAGAS, defaults)
+  delete process.env.SERVICE_SECRET
 })
 
 const Input = t.Object({ memberId: t.String(), bookId: t.String() })
@@ -363,6 +365,45 @@ describe('steps that wait for an event', () => {
     })
   })
 
+  it('is not moved on by a request from outside that names its step in x-request-id', async () => {
+    const calls: string[] = []
+    const test = start(
+      serve(borrow(calls), (app) =>
+        app
+          .use(copies('silent'))
+          // any route of the service that emits the event the step waits for
+          .post('/returns', () => {
+            emit(CopyReserved, { bookId: 'b-9', copyId: 'copy-of-another-book' })
+            return { ok: true }
+          }),
+      ),
+    )
+    const id = await run(test)
+    await until(async () => (await status(test, id)).status === 'waiting')
+    const outside = await test.request('/returns', {
+      method: 'POST',
+      headers: { 'x-request-id': `saga:${id}:reserve-copy` },
+    })
+    expect(outside.status).toBe(201)
+    // the id a caller from outside chose is not kept when it names a saga step
+    expect(outside.headers.get('x-request-id')).not.toContain('saga:')
+    // nor from a gateway: its token vouches for the user, not for the id the visitor sent
+    process.env.SERVICE_SECRET = 'a-service-secret-of-at-least-32-characters'
+    const edge = signServiceToken(
+      { from: 'gateway', to: 'loans', user: null, edge: true },
+      serviceSecrets()[0] as Buffer,
+    )
+    const through = await test.request('/returns', {
+      method: 'POST',
+      headers: { 'x-request-id': `saga:${id}:reserve-copy`, 'x-service-token': edge },
+    })
+    expect(through.status).toBe(401)
+    await test.events.flush()
+    await Bun.sleep(50)
+    expect((await status(test, id)).status).toBe('waiting')
+    expect(calls).toEqual(['check'])
+  })
+
   it('works across services, over a broker', async () => {
     const broker = memoryBroker()
     const calls: string[] = []
@@ -540,8 +581,16 @@ describe('steps changed while a run is in flight (a deploy)', () => {
         })
       }),
     )
-  const replyAs = (test: ReturnType<typeof start>, requestId: string) =>
-    test.request('/reply', { method: 'POST', headers: { 'x-request-id': requestId } })
+  // the reply is the copies service's: only a call from inside the system keeps an id that names a step
+  const replyAs = (test: ReturnType<typeof start>, requestId: string) => {
+    process.env.SERVICE_SECRET = 'a-service-secret-of-at-least-32-characters'
+    const [secret] = serviceSecrets()
+    const token = signServiceToken({ from: 'copies', to: 'loans', user: null }, secret as Buffer)
+    return test.request('/reply', {
+      method: 'POST',
+      headers: { 'x-request-id': requestId, 'x-service-token': token },
+    })
+  }
 
   /** Starts a run on v1 and leaves it waiting for reserve-copy's reply. */
   async function inFlight(store: SagaStore, calls: string[], timeout?: string) {
