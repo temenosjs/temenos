@@ -149,6 +149,27 @@ describe('auth at the edge', () => {
     expect(who.body.authorization).toBe('Bearer secret-token')
   })
 
+  it('closes them also behind doubled slashes or an encoded name (ADR-197)', async () => {
+    const s = await system()
+    for (const path of [
+      '/catalog//metrics',
+      '/catalog///internal/books/b1/reserve',
+      '/catalog//health',
+      '/catalog/%6detrics',
+      '/catalog//%69nternal/books/b1/reserve',
+    ]) {
+      const res = await s.gateway.request(path, {
+        method: path.includes('reserve') ? 'POST' : 'GET',
+      })
+      // answered by the gateway itself: the service was never asked
+      expect([path, res.status, ((await res.json()) as { message: string }).message]).toEqual([
+        path,
+        404,
+        `No route ${path}`,
+      ])
+    }
+  })
+
   it('never reaches internal or operational routes', async () => {
     const s = await system()
     for (const path of [

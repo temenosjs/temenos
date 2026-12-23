@@ -66,6 +66,10 @@ describe('tmn gen infra --target compose', () => {
       'infra/postgres/init.sql',
       'infra/.env.example',
     ])
+    // the secrets of `--target k8s` and `--target helm` never go into a service image (ADR-197)
+    expect(await read(system, 'infra/service.Dockerfile.dockerignore')).toContain(
+      '**/infra/*/secrets\n',
+    )
     const byName = Object.fromEntries(r.data.services.map((s: Json) => [s.name, s]))
     expect(byName.catalog).toMatchObject({ database: 'postgres', migrates: true })
     expect(byName.loans).toMatchObject({ database: 'sqlite', migrates: true })

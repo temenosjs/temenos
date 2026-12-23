@@ -204,7 +204,7 @@ function write(
 }
 
 /**
- * Makes Drizzle write its queries in one pass (ADR-198). Its own `buildQueryFromSourceParams` makes a
+ * Makes Drizzle write its queries in one pass (ADR-199). Its own `buildQueryFromSourceParams` makes a
  * `{ sql, params }` for every piece of a query (a comma is one), asks up to twelve class checks of
  * each, and merges the lists level by level: about half of what building a query costs. This walks
  * the same pieces in the same order and writes one text and one list. A test compares the two.

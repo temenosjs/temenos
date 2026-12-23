@@ -1,6 +1,7 @@
 import { Elysia } from 'elysia'
 import { getContext } from '../context'
 import { resolveUser } from '../elysia/auth'
+import { awaitHandlers, lastResort } from '../elysia/await-handlers'
 import { bodyLimits } from '../elysia/body-limit'
 import { clientAddressOf } from '../elysia/client-address'
 import { requestContext } from '../elysia/context'
@@ -50,7 +51,13 @@ export function createApp(options: CreateAppOptions = {}) {
   fastResponseEncode()
   const config = resolveConfig(options)
   const base = clientAddressOf(
-    new Elysia().use(requestContext).use(requestTimeout).use(responseDefaults),
+    // `standardHostname: false`: the router finds the path after the host wherever it ends. Its
+    // default skips 11 characters first, so with a host shorter than four (`Host: x`) it would start
+    // the path one segment late and `/a/admin` would be routed as `/admin` (ADR-197).
+    new Elysia({ handler: { standardHostname: false } })
+      .use(requestContext)
+      .use(requestTimeout)
+      .use(responseDefaults),
     config.security.trustProxy,
   )
   // A test transaction (testApp({ database: 'rollback' })) must be joined before the user is
@@ -65,7 +72,8 @@ export function createApp(options: CreateAppOptions = {}) {
     const context = getContext()
     if (context) return open.attachRequest(context)
   })
-  const app = resolveUser(validationDefaults(base)).use(errorHandler)
+  const app = resolveUser(validationDefaults(awaitHandlers(base))).use(errorHandler)
+  lastResort(app, config)
   if (options.tenant) resolveTenant(app, options.tenant)
   if (options.i18n) {
     const i18n = resolveI18n(options.i18n)

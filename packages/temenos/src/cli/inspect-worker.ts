@@ -29,7 +29,7 @@ const MARK = '\u0001tmn'
 function emit(data: unknown): never {
   const json = JSON.stringify(data)
   const answerFile = process.env.TMN_ANSWER_FILE
-  if (answerFile) writeFileSync(answerFile, json)
+  if (answerFile) writeFileSync(answerFile, json, { mode: 0o600, flag: 'wx' })
   else process.stdout.write(`\n${MARK}${json}\n`)
   process.exit(0)
 }

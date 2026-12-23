@@ -92,7 +92,7 @@ type Overrides = Partial<Pick<RequestContext, 'tx' | 'outbox' | 'commit' | 'tena
  * A context with some fields replaced; every other one is read from (and written to) the context it
  * was made in. A class with getters, not an object that inherits from the outer context: the engine
  * makes a hidden class for every object used as a prototype, which cost each transaction several
- * microseconds and slowed every later read of a context (ADR-198).
+ * microseconds and slowed every later read of a context (ADR-199).
  */
 class DerivedContext implements RequestContext {
   readonly outer: RequestContext

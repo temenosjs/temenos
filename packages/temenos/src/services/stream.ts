@@ -45,6 +45,8 @@ export async function forwardStream(call: StreamCall): Promise<Response> {
       method: 'GET',
       headers: call.headers,
       signal: ended.signal,
+      // to this service only: a redirect is not followed with the service token
+      redirect: 'manual',
       // never let a proxy or the runtime decompress and buffer it
       decompress: false,
     } as RequestInit)

@@ -85,6 +85,19 @@ function storeFor(method: string): { registry: Registry; store: AuditStore; tx: 
 
 const isSet = (value: unknown) => value !== null && value !== undefined
 
+/** A copy of `value` with every field named in `hide` replaced, at any depth. */
+function hideFields(value: unknown, hide: readonly string[], depth = 0): unknown {
+  if (hide.length === 0 || value === null || typeof value !== 'object' || depth > 8) return value
+  if (Array.isArray(value)) return value.map((item) => hideFields(item, hide, depth + 1))
+  if (Object.getPrototypeOf(value) !== Object.prototype) return value
+  return Object.fromEntries(
+    Object.entries(value).map(([key, inner]) => [
+      key,
+      hide.includes(key) && isSet(inner) ? REDACTED : hideFields(inner, hide, depth + 1),
+    ]),
+  )
+}
+
 /** The changed fields between two records; `undefined` sides are left out. */
 function changesOf(
   registry: Registry,
@@ -108,7 +121,7 @@ function changesOf(
       if (ArrayBuffer.isView(value) || value instanceof ArrayBuffer) {
         return `[${value.byteLength} bytes]`
       }
-      return registry.redaction ? registry.redaction.apply(value) : value
+      return hideFields(registry.redaction ? registry.redaction.apply(value) : value, hide)
     }
     changes.push([
       field,
@@ -186,7 +199,10 @@ export const audit = {
         ? { type: item.target.type, id: String(item.target.id) }
         : null
       const meta = item.meta
-        ? ((registry.redaction?.apply(item.meta) ?? item.meta) as Record<string, unknown>)
+        ? (hideFields(registry.redaction?.apply(item.meta) ?? item.meta, item.hide ?? []) as Record<
+            string,
+            unknown
+          >)
         : null
       // version 7: ids sort by time, which is the order `list` pages in
       return {

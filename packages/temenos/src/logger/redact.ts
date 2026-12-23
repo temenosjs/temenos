@@ -48,7 +48,14 @@ export function registerSecretValue(value: string): void {
 const ROW_VALUES: [marker: string, RegExp, string][] = [
   ['Key (', /(Key \([^)]*\)=)\([^)]*\)/g, `$1(${REDACTED})`],
   ['Failing row contains (', /(Failing row contains )\(.*\)/g, `$1(${REDACTED})`],
+  // a query that failed, as Drizzle reports it: the statement, then every value it was run with
+  ['\nparams: ', /(\nparams: )[\s\S]*?(?=\n {4}at |$)/g, `$1${REDACTED}`],
+  // Postgres quotes the value it could not read: `invalid input syntax for type integer: "..."`
+  ['invalid input syntax for ', /(invalid input syntax for [^:\n]+: ).*/g, `$1${REDACTED}`],
 ]
+
+/** Fields of a database driver's error that hold the values a query was run with. */
+const QUERY_VALUES = new Set(['params', 'parameters', 'bindings', 'values'])
 
 export function scrubSecrets(text: string): string {
   let result = text
@@ -63,13 +70,22 @@ export function scrubSecrets(text: string): string {
 
 /**
  * A copy of an error that is safe to hand to an error tracker: message, stack and cause chain have
- * secret values and database row values removed. Keeps the class, `name` and own fields such as `status`.
+ * secret values and database row values removed, and so have errors kept in other fields (a
+ * driver's own error). The values a query ran with are dropped. Keeps the class, `name` and own
+ * fields such as `status`.
  */
 export function sanitizeError(error: Error, depth = 0): Error {
   const copy = Object.create(Object.getPrototypeOf(error)) as Error
   for (const [key, value] of Object.entries(error)) {
+    if (QUERY_VALUES.has(key)) continue
     ;(copy as unknown as Record<string, unknown>)[key] =
-      typeof value === 'string' ? scrubSecrets(value) : value
+      typeof value === 'string'
+        ? scrubSecrets(value)
+        : value instanceof Error
+          ? depth < 5
+            ? sanitizeError(value, depth + 1)
+            : undefined
+          : value
   }
   Object.defineProperty(copy, 'name', { value: error.name, configurable: true, writable: true })
   Object.defineProperty(copy, 'message', {

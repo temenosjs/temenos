@@ -58,7 +58,9 @@ allowed origin, or it is refused `403 CSRF_REJECTED`. Allowed: the API's own ori
 
 The API's own origin is the one in `Host`, and the one in `X-Forwarded-Host` when a proxy or a
 site's `/api` route ([Connect a site](/guides/frontend)) passes the request on. A page of another
-site cannot send that header without your CORS settings allowing it.
+site cannot send that header without your CORS settings allowing it, and the site's `/api` route
+writes it itself: it takes a visitor's own `X-Forwarded-Host` only from a proxy it trusts
+(`TRUST_PROXY` on the site).
 
 - Judged on `Origin`, else `Referer`. With neither, the request passes unless the browser marks it
   `Sec-Fetch-Site: cross-site` or `same-site`.

@@ -12,7 +12,7 @@ interface Waiting {
 export type Run = <T>(send: () => Promise<T>) => Promise<T>
 
 /**
- * How the plugin talks to Redis (ADR-198).
+ * How the plugin talks to Redis (ADR-199).
  *
  * Commands of requests that arrive together go out together. Bun writes the commands of one task in
  * one system call, but every request is a task of its own, so each command was a write of its own,

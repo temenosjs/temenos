@@ -81,6 +81,10 @@ function explainNoTransactions(error: unknown): never {
 }
 
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/
+/** Postgres keeps 63 bytes of a name. */
+const MAX_IDENTIFIER_BYTES = 63
+/** Schemas seen to exist. Only ever added to: a schema dropped while the app runs is not expected. */
+const knownSchemas = new Set<string>()
 
 /** Applies the tenant to a transaction that just began; both settings end with the transaction. */
 async function scopeToTenant(tx: DrizzleClient, options: TenantOptions, tenant: string) {
@@ -94,6 +98,22 @@ async function scopeToTenant(tx: DrizzleClient, options: TenantOptions, tenant: 
       throw new Error(
         `drizzle({ tenant: { schema } }) returned "${name}", which is not a plain schema name`,
       )
+    }
+    // Postgres cuts a longer name short without a word, so two tenants could share a schema
+    if (Buffer.byteLength(name) > MAX_IDENTIFIER_BYTES) {
+      throw new Error(
+        `drizzle({ tenant: { schema } }) returned a name of more than ${MAX_IDENTIFIER_BYTES} bytes, which Postgres would cut short`,
+      )
+    }
+    // a schema that is not there would be skipped, and the tenant would read and write `public`
+    if (!knownSchemas.has(name)) {
+      const found = await firstValue(tx, sql`select to_regnamespace(${`"${name}"`})::text as value`)
+      if (found === null) {
+        throw new Error(
+          `the tenant '${tenant}' has no schema "${name}" yet: create it and run its migrations before the tenant is used`,
+        )
+      }
+      knownSchemas.add(name)
     }
     await tx.execute(sql.raw(`set local search_path to "${name}", public`))
   }
@@ -153,6 +173,38 @@ async function warnWithoutTimeout(
     if (value === '0') {
       logger.warn(
         "the database connection has no statement timeout, so one slow query can hold a connection for as long as it runs. Set one where the client is made, for example new SQL({ url, connection: { statement_timeout: 30_000 } }), or on the database role: ALTER ROLE app SET statement_timeout = '30s'.",
+      )
+    }
+  } catch {
+    // the database may not answer yet; /ready reports that
+  }
+}
+
+/**
+ * Row-level security does nothing for a superuser, a role with BYPASSRLS, or the owner of a table
+ * that is not FORCEd: every tenant would see every row, with no error anywhere. Says so loudly at
+ * start (ADR-197). Never fails the start: the database may not answer yet.
+ */
+async function warnWithoutRowSecurity(
+  db: DrizzleClient,
+  logger: { error(message: string): void },
+): Promise<void> {
+  try {
+    const bypass = await firstValue(
+      db,
+      sql`select case when rolsuper or rolbypassrls then 'yes' else 'no' end as value from pg_roles where rolname = current_user`,
+    )
+    const owned = await firstValue(
+      db,
+      sql`select string_agg(c.relname, ', ') as value from pg_class c where c.relkind = 'r' and c.relrowsecurity and not c.relforcerowsecurity and pg_get_userbyid(c.relowner) = current_user`,
+    )
+    if (bypass === 'yes') {
+      logger.error(
+        'tenant: { rls: true } is set, but the app connects as a superuser or a role with BYPASSRLS: row-level security is NOT applied and every tenant can read every row. Connect as a plain role that does not own the tables (see the multi-tenancy guide).',
+      )
+    } else if (owned) {
+      logger.error(
+        `tenant: { rls: true } is set, but the app's database role owns ${owned}: row-level security is NOT applied to a table's owner. Connect as another role, or run ALTER TABLE ... FORCE ROW LEVEL SECURITY.`,
       )
     }
   } catch {
@@ -245,7 +297,10 @@ export function drizzle(db: DrizzleClient, options: DrizzleOptions = {}) {
       }),
     // `/ready` answers 503 when this throws, so a load balancer stops sending traffic
     health: ping,
-    onStart: ({ logger }) => warnWithoutTimeout(db, logger),
+    onStart: async ({ logger }) => {
+      await warnWithoutTimeout(db, logger)
+      if (options.tenant?.rls) await warnWithoutRowSecurity(db, logger)
+    },
   })()
 }
 

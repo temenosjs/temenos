@@ -2,6 +2,7 @@ import { Elysia } from 'elysia'
 import { cancelRequest, type RequestContext, rootContext } from '../context'
 import { TemenosConfigError } from '../errors/config-error'
 import { REASON_PHRASES } from '../errors/http-status'
+import { sharedDeadlines, type Waiting } from './shared-deadlines'
 
 export const DEFAULT_TIMEOUT_MS = 30_000
 
@@ -11,20 +12,14 @@ export const DEFAULT_TIMEOUT_MS = 30_000
  */
 export const BUDGET_HEADER = 'x-timeout-ms'
 
-interface State {
-  start: number
-  ms: number
+interface State extends Waiting {
   /** The most time the caller gave this request (`x-timeout-ms`); no route option goes past it. */
   cap?: number
   timer: ReturnType<typeof setTimeout> | undefined
-  fire: (() => void) | undefined
   requestId?: string
   context?: RequestContext
   timedOut?: boolean
   onTimeout?: () => void
-  /** Its place among the requests with the default deadline. */
-  previous?: State | undefined
-  next?: State | undefined
 }
 
 const states = new WeakMap<Request, State>()
@@ -33,54 +28,19 @@ const states = new WeakMap<Request, State>()
 const STATE = Symbol('temenos.timeout')
 type Bound = RequestContext & { [STATE]?: State }
 
+/** The running requests that have the default deadline. One with a deadline of its own has a timer. */
+const byDefault = sharedDeadlines()
+
 /**
- * The running requests that have the default deadline, in the order they came, which is the order
- * their time is up in: one timer watches the oldest instead of one timer per request. A request with
- * a deadline of its own has its own timer.
+ * A test's fake clock (`jest.useFakeTimers()` puts `clock` on `setTimeout`). Each request then gets
+ * a timer of its own: a shared one could belong to the real clock, or to an earlier test's.
  */
-let first: State | undefined
-let last: State | undefined
-let watching = false
-
-function join(state: State): void {
-  if (last) {
-    state.previous = last
-    last.next = state
-  } else first = state
-  last = state
-  if (!watching) watch(state)
-}
-
-function leave(state: State): void {
-  if (state.previous) state.previous.next = state.next
-  else if (first === state) first = state.next
-  else return // not in the list
-  if (state.next) state.next.previous = state.previous
-  else last = state.previous
-  state.previous = undefined
-  state.next = undefined
-}
-
-function watch(state: State): void {
-  watching = true
-  // the server keeps the process running, not this
-  setTimeout(check, Math.max(1, state.start + state.ms - Date.now())).unref()
-}
-
-function check(): void {
-  watching = false
-  while (first && first.start + first.ms <= Date.now()) {
-    const late = first
-    leave(late)
-    late.fire?.()
-  }
-  if (first) watch(first)
-}
+const fakeClock = () => 'clock' in setTimeout
 
 /** The request was answered, or gets another deadline: nothing waits for the old one any more. */
 function disarm(state: State): void {
   if (state.timer !== undefined) clearTimeout(state.timer)
-  else leave(state)
+  else byDefault.leave(state)
 }
 
 /**
@@ -120,9 +80,9 @@ export function didTimeOut(request: Request): boolean {
 function arm(state: State): void {
   if (!state.fire) return // handler has not gone async yet; armed when it does
   disarm(state)
-  if (state.ms === DEFAULT_TIMEOUT_MS) {
+  if (state.ms === DEFAULT_TIMEOUT_MS && !fakeClock()) {
     state.timer = undefined
-    join(state)
+    byDefault.join(state)
     return
   }
   state.timer = setTimeout(state.fire, Math.max(0, state.ms - (Date.now() - state.start)))
