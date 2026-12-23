@@ -113,8 +113,13 @@ export function idempotency<const App extends AnyElysia>(app: App): App {
     const user = currentUser()
     // per user and tenant: another caller (or the same person in another workspace) sending the same
     // key never gets this one's answer
+    // the path as asked, not the route's pattern: the same key on `/books/1/loans` and
+    // `/books/2/loans` is two requests, and the second must not get the first one's answer
+    const url = request.url
+    const from = url.indexOf('/', url.indexOf('//') + 2)
+    const asked = from === -1 ? '/' : url.slice(from)
     const scope = sha(
-      `${user?.id ?? 'anonymous'}\n${currentTenant() ?? ''}\n${request.method} ${route}\n${header}`,
+      `${user?.id ?? 'anonymous'}\n${currentTenant() ?? ''}\n${request.method} ${route}\n${asked}\n${header}`,
     )
     const claim = `temenos:idem:claim:${scope}`
     const stored = `temenos:idem:done:${scope}`

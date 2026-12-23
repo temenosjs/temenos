@@ -160,7 +160,8 @@ export function apiProxy(
     headers.set('accept-encoding', 'identity')
     headers.set('x-forwarded-host', siteHost(request, url, proxies))
     // the scheme a trusted proxy saw, else the one this server was reached with
-    const proto = proxies > 0 ? request.headers.get('x-forwarded-proto')?.split(',').pop()?.trim() : ''
+    const proto =
+      proxies > 0 ? request.headers.get('x-forwarded-proto')?.split(',').pop()?.trim() : ''
     headers.set(
       'x-forwarded-proto',
       proto === 'http' || proto === 'https' ? proto : url.protocol.replace(':', ''),

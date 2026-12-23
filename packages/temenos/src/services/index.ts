@@ -164,6 +164,14 @@ function tokenHeader(to: string, edge = false): string | undefined {
 /** Eden needs an absolute address to build paths on; the fetcher swaps it for the real one. */
 const placeholder = (name: string) => `http://${name}.service`
 
+/**
+ * A call to a service goes to that service only. A redirect is handed back as the answer (a gateway
+ * passes it on to the browser): following it would send the call, with its service token, wherever
+ * the answer points.
+ */
+const direct = ((input: Parameters<typeof fetch>[0], init?: RequestInit) =>
+  fetch(input, { ...init, redirect: 'manual' })) as typeof fetch
+
 function fetcherFor(
   name: string,
   options: ServiceOptions,
@@ -212,7 +220,7 @@ function fetcherFor(
         },
         undefined,
         Number.POSITIVE_INFINITY,
-        local ? localFetch(local) : undefined,
+        local ? localFetch(local) : direct,
         // inside a request: no more time than the request has left, and the callee is told (ADR-123)
         requestDeadline(getContext()),
         BUDGET_HEADER,

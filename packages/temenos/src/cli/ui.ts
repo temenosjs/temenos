@@ -68,6 +68,16 @@ export const err = palette(() => state.stderr)
 export type Palette = typeof out
 
 /** The length of `text` as it shows on screen (colour codes take no room). */
+/**
+ * Text that came from outside (a failed message's reason, a stored error) made safe to print: a
+ * terminal obeys control characters, so a crafted value could retitle the window, erase lines or
+ * draw a fake result. Tabs and newlines stay.
+ */
+export function plain(text: string): string {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is removed
+  return text.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, '\ufffd')
+}
+
 export function visibleLength(text: string): number {
   // biome-ignore lint/suspicious/noControlCharactersInRegex: matching escape codes is the point
   return text.replace(/\x1b\[[\d;]*m/g, '').length

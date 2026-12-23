@@ -64,7 +64,9 @@ describe('tmn new system', () => {
     const r = await json(GENERATED, 'new', 'system', 'setup-port', '--db-port', '5433', '--no-git')
     expect(r.data.dbPort).toBe(5433)
     // compose reads POSTGRES_PORT from the .env next to it
-    expect(await read(portSystem, 'compose.yml')).toContain(`"$\{POSTGRES_PORT:-5432}:5432"`)
+    expect(await read(portSystem, 'compose.yml')).toContain(
+      `"127.0.0.1:$\{POSTGRES_PORT:-5432}:5432"`,
+    )
     const env = await read(portSystem, '.env')
     expect(env).toMatch(/^POSTGRES_PORT=5433$/m)
     expect(env).toContain('localhost:5433/broker')

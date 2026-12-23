@@ -190,6 +190,7 @@ Server-Sent Events, uploads, downloads and redirects do work.
 | `the address of the API is not known` | `API_URL` is not set in production | Set it on the server that runs the site |
 | `Invalid origin` from Better Auth | `BETTER_AUTH_URL` is the API's address | Set it to the site's |
 | `403 CSRF_REJECTED` | A proxy between the site and the API replaces `X-Forwarded-Host` | Add the site to `cors.origins` or `csrf.origins` |
+| `403 CSRF_REJECTED` behind a proxy in front of the site | The proxy changes `Host` and puts the public one in `X-Forwarded-Host`, which the site takes only from a proxy it trusts | Set `TRUST_PROXY` on the site, or add the site to `cors.origins` |
 | `429` for everyone at once | `TRUST_PROXY` is not set on the API, or the site does not know the visitor's address | See [Go to production](#go-to-production) |
 | Logged in, but the server renders as a guest | The page uses a client without the request | Use `apiFor(request)`, or `api` with `request` set |
 | A new route is missing in the editor | `tmn dev` is not running | `bunx tmn client` |

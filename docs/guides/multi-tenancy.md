@@ -55,7 +55,12 @@ Three things to get right:
 - **Run tenant queries inside `transaction()`.** The setting lives in the transaction. A query outside one, or a
   request with no tenant, matches no row (and an insert fails): the failure is empty, never someone else's data.
 - **Connect as a role that does not own the tables.** A table's owner and any superuser skip row-level
-  security. Run migrations as the owner and give the app's role `select, insert, update, delete`.
+  security. Run migrations as the owner and give the app's role `select, insert, update, delete`. When the app
+  starts as a superuser, as a role with `BYPASSRLS`, or as the owner of a table whose row-level security is not
+  forced, it writes an error to the log that says so: treat that line as a failed deployment.
+- **Put the tenant in keys that span tables.** A unique index on `email` alone tells one tenant that another has
+  that address, and a foreign key can point at another tenant's row. Use `unique(tenant_id, email)` and foreign
+  keys that include `tenant_id`.
 - Reads that need every tenant's rows (a platform report) use a separate connection or role on purpose.
 
 A nested `transaction()` (a savepoint) keeps its transaction's tenant. One that runs for another tenant, such as
@@ -72,8 +77,12 @@ app.use(drizzle(db, { tenant: { schema: (id) => `t_${id}` } }))
 
 Each tenant's transaction runs with `search_path` set to that schema (then `public`), so the same table names
 resolve to the tenant's own tables. Creating a tenant's schema and running migrations in it is yours to do (for
-example in an onboarding job); a tenant with no schema gets an error, not another tenant's data. The name must be a
-plain identifier. Both options can be used together.
+example in an onboarding job); a tenant with no schema gets an error, not another tenant's data and not the tables
+in `public`. The name must be a plain identifier of at most 63 bytes (Postgres cuts a longer one short, which
+could give two tenants one schema). Both options can be used together.
+
+`resource()` runs each request of a tenant in a `transaction()`, so both options apply to it, and it never takes
+a `tenantId()` column from the client.
 
 Row-level security and schema per tenant are Postgres only; MySQL and SQLite apps keep `currentTenant()` and write
 their own `where`.

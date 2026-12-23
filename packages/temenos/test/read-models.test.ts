@@ -1,6 +1,15 @@
 // MICROSERVICES §6.2 / §9, M4: read models kept from another service's events, rebuilt by replay.
 import { afterEach, describe, expect, it } from 'bun:test'
-import { Broker, createApp, emit, event, readModel, t } from '../src'
+import {
+  Broker,
+  createApp,
+  currentTenant,
+  emit,
+  event,
+  readModel,
+  t,
+  tenantFromHeader,
+} from '../src'
 import { TemenosConfigError } from '../src/errors/config-error'
 import { registryOf } from '../src/plugins/registry'
 import { replayReadModel } from '../src/read-models'
@@ -89,6 +98,48 @@ describe('readModel()', () => {
       topics: ['catalog.book-updated.v1', 'catalog.book-removed.v1'],
     })
     expect([...s.titles]).toEqual([['b-2', 'Emma 2']])
+  })
+
+  it('a replayed message runs in the tenant it was emitted in (ADR-197)', async () => {
+    const broker = memoryBroker()
+    const seen: Array<[string, string | null]> = []
+    const model = readModel('book-tenants').from(BookUpdated, ({ bookId }) => {
+      seen.push([bookId, currentTenant()])
+    })
+    const tenant = tenantFromHeader('x-tenant')
+    const quiet = { level: 'silent' } as const
+    const catalogApp = createApp({ service: { name: 'catalog' }, logger: quiet, tenant }).post(
+      '/books/:id',
+      ({ params }) => {
+        emit(BookUpdated, { bookId: params.id, title: 'Dune' })
+        return 'ok'
+      },
+    )
+    const loansApp = createApp({ service: { name: 'loans' }, logger: quiet, tenant }).use(model)
+    const catalog = testApp(catalogApp, { overrides: [[Broker, broker]] })
+    const loans = testApp(loansApp, { overrides: [[Broker, broker]] })
+    stops.push(
+      () => catalog.stop(),
+      () => loans.stop(),
+    )
+    await loans.ready()
+    await catalog.request('/books/b-1', { method: 'POST', headers: { 'x-tenant': 'acme' } })
+    await catalog.request('/books/b-2', { method: 'POST', headers: { 'x-tenant': 'zed' } })
+    for (let i = 0; i < 3; i++) {
+      await catalog.events.flush()
+      await broker.settle()
+      await loans.events.flush()
+    }
+    const live = [...seen]
+    expect(live).toEqual([
+      ['b-1', 'acme'],
+      ['b-2', 'zed'],
+    ])
+    seen.length = 0
+    const registry = registryOf(loansApp)
+    if (!registry) throw new Error('no registry')
+    await replayReadModel(registry, 'book-tenants')
+    expect(seen).toEqual(live)
   })
 
   it('replays only recent messages over the copy with since and keep', async () => {

@@ -53,7 +53,7 @@ Each service reads its environment from three places:
 - **Its Secret** (yours to create): `DATABASE_URL`, `REDIS_URL`, and every variable its env schema marks as secret or required. `infra/k8s/secrets/<service>.env.example` lists the keys.
 - **In a system, the shared Secret** `<system>-shared`: `SERVICE_SECRET` and the broker's address (`BROKER_DATABASE_URL` or `NATS_URL`).
 
-`deploy.sh` makes a Secret from `infra/k8s/secrets/<name>.env` when that file is there (the folder's `.gitignore` keeps it out of git). If you keep secrets in a secret manager (External Secrets, Sealed Secrets, your cloud's), create the Secrets from it instead and leave the `.env` files out: `deploy.sh` checks that each one exists and stops with its name when one is missing.
+`deploy.sh` makes a Secret from `infra/k8s/secrets/<name>.env` when that file is there (the folder's `.gitignore` keeps it out of git, and the `.dockerignore` files keep it out of every image). If you keep secrets in a secret manager (External Secrets, Sealed Secrets, your cloud's), create the Secrets from it instead and leave the `.env` files out: `deploy.sh` checks that each one exists and stops with its name when one is missing.
 
 Settings that are not secret, such as `LOG_LEVEL`, go in the overlay:
 

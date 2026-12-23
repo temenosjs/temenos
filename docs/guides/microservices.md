@@ -160,8 +160,10 @@ old public key in `previousKeys` until the old tokens have expired.
 
 A message carries the user the work was done for. With `SERVICE_SECRET` set, the whole user
 (roles included) is signed into the message, and the consumer's listener runs as that user, the
-same as a call between services. Without it, or when the signature does not check, only the user
-id is known. The user is stored with the message, so keep the user object small: the id, roles and
+same as a call between services. A message that names a user without a signature that checks goes
+to the dead-letter queue instead of running as that user: whoever can write to the broker cannot
+act as a user of their choice. Without `SERVICE_SECRET` nothing is signed and only the user id is
+known. The user is stored with the message, so keep the user object small: the id, roles and
 tenant, not the email address.
 
 ### The tenant travels too

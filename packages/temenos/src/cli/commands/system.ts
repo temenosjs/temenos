@@ -206,7 +206,7 @@ services:
     command: postgres -c max_connections=300
     ports:
       # POSTGRES_PORT in .env (docker compose reads it): another port when 5432 is taken
-      - "\${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:\${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres:/var/lib/postgresql/data
     healthcheck:
@@ -219,7 +219,7 @@ ${
     image: nats:2.12
     command: -js -sd /data
     ports:
-      - "4222:4222"
+      - "127.0.0.1:4222:4222"
     volumes:
       - nats:/data
 `
@@ -875,7 +875,8 @@ async function readForInfra(
   let declared: { name: string; required: boolean; secret: boolean }[] | undefined
   try {
     const described = await describeEnv(join(root, service.path), { nodeEnv: 'production' })
-    if (described.loaded)
+    // an app that does not start without its settings still says which ones it declares
+    if (described.loaded || described.variables.length > 0)
       declared = described.variables.map((v) => ({
         name: v.name,
         required: v.required,

@@ -97,6 +97,9 @@ export interface Lock {
 }
 
 /** Reads the lock file of a project. */
+/** A skill's folder name: one plain segment, never a path. */
+const SKILL_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/
+
 export async function readLock(root: string): Promise<Lock> {
   const file = join(root, LOCK_FILE)
   if (!existsSync(file)) return { exists: false, codemods: [], skills: {} }
@@ -110,7 +113,9 @@ export async function readLock(root: string): Promise<Lock> {
       typeof skills === 'object' &&
       skills !== null &&
       !Array.isArray(skills) &&
-      Object.values(skills).every((v) => typeof v === 'string')
+      Object.values(skills).every((v) => typeof v === 'string') &&
+      // a skill's name is a folder under the skills folder: `tmn remove` deletes it, so it is never a path
+      Object.keys(skills).every((name) => SKILL_NAME.test(name))
     if (
       Array.isArray(lock.codemods) &&
       lock.codemods.every((c) => typeof c === 'string') &&
@@ -126,7 +131,7 @@ export async function readLock(root: string): Promise<Lock> {
   }
   throw new CliError(
     'LOCK_INVALID',
-    `${LOCK_FILE} is not valid: it must be { "codemods": ["id", ...] } (and may have "skills": { "name": "package" }).`,
+    `${LOCK_FILE} is not valid: it must be { "codemods": ["id", ...] } (and may have "skills": { "name": "package" }, where a name is a plain folder name).`,
   )
 }
 
