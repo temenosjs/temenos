@@ -17,9 +17,9 @@ export { registerSecretValue } from './redact'
 
 const fallback = createLogger({ level: 'info', redact: [], flaggedKeys: () => new Set() })
 /**
- * The app's logger, kept on the request's own context under a private key. A context made by
- * `withContextOverride` inherits from the request's, so it finds the same logger. (A `WeakMap` here
- * cost an entry per request on the hot path.)
+ * The app's logger, kept on the request's own context under a private key, so a context made by
+ * `withContextOverride` finds the same logger. (A `WeakMap` here cost an entry per request on the hot
+ * path.)
  */
 const LOGGER = Symbol('temenos.logger')
 type Bound = RequestContext & { [LOGGER]?: Logger }
@@ -30,7 +30,8 @@ export function bindLogger(context: RequestContext, logger: Logger): void {
 }
 
 function current(): Logger {
-  return (getContext() as Bound | undefined)?.[LOGGER] ?? fallback
+  const context = getContext()
+  return (context && (rootContext(context) as Bound)[LOGGER]) ?? fallback
 }
 
 /** A child created outside a request still follows the app that is running when it logs. */

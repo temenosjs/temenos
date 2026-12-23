@@ -23,6 +23,16 @@ const hit = async (
 }
 const rules = { keys: new Set<string>(), paths: [] as string[] }
 
+describe('names flagged later', () => {
+  it('are hidden from then on, though the name was logged before', () => {
+    const later = { keys: new Set<string>(), paths: [] as string[] }
+    expect(redact({ shelf: 'A1' }, later)).toEqual({ shelf: 'A1' })
+    later.keys.add('shelf')
+    expect(redact({ shelf: 'A1' }, later)).toEqual({ shelf: '[REDACTED]' })
+    expect(redact({ shelf: 'A1' }, { ...later, keys: new Set<string>() })).toEqual({ shelf: 'A1' })
+  })
+})
+
 describe('built-in names', () => {
   it('hides credentials however the name is written: case, dashes and underscores do not matter', () => {
     const input = {

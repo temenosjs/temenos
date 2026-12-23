@@ -190,19 +190,22 @@ export function createLogger(
     if (RANK[level] < RANK[threshold()]) return
     const rules: RedactRules = { keys: settings.flaggedKeys(), paths: settings.redact }
     const context = getContext()
-    const record: LogRecord = {
+    // filled field by field: every request writes a line, and spreads made four objects for it
+    const record: LogRecord & Record<string, unknown> = {
       level,
       time: new Date().toISOString(),
       msg: scrubSecrets(message),
-      ...(context && {
-        requestId: context.requestId,
-        ...(context.user && { userId: (context.user as { id?: unknown }).id }),
-        ...(context.tenantId && { tenantId: context.tenantId }),
-        ...activeTrace(),
-      }),
-      ...(hasBindings ? (redact(bindings, rules) as object) : {}),
-      ...(fields ? (redact(fields, rules) as object) : {}),
     }
+    if (context) {
+      const { user, tenantId } = context
+      record.requestId = context.requestId
+      if (user) record.userId = (user as { id?: unknown }).id
+      if (tenantId) record.tenantId = tenantId
+      const trace = activeTrace()
+      if (trace) Object.assign(record, trace)
+    }
+    if (hasBindings) Object.assign(record, redact(bindings, rules))
+    if (fields) Object.assign(record, redact(fields, rules))
     write(settings.format === 'pretty' ? formatPretty(record) : JSON.stringify(record), level)
     const sinks = settings.sinks
     if (sinks?.length) {

@@ -77,17 +77,23 @@ function failure(
   )
 }
 
+interface RouteInput {
+  /** The parts whose strings are trimmed. */
+  schemas: ['body' | 'query' | 'params', TypeBoxSchema][]
+  /** Query fields declared as objects: `listQuery`'s `?filter[field]=` folds into them. */
+  nested: ReturnType<typeof nestedQueryFields>
+  /** Query defaults Elysia does not apply itself (`listQuery`'s `page`/`limit`, ADR-144). */
+  defaults: ReturnType<typeof quietDefaults>
+}
+
 /**
  * Validation defaults of `createApp()`: trims strings before validation (opt out per field with
  * `trim: false` or `secret: true`) and answers invalid requests with a `400 VALIDATION_FAILED`
  * body that lists every failing field. Stripping unknown fields and coercing query/params come from Elysia.
  */
 export function validationDefaults<const App extends Elysia>(app: App): App {
-  const trimTargets = new Map<string, ['body' | 'query' | 'params', TypeBoxSchema][]>()
-  /** Query fields declared as objects, per route: `listQuery`'s `?filter[field]=` folds into them. */
-  const nestedQuery = new Map<string, Set<string>>()
-  /** Query defaults Elysia does not apply itself (`listQuery`'s `page`/`limit`, ADR-144), per route. */
-  const queryDefaults = new Map<string, [string, unknown][]>()
+  /** What each route needs, looked up once per route. */
+  const routes = new Map<string, RouteInput>()
   return (
     app
       .onTransform({ as: 'global' }, (ctx) => {
@@ -99,9 +105,8 @@ export function validationDefaults<const App extends Elysia>(app: App): App {
           params: unknown
         }
         const key = `${c.request.method} ${c.route}`
-        let schemas = trimTargets.get(key)
-        if (schemas === undefined) {
-          // looked up once per route, not per request
+        let input = routes.get(key)
+        if (input === undefined) {
           const route = (
             app as unknown as {
               routes: { method: string; path: string; hooks?: Record<string, unknown> }[]
@@ -109,18 +114,20 @@ export function validationDefaults<const App extends Elysia>(app: App): App {
           ).routes.find(
             (r) => (r.method === c.request.method || r.method === 'ALL') && r.path === c.route,
           )
-          schemas = []
+          const schemas: RouteInput['schemas'] = []
           for (const part of ['body', 'query', 'params'] as const) {
             const schema = route?.hooks?.[part]
             if (isTypeBoxSchema(schema)) schemas.push([part, schema])
           }
-          trimTargets.set(key, schemas)
-          nestedQuery.set(key, nestedQueryFields(route?.hooks?.query))
-          queryDefaults.set(key, quietDefaults(route?.hooks?.query))
+          input = {
+            schemas,
+            nested: nestedQueryFields(route?.hooks?.query),
+            defaults: quietDefaults(route?.hooks?.query),
+          }
+          routes.set(key, input)
         }
-        const nested = nestedQuery.get(key)
+        const { schemas, nested, defaults } = input
         if (nested?.size && c.query !== undefined) c.query = foldBracketKeys(c.query, nested)
-        const defaults = queryDefaults.get(key)
         if (defaults?.length && typeof c.query === 'object' && c.query !== null) {
           const query = c.query as Record<string, unknown>
           for (const [field, value] of defaults)

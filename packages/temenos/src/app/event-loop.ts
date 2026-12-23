@@ -85,11 +85,18 @@ export function watchEventLoop(registry: Registry): void {
     const late = Math.max(0, now - last - TICK_MS)
     last = now
     observe(loop.delays, BUCKETS, late / 1000)
-    const used = process.cpuUsage(cpu)
+    const before = cpu
     cpu = process.cpuUsage()
     if (blockedMs !== undefined && late >= blockedMs) {
       loop.blocked++
-      report(registry, loop, now, late, (used.user + used.system) / 1000, now - begun < STARTUP_MS)
+      report(
+        registry,
+        loop,
+        now,
+        late,
+        (cpu.user - before.user + cpu.system - before.system) / 1000,
+        now - begun < STARTUP_MS,
+      )
     }
     loop.ended = []
   }

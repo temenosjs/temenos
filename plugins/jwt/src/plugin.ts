@@ -229,8 +229,11 @@ function verifiedTokens() {
       const until = Math.min(now + VERIFIED_FOR_MS, (payload.exp as number) * 1000)
       if (!(until > now)) return
       if (verified.size >= MAX_VERIFIED) {
+        // the oldest come first, and nearly all are kept for the same time: stop at the first one that is
+        // still good, or every new login would walk the whole list
         for (const [key, entry] of verified) {
-          if (entry.until <= now) verified.delete(key)
+          if (entry.until > now) break
+          verified.delete(key)
         }
         if (verified.size >= MAX_VERIFIED) verified.delete(verified.keys().next().value as string)
       }

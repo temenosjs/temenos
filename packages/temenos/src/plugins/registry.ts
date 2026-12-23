@@ -141,8 +141,8 @@ export function registryFor(appOrStandIn: object): Registry | undefined {
 }
 
 /**
- * The app's registry, kept on the request's own context under a private key (like the logger). A
- * context made by `withContextOverride` inherits from the request's, so it finds the same registry.
+ * The app's registry, kept on the request's own context under a private key (like the logger), so a
+ * context made by `withContextOverride` finds the same registry.
  */
 const REGISTRY = Symbol('temenos.registry')
 type Bound = RequestContext & { [REGISTRY]?: Registry }
@@ -154,7 +154,8 @@ export function bindRegistry(context: RequestContext, registry: Registry): void 
 
 /** The registry of the app that is handling the current request or job. */
 export function currentRegistry(): Registry | undefined {
-  return (getContext() as Bound | undefined)?.[REGISTRY]
+  const context = getContext()
+  return context && (rootContext(context) as Bound)[REGISTRY]
 }
 
 /**
