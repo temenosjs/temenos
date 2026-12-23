@@ -294,7 +294,7 @@ createApp().use(prisma(db, { outbox: 'outbox_events' }))
 
 The files table is the same idea (`prisma(db, { files: 'files' })`); its model is `StoredFile` in
 `plugins/prisma/test/fixtures/schema.prisma`. For a history of who changed what, add the
-[audit log](./audit-log.md#prisma-kysely-and-mongodb) table (`prisma(db, { audit: 'audit_log' })`).
+[audit log](./audit-log.md#other-databases) table (`prisma(db, { audit: 'audit_log' })`).
 
 `tmn db generate` runs `prisma migrate dev --create-only` (it writes `prisma/migrations/<time>_<name>/migration.sql`
 for you to read, and drops the empty one Prisma writes when nothing changed), `tmn db migrate` runs
@@ -357,7 +357,37 @@ createApp().use(kysely(db, { outbox: 'outbox_events' }))
 
 The files table is the same idea (`kysely(db, { files: 'files' })`); its columns are in
 `plugins/kysely/test/fixtures/library.ts`. For a history of who changed what, add the
-[audit log](./audit-log.md#prisma-kysely-and-mongodb) table (`kysely(db, { audit: 'audit_log' })`).
+[audit log](./audit-log.md#other-databases) table (`kysely(db, { audit: 'audit_log' })`).
+
+## TypeORM
+
+`@temenosjs/typeorm` connects a [TypeORM](https://typeorm.io) `DataSource` to the app. It covers the database
+contract only, like the Prisma and Kysely plugins: `transaction()` (nested ones are savepoints), `/ready`, constraint
+errors, pool figures, the outbox, the files table, the audit log and the cron lock. You write entities and
+repositories with TypeORM and routes with `routes()`. Postgres only for now.
+
+```bash
+tmn add typeorm --yes     # on an app created with --database none
+```
+
+`tmn add typeorm` writes `src/database/db.ts` and `src/database/entities.ts`, where you list your entities:
+
+```ts
+// src/app.ts
+createApp().use(typeorm(db, { outbox: 'outbox_events' })).use(loanRoutes)
+```
+
+- **Everything joins `transaction()` by itself:** repositories (also those made once at the top of a file),
+  `db.manager`, query builders, `db.query()` and entities that extend `BaseEntity`. Pass no `manager` along. Only a
+  query runner you make with `db.createQueryRunner()` stays outside.
+- **TypeORM's own `db.transaction()`** inside `transaction()` is a savepoint of it. On its own it works as in plain
+  TypeORM, and only its `manager` takes part, so use `transaction()`.
+- **The plugin opens the connection** when the app starts. In a script, call `db.initialize()` yourself.
+- **Migrations are TypeORM's:** `bun --bun typeorm migration:generate` and `migration:run`, both with
+  `-d src/database/db.ts`. `tmn db` and `tmn gen resource` say so.
+- **Entities** are `EntitySchema` objects or classes with decorators. Decorators need two settings in
+  `tsconfig.json`; see [the plugin's page](/reference/plugins/typeorm).
+- **Outbox, files and [audit log](./audit-log.md#other-databases):** the same tables as with Kysely above.
 
 ## MongoDB
 
@@ -392,13 +422,41 @@ How it differs from the SQL databases:
   after an error inside a transaction MongoDB has aborted it: do not catch the error and carry on.
 - **Errors:** a duplicate key is `409 DUPLICATE` naming the fields of the index, never the values; a failed
   collection validator is `400`. There are no foreign keys and no not-null constraints.
-- **Outbox, files and [audit log](./audit-log.md#prisma-kysely-and-mongodb)** are collections (`outbox`, `files`
+- **Outbox, files and [audit log](./audit-log.md#other-databases)** are collections (`outbox`, `files`
   and `audit` options), with their indexes created at start.
 - **Cron lock:** a document with an expiry in `temenos_locks` (`lockTimeoutMs`, default 10 minutes), so one
   instance runs each occurrence and a crashed one is taken over after the timeout.
 - **Login:** see [Better Auth with MongoDB](/guides/better-auth-databases#mongodb).
 - Tests: `docker compose up -d mongo` starts a one-node replica set on port 27019; the plugin's tests use
   `TEST_MONGODB_URL` (default `mongodb://localhost:27019/?directConnection=true`).
+
+## Mongoose
+
+`@temenosjs/mongoose` connects a [Mongoose](https://mongoosejs.com) connection to the app. It does what the MongoDB
+plugin does, for apps that work with schemas and models.
+
+```bash
+tmn add mongoose --yes     # on an app created with --database none
+```
+
+```ts
+// src/database/db.ts
+export const db = createConnection(env.MONGODB_URL)
+
+// src/app.ts
+createApp().use(mongoose(db, { outbox: 'outbox_events' })).use(loanRoutes)
+```
+
+- **Models join `transaction()` by themselves:** queries, `save()`, `create()`, `insertMany()`, `bulkWrite()`,
+  aggregations, cursors and `populate()`. Pass no `session` along. A second connection of the same Mongoose is not
+  part of it.
+- **The app waits at start** for the connection and for the collections and indexes of your models. An index that
+  cannot be made is an error in the log.
+- **Errors:** a duplicate key is `409 DUPLICATE`; a document that does not fit its schema, or an id that is not an
+  ObjectId, is `400`. Both name the field and never the value.
+- **As with [MongoDB](#mongodb):** transactions need a replica set, there are no savepoints, the outbox, files and
+  audit log are collections, and the cron lock is a document in `temenos_locks`.
+- **An app with `mongoose.model()`** passes the default connection: `export const db = mongoose.connection`.
 
 ## Test it against Postgres
 

@@ -6,7 +6,7 @@ that was rolled back. Since 1.13.
 
 ## Quick start
 
-This is for Drizzle. With another client, start at [Prisma, Kysely and MongoDB](#prisma-kysely-and-mongodb).
+This is for Drizzle. With another client, start at [Other databases](#other-databases).
 
 Add the table to your schema and hand it to the Drizzle plugin:
 
@@ -93,12 +93,15 @@ When one step touches several tables, one entry with a good name reads better th
 That is what you want for something that changes no data (an export, a refused login), or for an attempt
 that should stay on record even though its transaction rolls back.
 
-## Prisma, Kysely and MongoDB
+<a id="prisma-kysely-and-mongodb"></a>
 
-`audit.record()`, `audit.list()` and `audit.deleteBefore()` work the same with these. `resource()` and the
-`*Audited()` functions are Drizzle's, so here you record each change yourself. Since 1.14.
+## Other databases {#other-databases}
 
-**1. Add the table.** MongoDB needs nothing: the collection and its indexes are created at start.
+`audit.record()`, `audit.list()` and `audit.deleteBefore()` work the same with Prisma, Kysely, TypeORM, MongoDB
+and Mongoose. `resource()` and the
+`*Audited()` functions are Drizzle's, so here you record each change yourself.
+
+**1. Add the table.** MongoDB and Mongoose need nothing: the collection and its indexes are created at start.
 
 With Prisma, in `prisma/schema.prisma`, then `tmn db generate` and `tmn db migrate`:
 
@@ -125,7 +128,7 @@ model AuditLog {
 }
 ```
 
-With Kysely, in a migration:
+With Kysely or TypeORM, in a migration:
 
 ```sql
 create table audit_log (
@@ -144,7 +147,9 @@ create index on audit_log (created_at);
 ```ts
 createApp().use(prisma(db, { audit: 'audit_log' }))
 createApp().use(kysely(db, { audit: 'audit_log' }))
+createApp().use(typeorm(db, { audit: 'audit_log' }))
 createApp().use(mongodb(db, { audit: 'audit_log' }))
+createApp().use(mongoose(db, { audit: 'audit_log' }))
 ```
 
 **3. Record the change** in the transaction that makes it. With Prisma:
@@ -158,8 +163,8 @@ await transaction(async () => {
 ```
 
 If two people can edit the same row at once, lock it while you read `before`, or the old value may be one that
-somebody else has just replaced: `.forUpdate()` in Kysely, and in Prisma `select … for update` with
-`db.$queryRaw`. In MongoDB the second transaction fails with a write conflict instead.
+somebody else has just replaced: `.forUpdate()` in Kysely, `lock: { mode: 'pessimistic_write' }` in TypeORM, and in Prisma `select … for update` with
+`db.$queryRaw`. In MongoDB, with or without Mongoose, the second transaction fails with a write conflict instead.
 
 ## The user dashboard
 

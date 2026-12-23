@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'bun:test'
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { SQL } from 'bun'
@@ -820,6 +820,182 @@ it('stores a book through the typed client', async () => {
       expect(checked.text.trim()).toBe('')
       const tests = await exec(['bun', 'test', 'test/books.test.ts'], dir, { DATABASE_URL: url })
       expect(tests.code, tests.text).toBe(0)
+    },
+    120_000,
+  )
+})
+
+describe('ORM apps', () => {
+  const grown = async (name: string, plugin: string) => {
+    const dir = await scaffold(name, ['--database', 'none', '--auth', 'none', '--queue', 'none'])
+    // the app is not installed: borrow the packages the plugin already has
+    await symlink(join(REPO, `plugins/${plugin}/node_modules`), join(dir, 'node_modules'))
+    const added = await run(['add', plugin, '--yes', '--no-install', '--json'], dir)
+    expect(added.code, added.out + added.err).toBe(0)
+    return dir
+  }
+  /** An empty database of the test's own, dropped at its end. */
+  const ownDatabase = async (database: string) => {
+    const onServer = async (...statements: string[]) => {
+      const admin = new SQL(PG_SERVER)
+      for (const statement of statements) await admin.unsafe(statement)
+      await admin.close()
+    }
+    const drop = `drop database if exists ${database} with (force)`
+    await onServer(drop, `create database ${database}`)
+    onTestFinished(() => onServer(drop))
+    return PG_SERVER.replace(/\/[^/?]+(\?|$)/, `/${database}$1`)
+  }
+
+  it.each([
+    ['typeorm', 'TypeORM', 'typeorm migration:run', 'migrations are not checked'],
+    ['mongoose', 'Mongoose', 'no migration tool', 'there are no migrations'],
+  ])(
+    '%s: what only Drizzle or Prisma do says so; one provider',
+    async (name, label, db, doctor) => {
+      const dir = await grown(`orm-${name.slice(0, 2)}`, name)
+      const second = await run(['add', 'kysely', '--yes', '--no-install', '--json'], dir)
+      expect(second.out + second.err).toContain(`already provided by ${name}`)
+      const resource = await run(['gen', 'resource', 'books', '--json'], dir)
+      expect(resource.out + resource.err).toContain(`uses ${label}`)
+      for (const sub of ['generate', 'migrate', 'seed', 'studio']) {
+        const r = await run(['db', sub, '--json'], dir)
+        expect(r.code).not.toBe(0)
+        expect(r.out + r.err).toContain(db)
+      }
+      expect((await run(['gen', 'module', 'books', '--json'], dir)).code).toBe(0)
+      expect((await run(['doctor', '--static', '--json'], dir)).out).toContain(doctor)
+      expect((await typecheck(dir)).text.trim()).toBe('')
+      const removed = await run(['remove', name, '--yes', '--no-install', '--json'], dir)
+      expect(removed.code, removed.out + removed.err).toBe(0)
+      expect(await read(dir, 'src/app.ts')).not.toContain(name)
+    },
+  )
+
+  it.skipIf(!pgReachable)(
+    'typeorm: an entity of each kind → its own commands make and run a migration → the app uses them',
+    async () => {
+      const dir = await grown('typeorm-live', 'typeorm')
+      const env = { DATABASE_URL: await ownDatabase('temenos_cli_typeorm') }
+      const tsconfig = JSON.parse(await read(dir, 'tsconfig.json'))
+      Object.assign(tsconfig.compilerOptions, {
+        experimentalDecorators: true,
+        emitDecoratorMetadata: true,
+      })
+      await writeFile(join(dir, 'tsconfig.json'), JSON.stringify(tsconfig))
+      await writeFile(
+        join(dir, 'src/database/entities.ts'),
+        `import { Column, Entity, EntitySchema, PrimaryGeneratedColumn } from 'typeorm'
+
+export interface Book {
+  id: number
+  title: string
+}
+export const BookEntity = new EntitySchema<Book>({
+  name: 'Book',
+  tableName: 'books',
+  columns: { id: { type: Number, primary: true, generated: true }, title: { type: String } },
+})
+
+@Entity('members')
+export class Member {
+  @PrimaryGeneratedColumn()
+  id!: number
+  // no type given: it comes from emitDecoratorMetadata
+  @Column()
+  name!: string
+}
+
+export const entities = [BookEntity, Member]
+`,
+      )
+      const typeorm = async (...args: string[]) => {
+        const bin = join(dir, 'node_modules/typeorm/cli.js')
+        const done = await exec(
+          ['bun', '--bun', bin, ...args, '-d', 'src/database/db.ts'],
+          dir,
+          env,
+        )
+        expect(done.code, done.text).toBe(0)
+      }
+      await typeorm('migration:generate', 'src/database/migrations/Books')
+      // the project's tsconfig wants types imported as types, as the plugin's page says
+      const migrations = join(dir, 'src/database/migrations')
+      for (const file of await readdir(migrations)) {
+        const source = await read(migrations, file)
+        await writeFile(join(migrations, file), source.replace(/^import \{/, 'import type {'))
+      }
+      await typeorm('migration:run')
+      await writeFile(
+        join(dir, 'test/books.test.ts'),
+        `import { expect, it } from 'bun:test'
+import { testApp } from 'temenos/testing'
+import { app } from '../src/app'
+import { db } from '../src/database/db'
+import { BookEntity, Member } from '../src/database/entities'
+
+it('stores through both, and undoes both', async () => {
+  const t = testApp(app, { database: 'rollback' })
+  await t.ready()
+  await db.getRepository(BookEntity).save({ title: 'Dune' })
+  await db.getRepository(Member).save({ name: 'Ann' })
+  expect(await db.getRepository(Member).find()).toEqual([{ id: 1, name: 'Ann' }])
+  await t.stop()
+  expect(await db.getRepository(BookEntity).count()).toBe(0)
+  expect(await db.showMigrations()).toBe(false)
+})
+`,
+      )
+      expect((await typecheck(dir)).text.trim()).toBe('')
+      const tests = await exec(['bun', 'test', 'test/books.test.ts'], dir, env)
+      expect(tests.code, tests.text).toBe(0)
+    },
+    120_000,
+  )
+
+  it.skipIf(!mongoReachable)(
+    'mongoose: a model → typecheck → the app uses it; routes are listed with the database down',
+    async () => {
+      const dir = await grown('mongoose-live', 'mongoose')
+      const url = new URL(MONGO)
+      url.pathname = '/temenos_cli_mongoose'
+      await writeFile(
+        join(dir, 'test/books.test.ts'),
+        `import { expect, it } from 'bun:test'
+import { Schema } from 'mongoose'
+import { runWithContext, transaction } from 'temenos'
+import { app } from '../src/app'
+import { db } from '../src/database/db'
+
+const Book = db.model('Book', new Schema({ title: { type: String, required: true } }))
+
+it('stores a book, and undoes one', async () => {
+  await runWithContext(app, async () => {
+    await transaction(() => Book.create({ title: 'Dune' }))
+    await transaction(async () => {
+      await Book.create({ title: 'Emma' })
+      throw new Error('undo')
+    }).catch(() => {})
+    expect((await Book.find()).map((book) => book.title)).toEqual(['Dune'])
+  })
+  await db.dropDatabase()
+  await db.close()
+})
+`,
+      )
+      expect((await typecheck(dir)).text.trim()).toBe('')
+      const tests = await exec(['bun', 'test', 'test/books.test.ts'], dir, {
+        MONGODB_URL: url.toString(),
+      })
+      expect(tests.code, tests.text).toBe(0)
+      const routes = await exec(
+        ['bun', join(REPO, 'packages/temenos/src/cli/bin.ts'), 'routes'],
+        dir,
+        {
+          MONGODB_URL: 'mongodb://127.0.0.1:1/none',
+        },
+      )
+      expect(routes.code, routes.text).toBe(0)
     },
     120_000,
   )

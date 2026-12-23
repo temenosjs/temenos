@@ -15,9 +15,9 @@ const covered = `
   brevo mailgun postmark sendgrid ses
   cashfree mollie paddle paypal paystack
   anthropic azure-blob better-auth broker-postgres bullmq cloudflare-kv devtools drizzle fcm
-  gateway gcs jobs-dashboard kysely launchdarkly meilisearch memcached mongodb msg91 nats
+  gateway gcs jobs-dashboard kysely launchdarkly meilisearch memcached mongodb mongoose msg91 nats
   openai opentelemetry pg-boss posthog prisma rabbitmq razorpay react-email redis resend s3
-  sentry server-timing smtp sqs stripe twilio typesense web-push webhooks
+  sentry server-timing smtp sqs stripe twilio typeorm typesense web-push webhooks
 `
   .trim()
   .split(/\s+/)

@@ -78,6 +78,8 @@ Some plugins work on a package that your app installs itself, such as a database
 | `@temenosjs/prisma` | `@prisma/client`, `prisma` | 7 |
 | `@temenosjs/kysely` | `kysely` | 0.28, 0.29 |
 | `@temenosjs/mongodb` | `mongodb` | 6, 7, 8 |
+| `@temenosjs/mongoose` | `mongoose` | 9 |
+| `@temenosjs/typeorm` | `typeorm` | 1.1 and later 1.x |
 | `@temenosjs/better-auth` | `better-auth` | 1.7 and later 1.x |
 | `@temenosjs/rabbitmq` | `amqplib` | 2.2 and later 2.x |
 | `@temenosjs/smtp` | `nodemailer` | 7 to 10 |
@@ -105,7 +107,7 @@ The [Changelog](/reference/changelog) lists every release: what was added, what 
 
 New in 1.14:
 
-- The audit log with [Prisma, Kysely and MongoDB](/guides/audit-log#prisma-kysely-and-mongodb), when you turn it on.
+- The audit log with [Prisma, Kysely and MongoDB](/guides/audit-log#other-databases), when you turn it on.
 - `background.history()`: how many jobs finished and failed over the last hours, for [a page of your own](/guides/jobs-dashboard).
 - The user dashboard has new [sign-in pages](/guides/user-dashboard), with every sign-in method your Better Auth config has and "Forgot password?". The link in "Send password reset mail" now opens a page to choose a new password; before, it ended on an error page unless your app built its own address.
 

@@ -28,7 +28,7 @@ TypeBox (`t`) is the default: it is Elysia's own schema library, so its types, v
 
 ## Do I have to use Drizzle?
 
-No. The database is a contract (`Database`): Drizzle (Postgres, MySQL, SQLite), Prisma, Kysely and MongoDB have plugins. `resource()` and the column helpers work with Drizzle; the others give you transactions, error mapping and the outbox, and you write the queries ([Database](/guides/database)).
+No. The database is a contract (`Database`): Drizzle (Postgres, MySQL, SQLite), Prisma, Kysely, TypeORM, MongoDB and Mongoose have plugins. `resource()` and the column helpers work with Drizzle; the others give you transactions, error mapping and the outbox, and you write the queries ([Database](/guides/database)).
 
 ## Can I use it without a database?
 

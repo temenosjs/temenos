@@ -46,26 +46,58 @@ export function usesPrisma(root: string): boolean {
   return existsSync(join(root, 'prisma.config.ts'))
 }
 
-/** `true` when the project uses MongoDB (the plugin is in its `package.json`). */
-export function usesMongo(root: string): boolean {
-  try {
-    const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
-      dependencies?: Record<string, string>
-    }
-    return '@temenosjs/mongodb' in (pkg.dependencies ?? {})
-  } catch {
-    return false
-  }
+/** What a database that is neither Drizzle's nor Prisma's cannot do through `tmn`, and what to do instead. */
+export interface OtherDatabase {
+  /** Its name in messages. */
+  label: string
+  /** The answer of every `tmn db` command. */
+  migrations: string
+  /** Set for the databases without migrations at all. */
+  noMigrations?: true
+  /** What `tmn doctor` says about it. */
+  doctor?: string
 }
 
-/** `true` when the project uses Kysely (the plugin is in its `package.json`); Kysely has no config file. */
-export function usesKysely(root: string): boolean {
+const MONGO = {
+  noMigrations: true,
+  doctor:
+    'MongoDB: transactions need a replica set (Atlas has one), there are no foreign keys, and the cron lock and outbox live in collections; the queue is bullmq (Redis) or in memory',
+} as const
+
+const OTHERS: Readonly<Record<string, OtherDatabase>> = {
+  '@temenosjs/mongodb': {
+    label: 'MongoDB',
+    migrations:
+      "MongoDB has no migration tool of its own and no schema to generate, so 'tmn db' has nothing to run here. Create indexes at startup or from your deploy step.",
+    ...MONGO,
+  },
+  '@temenosjs/mongoose': {
+    label: 'Mongoose',
+    migrations:
+      "MongoDB has no migration tool of its own, so 'tmn db' has nothing to run here. Mongoose makes the collections and indexes of your models when the app starts.",
+    ...MONGO,
+  },
+  '@temenosjs/kysely': {
+    label: 'Kysely',
+    migrations:
+      "Kysely has no migration tool of its own, so 'tmn db' has nothing to run here. Write migrations with Kysely's Migrator (or your own SQL) and run them from your deploy step.",
+  },
+  '@temenosjs/typeorm': {
+    label: 'TypeORM',
+    migrations:
+      "TypeORM has a migration tool of its own, so 'tmn db' has nothing to run here. Use 'bun --bun typeorm migration:generate src/database/migrations/<Name> -d src/database/db.ts' and 'bun --bun typeorm migration:run -d src/database/db.ts'.",
+  },
+}
+
+/** The database plugin in the project's `package.json` that `tmn` has no commands for, if it uses one. */
+export function otherDatabase(root: string): OtherDatabase | undefined {
   try {
     const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
       dependencies?: Record<string, string>
     }
-    return '@temenosjs/kysely' in (pkg.dependencies ?? {})
+    const found = Object.keys(OTHERS).find((name) => name in (pkg.dependencies ?? {}))
+    return found ? OTHERS[found] : undefined
   } catch {
-    return false
+    return undefined
   }
 }

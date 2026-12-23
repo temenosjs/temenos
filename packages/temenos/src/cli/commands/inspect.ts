@@ -5,9 +5,8 @@ import type { RouteSummary } from '../../elysia/inspect'
 import {
   DIALECT_LABELS,
   migrationsFolder,
+  otherDatabase,
   readDialect,
-  usesKysely,
-  usesMongo,
   usesPrisma,
 } from '../dialect'
 import { CliError } from '../errors'
@@ -294,7 +293,7 @@ async function ownPackage(): Promise<{
 }
 
 const DB_IMPORT =
-  /^(drizzle-orm|drizzle-orm\/.*|@prisma\/.*|kysely|mongodb|@temenosjs\/drizzle\/(?!(?:(?:mysql|sqlite)(?:\/columns)?|columns)$).*)$/
+  /^(drizzle-orm|drizzle-orm\/.*|@prisma\/.*|kysely|mongodb|mongoose|typeorm|@temenosjs\/drizzle\/(?!(?:(?:mysql|sqlite)(?:\/columns)?|columns)$).*)$/
 
 async function moduleChecks(srcDir: string): Promise<Check[]> {
   const checks: Check[] = []
@@ -682,13 +681,8 @@ async function databaseCheck(
   database = root,
   providers?: Providers,
 ): Promise<Check> {
-  if (usesMongo(root))
-    return {
-      id: 'database',
-      status: 'ok',
-      message:
-        'MongoDB: transactions need a replica set (Atlas has one), there are no foreign keys, and the cron lock and outbox live in collections; the queue is bullmq (Redis) or in memory',
-    }
+  const other = otherDatabase(root)
+  if (other?.doctor) return { id: 'database', status: 'ok', message: other.doctor }
   const dialect = readDialect(database)
   if (!dialect) return { id: 'database', status: 'skipped', message: 'no database set up' }
   const installed = await installedPlugins(root)
@@ -763,17 +757,12 @@ async function migrationCheck(
   database = root,
 ): Promise<Check> {
   const folder = migrationsFolder({ database, srcDir })
-  if (usesMongo(root))
+  const other = otherDatabase(root)
+  if (other)
     return {
       id: 'migrations',
       status: 'skipped',
-      message: 'MongoDB app: there are no migrations',
-    }
-  if (usesKysely(root))
-    return {
-      id: 'migrations',
-      status: 'skipped',
-      message: 'Kysely app: migrations are not checked',
+      message: `${other.label} app: ${other.noMigrations ? 'there are no migrations' : 'migrations are not checked'}`,
     }
   if (usesPrisma(root))
     return {

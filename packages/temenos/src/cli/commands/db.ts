@@ -6,9 +6,8 @@ import {
   DIALECT_LABELS,
   type Dialect,
   migrationsFolder,
+  otherDatabase,
   readDialect,
-  usesKysely,
-  usesMongo,
   usesPrisma,
 } from '../dialect'
 import { CliError } from '../errors'
@@ -316,16 +315,8 @@ export const dbCommand: Command = {
         `use one of: ${SUBCOMMANDS.map((s) => `tmn db ${s}`).join(', ')}.`,
         2,
       )
-    if (usesMongo(ctx.project().root))
-      throw new CliError(
-        'NOT_SUPPORTED',
-        "MongoDB has no migration tool of its own and no schema to generate, so 'tmn db' has nothing to run here. Create indexes at startup or from your deploy step.",
-      )
-    if (usesKysely(ctx.project().root))
-      throw new CliError(
-        'NOT_SUPPORTED',
-        "Kysely has no migration tool of its own, so 'tmn db' has nothing to run here. Write migrations with Kysely's Migrator (or your own SQL) and run them from your deploy step.",
-      )
+    const other = otherDatabase(ctx.project().root)
+    if (other) throw new CliError('NOT_SUPPORTED', other.migrations)
     if (sub === 'generate') return generate(ctx)
     if (sub === 'migrate') return migrate(ctx)
     if (sub === 'seed') return seed(ctx)

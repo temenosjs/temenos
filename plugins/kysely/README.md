@@ -112,7 +112,7 @@ create table outbox_events (
 | `pool` | none | The `pg` pool, so `/metrics` can show busy, idle and waiting connections |
 | `outbox` | none | The table for events |
 | `files` | none | The table for the files your app [stored](https://temenosjs.github.io/temenos/guides/storage) |
-| `audit` | none | The table for [who changed what](https://temenosjs.github.io/temenos/guides/audit-log#prisma-kysely-and-mongodb) |
+| `audit` | none | The table for [who changed what](https://temenosjs.github.io/temenos/guides/audit-log#other-databases) |
 
 The plugin reads no environment variables. `DATABASE_URL` belongs to your `db.ts`.
 
