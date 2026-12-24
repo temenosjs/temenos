@@ -11,6 +11,7 @@ import { TemenosConfigError } from '../errors/config-error'
 import { Database, type FilesStore, Storage, type StorageProvider } from '../plugins/contracts'
 import { currentRegistry, getProvider, type Registry } from '../plugins/registry'
 import { formatBytes, type Size, toBytes } from '../size'
+import { assertStorageKey } from './key'
 import { LocalStorage } from './local'
 import { compatible, extensionFor, isAllowed, normalizeType, sniff } from './sniff'
 import { stripMetadata } from './strip'
@@ -273,13 +274,19 @@ export const storage = {
    * once the thing they belong to is saved.
    */
   async keep(key: string): Promise<void> {
+    assertStorageKey(key)
     const registry = registryFor('keep')
     const files = filesOf(registry)
     if (files) await keepKeys(registry, files, [key])
   },
 
-  /** The stored file (decrypted when it was stored with `pii`), or `null` when there is none. */
+  /**
+   * The stored file (decrypted when it was stored with `pii`), or `null` when there is none. A key
+   * that cannot name a file (a `..` part, a leading `/`, a backslash, a control character) is a 400
+   * (`INVALID_STORAGE_KEY`) here and in `delete`, `signedUrl` and `keep`, with every provider.
+   */
   async get(key: string): Promise<Blob | null> {
+    assertStorageKey(key)
     const blob = await providerFor('get').get(key)
     if (!blob || blob.type !== ENCRYPTED_TYPE) return blob
     const { data, type } = openBytes(new Uint8Array(await blob.arrayBuffer()))
@@ -288,6 +295,7 @@ export const storage = {
 
   /** Deletes a file and its `files` row. Deleting one that is already gone is not an error. */
   async delete(key: string): Promise<void> {
+    assertStorageKey(key)
     const registry = registryFor('delete')
     await providerFor('delete').delete(key)
     const files = filesOf(registry)
@@ -299,6 +307,7 @@ export const storage = {
    * 900 seconds), also for public files.
    */
   async signedUrl(key: string, options?: { expiresIn?: Duration }): Promise<string> {
+    assertStorageKey(key)
     if (key.endsWith('.enc')) {
       throw new TemenosConfigError(
         `storage.signedUrl('${key}'): this file was stored with pii: true, so the provider holds ciphertext and a link would serve unreadable bytes. Send it from your own route with storage.get().`,

@@ -59,7 +59,7 @@ Call a route, open Jaeger, choose `library-api` and press Find Traces. You see:
 
 | Span | For |
 |---|---|
-| The request | Each request, joined to the caller's trace when it sent a `traceparent` header |
+| The request | Each request, joined to the caller's trace when the caller is a service of the system (or any caller, with `trustIncomingTrace`) |
 | An outgoing call | Each call with `http`, which passes the trace on to the other service |
 | `db.transaction` | Each `transaction()` |
 | The job | Each run of a job |
@@ -74,7 +74,8 @@ Every line of the log gets `traceId` and `spanId`, so you can find the lines of 
 | `serviceVersion` | none | The version that runs, to compare deploys |
 | `endpoint` | `OTEL_EXPORTER_OTLP_ENDPOINT` | Where to send, over HTTP. The usual port is 4318 |
 | `headers` | `OTEL_EXPORTER_OTLP_HEADERS` | Headers for the receiver, such as its key |
-| `sampleRate` | `1` | The share of requests to trace: `0.1` is one in ten. A trace that begins in another service follows its decision |
+| `sampleRate` | `1` | The share of requests to trace: `0.1` is one in ten. A trace that begins in another service of the system follows its decision |
+| `trustIncomingTrace` | `false` | Continue the trace of any caller that sends `traceparent`. Off, only calls from the system's own services (with a service token) are continued, and a request from outside starts a new trace: a visitor cannot choose the trace id or the sampling. Turn it on only when everything that can reach the app is yours |
 | `logs` | `false` | Sends the log lines too |
 | `exporter` | OTLP over HTTP | An exporter of your own, as in a test |
 
@@ -97,6 +98,7 @@ Spans are sent in the background, so a receiver that is down never slows or fail
 | Nothing arrives | Wrong address, or port 4317, which is for gRPC | Use the HTTP port, 4318 |
 | Only some requests arrive | `sampleRate` is below 1 | Raise it while you look for something |
 | A trace stops at another service | It does not read `traceparent` | Add the plugin there too |
+| A trace from your gateway or frontend is not continued | The caller has no service token, so its `traceparent` is not trusted | `trustIncomingTrace: true`, when everything in front of the app is yours |
 | The last spans before a crash are missing | They were not sent yet | A normal stop sends them, a kill cannot |
 
 The plugin does not touch the global OpenTelemetry setup, so it lives beside one your app already has.

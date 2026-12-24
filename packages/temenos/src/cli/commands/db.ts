@@ -134,10 +134,23 @@ async function prismaMigrations(root: string): Promise<string[]> {
     .sort()
 }
 
+/** `--name` of `tmn db generate`: part of a file name, so letters, digits, `_` and `-` only. */
+function migrationName(ctx: CommandContext): string | undefined {
+  const name = ctx.flags.name
+  if (typeof name !== 'string') return undefined
+  if (!/^[A-Za-z0-9_-]{1,80}$/.test(name))
+    throw new CliError(
+      'USAGE',
+      `--name becomes part of the migration's file name: use letters, digits, '_' and '-' (at most 80), for example add_fines, not '${name}'.`,
+      2,
+    )
+  return name
+}
+
 async function prismaGenerate(ctx: CommandContext) {
   const { root } = ctx.project()
   const before = new Set(await prismaMigrations(root))
-  const name = typeof ctx.flags.name === 'string' ? ctx.flags.name : 'migration'
+  const name = migrationName(ctx) ?? 'migration'
   // --create-only: write the SQL for you to read; `tmn db migrate` applies it
   const result = await runKit(ctx, ['migrate', 'dev', '--create-only', '--name', name])
   if (result.exitCode !== 0)
@@ -253,7 +266,8 @@ async function prisma8Generate(ctx: CommandContext) {
   const from = prisma8Origin(before)
   const custom = ctx.flags.custom === true
   const args = ['migration', custom ? 'new' : 'plan']
-  if (typeof ctx.flags.name === 'string') args.push('--name', ctx.flags.name)
+  const named = migrationName(ctx)
+  if (named) args.push('--name', named)
   if (from) args.push('--from', from)
 
   const answer = await prisma8<{ preview?: { statements: { body: string }[] } }>(ctx, args)
@@ -320,7 +334,8 @@ async function generate(ctx: CommandContext) {
     )
   const before = new Set(await migrationFiles(folder))
   const args = ['generate']
-  if (typeof ctx.flags.name === 'string') args.push('--name', ctx.flags.name)
+  const named = migrationName(ctx)
+  if (named) args.push('--name', named)
   if (ctx.flags.custom === true) args.push('--custom')
   const result = await runKit(ctx, args)
   if (result.exitCode !== 0)
@@ -447,6 +462,8 @@ export const dbCommand: Command = {
         `use one of: ${SUBCOMMANDS.map((s) => `tmn db ${s}`).join(', ')}.`,
         2,
       )
+    // checked before anything runs, whichever migration tool the project uses
+    migrationName(ctx)
     const other = otherDatabase(ctx.project().root)
     if (other) throw new CliError('NOT_SUPPORTED', other.migrations)
     if (sub === 'generate') return generate(ctx)

@@ -1,6 +1,7 @@
 // services/members/src/modules/members/members.schema.ts
 import { pgTable, text, uuid } from 'drizzle-orm/pg-core'
 import { errors, t } from 'temenos'
+import { Email } from 'temenos/schemas'
 
 export const members = pgTable('members', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -14,10 +15,10 @@ export const members = pgTable('members', {
 
 export const Join = t.Object({
   name: t.String({ minLength: 1 }),
-  email: t.String({ format: 'email' }),
+  email: Email(),
   password: t.String({ minLength: 10 }),
 })
-export const Login = t.Object({ email: t.String({ format: 'email' }), password: t.String() })
+export const Login = t.Object({ email: Email(), password: t.String() })
 export const Member = t.Object({ id: t.String(), name: t.String(), email: t.String() })
 export const Standing = t.Object({ canBorrow: t.Boolean(), unpaidFines: t.Integer() })
 

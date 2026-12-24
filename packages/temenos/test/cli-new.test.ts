@@ -410,7 +410,10 @@ describe('the Dockerfile of a new app', () => {
     const { file, ignore } = await dockerfile('docker-default', [])
     expect(file).not.toContain('@if')
     expect(file).toContain('docker build -t docker-default .')
-    expect(file).toContain('RUN bun install --frozen-lockfile --production')
+    // a private registry's .npmrc comes as a build secret, never as a file of a layer
+    expect(file).toContain(
+      'RUN --mount=type=secret,id=npmrc,target=/root/.npmrc bun install --frozen-lockfile --production',
+    )
     expect(file).toContain('RUN bun run tmn build')
     expect(file).toContain('ENV NODE_ENV=production')
     expect(file).toContain('USER bun')
@@ -421,9 +424,11 @@ describe('the Dockerfile of a new app', () => {
     expect(await read(join(root, 'docker-default'), 'src/main.ts')).toContain('listen')
     expect(file).toContain('bun run tmn db migrate')
     expect(file).not.toContain('VOLUME')
-    // secrets and local builds stay out of the image
-    for (const line of ['node_modules', 'dist', '.env', '.env.*', '!.env.example', '.git'])
-      expect(ignore.split('\n')).toContain(line)
+    // secrets and local builds stay out of the image, at any depth
+    for (const line of ['node_modules', 'dist', '.env', '.env.*', '.git', '.npmrc', '*.pem'])
+      expect(ignore.split('\n')).toContain(`**/${line}`)
+    expect(ignore.split('\n')).toContain('!**/.env.example')
+    expect(ignore.split('\n')).toContain('infra')
     expect(ignore).not.toContain('@if')
   })
 
@@ -447,7 +452,8 @@ describe('the Dockerfile of a new app', () => {
     const { file, ignore } = await dockerfile('docker-no-db', ['--database', 'none'])
     expect(file).not.toContain('db migrate')
     expect(file).not.toContain('VOLUME')
-    expect(ignore).not.toContain('*.db')
+    // database files are left out of every image, whatever the app uses
+    expect(ignore).toContain('**/*.db')
   })
 })
 

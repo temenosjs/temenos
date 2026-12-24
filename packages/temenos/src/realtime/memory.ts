@@ -1,7 +1,12 @@
 import type { RealtimeMessage, RealtimePresence, RealtimeProvider } from '../plugins/contracts'
 
 /** How many of a channel's latest messages are kept for `Last-Event-ID` replay, and for how long. */
-export const RECENT = { count: 100, ms: 5 * 60_000 }
+export const RECENT = {
+  count: 100,
+  ms: 5 * 60_000,
+  /** The most rooms the in-memory fan-out keeps messages of. */
+  rooms: 10_000,
+}
 
 /** Who is in each room, inside this process: room -> user -> connection -> expiry time (ms). */
 export function memoryPresence(): RealtimePresence {
@@ -47,13 +52,41 @@ export function memoryPresence(): RealtimePresence {
  */
 export function memoryRealtime(): RealtimeProvider {
   const handlers = new Map<string, Set<(message: RealtimeMessage) => void>>()
+  // newest published last, so the rooms quiet for longest are met first
   const kept = new Map<string, { message: RealtimeMessage; at: number }[]>()
+  let nextSweep = 0
+  let nextTrim = 0
+  /**
+   * Forgets what can no longer be replayed: a room nobody listens to whose newest message is
+   * older than the replay window. Past `RECENT.rooms` the quietest rooms without a listener go too.
+   */
+  const forget = (now: number) => {
+    const since = now - RECENT.ms
+    for (const [channel, list] of kept) {
+      const newest = list[list.length - 1]
+      if (newest && newest.at >= since) break // the rest was published later still
+      if (!handlers.has(channel)) kept.delete(channel)
+    }
+    if (kept.size <= RECENT.rooms) return
+    for (const channel of kept.keys()) {
+      if (!handlers.has(channel)) kept.delete(channel)
+      if (kept.size <= RECENT.rooms) break
+    }
+  }
   return {
     async publish(message) {
+      const now = Date.now()
       const list = kept.get(message.channel) ?? []
-      list.push({ message, at: Date.now() })
+      list.push({ message, at: now })
       if (list.length > RECENT.count) list.shift()
+      kept.delete(message.channel)
       kept.set(message.channel, list)
+      if (now >= nextSweep || (kept.size > RECENT.rooms && now >= nextTrim)) {
+        nextSweep = now + 30_000
+        forget(now)
+        // still over: every room has a listener; do not look again on each message
+        nextTrim = kept.size > RECENT.rooms ? now + 1_000 : 0
+      }
       for (const handler of [...(handlers.get(message.channel) ?? [])]) {
         try {
           handler(message)
@@ -82,5 +115,7 @@ export function memoryRealtime(): RealtimeProvider {
       return list.map((entry) => entry.message)
     },
     presence: memoryPresence(),
-  }
+    /** How many rooms have messages kept: for tests. */
+    rooms: () => kept.size,
+  } as RealtimeProvider
 }

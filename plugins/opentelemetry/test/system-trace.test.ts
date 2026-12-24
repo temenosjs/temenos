@@ -15,7 +15,7 @@ it('a message continues the trace of the request that emitted it, in another ser
   const handled: string[] = []
   const loans = testApp(
     createApp({ service: { name: 'loans' }, logger: { level: 'silent' } })
-      .use(opentelemetry({ exporter: loansSpans, serviceName: 'loans' }))
+      .use(opentelemetry({ exporter: loansSpans, serviceName: 'loans', trustIncomingTrace: true }))
       .use(
         routes('/loans', { public: true }).post('/', () => {
           emit(LoanOpened, { loanId: 'l-1' })

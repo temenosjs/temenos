@@ -85,12 +85,54 @@ export function newDelivery(
   }
 }
 
-/** Takes due deliveries from the store and sends them, a few at a time per endpoint. */
+/** Failures in a row after which an endpoint is given a pause. */
+const PAUSE_AFTER = 3
+/** The first pause; each further failure doubles it, up to `PAUSE_MAX_MS`. */
+const PAUSE_MS = 5_000
+const PAUSE_MAX_MS = 5 * 60_000
+/** Endpoints whose failures are remembered at a time. */
+const HEALTH_SIZE = 10_000
+
+/**
+ * Takes due deliveries from the store and sends them, a few at a time per endpoint, and with a
+ * fair share per owner: an owner with many slow endpoints cannot hold up the others.
+ */
 export function createEngine(settings: EngineSettings) {
   const { store } = settings
   const inflight = new Set<Promise<void>>()
   /** Deliveries being sent now, by endpoint: a slow endpoint cannot take every slot. */
   const busy = new Map<string, number>()
+  /** And by owner. */
+  const busyOwners = new Map<string, number>()
+  /**
+   * What every owner may use at once. An owner goes past it only while this many places stay
+   * free, so another owner's delivery never waits behind one owner's slow endpoints.
+   */
+  const share = Math.max(1, Math.ceil(settings.concurrency / 5))
+  /**
+   * Endpoints that failed several times in a row: until `until` nothing is sent to them, then one
+   * delivery at a time until one succeeds. Their deliveries stay due and lose no try while they wait.
+   */
+  const health = new Map<string, { failures: number; until: number }>()
+  const failed = (endpointId: string, now: number) => {
+    const entry = health.get(endpointId) ?? { failures: 0, until: 0 }
+    // already paused: a delivery that was on its way when the pause began does not lengthen it
+    if (entry.failures >= PAUSE_AFTER && entry.until > now) return
+    entry.failures++
+    if (entry.failures >= PAUSE_AFTER) {
+      entry.until =
+        now + Math.min(PAUSE_MS * 2 ** Math.min(entry.failures - PAUSE_AFTER, 10), PAUSE_MAX_MS)
+    }
+    health.delete(endpointId)
+    health.set(endpointId, entry)
+    if (health.size > HEALTH_SIZE) health.delete(health.keys().next().value as string)
+  }
+  /** How many deliveries the endpoint may have open now. */
+  const placesOf = (endpointId: string, now: number, paced: boolean): number => {
+    const entry = paced ? health.get(endpointId) : undefined
+    if (!entry || entry.failures < PAUSE_AFTER) return settings.perEndpoint
+    return entry.until > now ? 0 : 1
+  }
   /** Told when a delivery finishes, so the next one can take its place. */
   let onFree: () => void = () => {}
 
@@ -130,10 +172,12 @@ export function createEngine(settings: EngineSettings) {
         { ...unlocked, status: 'delivered', nextAttemptAt: null, finishedAt: now },
         mine,
       )
+      health.delete(endpoint.id)
       if (endpoint.failingSince) await store.updateEndpoint(endpoint.id, { failingSince: null })
       outcomes.inc({ outcome: 'delivered' })
       return
     }
+    failed(endpoint.id, now.getTime())
 
     const gone = result.status === 410
     const wait = settings.retryMs[attempts - 1]
@@ -174,6 +218,7 @@ export function createEngine(settings: EngineSettings) {
 
   async function send(delivery: StoredDelivery, log: Logger): Promise<void> {
     const endpoint = await store.getEndpoint(delivery.endpointId)
+    if (!endpoint || endpoint.disabledAt) health.delete(delivery.endpointId)
     if (!endpoint) return // removed, and its deliveries with it
     if (endpoint.disabledAt) {
       const now = new Date()
@@ -212,60 +257,83 @@ export function createEngine(settings: EngineSettings) {
     await settle(delivery, endpoint, result, log)
   }
 
-  /** Fills the free slots with due deliveries; answers how many it started. */
-  async function fill(log: Logger): Promise<number> {
+  /**
+   * Fills the free slots with due deliveries; answers how many it started. First every owner up
+   * to its share, then whoever has more, as long as `share` places stay free for the others.
+   * `paced: false` (an explicit `deliverWebhooks()`) also sends to endpoints that are paused.
+   */
+  async function fill(log: Logger, paced = true): Promise<number> {
     let startedNow = 0
-    for (let misses = 0; misses < 3; ) {
-      const free = settings.concurrency - inflight.size
-      if (free <= 0) break
-      const full = [...busy].filter(([, n]) => n >= settings.perEndpoint).map(([id]) => id)
-      const now = new Date()
-      // more than fit, so a few endpoints with a long backlog do not hide the others
-      const found = await store.dueDeliveries({
-        now,
-        limit: free * 4,
-        exceptEndpoints: full,
-      })
-      if (found.length === 0) break
-      const planned = new Map(busy)
-      const ids: string[] = []
-      for (const { id, endpointId } of found) {
-        const count = planned.get(endpointId) ?? 0
-        if (ids.length >= free || count >= settings.perEndpoint) continue
-        planned.set(endpointId, count + 1)
-        ids.push(id)
-      }
-      const claimed = await store.claimDeliveries({
-        ids,
-        lockedBy: randomUUID(),
-        now,
-        // longer than a try can take; after a crash another instance picks it up then
-        until: new Date(now.getTime() + settings.timeoutMs + 60_000),
-      })
-      if (claimed.length === 0) {
-        misses++ // another instance was faster: look again
-        continue
-      }
-      for (const delivery of claimed) {
-        const { endpointId } = delivery
-        busy.set(endpointId, (busy.get(endpointId) ?? 0) + 1)
-        const work = send(delivery, log)
-          .catch((error: unknown) => {
-            // nothing is lost: the lock runs out and the delivery is tried again
-            log.error('webhook delivery could not be recorded', {
-              delivery: delivery.id,
-              err: error,
+    for (const fair of [true, false]) {
+      for (let misses = 0; misses < 3; ) {
+        const free = settings.concurrency - inflight.size - (fair ? 0 : share)
+        if (free <= 0) break
+        const now = new Date()
+        const at = now.getTime()
+        const full = new Set<string>()
+        for (const [id, n] of busy) if (n >= placesOf(id, at, paced)) full.add(id)
+        if (paced) for (const [id, entry] of health) if (entry.until > at) full.add(id)
+        const fullOwners = fair
+          ? [...busyOwners].filter(([, n]) => n >= share).map(([owner]) => owner)
+          : []
+        // more than fit, so a few endpoints with a long backlog do not hide the others
+        const found = await store.dueDeliveries({
+          now,
+          limit: free * 4,
+          exceptEndpoints: [...full],
+          ...(fullOwners.length > 0 && { exceptOwners: fullOwners }),
+        })
+        if (found.length === 0) break
+        const planned = new Map(busy)
+        const plannedOwners = new Map(busyOwners)
+        const ids: string[] = []
+        for (const { id, endpointId, owner } of found) {
+          const count = planned.get(endpointId) ?? 0
+          if (ids.length >= free || count >= placesOf(endpointId, at, paced)) continue
+          if (fair && owner !== undefined) {
+            const used = plannedOwners.get(owner) ?? 0
+            if (used >= share) continue
+            plannedOwners.set(owner, used + 1)
+          }
+          planned.set(endpointId, count + 1)
+          ids.push(id)
+        }
+        const claimed = await store.claimDeliveries({
+          ids,
+          lockedBy: randomUUID(),
+          now,
+          // longer than a try can take; after a crash another instance picks it up then
+          until: new Date(now.getTime() + settings.timeoutMs + 60_000),
+        })
+        if (claimed.length === 0) {
+          misses++ // another instance was faster: look again
+          continue
+        }
+        for (const delivery of claimed) {
+          const { endpointId, owner } = delivery
+          busy.set(endpointId, (busy.get(endpointId) ?? 0) + 1)
+          busyOwners.set(owner, (busyOwners.get(owner) ?? 0) + 1)
+          const work = send(delivery, log)
+            .catch((error: unknown) => {
+              // nothing is lost: the lock runs out and the delivery is tried again
+              log.error('webhook delivery could not be recorded', {
+                delivery: delivery.id,
+                err: error,
+              })
             })
-          })
-          .finally(() => {
-            inflight.delete(work)
-            const left = (busy.get(endpointId) ?? 1) - 1
-            if (left > 0) busy.set(endpointId, left)
-            else busy.delete(endpointId)
-            onFree()
-          })
-        inflight.add(work)
-        startedNow++
+            .finally(() => {
+              inflight.delete(work)
+              const left = (busy.get(endpointId) ?? 1) - 1
+              if (left > 0) busy.set(endpointId, left)
+              else busy.delete(endpointId)
+              const ownerLeft = (busyOwners.get(owner) ?? 1) - 1
+              if (ownerLeft > 0) busyOwners.set(owner, ownerLeft)
+              else busyOwners.delete(owner)
+              onFree()
+            })
+          inflight.add(work)
+          startedNow++
+        }
       }
     }
     return startedNow
@@ -277,7 +345,7 @@ export function createEngine(settings: EngineSettings) {
     async drain(log: Logger): Promise<number> {
       let total = 0
       for (;;) {
-        const count = await fill(log)
+        const count = await fill(log, false)
         total += count
         if (count === 0 && inflight.size === 0) return total
         await Promise.allSettled([...inflight])

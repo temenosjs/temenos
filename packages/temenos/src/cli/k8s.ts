@@ -118,7 +118,9 @@ export function kubernetesFiles(
   const names = services.map((s) => s.name)
   const edge = system ? (names.includes('gateway') ? 'gateway' : undefined) : services[0]?.name
   const shared = `${target.name}-shared`
-  const image = (s: InfraService) => (system ? `${target.name}/${s.name}` : target.name)
+  // a name no registry answers for: applying the base without the 'images:' of a deploy fails to
+  // pull, instead of asking a public registry for a name that may belong to someone else
+  const image = (s: InfraService) => placeholderImage(target, s.name)
   const header = (what: string) =>
     `# Written by 'tmn gen infra --target k8s' for ${target.name}: ${what}.\n# Run it again after adding a service; change the deploy in infra/k8s/production, not here.`
   const files: InfraFile[] = []
@@ -187,6 +189,7 @@ export function kubernetesFiles(
     const migrateContainer = {
       name: 'migrate',
       image: image(service),
+      imagePullPolicy: 'IfNotPresent',
       command: migrate,
       env: [
         { name: 'NODE_ENV', value: 'production' },
@@ -201,6 +204,7 @@ export function kubernetesFiles(
     const container = {
       name: service.name,
       image: image(service),
+      imagePullPolicy: 'IfNotPresent',
       ports: [{ name: 'http', containerPort: 3000 }],
       envFrom,
       resources: resourcesSpec,
@@ -484,6 +488,36 @@ resources:
     },
   )
 
+  // isolation: nothing in or out of the namespace that a policy does not allow
+  files.push(
+    {
+      path: 'infra/k8s/components/network-isolation/kustomization.yaml',
+      content: `${header('the namespace lets nothing in or out unless a policy allows it')}
+# On in a new overlay (components: [../components/network-isolation]); needs a network plugin that
+# enforces NetworkPolicy (Calico, Cilium...). Every pod of the namespace is covered: one that is
+# not part of ${target.name} needs a policy of its own. What a service may reach:
+#   - DNS, and the other services of ${target.name};
+#   - its database, Redis and the broker by their usual ports, in the cluster or outside it;
+#   - public addresses (the providers it calls), never a private range or the metadata address${
+        system && names.includes('gateway') ? ';\n#     the gateway only reaches the services' : ''
+      }.
+# A store on another port, or no way out to the internet for a service: patch '<service>-egress'
+# in the overlay (an example is in production/kustomization.yaml).
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - network-isolation.yaml
+`,
+    },
+    {
+      path: 'infra/k8s/components/network-isolation/network-isolation.yaml',
+      content: documents(
+        header('what each service may reach'),
+        isolationPolicies(target, services),
+      ),
+    },
+  )
+
   // the Prometheus operator: one ServiceMonitor for every service, and the alerts as a PrometheusRule
   const tokenSecret = metricsSecret(target, services)
   files.push(
@@ -539,6 +573,7 @@ resources:
   - ../base
 components:
   - ../components/network-policies       # only the system${edge ? ', Prometheus and, for the edge, the ingress' : ' and Prometheus'} reach a service
+  - ../components/network-isolation      # nothing else in or out: DNS, the services, their stores, public addresses
   # - ../components/prometheus-operator  # ServiceMonitor and alerts (needs the operator's CRDs)
 ${edge ? '  # - ../components/gateway-api          # an HTTPRoute (Gateway API) in place of the Ingress\n' : ''}patches:
 ${hostExample}  # More instances, more memory:
@@ -549,9 +584,15 @@ ${hostExample}  # More instances, more memory:
   #   patch: |-
   #     - { op: replace, path: /spec/template/spec/containers/0/resources/limits/memory, value: 1Gi }
   # Prometheus runs in another namespace than '${MONITORING_NAMESPACE}':
-  # - target: { kind: NetworkPolicy }
+  # - target: { kind: NetworkPolicy, labelSelector: app.kubernetes.io/component=server }
   #   patch: |-
   #     - { op: replace, path: /spec/ingress/1/from/0/namespaceSelector/matchLabels/kubernetes.io~1metadata.name, value: observability }
+  # ${first} may not call out to the internet (the last rule of its egress policy), or its
+  # database listens on another port:
+  # - target: { kind: NetworkPolicy, name: ${first}-egress }
+  #   patch: |-
+  #     - { op: remove, path: /spec/egress/1 }
+  #     - { op: add, path: /spec/egress/0/ports/-, value: { port: 6432, protocol: TCP } }
   []
 # Settings that are not secret (LOG_LEVEL...); secrets go in the Secrets (see ../secrets).
 # configMapGenerator:
@@ -580,7 +621,10 @@ ${hostExample}  # More instances, more memory:
 # 1. the namespace and the Secrets (from secrets/<name>.env when the file is there)
 # 2. each migration Job, and waits for it: a failed migration stops the deploy before any traffic
 # 3. everything else, then waits for every rollout
-# Argo CD and Flux users apply the overlay instead: the Jobs carry Argo CD's PreSync hook.
+# Argo CD and Flux users apply the overlay instead (the Jobs carry Argo CD's PreSync hook) and
+# name the images there: the base carries '${PLACEHOLDER_REGISTRY}/...', which no registry serves.
+#   images:
+#     - { name: ${image(services[0] as InfraService)}, newName: ghcr.io/acme/..., newTag: v42 }
 set -eu
 registry=\${1:?usage: deploy.sh <registry> <tag> [overlay]}
 tag=\${2:?usage: deploy.sh <registry> <tag> [overlay]}
@@ -635,6 +679,103 @@ done
 // ---------------------------------------------------------------------------------------------
 // Pieces the kustomize files and the Helm chart share
 
+/** A registry name that never resolves (RFC 2606): the images of a deploy are set over it. */
+export const PLACEHOLDER_REGISTRY = 'registry.invalid'
+
+/** The image name the base manifests carry until a deploy names the real one. */
+export const placeholderImage = (target: KubernetesTarget, service: string) =>
+  `${PLACEHOLDER_REGISTRY}/${target.kind === 'system' ? `${target.name}/${service}` : target.name}`
+
+/** Private, shared and link-local ranges: where a cluster's own machines and the metadata address are. */
+export const PRIVATE_RANGES = [
+  '10.0.0.0/8',
+  '172.16.0.0/12',
+  '192.168.0.0/16',
+  '100.64.0.0/10',
+  '169.254.0.0/16',
+] as const
+/** Link-local addresses: the cloud metadata address is one. */
+export const LINK_LOCAL = '169.254.0.0/16'
+
+/** The ports of the stores a service connects to: its database, Redis and the system's broker. */
+export function storePorts(target: KubernetesTarget, service: InfraService): number[] {
+  const ports = new Set<number>()
+  if (service.database === 'postgres') ports.add(5432)
+  if (service.database === 'mysql') ports.add(3306)
+  if (service.database === 'mongodb') ports.add(27017)
+  if (service.redis) ports.add(6379)
+  if (target.kind === 'system') ports.add(target.broker === 'nats' ? 4222 : 5432)
+  return [...ports].sort((a, b) => a - b)
+}
+
+/** The gateway of a system only passes requests on to the services: it calls nothing outside. */
+export const callsOutside = (target: KubernetesTarget, service: InfraService) =>
+  !(target.kind === 'system' && service.name === 'gateway')
+
+/**
+ * The isolation policies of a namespace: nothing in or out unless a policy says so, the system's
+ * pods reach DNS and each other, and each service reaches its own stores by port (wherever they
+ * run, never a link-local address) and, unless it is the gateway, public addresses.
+ */
+export function isolationPolicies(
+  target: KubernetesTarget,
+  services: readonly InfraService[],
+): Yaml[] {
+  const part = { 'app.kubernetes.io/part-of': target.name }
+  const tcp = (port: number) => ({ port, protocol: 'TCP' })
+  const docs: Yaml[] = [
+    {
+      apiVersion: 'networking.k8s.io/v1',
+      kind: 'NetworkPolicy',
+      metadata: { name: 'default-deny' },
+      spec: { podSelector: {}, policyTypes: ['Ingress', 'Egress'] },
+    },
+    {
+      apiVersion: 'networking.k8s.io/v1',
+      kind: 'NetworkPolicy',
+      metadata: { name: `${target.name}-internal` },
+      spec: {
+        podSelector: { matchLabels: part },
+        policyTypes: ['Egress'],
+        egress: [
+          // DNS
+          { ports: [{ port: 53, protocol: 'UDP' }, tcp(53)] },
+          // the services of the system
+          { to: [{ podSelector: { matchLabels: part } }], ports: [tcp(3000)] },
+        ],
+      },
+    },
+  ]
+  for (const service of services) {
+    const ports = storePorts(target, service)
+    const egress: Yaml[] = []
+    if (ports.length)
+      egress.push({
+        // its database, Redis and the broker, in the cluster or outside it
+        to: [{ ipBlock: { cidr: '0.0.0.0/0', except: [LINK_LOCAL] } }, { namespaceSelector: {} }],
+        ports: ports.map(tcp),
+      })
+    if (callsOutside(target, service))
+      egress.push({
+        // public addresses (the providers it calls): no private range, no metadata address
+        to: [{ ipBlock: { cidr: '0.0.0.0/0', except: [...PRIVATE_RANGES] } }],
+      })
+    if (egress.length === 0) continue
+    docs.push({
+      apiVersion: 'networking.k8s.io/v1',
+      kind: 'NetworkPolicy',
+      metadata: { name: `${service.name}-egress` },
+      spec: {
+        // the server and its migration Job
+        podSelector: { matchLabels: { 'app.kubernetes.io/name': service.name } },
+        policyTypes: ['Egress'],
+        egress,
+      },
+    })
+  }
+  return docs
+}
+
 /** The namespace NetworkPolicies let Prometheus in from (kube-prometheus-stack's usual one). */
 export const MONITORING_NAMESPACE = 'monitoring'
 
@@ -644,8 +785,8 @@ export const metricsSecret = (target: KubernetesTarget, services: readonly Infra
 
 /**
  * The NetworkPolicy of one service: its server pods take traffic on `http` from the system's own
- * pods and from Prometheus' namespace; the edge from anywhere. Egress stays open (databases, the
- * broker and outside APIs are elsewhere).
+ * pods and from Prometheus' namespace; the edge from anywhere. What it may reach is set by
+ * `isolationPolicies`.
  */
 function networkPolicy(system: string, service: string, edge: boolean, monitoring: string): Yaml {
   const http = [{ port: 'http', protocol: 'TCP' }]

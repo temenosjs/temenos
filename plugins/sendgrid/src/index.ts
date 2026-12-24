@@ -1,4 +1,5 @@
 import { definePlugin, Mail, t } from 'temenos'
+import { splitAddress } from './address'
 
 const HOSTS = { global: 'https://api.sendgrid.com', eu: 'https://api.eu.sendgrid.com' } as const
 /** A call that takes longer than this is given up, so a job never hangs on it. */
@@ -20,10 +21,9 @@ export class SendGridError extends Error {
 
 /** `Library <library@example.com>` as the object SendGrid wants. */
 function address(value: string): { email: string; name?: string } {
-  const match = /^\s*(?:"((?:[^"\\]|\\.)*)"|([^<]*?))\s*<([^<>]+)>\s*$/.exec(value)
-  if (!match) return { email: value.trim() }
-  const name = match[1]?.replace(/\\(.)/g, '$1') ?? match[2]
-  return { email: (match[3] as string).trim(), ...(name && { name }) }
+  const split = splitAddress(value)
+  if (!split) return { email: value.trim() }
+  return { email: split.address.trim(), ...(split.name && { name: split.name }) }
 }
 
 /** SendGrid refuses a mail that names one address twice. */

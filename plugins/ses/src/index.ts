@@ -1,5 +1,6 @@
 import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2'
 import { definePlugin, Mail, t } from 'temenos'
+import { splitAddress } from './address'
 
 /** Thrown when Amazon SES refuses a mail or cannot be reached. */
 export class SesError extends Error {
@@ -41,9 +42,9 @@ const ASCII = /^[\x20-\x7e]*$/
 
 /** SES takes only ASCII in an address: a name in another script is written as RFC 2047 encoded words. */
 function encodeAddress(value: string): string {
-  const match = /^\s*(?:"((?:[^"\\]|\\.)*)"|([^<]*?))\s*<([^<>]+)>\s*$/.exec(value)
-  const name = match?.[1]?.replace(/\\(.)/g, '$1') ?? match?.[2]
-  if (!match || !name || ASCII.test(name)) return value
+  const split = splitAddress(value)
+  const name = split?.name
+  if (!split || !name || ASCII.test(name)) return value
   // an encoded word is at most 75 characters: 45 bytes of text, never cut inside a character
   const words: string[] = []
   let part = ''
@@ -56,7 +57,7 @@ function encodeAddress(value: string): string {
   }
   words.push(part)
   const encoded = words.map((w) => `=?UTF-8?B?${Buffer.from(w).toString('base64')}?=`)
-  return `${encoded.join(' ')} <${(match[3] as string).trim()}>`
+  return `${encoded.join(' ')} <${split.address.trim()}>`
 }
 
 const clients = new WeakMap<object, SESv2Client>()

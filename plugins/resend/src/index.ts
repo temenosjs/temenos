@@ -1,5 +1,8 @@
 import { definePlugin, Mail, t } from 'temenos'
 
+/** How long the provider may take to answer one call, as in the other provider plugins. */
+const TIMEOUT_MS = 30_000
+
 const ENDPOINT = 'https://api.resend.com/emails'
 
 /** Thrown when Resend refuses a mail for good (a bad request); retrying cannot help. */
@@ -40,6 +43,7 @@ export const resend = definePlugin({
       async send(message) {
         const response = await fetch(ENDPOINT, {
           method: 'POST',
+          signal: AbortSignal.timeout(TIMEOUT_MS),
           headers: {
             authorization: `Bearer ${env.RESEND_API_KEY}`,
             'content-type': 'application/json',

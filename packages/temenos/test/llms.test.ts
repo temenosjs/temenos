@@ -158,7 +158,7 @@ describe('the real docs', () => {
     expect(full).not.toMatch(
       /booking|driving school|\bstudents?\b|instructor|\blessons?\b|\bslots?\b/i,
     )
-    // the one page that compares, by the owner's choice (ADR-201)
+    // the one page that compares, by the owner's choice (ADR-202)
     const others = full.replace(/^# Benchmarks\n[\s\S]*?(?=^# )/m, '')
     expect(others).not.toBe(full)
     expect(others).not.toMatch(

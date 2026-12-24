@@ -61,7 +61,7 @@ export const mcpCommand: Command = {
       call(name, args) {
         const tool = TOOLS.find((t) => t.name === name)
         if (!tool) throw new Error(`unknown tool ${name}`)
-        const run = queue.then(() => runTmn(tool.argv(args), root))
+        const run = queue.then(() => runTmn(tool.argv(args, root), root))
         queue = run.catch(() => undefined)
         return run
       },

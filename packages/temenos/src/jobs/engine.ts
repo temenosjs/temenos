@@ -14,6 +14,8 @@ import {
 } from '../plugins/contracts'
 import { getProvider, type Registry } from '../plugins/registry'
 import { runBound } from '../plugins/run-bound'
+import { serviceSecrets, signJobTenant, verifyJobTenant } from '../services/token'
+import { TENANT_ID } from '../tenant/validate'
 import { traced } from '../tracing'
 import { jobFinished } from './metrics'
 
@@ -132,29 +134,134 @@ export function jobsOf(registry: Registry): JobsState {
  */
 export const JOB_TENANT_KEY = '$temenosTenant'
 const WRAPPED_KEY = '$temenosPayload'
+/** The signature of the tenant, the job's name and the payload, when the system has a secret. */
+export const JOB_SIGNATURE_KEY = '$temenosSig'
+/** Names only the framework writes into a job's stored data: never taken from a payload. */
+const RESERVED_KEYS: readonly string[] = [JOB_TENANT_KEY, WRAPPED_KEY, JOB_SIGNATURE_KEY]
+/**
+ * For the deploy that first signs job tenants: a time (ISO 8601, at most 31 days ahead) until which
+ * jobs stored with a tenant but no signature (added by an older version) still run in that tenant.
+ */
+export const UNSIGNED_UNTIL = 'JOBS_UNSIGNED_TENANT_UNTIL'
+const UNSIGNED_WINDOW_MS = 31 * 24 * 60 * 60 * 1000
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-/** The data a queue stores for a job: its payload, with the tenant of the caller when there is one. */
-export function withJobTenant(payload: unknown, tenantId: string | null | undefined): unknown {
-  if (!tenantId) return payload
-  if (isPlainObject(payload) && !(WRAPPED_KEY in payload)) {
-    return { ...payload, [JOB_TENANT_KEY]: tenantId }
-  }
-  return { [JOB_TENANT_KEY]: tenantId, [WRAPPED_KEY]: payload }
+/** A payload without the names the framework keeps for itself. */
+function withoutReserved(payload: unknown): unknown {
+  if (!isPlainObject(payload) || !RESERVED_KEYS.some((key) => key in payload)) return payload
+  return Object.fromEntries(Object.entries(payload).filter(([key]) => !RESERVED_KEYS.includes(key)))
 }
 
-/** Splits stored job data back into the payload the handler gets and the tenant it runs in. */
-export function readJobTenant(stored: unknown): { payload: unknown; tenantId: string | null } {
-  if (!isPlainObject(stored) || typeof stored[JOB_TENANT_KEY] !== 'string') {
+/**
+ * The data a queue stores for a job: its payload, with the tenant of the caller when there is one.
+ * The framework's own keys are removed from the payload first, so only the caller's context decides
+ * the tenant. With a system secret (`SERVICE_SECRET`) the tenant is signed together with the job's
+ * name and the payload.
+ */
+export function withJobTenant(
+  payload: unknown,
+  tenantId: string | null | undefined,
+  job?: string,
+): unknown {
+  const clean = withoutReserved(payload)
+  if (!tenantId) return clean
+  const secret = job === undefined ? undefined : serviceSecrets()[0]
+  const signature = secret
+    ? { [JOB_SIGNATURE_KEY]: signJobTenant(job as string, tenantId, clean, secret) }
+    : {}
+  if (isPlainObject(clean)) return { ...clean, [JOB_TENANT_KEY]: tenantId, ...signature }
+  return { [JOB_TENANT_KEY]: tenantId, [WRAPPED_KEY]: clean, ...signature }
+}
+
+/**
+ * Splits stored job data back into the payload the handler gets and the tenant stored with it. The
+ * tenant is as stored, not checked: `openJob` is what decides whether a job may run in it.
+ */
+export function readJobTenant(stored: unknown): {
+  payload: unknown
+  tenantId: string | null
+  signature?: string
+} {
+  if (!isPlainObject(stored) || !(JOB_TENANT_KEY in stored)) {
     return { payload: stored, tenantId: null }
   }
-  const { [JOB_TENANT_KEY]: tenantId, ...rest } = stored
-  if (WRAPPED_KEY in rest && Object.keys(rest).length === 1) {
-    return { payload: rest[WRAPPED_KEY], tenantId: tenantId as string }
+  const { [JOB_TENANT_KEY]: tenantId, [JOB_SIGNATURE_KEY]: signature, ...rest } = stored
+  const payload = WRAPPED_KEY in rest && Object.keys(rest).length === 1 ? rest[WRAPPED_KEY] : rest
+  return {
+    payload,
+    // a stored tenant that is not a string is no valid id, so `openJob` refuses it
+    tenantId: typeof tenantId === 'string' ? tenantId : '',
+    ...(typeof signature === 'string' && { signature }),
   }
-  return { payload: rest, tenantId: tenantId as string }
+}
+
+/** Thrown for a stored job whose tenant cannot be trusted: its handler does not run. */
+export class JobTenantError extends Error {
+  constructor(job: string, reason: string) {
+    super(`job '${job}' was not run: ${reason}`)
+    this.name = 'JobTenantError'
+  }
+}
+
+/** Whether jobs stored with a tenant and no signature still run in it (see `UNSIGNED_UNTIL`). */
+function unsignedAccepted(job: string): boolean {
+  const raw = process.env[UNSIGNED_UNTIL]?.trim()
+  if (!raw) return false
+  const until = Date.parse(raw)
+  if (Number.isNaN(until)) {
+    throw new JobTenantError(
+      job,
+      `${UNSIGNED_UNTIL} is not a date. Give an ISO 8601 time such as 2027-01-31T00:00:00Z, or remove it.`,
+    )
+  }
+  const now = Date.now()
+  if (until - now > UNSIGNED_WINDOW_MS) {
+    throw new JobTenantError(
+      job,
+      `${UNSIGNED_UNTIL} may be at most 31 days ahead: it is for the jobs an older version left in the queue, not a permanent setting.`,
+    )
+  }
+  return now < until
+}
+
+/**
+ * The payload and tenant a stored job runs with, once the tenant is checked: it must be a valid
+ * tenant id, and with a system secret (`SERVICE_SECRET`) it must be signed for this job and
+ * payload. Throws `JobTenantError` otherwise, so the job fails instead of running in a tenant that
+ * anyone able to write to the queue could have named. A job stored with no tenant runs with none.
+ */
+export function openJob(
+  registry: Registry,
+  job: string,
+  stored: unknown,
+): { payload: unknown; tenantId: string | null } {
+  const { payload, tenantId, signature } = readJobTenant(stored)
+  if (tenantId === null) return { payload, tenantId }
+  if (!TENANT_ID.test(tenantId)) {
+    throw new JobTenantError(job, 'the tenant stored with it is not a valid tenant id')
+  }
+  const secrets = serviceSecrets()
+  if (secrets.length === 0) return { payload, tenantId }
+  if (signature !== undefined) {
+    if (verifyJobTenant(job, tenantId, payload, signature, secrets)) return { payload, tenantId }
+    throw new JobTenantError(
+      job,
+      'the signature of its tenant does not match the job, the tenant and the payload (SERVICE_SECRET)',
+    )
+  }
+  if (unsignedAccepted(job)) {
+    registry.logger.warn(
+      `a job ran in a tenant that is not signed, because ${UNSIGNED_UNTIL} still allows it`,
+      { job, tenantId },
+    )
+    return { payload, tenantId }
+  }
+  throw new JobTenantError(
+    job,
+    `its tenant is not signed by this system (SERVICE_SECRET). Jobs added by a version that did not sign yet can be let through for a while with ${UNSIGNED_UNTIL}=<ISO time, at most 31 days ahead>.`,
+  )
 }
 
 /**
@@ -168,7 +275,17 @@ export async function runJob(
   run?: JobRun,
 ): Promise<void> {
   const log = registry.logger.child({ job: entry.name })
-  const { payload, tenantId } = readJobTenant(stored)
+  let opened: { payload: unknown; tenantId: string | null }
+  try {
+    opened = openJob(registry, entry.name, stored)
+  } catch (error) {
+    // neither the handler nor `onFailure` runs: both would act on data that cannot be trusted
+    jobFinished(registry, entry.name, 'failed', undefined)
+    log.error('job refused', { err: error })
+    if (run?.gaveUp) return
+    throw error
+  }
+  const { payload, tenantId } = opened
   if (run?.gaveUp) {
     // the queue failed the job without running it (ADR-142): nothing to run, only the last word
     jobFinished(registry, entry.name, 'failed', undefined)
@@ -456,6 +573,7 @@ export async function enqueue(
   const data: unknown = withJobTenant(
     JSON.parse(JSON.stringify(payload ?? null)),
     getContext()?.tenantId,
+    entry.name,
   )
   const delayMs = options.delay === undefined ? 0 : toMilliseconds(options.delay, 'delay')
   const provider = getProvider(registry, Queue)

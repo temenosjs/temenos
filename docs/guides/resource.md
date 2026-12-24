@@ -43,7 +43,24 @@ The table drives everything else:
 | `input` | Replaces the create/update schemas derived from the table |
 | `operations` | Which of the five to generate |
 | `audit` | `true` writes an [audit entry](audit-log.md) for every create, update and delete, in the same transaction |
+| `shared` | In an app with tenants: `true` says every tenant shares this table on purpose, so its rows are not filtered by tenant (below) |
 | `prefix`, `tag` | URL prefix and OpenAPI tag |
+
+## Tenants
+
+In an app with `createApp({ tenant })`, a resource keeps tenants apart on every database, whether or not
+row-level security stands behind it:
+
+- A table with a tenant column (named `tenant_id`) is filtered by the request's tenant: lists, views, updates and
+  deletes reach only that tenant's rows, and another tenant's row is a 404. A created row gets the request's
+  tenant; the column is never an input.
+- A request with no tenant gets an empty list, 404 for a row and `400 TENANT_REQUIRED` for a create.
+- A table without a tenant column is refused for a request that has a tenant, unless you pass `shared: true`
+  (reference data every tenant may read and change through this resource) or the app keeps each tenant in a
+  schema of its own.
+
+Other columns are ordinary inputs: anyone who may create or update can set a column such as `role`. `hide`
+it or give your own `input` when clients must not write it. See [multi-tenancy](multi-tenancy.md).
 
 ## `access`
 
@@ -102,6 +119,8 @@ Responses, path parameters and every route you add yourself are fully typed.
 | `409 STALE_VERSION` on `PATCH` | The row changed since the client read it | Read it again and retry with the new `version` |
 | `403` on your own row | The owner column is not the one in `access` | Point `{ owner }` at the column holding the user id |
 | A client sends the owner column and it is ignored | That is deliberate | The server fills it from the logged-in user |
+| `500`, the log says `has no tenant column` | A tenant app serves a table without `tenant_id` through `resource()` | Add the column, or pass `shared: true` when every tenant shares the table |
+| An empty list where rows exist | The table has a tenant column and the request has no tenant (or another one) | Send the request as the tenant; `shared: true` if the table is not per tenant |
 | `404` on a route you expected | `operations` left it out | Add it, or drop `operations` |
 
 ## Related

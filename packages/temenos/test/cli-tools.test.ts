@@ -198,8 +198,11 @@ describe('project tools (temenos.config.ts tools)', () => {
       ok: true,
       data: { greeting: 'welcome', args: ['member-1'] },
     })
+    // the plain command list reads nothing of the project; the command's own help does
     const help = await tmn(['--help'], { cwd: dir })
-    expect(help.out).toContain('greet')
+    expect(help.out).not.toContain('greet')
+    expect(help.out).toContain("'tmn <name> --help' inside the project")
+    expect((await tmn(['greet', '--help'], { cwd: dir })).out).toContain('Usage: tmn greet')
   }, 30_000)
 
   it('loads a tool installed as an ESM-only package (exports with "import" only)', async () => {

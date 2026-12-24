@@ -17,6 +17,9 @@ export async function createApiKey(input: {
   role?: 'admin' | 'member'
   expiresAt?: Date
 }) {
+  // a date that cannot be read would be stored as a key nobody can tell is expired
+  if (input.expiresAt !== undefined && Number.isNaN(new Date(input.expiresAt).getTime()))
+    throw new TypeError('createApiKey: expiresAt is not a valid date. Pass a Date, or leave it out.')
   const { key, hash } = generateApiKey()
   const id = crypto.randomUUID()
   await db.insert(apiKeys).values({

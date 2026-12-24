@@ -111,8 +111,12 @@ description: How to use the ledger plugin in a Temenos JS app - its options, env
 - `tmn new plugin <name>` creates one to fill in, and `tmn plugin check` validates it.
 - When a user runs `tmn add`, after `bun install`, the skill is copied into the app's `.agents/skills` (and shows through
   `.claude/skills`); `tmn remove` deletes it again. `tmn ai update` refreshes it when you ship a new version. For a
-  package outside `@temenosjs/`, `tmn ai update` asks the user before it installs the skill the first time. The app's
-  `temenos.lock.json` records which package owns the skill, so a skill the user wrote themselves is never touched.
+  package outside `@temenosjs/`, `tmn ai update` asks the user before it installs the skill the first time; with no
+  terminal and no `--yes` it skips the skill and says so. A package counts as official only when its dependency name is
+  `@temenosjs/<name>`, its version is a plain range (not an alias, a file, a git or a URL reference), the installed
+  package calls itself by that name, and it is installed in the project (or its workspace). The app's
+  `temenos.lock.json` records which package owns the skill, so a skill the user wrote themselves is never touched; an
+  entry there does not stand for the user's yes.
 - A skill whose name is one of Temenos JS's own (`temenos-debug`, ...), another plugin's, or a folder the user already has is
   skipped, with the reason. Name yours after the plugin.
 - Projects that chose no AI kit (`tmn new --no-ai`) get no skills.

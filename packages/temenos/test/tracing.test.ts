@@ -129,7 +129,7 @@ const get = (
 ) => app.handle(new Request(`http://localhost${path}`, { headers }))
 
 describe('tracing', () => {
-  it('traces a request: named after the route, with the status, continuing the incoming trace', async () => {
+  it('traces a request: named after the route, with the status; a visitor does not choose the trace', async () => {
     const t = recorder()
     const app = createApp(quiet)
       .use(t.plugin)
@@ -153,7 +153,8 @@ describe('tracing', () => {
         'url.path': '/loans/7',
       },
     })
-    expect(span.headers?.get('traceparent')).toBe(traceparent)
+    // only another service of the system (a valid service token) continues its trace here
+    expect(span.headers?.get('traceparent')).toBeNull()
   })
 
   it('a 404 is not a failed span, an unhandled exception is, and log lines carry the trace ids', async () => {

@@ -1,11 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { loadProjectConfig, type ResolvedProjectConfig } from './config'
+import { loadProjectConfig, noProjectConfig, type ResolvedProjectConfig } from './config'
 import { CliError } from './errors'
 import type { Example } from './examples'
 import { createPrompter, type Prompter } from './prompts'
-import { configureUi, err, out } from './ui'
+import { configureUi, err, out, plain } from './ui'
 
 export { CliError }
 
@@ -171,7 +171,11 @@ ${sections.join('\n\n')}
 ${out.bold('Flags for every command:')}
 ${flags.join('\n')}
 
-Run ${out.enabled ? `'${out.cyan('tmn <command> --help')}'` : "'tmn <command> --help'"} for its flags and examples.
+Run ${out.enabled ? `'${out.cyan('tmn <command> --help')}'` : "'tmn <command> --help'"} for its flags and examples.${
+    project.length
+      ? ''
+      : "\nA project's tools and plugins add commands of their own: 'tmn <name> --help' inside the project."
+  }
 `
 }
 
@@ -227,8 +231,10 @@ function closest(name: string, names: readonly string[]): string {
 /** An error for a person: `error: message (CODE)`, or with colour a red mark and the code dimmed. */
 function errorText(e: CliError): string {
   const code = e.code === 'USAGE' || e.code === 'INTERNAL' ? '' : e.code
-  if (!err.enabled) return `error: ${e.message}${code ? ` (${code})` : ''}\n`
-  const [first, ...rest] = e.message.split('\n')
+  // a message can quote stored text (an id, a saved error): it is printed cleaned
+  const message = plain(e.message)
+  if (!err.enabled) return `error: ${message}${code ? ` (${code})` : ''}\n`
+  const [first, ...rest] = message.split('\n')
   return `${err.red(err.bold('✗ error'))} ${err.commands(first ?? '')}${rest.length ? `\n${rest.map((l) => `  ${l}`).join('\n')}` : ''}${code ? `  ${err.dim(code)}` : ''}\n`
 }
 
@@ -287,9 +293,7 @@ export async function runCli(argv: readonly string[], options: RunOptions): Prom
       discovered = true
       commands = [...commands, ...(await options.discover(cwdFlag))]
     }
-    if (name !== undefined && !commands.some((c) => c.name === name)) await withTools()
-    if (name !== undefined && !commands.some((c) => c.name === name)) await withPlugins()
-    if (name === undefined || first.values.help === true) await withPlugins()
+    // answered before anything of the project is looked at
     if (first.values.version === true) {
       stdout(
         json
@@ -298,10 +302,15 @@ export async function runCli(argv: readonly string[], options: RunOptions): Prom
       )
       return 0
     }
-    if (
-      name === undefined ||
-      (first.values.help === true && !commands.some((c) => c.name === name))
-    ) {
+    // the command list is the built-in one: it reads and runs nothing of the folder it is typed in
+    if (name === undefined) {
+      stdout(helpText(options.commands, options.commands, options.version))
+      return 0
+    }
+    // only a name that is no built-in command can come from the project (its tools and plugins)
+    if (!commands.some((c) => c.name === name)) await withTools()
+    if (!commands.some((c) => c.name === name)) await withPlugins()
+    if (first.values.help === true && !commands.some((c) => c.name === name)) {
       stdout(helpText(options.commands, commands, options.version))
       return 0
     }
@@ -343,7 +352,11 @@ export async function runCli(argv: readonly string[], options: RunOptions): Prom
     }
 
     const cwd = typeof parsed.values.cwd === 'string' ? parsed.values.cwd : options.cwd
-    const config = await loadProjectConfig(cwd)
+    // 'tmn new' makes a new app: the project it is typed in is not read
+    const config =
+      command.name === 'new' && options.commands.includes(command)
+        ? noProjectConfig(cwd)
+        : await loadProjectConfig(cwd)
     const yes = parsed.values.yes === true
     let prompter: Prompter | undefined
     const prompts = (): Prompter => {

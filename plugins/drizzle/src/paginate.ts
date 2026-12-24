@@ -157,6 +157,7 @@ function shapeOf(
   query: ListQueryValues,
   options: PaginateOptions,
   owner: OwnerFilter | undefined,
+  tenant?: OwnerFilter,
 ): { key: string; values: Record<string, unknown>; where: () => SQL | undefined } {
   const columns = getTableColumns(table) as Record<string, Column | undefined>
   const values: Record<string, unknown> = {}
@@ -168,6 +169,11 @@ function shapeOf(
     keys.push('o')
     values.o = owner.value
     terms.push(() => eq(owner.column, param('o', owner.column)))
+  }
+  if (tenant) {
+    keys.push('t')
+    values.t = tenant.value
+    terms.push(() => eq(tenant.column, param('t', tenant.column)))
   }
   let n = 0
   for (const [field, value] of Object.entries(query.filter ?? {})) {
@@ -228,7 +234,7 @@ export async function paginate<Row = Record<string, unknown>>(
 }
 
 /**
- * `paginate()` with `resource()`'s owner rule. On Postgres, without a `where` of the caller's own,
+ * `paginate()` with `resource()`'s owner rule, and its tenant (a column and the request's tenant). On Postgres, without a `where` of the caller's own,
  * each shape of list is built once and reused (Drizzle's query building was most of a list route's
  * own time). The total is counted only when the page cannot tell it: a page that is not full ends
  * the list, so its total is everything before it plus its rows.
@@ -238,6 +244,7 @@ export async function paginateOwned<Row = Record<string, unknown>>(
   query: ListQueryValues,
   options: PaginateOptions,
   owner: OwnerFilter | undefined,
+  tenant?: OwnerFilter,
 ): Promise<Page<Row>> {
   const client = provider(Database).client as SelectableClient
   const page = Math.max(1, query.page ?? 1)
@@ -250,7 +257,7 @@ export async function paginateOwned<Row = Record<string, unknown>>(
   // an owner of null stays on the plain path, where Drizzle sends null without its column's encoder
   if (session && isPostgres(table) && !options.where && (!owner || owner.value != null)) {
     // reuse: same SQL for the same shape; only the values change
-    const shape = shapeOf(table, query, options, owner)
+    const shape = shapeOf(table, query, options, owner, tenant)
     const sortKey = query.sort && ordering(table, query.sort).length > 0 ? query.sort : ''
     const select = reuse(session, table, `r|${shape.key}|${sortKey}`, () =>
       prepare(
@@ -272,7 +279,11 @@ export async function paginateOwned<Row = Record<string, unknown>>(
     const where = and(
       ...conditions(table, query, {
         ...options,
-        where: and(options.where, owner && eq(owner.column, owner.value)),
+        where: and(
+          options.where,
+          owner && eq(owner.column, owner.value),
+          tenant && eq(tenant.column, tenant.value),
+        ),
       }),
     )
     rows = await client

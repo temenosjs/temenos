@@ -66,8 +66,11 @@ const HOP_BY_HOP = [
   'upgrade',
 ]
 
-/** The API's own operational routes: for probes and scrapers inside the network, not for visitors. */
-const CLOSED = ['/health', '/ready', '/metrics', '/heap']
+/**
+ * The API's own operational routes: for probes and scrapers inside the network, not for visitors.
+ * So are its API reference (`/docs`) and the routes services call each other on (`/internal`).
+ */
+const CLOSED = ['/health', '/ready', '/metrics', '/heap', '/docs', '/internal']
 
 /** A path as the API's router reads it, so that `/%6detrics` counts as `/metrics`. */
 function decoded(path: string): string {
@@ -104,8 +107,10 @@ function siteHost(request: Request, url: URL, proxies: number): string {
  *
  * Bodies and answers are streamed (uploads, downloads, Server-Sent Events), redirects and every
  * `Set-Cookie` reach the browser, and a call ends when the browser leaves. An API that cannot be
- * reached answers `502 API_UNREACHABLE` in the standard error body. `/health`, `/ready`, `/metrics`
- * and `/heap` are not passed on. WebSockets cannot go through it: connect them to the API itself.
+ * reached answers `502 API_UNREACHABLE` in the standard error body. `/health`, `/ready`, `/metrics`,
+ * `/heap`, `/docs` and `/internal/*` are not passed on (open the API reference on the API's own
+ * address). An answer to a request with a cookie or `Authorization` gets `Cache-Control: no-store`
+ * unless the API set its own. WebSockets cannot go through it: connect them to the API itself.
  *
  * The API is told the visitor's address in `X-Forwarded-For` only when the site knows it: from the
  * proxies in front of the site (`trustProxy`, or `TRUST_PROXY` on the site's server) or from the kit
@@ -168,6 +173,8 @@ export function apiProxy(
     )
     // only services of the system sign calls for each other: a visitor's token is never passed on
     headers.delete('x-service-token')
+    // a request deadline is for calls between services; a visitor does not set one
+    headers.delete('x-timeout-ms')
 
     const api = apiAddress(options, 'apiProxy()')
     const init: RequestInit & { duplex?: 'half' } = {
@@ -197,6 +204,14 @@ export function apiProxy(
       // fetch() unpacked it, so these no longer describe the body
       out.delete('content-encoding')
       out.delete('content-length')
+    }
+    // an answer to a logged-in request is that person's: when the API did not say how it may be
+    // cached, a cache between the site and the browser must not keep it for the next visitor
+    if (
+      !out.has('cache-control') &&
+      (request.headers.has('cookie') || request.headers.has('authorization'))
+    ) {
+      out.set('cache-control', 'no-store')
     }
     return new Response(NO_BODY.has(answer.status) ? null : answer.body, {
       status: answer.status,

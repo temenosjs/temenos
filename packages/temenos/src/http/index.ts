@@ -61,7 +61,7 @@ export interface HttpResponse {
   readonly status: number
   readonly ok: boolean
   readonly headers: Headers
-  /** The address without its query string. */
+  /** The address the answer came from, without its query string: after a redirect, the last one. */
   readonly url: string
   json<T = unknown>(): T
   text(): string
@@ -72,6 +72,21 @@ type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 const IDEMPOTENT = new Set(['GET', 'HEAD', 'PUT', 'DELETE', 'OPTIONS'])
 const RETRY_STATUS = new Set([408, 429, 502, 503, 504])
 const BODY_LIMIT_IN_ERROR = 4096
+
+/** Answers that send the call to another address. */
+const REDIRECTS = new Set([301, 302, 303, 307, 308])
+const MAX_REDIRECTS = 5
+/**
+ * The headers that still go along when a redirect leads to another origin: they describe the
+ * call, they do not authorise it. Everything else the caller set (`authorization`, `cookie`,
+ * `x-api-key`, any header of its own) was meant for the address it called.
+ */
+const KEPT_ACROSS_ORIGINS = new Set(['accept', 'accept-language', 'user-agent'])
+
+/** A redirect that is not followed. Not retried: the next try would be redirected again. */
+class RedirectRefused extends Error {
+  override name = 'RedirectRefused'
+}
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -95,10 +110,29 @@ function address(base: string | undefined, url: string, query: HttpOptions['quer
   const target = absolute
     ? new URL(url)
     : new URL(url.replace(/^\//, ''), `${base?.replace(/\/*$/, '')}/`)
+  if (base && !absolute) {
+    // A client made for one service sends that service's headers (a key, a token) with every call,
+    // so a path must stay with it: one that names another host (`//host`, a backslash form), or
+    // climbs out of the base path with `..`, is refused. Often part of a path comes from a request.
+    const home = new URL(`${base.replace(/\/*$/, '')}/`)
+    if (target.origin !== home.origin || !target.pathname.startsWith(home.pathname)) {
+      throw new TemenosConfigError(
+        `http: the path '${url}' leaves the client's baseUrl (${home.origin}${home.pathname}). Write a full 'https://...' address to call another one, and encode path parts that come from outside with encodeURIComponent().`,
+      )
+    }
+  }
   for (const [key, value] of Object.entries(query ?? {})) {
     if (value !== undefined) target.searchParams.set(key, String(value))
   }
   return target
+}
+
+const originOf = (url: string): string | undefined => {
+  try {
+    return new URL(url).origin
+  } catch {
+    return undefined
+  }
 }
 
 const merge = (a: HttpOptions, b: HttpOptions): HttpOptions => ({
@@ -127,6 +161,9 @@ export async function send(
   if (options.json !== undefined && options.body !== undefined) {
     throw new TemenosConfigError('http: pass json or body, not both.')
   }
+  // A caller with a fetcher of its own (a call to a service of the system) decides about
+  // redirects itself; the plain client follows them here, hop by hop, so each one is checked.
+  const followRedirects = fetcher === globalThis.fetch
   const target = address(base, url, options.query)
   const shown = `${target.origin}${target.pathname}`
   const timeout = toMilliseconds(options.timeout ?? '10s', 'http timeout')
@@ -154,6 +191,8 @@ export async function send(
     let wait = 0
     let response: Response | undefined
     let bytes = new Uint8Array()
+    /** Where the answer came from: the address called, or the last one a redirect led to. */
+    let final = shown
     const left = deadline === undefined ? Number.POSITIVE_INFINITY : deadline - Date.now()
     if (left <= 0) {
       // the request this call is for has run out of time: nobody waits for the answer
@@ -182,13 +221,73 @@ export async function send(
           injectTrace(sent)
           if (budgetHeader && Number.isFinite(left))
             sent.set(budgetHeader, String(Math.floor(left)))
-          const answer = await fetcher(target, {
+          const signal = AbortSignal.timeout(limit)
+          let answer = await fetcher(target, {
             method,
             headers: sent,
             ...(body !== undefined && { body }),
-            signal: AbortSignal.timeout(limit),
-            redirect: 'follow',
+            signal,
+            redirect: 'manual',
           })
+          if (followRedirects) {
+            let from = target
+            let verb = method
+            let payload = body
+            let crossed = false
+            for (let hop = 0; REDIRECTS.has(answer.status); hop++) {
+              const location = answer.headers.get('location')
+              if (!location) break
+              let next: URL
+              try {
+                next = new URL(location, from)
+              } catch {
+                break
+              }
+              if (next.protocol !== 'http:' && next.protocol !== 'https:') break
+              if (hop >= MAX_REDIRECTS) {
+                throw new RedirectRefused(
+                  `http: ${method} ${shown} was redirected more than ${MAX_REDIRECTS} times.`,
+                )
+              }
+              // 303 always, and 301/302 after a POST, continue as a GET without the body
+              if (
+                answer.status === 303 ||
+                (answer.status !== 307 && answer.status !== 308 && verb === 'POST')
+              ) {
+                verb = 'GET'
+                payload = undefined
+                for (const name of ['content-type', 'content-length', 'content-encoding'])
+                  sent.delete(name)
+              }
+              if (next.origin !== from.origin) crossed = true
+              if (crossed) {
+                // another origin gets nothing the caller meant for the first one: no credentials
+                // in headers, no trace, and never the body
+                if (payload !== undefined) {
+                  throw new RedirectRefused(
+                    `http: ${method} ${shown} was redirected to another origin (${next.origin}), and the body is not sent there. Call that address directly if it is the right one.`,
+                  )
+                }
+                for (const name of [...sent.keys()]) {
+                  if (!KEPT_ACROSS_ORIGINS.has(name.toLowerCase())) sent.delete(name)
+                }
+              } else if (payload instanceof ReadableStream) {
+                throw new RedirectRefused(
+                  `http: ${method} ${shown} was redirected, and a streamed body cannot be sent a second time. Call ${next.origin}${next.pathname} directly.`,
+                )
+              }
+              await answer.body?.cancel().catch(() => undefined)
+              from = next
+              answer = await fetcher(next, {
+                method: verb,
+                headers: sent,
+                ...(payload !== undefined && { body: payload }),
+                signal,
+                redirect: 'manual',
+              })
+            }
+            final = `${from.origin}${from.pathname}`
+          }
           bytes = new Uint8Array(await answer.arrayBuffer())
           span.setAttribute('http.response.status_code', answer.status)
           if (answer.status >= 400) span.recordError(new Error(`HTTP ${answer.status}`))
@@ -196,6 +295,7 @@ export async function send(
         },
       )
     } catch (cause) {
+      if (cause instanceof RedirectRefused) retryable = false
       const timedOut =
         cause instanceof Error && (cause.name === 'TimeoutError' || cause.name === 'AbortError')
       response = undefined
@@ -213,7 +313,7 @@ export async function send(
           status: answer.status,
           ok: answer.ok,
           headers: answer.headers,
-          url: shown,
+          url: final,
           bytes: () => bytes,
           text: () => new TextDecoder().decode(bytes),
           json: <T>() => JSON.parse(new TextDecoder().decode(bytes)) as T,
@@ -264,7 +364,11 @@ export interface HttpClient {
 function client(defaults: HttpClientOptions): HttpClient {
   const { baseUrl, ...rest } = defaults
   const call = (method: Method | 'HEAD', url: string, options: HttpOptions = {}) => {
-    const merged = merge(rest, options)
+    // a full address of another origin is not the service this client was made for: the client's
+    // own headers (its key, its token) stay home, the call's own headers go
+    const away =
+      baseUrl !== undefined && /^https?:\/\//i.test(url) && originOf(url) !== originOf(baseUrl)
+    const merged = away ? merge({ ...rest, headers: {} }, options) : merge(rest, options)
     const run = () => send(method, url, merged, baseUrl)
     const breaker = merged.breaker
     return breaker ? breaker.guard(run) : run()

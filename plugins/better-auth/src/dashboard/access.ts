@@ -57,13 +57,32 @@ export function isAdmin(context: AuthContext, user: Row): boolean {
 
 const READ_ONLY = new Set<keyof Permissions>(['sessions'])
 
+/** Asks the admin plugin's access control whether `user` holds `permissions`. */
+async function holds(
+  auth: BetterAuthInstance,
+  user: Row,
+  permissions: Record<string, string[]>,
+): Promise<boolean> {
+  const check = (auth.api as unknown as { userHasPermission: ApiCall }).userHasPermission
+  const answer = await check({
+    body: {
+      userId: String(user.id),
+      ...(typeof user.role === 'string' && user.role && { role: user.role }),
+      permissions,
+    },
+  })
+  return (answer as { success: boolean }).success
+}
+
+const NAMES = Object.keys(STATEMENTS) as (keyof Permissions)[]
+
 async function permissionsOf(
   auth: BetterAuthInstance,
   context: AuthContext,
   user: DashboardUser,
   readOnly: boolean,
 ): Promise<Permissions | null> {
-  const names = Object.keys(STATEMENTS) as (keyof Permissions)[]
+  const names = NAMES
   const can = {} as Permissions
   if (!pluginOf(context, 'admin')) {
     // these need columns and rules only the admin plugin has
@@ -71,22 +90,37 @@ async function permissionsOf(
     for (const name of names) can[name] = !missing.has(name)
     can.role = roleRules(context).exists
   } else {
-    const check = (auth.api as unknown as { userHasPermission: ApiCall }).userHasPermission
-    const allowed = async (permissions: Record<string, string[]>) => {
-      const answer = await check({
-        body: {
-          userId: user.id,
-          ...(typeof user.role === 'string' && user.role && { role: user.role }),
-          permissions,
-        },
-      })
-      return (answer as { success: boolean }).success
-    }
-    if (!(await allowed({ user: ['list'] }))) return null
-    for (const name of names) can[name] = await allowed(STATEMENTS[name])
+    if (!(await holds(auth, user, { user: ['list'] }))) return null
+    for (const name of names) can[name] = await holds(auth, user, STATEMENTS[name])
   }
   if (readOnly) for (const name of names) if (!READ_ONLY.has(name)) can[name] = false
   return can
+}
+
+/**
+ * The rank rule of every change to a user: an operator changes only users who hold no right the
+ * operator lacks. So someone who may edit names cannot weaken the account of someone who may set
+ * passwords or roles. It follows the admin plugin's access control; without that plugin everyone
+ * the dashboard lets in has the same rights. A change to one's own account is not a matter of rank.
+ */
+export async function requireRank(
+  auth: BetterAuthInstance,
+  context: AuthContext,
+  operator: Operator,
+  userId: string,
+): Promise<void> {
+  if (userId === operator.id || !pluginOf(context, 'admin')) return
+  const target = await context.internalAdapter.findUserById(userId)
+  // a user that does not exist: the route says so itself
+  if (!target) return
+  for (const name of NAMES) {
+    if (operator.can[name] || READ_ONLY.has(name)) continue
+    if (await holds(auth, target, STATEMENTS[name]))
+      throw new ForbiddenException(
+        'This user has rights your account does not have, so your account may not change them. Ask an administrator who has those rights.',
+        { code: 'NOT_PERMITTED' },
+      )
+  }
 }
 
 /** Who is asking, decided by their Better Auth session alone (never by an API key or a token). */

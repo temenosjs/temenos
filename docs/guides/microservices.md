@@ -90,6 +90,11 @@ that: each service's request deadline is no later than its caller's. When the en
 up, nobody down the chain keeps working or retrying for it; the call answers `504 SERVICE_TIMEOUT` at
 once. Calls made outside a request (a listener, a saga step, a job) have only their own timeout.
 
+The time left travels in the `x-timeout-ms` header, and a service takes it only from a call with a
+valid service token. The header means nothing on a request from anyone else: a visitor cannot
+shorten a request, and a gateway (`forwarder()`) and `apiProxy()` do not pass a visitor's own
+`x-timeout-ms` on.
+
 ### When there is no answer
 
 A call that gets no answer still returns a typed error with the standard error body, so one
@@ -122,8 +127,10 @@ secret. It names the caller, the service it is for and the user the caller acts 
 
 | Variable | Meaning |
 |---|---|
-| `SERVICE_SECRET` | One long random secret shared by every service of the system (at least 32 characters; `openssl rand -base64 32`) |
+| `SERVICE_SECRET` | One long random secret shared by every service of the system (at least 32 characters; `openssl rand -base64 32`). In production a service does not start without it, or with a short or plainly not random one |
 | `SERVICE_SECRET_PREVIOUS` | Secrets still accepted while you rotate, comma-separated. Set the new `SERVICE_SECRET` everywhere, then drop the old one |
+| `JOBS_UNSIGNED_TENANT_UNTIL` | Only while upgrading: until this time (ISO 8601, at most 31 days ahead) jobs stored with a tenant and no signature still run in it. See [jobs](jobs.md#the-tenant-of-a-job) |
+| `SAGAS_UNSIGNED_REPLIES_UNTIL` | Only while upgrading: until this time (ISO 8601, at most 31 days ahead) a message without a signature may still answer a saga step. See [sagas](#sagas) |
 | `SERVICE_NAME` | The app's name when `createApp({ service })` is not given |
 
 The service that gets the call checks the signature, the time (a token lives 60 seconds) and that
@@ -146,12 +153,12 @@ a token and none of them holds anything that could forge one.
 // services/members/src/app.ts: signs in users
 import { jwt, sign } from '@temenosjs/jwt'
 
-app.use(jwt({ privateKey: env.JWT_PRIVATE_KEY, issuer: 'members' }))
+app.use(jwt({ privateKey: env.JWT_PRIVATE_KEY, issuer: 'members', audience: 'library' }))
 // in the login route
-const token = await sign({ sub: member.id, role: member.role }, { privateKey: env.JWT_PRIVATE_KEY, issuer: 'members' })
+const token = await sign({ sub: member.id, role: member.role }, { privateKey: env.JWT_PRIVATE_KEY, issuer: 'members', audience: 'library' })
 
 // services/loans/src/app.ts: only verifies
-app.use(jwt({ jwks: `${env.MEMBERS_URL}/.well-known/jwks.json`, issuer: 'members' }))
+app.use(jwt({ jwks: `${env.MEMBERS_URL}/.well-known/jwks.json`, issuer: 'members', audience: 'library' }))
 ```
 
 Make the key with `openssl genpkey -algorithm ed25519` (EC P-256 and RSA work too); an env file
@@ -454,6 +461,18 @@ How the steps behave:
   `<request>.saga:<id>:<step name>` (for example `…saga:7f3c…:reserve-copy`), the command's
   handler keeps it, and so does the event it emits.
   When the event comes from other work, give `waitFor: { event, match: (data, input) => … }`.
+- **Who may answer a step.** With `SERVICE_SECRET` set, every message a service publishes is
+  signed (its id, topic, type, request id and payload), and a step is completed or failed only by
+  a signed message, or by an event emitted in the saga's own process. A message without a valid
+  signature is handled by your other listeners as before, but it does not move a saga (an error
+  is logged, `saga reply ignored`), and a saga request id it carries is not kept. So someone who
+  can write to the broker but does not hold the secret cannot finish or undo a saga. Without
+  `SERVICE_SECRET` nothing is signed and any message on the broker can answer a step.
+  **Upgrading:** a service still on a version that does not sign yet sends replies with no
+  signature, and sagas waiting on them would stay waiting. For the time of the upgrade set
+  `SAGAS_UNSIGNED_REPLIES_UNTIL` (ISO 8601, at most 31 days ahead, such as
+  `2027-01-31T00:00:00Z`) on the services that run sagas, or upgrade the services that answer
+  steps before the ones that run the sagas.
 - **One request id for the whole flow.** That request id starts with the id of the request that
   started the saga, so `tmn dev --all --grep <id of POST /loans>` shows every step, command and
   event of that borrow, in every service.
@@ -560,7 +579,7 @@ import { gateway } from '@temenosjs/gateway'
 import { jwt } from '@temenosjs/jwt'
 
 export const app = createApp({ service: { name: 'gateway' } })
-  .use(jwt({ jwks: `${env.MEMBERS_URL}/.well-known/jwks.json` }))
+  .use(jwt({ jwks: `${env.MEMBERS_URL}/.well-known/jwks.json`, issuer: 'members', audience: 'library' }))
   .use(
     gateway({
       routes: { '/catalog': 'catalog', '/loans': 'loans', '/members': 'members' },
@@ -752,8 +771,11 @@ docker compose -f infra/compose.yml --env-file infra/.env up --build
 
 `tmn gen infra` reads the workspace and each service: its database, its migrations, Redis, and
 the variables its env schema asks for. Each service gets a `<service>-migrate` job that runs its
-migrations before it starts, and a health check on `/ready`. Each service on Postgres or MySQL
-gets its own database on one server, and the broker gets its own too. Only the gateway gets a
+migrations before it starts, and a health check on `/ready`. Each service on Postgres, MySQL or
+MongoDB gets its own database and its own role on one server, with a password of its own
+(`CATALOG_DB_PASSWORD`), and reaches no other service's database; the broker gets its own too.
+Redis and NATS ask for a password (`REDIS_PASSWORD`, `NATS_PASSWORD`). A service image holds that
+service and the shared packages only. Only the gateway gets a
 port on the host when the system has one; the other services reach each other by name.
 Secrets stay in `infra/.env`, which compose reads; compose refuses to start while a required
 one is empty. Run it again after adding a service. A file you changed by hand is kept unless you
@@ -762,5 +784,6 @@ pass `--force`. See [the CLI guide](./cli.md#tmn-gen-infra).
 For Kubernetes, `tmn gen infra --target k8s` writes the same system as manifests: each service
 with its probes, autoscaler, disruption budget and migration Job, its own Secret (its database)
 and the shared one (`SERVICE_SECRET`, the broker), and an Ingress to the gateway only, and NetworkPolicies so that only the
-gateway is reachable from outside the system. `deploy.sh` runs every migration before it rolls
+gateway is reachable from outside the system and each service reaches only DNS, the other services, its own stores and
+public addresses. `deploy.sh` runs every migration before it rolls
 out. `--target helm` writes the same as a Helm chart. See [Deploy to Kubernetes](./kubernetes.md).

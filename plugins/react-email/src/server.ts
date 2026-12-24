@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto'
+import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { type FSWatcher, watch } from 'node:fs'
 import { page } from './page'
 import { listTemplates, PreviewError, renderTemplate, templateFiles } from './run'
@@ -16,6 +16,7 @@ export interface PreviewOptions {
 }
 
 export interface PreviewServer {
+  /** The full address, with the token: print it once, for the developer only. */
   readonly url: string
   readonly port: number
   stop(): void
@@ -44,16 +45,24 @@ const json = (status: number, body: unknown) =>
     },
   })
 
+const sameBytes = (a: string, b: string) => {
+  const x = Buffer.from(a)
+  const y = Buffer.from(b)
+  return x.length === y.length && timingSafeEqual(x, y)
+}
+
 const bare = (status: number) => new Response(null, { status, headers: BASE_HEADERS })
 
 /**
- * The mail preview: one page, a small JSON API and the rendered mails, on 127.0.0.1 only. Requests
- * with another `Host` are refused (DNS rebinding) and a render needs the page's own `Origin` and a
+ * The mail preview: one page, a small JSON API and the rendered mails, on 127.0.0.1 only, under a
+ * random token in the path (as the env editor): another user of the machine who finds the port gets
+ * 404 for everything. Requests with another `Host` are refused (DNS rebinding) and a render needs the page's own `Origin` and a
  * JSON body. A rendered mail is served in a sandboxed frame with no scripts, from its own path, so
  * the mail's styles and images load as they would in a mail client while it can run nothing.
  */
 export async function startPreview(options: PreviewOptions): Promise<PreviewServer> {
   let port = options.port
+  const token = randomBytes(32).toString('base64url')
   const rendered = new Map<string, string>()
   const clients = new Set<ReadableStreamDefaultController<Uint8Array>>()
   const encoder = new TextEncoder()
@@ -67,7 +76,9 @@ export async function startPreview(options: PreviewOptions): Promise<PreviewServ
   const handler = async (request: Request): Promise<Response> => {
     const host = request.headers.get('host') ?? ''
     if (host !== `${HOST}:${port}` && host !== `localhost:${port}`) return bare(403)
-    const { pathname } = new URL(request.url)
+    const [, first, ...rest] = new URL(request.url).pathname.split('/')
+    if (!first || !sameBytes(first, token)) return bare(404)
+    const pathname = `/${rest.join('/')}`
 
     if (pathname === '/' && request.method === 'GET') {
       const nonce = randomBytes(16).toString('base64')
@@ -110,7 +121,7 @@ export async function startPreview(options: PreviewOptions): Promise<PreviewServ
         rendered.set(id, answer.html)
         for (const old of [...rendered.keys()].slice(0, Math.max(0, rendered.size - KEEP)))
           rendered.delete(old)
-        return json(200, { ...answer, frame: `/frame/${id}` })
+        return json(200, { ...answer, frame: `/${token}/frame/${id}` })
       } catch (error) {
         if (error instanceof PreviewError) return json(500, { ok: false, message: error.message })
         throw error
@@ -189,7 +200,7 @@ export async function startPreview(options: PreviewOptions): Promise<PreviewServ
   }
   port = server.port as number
   return {
-    url: `http://${HOST}:${port}/`,
+    url: `http://${HOST}:${port}/${token}/`,
     port,
     stop: () => {
       clearTimeout(timer)

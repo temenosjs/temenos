@@ -1202,9 +1202,11 @@ export interface WebhookStore {
         now: Date;
         limit: number;
         exceptEndpoints: readonly string[];
+        exceptOwners?: readonly string[];
     }): Promise<{
         id: string;
         endpointId: string;
+        owner?: string;
     }[]>;
     // (undocumented)
     getDelivery(id: string): Promise<StoredDelivery | undefined>;

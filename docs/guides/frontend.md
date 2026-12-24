@@ -161,6 +161,8 @@ Next.js and React Router do not tell a route the address of the connection, so a
 
 `TRUST_PROXY` on the API believes the `X-Forwarded-For` header, so use it when only your site or a proxy can reach the API. If a load balancer also stands between the site and the API, count it: `TRUST_PROXY=2`. See [Rate limiting](/guides/rate-limiting#trustproxy).
 
+`TRUST_PROXY` on the site also believes the `X-Forwarded-Host` that arrives, because a proxy that changes `Host` puts the public name there. Make sure the proxy in front of the site writes that header itself, or removes the visitor's: some load balancers write only `X-Forwarded-For`, `-Proto` and `-Port` and pass a visitor's own `X-Forwarded-Host` through. The API does not believe the header on a request a browser marks as cross-site, so a page of another site gains nothing from it, but a client that is not a browser can then name any host.
+
 In CI, fail the build when a route changed and the site's types did not:
 
 ```bash
@@ -178,7 +180,8 @@ tmn client --out api.gen.ts
 ## What does not go through `/api`
 
 - **WebSockets.** A page route answers requests, it cannot hold a socket. Give [`connectSocket()`](/guides/websockets#the-browser) the API's own address, and list the site in the API's CORS origins.
-- **`/health`, `/ready` and `/metrics`** answer `404` there: they are for your platform, not for visitors.
+- **`/health`, `/ready`, `/metrics` and `/heap`** answer `404` there: they are for your platform, not for visitors. So do `/docs` (open the API reference on the API's own address) and `/internal/*` (routes your services call each other on).
+- **Private answers are not cached.** An answer to a request that carried a cookie or `Authorization` gets `Cache-Control: no-store` unless the API set a `Cache-Control` of its own, so a CDN rule on `/api/*` cannot hand one member's data to the next visitor.
 
 Server-Sent Events, uploads, downloads and redirects do work.
 

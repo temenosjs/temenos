@@ -58,7 +58,8 @@ export interface AiGenerateOptions<S extends TSchema | undefined = undefined> {
   effort?: AiEffort
   /**
    * The answer must be JSON in this shape. The provider's structured output is used, and the
-   * answer is checked again here like any client input; `output` is typed from it.
+   * answer is checked again here like any client input: properties the schema does not declare
+   * are dropped, the rest is checked. `output` is typed from it.
    */
   schema?: S
   /** Gives up after this long with `AiError('timeout')`. Default `'2m'`. */
@@ -72,7 +73,10 @@ export interface AiResult<T = string> extends AiResponse {
   output: T
 }
 
-/** What `ai.stream()` takes: the same as `generate`, without a schema. */
+/**
+ * What `ai.stream()` takes: the same as `generate`, without a schema. An answer that grows far
+ * past what `maxTokens` allows (64 characters per token, at least a million) is stopped with an `AiError`.
+ */
 export type AiStreamOptions = Omit<AiGenerateOptions, 'schema'>
 
 /**
@@ -86,6 +90,12 @@ export interface AiStream extends AsyncIterable<string> {
 
 const DEFAULT_MAX_TOKENS = 4096
 const DEFAULT_TIMEOUT: Duration = '2m'
+/**
+ * The most text `ai.stream()` passes on: this many characters per token of `maxTokens` (a token is
+ * a few characters; this leaves room for the longest), and never less than the floor.
+ */
+const STREAM_PER_TOKEN = 64
+const STREAM_FLOOR = 1_000_000
 const KEYWORDS = new Set([
   'type',
   'properties',
@@ -195,7 +205,13 @@ function buildRequest(
   method: string,
   provider: AiProvider,
   options: AiGenerateOptions<TSchema | undefined>,
-): { request: AiRequest; done: () => void; timedOut: () => boolean } {
+): {
+  request: AiRequest
+  done: () => void
+  timedOut: () => boolean
+  /** Ends the provider's call. */
+  stop: (reason: Error) => void
+} {
   const bad = (what: string): never => {
     throw new TemenosConfigError(`ai.${method}(): ${what}.`)
   }
@@ -222,6 +238,7 @@ function buildRequest(
   }
   const ms = toMilliseconds(options.timeout ?? DEFAULT_TIMEOUT, `ai.${method}() timeout`)
   const timeout = new AbortController()
+  let stopped = false
   const timer = setTimeout(() => timeout.abort(new Error(`timed out after ${ms} ms`)), ms)
   timer.unref?.()
   const signal = options.signal ? AbortSignal.any([timeout.signal, options.signal]) : timeout.signal
@@ -237,7 +254,11 @@ function buildRequest(
   return {
     request,
     done: () => clearTimeout(timer),
-    timedOut: () => timeout.signal.aborted,
+    timedOut: () => timeout.signal.aborted && !stopped,
+    stop: (reason) => {
+      stopped = true
+      timeout.abort(reason)
+    },
   }
 }
 
@@ -261,10 +282,14 @@ function checkStop(stop: AiStop, structured: boolean, model: string): void {
 function parseOutput(schema: TSchema, text: string, model: string): unknown {
   let value: unknown
   try {
-    value = JSON.parse(text)
+    // a key named `__proto__` is never part of an answer
+    value = JSON.parse(text, (key, item) => (key === '__proto__' ? undefined : item))
   } catch (cause) {
     throw new AiError('invalid_output', `${model} did not answer with JSON.`, { cause })
   }
+  // like a request body: what the schema does not declare is dropped, so nothing the model (or
+  // text slipped into the prompt) added on its own reaches the caller
+  value = Value.Clean(schema, value)
   if (!Value.Check(schema, value)) {
     const why = [...Value.Errors(schema, value)]
       .slice(0, 3)
@@ -324,7 +349,10 @@ function stream(options: AiStreamOptions): AiStream {
     )
   }
   const provider = providerOf('stream')
-  const { request, done, timedOut } = buildRequest('stream', provider, options)
+  const { request, done, timedOut, stop } = buildRequest('stream', provider, options)
+  // far more text than the tokens asked for can be: a provider (or something between) that does
+  // not stop. The call is ended instead of filling the memory or the client's connection.
+  const most = Math.max(STREAM_FLOOR, request.maxTokens * STREAM_PER_TOKEN)
   let settle!: { resolve(r: AiResponse): void; reject(e: unknown): void }
   const response = new Promise<AiResponse>((resolve, reject) => {
     settle = { resolve, reject }
@@ -337,8 +365,18 @@ function stream(options: AiStreamOptions): AiStream {
     let final: AiResponse | undefined
     try {
       if (provider.stream) {
+        let size = 0
         for await (const event of provider.stream(request)) {
           if (event.type === 'text') {
+            size += event.text.length
+            if (size > most) {
+              const error = new AiError(
+                'failed',
+                `${request.model} sent more than ${most} characters for maxTokens ${request.maxTokens}; the call was stopped.`,
+              )
+              stop(error)
+              throw error
+            }
             if (event.text) yield event.text
           } else final = event.response
         }
