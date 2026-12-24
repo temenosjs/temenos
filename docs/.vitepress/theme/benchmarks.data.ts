@@ -1,17 +1,11 @@
 import { type AllResults, median, savedResults } from '../../../tools/benchmarks/report'
 
-const VARIANTS = [
-  { name: 'temenos', title: 'Temenos JS' },
-  { name: 'elysia', title: 'Plain Elysia' },
-  { name: 'bun', title: 'Plain Bun' },
-]
-
 /** Every route of a suite with the medians the guide "Benchmarks" shows. */
-function routes({ scenarios, rounds }: AllResults['basics']) {
+function routes({ scenarios, variants, rounds }: AllResults['basics']) {
   return scenarios.map((s) => ({
     name: s.name,
     title: s.title,
-    results: VARIANTS.map((v) => {
+    results: variants.map((v) => {
       const measured = rounds[s.name]?.[v.name] ?? []
       return {
         ...v,
@@ -43,7 +37,7 @@ export default {
     const results = await savedResults()
     const { machine, versions } = results.production
     return {
-      version: (versions['Temenos JS'] ?? '').split(' ')[0],
+      version: (versions['Temenos JS'] ?? '').replace(/ \(.*\)$/, ''),
       // "Intel(R) Xeon(R) Processor @ 2.10GHz" says more than a home page needs
       processor: machine.cpu.replace(/^.*@ ([\d.]+)GHz$/, (_, ghz) => `${Number(ghz)} GHz`),
       production: routes(results.production),

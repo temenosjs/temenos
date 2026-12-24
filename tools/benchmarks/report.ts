@@ -24,43 +24,54 @@ export interface AllResults {
   production: Results
 }
 
+/** The variants from the fastest to the slowest on the suite's first route. */
+export function ranked({ scenarios, variants, rounds }: Results): Results['variants'] {
+  const speed = (name: string) =>
+    median((rounds[scenarios[0]?.name ?? '']?.[name] ?? []).map((r) => r.rps))
+  return [...variants].sort((a, b) => speed(b.name) - speed(a.name))
+}
+
 function comparison(
   results: Results,
-): Record<'throughput' | 'cpu' | 'latency' | 'process', string> {
-  const { scenarios, variants } = results
-  const head = ['', ...variants.map((v) => v.title)]
+): Record<'throughput' | 'range' | 'cpu' | 'latency' | 'process', string> {
+  const { scenarios } = results
+  const variants = ranked(results)
+  const label = (v: Results['variants'][number]) => `${v.title} (${v.runtime})`
   const grid = (cell: (rounds: Round[]) => string) =>
     table(
-      head,
-      scenarios.map((s) => [
-        s.title,
-        ...variants.map((v) => cell(results.rounds[s.name]?.[v.name] ?? [])),
+      ['', ...scenarios.map((s) => s.title)],
+      variants.map((v) => [
+        label(v),
+        ...scenarios.map((s) => cell(results.rounds[s.name]?.[v.name] ?? [])),
       ]),
     )
-  const perProcess = (values: Record<string, number[]>, unit: string) =>
-    variants.map((v) => `${count(median(values[v.name] ?? []))} ${unit}`)
+  const rps = (rounds: Round[]) => rounds.map((r) => r.rps)
   return {
-    throughput: grid((rounds) => {
-      const rps = rounds.map((r) => r.rps)
-      return `**${count(median(rps))}**<br>${count(Math.min(...rps))} to ${count(Math.max(...rps))}`
-    }),
+    throughput: grid((rounds) => count(median(rps(rounds)))),
+    range: grid(
+      (rounds) => `${count(Math.min(...rps(rounds)))} to ${count(Math.max(...rps(rounds)))}`,
+    ),
     cpu: grid((rounds) => `${median(rounds.map((r) => r.cpuUs)).toFixed(1)} µs`),
     latency: grid(
       (rounds) =>
-        `${median(rounds.map((r) => r.p50Ms)).toFixed(2)} / ${median(rounds.map((r) => r.p99Ms)).toFixed(2)} ms`,
+        `${median(rounds.map((r) => r.p50Ms)).toFixed(1)} / ${median(rounds.map((r) => r.p99Ms)).toFixed(1)} ms`,
     ),
-    process: table(head, [
-      ['Start to first answer', ...perProcess(results.startMs, 'ms')],
-      ['Memory after the load', ...perProcess(results.memoryMb, 'MB')],
-    ]),
+    process: table(
+      ['', 'Start to first answer', 'Memory after the load'],
+      variants.map((v) => [
+        label(v),
+        `${count(median(results.startMs[v.name] ?? []))} ms`,
+        `${count(median(results.memoryMb[v.name] ?? []))} MB`,
+      ]),
+    ),
   }
 }
 
-/** The parts measured on one route, each with what it adds to the one before it. */
-function steps(results: Results, scenario: string): string {
+/** The parts of createApp(), each with what it adds to the one before it. */
+function steps(results: Results): string {
   let before: number | undefined
   const rows = results.variants.flatMap((v) => {
-    const rounds = results.rounds[scenario]?.[v.name]
+    const rounds = results.rounds.hello?.[v.name]
     if (!rounds) return []
     const cpu = median(rounds.map((r) => r.cpuUs))
     const added = before === undefined ? '' : `${(cpu - before).toFixed(1)} µs`
@@ -87,13 +98,14 @@ export function blocks({ basics, parts, production }: AllResults): Record<string
   const small = comparison(basics)
   return {
     'production-throughput': real.throughput,
+    'production-range': real.range,
     'production-cpu': real.cpu,
     'production-latency': real.latency,
     'production-process': real.process,
     'basics-throughput': small.throughput,
+    'basics-range': small.range,
     'basics-cpu': small.cpu,
-    parts: steps(parts, 'hello'),
-    'parts-query': steps(parts, 'book'),
+    parts: steps(parts),
     machine: machine(production),
   }
 }

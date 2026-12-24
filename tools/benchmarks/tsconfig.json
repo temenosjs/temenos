@@ -15,5 +15,7 @@
       "@temenosjs/redis": ["../../plugins/redis/src/index.ts"]
     }
   },
-  "include": ["**/*.ts"]
+  "include": ["**/*.ts"],
+  // its own project, with Node's types and decorators
+  "exclude": ["frameworks"]
 }

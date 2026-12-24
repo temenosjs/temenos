@@ -43,5 +43,5 @@ docker compose up -d   # Postgres + Redis for e2e fixtures
 - Verify third-party APIs against installed types or current docs, never memory.
 - Keep packages/temenos/ai/ (the user-facing AI kit) in sync with any API change.
 - Never use a booking app, driving school, students, instructors, slots or lessons in any example, test fixture, doc or skill; use books, members, loans, fines.
-- Never mention or compare with other frameworks anywhere.
+- Never mention or compare with other frameworks, except in the public benchmarks (`docs/guides/benchmarks.md`, `tools/benchmarks`; ADR-202).
 - In docs, READMEs, TSDoc and messages the framework is called "Temenos JS" (ADR-193). Names in code stay: `temenos`, `@temenosjs/*`, `tmn`, `TemenosConfigError`.

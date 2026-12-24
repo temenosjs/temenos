@@ -153,12 +153,15 @@ describe('the real docs', () => {
     expect(a.full).toContain(`Temenos JS ${pkg.version}`)
   })
 
-  it('keeps to the rules for examples: no forbidden domain, no other frameworks', async () => {
+  it('keeps to the rules for examples: no forbidden domain, other frameworks only in the benchmarks', async () => {
     const { full } = await buildLlms(DOCS, pkg.version)
     expect(full).not.toMatch(
       /booking|driving school|\bstudents?\b|instructor|\blessons?\b|\bslots?\b/i,
     )
-    expect(full).not.toMatch(
+    // the one page that compares, by the owner's choice (ADR-202)
+    const others = full.replace(/^# Benchmarks\n[\s\S]*?(?=^# )/m, '')
+    expect(others).not.toBe(full)
+    expect(others).not.toMatch(
       /nestjs|nest\.js|expressjs|express\.js|fastify|\bhono\b|laravel|ruby on rails|django|spring boot/i,
     )
   })

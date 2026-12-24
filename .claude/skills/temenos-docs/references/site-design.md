@@ -137,10 +137,10 @@ the accent. Round caps and joins on a 48 grid. Files: `docs/public/logo.svg` (li
   your rule) show where it stops, over the real request and response. The answers are replayed by
   `docs/snippets/tutorial/home.test.ts`; never write one by hand.
 - **Benchmark charts** (`BenchmarkBars.vue` on home and in the guide, `BenchmarkParts.vue` in the
-  guide): every route of a suite, Temenos JS in the accent and the others in grey, each bar with its
-  name and number; the parts of `createApp()` as steps. All numbers, also those in the home text, come
+  guide): one route of a suite at a time, every variant from best to worst with its runtime,
+  Temenos JS in the accent and the others in the same grey, each bar with its number; the parts of `createApp()` as steps. All numbers, also those in the home text, come
   from `tools/benchmarks/results`. The tables stay in the guide, folded under each chart. Home says
-  where Temenos JS is slower; keep that.
+  where Temenos JS is slower; keep that, and never leave a faster variant out.
 
 ## Behavior
 

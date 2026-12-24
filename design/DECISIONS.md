@@ -3827,7 +3827,7 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
 - **Not covered:** a Kysely app that does not pass `{ pool }`, a Prisma client that sent queries before the plugin was made, change streams, cursors after their first batch.
 
 ## ADR-194: Public benchmarks against plain Bun and plain Elysia (2026-12-23)
-- Status: accepted. Asked by Akhil on 2026-12-23 ("can we add bench marks to temenos"); the owner chose "only plain Bun and Elysia" over adding other frameworks, so the rule in AGENTS.md stays.
+- Status: accepted. Asked by Akhil on 2026-12-23 ("can we add bench marks to temenos"); the owner chose "only plain Bun and Elysia" over adding other frameworks, so the rule in AGENTS.md stays. That choice was changed the same day by ADR-202.
 - **Context:** the numbers in `design/BENCHMARKS.md` are per layer, for the people who build Temenos. The FAQ quoted 5 µs per request from there, measured on 2026-12-10 with a silent logger and before the rate limit, the security headers and other defaults existed. Nobody outside could rerun it with one command.
 - **Decisions:**
   1. `tools/benchmarks`: the same routes on `Bun.serve`, Elysia and Temenos, with the same Drizzle queries, loaded with `wrk`. `bun run bench` is a quick look; `--write` does five rounds and rewrites `docs/guides/benchmarks.md` from `results/`. A test fails when page and results differ.
@@ -3943,7 +3943,6 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
   4. **Copies from before this release are handed to as well;** they need to know nothing about it. A global `tmn` of 1.15 or older keeps its own version until it is updated once.
 - **Trust:** this runs code from the project's `node_modules`, as `bunx temenos` and every command that loads the app already do.
 - **Rejected:** a warning when the versions differ (one more thing to fix by hand); a child process (signals and prompts to forward); a switch to turn it off (nobody needs it yet; the file can be run by its path).
-
 ## ADR-201: Second security audit: what was closed and the choices made (2026-12-23)
 - Status: accepted under the owner's standing word ("do what is best for temenos", "do a rigorous security audit ... and fix if still issues are present"). The new options below are additions to the public API and are the owner's to confirm before a release.
 - **Context:** after ADR-197 to ADR-200 a second audit ran nine testers over routing, auth, tenants and data, services and jobs, realtime and outgoing calls, telemetry and overload, the `tmn` tool and the generated files (really built and run in Docker and on a cluster). Every finding was reproduced before it was fixed and has a regression test in an `audit2-*.test.ts` file.
@@ -3967,3 +3966,19 @@ Owner chose: signed-cookie session (stateless), the app's `onLogin(profile)` mak
 - **Round two** (three testers against the fixes; all held): text is cut at 16,384 characters before it is cleaned for the log (the patterns cost more than the length on hostile text); a client made with `http.create({ baseUrl })` refuses a path that leaves the base, and a full address of another origin goes without the client's own headers; `transaction()` is skipped for a client that hung up only when the request stood in the queue for a connection (a request served at once may have done outside work the transaction records); a stream that is still opening hears `realtime.disconnect()`; an example value or an unfilled `${...}` is refused as `SERVICE_SECRET`; `TMN_TRUST_DIR` written in a `.env` file of the folder does not count; more secret file names in the image ignore list.
 - **Left open, with the reason:** a periodic re-check of open sockets (the expiry and `disconnect` cover the cases found); queries outside `transaction()` in a schema-per-tenant app (the plugin cannot scope a pooled connection; an error is logged when names collide); replay of an old, genuinely signed saga reply by someone who can write to the broker; errors inside a `Response` body stream still reach stderr; the ORM plugins other than Drizzle have no tenant handling (documented); the release workflow's publish job split (the owner's repository settings).
 - **Not live-tested:** NetworkPolicies on a cluster after the change (unit tests only), the Helm chart (no `helm` here), MongoDB and RabbitMQ variants of the production Compose.
+
+## ADR-202: The public benchmarks compare with other frameworks (2026-12-23)
+- Status: accepted. Asked by the owner on 2026-12-23 ("also compare with nest js express js and any other js frameowkrs"). Changes the scope of ADR-194 and the rule against naming other frameworks, for the benchmarks only.
+- **Context:** people who choose a framework ask how it does against the one they know. A comparison is only worth having if the authors of the others would call it fair.
+- **Decisions:**
+  1. **Express, Fastify, Hono, Koa and NestJS**, the widely used ones for an HTTP API, next to plain Bun and plain Elysia. NestJS runs on both of its adapters, Hono on both runtimes. AdonisJS is out: its ORM would change the queries.
+  2. **Each on the runtime most people use it with**, named beside every result, and the newest stable version of each. The page says that a difference is framework, runtime and packages together.
+  3. **The packages people use with it** for login, limits, headers, logs and metrics, not code of ours. Settings that make one faster without doing less are on (Postgres.js instead of `pg`, Redis commands and log lines sent together, no `ETag`, Fastify's token cache).
+  4. **Eight seconds of load before the first measurement** of a process. With two, Node was measured before it had compiled its code and came out at about half its speed.
+  5. **A route with a new login on every request**, because the variants that remember a verified token would otherwise win on that alone.
+  6. **Results sorted from best to worst, all in one grey but ours.** The text names what is faster than Temenos JS.
+  7. `tools/benchmarks/frameworks` is not a workspace: its packages stay out of the repository's lockfile, audit and version checks.
+  8. **A login key is given as a key, not as text,** in every variant. As text, `jsonwebtoken` first tries to read a public key from it on each request, which made Express, Koa and NestJS look up to 1.6 times slower than they are.
+- **Known limits of this run:** the machine stopped in round 4 of the `parts` suite, so that table is from three rounds. Its second table (the parts on a route with a query) was too noisy to show and is gone.
+- **The rule stays elsewhere:** guides, READMEs, TSDoc, the AI kit and code name no other framework. The test on `llms-full.txt` leaves out the Benchmarks page only.
+- **Not covered:** more than one core, a database across a network, other runtimes for Express and NestJS (both can run on Bun).
