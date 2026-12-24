@@ -35,7 +35,7 @@ export const DueSoon = mailTemplate('due-soon', {
 Start the app with `tmn dev`. It prints a second address:
 
 ```text
-[react-email] mail preview: http://127.0.0.1:4410/
+[react-email] mail preview: http://127.0.0.1:4410/3fJx…/
 ```
 
 Open it and choose the template. You see it as on a computer, on a phone, as plain text and as HTML, with its subject. Save the file and the page follows.

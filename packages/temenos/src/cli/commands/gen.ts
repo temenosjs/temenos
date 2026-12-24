@@ -100,6 +100,11 @@ const modulePaths = (srcDir: string, name: string): ModulePaths => {
 
 function existingModule(ctx: CommandContext): { name: string; paths: ModulePaths } {
   const name = need(ctx, 'module')
+  // a module is a folder of src/modules, named like one: never a path
+  if (!KEBAB.test(name))
+    throw usage(
+      `--module is the name of a module in src/modules (lower-case words joined by '-', for example loans), not '${name}'.`,
+    )
   const paths = modulePaths(ctx.project().srcDir, name)
   for (const file of [paths.schema, paths.service, paths.routes])
     if (!existsSync(file))

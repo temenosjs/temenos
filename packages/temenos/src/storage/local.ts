@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve, sep } from 'node:path'
-import { TemenosConfigError } from '../errors/config-error'
+import { BadRequestException } from '../errors'
 import type { StorageProvider } from '../plugins/contracts'
 
 /** Where the local provider's files are served from. */
@@ -9,7 +9,7 @@ export const STORAGE_ROUTE = '/_storage'
 
 const KEY = /^[a-z0-9][a-z0-9_-]*(\/[a-z0-9][a-z0-9_.-]*|\.[a-z0-9]+)*$/i
 
-/** Throws unless `key` is a safe relative path: no `..`, no leading `/`, no odd characters. */
+/** Throws a 400 unless `key` is a safe relative path: no `..`, no leading `/`, no odd characters. */
 export function assertKey(key: string): void {
   if (
     !key ||
@@ -17,9 +17,15 @@ export function assertKey(key: string): void {
     !KEY.test(key) ||
     key.split('/').some((p) => p === '..' || p === '.')
   ) {
-    throw new TemenosConfigError(`'${key}' is not a valid storage key.`)
+    throw invalidKey()
   }
 }
+
+const invalidKey = () =>
+  new BadRequestException(
+    "This is not a valid storage key: the local provider accepts letters, digits, '-', '_' and '.' in parts joined by '/'",
+    { code: 'INVALID_STORAGE_KEY' },
+  )
 
 interface Meta {
   contentType: string
@@ -40,8 +46,7 @@ export class LocalStorage implements StorageProvider {
     assertKey(key)
     const base = join(this.dir, area)
     const path = resolve(base, area === 'meta' ? `${key}.json` : key)
-    if (!path.startsWith(base + sep))
-      throw new TemenosConfigError(`'${key}' is not a valid storage key.`)
+    if (!path.startsWith(base + sep)) throw invalidKey()
     return path
   }
 

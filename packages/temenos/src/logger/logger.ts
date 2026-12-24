@@ -161,6 +161,9 @@ function bufferedStdout(line: string, level: LogLevel): void {
   }
 }
 
+/** What a line keeps when its fields could not be read. */
+const KEPT = new Set(['level', 'time', 'msg', 'requestId', 'traceId', 'spanId'])
+
 /** Fields that name a part of the app, narrowest first. */
 const PARTS = ['job', 'plugin', 'module'] as const
 
@@ -194,7 +197,7 @@ export function createLogger(
     const record: LogRecord & Record<string, unknown> = {
       level,
       time: new Date().toISOString(),
-      msg: scrubSecrets(message),
+      msg: scrubSecrets(typeof message === 'string' ? message : String(message)),
     }
     if (context) {
       const { user, tenantId } = context
@@ -204,9 +207,21 @@ export function createLogger(
       const trace = activeTrace()
       if (trace) Object.assign(record, trace)
     }
-    if (hasBindings) Object.assign(record, redact(bindings, rules))
-    if (fields) Object.assign(record, redact(fields, rules))
-    write(settings.format === 'pretty' ? formatPretty(record) : JSON.stringify(record), level)
+    // a field that cannot be read or written as JSON never fails the code that logs: the line is
+    // written without its fields
+    let line: string
+    try {
+      if (hasBindings) Object.assign(record, redact(bindings, rules))
+      if (fields) Object.assign(record, redact(fields, rules))
+      line = settings.format === 'pretty' ? formatPretty(record) : JSON.stringify(record)
+    } catch {
+      for (const key of Object.keys(record)) {
+        if (!KEPT.has(key)) delete record[key]
+      }
+      record.fields = '[Unreadable]'
+      line = JSON.stringify(record)
+    }
+    write(line, level)
     const sinks = settings.sinks
     if (sinks?.length) {
       for (const sink of sinks) {

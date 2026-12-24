@@ -47,11 +47,16 @@ const wrap = (span: Span): TraceSpan => ({
 export function tracingProvider(
   tracer: Tracer,
   storage: AsyncLocalStorage<Context>,
+  /** Continue the trace of any caller, not only of the system's own services. */
+  trustIncomingTrace = false,
 ): TracingProvider {
   const current = () => storage.getStore() ?? ROOT_CONTEXT
   return {
     startRequest(name, o) {
-      const parent = propagator.extract(ROOT_CONTEXT, o.headers, readHeaders)
+      // core gives `headers` only for a call from another service of the system; what anyone else
+      // sent is in `unverifiedHeaders`, and is read only when the app said its callers are trusted
+      const headers = trustIncomingTrace ? (o.unverifiedHeaders ?? o.headers) : o.headers
+      const parent = propagator.extract(ROOT_CONTEXT, headers, readHeaders)
       const span = tracer.startSpan(
         name,
         { kind: KINDS[o.kind ?? 'server'], ...(o.attributes && { attributes: o.attributes }) },

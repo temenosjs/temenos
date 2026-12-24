@@ -704,6 +704,9 @@ const OPS_TOKENS: Record<string, string | undefined> = {
   heap: 'HEAP_TOKEN',
 }
 
+/** The shortest token any operations route takes, from an option or from the environment. */
+const OPS_TOKEN_LENGTH = 8
+
 /** Long enough that guessing is hopeless without a limit on tries. */
 const HEAP_TOKEN_LENGTH = 32
 
@@ -725,11 +728,20 @@ function resolveOps(options: OperationsOptions | undefined): AppConfig['ops'] {
         `createApp({ ops: { ${name}: { path: '${String(path)}' } } }): the path must start with '/' and must not end with '/'. For example '/${name}'.`,
       )
     }
-    const token =
-      own.token ?? (OPS_TOKENS[name] ? process.env[OPS_TOKENS[name]] || undefined : undefined)
-    if (own.token !== undefined && (typeof own.token !== 'string' || own.token.length < 8)) {
+    const variable = OPS_TOKENS[name]
+    const token = own.token ?? (variable ? process.env[variable] || undefined : undefined)
+    if (
+      own.token !== undefined &&
+      (typeof own.token !== 'string' || own.token.length < OPS_TOKEN_LENGTH)
+    ) {
       throw new TemenosConfigError(
-        `createApp({ ops: { ${name}: { token } } }): the token must be a string of at least 8 characters (use a long random one from the environment).`,
+        `createApp({ ops: { ${name}: { token } } }): the token must be a string of at least ${OPS_TOKEN_LENGTH} characters (use a long random one from the environment).`,
+      )
+    }
+    // the same floor for a token from the environment: a short one there is as easy to guess
+    if (own.token === undefined && token !== undefined && token.length < OPS_TOKEN_LENGTH) {
+      throw new TemenosConfigError(
+        `${variable} must be at least ${OPS_TOKEN_LENGTH} characters: it is all that protects ${path}. Generate one with: openssl rand -hex 32`,
       )
     }
     return { path, token }

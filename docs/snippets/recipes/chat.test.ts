@@ -42,3 +42,14 @@ it('a message reaches everyone in the room; a bad one gets an error frame', asyn
   ravi.ws.close()
 })
 // #endregion test
+
+it('someone who is not in the club is not let into its room', async () => {
+  const mei = await join('mei')
+  let closed: number | undefined
+  mei.ws.onclose = (e) => {
+    closed = e.code
+  }
+  await until(() => closed !== undefined)
+  expect(closed).toBe(1008)
+  expect(mei.heard.filter((f) => f.event)).toEqual([])
+})

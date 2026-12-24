@@ -4,6 +4,7 @@ import { activeTransaction, rawClient } from '../database/database'
 import { transaction } from '../database/transaction'
 import { TemenosConfigError } from '../errors/config-error'
 import { addListener } from '../events'
+import { untrustedMessageOf } from '../events/broker'
 import { eventsOf } from '../events/engine'
 import type { EventDefinition } from '../events/index'
 import {
@@ -897,6 +898,16 @@ async function received(
   failedOn: boolean,
   payload: unknown,
 ): Promise<void> {
+  // A step is answered only by an event of this process or by a message a service of the system
+  // signed: anyone who can write to the broker could otherwise complete or fail any step.
+  const unsigned = untrustedMessageOf(getContext())
+  if (unsigned) {
+    registry.logger.error(
+      'saga reply ignored: the message is not signed by this system (SERVICE_SECRET)',
+      { saga: definition.name, step: step.name, topic: unsigned.topic, id: unsigned.id },
+    )
+    return
+  }
   const { store, durable } = storeOf(registry)
   const requestId = getContext()?.requestId ?? ''
   const correlated = SAGA_REQUEST.exec(requestId)

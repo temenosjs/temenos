@@ -21,6 +21,7 @@ import {
   openSocket,
   type RealtimeSocket,
   runInSocket,
+  TOO_MANY_SOCKETS,
 } from '../realtime'
 
 /** The `messageLimit` option of a WebSocket route: how many messages one socket may send. */
@@ -512,6 +513,13 @@ function socketOptions(options: Record<string, unknown>): Record<string, unknown
         presence: presence === true,
         lastEventId,
         closed: false,
+        request: ws.data.request,
+        // the login ended, or realtime.disconnect(): the client connects again with a fresh login
+        end: (reason) => {
+          try {
+            ws.close(POLICY, reason)
+          } catch {}
+        },
         send: (frame) => sendFrame(socket, frame),
         // the replay may have left messages out: the client reloads (connectSocket's onResync)
         onGap: () => {
@@ -556,7 +564,14 @@ function socketOptions(options: Record<string, unknown>): Record<string, unknown
         ws,
         who,
         async () => {
-          await openSocket(link)
+          try {
+            await openSocket(link)
+          } catch (error) {
+            if (!(error instanceof HttpException) || error.code !== TOO_MANY_SOCKETS) throw error
+            sendJson(ws, errorFrame(who, error))
+            ws.close(POLICY, 'too many connections')
+            return undefined
+          }
           if (socket.closed) return undefined
           const result = await open?.(ws)
           // the catch-up is for what the socket listens to as it opens; a room joined later

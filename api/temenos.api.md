@@ -284,6 +284,7 @@ export interface AuthProvider {
 
 // @public
 export interface AuthSession {
+    readonly expiresAt?: Date | number | null;
     readonly session?: unknown;
     readonly tenant?: string | null;
     // (undocumented)
@@ -2894,6 +2895,10 @@ export const realtime: {
     online(room: string | number, options?: {
         tenantId?: string;
     }): Promise<string[]>;
+    disconnect(who: {
+        userId: string | number;
+        tenantId?: string;
+    }): Promise<void>;
     stream<const Schema extends TSchema>(channel: ChannelDefinition<Schema>, request: Request, options?: StreamOptions): Promise<Response>;
 };
 
@@ -3983,6 +3988,7 @@ export interface TracingProvider {
     span<T>(name: string, options: SpanOptions, fn: (span: TraceSpan) => T | Promise<T>): Promise<T>;
     startRequest(name: string, options: SpanOptions & {
         headers: Headers;
+        unverifiedHeaders?: Headers;
     }): TraceSpan;
 }
 
@@ -4028,9 +4034,9 @@ export function withTenant<T>(tenantId: string, fn: () => T): T;
 
 // Warnings were encountered during analysis:
 //
-// dist/ai/index.d.ts:102:5 - (ae-forgotten-export) The symbol "stream" needs to be exported by the entry point index.d.ts
+// dist/ai/index.d.ts:106:5 - (ae-forgotten-export) The symbol "stream" needs to be exported by the entry point index.d.ts
 // dist/notifications/plugin.d.ts:83:9 - (ae-forgotten-export) The symbol "RoleOf" needs to be exported by the entry point index.d.ts
-// dist/schemas/t.d.ts:22:5 - (ae-forgotten-export) The symbol "CommaList" needs to be exported by the entry point index.d.ts
+// dist/schemas/t.d.ts:23:5 - (ae-forgotten-export) The symbol "CommaList" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

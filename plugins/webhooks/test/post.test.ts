@@ -113,7 +113,7 @@ describe('post', () => {
       allowInternal: false,
       resolve: async () => [{ address: '127.0.0.1', family: 4 }],
     })
-    expect(result.error).toContain('not a public internet address')
+    expect(result.error).toContain('does not resolve to a public internet address')
     expect(requests.length).toBe(before)
   })
 })

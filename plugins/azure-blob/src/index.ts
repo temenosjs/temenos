@@ -1,4 +1,5 @@
 import { definePlugin, Storage, t } from 'temenos'
+import { keyProblem } from './key'
 import { type Account, API_VERSION, encodePath, sasUrl, sharedKey } from './sign'
 
 /** Thrown when Azure Blob Storage refuses a request. `retryable` is true for 408, 429 and 5xx. */
@@ -64,7 +65,21 @@ export const azureBlob = definePlugin({
       /\/$/,
       '',
     )
-    const blobUrl = (name: string) => new URL(`${base}/${options.container}/${encodePath(name)}`)
+    const containerPath = new URL(`${base}/${options.container}/`).pathname
+    /**
+     * The URL of one blob in the configured container. A name that could not stay inside the
+     * container is refused, and the finished URL is checked to hold exactly the path that was built.
+     */
+    const blobUrl = (name: string) => {
+      const problem = keyProblem(name)
+      if (problem) throw new AzureBlobError(`Not a valid blob name: ${problem}`, 400, false)
+      const path = encodePath(name)
+      const url = new URL(`${base}/${options.container}/${path}`)
+      if (url.pathname !== `${containerPath}${path}`) {
+        throw new AzureBlobError('Not a valid blob name: it does not stay a plain path', 400, false)
+      }
+      return url
+    }
 
     /** Signs and sends one request. */
     const send = (

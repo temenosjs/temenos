@@ -6,7 +6,8 @@ import {
   serviceAccountTokens,
   type TokenSource,
 } from './auth'
-import { encodePath, signedUrl } from './sign'
+import { keyProblem } from './key'
+import { signedUrl } from './sign'
 
 /** Thrown when Google Cloud Storage refuses a request. `retryable` is true for 408, 429 and 5xx. */
 export class GcsError extends Error {
@@ -78,8 +79,14 @@ export const gcs = definePlugin({
       ...extra,
       ...(tokens && { authorization: `Bearer ${await tokens()}` }),
     })
+    /** Returns `key`, or throws when it could not stay one object inside the bucket. */
+    const checked = (key: string) => {
+      const problem = keyProblem(key)
+      if (problem) throw new GcsError(`Not a valid object name: ${problem}`, 400, false)
+      return key
+    }
     const object = (key: string) =>
-      `${endpoint}/storage/v1/b/${encodeURIComponent(options.bucket)}/o/${encodeURIComponent(key)}`
+      `${endpoint}/storage/v1/b/${encodeURIComponent(options.bucket)}/o/${encodeURIComponent(checked(key))}`
     const needKey = (what: string) => {
       if (!account) {
         throw new GcsError(
@@ -93,7 +100,7 @@ export const gcs = definePlugin({
 
     provide(Storage, {
       async put(file, { key, folder, private: isPrivate = true, contentType } = {}) {
-        const name = key ?? `${folder ? `${folder}/` : ''}${crypto.randomUUID()}`
+        const name = checked(key ?? `${folder ? `${folder}/` : ''}${crypto.randomUUID()}`)
         const type =
           contentType || (file instanceof Blob ? file.type : '') || 'application/octet-stream'
         const query = new URLSearchParams({ uploadType: 'media', name })
@@ -117,6 +124,7 @@ export const gcs = definePlugin({
         if (!response.ok && response.status !== 404) await fail(response, 'a delete')
       },
       async signedUrl(key, { expiresIn = 900 } = {}) {
+        checked(key)
         return signedUrl(needKey('storage.signedUrl()'), {
           method: 'GET',
           endpoint,
@@ -126,6 +134,7 @@ export const gcs = definePlugin({
         })
       },
       async presignUpload(key, { expiresIn = 900 } = {}) {
+        checked(key)
         return {
           url: await signedUrl(needKey('storage.presignUpload()'), {
             method: 'PUT',

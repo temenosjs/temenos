@@ -142,18 +142,49 @@ The `network-policies` component gives every service a NetworkPolicy, and a new 
 - the namespace Prometheus runs in (`monitoring` by default), so `/metrics` can be scraped,
 - anyone, for the edge only (the app, or the system's `gateway`): the ingress controller or the Gateway runs in a namespace of its own.
 
-Everything else, such as a pod in another namespace calling `catalog` directly, is refused. Outgoing traffic is not limited: the databases, the broker and outside APIs are elsewhere and differ per cluster. Policies need a network plugin that enforces them (Calico, Cilium, and most managed clusters); without one they change nothing.
+Everything else, such as a pod in another namespace calling `catalog` directly, is refused. Policies need a network plugin that enforces them (Calico, Cilium, and most managed clusters); without one they change nothing.
+
+The `network-isolation` component, also on in a new overlay, closes the rest. It adds a `default-deny` policy for the namespace (nothing in or out unless a policy allows it, for every pod in it) and says what the system may reach:
+
+| Who | May reach |
+|---|---|
+| every pod of the system | DNS, and the other services on their port |
+| each service and its migration Job (`<service>-egress`) | its database, Redis and the broker by their usual ports (5432, 3306, 27017, 6379, 4222), in the cluster or outside it, never a link-local address such as the cloud metadata address |
+| each service except the system's `gateway` | public addresses (the providers it calls): no private range (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10`), no metadata address |
+
+So a service cannot open a connection to the Kubernetes API or to a machine of your private network on another port, and the gateway reaches only the services and the broker. A pod you add to the namespace that is not part of the system needs a policy of its own.
+
+A store on another port, or a service that must not call out at all, is a patch in the overlay (it is there, commented):
+
+```yaml
+patches:
+  - target: { kind: NetworkPolicy, name: catalog-egress }
+    patch: |-
+      - { op: remove, path: /spec/egress/1 }                                              # no public addresses
+      - { op: add, path: /spec/egress/0/ports/-, value: { port: 6432, protocol: TCP } }   # a pooler on 6432
+```
+
+In the Helm chart the same is `networkPolicy.isolation` (`enabled`, `internet`, `privateRanges`, `extraEgress`) and, per service, `egressPorts` and `internet`.
 
 When Prometheus runs in another namespace, patch it in the overlay (the patch is there, commented):
 
 ```yaml
 patches:
-  - target: { kind: NetworkPolicy }
+  - target: { kind: NetworkPolicy, labelSelector: app.kubernetes.io/component=server }
     patch: |-
       - { op: replace, path: /spec/ingress/1/from/0/namespaceSelector/matchLabels/kubernetes.io~1metadata.name, value: observability }
 ```
 
-An overlay written before this component existed does not have it: add `components: [../components/network-policies]` to turn it on.
+An overlay written before these components existed does not have them: add `../components/network-policies` and `../components/network-isolation` to its `components` to turn them on. If that overlay patches every NetworkPolicy (`target: { kind: NetworkPolicy }`), give the patch the `labelSelector` shown above first, so it does not reach the new policies.
+
+## Image names
+
+The base manifests name each image `registry.invalid/<system>/<service>`, a name no registry serves, with `imagePullPolicy: IfNotPresent`. `deploy.sh <registry> <tag>` sets the real name and tag. If you apply the overlay yourself (Argo CD, Flux), name the images there, or the pods wait with a pull error instead of asking a public registry for a name that may belong to someone else:
+
+```yaml
+images:
+  - { name: registry.invalid/library/catalog, newName: ghcr.io/acme/library/catalog, newTag: v42 }
+```
 
 ## Metrics and alerts
 

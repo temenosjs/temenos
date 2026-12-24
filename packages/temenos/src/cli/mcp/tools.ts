@@ -1,9 +1,12 @@
+import { isAbsolute, resolve } from 'node:path'
 import { PLUGINS, TOOLS as PROJECT_TOOLS } from '../plugins'
+import { isInside, realPathOf } from '../trust'
 import type { McpProperty, McpTool } from './protocol'
 
 /** A tool is a name, a schema, and the `tmn` command line it runs (always with `--json`, in the project folder). */
 export interface TmnTool extends McpTool {
-  argv(args: Record<string, unknown>): string[]
+  /** The command line for these arguments; `root` is the project folder the server works in. */
+  argv(args: Record<string, unknown>, root?: string): string[]
 }
 
 const str = (description: string, extra: { enum?: readonly string[] } = {}): McpProperty => ({
@@ -22,7 +25,7 @@ function tool(
     readOnly?: boolean
     destructive?: boolean
     title: string
-    argv(args: Record<string, unknown>): string[]
+    argv(args: Record<string, unknown>, root?: string): string[]
   },
 ): TmnTool {
   return {
@@ -39,9 +42,9 @@ function tool(
       readOnlyHint: options.readOnly === true,
       ...(options.readOnly ? {} : { destructiveHint: options.destructive === true }),
     },
-    argv: (args) => {
+    argv: (args, root) => {
       refuseFlags(args)
-      return options.argv(args)
+      return options.argv(args, root)
     },
   }
 }
@@ -58,6 +61,25 @@ function refuseFlags(args: Record<string, unknown>): void {
       }
     }
   }
+}
+
+/**
+ * Test files and name patterns stay in the project: no absolute path, no `..`, and with links
+ * resolved the file is still below the project folder.
+ */
+function projectFiles(files: readonly string[], root: string | undefined): string[] {
+  for (const file of files) {
+    const inside =
+      !isAbsolute(file) &&
+      !/^[A-Za-z]:/.test(file) &&
+      !file.split(/[\\/]/).includes('..') &&
+      (root === undefined || isInside(realPathOf(root), realPathOf(resolve(root, file))))
+    if (!inside)
+      throw new Error(
+        `'files' takes test files of this project (paths below the project folder), not '${file}'`,
+      )
+  }
+  return [...files]
 }
 
 const flag = (name: string, value: unknown) =>
@@ -225,7 +247,9 @@ export const TOOLS: readonly TmnTool[] = [
     'db_generate',
     'Generate the SQL migration for the changes made to the Drizzle schema. Read the new file and its warnings before migrating.',
     {
-      name: str('A name for the migration file.'),
+      name: str(
+        "A name for the migration file: letters, digits, '_' and '-', for example add_fines.",
+      ),
       custom: bool('Make an empty migration to write by hand.'),
     },
     {
@@ -252,11 +276,11 @@ export const TOOLS: readonly TmnTool[] = [
   ),
   tool(
     'run_tests',
-    'Run the project tests with bun test and return the result.',
+    "Run the project's tests with bun test and return the result, with everything the tests print. Only test files inside the project.",
     {
       files: {
         type: 'array',
-        description: 'Only these test files or name patterns.',
+        description: 'Only these test files or name patterns, relative to the project folder.',
         items: { type: 'string' },
       },
     },
@@ -264,7 +288,10 @@ export const TOOLS: readonly TmnTool[] = [
       title: 'Run tests',
       readOnly: false,
       destructive: false,
-      argv: (a) => ['test', ...(Array.isArray(a.files) ? (a.files as string[]) : [])],
+      argv: (a, root) => [
+        'test',
+        ...projectFiles(Array.isArray(a.files) ? (a.files as string[]) : [], root),
+      ],
     },
   ),
 ]

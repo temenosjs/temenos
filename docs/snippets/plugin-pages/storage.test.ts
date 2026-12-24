@@ -56,7 +56,11 @@ it('a direct upload is confirmed', async () => {
   const key = upload.data?.key ?? ''
   expect(key).toMatch(/^videos\/.+\.mp4$/)
   expect(upload.data?.url).toBeString()
-  expect((await asha.videos.confirm.post({ key: 'videos/none.mp4' })).status).toBe(404)
+  expect(
+    (await asha.videos.confirm.post({ key: 'videos/00000000-0000-4000-8000-000000000000.mp4' }))
+      .status,
+  ).toBe(404)
+  expect((await asha.videos.confirm.post({ key: `videos/../${key}` })).status).toBe(400) // refused by the body schema
   t.storage.files.set(key, new Blob(['movie'], { type: 'video/mp4' }) as never)
   expect((await asha.videos.confirm.post({ key })).data).toEqual({ key, size: 5 })
   await t.stop()

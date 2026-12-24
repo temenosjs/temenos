@@ -141,6 +141,7 @@ reports through it.
 | Invalid input | `400` `VALIDATION_FAILED` with `fields` (see Validate requests) |
 | Unknown route | `404` `NOT_FOUND` |
 | Body that is not valid JSON | `400` `BAD_REQUEST` |
+| No `Host` header, an empty or malformed one, or over TLS a host of one or two characters | `400` `INVALID_HOST`, before any route or hook of yours runs |
 | A database statement ran past its timeout, or no connection came free in time | `503` `DATABASE_TIMEOUT` with `Retry-After: 1` (see [Pool size and timeouts](database.md#pool-size-and-timeouts)) |
 | Any other error | `500` `INTERNAL_SERVER_ERROR` with a generic message |
 

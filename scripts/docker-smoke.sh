@@ -45,8 +45,8 @@ sed -i 's|^COPY package.json bun.lock ./$|COPY package.json bun.lock ./\nCOPY ve
 test "$(grep -c '^COPY vendor vendor$' "$APP/Dockerfile")" = 2
 # behind a proxy that re-signs TLS, DOCKER_SMOKE_CA=<pem file> lets bun install inside the image trust it
 if [ -n "${DOCKER_SMOKE_CA:-}" ]; then
-  cp "$DOCKER_SMOKE_CA" "$APP/vendor/ca.pem"
-  sed -i 's|^WORKDIR /app$|WORKDIR /app\nCOPY vendor/ca.pem /etc/smoke-ca.pem\nENV NODE_EXTRA_CA_CERTS=/etc/smoke-ca.pem|' "$APP/Dockerfile"
+  cp "$DOCKER_SMOKE_CA" "$APP/vendor/ca.crt"
+  sed -i 's|^WORKDIR /app$|WORKDIR /app\nCOPY vendor/ca.crt /etc/smoke-ca.crt\nENV NODE_EXTRA_CA_CERTS=/etc/smoke-ca.crt|' "$APP/Dockerfile"
 fi
 
 echo "→ a table and its migration, the way a user makes them"

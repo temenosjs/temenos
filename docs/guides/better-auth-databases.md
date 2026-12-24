@@ -32,7 +32,10 @@ settings to `src/config/env.ts`, and puts `betterAuth(auth)` in `src/app.ts` aft
 echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" >> .env
 ```
 
-`BETTER_AUTH_URL` is the address people use. It is `http://localhost:3000` unless you set it.
+`BETTER_AUTH_URL` is the address people use. It is `http://localhost:3000` unless you set it. Set it
+to the public `https` address in production: left at localhost there, session cookies are sent
+without `Secure` and the links in reset mails point at localhost. The app writes an error line at
+start when that happens, and `tmn doctor` warns about a deployment that does not set it.
 
 **3. Create the tables:**
 

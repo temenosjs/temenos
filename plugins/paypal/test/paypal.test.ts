@@ -265,6 +265,17 @@ describe('paypal', () => {
     expect(await status(app, id)).toEqual({ id, state: 'paid', ...about })
   })
 
+  it('says a payment succeeded only when PayPal has the money of the order', async () => {
+    const app = build()
+    const { id } = await post(app, '/fines/pay')
+    // the event names an order of ours whose money was never collected
+    await deliver(app, 'PAYMENT.CAPTURE.COMPLETED', capture(id))
+    orders.get(id).status = 'APPROVED'
+    await deliver(app, 'PAYMENT.CAPTURE.COMPLETED', capture(id))
+    expect(heard).toEqual([])
+    expect((await status(app, id)).state).toBe('pending')
+  })
+
   it('a refused payment method, a refused capture and a reversed approval are failures', async () => {
     const app = build()
     const { id } = await post(app, '/fines/pay')

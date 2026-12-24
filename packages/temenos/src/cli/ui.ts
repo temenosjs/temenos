@@ -67,17 +67,38 @@ export const out = palette(() => state.stdout)
 export const err = palette(() => state.stderr)
 export type Palette = typeof out
 
-/** The length of `text` as it shows on screen (colour codes take no room). */
 /**
- * Text that came from outside (a failed message's reason, a stored error) made safe to print: a
- * terminal obeys control characters, so a crafted value could retitle the window, erase lines or
- * draw a fake result. Tabs and newlines stay.
+ * Text that came from outside (a stored message, an id a broker carried, a saved error) made safe to
+ * print: a terminal obeys control characters, so a crafted value could retitle the window, erase
+ * lines, draw a fake result or show a link that goes elsewhere. Every C0 and C1 control (so every
+ * escape sequence, also the ones a bell or a string terminator ends) and every character that turns
+ * the reading direction round becomes a visible mark. Tabs and newlines stay.
  */
 export function plain(text: string): string {
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is removed
-  return text.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, '\ufffd')
+  return String(text).replace(
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is removed
+    /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g,
+    '\ufffd',
+  )
 }
 
+/** `plain()` for a value that belongs on one line of a table: line breaks and tabs become spaces. */
+export function plainLine(text: string): string {
+  return plain(text).replace(/[\t\n]/g, ' ')
+}
+
+/**
+ * A line with stored values in it: every `${value}` goes through `plain()`, the text of the template
+ * itself is kept. The one way commands print what a database or a broker gave them.
+ * @example ctx.print(stored`message   ${letter.message.id} from ${letter.message.source}`)
+ */
+export function stored(parts: TemplateStringsArray, ...values: unknown[]): string {
+  let text = parts[0] ?? ''
+  for (let i = 0; i < values.length; i++) text += plain(String(values[i])) + (parts[i + 1] ?? '')
+  return text
+}
+
+/** The length of `text` as it shows on screen (colour codes take no room). */
 export function visibleLength(text: string): number {
   // biome-ignore lint/suspicious/noControlCharactersInRegex: matching escape codes is the point
   return text.replace(/\x1b\[[\d;]*m/g, '').length

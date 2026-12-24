@@ -1978,6 +1978,7 @@ export interface ResourceOptions {
     prefix?: string;
     range?: string;
     search?: readonly string[];
+    shared?: boolean;
     sort?: readonly string[];
     tag?: string;
 }
@@ -2162,8 +2163,8 @@ export function updateAudited<T extends Table>(table: T, where: SQL | undefined,
 
 // Warnings were encountered during analysis:
 //
-// dist/resource.d.ts:508:21 - (ae-forgotten-export) The symbol "Hidden" needs to be exported by the entry point index.d.ts
-// dist/resource.d.ts:556:9 - (ae-forgotten-export) The symbol "InputOf" needs to be exported by the entry point index.d.ts
+// dist/resource.d.ts:518:21 - (ae-forgotten-export) The symbol "Hidden" needs to be exported by the entry point index.d.ts
+// dist/resource.d.ts:566:9 - (ae-forgotten-export) The symbol "InputOf" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

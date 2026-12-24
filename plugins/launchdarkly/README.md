@@ -66,7 +66,7 @@ const limit = await flags.value(maxLoans, {
 })
 ```
 
-Attributes leave your server. Send what a rule needs, and no names or email addresses.
+Attributes leave your server: everything you pass, with the user's id and the tenant's id, is sent to LaunchDarkly as it is, and is stored there with the events the SDK sends about each evaluation. Send what a rule needs, and no names, email addresses or client addresses. The plugin has no list of attributes to keep private. The LaunchDarkly SDK does have one (`privateAttributes` and `allAttributesPrivate`, which keep attributes out of its events), but the plugin sets up the SDK itself and does not pass it on; `sendEvents: false` is the switch it offers, and it stops all events.
 
 ### Target one customer
 

@@ -69,6 +69,13 @@ version, which is otherwise made from the component. The provider only ever rece
 
 Without a template give `subject` and `html` or `text`. Both accept `from` and `replyTo`.
 
+`to` is one address, or an array of addresses for several people. Each entry (and `from` and
+`replyTo`) is exactly one address, with or without a name: `asha@example.com` or
+`Asha <asha@example.com>`. A string that holds a list (`a@x.com, b@y.com`), a line break or
+anything else a mail server could read as a second recipient is refused with an error before
+anything is sent, and so is a subject with a line break. So an address typed into a form cannot
+turn one mail into several; still validate it (`t.String({ format: 'email' })`).
+
 ## Providers
 
 One command adds the plugin, its `.use()` and its env variables: `tmn add sendgrid`, or
@@ -230,8 +237,11 @@ export const acmeMail = definePlugin({
 With `@temenosjs/react-email` added, `tmn dev` prints a second address:
 
 ```text
-[react-email] mail preview: http://127.0.0.1:4410/
+[react-email] mail preview: http://127.0.0.1:4410/3fJx…/
 ```
+
+The address holds a random token made at each start, as the env editor's does: without it every
+path answers 404, so another user of the machine cannot read your templates.
 
 The page lists every template exported from a `*.mail.tsx` (or `.ts`) file under `src/`, and shows
 the one you pick as desktop, mobile, plain text or HTML source, with its subject. It renders exactly

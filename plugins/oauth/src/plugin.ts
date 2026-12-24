@@ -23,7 +23,10 @@ export interface OAuthOptions {
    * (answers 403). What you return is kept in the session cookie, so keep it small.
    */
   onLogin: (profile: OAuthProfile) => Promise<AuthUser | null> | AuthUser | null
-  /** Where the app lives, e.g. `https://library.example.com`. Default: `APP_URL`, else the address of the request. */
+  /**
+   * Where the app lives, e.g. `https://library.example.com`. Default: `APP_URL`. Outside production
+   * the address of the request is used when neither is set; in production one of them is required.
+   */
   baseUrl?: string
   /** Where the routes are served. Default `/auth`. */
   prefix?: string
@@ -38,12 +41,20 @@ export interface OAuthOptions {
 /**
  * A redirect target that stays on this site: `/path`, never `//host` or `/\host`. Backslashes,
  * spaces and control characters are refused anywhere: a browser drops tabs and newlines from a URL
- * and reads `\` as `/`, so `/\t/evil.example` would land on another site.
+ * and reads `\` as `/`, so `/\t/evil.example` would land on another site. What comes back can be
+ * written in a `Location` header as it is: characters outside ASCII are percent-encoded, and a
+ * value that cannot be encoded is refused.
  */
-const local = (value: string | null | undefined): string | undefined =>
-  typeof value === 'string' && /^\/(?![/\\])/.test(value) && !/[\\\s\p{Cc}]/u.test(value)
-    ? value
-    : undefined
+const local = (value: string | null | undefined): string | undefined => {
+  if (typeof value !== 'string' || !/^\/(?![/\\])/.test(value) || /[\\\s\p{Cc}]/u.test(value))
+    return undefined
+  try {
+    return value.replace(/[^\x21-\x7e]+/g, (text) => encodeURIComponent(text))
+  } catch {
+    // half of a surrogate pair: no address has it
+    return undefined
+  }
+}
 
 /** What a provider says about a failure, short enough for one log line. */
 const said = (error: unknown, description: unknown) =>
@@ -92,7 +103,8 @@ export function oauth(options: OAuthOptions) {
   let credentials: Record<string, { clientId: string; clientSecret: string }> = {}
 
   const origin = (request: Request) =>
-    (options.baseUrl ?? process.env.APP_URL ?? new URL(request.url).origin).replace(/\/$/, '')
+    // `||`: an empty APP_URL (a line of .env left blank) is no address
+    (options.baseUrl || process.env.APP_URL || new URL(request.url).origin).replace(/\/$/, '')
   const secure = (request: Request) => origin(request).startsWith('https:')
   const callback = (request: Request, provider: string) =>
     `${origin(request)}${prefix}/${provider}/callback`
@@ -258,6 +270,12 @@ export function oauth(options: OAuthOptions) {
           return new Response(null, { status: 204, headers })
         }),
     setup: ({ provide, env }) => {
+      // the redirect address sent to the provider and the Secure flag of the cookies come from
+      // the app's address: in production that is configured, never taken from a request
+      if (process.env.NODE_ENV === 'production' && !options.baseUrl && !process.env.APP_URL)
+        throw new Error(
+          'oauth(): set APP_URL (or the baseUrl option) to the public address of the app, such as https://library.example.com. In production the sign-in addresses and the Secure flag of the session cookie are not taken from the request.',
+        )
       secret = env.SESSION_SECRET
       const all = env as Record<string, string | undefined>
       credentials = {}

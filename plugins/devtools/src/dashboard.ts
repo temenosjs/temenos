@@ -99,7 +99,8 @@ export async function startDashboard(options: DashboardOptions): Promise<Dashboa
     if (path === '/api/env' && request.method === 'GET') {
       const env = await describeEnv(options.root)
       return json(200, {
-        variables: env.variables.map(publicView),
+        // the page is for editing the values: it shows them (secrets stay hidden)
+        variables: env.variables.map((v) => publicView(v)),
         project: basename(options.root),
         loaded: env.loaded,
         error: env.error,

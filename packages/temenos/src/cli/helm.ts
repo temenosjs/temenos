@@ -4,6 +4,7 @@ import {
   alertGroups,
   BUN_UID,
   buildScript,
+  callsOutside,
   databaseName,
   GRACE_SECONDS,
   type KubernetesTarget,
@@ -11,8 +12,10 @@ import {
   metricsSecret,
   needsSecret,
   PRESTOP_SECONDS,
+  PRIVATE_RANGES,
   secretFiles,
   secretsShell,
+  storePorts,
   type Yaml,
   yaml,
 } from './k8s'
@@ -57,6 +60,10 @@ export function helmFiles(
       secret: needsSecret(service) || !system ? service.name : '',
       ...(needsSecret(service) || system ? {} : { secretOptional: true }),
       migrate: !service.migrates ? 'none' : sqlite ? 'init' : 'job',
+      // what the isolation policy lets it reach: the ports of its database, Redis and the broker,
+      // and whether it calls public addresses
+      egressPorts: storePorts(target, service),
+      internet: callsOutside(target, service),
       config,
       ...(sqlite
         ? {
@@ -111,7 +118,20 @@ export function helmFiles(
       tls: [],
     },
     httpRoute: { enabled: false, parentRefs: [{ name: 'public' }], hostnames: [] },
-    networkPolicy: { enabled: true, monitoringNamespace: MONITORING_NAMESPACE, extraIngress: [] },
+    networkPolicy: {
+      enabled: true,
+      monitoringNamespace: MONITORING_NAMESPACE,
+      extraIngress: [],
+      // nothing in or out of the namespace unless a policy allows it (needs a network plugin
+      // that enforces NetworkPolicy); every pod of the namespace is covered
+      isolation: {
+        enabled: true,
+        // services may call public addresses (their providers); false: only DNS, the services and the stores
+        internet: true,
+        privateRanges: [...PRIVATE_RANGES],
+        extraEgress: [],
+      },
+    },
     serviceMonitor: {
       enabled: false,
       interval: '30s',
@@ -190,6 +210,17 @@ ${
 networkPolicy:
   enabled: true
   # monitoringNamespace: monitoring   # where Prometheus runs
+  # Nothing gets in or out of the namespace unless a policy allows it: services reach DNS, each
+  # other, their stores by port and public addresses. Turn it off when the namespace holds other
+  # workloads, or the cluster's network plugin does not enforce NetworkPolicy.
+  # isolation:
+  #   enabled: false
+  #   internet: false                  # no service calls out to the internet
+  #   extraEgress: []                  # more egress rules for every service
+# A store on another port, per service:
+# services:
+#   <name>:
+#     egressPorts: [6432, 6379]
 
 # The Prometheus operator (kube-prometheus-stack): scrape /metrics, load the alerts
 # serviceMonitor:
@@ -773,6 +804,88 @@ spec:
     {{- with $.Values.networkPolicy.extraIngress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
+{{- end }}
+{{- if .Values.networkPolicy.isolation.enabled }}
+---
+# nothing in or out of the namespace unless a policy allows it
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Chart.Name }}-default-deny
+  labels:
+    {{- include "temenos.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+# every pod of the release reaches DNS and the services
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Chart.Name }}-internal
+  labels:
+    {{- include "temenos.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/part-of: {{ .Chart.Name }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes: [Egress]
+  egress:
+    - ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/part-of: {{ .Chart.Name }}
+              app.kubernetes.io/instance: {{ .Release.Name }}
+      ports:
+        - port: 3000
+          protocol: TCP
+{{- range $name, $svc := .Values.services }}
+{{- $internet := and $svc.internet $.Values.networkPolicy.isolation.internet }}
+{{- if or $svc.egressPorts $internet $.Values.networkPolicy.isolation.extraEgress }}
+---
+# {{ $name }} (and its migration Job) reaches its stores by port{{ if $internet }}, and public addresses{{ end }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-egress
+  labels:
+    {{- include "temenos.labels" $ | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $name }}
+      app.kubernetes.io/instance: {{ $.Release.Name }}
+  policyTypes: [Egress]
+  egress:
+    {{- with $svc.egressPorts }}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [169.254.0.0/16]
+        - namespaceSelector: {}
+      ports:
+        {{- range . }}
+        - port: {{ . }}
+          protocol: TCP
+        {{- end }}
+    {{- end }}
+    {{- if $internet }}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: {{ toJson $.Values.networkPolicy.isolation.privateRanges }}
+    {{- end }}
+    {{- with $.Values.networkPolicy.isolation.extraEgress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+{{- end }}
+{{- end }}
 {{- end }}
 {{- end }}
 `,

@@ -18,6 +18,7 @@ export const coverRoutes = routes('/covers')
   .get(
     '/link',
     async ({ query }) => ({ url: await storage.signedUrl(query.key, { expiresIn: '10m' }) }),
-    { query: t.Object({ key: t.String({ pattern: '^covers/' }) }) },
+    // the whole shape of a key that storage.put made: a pattern left open at the end would accept any path
+    { query: t.Object({ key: t.String({ pattern: '^covers/[0-9a-f-]{36}\\.(png|jpg)$' }) }) },
   )
 // #endregion routes

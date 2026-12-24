@@ -2,7 +2,7 @@ import type { SagaRecord, SagaStatus } from '../../plugins/contracts'
 import { CliError } from '../errors'
 import { inspectApp } from '../inspect/worker'
 import type { Command, CommandContext } from '../runner'
-import { plain, success } from '../ui'
+import { plain, plainLine, stored, success } from '../ui'
 
 const SUBCOMMANDS = ['list', 'show', 'retry'] as const
 type Action = (typeof SUBCOMMANDS)[number]
@@ -30,8 +30,22 @@ const ask = (
 
 const stepOf = (s: SagaRecord) => s.log.at(-1)?.step || '-'
 
+/** A stored value as one cell of a table. */
+const cell = (value: unknown, width: number) => plainLine(String(value)).padEnd(width)
+
 const line = (s: SagaRecord) =>
-  `${s.id.padEnd(36)} ${s.name.padEnd(20)} ${s.status.padEnd(12)} ${stepOf(s).padEnd(16)} ${String(s.updatedAt)}  ${plain((s.error ?? '').split('\n')[0]?.slice(0, 60) ?? '')}`
+  [
+    cell(s.id, 36),
+    cell(s.name, 20),
+    cell(s.status, 12),
+    cell(stepOf(s), 16),
+    `${plainLine(String(s.updatedAt))} `,
+    plainLine(
+      String(s.error ?? '')
+        .split('\n')[0]
+        ?.slice(0, 60) ?? '',
+    ),
+  ].join(' ')
 
 /** `tmn sagas`: the app's saga runs, from its saga table (ADR-114). */
 export const sagasCommand: Command = {
@@ -91,21 +105,21 @@ export const sagasCommand: Command = {
     const answer = (await ask(ctx, { action, id })) as { saga: SagaRecord; retried?: boolean }
     const { saga } = answer
     if (action === 'show') {
-      ctx.print(`id        ${saga.id}`)
-      ctx.print(`saga      ${saga.name}`)
-      ctx.print(`status    ${saga.status}${saga.error ? ` (${plain(saga.error)})` : ''}`)
-      ctx.print(`started   ${String(saga.createdAt)} by request ${saga.requestId ?? '-'}`)
-      if (saga.deadline) ctx.print(`deadline  ${String(saga.deadline)}`)
+      ctx.print(stored`id        ${saga.id}`)
+      ctx.print(stored`saga      ${saga.name}`)
+      ctx.print(stored`status    ${saga.status}` + (saga.error ? stored` (${saga.error})` : ''))
+      ctx.print(stored`started   ${String(saga.createdAt)} by request ${saga.requestId ?? '-'}`)
+      if (saga.deadline) ctx.print(stored`deadline  ${String(saga.deadline)}`)
       ctx.print(`input     ${JSON.stringify(saga.input)}`)
       ctx.print('steps')
       for (const entry of saga.log)
         ctx.print(
-          `  ${entry.at}  ${(entry.step || '(saga)').padEnd(16)} ${entry.outcome.padEnd(9)} ${plain(entry.error ?? '')}`,
+          `  ${plainLine(String(entry.at))}  ${cell(entry.step || '(saga)', 16)} ${cell(entry.outcome, 9)} ${plain(String(entry.error ?? ''))}`,
         )
       ctx.print(`results   ${JSON.stringify(saga.results, null, 2)}`)
       return { saga }
     }
-    ctx.print(success(`${id} picked up again: it carries on undoing from ${stepOf(saga)}`))
+    ctx.print(success(stored`${id} picked up again: it carries on undoing from ${stepOf(saga)}`))
     return { id, retried: true }
   },
 }

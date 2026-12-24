@@ -26,6 +26,12 @@ const PROVIDERS: readonly WebhookProvider[] = [
   'cashfree',
 ]
 
+/**
+ * The most deliveries one guard remembers in this process, so a long window on a busy endpoint
+ * cannot grow without end. A shared cache (the `Cache` provider) remembers all of them.
+ */
+const REPLAY_MEMORY = 100_000
+
 /** Providers whose signed timestamp says how old a delivery is; the others get a day for their retries. */
 const TIMESTAMPED: ReadonlySet<WebhookProvider> = new Set([
   'stripe',
@@ -314,6 +320,19 @@ export function verifyWebhook(
   const seen = new Map<string, number>()
   let nextSweep = 0
 
+  /** Keeps the key; when the table is full the deliveries received longest ago are forgotten first. */
+  const note = (key: string, now: number) => {
+    seen.delete(key)
+    if (seen.size >= REPLAY_MEMORY) {
+      let drop = REPLAY_MEMORY / 10
+      for (const old of seen.keys()) {
+        seen.delete(old)
+        if (--drop <= 0) break
+      }
+    }
+    seen.set(key, now + windowMs)
+  }
+
   /** Remembers a genuine delivery, and refuses it when it was here before. */
   function accept(key: string, shared?: ReplayStore): string | Promise<string> {
     const now = Date.now()
@@ -325,7 +344,7 @@ export function verifyWebhook(
       const until = seen.get(key)
       if (until !== undefined && until > now)
         fail('WEBHOOK_REPLAYED', 'This webhook was already received')
-      seen.set(key, now + windowMs)
+      note(key, now)
       return key
     }
     if (!shared) return remember()
@@ -336,7 +355,7 @@ export function verifyWebhook(
       .then(
         (count) => {
           if (count > 1) fail('WEBHOOK_REPLAYED', 'This webhook was already received')
-          seen.set(key, now + windowMs)
+          note(key, now)
           return key
         },
         () => remember(),

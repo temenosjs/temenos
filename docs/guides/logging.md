@@ -153,22 +153,36 @@ Logged values are copied and cleaned before they are written:
 
 - Fields marked `pii: true` or `secret: true` in any of your route schemas, by field name, at any
   depth. `Email()` and `Phone()` are `pii` already.
-- The names `password`, `secret`, `token` (`accessToken`, `refresh_token`, `csrfToken`, ...),
-  `authorization`, `proxy-authorization`, `cookie`, `set-cookie`, `apiKey` (`x-api-key`) and
-  `privateKey`, always. Case, `-` and `_` do not matter, so a request's headers can be logged as an
-  object and the credentials in them are hidden.
+- Names of credentials, always, however they are put together: `password` (`newPassword`,
+  `password_confirmation`), `secret` (`clientSecret`, `secretKey`), names that end in `token`
+  (`accessToken`, `x-service-token`), `authorization`, `cookie`, `set-cookie`, `apiKey`
+  (`x-api-key`), `privateKey`, `signature` (`stripe-signature`, `x-hub-signature-256`),
+  `sessionId`, `dsn`, `connectionString`, `otp`, `cvv`, `cvc`, `cardNumber` and the like. Case,
+  `-` and `_` do not matter, so a request's headers can be logged as an object (or as a list of
+  pairs) and the credentials in them are hidden. Names are judged word by word: `tokenCount`,
+  `maxTokens`, `author`, `secretary` and `cacheKey` are logged.
+- The password inside an address, wherever the address is written: `postgres://app:hunter2@db/library`
+  is logged as `postgres://app:[REDACTED]@db/library`. A long `Bearer` or `Basic` credential in a
+  text is removed too.
 - A route parameter named like one of these, or flagged, or in your `redact` list: `/reset/:token`
   is logged as `/reset/[REDACTED]` (the `route` field still shows the pattern).
-- Row values in database error messages (`Key (email)=(...)`, `Failing row contains (...)`): the
-  column stays, the value goes.
+- Row values in database errors. A database driver's error keeps its SQLSTATE and the names of the
+  constraint, table and column; the values the database quotes in its message
+  (`Key (email)=(...)`, `invalid input value for enum plan: "..."`, `value "..." is out of range`)
+  are removed, and so are the values a query ran with. Text your own SQL raises (`RAISE EXCEPTION`,
+  `SIGNAL`) is replaced whole, since it can hold anything: log what you need before you raise.
 - The values of `secret: true` environment variables, wherever they appear (also inside messages).
 - Your own list: `redact: ['internalNote', 'payment.card.number']`. A plain name hides that field at
   any depth; a dotted path hides exactly that path, and `*` matches any key
   (`'payments.*.cvv'`).
 
-The error tracker gets the same treatment: a failed request, job or event listener is reported as a
-copy of the error with secret values and database row values removed from its message, stack and
-causes (the class and fields such as `status` are kept), and the context holds only ids.
+The error tracker and the trace spans get the same treatment: a failed request, transaction, job,
+outgoing call or event listener is reported as a copy of the error with secret values and database
+row values removed from its message, stack and causes (the class and fields such as `status` are
+kept), and the context holds only ids.
+
+A field that cannot be read (a getter that throws) is written as `[Unreadable]`: a log call never
+throws.
 
 Hidden values become `[REDACTED]`. Redaction goes by field name, so an unrelated field that shares a
 name with a flagged one is hidden too: that is the safe direction.

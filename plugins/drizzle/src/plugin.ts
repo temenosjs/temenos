@@ -12,6 +12,7 @@ import { type OutboxTable, outboxStore } from './outbox'
 import { driverClient, readPool } from './pool'
 import { type SagaTable, sagaStore } from './sagas'
 import { writeSqlInOnePass } from './sql-text'
+import { schemaPerTenantClients } from './tenant-mode'
 import { watchPrepared } from './watch'
 
 /** What the plugin needs from a Drizzle client (any Postgres driver: `bun-sql`, `node-postgres`, …). */
@@ -32,9 +33,17 @@ export interface TenantOptions {
   rls?: boolean | string
   /**
    * Schema per tenant: each transaction of a tenant's request runs with `search_path` set to that
-   * tenant's schema (then `public`). Return a plain name such as `` `t_${id}` ``.
+   * tenant's schema, and to nothing else: a table the tenant's schema does not have is an error, not
+   * a table of the same name in `public`. A transaction with no tenant resolves no table names.
+   * Return a plain name such as `` `t_${id}` ``.
    */
   schema?: (tenantId: string) => string
+  /**
+   * With `schema`: schemas whose tables every tenant shares, searched after the tenant's own schema
+   * (and alone in a transaction with no tenant), such as `['shared']` or `['public']`. Keep no
+   * tenant tables in them: a table missing from a tenant's schema would be found there.
+   */
+  sharedSchemas?: readonly string[]
 }
 
 /** Options of `drizzle()`. */
@@ -83,39 +92,128 @@ function explainNoTransactions(error: unknown): never {
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/
 /** Postgres keeps 63 bytes of a name. */
 const MAX_IDENTIFIER_BYTES = 63
-/** Schemas seen to exist. Only ever added to: a schema dropped while the app runs is not expected. */
-const knownSchemas = new Set<string>()
+/** Checks a schema name from the app's options and returns it quoted. */
+function quotedSchema(name: string, option: string): string {
+  if (typeof name !== 'string' || !IDENTIFIER.test(name)) {
+    throw new Error(
+      `drizzle({ tenant: { ${option} } }) gave "${name}", which is not a plain schema name`,
+    )
+  }
+  // Postgres cuts a longer name short without a word, so two tenants could share a schema
+  if (Buffer.byteLength(name) > MAX_IDENTIFIER_BYTES) {
+    throw new Error(
+      `drizzle({ tenant: { ${option} } }) gave a name of more than ${MAX_IDENTIFIER_BYTES} bytes, which Postgres would cut short`,
+    )
+  }
+  return `"${name}"`
+}
+
+/** The `search_path` of a transaction with no tenant: the shared schemas, or no schema at all. */
+const sharedPath = (options: TenantOptions) =>
+  (options.sharedSchemas ?? []).map((name) => quotedSchema(name, 'sharedSchemas')).join(', ')
+
+/** What a schema-per-tenant plugin remembers between transactions (never which schemas exist). */
+interface SchemaWatch {
+  logger: { error(message: string, fields?: Record<string, unknown>): void }
+  /** Table names already reported as existing in a tenant schema and a shared or default one. */
+  reported: Set<string>
+  /** Whether a first tenant transaction has looked for such names. */
+  looked: boolean
+  /** Whether the hint for a missing table was logged. */
+  hinted: boolean
+}
+
+/**
+ * Once per app: names of tables that exist in the tenant's schema and also in a schema the
+ * connection searches by default or that is shared. A query outside `transaction()`, or one for a
+ * tenant whose schema lacks the table, would use that other table. Only said, never an error.
+ */
+async function reportSharedNames(
+  tx: DrizzleClient,
+  schema: string,
+  watch: SchemaWatch | undefined,
+) {
+  if (!watch || watch.looked) return
+  watch.looked = true
+  try {
+    const names = await firstValue(
+      tx,
+      sql`select string_agg(distinct other.relname || ' (' || n.nspname || ')', ', ') as value
+          from pg_class mine
+          join pg_namespace mn on mn.oid = mine.relnamespace and mn.nspname = ${schema}
+          join pg_class other on other.relname = mine.relname and other.oid <> mine.oid and other.relkind in ('r', 'p', 'v', 'm')
+          join pg_namespace n on n.oid = other.relnamespace and n.nspname = any(current_schemas(false))
+          where mine.relkind in ('r', 'p', 'v', 'm')`,
+    )
+    if (names && !watch.reported.has(names)) {
+      watch.reported.add(names)
+      watch.logger.error(
+        `schema per tenant: these tables exist in a tenant's schema and also in a schema that is shared or searched by default: ${names}. A query outside transaction(), and one for a tenant whose schema lacks the table when that schema is in sharedSchemas, uses the copy every tenant can reach. Keep tenant tables only in the tenants' schemas (see the multi-tenancy guide).`,
+      )
+    }
+  } catch {
+    // only advice: the catalogue may not be readable by this role
+  }
+}
 
 /** Applies the tenant to a transaction that just began; both settings end with the transaction. */
-async function scopeToTenant(tx: DrizzleClient, options: TenantOptions, tenant: string) {
+async function scopeToTenant(
+  tx: DrizzleClient,
+  options: TenantOptions,
+  tenant: string,
+  watch?: SchemaWatch,
+) {
   if (options.rls) {
     const setting = options.rls === true ? TENANT_SETTING : options.rls
     await tx.execute(sql`select set_config(${setting}, ${tenant}, true)`)
   }
   if (options.schema) {
     const name = options.schema(tenant)
-    if (!IDENTIFIER.test(name)) {
+    const quoted = quotedSchema(name, 'schema')
+    const shared = sharedPath(options)
+    const path = shared ? `${quoted}, ${shared}` : quoted
+    // what the connection searches before the path is changed (its default, or the shared schemas)
+    await reportSharedNames(tx, name, watch)
+    // One statement checks that the schema exists and sets the path, in every transaction: a schema
+    // that is not there (never made, or dropped since) would be skipped without a word, and the
+    // tenant would read and write whatever comes next on the path.
+    const set = await firstValue(
+      tx,
+      sql`select set_config('search_path', ${path}, true) as value where to_regnamespace(${quoted}) is not null`,
+    )
+    if (set === null) {
       throw new Error(
-        `drizzle({ tenant: { schema } }) returned "${name}", which is not a plain schema name`,
+        `the tenant '${tenant}' has no schema "${name}" yet: create it and run its migrations before the tenant is used`,
       )
     }
-    // Postgres cuts a longer name short without a word, so two tenants could share a schema
-    if (Buffer.byteLength(name) > MAX_IDENTIFIER_BYTES) {
-      throw new Error(
-        `drizzle({ tenant: { schema } }) returned a name of more than ${MAX_IDENTIFIER_BYTES} bytes, which Postgres would cut short`,
+  }
+}
+
+/** In a schema-per-tenant app, a transaction with no tenant sees the shared schemas only. */
+async function scopeToNoTenant(tx: DrizzleClient, options: TenantOptions) {
+  if (!options.schema) return
+  await tx.execute(sql`select set_config('search_path', ${sharedPath(options)}, true)`)
+}
+
+/** Postgres: a table, type or function name that the search path does not resolve. */
+const UNDEFINED_NAME = new Set(['42P01', '42883', '42704'])
+
+/** Says once what a missing table means in a schema-per-tenant app; the error itself is unchanged. */
+function hintOnMissingName(error: unknown, watch: SchemaWatch): void {
+  if (watch.hinted) return
+  for (
+    let e = error as { code?: unknown; errno?: unknown; cause?: unknown } | undefined, i = 0;
+    e && i < 5;
+    i++
+  ) {
+    if (UNDEFINED_NAME.has(String(e.code)) || UNDEFINED_NAME.has(String(e.errno))) {
+      watch.hinted = true
+      watch.logger.error(
+        "schema per tenant: a query named a table, type or function the transaction's search_path does not have. A tenant's transaction searches the tenant's own schema only, and a transaction with no tenant searches none. For tables every tenant shares, name their schema in drizzle(db, { tenant: { schema, sharedSchemas: ['shared'] } }) (['public'] gives the behaviour of earlier versions), or declare them with pgSchema() so their names are qualified.",
       )
+      return
     }
-    // a schema that is not there would be skipped, and the tenant would read and write `public`
-    if (!knownSchemas.has(name)) {
-      const found = await firstValue(tx, sql`select to_regnamespace(${`"${name}"`})::text as value`)
-      if (found === null) {
-        throw new Error(
-          `the tenant '${tenant}' has no schema "${name}" yet: create it and run its migrations before the tenant is used`,
-        )
-      }
-      knownSchemas.add(name)
-    }
-    await tx.execute(sql.raw(`set local search_path to "${name}", public`))
+    e = e.cause as typeof e
   }
 }
 
@@ -136,6 +234,7 @@ async function rescopeToTenant(
   tx: DrizzleClient,
   options: TenantOptions,
   tenant: string | null,
+  watch?: SchemaWatch,
 ): Promise<() => Promise<void>> {
   const undo: Array<() => PromiseLike<unknown>> = []
   if (options.rls) {
@@ -150,8 +249,12 @@ async function rescopeToTenant(
   }
   if (options.schema) {
     const previous = await firstValue(tx, sql`select current_setting('search_path') as value`)
-    if (tenant === null) await tx.execute(sql.raw('set local search_path to default'))
-    else await scopeToTenant(tx, { schema: options.schema }, tenant)
+    const schemaOnly = {
+      schema: options.schema,
+      ...(options.sharedSchemas && { sharedSchemas: options.sharedSchemas }),
+    }
+    if (tenant === null) await scopeToNoTenant(tx, schemaOnly)
+    else await scopeToTenant(tx, schemaOnly, tenant, watch)
     undo.push(() => tx.execute(sql`select set_config('search_path', ${previous ?? ''}, true)`))
   }
   return async () => {
@@ -228,6 +331,15 @@ const ORPHAN_AFTER_MS = 24 * 60 * 60 * 1000
  * export const app = createApp().use(drizzle(db)).use(loanRoutes)
  */
 export function drizzle(db: DrizzleClient, options: DrizzleOptions = {}) {
+  if (options.tenant?.sharedSchemas) {
+    if (!options.tenant.schema) {
+      throw new Error(
+        'drizzle({ tenant: { sharedSchemas } }) goes with tenant.schema (schema per tenant): without it the search_path is never changed.',
+      )
+    }
+    sharedPath(options.tenant) // refuses a name that is not a plain schema name
+  }
+  if (options.tenant?.schema) schemaPerTenantClients.add(db)
   watchPrepared(PgPreparedQuery)
   writeSqlInOnePass()
   /** One round trip to the database; `/ready` reports what it throws. */
@@ -240,7 +352,10 @@ export function drizzle(db: DrizzleClient, options: DrizzleOptions = {}) {
     provides: Database,
     // hourly sweep of files nobody kept; runs once across instances like any cron
     jobs: options.files ? [filesCleanup] : [],
-    setup: ({ provide }) =>
+    setup: ({ provide, logger }) => {
+      const watch: SchemaWatch | undefined = options.tenant?.schema
+        ? { logger, reported: new Set(), looked: false, hinted: false }
+        : undefined
       provide(Database, {
         client: db,
         // a Drizzle transaction's own `.transaction()` opens a savepoint
@@ -253,17 +368,24 @@ export function drizzle(db: DrizzleClient, options: DrizzleOptions = {}) {
             : base.transaction(async (tx) => {
                 const client = tx as DrizzleClient
                 if (outer === undefined) {
-                  if (tenant !== null) await scopeToTenant(client, scope, tenant)
+                  if (tenant !== null) await scopeToTenant(client, scope, tenant, watch)
+                  else await scopeToNoTenant(client, scope)
                   return fn(tx)
                 }
                 // a savepoint (a nested transaction, or each request of a rollback test) runs as its
                 // own tenant, or as none, and gives the outer transaction its own setting back
-                const restore = await rescopeToTenant(client, scope, tenant)
+                const restore = await rescopeToTenant(client, scope, tenant, watch)
                 const result = await fn(tx)
                 await restore()
                 return result
               })
-          return Promise.resolve(open).catch(explainNoTransactions)
+          const explained = watch
+            ? Promise.resolve(open).catch((error: unknown) => {
+                hintOnMissingName(error, watch)
+                throw error
+              })
+            : Promise.resolve(open)
+          return explained.catch(explainNoTransactions)
         },
         ping,
         // a transaction-level advisory lock: held until `work` ends, released even if it throws
@@ -294,7 +416,8 @@ export function drizzle(db: DrizzleClient, options: DrizzleOptions = {}) {
         // statement_timeout / lock_timeout → 503 DATABASE_TIMEOUT; the pool's figures on /metrics
         timeout: postgresTimeout,
         pool: () => readPool(driverClient(db)),
-      }),
+      })
+    },
     // `/ready` answers 503 when this throws, so a load balancer stops sending traffic
     health: ping,
     onStart: async ({ logger }) => {

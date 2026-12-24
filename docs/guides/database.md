@@ -68,6 +68,12 @@ A request that was answered `408` (see [Limits](limits.md)) can no longer commit
 `transaction()` rolls back when the callback ends, and a new one throws `REQUEST_TIMEOUT`. A slow
 query itself keeps running in the database until its statement timeout stops it (below).
 
+A `transaction()` that had to wait for a connection looks again when the connection comes: when the
+request was answered `408` meanwhile, or its client has closed the connection before the
+transaction began, the callback does not run and the connection goes to the next request. So a
+burst of requests nobody waits for any more does not keep the pool busy. A transaction that has
+begun is not stopped when the client leaves: it finishes and commits.
+
 ## Pool size and timeouts
 
 `tmn new` writes `src/database/db.ts` with limits fit for production:

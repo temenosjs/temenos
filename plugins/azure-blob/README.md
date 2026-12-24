@@ -60,7 +60,8 @@ export const coverRoutes = routes('/covers')
   .get(
     '/link',
     async ({ query }) => ({ url: await storage.signedUrl(query.key, { expiresIn: '10m' }) }),
-    { query: t.Object({ key: t.String({ pattern: '^covers/' }) }) },
+    // the whole shape of a key that storage.put made: a pattern left open at the end would accept any path
+    { query: t.Object({ key: t.String({ pattern: '^covers/[0-9a-f-]{36}\\.(png|jpg)$' }) }) },
   )
 ```
 
@@ -97,7 +98,8 @@ export const videoRoutes = routes('/videos', { errors: VideoError })
       }
       return { key: body.key, size: file.size }
     },
-    { body: t.Object({ key: t.String({ pattern: '^videos/' }) }) },
+    // the whole shape of a key that storage.presignUpload made, closed at both ends
+    { body: t.Object({ key: t.String({ pattern: '^videos/[0-9a-f-]{36}\\.mp4$' }) }) },
   )
 ```
 

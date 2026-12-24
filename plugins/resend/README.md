@@ -40,6 +40,7 @@ A route that sends a mail:
 ```ts
 // src/modules/loans/reminder-mails.routes.ts
 import { mail, routes, t } from 'temenos'
+import { Email } from 'temenos/schemas'
 
 export const reminderMailRoutes = routes('/reminder-mails').post(
   '/',
@@ -52,7 +53,7 @@ export const reminderMailRoutes = routes('/reminder-mails').post(
     return { queued: true }
   },
   {
-    body: t.Object({ email: t.String({ format: 'email' }), title: t.String(), dueOn: t.String() }),
+    body: t.Object({ email: Email(), title: t.String(), dueOn: t.String() }),
   },
 )
 ```

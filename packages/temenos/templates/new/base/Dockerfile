@@ -2,25 +2,29 @@
 # Build:  docker build -t {{name}} .
 # Run:    docker run --env-file .env -p 3000:3000 {{name}}
 # The build installs from bun.lock: run `bun install` once and commit the lockfile.
+# What the build may read is limited by .dockerignore (no .env, keys, .npmrc or infra/).
+# A private registry: never copy .npmrc into the image (it stays in a layer). Give it to the
+# build as a secret, which no layer keeps:
+#         docker build --secret id=npmrc,src=$HOME/.npmrc -t {{name}} .
 # @if sql=yes
 # Migrate before the new version takes traffic:
 #         docker run --rm --env-file .env {{name}} bun run tmn db migrate
 # @end
 
-FROM oven/bun:1.5-slim AS base
+FROM oven/bun:1.5.0-slim AS base
 WORKDIR /app
 
 # every dependency, to bundle src/ into dist/
 FROM base AS build
 COPY package.json bun.lock ./
-RUN bun install --frozen-lockfile
+RUN --mount=type=secret,id=npmrc,target=/root/.npmrc bun install --frozen-lockfile
 COPY . .
 RUN bun run tmn build
 
 # only the dependencies the app needs to run
 FROM base AS deps
 COPY package.json bun.lock ./
-RUN bun install --frozen-lockfile --production
+RUN --mount=type=secret,id=npmrc,target=/root/.npmrc bun install --frozen-lockfile --production
 
 FROM base
 ENV NODE_ENV=production

@@ -32,7 +32,7 @@ runtime surprise.
 
 | Member | Does |
 |---|---|
-| `getSession(request)` | `{ user, session? }` when someone is logged in, `null` otherwise |
+| `getSession(request)` | `{ user, session?, expiresAt? }` when someone is logged in, `null` otherwise. `expiresAt` (a `Date` or milliseconds) is when the login ends, if the provider knows: a WebSocket or stream opened with it is closed then |
 | `roles(user)` | Optional. Only when roles do not live on the user object |
 | `cookieBased` | `true` when the session is a cookie, which turns on the CSRF checks |
 
@@ -164,10 +164,16 @@ with its own document. Without `openAPI()`, `/docs` lists none of Better Auth's 
 ### Login limits
 
 The routes where passwords are guessed and mail is sent (sign-in, sign-up, password reset,
-verification mail, two-factor and one-time codes) get tighter budgets than the rest of the app:
-10 a minute per address and 5 per 10 minutes per account (the `email`, `username` or
-`phoneNumber` in the body), whatever address the attempts come from. They use the app's rate
-limiting, so with `@temenosjs/redis` they hold across instances, and they follow `trustProxy`.
+verification mail, changing the email address, two-factor and one-time codes) get tighter budgets
+than the rest of the app: 10 a minute per address and 5 per 10 minutes per account, whatever
+address the attempts come from. They use the app's rate limiting, so with `@temenosjs/redis` they
+hold across instances, and they follow `trustProxy`.
+
+The account is the field Better Auth itself reads on that route: `username` on
+`/sign-in/username`, `phoneNumber` on the phone routes, `email` on the others, from a JSON or a
+form body. A request to such a route whose account cannot be read is not left out: all of them
+share one account budget per route. Routes that name no account in the body (they work on the
+session or a token, such as `/change-password`) are counted per address only.
 
 ```ts
 betterAuth(auth, {
@@ -241,7 +247,8 @@ export const app = createApp({ tenant: tenantFromPath('/v1/workspaces') })
 
 - A request with an API key (`Authorization: Bearer sk_…` with one of the prefixes, or any `X-API-Key`)
   is answered by `@temenosjs/api-keys` alone. An unknown or revoked key is `401`, even when a valid
-  session cookie comes with it.
+  session cookie or another provider's bearer token comes with it. A bearer key is read before
+  `X-API-Key`; the two are never combined.
 - Every other request goes to the providers that do not claim a credential (Better Auth, OAuth, JWT),
   in the order you added them; the first that finds a session wins.
 - Roles come from the provider that found the user. The CSRF checks apply to cookie logins, not to a

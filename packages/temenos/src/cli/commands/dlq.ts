@@ -2,7 +2,7 @@ import type { DeadLetter } from '../../plugins/contracts'
 import { CliError } from '../errors'
 import { inspectApp } from '../inspect/worker'
 import type { Command, CommandContext } from '../runner'
-import { plain, success } from '../ui'
+import { plainLine, stored, success } from '../ui'
 
 const SUBCOMMANDS = ['list', 'show', 'retry', 'discard'] as const
 type Action = (typeof SUBCOMMANDS)[number]
@@ -21,7 +21,17 @@ const ask = (
 }
 
 const line = (l: DeadLetter) =>
-  `${l.id.padEnd(8)} ${l.group.padEnd(16)} ${l.message.topic.padEnd(32)} ${String(l.attempts).padStart(2)}x  ${l.failedAt}  ${plain(l.reason.split('\n')[0]?.slice(0, 80) ?? '')}`
+  [
+    cell(l.id, 8),
+    cell(l.group, 16),
+    cell(l.message.topic, 32),
+    `${plainLine(String(l.attempts)).padStart(2)}x `,
+    `${plainLine(String(l.failedAt))} `,
+    plainLine(String(l.reason).split('\n')[0]?.slice(0, 80) ?? ''),
+  ].join(' ')
+
+/** A stored value as one cell of a table. */
+const cell = (value: unknown, width: number) => plainLine(String(value)).padEnd(width)
 
 /** `tmn dlq`: the messages a service gave up on, from the app's broker plugin (ADR-111). */
 export const dlqCommand: Command = {
@@ -74,21 +84,25 @@ export const dlqCommand: Command = {
     }
     const { letter } = answer
     if (action === 'show') {
-      ctx.print(`id        ${letter.id}`)
-      ctx.print(`service   ${letter.group}`)
-      ctx.print(`topic     ${letter.message.topic}`)
+      ctx.print(stored`id        ${letter.id}`)
+      ctx.print(stored`service   ${letter.group}`)
+      ctx.print(stored`topic     ${letter.message.topic}`)
       ctx.print(
-        `message   ${letter.message.id} from ${letter.message.source} at ${letter.message.occurredAt}`,
+        stored`message   ${letter.message.id} from ${letter.message.source} at ${letter.message.occurredAt}`,
       )
-      ctx.print(`request   ${letter.message.requestId ?? '-'}`)
-      ctx.print(`tries     ${letter.attempts}, gave up at ${letter.failedAt}`)
-      ctx.print(`reason    ${plain(letter.reason)}`)
+      ctx.print(stored`request   ${letter.message.requestId ?? '-'}`)
+      ctx.print(stored`tries     ${letter.attempts}, gave up at ${letter.failedAt}`)
+      ctx.print(stored`reason    ${letter.reason}`)
       ctx.print(`payload   ${JSON.stringify(letter.message.payload, null, 2)}`)
       return { letter }
     }
     if (!answer.done) throw new CliError('NOT_FOUND', `dead letter '${id}' is gone already.`)
     ctx.print(
-      success(action === 'retry' ? `${id} delivered again to ${letter.group}` : `${id} discarded`),
+      success(
+        action === 'retry'
+          ? stored`${id} delivered again to ${letter.group}`
+          : stored`${id} discarded`,
+      ),
     )
     return { id, group: letter.group, action }
   },
