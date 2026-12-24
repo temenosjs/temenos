@@ -7,7 +7,7 @@
     "os": "Linux 6.18.44-fc-v5705"
   },
   "versions": {
-    "Temenos JS": "1.15.1 + unreleased changes (1b7fd0b)",
+    "Temenos JS": "1.16.0 before release (1b7fd0b)",
     "Bun": "1.5.0",
     "Node.js": "26.15.1",
     "Elysia": "1.4.32",

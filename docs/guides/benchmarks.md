@@ -288,7 +288,7 @@ Three things follow from this:
 
 - Date: 2026-12-23
 - Machine: Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, 16 GB, Linux 6.18.44-fc-v5705
-- Versions: Temenos JS 1.15.1 + unreleased changes (1b7fd0b), Bun 1.5.0, Node.js 26.15.1, Elysia 1.4.32, Hono 5.0.5, Fastify 5.12.10, Koa 3.3.1, Express 5.3.0, NestJS 12.7.6, Drizzle ORM 0.45.4, PostgreSQL 16.16, Redis 7.0.15
+- Versions: Temenos JS 1.16.0 before release (1b7fd0b), Bun 1.5.0, Node.js 26.15.1, Elysia 1.4.32, Hono 5.0.5, Fastify 5.12.10, Koa 3.3.1, Express 5.3.0, NestJS 12.7.6, Drizzle ORM 0.45.4, PostgreSQL 16.16, Redis 7.0.15
 - Load: 64 connections, 5 rounds of 3 seconds each
 
 <!-- /results -->

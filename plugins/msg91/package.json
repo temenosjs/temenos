@@ -1,6 +1,6 @@
 {
   "name": "@temenosjs/msg91",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "MSG91 SMS provider for Temenos",
   "keywords": [
     "temenos",

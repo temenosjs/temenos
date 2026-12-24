@@ -1,6 +1,6 @@
 {
   "name": "@temenosjs/ses",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Amazon SES email provider for Temenos",
   "keywords": [
     "temenos",
