@@ -5,7 +5,7 @@ import { NotFoundException, type Static } from 'temenos'
 import { db } from '../../database/db'
 import { BookError, books, type NewBook } from './books.schema'
 
-export const bookService = {
+export const booksService = {
   list() {
     return db.select().from(books).orderBy(books.id)
   },

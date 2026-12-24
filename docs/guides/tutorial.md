@@ -20,11 +20,11 @@ Every feature is a module of four files in `src/modules/` ([Project structure](/
 tmn gen module books
 ```
 
-This writes `books.schema.ts`, `books.service.ts`, `books.routes.ts` and `books.test.ts`, and adds `.use(booksRoutes)` to `src/app.ts`. The next steps replace what it generated.
+This writes `books.schema.ts`, `books.service.ts`, `books.routes.ts` and `books.test.ts`, and adds `.use(booksRoutes)` to `src/app.ts`. In the next steps you replace the whole content of each of the four files.
 
 ## 2. Say what a book looks like
 
-```ts include=snippets/tutorial/books.schema.ts#schema
+```ts include=snippets/tutorial/src/modules/books/books.schema.ts
 ```
 
 `t` builds a schema that does three jobs: it checks the request, it types the handler, and it becomes the API reference. `Book` is what the API returns, `NewBook` is what a client may send.
@@ -33,14 +33,14 @@ This writes `books.schema.ts`, `books.service.ts`, `books.routes.ts` and `books.
 
 The service holds the rules. It knows nothing about HTTP, so you can call it from a job or a test as well.
 
-```ts include=snippets/tutorial/books.service.ts#service
+```ts include=snippets/tutorial/src/modules/books/books.service.ts
 ```
 
 `NotFoundException` and `ConflictException` are built in. Throwing one gives the client the right status and an error body with a code (step 6). This tutorial keeps the books in memory so it needs no database; the [database guide](/guides/database) swaps the `Map` for a table without changing the routes.
 
 ## 4. Add the routes
 
-```ts include=snippets/tutorial/books.routes.ts#routes
+```ts include=snippets/tutorial/src/modules/books/books.routes.ts
 ```
 
 Each route says who may call it:
@@ -51,12 +51,29 @@ Each route says who may call it:
 
 `body` and `params` are checked before the handler runs, and `response` shapes what is sent back. `t.Numeric()` turns the `:id` text into a number.
 
-## 5. Mount it
+## 5. See it mounted
 
-```ts include=snippets/tutorial/app.ts#app
+`tmn gen module` already added the module to `src/app.ts`, so there is nothing to change. The file looks like this, plugins first and modules after:
+
+```ts
+import { createApp } from 'temenos'
+import { jwt } from '@temenosjs/jwt'
+import './auth/user'
+import { env } from './config/env'
+import { booksRoutes } from './modules/books/books.routes'
+
+// Plugins go first, then your modules (`tmn gen module <name>` adds them below).
+export const app = createApp({
+  docs: { title: 'library-api' },
+})
+  .use(jwt({ secret: env.JWT_SECRET }))
+  .use(booksRoutes)
+
+// The type the frontend imports for a typed client.
+export type App = typeof app
 ```
 
-Your own `src/app.ts` also has the JWT plugin before the module: plugins first, modules after. Start the server with `tmn dev` and open `http://localhost:3000/docs`: the three routes are there with their schemas and their possible errors.
+Start the server with `tmn dev` and open `http://localhost:3000/docs`: the three routes are there with their schemas and their possible errors.
 
 ## 6. See the errors
 
@@ -87,7 +104,7 @@ A request without a login is `401 UNAUTHORIZED`, and a member who adds a book is
 
 `temenos/testing` runs the app in the same process, with a typed client and a fake login, so the test reads like the story above.
 
-```ts include=snippets/tutorial/books.test.ts#test
+```ts include=snippets/tutorial/src/modules/books/books.test.ts
 ```
 
 Run it with `tmn test`. `t.as('member-1')` logs in as a member without a token; `t.as({ id, role })` sets the role (with Better Auth pass a whole user, `email` and `name` too: see [Testing](/guides/testing)).

@@ -32,7 +32,7 @@ shared scripts. [Install the `tmn` command](/guides/installation) has the detail
 
 ```bash
 tmn new library-api --database postgres --auth jwt --yes --install   # 1. create the app
-cd library-api && cp .env.example .env
+cd library-api && cp .env.example .env    # fill in JWT_SECRET; Postgres must be running
 
 tmn gen resource books                    # 2. a table, CRUD routes and a test
 tmn gen module loans                      #    an empty module for your own rules

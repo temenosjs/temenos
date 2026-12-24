@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { mkdir, readdir, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { TEMENOS_VERSION } from '../../version'
 import { claudeCopies, linkClaudeSkills, newKitFiles, writeAt } from '../ai-kit'
@@ -213,6 +213,21 @@ export function addedAfter(a: NewAnswers): string[] {
   ]
 }
 
+/** Starts the database that the new app's `.env.example` points at, for people who have none running. */
+function databaseStep(name: string, database: string): string[] {
+  const dbname = name.replaceAll('-', '_')
+  const own = '   # or set DATABASE_URL to your own'
+  if (database === 'postgres')
+    return [
+      `docker run -d --name ${name}-db -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=${dbname} postgres:17${own}`,
+    ]
+  if (database === 'mysql')
+    return [
+      `docker run -d --name ${name}-db -p 3306:3306 -e MYSQL_ROOT_PASSWORD=password -e MYSQL_DATABASE=${dbname} mysql:8.4${own}`,
+    ]
+  return []
+}
+
 /** Every file of a new app (not yet written). */
 export async function generateFiles(
   name: string,
@@ -388,10 +403,16 @@ export const newCommand: Command = {
         ctx.log('bun install failed: the app is created, run it again from the folder.')
     }
 
+    const toFill = /^[A-Z0-9_]+=$/m.test(await readFile(join(dir, '.env.example'), 'utf8'))
     const nextSteps = [
       ...(where === '.' ? [] : [`cd ${where}`]),
       ...(installed ? [] : ['bun install']),
-      'cp .env.example .env   # then fill in the values',
+      `cp .env.example .env${toFill ? '   # then fill in the values' : ''}`,
+      ...databaseStep(name, answers.database),
+      // sign-up and login answer 500 until the tables they keep people in exist
+      ...(answers.auth === 'better-auth' || answers.auth === 'api-keys'
+        ? ['bun run tmn db generate && bun run tmn db migrate   # the login tables']
+        : []),
       'bun run dev',
     ]
     ctx.print(success(`Created ${name} in ${where} (${files.length} files).`))

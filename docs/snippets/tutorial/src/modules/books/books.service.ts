@@ -1,3 +1,4 @@
+// src/modules/books/books.service.ts
 import { ConflictException, NotFoundException } from 'temenos'
 import type { Book, NewBook } from './books.schema'
 
@@ -9,7 +10,7 @@ type BookRow = typeof Book.static
 const rows = new Map<number, BookRow>()
 let nextId = 1
 
-export const bookService = {
+export const booksService = {
   list(): BookRow[] {
     return [...rows.values()]
   },

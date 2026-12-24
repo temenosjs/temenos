@@ -38,26 +38,35 @@ You need [Bun](https://bun.sh) 1.2 or newer. The npm package is `temenos`; the p
 
 ```bash
 bun add -g temenos                  # once: installs the tmn command
-tmn new library-api --install
+tmn new library-api --database none --auth none --queue none --yes --install
 cd library-api
-cp .env.example .env                # then fill in the values it lists
+cp .env.example .env
 tmn dev
 ```
 
 Open `http://localhost:3000/health` and you get `{ "status": "ok" }`. The API reference is served
 at `http://localhost:3000/docs` in development.
 
-`tmn new` asks for a database, authentication, background jobs, a cache, email and a schema
-library. Add `--yes` to take every default, or answer up front:
+### With Postgres and a login
+
+Without those flags, `tmn new` asks for a database, authentication, background jobs, a cache, email and a schema
+library. With `--yes` it takes the defaults: Postgres, Better Auth and pg-boss.
 
 ```bash
-tmn new library-api --database postgres --auth jwt --queue none --yes --install
+tmn new library-app --yes --install
+cd library-app
+cp .env.example .env       # then set BETTER_AUTH_SECRET: openssl rand -base64 32
+docker run -d --name library-app-db -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=library_app postgres:17
+
+tmn gen resource books     # a table, CRUD routes with roles, and a test
+tmn db generate            # the migration for the login tables and the books
+tmn db migrate
+tmn dev
 ```
 
-Then let it write the code that is the same in every app:
+Two more commands you will use soon:
 
 ```bash
-tmn gen resource books     # a table, CRUD routes with roles, and a test
 tmn add resend             # a provider: the package, the .use() and the env variables
 tmn doctor                 # checks the structure, the versions and the app
 ```
@@ -68,14 +77,14 @@ To try it without installing anything, run `bunx temenos new library-api`. [The 
 
 ```ts
 // src/modules/books/books.routes.ts
-export const bookRoutes = routes('/books', { tag: 'Books' })
-  .get('/', () => bookService.list(), { public: true, response: t.Array(Book) })
-  .post('/', ({ body }) => bookService.add(body), {
+export const booksRoutes = routes('/books', { tag: 'Books' })
+  .get('/', () => booksService.list(), { public: true, response: t.Array(Book) })
+  .post('/', ({ body }) => booksService.add(body), {
     role: 'admin',
     body: NewBook,
     response: Book,
   })
-  .post('/:id/borrow', ({ params }) => bookService.borrow(params.id), {
+  .post('/:id/borrow', ({ params }) => booksService.borrow(params.id), {
     params: t.Object({ id: t.Numeric() }),
     response: Book,
   })

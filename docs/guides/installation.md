@@ -17,15 +17,13 @@ Do not want to install it? [Run it without installing](#without-installing) work
 
 ## 2. Create the app
 
-```bash
-tmn new library-api --install
-```
-
-`tmn new` asks six questions: database, authentication, background jobs, cache, email and schema library. `--install` runs `bun install` when it is done. Add `--yes` to take every default, or pass flags to answer them up front:
+Start with an app that needs nothing else on your machine: no database and no login yet.
 
 ```bash
-tmn new library-api --database postgres --auth jwt --queue none --yes --install
+tmn new library-api --database none --auth none --queue none --yes --install
 ```
+
+Without the flags, `tmn new library-api --install` asks six questions: database, authentication, background jobs, cache, email and schema library. `--install` runs `bun install` when it is done, and `--yes` takes the default for every question you did not answer.
 
 The folder name is the app name: lower-case letters, digits and `-`. A folder that already has files in it is refused. [Choose your setup](/guides/setup) builds this line for you.
 
@@ -33,11 +31,11 @@ The folder name is the app name: lower-case letters, digits and `-`. A folder th
 
 ```bash
 cd library-api
-cp .env.example .env     # then fill in the values the file lists
+cp .env.example .env
 tmn dev
 ```
 
-`tmn dev` restarts the server when a file changes. Without a value that the app needs, startup stops with a message that names the variable; it never starts half configured.
+`tmn dev` restarts the server when a file changes.
 
 Open `http://localhost:3000/health`:
 
@@ -53,13 +51,41 @@ Let `tmn` write the files. It puts them where the structure expects them, mounts
 `src/app.ts` and adds a test:
 
 ```bash
-tmn gen resource books     # a books table with list, view, create, update and delete routes
-tmn db generate            # the migration for the new table
-tmn db migrate             # applied to DATABASE_URL
+tmn gen module books
 ```
 
-Open `http://localhost:3000/docs` again: the books routes are there. The database must be running; without one, use
-`tmn gen module books` for the four files with no table.
+Open `http://localhost:3000/docs` again: the books route is there. It answers `401` until you add a login or
+write `public: true`, because every route is closed by default. [Your first API](/guides/tutorial) goes on from here.
+
+## With Postgres and a login
+
+The defaults of `tmn new` are Postgres, sign-up and login with Better Auth, and background jobs kept in Postgres. That app
+needs a running Postgres and one secret before it starts:
+
+```bash
+tmn new library-app --yes --install
+cd library-app
+cp .env.example .env
+```
+
+1. Put a value in `BETTER_AUTH_SECRET` in `.env`. `openssl rand -base64 32` makes one.
+2. Start Postgres. With Docker, this line matches the `DATABASE_URL` in `.env`. To use a Postgres you already have, create a
+   database and change `DATABASE_URL`.
+
+```bash
+docker run -d --name library-app-db -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=library_app postgres:17
+```
+
+3. Create the tables and start the app:
+
+```bash
+tmn gen resource books     # a books table with list, view, create, update and delete routes
+tmn db generate            # the migration, for the login tables and the books
+tmn db migrate             # applied to DATABASE_URL
+tmn dev
+```
+
+Without a value that the app needs, startup stops with a message that names the variable; it never starts half configured.
 
 ## The commands you will use most
 
@@ -115,6 +141,9 @@ Every `tmn` command in these docs works this way: write `bunx temenos` in place 
 | `bun: command not found` | Bun is not installed | Install it from bun.sh, then open a new terminal |
 | `tmn: command not found` | The command is not installed, or Bun's folder for commands is not on your `PATH` | Run `bun add -g temenos`. If it warns about `$PATH`, add the folder that `bun pm bin -g` prints to your `PATH` and open a new terminal |
 | A variable name and "is required" at startup | `.env` is missing a value | Copy `.env.example` to `.env` and fill it in |
+| `connect ECONNREFUSED 127.0.0.1:5432` | Postgres is not running | Start it ([With Postgres and a login](#with-postgres-and-a-login)) or point `DATABASE_URL` at yours |
+| `database "library_app" does not exist` | Postgres runs, but has no database with that name | Create it, or change the name at the end of `DATABASE_URL` |
+| `relation "user" does not exist`, or sign-up answers `500` | The tables are not there yet | Run `tmn db generate`, then `tmn db migrate` |
 | The folder is refused | It already has files in it | Choose a new folder name |
 
 ## Related

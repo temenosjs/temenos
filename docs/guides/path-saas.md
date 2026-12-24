@@ -7,7 +7,9 @@ You are building one app that serves many customers. Each customer (a tenant) se
 ```bash
 bun add -g temenos    # once: installs the tmn command
 tmn new library-cloud --database postgres --auth better-auth --queue pg-boss --mail resend --yes --install
-cd library-cloud && cp .env.example .env
+cd library-cloud && cp .env.example .env    # then fill in the values it lists
+docker run -d --name library-cloud-db -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=library_cloud postgres:17    # or your own Postgres
+tmn db generate && tmn db migrate    # the login tables
 tmn add stripe --yes       # or razorpay, or paddle (it also handles sales tax)
 ```
 

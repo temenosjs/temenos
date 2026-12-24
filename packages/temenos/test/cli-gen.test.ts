@@ -60,6 +60,21 @@ export type App = typeof app
     )
   })
 
+  it('goes before the named plugins and before every module, whichever comes first', () => {
+    const imports = `import { jwt } from '@temenosjs/jwt'\nimport { booksRoutes } from './modules/books/books.routes'\n`
+    const position = { before: ['jwt'] }
+    const app = (chain: string) => `${imports}export const app = createApp()${chain}\n`
+    expect(
+      addUse('x.ts', app('.use(jwt({})).use(booksRoutes)'), 'app', 'drizzle(db)', position),
+    ).toBe(app('.use(drizzle(db)).use(jwt({})).use(booksRoutes)'))
+    expect(
+      addUse('x.ts', app('.use(sentry()).use(booksRoutes)'), 'app', 'drizzle(db)', position),
+    ).toBe(app('.use(sentry()).use(drizzle(db)).use(booksRoutes)'))
+    expect(addUse('x.ts', app('.use(sentry())'), 'app', 'drizzle(db)', position)).toBe(
+      app('.use(sentry()).use(drizzle(db))'),
+    )
+  })
+
   it('does nothing when it is already there', () => {
     const once = addUse('app.ts', app, 'app', 'b')
     expect(once).toBe(app)

@@ -7,7 +7,9 @@ You are building the backend of an app people sign up to: data in Postgres, emai
 ```bash
 bun add -g temenos    # once: installs the tmn command
 tmn new library-api --database postgres --auth better-auth --queue pg-boss --yes --install
-cd library-api && cp .env.example .env
+cd library-api && cp .env.example .env    # then fill in the values it lists
+docker run -d --name library-api-db -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=library_api postgres:17    # or your own Postgres
+tmn db generate && tmn db migrate    # the login tables
 ```
 
 Better Auth keeps users and sessions in your Postgres, and pg-boss runs background jobs there, so Postgres is the only server you need. When members upload files such as book covers, add a bucket. Without one, files go to the local disk:

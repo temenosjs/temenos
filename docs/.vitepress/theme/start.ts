@@ -232,6 +232,19 @@ export function commands(name: string, answers: Answers, extras: readonly string
     `cd ${name}`,
   ]
   for (const plugin of extras) lines.push(`tmn add ${plugin} --yes`)
-  lines.push('cp .env.example .env    # then fill in the values it lists', 'tmn dev')
+  lines.push('cp .env.example .env    # then fill in the values it lists')
+  const dbname = name.replaceAll('-', '_')
+  // the server that DATABASE_URL in the new app's .env.example points at
+  if (answers.database === 'postgres')
+    lines.push(
+      `docker run -d --name ${name}-db -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=${dbname} postgres:17    # or your own Postgres`,
+    )
+  if (answers.database === 'mysql')
+    lines.push(
+      `docker run -d --name ${name}-db -p 3306:3306 -e MYSQL_ROOT_PASSWORD=password -e MYSQL_DATABASE=${dbname} mysql:8.4    # or your own MySQL`,
+    )
+  if (answers.auth === 'better-auth' || answers.auth === 'api-keys')
+    lines.push('tmn db generate && tmn db migrate    # the login tables')
+  lines.push('tmn dev')
   return lines
 }

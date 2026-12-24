@@ -1,8 +1,8 @@
-import { treaty } from '@elysiajs/eden'
-import type { App } from './app'
-
 // #region client
-// In a frontend, import only the type: `import type { App } from '../library-api/src/app'`
+import { treaty } from '@elysiajs/eden'
+// only the type; in a frontend next to the API the path is '../library-api/src/app'
+import type { App } from './src/app'
+
 export const api = treaty<App>('localhost:3000')
 
 export async function listTitles() {

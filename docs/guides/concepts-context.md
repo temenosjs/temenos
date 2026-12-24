@@ -26,7 +26,7 @@ Jobs and event listeners run with the request id and user of the code that start
 ```ts
 await transaction(async () => {
   await loanService.create(input)      // uses the transaction
-  await bookService.markOnLoan(id)     // so does this, without being told
+  await booksService.markOnLoan(id)     // so does this, without being told
 })
 ```
 

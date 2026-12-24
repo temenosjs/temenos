@@ -1,8 +1,8 @@
+// #region table
 // src/modules/books/books.schema.ts
 import { boolean, pgTable, serial, text } from 'drizzle-orm/pg-core'
 import { errors, t } from 'temenos'
 
-// #region table
 // The table. `tmn db generate` turns it into a migration.
 export const books = pgTable('books', {
   id: serial('id').primaryKey(),

@@ -7,7 +7,8 @@ You are adding a feature that asks a language model: suggest books, summarise a 
 ```bash
 bun add -g temenos    # once: installs the tmn command
 tmn new library-api --database postgres --auth jwt --queue pg-boss --yes --install
-cd library-api && cp .env.example .env
+cd library-api && cp .env.example .env    # then fill in the values it lists
+docker run -d --name library-api-db -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=library_api postgres:17    # or your own Postgres
 tmn add anthropic --yes    # or: tmn add openai --yes
 ```
 

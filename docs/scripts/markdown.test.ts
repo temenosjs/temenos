@@ -47,7 +47,7 @@ describe('markdown the theme would otherwise break', () => {
 describe('included snippets', () => {
   test('a tab label stays on the block, so a code group can name the file', () => {
     const tokens = md.parse(
-      '```ts [books.schema.ts] include=snippets/tutorial/books.schema.ts#schema\n```\n',
+      '```ts [books.schema.ts] include=snippets/tutorial/src/modules/books/books.schema.ts#schema\n```\n',
       { relativePath: 'index.md' },
     )
     const fence = tokens.find((t) => t.type === 'fence')

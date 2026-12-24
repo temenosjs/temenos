@@ -35,16 +35,16 @@ aside: false
 
 ::: code-group
 
-```ts [books.routes.ts] include=snippets/tutorial/books.routes.ts#routes
+```ts [books.routes.ts] include=snippets/tutorial/src/modules/books/books.routes.ts#routes
 ```
 
-```ts [books.service.ts] include=snippets/tutorial/books.service.ts#service
+```ts [books.service.ts] include=snippets/tutorial/src/modules/books/books.service.ts#service
 ```
 
-```ts [books.schema.ts] include=snippets/tutorial/books.schema.ts#schema
+```ts [books.schema.ts] include=snippets/tutorial/src/modules/books/books.schema.ts#schema
 ```
 
-```ts [books.test.ts] include=snippets/tutorial/books.test.ts#test
+```ts [books.test.ts] include=snippets/tutorial/src/modules/books/books.test.ts#test
 ```
 
 :::
@@ -79,10 +79,10 @@ aside: false
 # once: installs the tmn command
 bun add -g temenos
 
-# asks for a database, a login, a queue...
-tmn new library-api --install
+# leave the flags out, and it asks for a database, a login, a queue...
+tmn new library-api --database none --auth none --queue none --yes --install
 cd library-api
-cp .env.example .env    # fill in the values it lists
+cp .env.example .env
 
 # runs it, and restarts when a file changes
 tmn dev
@@ -180,7 +180,7 @@ tmn build --binary
 <div>
 <p class="eyebrow">Get started</p>
 <h2>A running app in a minute</h2>
-<p>You need Bun 1.2 or newer. The new app has a health check, a test and the files your coding agent reads.</p>
+<p>You need Bun 1.2 or newer, and nothing else: add a database and a login when you want them. The new app has a health check, a test and the files your coding agent reads.</p>
 <div class="home-start">
 <a class="home-button primary" href="./guides/installation">Read the installation guide <IconArrowRight class="t-icon t-arrow" aria-hidden="true" /></a>
 </div>
@@ -189,9 +189,9 @@ tmn build --binary
 
 ```bash
 bun add -g temenos      # the tmn command
-tmn new library-api --install
+tmn new library-api --database none --auth none --queue none --yes --install
 cd library-api
-cp .env.example .env    # then fill in the values it lists
+cp .env.example .env
 tmn dev
 ```
 

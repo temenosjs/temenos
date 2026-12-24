@@ -1,8 +1,10 @@
-import { afterEach, expect, it } from 'bun:test'
+import { afterEach, expect, test } from 'bun:test'
 import { testApp } from 'temenos/testing'
 import { reachable } from '../../../test/setup'
 
 const { app } = await import('../../app')
+// the page shows plain `it`; here the tests need a Postgres
+const it = test.skipIf(!reachable)
 
 let stop: (() => Promise<void>) | undefined
 afterEach(async () => {
@@ -12,7 +14,7 @@ afterEach(async () => {
 
 // The real token, end to end, through app.handle() with a Bearer header. It runs first: testApp()
 // swaps the app's login for t.as(). It is not rolled back: the setup recreates the tables.
-it.skipIf(!reachable)('the token from /auth/login is accepted by the other routes', async () => {
+it('the token from /auth/login is accepted by the other routes', async () => {
   const post = (path: string, body: unknown, token?: string) =>
     app.handle(
       new Request(`http://localhost${path}`, {
@@ -39,7 +41,7 @@ it.skipIf(!reachable)('the token from /auth/login is accepted by the other route
 // src/modules/members/members.test.ts
 const asha = { email: 'asha@example.com', password: 'a long passphrase' }
 
-it.skipIf(!reachable)('a member signs up once and logs in with the right password', async () => {
+it('a member signs up once and logs in with the right password', async () => {
   const t = testApp(app, { database: 'rollback' })
   stop = () => t.stop()
 
