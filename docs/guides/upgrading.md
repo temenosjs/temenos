@@ -101,6 +101,34 @@ Bun installs a major outside its plugin's range without a warning, so run `tmn d
 
 The [Changelog](/reference/changelog) lists every release: what was added, what changed and what needs your attention. Breaking changes are called out at the top of a release.
 
+## From 1.15 to 1.16
+
+A security release. **Every app should update,** and update the `@temenosjs/*` packages with it: some fixes are in the plugins. Read the table first, because some defaults are stricter.
+
+| You have | What changed | What to do |
+|---|---|---|
+| [A schema per tenant](/guides/multi-tenancy) (`drizzle(db, { tenant: { schema } })`) | `public` is no longer searched after the tenant's schema | For tables every tenant shares, add `sharedSchemas: ['public']` (the earlier behaviour), or move them to a schema of their own and name that |
+| [`resource()`](/guides/resource) in an app with tenants | It filters by tenant on every database. On a table with a `tenant_id` column, a request without a tenant finds no rows. A table without the column is refused when the request has a tenant, unless each tenant has its own schema | Add the column, or `shared: true` for a table every tenant shares |
+| `SERVICE_SECRET` with [jobs](/guides/jobs) or [sagas](/guides/microservices#sagas) | A job's tenant and a saga step's reply must be signed | Update the workers first. While old and new versions run together, set `JOBS_UNSIGNED_TENANT_UNTIL` and `SAGAS_UNSIGNED_REPLIES_UNTIL` to a time shortly after the deploy |
+| A named service in production | It does not start without a strong `SERVICE_SECRET` | `openssl rand -hex 32`, the same value in every service |
+| [`oauth()`](/guides/oauth) in production | It does not start without `APP_URL` or `baseUrl` | Set `APP_URL` to the public address |
+| A token for `/metrics` or another ops route | Under 8 characters, the app does not start | Use a longer one: `openssl rand -hex 32` |
+| [Realtime](/guides/realtime) and [WebSockets](/guides/websockets) | Connections close when their login expires. One user can have 100 sockets on an instance. Rooms outside a tenant have a new key | Let the client connect again. During a rolling deploy, old and new instances do not share those rooms |
+| [Mail](/guides/mail) to several people | A comma-separated string is no longer read as a list | Pass an array |
+| [Tracing](/guides/tracing) | A `traceparent` from outside is not continued | If only your own gateway or mesh reaches the app, set `trustIncomingTrace: true` |
+| An [`http`](/guides/http) client with a `baseUrl` | A path that leaves the base address is refused, and a redirect to another origin goes without your headers | Use a separate client for the other origin |
+| [Storage](/guides/storage) keys with `.` or `..` parts, a leading `/` or a backslash | Refused with `400 INVALID_STORAGE_KEY` | Store files under plain keys |
+| A site with `apiProxy()` behind a proxy that changes `Host` | The visitor's own `X-Forwarded-Host` is not trusted | Set `TRUST_PROXY` on the site, or add the site to `cors.origins` |
+| Production Compose files from `tmn gen infra` | Each service has its own database password, and Redis and the broker have one too | Generate again, fill in the new values, and follow [the CLI guide](/guides/cli) for a stack that already runs |
+| Images built from generated files | They no longer hold other services, `.npmrc` or key files. A `*.pem` or `*.key` file the app needs has to be allowed in `.dockerignore` (`!path`) | Build again. If an old image held real secrets, change them and delete the image |
+| `@temenosjs/better-auth` or `@temenosjs/opentelemetry` | They need `temenos` 1.16 | Update them together |
+
+New in 1.16:
+
+- [`realtime.disconnect({ userId })`](/guides/websockets) ends a user's sockets and streams on every instance, for a logout, a ban or a new role. Better Auth's sign-out and admin actions do it for you.
+- An installed `tmn` runs the version of `temenos` your app has. Update it once with `bun add -g temenos@latest`.
+- Faster inserts, queries and cached reads, with nothing to change.
+
 ## 1.15.1
 
 A security release. Update if your app uses [sagas](/guides/microservices#sagas): from 1.2.0 to 1.15.0 a request from outside could, in some apps, have an event taken as the answer a saga step waits for.
