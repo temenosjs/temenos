@@ -10,7 +10,7 @@ const gates = [
   { id: 'login', name: 'Login', from: 'on by default' },
   { id: 'role', name: 'Role', from: "role: 'admin'" },
   { id: 'validation', name: 'Validation', from: 'body: NewBook' },
-  { id: 'rule', name: 'Your rule', from: 'bookService' },
+  { id: 'rule', name: 'Your rule', from: 'booksService' },
 ]
 
 const list = requests as Request[]

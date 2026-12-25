@@ -6,7 +6,7 @@ In [part 1](/guides/tutorial) the books lived in memory and every login was a fa
 |---|---|
 | You start with | The `library-api` app from [part 1](/guides/tutorial) |
 | You use | `tmn add`, `tmn db`, `errors()`, `temenos/crypto`, `sign()`, rollback tests, `tmn build` |
-| You need | A Postgres you can reach: `docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:17` is enough |
+| You need | A Postgres you can reach: `docker run -d --name library-api-db -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=library_api postgres:17` is enough |
 | Time | About 30 minutes |
 
 ## 1. Add Postgres
@@ -29,21 +29,21 @@ Changes:
   src/database/seed.ts     create
 ```
 
-Copy the new `DATABASE_URL` line from `.env.example` to `.env` and point it at your Postgres. The app now reads it when it starts:
+Copy the new `DATABASE_URL` line from `.env.example` to `.env`. It fits the Postgres from the `docker run` line above; for another one, change it. The app now reads it when it starts:
 
 ```ts include=snippets/tutorial-2/src/config/env.ts#env
 ```
 
 ## 2. Turn the books into a table
 
-Add the table to `books.schema.ts`, above the two schemas from part 1, which stay as they are:
+Put this at the top of `books.schema.ts`, in place of its `import` line. The two schemas from part 1 stay below it as they are:
 
 ```ts include=snippets/tutorial-2/src/modules/books/books.schema.ts#table
 ```
 
-`src/database/schema.ts` lists every module's tables for the migration tool. The books module is older than the database, so add it by hand. From now on, `tmn gen module` adds new modules here for you:
+`src/database/schema.ts` lists every module's tables for the migration tool. Add the books to it (`tmn gen resource` does this for you, `tmn gen module` does not know your tables):
 
-```ts include=snippets/tutorial-2/src/database/schema.ts#schema
+```ts include=snippets/tutorial-2/src/database/schema.ts#books
 ```
 
 Write the migration and apply it:
@@ -55,7 +55,7 @@ tmn db migrate      # applied to DATABASE_URL
 
 ## 3. Give the rule its own error code
 
-In part 1 a second borrow answered the generic `409 CONFLICT`. A client that wants to show "someone else has this book" needs a code it can rely on. Add it to `books.schema.ts`:
+In part 1 a second borrow answered the generic `409 CONFLICT`. A client that wants to show "someone else has this book" needs a code it can rely on. Add it at the end of `books.schema.ts`:
 
 ```ts include=snippets/tutorial-2/src/modules/books/books.schema.ts#errors
 ```
@@ -84,7 +84,7 @@ A login is its own module:
 tmn gen module members
 ```
 
-The table stores a hash of each password, never the password itself:
+The table stores a hash of each password, never the password itself. Replace `members.schema.ts` with these two blocks:
 
 ```ts include=snippets/tutorial-2/src/modules/members/members.schema.ts#table
 ```
@@ -102,7 +102,12 @@ The routes are `public`, because nobody can be logged in before they log in. Eac
 ```ts include=snippets/tutorial-2/src/modules/members/members.routes.ts#routes
 ```
 
-Run `tmn db generate` and `tmn db migrate` again for the `members` table. `src/app.ts` now has both plugins first and both modules after them. Check that the imports use the names your files export:
+Add the new table to `src/database/schema.ts`, then run `tmn db generate` and `tmn db migrate` again:
+
+```ts include=snippets/tutorial-2/src/database/schema.ts#members
+```
+
+In `src/app.ts`, put both plugins first and both modules after them:
 
 ```ts include=snippets/tutorial-2/src/app.ts#app
 ```
@@ -149,7 +154,22 @@ A wrong password answers `401`:
 
 ## 8. Test against Postgres
 
-Replace `books.test.ts` from part 1, whose `reset()` no longer exists. With `database: 'rollback'`, each test runs inside a transaction that is rolled back at the end, so the tests can run in any order on the same database:
+Replace `books.test.ts` from part 1, whose `reset()` no longer exists. With `database: 'rollback'`, each test runs inside a transaction that is rolled back at the end, so the tests can run in any order on the same database. Both test files start with these lines:
+
+```ts
+import { afterEach, expect, it } from 'bun:test'
+import { testApp } from 'temenos/testing'
+import { app } from '../../app'
+
+// ends the transaction, also when a test fails
+let stop: (() => Promise<void>) | undefined
+afterEach(async () => {
+  await stop?.()
+  stop = undefined
+})
+```
+
+Then come the tests:
 
 ```ts include=snippets/tutorial-2/src/modules/books/books.test.ts#test
 ```
@@ -157,7 +177,7 @@ Replace `books.test.ts` from part 1, whose `reset()` no longer exists. With `dat
 ```ts include=snippets/tutorial-2/src/modules/members/members.test.ts#test
 ```
 
-`t.as()` logs a test in without a token, so these tests do not need to log in first. Set `DATABASE_URL` to a test database before you run `bun run test`. [Testing](/guides/testing) has the setup for CI.
+`t.as()` logs a test in without a token, so these tests do not need to log in first. They use the database in `.env` and leave nothing behind in it. [Testing](/guides/testing) has the setup for CI.
 
 ## 9. Ship it
 

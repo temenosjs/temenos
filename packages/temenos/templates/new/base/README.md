@@ -7,6 +7,17 @@ A [Temenos JS](https://temenosjs.github.io/temenos/) app: Bun, Elysia and a fixe
 ```bash
 bun install
 cp .env.example .env   # then fill in the values
+# @if service=no
+# @if database=postgres
+docker run -d --name {{name}}-db -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB={{dbname}} postgres:17   # or set DATABASE_URL to your own
+# @end
+# @if database=mysql
+docker run -d --name {{name}}-db -p 3306:3306 -e MYSQL_ROOT_PASSWORD=password -e MYSQL_DATABASE={{dbname}} mysql:8.4   # or set DATABASE_URL to your own
+# @end
+# @if auth=better-auth
+bun run tmn db generate && bun run tmn db migrate   # the login tables
+# @end
+# @end
 bun run dev            # http://localhost:3000, API reference at /docs
 ```
 

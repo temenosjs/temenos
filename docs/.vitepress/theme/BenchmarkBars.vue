@@ -25,6 +25,12 @@ const results = computed(() => {
 })
 const longest = computed(() => Math.max(...results.value.map((v) => v[metric.value])))
 const ours = (name: string) => name.startsWith('temenos')
+/** With nothing else on, the variants do not do the same work: each row says what its bar pays for. */
+const does = (name: string) => {
+  if (props.suite !== 'basics') return undefined
+  if (!ours(name)) return 'Routing and validation only'
+  return name === 'temenos' ? 'Also login lookup, limits, security headers, log line' : 'Also login lookup, limits, security headers'
+}
 </script>
 
 <template>
@@ -53,6 +59,10 @@ const ours = (name: string) => name.startsWith('temenos')
         {{ r.title }}
       </button>
     </div>
+    <p v-if="suite === 'basics'" class="m-0 mb-4 rounded-lg bg-brand-soft px-3 py-2.5 text-[12.5px] leading-[1.5] text-ink">
+      <strong>Not the same work.</strong> Temenos JS also runs its login lookup, limits, security headers and a
+      log line on every request here. The others only route and validate.
+    </p>
     <figcaption class="m-0 flex justify-between gap-4 text-[12px] leading-[18px] text-muted">
       <span>{{ shown.label }}, one core</span><span>{{ shown.better }}</span>
     </figcaption>
@@ -60,12 +70,18 @@ const ours = (name: string) => name.startsWith('temenos')
       <div
         v-for="v in results"
         :key="v.name"
-        class="grid grid-cols-[132px_minmax(0,1fr)_56px] items-center gap-x-3 py-[5px] text-[12.5px] leading-[18px] sm:grid-cols-[190px_minmax(0,1fr)_60px]"
-        :class="ours(v.name) ? 'font-semibold text-ink' : 'text-muted'"
+        class="grid items-center gap-x-3 py-[5px] text-[12.5px] leading-[18px]"
+        :class="[
+          ours(v.name) ? 'font-semibold text-ink' : 'text-muted',
+          suite === 'basics'
+            ? 'grid-cols-[150px_minmax(0,1fr)_56px] sm:grid-cols-[300px_minmax(0,1fr)_60px]'
+            : 'grid-cols-[132px_minmax(0,1fr)_56px] sm:grid-cols-[190px_minmax(0,1fr)_60px]',
+        ]"
       >
         <dt class="m-0 font-[inherit]">
           {{ v.title }}
           <span class="block text-[11px] font-normal leading-[14px] text-muted sm:inline">{{ v.runtime }}</span>
+          <span v-if="does(v.name)" class="block text-[11px] font-normal leading-[14px] text-muted">{{ does(v.name) }}</span>
         </dt>
         <dd class="m-0 h-2.5" aria-hidden="true">
           <span

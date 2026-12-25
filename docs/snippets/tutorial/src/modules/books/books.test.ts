@@ -1,9 +1,10 @@
+// src/modules/books/books.test.ts
 import { beforeEach, expect, it } from 'bun:test'
 import { testApp } from 'temenos/testing'
-import { app } from './app'
-import { bookService } from './books.service'
+import { app } from '../../app'
+import { booksService } from './books.service'
 
-beforeEach(() => bookService.reset())
+beforeEach(() => booksService.reset())
 
 // #region test
 it('lets an admin add a book and a member borrow it once', async () => {

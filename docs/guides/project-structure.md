@@ -44,11 +44,11 @@ All four exist even in a small module. Nothing is a single-file module, so you n
 | `*.routes.ts` | `routes('/books')` with its handlers and route options | rules that another module might need |
 | `*.test.ts` | tests that use `temenos/testing` | |
 
-`tmn gen module books` writes the four files and adds `.use(bookRoutes)` to `src/app.ts`. [Your first API](/guides/tutorial) builds one by hand.
+`tmn gen module books` writes the four files and adds `.use(booksRoutes)` to `src/app.ts`. [Your first API](/guides/tutorial) builds one by hand.
 
 ## How modules connect
 
-- A module is added to the app with `.use(bookRoutes)` in `src/app.ts`.
+- A module is added to the app with `.use(booksRoutes)` in `src/app.ts`.
 - A module calls another module's **service**, never its routes.
 - Plugins (database, auth, mail) go first in `src/app.ts`, so every module can use them.
 - Services are plain objects you import. There is no container and no decorators; see [Services](/guides/services).

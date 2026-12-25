@@ -6,7 +6,7 @@ You will build a complete library API backed by Postgres: a catalogue anyone can
 |---|---|
 | You build | `books` (plain CRUD) and `loans` (a module with rules) |
 | You use | `tmn new`, `tmn gen`, `resource()`, `transaction()`, typed errors, `tmn db`, rollback tests |
-| You need | Bun and a Postgres you can reach (`docker run -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:17` is enough) |
+| You need | Bun and a Postgres you can reach (`docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=library postgres:17` is enough) |
 | Time | About 30 minutes |
 
 If you have not built anything with Temenos JS yet, [Your first API](/guides/tutorial) is shorter and needs no database.

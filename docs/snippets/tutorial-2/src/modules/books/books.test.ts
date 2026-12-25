@@ -1,9 +1,11 @@
-import { afterEach, expect, it } from 'bun:test'
+import { afterEach, expect, test } from 'bun:test'
 import { testApp } from 'temenos/testing'
 import { reachable } from '../../../test/setup'
 
 // after the setup above has set the environment the app reads
 const { app } = await import('../../app')
+// the page shows plain `it`; here the tests need a Postgres
+const it = test.skipIf(!reachable)
 
 let stop: (() => Promise<void>) | undefined
 afterEach(async () => {
@@ -15,7 +17,7 @@ afterEach(async () => {
 // src/modules/books/books.test.ts: against Postgres, and each test is rolled back
 const admin = { id: '1', role: 'admin' } as const
 
-it.skipIf(!reachable)('a book is borrowed once, with its own error code', async () => {
+it('a book is borrowed once, with its own error code', async () => {
   const t = testApp(app, { database: 'rollback' })
   stop = () => t.stop()
 

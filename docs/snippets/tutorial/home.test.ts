@@ -1,8 +1,8 @@
 import { expect, it } from 'bun:test'
 import { testApp } from 'temenos/testing'
-import { app } from './app'
-import { bookService } from './books.service'
 import requests from './home-requests.json'
+import { app } from './src/app'
+import { booksService } from './src/modules/books/books.service'
 
 // The home page shows these requests and their answers. This replays them, so it cannot drift.
 const users = {
@@ -12,8 +12,8 @@ const users = {
 }
 
 it('gets exactly the answers the home page shows, in order', async () => {
-  bookService.reset()
-  bookService.add({ title: 'Emma', author: 'Jane Austen' })
+  booksService.reset()
+  booksService.add({ title: 'Emma', author: 'Jane Austen' })
   const t = testApp(app)
 
   for (const r of requests) {

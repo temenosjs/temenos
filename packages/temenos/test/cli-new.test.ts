@@ -171,6 +171,8 @@ describe('tmn new', () => {
       'cd default-app',
       'bun install',
       'cp .env.example .env   # then fill in the values',
+      'docker run -d --name default-app-db -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=default_app postgres:17   # or set DATABASE_URL to your own',
+      'bun run tmn db generate && bun run tmn db migrate   # the login tables',
       'bun run dev',
     ])
     const app = await read(join(root, 'default-app'), 'src/app.ts')
@@ -339,6 +341,29 @@ describe('tmn new', () => {
     expect(await read(root, 'taken/file.txt')).toBe('x')
     await mkdir(join(root, 'empty-dir'))
     expect((await run(['new', 'empty-dir', '--no-git', '--json'])).code).toBe(0)
+  })
+
+  it('the next steps ask for nothing when the app needs nothing', async () => {
+    const r = await run([
+      'new',
+      'plain-api',
+      '--database',
+      'none',
+      '--auth',
+      'none',
+      '--queue',
+      'none',
+      '--yes',
+      '--no-git',
+      '--json',
+    ])
+    expect(data(r).nextSteps).toEqual([
+      'cd plain-api',
+      'bun install',
+      'cp .env.example .env',
+      'bun run dev',
+    ])
+    expect(await read(join(root, 'plain-api'), 'README.md')).not.toContain('docker run -d')
   })
 
   it('takes a path: the app is named after the last part, and the next steps are relative', async () => {

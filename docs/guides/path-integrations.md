@@ -7,7 +7,9 @@ You are building the part of an app that talks to other systems. Stripe, GitHub 
 ```bash
 bun add -g temenos    # once: installs the tmn command
 tmn new library-api --database postgres --auth api-keys --queue pg-boss --yes --install
-cd library-api && cp .env.example .env
+cd library-api && cp .env.example .env    # then fill in the values it lists
+docker run -d --name library-api-db -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=library_api postgres:17    # or your own Postgres
+tmn db generate && tmn db migrate    # the login tables
 ```
 
 API keys are for callers that are programs, not people. Only a hash of each key is stored, and each key belongs to a user, so `role` routes work as they do for people. Use `--auth better-auth` or `--auth jwt` instead if people log in too.

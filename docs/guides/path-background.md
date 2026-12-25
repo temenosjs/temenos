@@ -7,7 +7,8 @@ You are building work that happens outside the request: a mail after a loan, a r
 ```bash
 bun add -g temenos    # once: installs the tmn command
 tmn new library-api --database postgres --auth jwt --queue pg-boss --yes --install
-cd library-api && cp .env.example .env
+cd library-api && cp .env.example .env    # then fill in the values it lists
+docker run -d --name library-api-db -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=library_api postgres:17    # or your own Postgres
 ```
 
 pg-boss keeps the jobs in your Postgres, so there is nothing else to run. If you already run Redis, `--queue bullmq` works the same way. To add a queue to an app you already have, run `tmn add pg-boss --yes`.

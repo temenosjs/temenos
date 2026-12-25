@@ -1,9 +1,9 @@
+// #region table
 // src/modules/members/members.schema.ts
 import { pgTable, serial, text } from 'drizzle-orm/pg-core'
 import { errors, t } from 'temenos'
 import { Email } from 'temenos/schemas'
 
-// #region table
 export const members = pgTable('members', {
   id: serial('id').primaryKey(),
   email: text('email').notNull().unique(),

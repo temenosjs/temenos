@@ -163,7 +163,10 @@ export function usedNames(file: string, source: string, name: string): string[] 
     .filter(Boolean)
 }
 
-/** Where a new `.use()` goes: the end, before the first `.use()` of everything else (`'first'`), or before the first module. */
+/**
+ * Where a new `.use()` goes: the end, before the first `.use()` of everything else (`'first'`), before
+ * the first module, or before the first of the named plugins and the modules.
+ */
 export type UsePosition = 'end' | 'first' | 'before-modules' | { before: readonly string[] }
 
 /**
@@ -186,11 +189,15 @@ export function addUse(
   // where the new link goes, as the link it goes in front of (or `undefined` for the end)
   let before: Link | undefined
   if (position === 'first') before = links[1]
-  if (position === 'before-modules') {
+  if (position === 'before-modules' || typeof position === 'object') {
+    const plugins = typeof position === 'object' ? position.before : []
     const sources = importSources(parse(file, source, byHand) as Node[])
     before = links.find((l) => {
       const used = l.method === 'use' && l.arg ? usedName(l.arg) : undefined
-      return used !== undefined && (sources.get(used) ?? '').includes('/modules/')
+      return (
+        used !== undefined &&
+        (plugins.includes(used) || (sources.get(used) ?? '').includes('/modules/'))
+      )
     })
   }
   if (before?.member) {

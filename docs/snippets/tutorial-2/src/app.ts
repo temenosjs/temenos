@@ -6,13 +6,13 @@ import { createApp } from 'temenos'
 import './auth/user'
 import { env } from './config/env'
 import { db } from './database/db'
-import { bookRoutes } from './modules/books/books.routes'
+import { booksRoutes } from './modules/books/books.routes'
 import { membersRoutes } from './modules/members/members.routes'
 
 export const app = createApp({ docs: { title: 'Library API' } })
   .use(drizzle(db))
   .use(jwt({ secret: env.JWT_SECRET }))
-  .use(bookRoutes)
+  .use(booksRoutes)
   .use(membersRoutes)
 
 export type App = typeof app
